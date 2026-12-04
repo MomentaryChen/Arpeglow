@@ -3,14 +3,14 @@ import type { Note } from './engine';
 import { useTheme } from '../theme';
 
 /** 線距（px），整張譜的尺寸都以它為基準 */
-const G = 9;
-const HEIGHT = 270;
+const G = 12;
+const HEIGHT = 330;
 /** 左側譜號區寬度 */
 const CLEF_W = 58;
 /** 播放線固定在譜號區右邊、可視寬度的這個比例處（像 Simply Piano：譜往左流、游標不動） */
 const CURSOR_AT = 0.25;
 /** 高音譜表最上線（F5）與最下線（E4）的 y */
-const TREBLE_TOP = 70;
+const TREBLE_TOP = 84;
 const TREBLE_BOTTOM = TREBLE_TOP + 4 * G;
 /** 低音譜表最上線（A3）與最下線（G2）的 y；中間留給中央 C 附近的加線 */
 const BASS_TOP = TREBLE_BOTTOM + 6 * G;
@@ -29,8 +29,8 @@ const BASS_HI = 26; // A3
 const MAX_LEDGER_STEPS = 10;
 
 const PALETTE = {
-  dark: { bg: '#12141a', line: '#3a4050', ink: '#d6d9e2', past: '#5b6377', on: '#4ade80', head: '#22c55e', tail: 0.28, label: '#5b6377', grid: '#1c2029', panel: '#12141a' },
-  light: { bg: '#ffffff', line: '#9aa1b1', ink: '#1f2330', past: '#b4b9c6', on: '#16a34a', head: '#16a34a', tail: 0.22, label: '#8a91a3', grid: '#eef0f5', panel: '#ffffff' },
+  dark: { bg: '#161a22', line: '#8b93a7', ink: '#f4f6fb', past: '#79819a', on: '#4ade80', head: '#22c55e', tail: 0.35, label: '#79819a', grid: '#232836', panel: '#161a22' },
+  light: { bg: '#ffffff', line: '#5e6678', ink: '#0f1115', past: '#9aa1b1', on: '#16a34a', head: '#16a34a', tail: 0.3, label: '#5e6678', grid: '#eef0f5', panel: '#ffffff' },
 };
 
 /** 這台裝置的字型畫不畫得出 𝄞 / 𝄢（畫不出來就退回字母 G / F） */
@@ -104,7 +104,7 @@ interface Props {
 export function StaffView({ notes, duration, position, onSeek }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [pxPerSec, setPxPerSec] = useState(90);
+  const [pxPerSec, setPxPerSec] = useState(120);
   const [scrollX, setScrollX] = useState(0);
   const [viewW, setViewW] = useState(800);
   const theme = useTheme();
@@ -170,8 +170,8 @@ export function StaffView({ notes, duration, position, onSeek }: Props) {
     }
 
     // 音符
-    const rx = G * 0.62;
-    const ry = G * 0.44;
+    const rx = G * 0.66;
+    const ry = G * 0.47;
     const placed: Placed[] = [];
     for (const n of notes) {
       if (n.start > t1 + 0.1) break; // notes 依開始時間排序
@@ -200,7 +200,7 @@ export function StaffView({ notes, duration, position, onSeek }: Props) {
 
       // 加線
       g.fillStyle = c.line;
-      for (const ly of p.ledgers) g.fillRect(x - rx * 1.6, Math.round(ly), rx * 3.2, 1);
+      for (const ly of p.ledgers) g.fillRect(x - rx * 1.6, Math.round(ly), rx * 3.2, 1.5);
 
       // 符頭
       g.fillStyle = color;

@@ -13,7 +13,8 @@ const SYSTEM_GAP = 250; // 相鄰兩行大譜表的 y 間距
 const LINE_TOP = 40; // Stave y → 第一條線
 const STAFF_SPAN = BASS_OFFSET + 80; // 高音譜第一條線 → 低音譜最後一條線（+40）
 
-const MIN_LOGICAL_W = 640;
+const MIN_LOGICAL_W = 520;
+const ZOOMS = [0.7, 0.85, 1, 1.15, 1.3, 1.5, 1.75];
 
 const SHARP_NAMES = ['c', 'c#', 'd', 'd#', 'e', 'f', 'f#', 'g', 'g#', 'a', 'a#', 'b'];
 const FLAT_NAMES = ['c', 'db', 'd', 'eb', 'e', 'f', 'gb', 'g', 'ab', 'a', 'bb', 'b'];
@@ -226,8 +227,13 @@ export default function FullScore({ notes, timing, title, duration, position, pl
   const hostRef = useRef<HTMLDivElement>(null);
   const cursorRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
-  /** 窄螢幕（手機）照 MIN_LOGICAL_W 排版再縮小，一行才放得下兩三個小節 */
-  const logicalW = Math.max(width, MIN_LOGICAL_W);
+  /** 使用者的縮放：越大字越大、一行放的小節越少 */
+  const [zi, setZi] = useState(2);
+  /**
+   * 排版寬度：窄螢幕先以 MIN_LOGICAL_W 排（一行兩三個小節）再縮到螢幕寬，
+   * 使用者放大就用更窄的寬度排版，畫出來的字就變大。
+   */
+  const logicalW = Math.max(300, Math.round(Math.max(width, MIN_LOGICAL_W) / ZOOMS[zi]));
   const zoom = width ? width / logicalW : 1;
   /** 量到容器寬度後才排版（窄螢幕時 logicalW 從頭到尾都是 MIN_LOGICAL_W，不能只看它） */
   const ready = width > 0;
@@ -385,6 +391,14 @@ export default function FullScore({ notes, timing, title, duration, position, pl
             <> · ♩ = {Math.round(timing.tempos[0].bpm)}</>
           )}
         </span>
+        <span className="roll-zoom score-zoom">
+          <button onClick={() => setZi((v) => Math.max(0, v - 1))} disabled={zi === 0} aria-label="縮小樂譜">
+            －
+          </button>
+          <button onClick={() => setZi((v) => Math.min(ZOOMS.length - 1, v + 1))} disabled={zi === ZOOMS.length - 1} aria-label="放大樂譜">
+            ＋
+          </button>
+        </span>
         <button className="score-close" onClick={onClose} aria-label="關閉全譜">
           ✕
         </button>
@@ -396,7 +410,7 @@ export default function FullScore({ notes, timing, title, duration, position, pl
       )}
       <div className="score-scroll" ref={scrollRef}>
         <div className="score-paper" style={{ width: width || undefined, height: layout ? layout.height * zoom : undefined }} onClick={seekAt}>
-          <div className="score-canvas" style={{ width: logicalW, transform: zoom < 1 ? `scale(${zoom})` : undefined }}>
+          <div className="score-canvas" style={{ width: logicalW, transform: zoom !== 1 ? `scale(${zoom})` : undefined }}>
             <div ref={hostRef} />
             {layout && <div className="score-cursor" ref={cursorRef} />}
           </div>
