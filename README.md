@@ -1,5 +1,9 @@
 # yt2MIDI — 從 YouTube 找創作者分享的 MIDI
 
+<img src="web/public/favicon.svg" width="72" alt="yt2MIDI icon" />
+
+**Demo：<https://free-vm.tail0aa9e3.ts.net>**
+
 輸入歌名後，網站會搜尋 YouTube 上的 MIDI 影片、Synthesia 鋼琴教學影片，在頁面上列出並嵌入播放。
 它也會從每部影片的**完整說明**中擷取作者附上的連結，並標示哪些可能是 MIDI 下載連結。
 網站本身**不下載也不轉存**任何檔案。

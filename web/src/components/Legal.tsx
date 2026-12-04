@@ -113,6 +113,10 @@ export function AboutPage({ config }: { config: SiteConfig }) {
         每部影片與每個連結旁都有「檢舉」按鈕；權利人也可以寫信到 <Contact config={config} />
         。處理方式見 <Link to="/terms">服務條款</Link>的「檢舉與下架」。
       </p>
+      <h2>版本</h2>
+      <p>
+        目前版本：<code>v{__APP_VERSION__}</code>
+      </p>
     </Page>
   );
 }
