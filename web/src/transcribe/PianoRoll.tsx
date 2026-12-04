@@ -149,7 +149,9 @@ export function PianoRoll({ notes, duration, position, follow, onSeek }: Props) 
   return (
     <div className="roll">
       <div className="roll-tools">
-        <span className="muted small">點卷簾可以跳到該位置</span>
+        <span className="view-title">
+          鋼琴卷簾 <span className="muted small">點卷簾可以跳到該位置</span>
+        </span>
         <span className="roll-zoom">
           <button onClick={() => zoom(1 / 1.5)} aria-label="縮小">－</button>
           <button onClick={() => zoom(1.5)} aria-label="放大">＋</button>
