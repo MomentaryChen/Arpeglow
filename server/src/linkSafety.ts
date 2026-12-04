@@ -181,7 +181,13 @@ export function staticWarnings(raw: string): LinkWarning[] {
       message: '網域含有國際化字元（xn--），可能用外觀相似的字元冒充其他網站',
     });
   }
-  const file = decodeURIComponent(u.pathname.split('/').pop() ?? '');
+  const rawFile = u.pathname.split('/').pop() ?? '';
+  let file = rawFile;
+  try {
+    file = decodeURIComponent(rawFile);
+  } catch {
+    // 不合法的百分比編碼（例如 %zz）：用原始字串判斷，不能讓檢查整個失敗
+  }
   if (EXECUTABLE_RE.test(file)) {
     out.push({
       code: 'executable',
@@ -259,6 +265,7 @@ export function createExpander(opts: ExpanderOptions = {}) {
     // 任何一個解析結果不安全就整個拒絕（避免輪替 / 混合 DNS 記錄）
     if (addrs.length === 0 || addrs.some((a) => !allowed(a.address))) throw new ExpandFailure('blocked-address');
     const pinned = addrs[0];
+    const pinnedAll = addrs.map((a) => ({ address: a.address, family: a.family }));
 
     const mod = target.protocol === 'https:' ? https : http;
     return new Promise((resolveReq, rejectReq) => {
@@ -271,9 +278,9 @@ export function createExpander(opts: ExpanderOptions = {}) {
           method: 'GET',
           agent: false,
           headers: { 'User-Agent': 'Mozilla/5.0 (compatible; LinkCheck/1.0)', Accept: '*/*' },
-          // 連線一律使用上面檢查過的 IP，不再重新解析
+          // 連線一律使用上面檢查過的 IP（全部都已通過檢查，保留 IPv4 / IPv6 備援），不再重新解析
           lookup: ((_h: string, o: { all?: boolean }, cb: (...a: unknown[]) => void) =>
-            o?.all ? cb(null, [pinned]) : cb(null, pinned.address, pinned.family)) as unknown as typeof dns.lookup,
+            o?.all ? cb(null, pinnedAll) : cb(null, pinned.address, pinned.family)) as unknown as typeof dns.lookup,
           timeout: timeoutMs,
         },
         (res) => {

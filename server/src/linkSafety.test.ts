@@ -62,6 +62,10 @@ describe('staticWarnings', () => {
     assert.ok(c.includes('port') && c.includes('http'));
   });
   test('非 http 協定', () => assert.deepEqual(codes('javascript:alert(1)'), ['scheme']));
+  test('不合法的百分比編碼不會讓檢查失敗', () => {
+    assert.ok(codes('https://example.com/a%zz.exe').includes('executable'));
+    assert.deepEqual(codes('https://example.com/%E0%A4%A'), []);
+  });
 });
 
 describe('短網址展開', () => {
@@ -84,6 +88,7 @@ describe('短網址展開', () => {
         '/toevil': [302, `http://evil.test:${port}/x`],
         '/tomixed': [302, `http://mixed.test:${port}/x`],
         '/js': [302, 'javascript:alert(1)'],
+        '/badpct': [302, 'https://example.com/dl/a%zz.exe'],
       };
       if (req.url === '/slow') return; // 永遠不回應
       const [status, location] = routes[req.url ?? ''] ?? [500];
@@ -166,6 +171,11 @@ describe('短網址展開', () => {
     const r = await expand(u('/js'));
     assert.equal(r.finalUrl, 'javascript:alert(1)');
     assert.deepEqual(staticWarnings(r.finalUrl).map((w) => w.code), ['scheme']);
+  });
+  test('轉址目的地含不合法百分比編碼 → 仍能判斷為執行檔', async () => {
+    const r = await expand(u('/badpct'));
+    assert.equal(r.error, undefined);
+    assert.ok(staticWarnings(r.finalUrl).some((w) => w.code === 'executable'));
   });
   test('正式設定不允許 80 / 443 以外的 port', async () => {
     const strict = createExpander({ shorteners: ['short1.test'], resolve, isAllowedAddress: () => true });
