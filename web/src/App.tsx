@@ -28,7 +28,7 @@ const FILTERS: { key: Filter; label: string; test: (v: VideoResult) => boolean }
 
 /** 設定載入失敗時的預設值：營運者資訊一律顯示「未設定」 */
 const FALLBACK_CONFIG: SiteConfig = {
-  siteName: 'YT2MIDI',
+  siteName: 'yt2MIDI',
   operatorName: null,
   contactEmail: null,
   contactGithub: null,

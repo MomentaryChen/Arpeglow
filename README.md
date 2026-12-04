@@ -1,4 +1,4 @@
-# YT2MIDI — 從 YouTube 找創作者分享的 MIDI
+# yt2MIDI — 從 YouTube 找創作者分享的 MIDI
 
 輸入歌名後，網站會搜尋 YouTube 上的 MIDI 影片、Synthesia 鋼琴教學影片，在頁面上列出並嵌入播放。
 它也會從每部影片的**完整說明**中擷取作者附上的連結，並標示哪些可能是 MIDI 下載連結。
@@ -517,8 +517,9 @@ GROUP BY 1 ORDER BY 2 DESC;
 
 ## 授權條款
 
-本專案程式碼以 [MIT License](LICENSE) 釋出，適用於 v1.0.0 起的所有版本（包含加入 LICENSE 檔之前已發布的 v1.0.0 與 v1.1.0）。
+本專案程式碼以 [Apache License 2.0](LICENSE) 釋出，著作權聲明見 [NOTICE](NOTICE)。
 
+- Apache-2.0 適用於 v1.1.0 之後的版本。先前已以 MIT 釋出的程式碼（v1.0.0、v1.1.0，以及改用 Apache-2.0 之前 `main` 上的 commit）仍可依 MIT 使用。
 - 第三方套件依各自授權使用；其中 `@spotify/basic-pitch` 與 `@tensorflow/tfjs` 採 Apache-2.0，散佈打包後的前端時請保留其授權聲明。
 - 使用 YouTube Data API 仍須遵守 [YouTube API 服務條款](https://developers.google.com/youtube/terms/api-services-terms-of-service)。
 - 本授權只涵蓋本專案程式碼，不涵蓋網站列出的影片或 MIDI 檔案。

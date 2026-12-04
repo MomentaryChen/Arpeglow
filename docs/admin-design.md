@@ -58,7 +58,7 @@ POST /api/admin/auth/totp {challengeId, code, rememberDevice}
 - **challenge**：存在記憶體（Map），5 分鐘過期，最多嘗試 5 次，用完即刪。綁定 user id 與是否為 setup。重啟後失效，重新登入即可。
 - **TOTP**：RFC 6238，SHA1、30 秒、6 位數，允許前後各 1 個時間窗（±30 秒）。
   **同一個時間窗的 code 不能重複使用**：成功後把 step 寫進 `admin_users.totp_last_step`，之後只接受更大的 step。
-- **otpauthUri**：`otpauth://totp/YT2MIDI:<username>?secret=<BASE32>&issuer=YT2MIDI&algorithm=SHA1&digits=6&period=30`
+- **otpauthUri**：`otpauth://totp/yt2MIDI:<username>?secret=<BASE32>&issuer=yt2MIDI&algorithm=SHA1&digits=6&period=30`
   （issuer 用 settings 的 siteName）。
 
 ### 信任裝置（3 個月內免 TOTP）

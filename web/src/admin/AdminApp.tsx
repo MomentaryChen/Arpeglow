@@ -40,7 +40,7 @@ function useNoIndex() {
     meta.content = 'noindex, nofollow';
     document.head.appendChild(meta);
     const prevTitle = document.title;
-    document.title = '管理後台 — YT2MIDI';
+    document.title = '管理後台 — yt2MIDI';
     return () => {
       meta.remove();
       document.title = prevTitle;
@@ -138,7 +138,7 @@ function Shell({ user, onLoggedOut }: { user: AdminUser; onLoggedOut: (msg: stri
     <div className="adm-shell">
       <header className="adm-header">
         <div className="adm-brand">
-          🎹 YT2MIDI <span>管理後台</span>
+          🎹 yt2MIDI <span>管理後台</span>
         </div>
         <div className="adm-user">
           <span className="adm-muted">{user.username}</span>
