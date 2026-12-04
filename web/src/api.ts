@@ -1,4 +1,4 @@
-import type { Dashboard, ReportReason, SearchResponse, SiteConfig } from './types';
+import type { Dashboard, LinkCheck, ReportReason, SearchResponse, SiteConfig } from './types';
 
 export class ApiError extends Error {
   constructor(
@@ -73,6 +73,13 @@ export async function getDashboard(signal?: AbortSignal): Promise<Dashboard> {
 }
 
 let configPromise: Promise<SiteConfig> | null = null;
+/** 點連結時的安全檢查：展開短網址、回傳警告與真正的目的地 */
+export async function checkLink(url: string, signal?: AbortSignal): Promise<LinkCheck> {
+  const res = await fetch(`/api/link-check?${new URLSearchParams({ u: url })}`, { signal });
+  if (!res.ok) await failed(res);
+  return res.json();
+}
+
 export function getConfig(): Promise<SiteConfig> {
   configPromise ??= fetch('/api/config')
     .then((r) => (r.ok ? r.json() : failed(r)))

@@ -111,6 +111,17 @@ export class Blocklist {
     return false;
   }
 
+  /** 單一網址是否被封鎖（依網址或網域） */
+  isUrlBlocked(url: string): boolean {
+    let host = '';
+    try {
+      host = new URL(url).hostname.replace(/^www\./, '').toLowerCase();
+    } catch {
+      return false;
+    }
+    return this.linkBlocked({ url, host } as ExtractedLink);
+  }
+
   /**
    * 套用封鎖：移除被封鎖的影片 / 頻道；移除被封鎖的連結並重新計算標記。
    * 不修改傳入的物件（它們可能是快取共用的）。
@@ -150,14 +161,15 @@ export class Blocklist {
     return row;
   }
 
-  async remove(id: number): Promise<boolean> {
+  /** 解除封鎖；回傳被刪除的 {kind, value}（稽核用），找不到回 null */
+  async remove(id: number): Promise<{ kind: BlockKind; value: string } | null> {
     const row = await this.db.exec(async (p) => {
       const r = await p.query(`DELETE FROM blocklist WHERE id = $1 RETURNING kind, value`, [id]);
       return r.rows[0];
     });
-    if (!row) return false;
+    if (!row) return null;
     this.sets[row.kind as BlockKind]?.delete(row.value);
-    return true;
+    return { kind: row.kind as BlockKind, value: row.value };
   }
 
   list() {

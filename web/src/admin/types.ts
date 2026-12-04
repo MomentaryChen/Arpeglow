@@ -1,0 +1,166 @@
+/**
+ * 後台 API 的型別。
+ *   - 新的 auth / users / audit / settings 依 docs/admin-design.md。
+ *   - 既有的 stats / reports / blocklist / featured / cache 照後端原樣（資料庫欄位是 snake_case）。
+ *   - node-pg 會把 bigint / bigserial 回傳成字串，所以既有表的 id 型別是 number | string。
+ */
+import type { VideoResult } from '../types';
+
+export type Id = number | string;
+
+// ---------- 驗證 ----------
+
+export interface AdminUser {
+  id: number;
+  username: string;
+  totpEnabled: boolean;
+  disabled: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
+  createdBy: string | null;
+  lockedUntil: string | null;
+}
+
+export interface TrustedDevice {
+  id: number;
+  createdAt: string;
+  lastUsedAt: string | null;
+  expiresAt: string;
+  ip: string | null;
+  userAgent: string | null;
+}
+
+export type LoginResponse =
+  | { step: 'done'; user: AdminUser }
+  | { step: 'totp'; challengeId: string }
+  | { step: 'totp_setup'; challengeId: string; secret: string; otpauthUri: string };
+
+export interface MeResponse {
+  user: AdminUser;
+}
+
+// ---------- 稽核 ----------
+
+export interface AuditEntry {
+  id: number;
+  createdAt: string;
+  actor: string;
+  action: string;
+  target: string | null;
+  detail: unknown;
+  ok: boolean;
+  ip: string | null;
+}
+
+export interface AuditPage {
+  items: AuditEntry[];
+  nextBefore: number | null;
+}
+
+// ---------- 設定 ----------
+
+export type SettingType = 'string' | 'int' | 'date' | 'email';
+
+export interface SettingItem {
+  key: string;
+  label: string;
+  description: string;
+  type: SettingType;
+  value: string | number | null;
+  default: string | number | null;
+  source: 'db' | 'env' | 'default';
+  live: boolean;
+  min?: number;
+  max?: number;
+  updatedAt: string | null;
+  updatedBy: string | null;
+}
+
+export interface SettingsResponse {
+  items: SettingItem[];
+  secrets: { youtubeApiKey: boolean; adminToken: boolean; database: boolean };
+}
+
+// ---------- 既有：統計 ----------
+
+export interface Stats {
+  timezone: string;
+  days: number;
+  totals: {
+    generated_at: string;
+    visitors_all_time: number;
+    visitors_today: number;
+    searches_today: number;
+    youtube_search_calls_quota_day: number;
+  };
+  daily: Array<{
+    date: string;
+    visitors: number;
+    page_views: number;
+    searches: number;
+    video_selects: number;
+    link_clicks: number;
+  }>;
+  topQueries: Array<{ query: string; count: number; visitors: number; last_searched_at: string }>;
+  zeroResultQueries: Array<{ query: string; count: number }>;
+  topVideos: Array<{ video_id: string; title: string | null; selects: number }>;
+}
+
+// ---------- 既有：檢舉與封鎖 ----------
+
+export type ReportStatus = 'open' | 'blocked' | 'dismissed';
+export type BlockKind = 'video' | 'channel' | 'url' | 'host';
+
+export interface Report {
+  id: Id;
+  visitor_id: string | null;
+  video_id: string;
+  url: string | null;
+  reason: 'copyright' | 'broken' | 'inappropriate' | 'other' | string;
+  message: string | null;
+  contact: string | null;
+  status: ReportStatus;
+  resolution_note: string | null;
+  created_at: string;
+  resolved_at: string | null;
+  title: string | null;
+  channel_title: string | null;
+  channel_id: string | null;
+}
+
+export interface BlockEntry {
+  id: Id;
+  kind: BlockKind;
+  value: string;
+  reason: string | null;
+  report_id: Id | null;
+  created_at: string;
+}
+
+export interface ResolveResult {
+  status: 'blocked' | 'dismissed';
+  closedReports: number[];
+  blocked: BlockEntry | null;
+}
+
+// ---------- 既有：精選 ----------
+
+export interface FeaturedVideo extends VideoResult {
+  note?: string | null;
+  sortOrder: number;
+  featuredAt: string;
+  updatedAt: string;
+}
+
+// ---------- 既有：快取 ----------
+
+export interface CacheResponse {
+  /** 資料庫未設定或無法連線時為 null */
+  cache: { entries: number; live_entries: number; hits: number; table_size: string } | null;
+  quota: { day: string; used: number; budget: number; exhausted: boolean; resetsInSec: number };
+}
+
+export interface PurgeResult {
+  memory: number;
+  database: number | null;
+}

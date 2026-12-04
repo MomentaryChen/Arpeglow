@@ -1,11 +1,21 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { timingSafeEqual } from 'node:crypto';
 import path from 'node:path';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import fastifyStatic from '@fastify/static';
 import { SearchCache } from './searchCache.js';
 import { LimitError, QuotaGuard, RateLimiter } from './limits.js';
+import { TtlCache } from './cache.js';
+import {
+  createExpander,
+  expandWarning,
+  hostInfo,
+  hostOf,
+  isShortener,
+  staticWarnings,
+  type ExpandResult,
+  type LinkWarning,
+} from './linkSafety.js';
 import {
   BLOCK_KINDS,
   Blocklist,
@@ -18,6 +28,9 @@ import {
 } from './moderation.js';
 import { Db } from './db.js';
 import { Catalog } from './catalog.js';
+import { Audit } from './audit.js';
+import { Settings } from './settings.js';
+import { actorOf, auditIpOf, registerAdmin } from './admin.js';
 import { parseVideoId, searchMidiVideos, YouTubeError, type SearchResponse } from './youtube.js';
 import {
   Analytics,
@@ -40,6 +53,11 @@ const envInt = (name: string, def: number) => {
   const n = Number(process.env[name]);
   return Number.isFinite(n) && process.env[name] !== '' && process.env[name] !== undefined ? n : def;
 };
+/** 管理後台 cookie 的 Secure 屬性（預設開啟；瀏覽器允許 http://localhost 使用 Secure cookie） */
+const COOKIE_SECURE = !/^(0|false|no)$/i.test((process.env.COOKIE_SECURE ?? '').trim());
+/** 額外允許的管理 API Origin（開發時 Vite proxy 會改 Host），逗號分隔 */
+const ADMIN_ALLOWED_ORIGINS = (process.env.ADMIN_ALLOWED_ORIGINS ?? '').split(',').filter((s) => s.trim());
+const AUDIT_RETENTION_DAYS = Math.max(1, envInt('AUDIT_RETENTION_DAYS', 730));
 
 /**
  * TRUST_PROXY：網站前面有反向代理（Nginx、Caddy、Cloudflare…）時必須設定，否則所有人看起來都是同一個 IP，
@@ -54,8 +72,9 @@ function trustProxySetting(): boolean | string {
   return v;
 }
 
+const TRUST_PROXY = trustProxySetting();
 const app = Fastify({
-  trustProxy: trustProxySetting(),
+  trustProxy: TRUST_PROXY,
   logger: {
     level: 'info',
     // 隱私：日誌不記錄 IP 與 query string（搜尋關鍵字只存在 events 表，依隱私權政策處理）
@@ -65,20 +84,41 @@ const app = Fastify({
   },
 });
 
+// 修改類請求一律帶 Content-Type: application/json；沒有 body 的（登出、停用…）也要能通過
+const defaultJsonParser = app.getDefaultJsonParser('error', 'error');
+app.removeContentTypeParser('application/json');
+app.addContentTypeParser('application/json', { parseAs: 'string' }, (req, body, done) => {
+  if (body === '') return done(null, undefined);
+  defaultJsonParser(req, body as string, done);
+});
+
+const db = new Db(app.log, process.env.DATABASE_URL || undefined);
+/** 線上設定：DB > env > 預設。「重啟後生效」的設定只在這裡讀一次，所以要在建立限流器、快取之前載入 */
+const settings = new Settings(db);
+await settings.load();
+const audit = new Audit(db, AUDIT_RETENTION_DAYS);
+
 // ---------- 防刷 ----------
 const limits = {
   /** 每個 IP 每分鐘的 /api 請求數（全部端點合計） */
   api: new RateLimiter(envInt('RATE_LIMIT_API_PER_MIN', 120), 60_000),
   /** 每個 IP 每分鐘的搜尋次數（含快取命中） */
-  search: new RateLimiter(envInt('RATE_LIMIT_SEARCH_PER_MIN', 20), 60_000),
+  search: new RateLimiter(settings.getInt('rateLimitSearchPerMin'), 60_000),
   /** 每個 IP 每小時 / 每天「真的打到 YouTube」的次數（快取命中不算） */
-  youtubeHour: new RateLimiter(envInt('RATE_LIMIT_YOUTUBE_PER_HOUR', 10), 3_600_000),
-  youtubeDay: new RateLimiter(envInt('RATE_LIMIT_YOUTUBE_PER_DAY', 30), 86_400_000),
+  youtubeHour: new RateLimiter(settings.getInt('rateLimitYoutubePerHour'), 3_600_000),
+  youtubeDay: new RateLimiter(settings.getInt('rateLimitYoutubePerDay'), 86_400_000),
+  /** 每個 IP 每分鐘的連結安全檢查次數（點連結時才會呼叫） */
+  linkCheck: new RateLimiter(envInt('RATE_LIMIT_LINK_CHECK_PER_MIN', 30), 60_000),
+  /** 每個 IP 每分鐘「真的連線去展開短網址」的次數（快取命中不算） */
+  linkExpand: new RateLimiter(envInt('RATE_LIMIT_LINK_EXPAND_PER_MIN', 15), 60_000),
   /** 每個 IP 每小時的檢舉次數 */
   report: new RateLimiter(envInt('RATE_LIMIT_REPORT_PER_HOUR', 5), 3_600_000),
 };
 /** 全站每日（太平洋時間）YouTube 搜尋上限。預設配額 10,000 units / 每次約 101 units ≈ 99 次，留緩衝 */
-const quota = new QuotaGuard(envInt('DAILY_YOUTUBE_SEARCH_BUDGET', 90));
+const quota = new QuotaGuard(settings.getInt('dailyYoutubeSearchBudget'));
+settings.onChange((key, value) => {
+  if (key === 'dailyYoutubeSearchBudget') quota.setBudget(Number(value));
+});
 
 app.addHook('onRequest', async (req, reply) => {
   if (!req.url.startsWith('/api/') || req.url.startsWith('/api/health')) return;
@@ -90,20 +130,23 @@ app.setErrorHandler((err: Error & { statusCode?: number; code?: string }, req, r
     reply.header('Retry-After', String(err.retryAfterSec));
     return reply.code(err.status).send({ error: err.code, message: err.message, retryAfterSec: err.retryAfterSec });
   }
+  if (err.message === 'DATABASE_DISABLED' || err.message === 'DATABASE_UNAVAILABLE') {
+    return reply.code(503).send({ error: err.message, message: '資料庫未設定或無法連線' });
+  }
   const status = err.statusCode;
   if (status && status < 500) return reply.code(status).send({ error: err.code ?? 'BAD_REQUEST', message: err.message });
   req.log.error(err);
   return reply.code(500).send({ error: 'INTERNAL', message: '伺服器發生錯誤' });
 });
-const db = new Db(app.log, process.env.DATABASE_URL || undefined);
-const EVENTS_RETENTION_DAYS = envInt('EVENTS_RETENTION_DAYS', 400);
+const EVENTS_RETENTION_DAYS = settings.getInt('eventsRetentionDays');
+const CACHE_TTL_MINUTES = settings.getInt('cacheTtlMinutes');
 const analytics = new Analytics(db, EVENTS_RETENTION_DAYS);
 const catalog = new Catalog(db, app.log, YOUTUBE_API_KEY);
 const blocklist = new Blocklist(db, app.log);
 const reports = new Reports(db, blocklist, app.log);
 const searchCache = new SearchCache(db, app.log, {
   memoryTtlMinutes: Number(process.env.MEMORY_CACHE_TTL_MINUTES ?? 5),
-  dbTtlMinutes: Number(process.env.CACHE_TTL_MINUTES ?? 1440),
+  dbTtlMinutes: CACHE_TTL_MINUTES,
 });
 
 function visitorOf(req: FastifyRequest): string | undefined {
@@ -209,20 +252,89 @@ app.get('/api/dashboard', async (_req, reply) => {
   };
 });
 
-/** 網站設定：法律頁面需要的營運者資訊（未設定時前端顯示「未設定」，不會自己編造） */
-const siteConfig = {
-  siteName: process.env.SITE_NAME || 'YT2MIDI',
-  operatorName: process.env.OPERATOR_NAME || null,
-  contactEmail: process.env.CONTACT_EMAIL || null,
-  governingLaw: process.env.GOVERNING_LAW || null,
-  legalEffectiveDate: process.env.LEGAL_EFFECTIVE_DATE || null,
+/**
+ * 網站設定：法律頁面需要的營運者資訊（未設定時前端顯示「未設定」，不會自己編造）。
+ * 每次讀目前生效的設定（記憶體，管理介面修改時更新）；保存天數、快取時間是啟動時的值。
+ */
+app.get('/api/config', async () => ({
+  siteName: settings.get('siteName'),
+  operatorName: settings.get('operatorName'),
+  contactEmail: settings.get('contactEmail'),
+  /** 關於頁的 GitHub 連結；只接受 https 網址，避免設定錯誤變成可疑連結 */
+  contactGithub: /^https:\/\/\S+$/.test(process.env.CONTACT_GITHUB ?? '') ? process.env.CONTACT_GITHUB! : null,
+  governingLaw: settings.get('governingLaw'),
+  legalEffectiveDate: settings.get('legalEffectiveDate'),
   /** 條款或隱私權政策有重大修改時遞增，使用者需重新同意 */
-  consentVersion: process.env.CONSENT_VERSION || '1',
+  consentVersion: String(settings.get('consentVersion')),
   eventsRetentionDays: EVENTS_RETENTION_DAYS,
-  searchCacheHours: Math.round(Number(process.env.CACHE_TTL_MINUTES ?? 1440) / 60),
-  takedownResponseDays: envInt('TAKEDOWN_RESPONSE_DAYS', 3),
-};
-app.get('/api/config', async () => siteConfig);
+  searchCacheHours: Math.round(CACHE_TTL_MINUTES / 60),
+  takedownResponseDays: settings.getInt('takedownResponseDays'),
+}));
+
+// ---------- 連結安全檢查：使用者點連結時呼叫，回傳真正的目的地與警告 ----------
+const expandShortUrl = createExpander();
+/** 展開結果只快取 10 分鐘：短網址的目的地可能被擁有者改掉 */
+const expandCache = new TtlCache<ExpandResult>(10 * 60_000, 2000);
+const expandInFlight = new Map<string, Promise<ExpandResult>>();
+
+app.get<{ Querystring: { u?: string } }>('/api/link-check', async (req, reply) => {
+  limits.linkCheck.hit(req.ip, 'RATE_LIMITED', '檢查太頻繁，請稍後再試');
+  const url = typeof req.query.u === 'string' ? req.query.u.trim() : '';
+  if (!url || url.length > 2000 || !/^https?:\/\//i.test(url) || !hostOf(url)) {
+    return reply.code(400).send({ error: 'INVALID_URL', message: '連結格式不正確' });
+  }
+  reply.header('Cache-Control', 'no-store');
+
+  let expanded: ExpandResult = { finalUrl: url, hops: [url] };
+  if (isShortener(url)) {
+    const cached = expandCache.get(url);
+    if (cached) expanded = cached;
+    else {
+      let pending = expandInFlight.get(url);
+      if (!pending) {
+        limits.linkExpand.hit(req.ip, 'RATE_LIMITED', '檢查太頻繁，請稍後再試');
+        pending = expandShortUrl(url).finally(() => expandInFlight.delete(url));
+        expandInFlight.set(url, pending);
+      }
+      expanded = await pending;
+      // 連線類的暫時錯誤不快取，下次再試
+      if (!expanded.error || ['not-found', 'no-redirect', 'blocked-address', 'invalid-redirect'].includes(expanded.error)) {
+        expandCache.set(url, expanded);
+      }
+    }
+  }
+
+  const { finalUrl } = expanded;
+  const warnings: LinkWarning[] = [];
+  const add = (list: LinkWarning[]) => {
+    for (const w of list) if (!warnings.some((x) => x.code === w.code)) warnings.push(w);
+  };
+  // 使用者最後會前往 finalUrl，所以靜態規則看最終網址（未展開時就是原始網址）
+  add(staticWarnings(finalUrl));
+  if (expanded.error) add([expandWarning(expanded.error)]);
+  add(hostInfo(finalUrl));
+
+  const blocked = expanded.hops.some((h) => blocklist.isUrlBlocked(h));
+  const verdict = blocked
+    ? 'blocked'
+    : warnings.some((w) => w.level === 'danger')
+      ? 'danger'
+      : warnings.some((w) => w.level === 'warn')
+        ? 'warn'
+        : 'ok';
+  return {
+    url,
+    host: hostOf(url),
+    finalUrl,
+    finalHost: hostOf(finalUrl),
+    shortener: isShortener(url),
+    expanded: expanded.hops.length > 1,
+    hops: expanded.hops,
+    verdict,
+    blocked,
+    warnings,
+  };
+});
 
 // ---------- 檢舉 ----------
 app.post<{ Body: { visitorId?: unknown; videoId?: unknown; url?: unknown; reason?: unknown; message?: unknown; contact?: unknown } }>(
@@ -292,22 +404,6 @@ app.post<{ Body: { visitorId?: unknown; type?: unknown; videoId?: unknown; url?:
   },
 );
 
-// ---------- 管理 API：需要 Authorization: Bearer <ADMIN_TOKEN>；未設定 ADMIN_TOKEN 時一律 404 ----------
-
-function requireAdmin(req: FastifyRequest, reply: FastifyReply): boolean {
-  if (!ADMIN_TOKEN) {
-    reply.code(404).send({ error: 'NOT_FOUND' });
-    return false;
-  }
-  const given = Buffer.from(req.headers.authorization?.replace(/^Bearer\s+/i, '') ?? '');
-  const expected = Buffer.from(ADMIN_TOKEN);
-  if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
-    reply.code(401).send({ error: 'UNAUTHORIZED' });
-    return false;
-  }
-  return true;
-}
-
 function dbError(reply: FastifyReply, err: unknown) {
   const msg = (err as Error).message;
   if (msg === 'DATABASE_DISABLED' || msg === 'DATABASE_UNAVAILABLE') {
@@ -320,12 +416,26 @@ function dbError(reply: FastifyReply, err: unknown) {
   return reply.code(500).send({ error: 'INTERNAL' });
 }
 
+// ---------- 管理 API：只接受 session（帳密 + TOTP）；修改類另外檢查 Origin / Content-Type。ADMIN_TOKEN 只當初始化金鑰 ----------
+registerAdmin(app, {
+  db,
+  audit,
+  settings,
+  adminToken: ADMIN_TOKEN,
+  trustProxy: Boolean(TRUST_PROXY),
+  cookieSecure: COOKIE_SECURE,
+  allowedOrigins: ADMIN_ALLOWED_ORIGINS,
+  secrets: { youtubeApiKey: Boolean(YOUTUBE_API_KEY), adminToken: Boolean(ADMIN_TOKEN), database: db.enabled },
+});
+/** 稽核紀錄（修改類管理 API 成功後寫一筆；寫入失敗會讓請求回 500） */
+const auditOf = (req: FastifyRequest, action: string, target: string | null, detail?: unknown) =>
+  audit.write({ actor: actorOf(req), action, target, detail, ip: auditIpOf(req) });
+
 /**
  * 使用統計。時間戳記一律以 UTC（ISO 8601）回傳；
  * tz 只用來決定「每日」怎麼切，前端會帶使用者瀏覽器的時區，預設 UTC。
  */
 app.get<{ Querystring: { days?: string; tz?: string } }>('/api/admin/stats', async (req, reply) => {
-  if (!requireAdmin(req, reply)) return reply;
   const tz = req.query.tz ? normalizeTimeZone(req.query.tz) : 'UTC';
   if (!tz) return reply.code(400).send({ error: 'INVALID_TIMEZONE', message: 'tz 必須是 IANA 時區，例如 Asia/Taipei' });
   const days = Math.max(1, Math.min(365, Number(req.query.days) || 30));
@@ -335,7 +445,6 @@ app.get<{ Querystring: { days?: string; tz?: string } }>('/api/admin/stats', asy
 });
 
 app.get('/api/admin/featured', async (req, reply) => {
-  if (!requireAdmin(req, reply)) return reply;
   try {
     return { items: await catalog.listFeatured() };
   } catch (err) {
@@ -347,7 +456,6 @@ app.post<{ Body: { video?: unknown; note?: unknown; sortOrder?: unknown } }>(
   '/api/admin/featured',
   { bodyLimit: 4096 },
   async (req, reply) => {
-    if (!requireAdmin(req, reply)) return reply;
     const { video, note, sortOrder } = req.body ?? {};
     const videoId = typeof video === 'string' ? parseVideoId(video) : null;
     if (!videoId) return reply.code(400).send({ error: 'INVALID_VIDEO', message: 'video 需為 YouTube 網址或 11 碼影片 ID' });
@@ -355,6 +463,7 @@ app.post<{ Body: { video?: unknown; note?: unknown; sortOrder?: unknown } }>(
     const order = Number.isInteger(sortOrder) ? (sortOrder as number) : 0;
     try {
       await catalog.addFeatured(videoId, n, order);
+      await auditOf(req, 'featured.add', `featured:${videoId}`, { note: n, sortOrder: order });
       return reply.code(201).send({ ok: true, videoId });
     } catch (err) {
       return dbError(reply, err);
@@ -363,9 +472,9 @@ app.post<{ Body: { video?: unknown; note?: unknown; sortOrder?: unknown } }>(
 );
 
 app.delete<{ Params: { videoId: string } }>('/api/admin/featured/:videoId', async (req, reply) => {
-  if (!requireAdmin(req, reply)) return reply;
   try {
     const removed = await catalog.removeFeatured(req.params.videoId);
+    if (removed) await auditOf(req, 'featured.remove', `featured:${req.params.videoId}`);
     return removed ? reply.code(204).send() : reply.code(404).send({ error: 'NOT_FOUND' });
   } catch (err) {
     return dbError(reply, err);
@@ -374,7 +483,6 @@ app.delete<{ Params: { videoId: string } }>('/api/admin/featured/:videoId', asyn
 
 // ---------- 管理：檢舉與封鎖 ----------
 app.get<{ Querystring: { status?: string } }>('/api/admin/reports', async (req, reply) => {
-  if (!requireAdmin(req, reply)) return reply;
   const status = ['open', 'blocked', 'dismissed', 'all'].includes(req.query.status ?? '') ? req.query.status! : 'open';
   try {
     return { items: await reports.list(status) };
@@ -386,7 +494,6 @@ app.get<{ Querystring: { status?: string } }>('/api/admin/reports', async (req, 
 app.post<{ Params: { id: string }; Body: { action?: unknown; note?: unknown; kind?: unknown; value?: unknown } }>(
   '/api/admin/reports/:id/resolve',
   async (req, reply) => {
-    if (!requireAdmin(req, reply)) return reply;
     const id = Number(req.params.id);
     const { action, note, kind, value } = req.body ?? {};
     if (!Number.isInteger(id)) return reply.code(400).send({ error: 'INVALID_ID' });
@@ -404,6 +511,12 @@ app.post<{ Params: { id: string }; Body: { action?: unknown; note?: unknown; kin
       const r = await reports.resolve(id, action, typeof note === 'string' ? note.slice(0, 500) : null, block);
       if (!r) return reply.code(404).send({ error: 'NOT_FOUND' });
       catalog.invalidateDashboard();
+      await auditOf(req, 'report.resolve', `report:${id}`, {
+        action,
+        note: typeof note === 'string' ? note.slice(0, 500) : null,
+        blocked: r.blocked ? { id: Number(r.blocked.id), kind: r.blocked.kind, value: r.blocked.value } : null,
+        closedReports: r.closedReports,
+      });
       return r;
     } catch (err) {
       return dbError(reply, err);
@@ -412,7 +525,6 @@ app.post<{ Params: { id: string }; Body: { action?: unknown; note?: unknown; kin
 );
 
 app.get('/api/admin/blocklist', async (req, reply) => {
-  if (!requireAdmin(req, reply)) return reply;
   try {
     return { items: await blocklist.list() };
   } catch (err) {
@@ -422,7 +534,6 @@ app.get('/api/admin/blocklist', async (req, reply) => {
 
 /** 直接封鎖（例如收到 Email 下架通知）。kind: video | channel | url | host；value 可用網址 */
 app.post<{ Body: { kind?: unknown; value?: unknown; reason?: unknown } }>('/api/admin/blocklist', async (req, reply) => {
-  if (!requireAdmin(req, reply)) return reply;
   const { kind, value, reason } = req.body ?? {};
   if (typeof kind !== 'string' || !BLOCK_KINDS.has(kind as BlockKind)) {
     return reply.code(400).send({ error: 'INVALID_KIND', message: 'kind 必須是 video / channel / url / host' });
@@ -432,6 +543,7 @@ app.post<{ Body: { kind?: unknown; value?: unknown; reason?: unknown } }>('/api/
   try {
     const row = await blocklist.add(kind as BlockKind, v, typeof reason === 'string' ? reason.slice(0, 500) : null, null);
     catalog.invalidateDashboard();
+    await auditOf(req, 'blocklist.add', `blocklist:${row.id}`, { kind, value: v, reason: row.reason });
     return reply.code(201).send(row);
   } catch (err) {
     return dbError(reply, err);
@@ -439,11 +551,11 @@ app.post<{ Body: { kind?: unknown; value?: unknown; reason?: unknown } }>('/api/
 });
 
 app.delete<{ Params: { id: string } }>('/api/admin/blocklist/:id', async (req, reply) => {
-  if (!requireAdmin(req, reply)) return reply;
   try {
-    const ok = await blocklist.remove(Number(req.params.id));
+    const removed = await blocklist.remove(Number(req.params.id));
     catalog.invalidateDashboard();
-    return ok ? reply.code(204).send() : reply.code(404).send({ error: 'NOT_FOUND' });
+    if (removed) await auditOf(req, 'blocklist.remove', `blocklist:${req.params.id}`, removed);
+    return removed ? reply.code(204).send() : reply.code(404).send({ error: 'NOT_FOUND' });
   } catch (err) {
     return dbError(reply, err);
   }
@@ -451,20 +563,23 @@ app.delete<{ Params: { id: string } }>('/api/admin/blocklist/:id', async (req, r
 
 /** 檢查反向代理設定：伺服器看到的用戶端 IP（只回給管理員，不記錄） */
 app.get('/api/admin/whoami', async (req, reply) => {
-  if (!requireAdmin(req, reply)) return reply;
   return { ip: req.ip, ips: req.ips ?? [], trustProxy: process.env.TRUST_PROXY || null };
 });
 
 app.get('/api/admin/cache', async (req, reply) => {
-  if (!requireAdmin(req, reply)) return reply;
   return { cache: await searchCache.stats(), quota: quota.status() };
 });
 
 /** 清除搜尋快取：?q=關鍵字 只清該關鍵字（含所有分頁）；不帶 q 則全部清除 */
 app.delete<{ Querystring: { q?: string } }>('/api/admin/cache', async (req, reply) => {
-  if (!requireAdmin(req, reply)) return reply;
   const q = req.query.q?.trim();
-  return searchCache.purge(q || undefined);
+  try {
+    const result = await searchCache.purge(q || undefined);
+    await auditOf(req, 'cache.purge', q ? `cache:${q.slice(0, 100)}` : 'cache:all', result);
+    return result;
+  } catch (err) {
+    return dbError(reply, err);
+  }
 });
 
 // 正式環境：由後端直接提供前端 build 後的靜態檔
@@ -485,6 +600,7 @@ for (const sig of ['SIGINT', 'SIGTERM'] as const) {
 }
 
 void db.init().then(async (ok) => {
+  if (ok && !settings.loaded && (await settings.load())) app.log.info('[settings] 已從資料庫讀回設定');
   if (ok && (await quota.seed(db))) app.log.info({ quota: quota.status() }, '[quota] 已從資料庫讀回今日用量');
 });
 catalog.startMaintenance();

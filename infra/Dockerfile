@@ -26,6 +26,8 @@ RUN npm ci --omit=dev --workspace server && npm cache clean --force
 # server/dist 與 web/dist 必須在同一層，後端會用 ../../web/dist 找前端
 COPY --from=build /app/server/dist server/dist
 COPY --from=build /app/web/dist web/dist
+# schema migration 檔案（app 啟動時自動套用，見 server/src/migrate.ts）
+COPY server/migrations server/migrations
 USER node
 EXPOSE 8787
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \

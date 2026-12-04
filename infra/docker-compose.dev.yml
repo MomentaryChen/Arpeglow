@@ -7,7 +7,28 @@ services:
   db:
     image: postgres:17-alpine
     # 資料庫一律使用 UTC；顯示時由前端轉成使用者時區
-    command: ["postgres", "-c", "timezone=UTC", "-c", "log_timezone=UTC"]
+    # DDL 日誌：所有 CREATE / ALTER / DROP（包含有人直接用 psql 執行的）寫進資料目錄的 log/ 子目錄，
+    #   跟著資料 volume 保存，container 重建也不會消失。查看：docker compose exec db sh -c 'cat "$$PGDATA"/log/*.log'
+    command:
+      - postgres
+      - -c
+      - timezone=UTC
+      - -c
+      - log_timezone=UTC
+      - -c
+      - log_statement=ddl
+      - -c
+      - logging_collector=on
+      - -c
+      - log_directory=log
+      - -c
+      - log_filename=postgresql-%Y-%m.log
+      - -c
+      - log_rotation_age=1d
+      - -c
+      - log_rotation_size=0
+      - -c
+      - "log_line_prefix=%m [%p] %u@%d app=%a client=%h "
     restart: unless-stopped
     environment:
       POSTGRES_USER: yt2midi

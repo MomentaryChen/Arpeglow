@@ -49,6 +49,7 @@ npm run dev        # 同時啟動 server (http://localhost:8787) 與 web (http:/
 |---|---|
 | `npm run db:up` / `npm run db:down` | 啟動或停止本機開發用的 PostgreSQL |
 | `npm run db:psql` | 進入資料庫的 psql |
+| `npm test -w server` | 執行後端測試 |
 
 ## 正式部署（Docker Compose）
 
@@ -63,7 +64,7 @@ npm run dev        # 同時啟動 server (http://localhost:8787) 與 web (http:/
 
 ```bash
 cd infra
-cp .env.example .env      # 填入 YOUTUBE_API_KEY、POSTGRES_PASSWORD、ADMIN_TOKEN
+cp .env.example .env      # 填入 YOUTUBE_API_KEY、POSTGRES_PASSWORD、ADMIN_TOKEN（初始化金鑰）
 docker compose up -d --build
 docker compose logs -f app
 ```
@@ -101,6 +102,90 @@ npm start          # 由 Fastify 同時提供 API 與前端靜態檔
 **預設參數依實測調整**為起始門檻 0.7、關閉 melodia trick（套件預設是 0.5、開啟）。
 以 Salamander 鋼琴取樣演奏已知樂譜測試，F1 從 0.51–0.95 提升到 0.89–0.99；
 套件預設多出的音大多是八度、十二度泛音。
+
+## 管理後台（`/admin`）
+
+管理介面在 `https://<網站>/admin`，用**帳號密碼 + TOTP 兩步驟驗證**登入（規格見 `docs/admin-design.md`）。
+所有 `/api/admin/*`（除了初始化與登入）都需要登入後的 session cookie；沒有 session 一律回 401。
+
+### 建立第一個管理者（網頁初始化）
+
+1. 在 `infra/.env` 設定 `ADMIN_TOKEN`（隨機長字串），啟動服務。
+   產生方式：`node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"`
+2. 打開 `/admin`。資料庫裡還沒有任何管理者時，會出現「初始化管理者」表單：輸入初始化金鑰（= `ADMIN_TOKEN`）、帳號、密碼（至少 12 字）。
+3. 用 Google Authenticator 等 App 掃 QR code，輸入一次 6 位數驗證碼，就會登入後台。
+
+- 建立第一個管理者之後，初始化 API 永久停用（回 409）；其他管理者在後台「管理員」分頁新增。
+- **`ADMIN_TOKEN` 只是初始化金鑰**，不能用來呼叫管理 API（`Authorization: Bearer` 會被忽略）。沒設定時初始化停用。
+- 登入時可勾選「記住這台裝置 90 天」，之後在這台裝置只需要帳號密碼。改密碼、重設 TOTP、停用帳號或在「我的帳號」撤銷時失效。
+- 連續 5 次密碼或驗證碼錯誤會鎖定帳號 15 分鐘（之後每多 5 次加倍，上限 24 小時）；每個 IP 15 分鐘最多 10 次登入嘗試。
+- Session：閒置 2 小時或登入 12 小時後過期，存在資料庫，重啟服務不會登出。
+
+### 救援用 CLI
+
+忘記密碼、遺失 TOTP 裝置、所有管理者都被鎖定時使用（讀 `DATABASE_URL`；所有操作都寫進稽核紀錄，actor 為 `cli`）：
+
+```bash
+# VM 上：sudo docker exec -it yt2-midi-app-1 node server/dist/cli.js <command>
+node server/dist/cli.js list-admins
+node server/dist/cli.js create-admin <username>    # 有 TTY 時輸入密碼（不回顯）；沒有 TTY 時產生 24 字隨機密碼並印出一次
+node server/dist/cli.js reset-password <username>  # 同上，並撤銷所有 session 與信任裝置
+node server/dist/cli.js reset-totp <username>      # 下次登入重新設定 TOTP，並撤銷所有 session 與信任裝置
+node server/dist/cli.js unlock <username>          # 清除失敗次數與鎖定
+```
+
+### 稽核紀錄與線上設定
+
+- **稽核紀錄**（`admin_audit`）：每個修改操作、每次登入 / 登出都記一筆（誰、做了什麼、對象、前後值、結果）。
+  已登入管理者的操作會記錄 IP；**未登入者的失敗登入只記嘗試的帳號名稱，不記 IP**。絕不記錄密碼、驗證碼、secret 或 token。
+  保存 `AUDIT_RETENTION_DAYS` 天（預設 730）。
+- **線上設定**（`settings`）：網站名稱、營運者、聯絡信箱、條款日期、同意版本、每日 YouTube 搜尋上限、快取時間、限流等可以在後台修改，
+  資料庫的值優先於 env。標示「重啟後生效」的設定（快取時間、保存天數、每 IP 限流）要重啟才會套用。
+  `YOUTUBE_API_KEY`、資料庫密碼、`ADMIN_TOKEN` 不能從介面看或改。
+
+### 管理相關環境變數
+
+| 變數 | 說明 |
+|---|---|
+| `ADMIN_TOKEN` | 第一個管理者的初始化金鑰；留空 = 初始化停用 |
+| `TRUST_PROXY` | 前面有反向代理時必須設定（見「防刷」）。設定後 CSRF 檢查會用 `X-Forwarded-Host` 比對 `Origin` |
+| `COOKIE_SECURE` | 管理 cookie 是否加 `Secure`，預設 `true`。瀏覽器允許 `http://localhost` 用 Secure cookie，一般不用關；只有用非 localhost 的 http 測試時設 `false` |
+| `ADMIN_ALLOWED_ORIGINS` | 額外允許的 `Origin`（逗號分隔），例如開發時 Vite 的 `http://localhost:5173` |
+| `AUDIT_RETENTION_DAYS` | 稽核紀錄保存天數，預設 730 |
+
+修改類請求（POST / PUT / PATCH / DELETE）必須帶與網站相同的 `Origin`，有 body 時 `Content-Type` 必須是 `application/json`，
+否則回 403 `BAD_ORIGIN` / 415 `UNSUPPORTED_MEDIA_TYPE`。
+
+## 資料庫 schema 變更（migration）
+
+所有 schema 變更都放在 `server/migrations/`，一個變更一個檔案，app 啟動時自動依序套用（`server/src/migrate.ts`）。
+
+| 規則 | 說明 |
+|---|---|
+| 檔名 | `NNN_說明.sql`，NNN 至少 3 位數，例如 `002_add_video_tags.sql`。檔名不符規則或版本重複，app 拒絕啟動 |
+| 套用 | 每個檔案在自己的 transaction 裡執行，失敗就整個回滾；多個 instance 同時啟動也只會套用一次 |
+| 紀錄 | 資料表 `schema_migrations`：版本、檔名、內容 SHA-256、套用時間、花費時間、由誰套用（`app@主機` / `cli@主機`） |
+| 不可修改 | 已套用的檔案被改過（雜湊值不同）→ app 拒絕啟動。要改 schema 一律新增下一個編號的檔案 |
+| 限制 | 不能用無法在 transaction 裡執行的語法（例如 `CREATE INDEX CONCURRENTLY`） |
+
+`001_baseline.sql` 是導入 migration 前的完整 schema（全部 `IF NOT EXISTS`），既有的資料庫套用它不會有任何改變，只會被記錄成已套用。
+
+查看狀態（不修改資料庫；有被修改的檔案時 exit code 為 2）：
+
+```bash
+node server/dist/cli.js migrations
+# 正式環境
+docker compose exec app node server/dist/cli.js migrations
+```
+
+### DDL 日誌
+
+Postgres 設定 `log_statement=ddl`：所有 `CREATE` / `ALTER` / `DROP`，包含有人直接用 psql 執行的，都會寫進資料目錄的 `log/postgresql-YYYY-MM.log`。
+日誌跟著資料 volume 保存，container 重建也不會消失。每一行會標示時間、使用者、資料庫、`app=`（`yt2-midi-app` / `yt2-midi-cli` / `psql`）與連線來源。
+
+```bash
+docker compose exec db sh -c 'cat "$PGDATA"/log/*.log'
+```
 
 ## 搜尋與排序
 
@@ -140,12 +225,8 @@ npm start          # 由 Fastify 同時提供 API 與前端靜態檔
 | `shared` | 搭上同時進行的相同查詢 | 否 |
 | `null` | 這次真的打了 YouTube | 是 |
 
-```bash
-# 查看快取狀態
-curl -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:8787/api/admin/cache
-# 清除某個關鍵字的快取（含所有分頁）；不帶 q 則全部清除
-curl -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" "http://localhost:8787/api/admin/cache?q=river%20flows%20in%20you"
-```
+快取狀態與今日配額用量在管理後台的「快取」分頁查看，也可以在那裡清除某個關鍵字（含所有分頁）或全部快取
+（`GET / DELETE /api/admin/cache?q=`）。
 
 ## Dashboard（首頁）
 
@@ -164,20 +245,9 @@ curl -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" "http://localhost:8787/ap
 
 ### 管理精選
 
-```bash
-# 加入精選（可用網址或 11 碼影片 ID；sortOrder 數字小的排前面）
-curl -X POST http://localhost:8787/api/admin/featured   -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json"   -d '{"video":"https://youtu.be/NPBCbTZWnq0","note":"附免費 MIDI","sortOrder":0}'
-
-# 列出精選
-curl -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:8787/api/admin/featured
-
-# 移除精選
-curl -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:8787/api/admin/featured/NPBCbTZWnq0
-```
+在管理後台的「精選影片」分頁新增（YouTube 網址或 11 碼影片 ID、備註、排序；數字小的排前面）或移除。
 
 如果影片不在資料庫裡，加入時後端會向 YouTube 抓一次資料，花 1 unit。
-
-> 在 Windows Git Bash 用 `-d` 直接帶中文時，可能會變成 `????`。這時把 JSON 存成 UTF-8 檔案，改用 `--data-binary @file.json` 送出。
 
 ### YouTube 資料保存規則
 
@@ -194,6 +264,8 @@ curl -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:8787/api
 | 每個 IP 的搜尋次數（含快取命中） | 20 次 / 分鐘 | `RATE_LIMIT_SEARCH_PER_MIN` |
 | 每個 IP **真的打到 YouTube** 的新搜尋 | 10 次 / 小時、30 次 / 天 | `RATE_LIMIT_YOUTUBE_PER_HOUR` / `_PER_DAY` |
 | 每個 IP 的檢舉次數 | 5 次 / 小時 | `RATE_LIMIT_REPORT_PER_HOUR` |
+| 每個 IP 的連結安全檢查 | 30 次 / 分鐘 | `RATE_LIMIT_LINK_CHECK_PER_MIN` |
+| 每個 IP 真的連線去展開短網址（快取命中不算） | 15 次 / 分鐘 | `RATE_LIMIT_LINK_EXPAND_PER_MIN` |
 | **全站**每天打 YouTube 的搜尋次數（太平洋時間切日） | 90 次 | `DAILY_YOUTUBE_SEARCH_BUDGET` |
 
 細節：
@@ -211,6 +283,42 @@ curl -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:8787/api
 >
 > 公開上線時，建議再加一層 Cloudflare（WAF、Bot Fight Mode，或在異常時啟用 Turnstile 驗證）。這需要你的 Cloudflare 帳號，所以沒有寫在程式裡。
 
+## 連結安全檢查（`server/src/linkSafety.ts`）
+
+影片說明裡的連結不會直接連出去。使用者點連結時，前端先開「即將離開本站」確認視窗，呼叫 `GET /api/link-check?u=<網址>`，顯示真正的目的地與警告，使用者按「前往」才離開。`link_click` 使用紀錄改在按「前往」時記錄。
+
+**1. 靜態規則**（套用在最終網址上）
+
+| 代碼 | 等級 | 情況 |
+|---|---|---|
+| `executable` | ⛔ danger | 指向執行檔（`.exe`、`.msi`、`.apk`、`.bat`、`.scr`、`.dmg` …），包括 `song.mid.exe` 這種雙副檔名 |
+| `userinfo` | ⛔ danger | 網址夾帶帳密格式，例如 `https://youtube.com@evil.example/` |
+| `private-address` | ⛔ danger | 指向內網、本機、保留位址（含 `169.254.169.254`）或 `localhost` / `.local` / `.internal` |
+| `ip-host` | ⚠️ warn | 直接使用公開 IP |
+| `punycode` | ⚠️ warn | 網域含 `xn--`（可能用相似字元冒充其他網站） |
+| `port` | ⚠️ warn | 非 80 / 443 的連接埠 |
+| `http` | ℹ️ info | 未加密連線 |
+| `known-host` / `trusted` | ℹ️ info | 常見分享站 / 自由授權網站 |
+
+**2. 展開短網址**：只展開 `SHORTENER_HOSTS` 裡的純轉址服務（bit.ly、tinyurl、t.co、goo.gl …）。按「前往」時，前往的是**檢查過的最終網址**，不是原本的短網址（避免檢查後被改掉目的地）。
+
+SSRF 防護：
+- 伺服器**只會連線到短網址服務**。轉址目的地不是短網址服務時，只讀取 `Location` 網址，不會連過去。
+- 每一跳都自己做 DNS 解析，**任何一個**解析結果是內網 / 本機 / 保留 / metadata 位址就拒絕（含 IPv4-mapped、NAT64、6to4 內嵌的 IPv4）。
+- 連線固定使用剛檢查過的 IP（自訂 `lookup`），避免 DNS rebinding。
+- 只允許 80 / 443、最多 5 跳、每跳 3 秒逾時、不帶 cookie、不讀取網頁內容。
+- 使用者點擊時才展開；結果在記憶體快取 10 分鐘；有每 IP 頻率限制；同一個網址同時被多人檢查時只連線一次。
+
+**3. 封鎖清單**：原始網址、每一跳、最終網址只要有一個在封鎖清單（`url` 或 `host`），就回 `verdict: "blocked"`，前端不提供「前往」。
+
+`verdict`：`blocked` > `danger`（按鈕變成紅色「仍要前往」）> `warn` > `ok`。檢查失敗（例如超過頻率限制）時，前端顯示「無法完成安全檢查」，讓使用者自行決定。
+
+> ⚠️ 這只是基本檢查，**沒有**查惡意網址資料庫（Google Safe Browsing / Web Risk 等，見後續規劃），也無法辨識放在正常網站（例如 Google Drive）上的惡意檔案。
+
+要新增短網址服務，把網域加到 `SHORTENER_HOSTS`；smart link 類（`lnk.to`、`smarturl.it`）本身是落地頁，不要加入。
+
+測試：`npm test -w server`（含 SSRF 防護、轉址、逾時、靜態規則）。
+
 ## 檢舉與下架
 
 - **使用者檢舉**：每部影片和每個連結旁邊都有「檢舉」按鈕，原因分成四類：侵權、失效、不當內容、其他，可以選填聯絡方式。
@@ -220,24 +328,10 @@ curl -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:8787/api
   - **只封鎖連結時**：保留影片，移除那個連結，並重新計算 MIDI 和下載標記。
   - **多台 instance 同步**：每 60 秒從資料庫同步一次。
 
-```bash
-# 查看未處理的檢舉
-curl -H "Authorization: Bearer $ADMIN_TOKEN" "http://localhost:8787/api/admin/reports?status=open"
-
-# 結案並封鎖。預設：檢舉有指定連結就封鎖該連結，否則封鎖整部影片
-curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
-  http://localhost:8787/api/admin/reports/1/resolve -d '{"action":"block","note":"權利人要求"}'
-# 結案時也可以指定封鎖範圍：{"action":"block","kind":"channel","value":"UCxxxx..."}
-# 駁回：{"action":"dismiss","note":"非權利人"}
-
-# 不經過檢舉，直接封鎖（例如收到 Email 下架通知）。value 可以填網址
-curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
-  http://localhost:8787/api/admin/blocklist -d '{"kind":"video","value":"https://youtu.be/XXXXXXXXXXX","reason":"email 下架通知"}'
-
-# 列出封鎖清單 / 解除封鎖
-curl -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:8787/api/admin/blocklist
-curl -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:8787/api/admin/blocklist/1
-```
+在管理後台處理：
+- 「檢舉」分頁：依狀態（open / blocked / dismissed / all）列出檢舉，封鎖或駁回。
+  封鎖預設：檢舉有指定連結就封鎖該連結，否則封鎖整部影片；也可以指定封鎖範圍（例如整個頻道）。
+- 「封鎖清單」分頁：不經過檢舉直接封鎖（例如收到 Email 下架通知，value 可以填網址），或解除封鎖。
 
 收到新檢舉時，後端會寫一筆 warn 等級的日誌 `[moderation] 收到新的檢舉`，可以用來接告警。
 
@@ -304,9 +398,9 @@ curl -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:8787/api
 
 - [ ] `infra/.env`：設定 `OPERATOR_NAME`、`CONTACT_EMAIL`、`GOVERNING_LAW`、`LEGAL_EFFECTIVE_DATE`。
 - [ ] 在反向代理（Caddy / Nginx / Cloudflare）設定 HTTPS，並設定 `TRUST_PROXY`。
-- [ ] 用 `GET /api/admin/whoami` 從**另一台電腦**確認伺服器看到的是使用者的真實 IP。如果每個人都顯示同一個 IP，例如 Docker gateway 的 `172.x.x.x`，頻率限制會把所有人當成同一個人。
+- [ ] 登入管理後台後用 `GET /api/admin/whoami` 從**另一台電腦**確認伺服器看到的是使用者的真實 IP。如果每個人都顯示同一個 IP，例如 Docker gateway 的 `172.x.x.x`，頻率限制會把所有人當成同一個人。
 - [ ] 換一把新的 YouTube API key，限制只能用 YouTube Data API v3，並限制伺服器 IP。
-- [ ] 產生新的 `ADMIN_TOKEN` 和資料庫密碼。
+- [ ] 產生新的 `ADMIN_TOKEN`（初始化金鑰）和資料庫密碼，並在 `/admin` 建立第一個管理者、設定 TOTP。
 - [ ] 請律師審閱法律頁面。
 - [ ] 接上 `[moderation] 收到新的檢舉` 日誌告警，確保能在承諾的工作天數內處理。
 - [ ] 流量變大後，依 YouTube 政策申請擴充配額（需要隱私權政策頁面的公開網址）。
@@ -323,6 +417,7 @@ curl -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:8787/api
 **怎麼算「多少人」**：瀏覽器第一次進站時會產生一組匿名 UUID，存在 localStorage，每次請求都會帶上。
 同一個瀏覽器算同一人。系統記錄的資料：
 - **IP**：不寫入資料庫，也不寫入日誌（日誌只記 method 和不含 query string 的路徑）；只在記憶體中用於頻率限制。
+  例外：**管理後台會記錄管理者的操作與 IP**（稽核紀錄與 session），訪客不受影響。
 - **個資**：唯一的個資是使用者在檢舉表單中**自願填寫**的聯絡方式，結案一年後自動清除。
 - **保存期限**：使用紀錄保存 `EVENTS_RETENTION_DAYS` 天（預設 400）後自動刪除。
 - **自行刪除**：使用者可在隱私權政策頁面按「刪除我的使用紀錄」，立即刪除自己的紀錄（`POST /api/privacy/delete`）。
@@ -346,18 +441,14 @@ curl -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:8787/api
 
 ### 統計 API
 
-```bash
-# tz 用來決定「每日」怎麼切，預設 UTC；可以帶使用者時區
-curl -H "Authorization: Bearer $ADMIN_TOKEN" "http://localhost:8787/api/admin/stats?days=30&tz=Asia/Taipei"
-```
+管理後台的「總覽」分頁使用 `GET /api/admin/stats?days=30&tz=Asia/Taipei`（需要登入）。
+tz 用來決定「每日」怎麼切，預設 UTC；前端會帶使用者瀏覽器的時區。
 
 會回傳以下資料：
 - 總訪客數、今日訪客數、今日搜尋數。
 - 今天（太平洋時間，也就是 YouTube 配額重置的那一天）實際打到 YouTube 搜尋 API 的次數。
 - 每日訪客、進站、搜尋、點擊數。
 - 熱門關鍵字、零結果的關鍵字、熱門影片。
-
-`ADMIN_TOKEN` 沒設定時，所有 `/api/admin/*` 都會回 404。
 
 ### 常用 SQL
 
@@ -383,6 +474,7 @@ GROUP BY 1 ORDER BY 2 DESC;
 | GET | `/api/search?q=歌名&pageToken=&page=` | 搜尋 MIDI 影片，每次最多 30 部，依推薦順序排序。header `X-Visitor-Id` 用來記錄訪客 |
 | GET | `/api/dashboard` | 首頁 Dashboard：精選、熱門、最近在看、大家搜過的 MIDI 影片 |
 | POST | `/api/track` | 前端事件：`page_view`、`video_select`、`link_click` |
+| GET | `/api/link-check?u=網址` | 連結安全檢查：展開短網址、回傳最終網址、警告與 `verdict` |
 | GET | `/api/admin/stats?days=30&tz=` | 使用統計 🔒 |
 | GET / POST | `/api/admin/featured` | 列出或加入精選 🔒 |
 | DELETE | `/api/admin/featured/:videoId` | 移除精選 🔒 |
@@ -395,8 +487,14 @@ GROUP BY 1 ORDER BY 2 DESC;
 | POST | `/api/admin/reports/:id/resolve` | 結案（封鎖或駁回）🔒 |
 | GET / POST | `/api/admin/blocklist` | 封鎖清單 / 直接封鎖 🔒 |
 | DELETE | `/api/admin/blocklist/:id` | 解除封鎖 🔒 |
+| GET / POST | `/api/admin/setup` | 第一個管理者的網頁初始化（只在沒有管理者時可用） |
+| POST | `/api/admin/auth/login`、`/api/admin/auth/totp` | 登入（帳密 → TOTP） |
+| GET / POST | `/api/admin/auth/me`、`logout`、`password`、`devices` | 我的帳號、登出、改密碼、信任裝置 🔒 |
+| GET / POST | `/api/admin/users`… | 管理者帳號 🔒 |
+| GET | `/api/admin/audit` | 稽核紀錄 🔒 |
+| GET / PUT / DELETE | `/api/admin/settings/:key` | 線上設定 🔒 |
 
-🔒 = 需要 `Authorization: Bearer <ADMIN_TOKEN>`
+🔒 = 需要管理後台登入後的 session cookie（`docs/admin-design.md`）
 
 錯誤碼：
 - `YOUTUBE_API_KEY_MISSING` (503)：沒有設定 API key。

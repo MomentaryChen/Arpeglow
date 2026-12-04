@@ -49,11 +49,50 @@ export function AboutPage({ config }: { config: SiteConfig }) {
         {config.siteName} 是一個<strong>搜尋與導連工具</strong>：輸入歌名後，透過 YouTube API 服務搜尋 YouTube
         上的 MIDI、鋼琴教學影片，並從影片說明中擷取作者附上的連結，方便你找到原始來源。
       </p>
+      {/* 初衷：草稿文字，請依自己的故事修改 */}
+      <h2>為什麼做這個網站</h2>
+      <p>
+        想練一首曲子時，常常會在 YouTube 看到很棒的 Synthesia 鋼琴影片，作者也大方地在說明欄附上 MIDI。
+        但這些連結散落在一部部影片的說明裡，要一個個點開、往下捲才找得到，還不知道哪些真的能下載、能不能自由使用。
+      </p>
+      <p>
+        所以我做了 {config.siteName}：把「找 MIDI」這件事變簡單，同時把功勞和流量留給原本的創作者。
+        本站只幫你找到連結，檔案永遠從作者提供的來源下載，希望能讓更多人開始彈自己喜歡的歌。
+      </p>
+      <h2 id="contact">聯絡我</h2>
+      <p>有建議、想合作、發現 bug，或只是想打聲招呼，都歡迎跟我聯絡：</p>
+      <ul className="contact-list">
+        <li>
+          📧 Email：<Contact config={config} />
+        </li>
+        {config.contactGithub && (
+          <li>
+            💻 GitHub：{' '}
+            <a href={config.contactGithub} target="_blank" rel="noreferrer">
+              {config.contactGithub.replace(/^https:\/\/(www\.)?/, '')}
+            </a>
+          </li>
+        )}
+      </ul>
       <h2>本站不做什麼</h2>
       <ul>
         <li>本站<strong>不託管、不儲存、不轉載</strong>任何 MIDI 或音樂檔案。</li>
         <li>連結來自影片說明中的第三方公開資訊，本站<strong>不保證</strong>其授權狀態、正確性或安全性。</li>
         <li>影片由 YouTube 播放器直接播放，內容與說明的權利屬於各影片作者。</li>
+      </ul>
+      <h2>點連結前的安全檢查</h2>
+      <ul>
+        <li>點影片說明中的連結時，本站會先顯示「即將離開本站」確認視窗，列出真正的目的地網域。</li>
+        <li>
+          短網址（例如 bit.ly、tinyurl）會由本站伺服器先展開，讓你在前往前看到真正的目的地；確認後會直接前往展開後的網址。
+        </li>
+        <li>
+          會提醒的情況：網址直接使用 IP、含國際化字元（xn--）的網域、網址夾帶帳號密碼格式、指向執行檔（.exe、.apk 等）、
+          非標準連接埠、未加密連線，以及被本站封鎖的連結。
+        </li>
+        <li>
+          <strong>這只是基本檢查</strong>，無法辨識放在正常網站（例如雲端硬碟）上的惡意檔案，也不代表連結內容安全或合法。
+        </li>
       </ul>
       <h2>標記與排序怎麼來的</h2>
       <ul>
@@ -100,6 +139,9 @@ export function TermsPage({ config }: { config: SiteConfig }) {
       <ul>
         <li>連結來自第三方公開資訊，本站不儲存檔案，也不保證其授權狀態、正確性、可用性或安全性。</li>
         <li>授權相關標記為自動偵測的作者聲明，不構成本站的保證或法律意見。</li>
+        <li>
+          點連結前的安全檢查只能降低風險，不保證目的地網站或檔案安全；檢查顯示「未發現異常」不代表內容安全。
+        </li>
         <li>下載、使用、改編或散布任何檔案前，你應自行向原作者或權利人確認授權。</li>
       </ul>
       <h2>4. 使用規範</h2>
@@ -173,10 +215,13 @@ export function PrivacyPage({ config }: { config: SiteConfig }) {
         <li>
           <strong>IP 位址</strong>：只在伺服器記憶體中短暫用於防止濫用（頻率限制），不寫入資料庫或伺服器日誌。
         </li>
+        <li>
+          <strong>管理後台</strong>：本站管理者登入後台時，系統會記錄管理者的操作與 IP（稽核紀錄）。一般訪客不受影響。
+        </li>
       </ul>
       <h2>3. 儲存在你裝置上的資料</h2>
       <ul>
-        <li>本站在瀏覽器的 localStorage 儲存匿名訪客 ID 與你同意本政策的紀錄。本站本身不使用 cookie。</li>
+        <li>本站在瀏覽器的 localStorage 儲存匿名訪客 ID 與你同意本政策的紀錄。本站對一般訪客不使用 cookie；只有管理者登入後台時，會使用維持登入狀態所需的 cookie。</li>
         <li>
           本站嵌入的 YouTube 播放器使用隱私強化模式（youtube-nocookie.com）且不自動播放；當你播放影片時，YouTube
           可能在你的瀏覽器存取或設定 cookie 等資料，這部分受 Google 隱私權政策規範。
@@ -185,6 +230,11 @@ export function PrivacyPage({ config }: { config: SiteConfig }) {
       <h2>4. 第三方內容</h2>
       <p>
         影片內容由 YouTube 提供。本站不刊登廣告，也不與第三方分享或出售你的資料。影片說明中的連結會帶你前往第三方網站，該網站的隱私做法不受本政策規範。
+      </p>
+      <p>
+        <strong>連結安全檢查</strong>：你點連結時，瀏覽器會把該連結的網址送到本站伺服器檢查。若是短網址，本站伺服器會連線到該短網址服務（例如
+        bit.ly）讀取轉址目的地；這個連線由本站伺服器發出，不會帶有你的 IP 或任何個人資料。檢查結果只在伺服器記憶體暫存約 10
+        分鐘，不寫入資料庫。實際前往時，才由你的瀏覽器直接連到目的地網站。
       </p>
       <h2>5. 兒童導向影片</h2>
       <p>YouTube 標示為「為兒童打造」的影片，本站不記錄任何與它相關的互動。</p>
