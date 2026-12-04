@@ -601,3 +601,47 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* MIDI 試聽：檢視開關、進度條、瀑布、五線譜 */
+.seekbar { flex: 1 1 160px; min-width: 120px; height: 6px; appearance: none; -webkit-appearance: none; border-radius: 999px; cursor: pointer;
+  background: linear-gradient(to right, var(--midi) var(--pct, 0%), var(--surface-2) var(--pct, 0%)); }
+.seekbar::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--midi); border: 2px solid var(--panel); box-shadow: var(--shadow); }
+.seekbar::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--midi); border: 2px solid var(--panel); }
+.view-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.view-bar .roll-zoom { display: inline-flex; align-items: center; gap: 2px; }
+.view-title { font-size: 13px; font-weight: 600; }
+.view-title .muted { font-weight: 400; margin-left: 6px; }
+.roll + .roll, .roll + .kbd-scroll { margin-top: 10px; }
+.kbd-scroll.with-fall { border-radius: 12px; }
+.fall { position: relative; min-width: 720px; height: 340px; border-bottom: 1px solid var(--border); }
+.fall canvas { display: block; }
+@media (max-width: 640px) {
+  .fall { height: 280px; }
+  .view-title .hint { display: none; }
+}
+
+/* 全譜（VexFlow）：全螢幕、白色紙張，深色主題下也像一張譜 */
+.score-btn { margin-left: auto; }
+.score-overlay { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; background: var(--bg); }
+.score-bar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--panel); flex-wrap: wrap; }
+.score-bar .play { width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--midi); color: #fff; font-size: 15px; flex: none; }
+.score-bar .time { font-variant-numeric: tabular-nums; font-size: 14px; }
+.score-title { font-weight: 700; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.score-meta { display: inline-flex; align-items: center; gap: 6px; }
+.score-meta .bpm { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; }
+.score-meta .bpm input { width: 58px; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); }
+.score-close { width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: var(--text); font-size: 16px; }
+.score-note { padding: 6px 16px; border-bottom: 1px solid var(--border); }
+.score-scroll { flex: 1; overflow: auto; scrollbar-gutter: stable; padding: 16px 12px 40vh; }
+.score-paper { position: relative; margin: 0 auto; min-height: 200px; background: #fff; color: #000; border-radius: 4px; box-shadow: 0 2px 18px rgba(0, 0, 0, 0.25); cursor: pointer; }
+.score-paper svg { display: block; }
+.score-paper .on path, .score-paper .on rect { fill: #16a34a; stroke: #16a34a; }
+.score-cursor { position: absolute; left: 0; top: 0; width: 14px; border-radius: 4px; background: rgba(106, 70, 245, 0.18); border: 1px solid rgba(106, 70, 245, 0.45); pointer-events: none; transition: transform 0.06s linear; }
+.score-busy { padding: 40px; text-align: center; }
+@media (max-width: 640px) {
+  .score-meta { display: none; }
+  .score-scroll { padding: 8px 0 40vh; }
+}
+.score-canvas { position: relative; transform-origin: 0 0; }
+.score-zoom button { width: 36px; height: 36px; font-size: 16px; }
+.score-zoom button:disabled { opacity: 0.4; }

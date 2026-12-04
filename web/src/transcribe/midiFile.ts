@@ -1,5 +1,6 @@
 import { Midi } from '@tonejs/midi';
 import type { Note } from './engine';
+import { timingFromMidi, type Timing } from './timing';
 
 /** 一般鋼琴 MIDI 都在幾十 KB 以內，5 MB 已經很寬鬆 */
 export const MAX_MIDI_BYTES = 5 * 1024 * 1024;
@@ -14,6 +15,8 @@ export interface ParsedMidi {
   tracks: number;
   /** 略過的鼓組音符數 */
   drumNotes: number;
+  /** 速度、拍號、調號（印全譜用） */
+  timing: Timing;
 }
 
 /** 讀取使用者上傳的 MIDI：合併所有軌，略過鼓組（第 10 聲道），全部在瀏覽器裡處理 */
@@ -44,5 +47,5 @@ export async function parseMidiFile(file: File): Promise<ParsedMidi> {
 
   let end = 0;
   for (const n of notes) end = Math.max(end, n.start + n.duration);
-  return { notes, duration: end + TAIL_SEC, tracks, drumNotes };
+  return { notes, duration: end + TAIL_SEC, tracks, drumNotes, timing: timingFromMidi(midi) };
 }

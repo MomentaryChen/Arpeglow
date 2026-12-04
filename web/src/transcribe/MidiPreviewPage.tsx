@@ -44,7 +44,7 @@ export default function MidiPreviewPage() {
     <div className="transcribe">
       <div className="tx-head">
         <h1>MIDI 試聽</h1>
-        <p>選一個 MIDI 檔，用鋼琴音色播放，同時看卷簾和鍵盤上按了哪些鍵。</p>
+        <p>選一個 MIDI 檔，用鋼琴音色播放，同時用瀑布或五線譜看曲子，鍵盤上會亮起正在按的鍵。</p>
         <span className="privacy-pill">🔒 檔案只在你的瀏覽器裡讀取，不會上傳到伺服器</span>
         <p className="cross">
           想把錄音轉成 MIDI？請用 <Link to="/transcribe">音檔轉 MIDI</Link>。
@@ -96,7 +96,7 @@ export default function MidiPreviewPage() {
               </div>
             </div>
           </div>
-          <MidiPreview key={midi.id} notes={midi.notes} duration={midi.duration} />
+          <MidiPreview key={midi.id} notes={midi.notes} duration={midi.duration} timing={midi.timing} title={midi.name.replace(/\.midi?$/i, '')} />
         </section>
       )}
 

@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, type RefObject } from 'react';
+import { memo, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import type { Note } from './engine';
 
 const LOW = 21; // A0
@@ -24,6 +24,16 @@ const KEYS: Key[] = (() => {
   return keys;
 })();
 
+/**
+ * 某個音高的琴鍵在鍵盤上的水平範圍，以鍵盤總寬 width（px）計算。
+ * 瀑布檢視也用這個，確保落下的音符和琴鍵對齊。
+ */
+export function keyRect(pitch: number, width: number): { x: number; w: number; black: boolean } {
+  const k = KEYS[Math.min(Math.max(pitch, LOW), HIGH) - LOW];
+  const w = width / WHITE_COUNT;
+  return k.black ? { x: (k.slot + 1) * w - w * 0.3, w: w * 0.6, black: true } : { x: k.slot * w, w, black: false };
+}
+
 /** position 時正在按住的音高 */
 export function activePitches(notes: Note[], position: number): Set<number> {
   const out = new Set<number>();
@@ -39,10 +49,12 @@ interface Props {
   position: number;
   /** 點琴鍵試音 */
   onKey: (pitch: number) => void;
+  /** 放在鍵盤正上方、和鍵盤一起左右捲動的內容（瀑布） */
+  above?: ReactNode;
 }
 
 /** 88 鍵鍵盤：播放時亮起正在按的鍵 */
-export function PianoKeyboard({ notes, position, onKey }: Props) {
+export function PianoKeyboard({ notes, position, onKey, above }: Props) {
   const active = activePitches(notes, position);
   // 只有亮起的鍵改變時才重畫 88 個鍵
   const activeKey = [...active].sort((a, b) => a - b).join(',');
@@ -65,46 +77,40 @@ export function PianoKeyboard({ notes, position, onKey }: Props) {
     el.scrollTo({ left: (lo + hi) / 2 - el.clientWidth / 2, behavior: 'smooth' });
   }, [activeSet]);
 
-  return <Keys active={activeSet} onKey={onKey} scrollRef={scrollRef} />;
+  return (
+    <div className={`kbd-scroll${above ? ' with-fall' : ''}`} ref={scrollRef}>
+      {above}
+      <Keys active={activeSet} onKey={onKey} />
+    </div>
+  );
 }
 
 /** 某個音高的琴鍵中心在捲動內容中的 x 座標（px） */
 function keyCenter(el: HTMLDivElement, pitch: number): number {
-  const k = KEYS[Math.min(Math.max(pitch, LOW), HIGH) - LOW];
-  const w = el.scrollWidth / WHITE_COUNT;
-  return k.black ? (k.slot + 1) * w : (k.slot + 0.5) * w;
+  const r = keyRect(pitch, el.scrollWidth);
+  return r.x + r.w / 2;
 }
 
-const Keys = memo(function Keys({
-  active,
-  onKey,
-  scrollRef,
-}: {
-  active: Set<number>;
-  onKey: (pitch: number) => void;
-  scrollRef: RefObject<HTMLDivElement | null>;
-}) {
+const Keys = memo(function Keys({ active, onKey }: { active: Set<number>; onKey: (pitch: number) => void }) {
   const w = 100 / WHITE_COUNT;
   return (
-    <div className="kbd-scroll" ref={scrollRef}>
-      <div className="kbd" role="group" aria-label="鋼琴鍵盤，點琴鍵可以試音">
-        {KEYS.map((k) => (
-          <button
-            key={k.pitch}
-            type="button"
-            className={`${k.black ? 'kbd-black' : 'kbd-white'}${active.has(k.pitch) ? ' on' : ''}`}
-            style={k.black ? { left: `${(k.slot + 1) * w - w * 0.3}%`, width: `${w * 0.6}%` } : { left: `${k.slot * w}%`, width: `${w}%` }}
-            onPointerDown={(e) => {
-              e.preventDefault();
-              onKey(k.pitch);
-            }}
-            tabIndex={-1}
-            aria-label={`MIDI ${k.pitch}`}
-          >
-            {k.pitch % 12 === 0 && <span>C{k.pitch / 12 - 1}</span>}
-          </button>
-        ))}
-      </div>
+    <div className="kbd" role="group" aria-label="鋼琴鍵盤，點琴鍵可以試音">
+      {KEYS.map((k) => (
+        <button
+          key={k.pitch}
+          type="button"
+          className={`${k.black ? 'kbd-black' : 'kbd-white'}${active.has(k.pitch) ? ' on' : ''}`}
+          style={k.black ? { left: `${(k.slot + 1) * w - w * 0.3}%`, width: `${w * 0.6}%` } : { left: `${k.slot * w}%`, width: `${w}%` }}
+          onPointerDown={(e) => {
+            e.preventDefault();
+            onKey(k.pitch);
+          }}
+          tabIndex={-1}
+          aria-label={`MIDI ${k.pitch}`}
+        >
+          {k.pitch % 12 === 0 && <span>C{k.pitch / 12 - 1}</span>}
+        </button>
+      ))}
     </div>
   );
 });

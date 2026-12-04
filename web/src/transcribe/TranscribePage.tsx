@@ -227,7 +227,13 @@ export default function TranscribePage() {
             </button>
           </div>
 
-          <MidiPreview key={file?.name + String(audio.duration)} notes={notes} duration={audio.duration} original={audio.original} />
+          <MidiPreview
+            key={file?.name + String(audio.duration)}
+            notes={notes}
+            duration={audio.duration}
+            original={audio.original}
+            title={file?.name.replace(/\.[^.]+$/, '')}
+          />
 
           <details className="params">
             <summary>
