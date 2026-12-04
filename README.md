@@ -393,7 +393,6 @@ GROUP BY 1 ORDER BY 2 DESC;
 | POST | `/api/admin/reports/:id/resolve` | 結案（封鎖或駁回）🔒 |
 | GET / POST | `/api/admin/blocklist` | 封鎖清單 / 直接封鎖 🔒 |
 | DELETE | `/api/admin/blocklist/:id` | 解除封鎖 🔒 |
-
 | GET / POST | `/api/admin/setup` | 第一個管理者的網頁初始化（只在沒有管理者時可用） |
 | POST | `/api/admin/auth/login`、`/api/admin/auth/totp` | 登入（帳密 → TOTP） |
 | GET / POST | `/api/admin/auth/me`、`logout`、`password`、`devices` | 我的帳號、登出、改密碼、信任裝置 🔒 |

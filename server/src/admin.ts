@@ -530,12 +530,15 @@ export function registerAdmin(app: FastifyInstance, o: AdminOptions) {
   });
 
   // ---------- 每小時清理 ----------
-  const cleanup = () =>
+  const cleanup = () => {
+    // 啟動時資料庫還沒好的話，設定在這裡補讀
+    if (!settings.loaded) void settings.load().then((ok) => ok && app.log.info('[settings] 已從資料庫讀回設定'));
     db.write(async (p) => {
       const r = await AdminStore.cleanup(p);
       const a = await audit.cleanup(p);
       if (r.sessions || r.devices || a) app.log.info({ ...r, audit: a }, '[admin] 清除過期 session / 信任裝置 / 稽核紀錄');
     });
+  };
   setTimeout(cleanup, 60_000).unref();
   setInterval(cleanup, 3600_000).unref();
 }
