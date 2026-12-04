@@ -44,7 +44,8 @@
 .adm-tabs button:hover { color: var(--text); }
 .adm-tabs button.active { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
 
-.adm-stack { display: flex; flex-direction: column; gap: 12px; }
+.adm-stack { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.adm-stack > * { min-width: 0; }
 .adm-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .adm-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .adm-panel { background: var(--panel); border: 1px solid var(--border); border-radius: var(--adm-radius); padding: 14px; }
@@ -190,7 +191,7 @@
 @media (max-width: 600px) {
   .adm-shell { padding: 12px 12px 32px; }
   .adm-inline-form { flex-direction: column; align-items: stretch; }
-  .adm-field.narrow { flex: 1; }
+  .adm-inline-form .adm-field, .adm-field.narrow { flex: none; }
   .adm-toolbar > .adm-row { width: 100%; }
   .adm-toolbar > .adm-row > .adm-input { flex: 1 1 140px; }
   .adm-video img { width: 88px; }

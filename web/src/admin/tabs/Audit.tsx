@@ -95,7 +95,7 @@ export function Audit() {
             className="adm-input"
             value={actorInput}
             onChange={(e) => setActorInput(e.target.value)}
-            placeholder="操作者（帳號 / token / cli）"
+            placeholder="操作者（帳號 / cli）"
             aria-label="依操作者篩選"
           />
           <select className="adm-input" value={action} onChange={(e) => setAction(e.target.value)} aria-label="依動作篩選">

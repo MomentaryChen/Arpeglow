@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import './admin.css';
 import { adminApi, setSessionLostHandler } from './api';
 import { Login, type LoginMode } from './Login';
@@ -54,9 +54,14 @@ export default function AdminApp() {
   const [checking, setChecking] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
   const [mode, setMode] = useState<LoginMode>('login');
+  // 已經登出後才回來的舊請求（401）不要把「已登出」改成「登入已過期」
+  const loggedIn = useRef(false);
+  loggedIn.current = !!user;
 
   useEffect(() => {
     setSessionLostHandler(() => {
+      if (!loggedIn.current) return;
+      loggedIn.current = false;
       setNotice('登入已過期或已被登出，請重新登入');
       setUser(null);
     });
@@ -82,6 +87,7 @@ export default function AdminApp() {
           <Shell
             user={user}
             onLoggedOut={(msg) => {
+              loggedIn.current = false;
               setNotice(msg);
               setUser(null);
             }}
@@ -93,6 +99,7 @@ export default function AdminApp() {
             notice={notice}
             onDone={(u) => {
               setNotice(null);
+              setMode('login'); // 初始化完成後，之後登出 / 過期都回到一般登入
               setUser(u);
             }}
           />

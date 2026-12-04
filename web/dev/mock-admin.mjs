@@ -187,7 +187,7 @@ createServer(async (req, res) => {
   if (!me) return fail(res, 401, 'UNAUTHORIZED');
 
   // ---- 需要 session ----
-  if (p === '/api/admin/auth/me') return send(res, 200, { user: pub(me), via: 'session' });
+  if (p === '/api/admin/auth/me') return send(res, 200, { user: pub(me) });
   if (p === '/api/admin/auth/logout' && m === 'POST') {
     sessions.delete(c.yt2_admin_session);
     log(me.username, 'auth.logout');

@@ -7,7 +7,7 @@ const SOURCE_TEXT: Record<SettingItem['source'], string> = { db: '後台設定',
 
 const SECRET_TEXT: [keyof SettingsResponse['secrets'], string][] = [
   ['youtubeApiKey', 'YouTube API 金鑰（YOUTUBE_API_KEY）'],
-  ['adminToken', '唯讀管理 Token（ADMIN_TOKEN）'],
+  ['adminToken', '初始化金鑰（ADMIN_TOKEN）'],
   ['database', '資料庫（DATABASE_URL）'],
 ];
 

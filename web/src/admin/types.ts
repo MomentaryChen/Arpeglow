@@ -36,8 +36,7 @@ export type LoginResponse =
   | { step: 'totp_setup'; challengeId: string; secret: string; otpauthUri: string };
 
 export interface MeResponse {
-  user: AdminUser | null;
-  via: 'session' | 'token';
+  user: AdminUser;
 }
 
 // ---------- 稽核 ----------

@@ -28,7 +28,7 @@ export class AdminApiError extends Error {
   }
 }
 
-/** session 失效（401 或 403 SESSION_REQUIRED）時呼叫，由 AdminApp 設定：回到登入畫面 */
+/** session 失效（401）時呼叫，由 AdminApp 設定：回到登入畫面 */
 let onSessionLost: (() => void) | null = null;
 export function setSessionLostHandler(fn: (() => void) | null) {
   onSessionLost = fn;
@@ -43,7 +43,6 @@ const ERROR_TEXT: Record<string, string> = {
   INVALID_SETUP_KEY: '初始化金鑰錯誤',
   SETUP_DISABLED: '伺服器沒有設定 ADMIN_TOKEN，無法初始化',
   SETUP_COMPLETED: '已經有管理者了，請直接登入',
-  SESSION_REQUIRED: '需要登入後才能操作',
   UNAUTHORIZED: '尚未登入或登入已過期',
   DATABASE_UNAVAILABLE: '資料庫未設定或無法連線',
   DATABASE_DISABLED: '資料庫未設定或無法連線',
@@ -79,7 +78,7 @@ async function request<T>(method: string, path: string, body?: unknown, opts: Op
   let message: string = data?.message ?? ERROR_TEXT[code] ?? `請求失敗（${res.status}）`;
   if (res.status === 429 && retry) message += `（約 ${Math.ceil(retry / 60)} 分鐘後再試）`;
   const err = new AdminApiError(res.status, code, message, retry);
-  if (!opts.noRedirect && (res.status === 401 || (res.status === 403 && code === 'SESSION_REQUIRED'))) {
+  if (!opts.noRedirect && res.status === 401) {
     onSessionLost?.();
   }
   throw err;
