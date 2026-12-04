@@ -111,6 +111,17 @@ export class Blocklist {
     return false;
   }
 
+  /** 單一網址是否被封鎖（依網址或網域） */
+  isUrlBlocked(url: string): boolean {
+    let host = '';
+    try {
+      host = new URL(url).hostname.replace(/^www\./, '').toLowerCase();
+    } catch {
+      return false;
+    }
+    return this.linkBlocked({ url, host } as ExtractedLink);
+  }
+
   /**
    * 套用封鎖：移除被封鎖的影片 / 頻道；移除被封鎖的連結並重新計算標記。
    * 不修改傳入的物件（它們可能是快取共用的）。

@@ -3,10 +3,12 @@ import { track } from '../api';
 import { decodeHtml, formatCount, formatDate } from '../format';
 import { LICENSE_DISCLAIMER, licenseBadges } from '../license';
 import type { ExtractedLink, VideoResult } from '../types';
+import { LinkGate } from './LinkGate';
 import { ReportDialog } from './ReportDialog';
 
 export function Detail({ video }: { video: VideoResult }) {
   const [report, setReport] = useState<{ url?: string } | null>(null);
+  const [gate, setGate] = useState<ExtractedLink | null>(null);
   const lic = licenseBadges(video);
   const groups: [string, ExtractedLink[]][] = [
     ['🎼 MIDI 連結', video.links.filter((l) => l.kind === 'midi')],
@@ -75,9 +77,10 @@ export function Detail({ video }: { video: VideoResult }) {
               <ul>
                 {links.map((l) => (
                   <li key={l.url}>
-                    <a href={l.url} target="_blank" rel="noopener noreferrer nofollow" onClick={() => trackLink(l.url)}>
+                    {/* 不直接連出去：先開「離開本站確認」做安全檢查 */}
+                    <button type="button" className="link-open" title={l.url} onClick={() => setGate(l)}>
                       {l.label || l.host}
-                    </a>
+                    </button>
                     <span className="host">
                       {l.trusted && <span title="此網站聲明採自由授權 / 公有領域政策">✓ </span>}
                       {l.host}
@@ -97,6 +100,21 @@ export function Detail({ video }: { video: VideoResult }) {
           ⚑ 檢舉這部影片 / 要求下架
         </button>
       </div>
+
+      {gate && (
+        <LinkGate
+          link={gate}
+          onClose={() => setGate(null)}
+          onGo={() => {
+            trackLink(gate.url);
+            setGate(null);
+          }}
+          onReport={() => {
+            setReport({ url: gate.url });
+            setGate(null);
+          }}
+        />
+      )}
 
       {report && (
         <ReportDialog

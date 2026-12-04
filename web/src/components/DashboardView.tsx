@@ -1,16 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { getDashboard } from '../api';
 import { formatDateTime, formatRelative } from '../format';
 import type { Dashboard, DashboardVideo, VideoResult } from '../types';
-import { VideoCard } from './VideoCard';
+import { VideoTile } from './VideoTile';
 
 type SectionKey = 'featured' | 'trending' | 'recent' | 'searchedMidi';
 
-const SECTIONS: { key: SectionKey; title: string; hint: string }[] = [
-  { key: 'featured', title: '⭐ 精選', hint: '站長推薦的 MIDI 影片' },
-  { key: 'trending', title: '🔥 近 7 天熱門', hint: '大家最常點開、點下載的影片' },
-  { key: 'recent', title: '🕒 大家剛剛在看', hint: '最近被點開的影片' },
-  { key: 'searchedMidi', title: '🎼 大家搜過的 MIDI 影片', hint: '其他使用者搜尋過、附 MIDI 連結，依讚數排序' },
+/** 依優先順序排列；同一部影片只出現在第一個符合的區塊 */
+const SECTIONS: { key: SectionKey; title: string; hint: string; layout: 'carousel' | 'grid' }[] = [
+  { key: 'featured', title: '⭐ 精選', hint: '站長推薦', layout: 'carousel' },
+  { key: 'trending', title: '🔥 近 7 天熱門', hint: '最常被點開、點下載', layout: 'carousel' },
+  { key: 'recent', title: '🕒 大家剛剛在看', hint: '最近被點開', layout: 'carousel' },
+  { key: 'searchedMidi', title: '🎼 大家搜過的 MIDI', hint: '附 MIDI 連結，依讚數排序', layout: 'grid' },
 ];
 
 export function DashboardView({
@@ -18,9 +19,10 @@ export function DashboardView({
   onSelect,
   onLoaded,
 }: {
+  /** null = 不顯示選取狀態（手機沒有側邊播放器） */
   selectedId: string | null;
   onSelect: (v: VideoResult) => void;
-  onLoaded: (first: VideoResult | null) => void;
+  onLoaded?: (first: VideoResult | null) => void;
 }) {
   const [data, setData] = useState<Dashboard | null>(null);
   const [failed, setFailed] = useState(false);
@@ -31,7 +33,7 @@ export function DashboardView({
       .then((d) => {
         setData(d);
         const first = d.featured[0] ?? d.trending[0] ?? d.searchedMidi[0] ?? d.recent[0] ?? null;
-        onLoaded(first);
+        onLoaded?.(first);
       })
       .catch((e) => {
         if (e.name !== 'AbortError') setFailed(true);
@@ -40,10 +42,19 @@ export function DashboardView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (failed) return <div className="empty">Dashboard 暫時無法載入，直接在上方搜尋歌名即可。</div>;
-  if (!data) return <div className="empty">載入中…</div>;
+  // 跨區塊去重：同一部影片只出現一次
+  const sections = useMemo(() => {
+    if (!data) return [];
+    const seen = new Set<string>();
+    return SECTIONS.map((s) => {
+      const items = data[s.key].filter((v) => !seen.has(v.id));
+      items.forEach((v) => seen.add(v.id));
+      return { ...s, items };
+    }).filter((s) => s.items.length > 0);
+  }, [data]);
 
-  const sections = SECTIONS.filter((s) => data[s.key].length > 0);
+  if (failed) return <div className="empty">首頁暫時無法載入，直接在上方搜尋歌名即可。</div>;
+  if (!data) return <div className="empty">載入中…</div>;
   if (sections.length === 0) {
     return (
       <div className="empty">
@@ -68,19 +79,68 @@ export function DashboardView({
     <div className="dashboard">
       {sections.map((s) => (
         <section key={s.key} className="dash-section">
-          <h2>
-            {s.title} <span>{s.hint}</span>
-          </h2>
-          <ul>
-            {data[s.key].map((v) => (
-              <li key={v.id}>
-                <VideoCard video={v} selected={selectedId === v.id} onSelect={onSelect} extra={extra(s.key, v)} />
-              </li>
-            ))}
-          </ul>
+          <header className="dash-head">
+            <h2>{s.title}</h2>
+            <span className="dash-hint">{s.hint}</span>
+            <span className="dash-count">{s.items.length}</span>
+          </header>
+          {s.layout === 'carousel' ? (
+            <Carousel>
+              {s.items.map((v) => (
+                <li key={v.id}>
+                  <VideoTile video={v} selected={selectedId === v.id} onSelect={onSelect} extra={extra(s.key, v)} />
+                </li>
+              ))}
+            </Carousel>
+          ) : (
+            <ul className="tile-grid">
+              {s.items.map((v) => (
+                <li key={v.id}>
+                  <VideoTile video={v} selected={selectedId === v.id} onSelect={onSelect} extra={extra(s.key, v)} />
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       ))}
       <p className="note">資料更新時間：{formatDateTime(data.generatedAt)}</p>
+    </div>
+  );
+}
+
+/** 橫向輪播：手機用手指滑；桌面版（滑鼠）顯示左右箭頭 */
+function Carousel({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLUListElement>(null);
+  const [edge, setEdge] = useState({ start: true, end: false });
+
+  const update = () => {
+    const el = ref.current;
+    if (!el) return;
+    setEdge({ start: el.scrollLeft <= 4, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 4 });
+  };
+  useEffect(() => {
+    update();
+    addEventListener('resize', update);
+    return () => removeEventListener('resize', update);
+  }, []);
+
+  const scrollBy = (dir: 1 | -1) => ref.current?.scrollBy({ left: dir * ref.current.clientWidth * 0.85, behavior: 'smooth' });
+
+  return (
+    <div className="carousel">
+      <ul ref={ref} className="carousel-track" onScroll={update}>
+        {children}
+      </ul>
+      {!edge.start && (
+        <button className="carousel-arrow prev" onClick={() => scrollBy(-1)} aria-label="往左">
+          ‹
+        </button>
+      )}
+      {!edge.end && (
+        <button className="carousel-arrow next" onClick={() => scrollBy(1)} aria-label="往右">
+          ›
+        </button>
+      )}
     </div>
   );
 }

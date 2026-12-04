@@ -38,6 +38,7 @@ export interface SiteConfig {
   siteName: string;
   operatorName: string | null;
   contactEmail: string | null;
+  contactGithub: string | null;
   governingLaw: string | null;
   legalEffectiveDate: string | null;
   consentVersion: string;
@@ -69,4 +70,24 @@ export interface Dashboard {
   trending: DashboardVideo[];
   recent: DashboardVideo[];
   searchedMidi: DashboardVideo[];
+}
+
+export interface LinkWarning {
+  code: string;
+  level: 'danger' | 'warn' | 'info';
+  message: string;
+}
+
+/** /api/link-check 的回應 */
+export interface LinkCheck {
+  url: string;
+  host: string;
+  finalUrl: string;
+  finalHost: string;
+  shortener: boolean;
+  expanded: boolean;
+  hops: string[];
+  verdict: 'ok' | 'warn' | 'danger' | 'blocked';
+  blocked: boolean;
+  warnings: LinkWarning[];
 }
