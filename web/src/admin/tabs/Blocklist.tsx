@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { adminApi } from '../api';
 import type { BlockEntry, BlockKind } from '../types';
-import { ErrorBox, errorText, fmtTime, useConfirm, useLoad } from '../ui';
+import { PageHeader, ErrorBox, errorText, fmtTime, useConfirm, useLoad } from '../ui';
 
 const KINDS: [BlockKind, string, string][] = [
   ['video', '影片', 'YouTube 網址或 11 碼影片 ID'],
@@ -78,12 +78,11 @@ export function Blocklist() {
 
   return (
     <div className="adm-stack">
-      <div className="adm-toolbar">
-        <h2>封鎖清單</h2>
+      <PageHeader tab="blocklist">
         <button className="adm-btn" onClick={() => void list.reload()}>
           重新整理
         </button>
-      </div>
+      </PageHeader>
       <form className="adm-panel adm-inline-form" onSubmit={add}>
         <label className="adm-field">
           <span>種類</span>

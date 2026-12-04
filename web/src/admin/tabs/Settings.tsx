@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { adminApi } from '../api';
 import type { SettingItem, SettingsResponse } from '../types';
-import { ErrorBox, errorText, fmtTime, useConfirm, useLoad } from '../ui';
+import { PageHeader, ErrorBox, errorText, fmtTime, useConfirm, useLoad } from '../ui';
 
 const SOURCE_TEXT: Record<SettingItem['source'], string> = { db: '後台設定', env: '環境變數', default: '程式預設' };
 
@@ -20,12 +20,11 @@ export function Settings() {
 
   return (
     <div className="adm-stack">
-      <div className="adm-toolbar">
-        <h2>設定</h2>
+      <PageHeader tab="settings">
         <button className="adm-btn" onClick={() => void data.reload()}>
           重新整理
         </button>
-      </div>
+      </PageHeader>
       <p className="adm-muted adm-small adm-tight">
         環境變數是預設值，在這裡修改的值優先。標示「重啟後生效」的設定要重新啟動伺服器才會套用。
       </p>

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { adminApi } from '../api';
 import type { AdminUser } from '../types';
-import { ErrorBox, OneTimeSecret, errorText, fmtTime, useConfirm, useLoad } from '../ui';
+import { PageHeader, ErrorBox, OneTimeSecret, errorText, fmtTime, useConfirm, useLoad } from '../ui';
 
 const USERNAME_RE = /^[a-z0-9_.-]{3,32}$/;
 
@@ -74,12 +74,11 @@ export function Users({ me }: { me: AdminUser }) {
   const now = Date.now();
   return (
     <div className="adm-stack">
-      <div className="adm-toolbar">
-        <h2>管理員</h2>
+      <PageHeader tab="users">
         <button className="adm-btn" onClick={() => void list.reload()}>
           重新整理
         </button>
-      </div>
+      </PageHeader>
       <form className="adm-panel adm-inline-form" onSubmit={create}>
         <label className="adm-field grow">
           <span>新增管理員帳號（3–32 字，小寫英數與 _ . -）</span>

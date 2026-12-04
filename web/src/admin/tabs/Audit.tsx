@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { adminApi } from '../api';
 import type { AuditEntry } from '../types';
-import { ErrorBox, errorText, fmtTime } from '../ui';
+import { PageHeader, ErrorBox, errorText, fmtTime } from '../ui';
 
 const ACTIONS: [string, string][] = [
   ['admin.setup', '初始化第一個管理者'],
@@ -88,8 +88,7 @@ export function Audit() {
 
   return (
     <div className="adm-stack">
-      <div className="adm-toolbar">
-        <h2>稽核紀錄</h2>
+      <PageHeader tab="audit">
         <div className="adm-row">
           <input
             className="adm-input"
@@ -110,7 +109,7 @@ export function Audit() {
             重新整理
           </button>
         </div>
-      </div>
+      </PageHeader>
       <p className="adm-muted adm-small adm-tight">
         失敗的登入以紅色標示；未登入者的失敗登入不記錄 IP，操作者顯示為「?嘗試的帳號」。
       </p>

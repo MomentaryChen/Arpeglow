@@ -14,23 +14,11 @@ import { Settings } from './tabs/Settings';
 import { Audit } from './tabs/Audit';
 import { Users } from './tabs/Users';
 import { Account } from './tabs/Account';
-
-const TABS = [
-  ['overview', '總覽'],
-  ['reports', '檢舉'],
-  ['blocklist', '封鎖清單'],
-  ['featured', '精選影片'],
-  ['cache', '快取'],
-  ['settings', '設定'],
-  ['audit', '稽核紀錄'],
-  ['users', '管理員'],
-  ['account', '我的帳號'],
-] as const;
-type Tab = (typeof TABS)[number][0];
+import { TABS, type Tab } from './nav';
 
 function tabFromHash(): Tab {
   const h = location.hash.replace(/^#/, '');
-  return (TABS.find(([k]) => k === h)?.[0] ?? 'overview') as Tab;
+  return TABS.find((t) => t.key === h)?.key ?? 'overview';
 }
 
 /** /admin 期間加上 noindex，離開時移除 */
@@ -112,6 +100,7 @@ export default function AdminApp() {
 
 function Shell({ user, onLoggedOut }: { user: AdminUser; onLoggedOut: (msg: string) => void }) {
   const [tab, setTab] = useState<Tab>(tabFromHash);
+  const [openReports, setOpenReports] = useState<number | null>(null);
   const confirm = useConfirm();
 
   useEffect(() => {
@@ -120,9 +109,22 @@ function Shell({ user, onLoggedOut }: { user: AdminUser; onLoggedOut: (msg: stri
     return () => removeEventListener('hashchange', onHash);
   }, []);
 
+  // 側邊欄「檢舉」的待處理數量：每次切換分頁時更新（處理完檢舉、切到別頁就會變少）
+  useEffect(() => {
+    let alive = true;
+    adminApi
+      .reports('open')
+      .then((r) => alive && setOpenReports(r.items.length))
+      .catch(() => alive && setOpenReports(null));
+    return () => {
+      alive = false;
+    };
+  }, [tab]);
+
   function go(t: Tab) {
     setTab(t);
     history.replaceState(null, '', `${location.pathname}#${t}`);
+    scrollTo({ top: 0 });
   }
 
   async function logout() {
@@ -135,31 +137,58 @@ function Shell({ user, onLoggedOut }: { user: AdminUser; onLoggedOut: (msg: stri
     onLoggedOut('已登出');
   }
 
+  const groups = [...new Set(TABS.map((t) => t.group))];
+
   return (
     <div className="adm-shell">
-      <header className="adm-header">
+      <aside className="adm-side">
         <div className="adm-brand">
           <BrandMark size={24} /> yt2MIDI <span>管理後台</span>
         </div>
-        <div className="adm-user">
-          <span className="adm-muted">{user.username}</span>
-          <a href="/" className="adm-btn small">
-            回到網站
-          </a>
-          <button className="adm-btn small" onClick={logout}>
-            登出
-          </button>
+        <nav className="adm-nav" aria-label="後台分頁">
+          {groups.map((g) => (
+            <div key={g} className="adm-nav-group">
+              <div className="adm-nav-label">{g}</div>
+              {TABS.filter((t) => t.group === g).map((t) => (
+                <button
+                  key={t.key}
+                  aria-current={tab === t.key ? 'page' : undefined}
+                  className={tab === t.key ? 'active' : ''}
+                  onClick={() => go(t.key)}
+                >
+                  <span className="adm-nav-icon" aria-hidden>
+                    {t.icon}
+                  </span>
+                  <span className="adm-nav-text">{t.label}</span>
+                  {t.key === 'reports' && !!openReports && (
+                    <span className="adm-nav-badge" title={`${openReports} 筆待處理`}>
+                      {openReports}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          ))}
+        </nav>
+        <div className="adm-side-foot">
+          <div className="adm-me">
+            <span className="adm-avatar" aria-hidden>
+              {user.username.slice(0, 1).toUpperCase()}
+            </span>
+            <span className="adm-break">{user.username}</span>
+          </div>
+          <div className="adm-row">
+            <a href="/" className="adm-btn small">
+              回到網站
+            </a>
+            <button className="adm-btn small" onClick={logout}>
+              登出
+            </button>
+          </div>
         </div>
-      </header>
-      <nav className="adm-tabs" role="tablist">
-        {TABS.map(([k, label]) => (
-          <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'active' : ''} onClick={() => go(k)}>
-            {label}
-          </button>
-        ))}
-      </nav>
+      </aside>
       <main className="adm-main">
-        {tab === 'overview' && <Overview />}
+        {tab === 'overview' && <Overview onGo={go} openReports={openReports} />}
         {tab === 'reports' && <Reports />}
         {tab === 'blocklist' && <Blocklist />}
         {tab === 'featured' && <Featured />}
