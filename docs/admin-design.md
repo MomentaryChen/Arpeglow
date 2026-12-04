@@ -26,11 +26,11 @@
 
 | 方式 | 用途 | 權限 |
 |---|---|---|
-| **Session cookie**（帳密 + TOTP 登入） | 管理介面 | 全部 `/api/admin/*` |
-| `Authorization: Bearer <ADMIN_TOKEN>` | curl / 腳本 | **只允許 GET**（唯讀）。任何會修改資料的請求一律 403 `SESSION_REQUIRED` |
+| **Session cookie**（帳密 + TOTP 登入；信任裝置可免 TOTP） | 管理介面與所有管理 API | 全部 `/api/admin/*`（讀取與修改） |
 
-- 沒設定 `ADMIN_TOKEN` 時，token 方式停用（不再讓整個 admin API 回 404）。
-- 稽核紀錄裡 token 呼叫的 actor 記為 `token`（GET 不記稽核，只有登入事件和修改才記）。
+- **`ADMIN_TOKEN` 只用來初始化第一位管理者**（見「網頁初始化」）。它**不能**當作 API 的 Bearer token 使用，
+  `Authorization` header 一律忽略。所有 `/api/admin/*`（setup 與 auth 的登入端點除外）沒有有效 session 就回 401 `UNAUTHORIZED`。
+- 原本「沒設定 ADMIN_TOKEN 時整個 admin API 回 404」的行為移除。
 
 ### 修改類請求（POST / PUT / PATCH / DELETE）的 CSRF 防護
 
@@ -179,7 +179,7 @@ CREATE INDEX IF NOT EXISTS admin_trusted_devices_user_idx ON admin_trusted_devic
 CREATE TABLE IF NOT EXISTS admin_audit (
   id          bigserial PRIMARY KEY,
   created_at  timestamptz NOT NULL DEFAULT now(),
-  actor       text NOT NULL,          -- username | 'token' | 'cli' | 'system' | 嘗試的帳號（失敗登入，前綴 '?'）
+  actor       text NOT NULL,          -- username | 'cli' | 'system' | 嘗試的帳號（失敗登入，前綴 '?'）
   action      text NOT NULL,          -- 見下表
   target      text,                   -- 例如 'blocklist:12'、'setting:siteName'、'user:alice'
   detail      jsonb,                  -- before / after 等；絕不放密碼、TOTP code、secret、token
@@ -218,7 +218,7 @@ CREATE TABLE IF NOT EXISTS settings (
 |---|---|---|---|
 | POST | `/api/admin/auth/login` | `{username, password}` | 見登入流程 |
 | POST | `/api/admin/auth/totp` | `{challengeId, code, rememberDevice: boolean}` | `{step:'done', user}` |
-| GET | `/api/admin/auth/me` | | `{user, via:'session'\|'token'}` 或 401 |
+| GET | `/api/admin/auth/me` | | `{user}` 或 401 |
 | POST | `/api/admin/auth/logout` | | 204，清除 session cookie（不清信任裝置） |
 | POST | `/api/admin/auth/password` | `{currentPassword, newPassword}` | 204。新密碼 ≥ 12 字 |
 | GET | `/api/admin/auth/devices` | | `{items: TrustedDevice[], currentId: number\|null}` |
@@ -307,7 +307,7 @@ env 是預設值，資料庫的值優先。
 ### 既有的管理 API
 
 `/api/admin/stats`、`featured`、`reports`、`blocklist`、`cache` 的路徑與回應**不變**，只把驗證換成新的
-`requireAdmin`（session 或唯讀 token），修改類加上 CSRF 檢查與稽核紀錄。
+`requireAdmin`（只接受 session），修改類加上 CSRF 檢查與稽核紀錄。
 
 ## 前端
 
@@ -315,7 +315,7 @@ env 是預設值，資料庫的值優先。
 - `/admin` 不顯示同意視窗、不送使用紀錄（track）。
 - 伺服器對 `/admin` 回應加 `X-Robots-Tag: noindex, nofollow`；前端也在 `/admin` 設 `<meta name="robots" content="noindex">`。
 - 所有 fetch 用 `credentials: 'same-origin'`，修改類帶 `Content-Type: application/json`。
-- 401 → 回到登入畫面；403 `SESSION_REQUIRED` 同樣處理。
+- 401 → 回到登入畫面。
 
 畫面：
 
@@ -335,7 +335,7 @@ env 是預設值，資料庫的值優先。
 
 ## 驗收
 
-- 未登入呼叫任何 `/api/admin/*` 修改 → 401；用 ADMIN_TOKEN 呼叫修改 → 403 `SESSION_REQUIRED`；用 ADMIN_TOKEN GET → 200。
+- 未登入呼叫任何 `/api/admin/*`（讀取或修改）→ 401；帶 `Authorization: Bearer <ADMIN_TOKEN>` 呼叫任何 `/api/admin/*` → 一樣 401（token 不能當 API 金鑰）。
 - 密碼對、TOTP 錯 → 失敗；同一個 TOTP code 用第二次 → 失敗。
 - 勾選記住裝置後登出再登入：只需要帳密。撤銷該裝置後：又需要 TOTP。
 - 改密碼後：其他 session 與所有信任裝置失效。
