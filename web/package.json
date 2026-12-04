@@ -14,7 +14,8 @@
     "@tonejs/midi": "^2.0.28",
     "qrcode": "^1.5.4",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "vexflow": "^4.2.5"
   },
   "devDependencies": {
     "@types/qrcode": "^1.5.6",

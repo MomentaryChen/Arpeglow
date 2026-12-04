@@ -96,7 +96,7 @@ export default function MidiPreviewPage() {
               </div>
             </div>
           </div>
-          <MidiPreview key={midi.id} notes={midi.notes} duration={midi.duration} />
+          <MidiPreview key={midi.id} notes={midi.notes} duration={midi.duration} timing={midi.timing} title={midi.name.replace(/\.midi?$/i, '')} />
         </section>
       )}
 
