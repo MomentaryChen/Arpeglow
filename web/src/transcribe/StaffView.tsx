@@ -1,117 +1,215 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Accidental, Beam, Dot, ModifierContext, Renderer, Stave, StaveNote, StaveTie, TickContext, Voice } from 'vexflow/bravura';
 import type { Note } from './engine';
+import { buildScore, DURATIONS, type Measure, type ScoreEvent } from './score';
+import { beatToSec, keySpec, type Timing } from './timing';
 import { useTheme } from '../theme';
 
-/** 線距（px），整張譜的尺寸都以它為基準 */
-const G = 12;
-const HEIGHT = 330;
-/** 左側譜號區寬度 */
-const CLEF_W = 58;
+/** VexFlow 的線距是 10，整張譜放大這麼多倍畫 */
+const S = 1.15;
+/** 高音譜 / 低音譜 Stave 的 y（VexFlow 單位）。Stave 的第一條線在 y + 40 */
+const TREBLE_Y = 0;
+const BASS_Y = 90;
+const LINE_TOP = 40;
+const TREBLE_TOP = TREBLE_Y + LINE_TOP;
+const BASS_BOTTOM = BASS_Y + LINE_TOP + 40;
+/** 整條譜的高度（px） */
+const HEIGHT = Math.round((BASS_BOTTOM + 70) * S);
+/** 十條譜線的 y（px） */
+const STAFF_LINE_YS = [TREBLE_TOP, BASS_Y + LINE_TOP].flatMap((top) => [0, 1, 2, 3, 4].map((i) => Math.round((top + i * 10) * S)));
+/** 時間 0 前面留的空間（px），放第一個音的升降記號 */
+const LEAD = 30;
+/** 小節線畫在下一小節第一拍前面這麼多（VexFlow 單位），不要和拍點上的音疊在一起 */
+const BAR_GAP = 13;
 /** 播放線固定在譜號區右邊、可視寬度的這個比例處（像 Simply Piano：譜往左流、游標不動） */
 const CURSOR_AT = 0.25;
-/** 高音譜表最上線（F5）與最下線（E4）的 y */
-const TREBLE_TOP = 84;
-const TREBLE_BOTTOM = TREBLE_TOP + 4 * G;
-/** 低音譜表最上線（A3）與最下線（G2）的 y；中間留給中央 C 附近的加線 */
-const BASS_TOP = TREBLE_BOTTOM + 6 * G;
-const BASS_BOTTOM = BASS_TOP + 4 * G;
 
-/** 自然音級：音高 → 第幾個白鍵（C0 = 0）與是否升記號。黑鍵一律寫成升記號 */
-const LETTER = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6];
-const SHARP = new Set([1, 3, 6, 8, 10]);
-/** 以自然音級計：E4 = 30（高音譜最下線）、G2 = 18（低音譜最下線） */
-const step = (pitch: number) => (Math.floor(pitch / 12) - 1) * 7 + LETTER[pitch % 12];
-const TREBLE_LO = 30; // E4
-const TREBLE_HI = 38; // F5
-const BASS_LO = 18; // G2
-const BASS_HI = 26; // A3
-/** 超出這麼多條加線就移八度畫並標 8va / 8vb，免得加線疊成一座塔 */
-const MAX_LEDGER_STEPS = 10;
+const SHARP_NAMES = ['c', 'c#', 'd', 'd#', 'e', 'f', 'f#', 'g', 'g#', 'a', 'a#', 'b'];
+const FLAT_NAMES = ['c', 'db', 'd', 'eb', 'e', 'f', 'gb', 'g', 'ab', 'a', 'bb', 'b'];
 
 const PALETTE = {
-  dark: { bg: '#161a22', line: '#8b93a7', ink: '#f4f6fb', past: '#79819a', on: '#4ade80', head: '#22c55e', tail: 0.35, label: '#79819a', grid: '#232836', panel: '#161a22' },
-  light: { bg: '#ffffff', line: '#5e6678', ink: '#0f1115', past: '#9aa1b1', on: '#16a34a', head: '#16a34a', tail: 0.3, label: '#5e6678', grid: '#eef0f5', panel: '#ffffff' },
+  dark: { line: '#8b93a7', ink: '#f4f6fb', past: '#79819a', on: '#4ade80', head: '#22c55e' },
+  light: { line: '#5e6678', ink: '#0f1115', past: '#9aa1b1', on: '#16a34a', head: '#16a34a' },
 };
+type Colors = (typeof PALETTE)['dark'];
 
-/** 這台裝置的字型畫不畫得出 𝄞 / 𝄢（畫不出來就退回字母 G / F） */
-let clefGlyphsOk: boolean | null = null;
-function hasClefGlyphs(): boolean {
-  if (clefGlyphsOk !== null) return clefGlyphsOk;
-  try {
-    const cv = document.createElement('canvas');
-    cv.width = cv.height = 40;
-    const g = cv.getContext('2d', { willReadFrequently: true })!;
-    const draw = (ch: string) => {
-      g.clearRect(0, 0, 40, 40);
-      g.font = `30px ${CLEF_FONT}`;
-      g.fillText(ch, 4, 32);
-      return g.getImageData(0, 0, 40, 40).data.join(',');
-    };
-    // 和一個一定沒有字形的私用區字元比較：一樣就代表畫出來的是「豆腐」
-    clefGlyphsOk = draw('𝄞') !== draw('\u{10FFFD}');
-  } catch {
-    clefGlyphsOk = false;
-  }
-  return clefGlyphsOk;
-}
-const CLEF_FONT = '"Noto Music", "Segoe UI Symbol", "Apple Symbols", "Bravura", serif';
-
-interface Placed {
-  note: Note;
-  y: number;
-  sharp: boolean;
-  /** 偏移幾個符頭寬（和弦裡相鄰二度要錯開） */
-  shift: number;
-  ledgers: number[];
-  octaveMark: '' | '8va' | '8vb';
+interface Strip {
+  /** SVG 寬度（px） */
+  width: number;
+  /** 依開始時間排序的音符（秒），用來把正在響 / 已經彈過的音變色 */
+  events: { start: number; end: number; el: SVGElement | undefined }[];
 }
 
-/** 把一個音放到大譜表上：中央 C 以上高音譜、以下低音譜 */
-function place(n: Note): Omit<Placed, 'shift'> {
-  const sharp = SHARP.has(n.pitch % 12);
-  let s = step(n.pitch);
-  const treble = n.pitch >= 60;
-  let octaveMark: Placed['octaveMark'] = '';
-  if (treble && s > TREBLE_HI + MAX_LEDGER_STEPS) {
-    s -= 7;
-    octaveMark = '8va';
-  } else if (!treble && s < BASS_LO - MAX_LEDGER_STEPS) {
-    s += 7;
-    octaveMark = '8vb';
+/**
+ * 把整首曲子畫成一條長長的大譜表（SVG）：正規的音符圖形（符頭、符桿、符尾、符槓、休止符、連結線、升降記號），
+ * 水平位置依拍子的時間排，所以譜面往左流時每個音剛好在彈的那一刻碰到播放線。
+ */
+function renderStrip(host: HTMLDivElement, measures: Measure[], timing: Timing, pxPerSec: number, duration: number, c: Colors): Strip {
+  host.innerHTML = '';
+  const qSec = (q: number) => beatToSec(timing, q / 4);
+  /** 時間（秒）→ VexFlow 座標 x */
+  const xOf = (sec: number) => (LEAD + sec * pxPerSec) / S;
+  const last = measures[measures.length - 1];
+  const endSec = Math.max(duration, last ? qSec(last.start + last.length) : 0);
+  const width = Math.ceil(LEAD + endSec * pxPerSec + 40);
+
+  const renderer = new Renderer(host, Renderer.Backends.SVG);
+  renderer.resize(width, HEIGHT);
+  const ctx = renderer.getContext();
+  ctx.scale(S, S);
+  ctx.setFillStyle(c.ink);
+  ctx.setStrokeStyle(c.ink);
+
+  const staveW = width / S;
+  const staves = {
+    treble: new Stave(0, TREBLE_Y, staveW, { left_bar: false, right_bar: false, fill_style: c.line }),
+    bass: new Stave(0, BASS_Y, staveW, { left_bar: false, right_bar: false, fill_style: c.line }),
+  };
+  // 五線本身由元件底下那層 .staff-lines 畫（橫跨整個可視寬度，譜的開頭前、結尾後也有線），這裡只用 Stave 定位音高
+  for (const st of Object.values(staves)) st.setDefaultLedgerLineStyle({ strokeStyle: c.line, lineWidth: 1.4 });
+
+  // 小節線：貫穿高低音譜，畫在每小節第一拍前一點；上方標小節號
+  ctx.save();
+  ctx.setFillStyle(c.line);
+  ctx.setFont('sans-serif', 9);
+  for (const m of measures) {
+    if (m.index === 0) continue;
+    const x = xOf(qSec(m.start)) - BAR_GAP;
+    ctx.fillRect(x, TREBLE_TOP, 1, BASS_BOTTOM - TREBLE_TOP);
+    ctx.fillText(String(m.index + 1), x - 3, TREBLE_TOP - 8);
   }
-  const [lo, hi, bottom] = treble ? [TREBLE_LO, TREBLE_HI, TREBLE_BOTTOM] : [BASS_LO, BASS_HI, BASS_BOTTOM];
-  const yOf = (st: number) => bottom - ((st - lo) * G) / 2;
-  const ledgers: number[] = [];
-  for (let l = lo - 2; l >= s; l -= 2) ledgers.push(yOf(l));
-  for (let l = hi + 2; l <= s; l += 2) ledgers.push(yOf(l));
-  return { note: n, y: yOf(s), sharp, ledgers, octaveMark };
+  if (last) {
+    const x = xOf(qSec(last.start + last.length)) - BAR_GAP;
+    ctx.fillRect(x - 4, TREBLE_TOP, 1, BASS_BOTTOM - TREBLE_TOP);
+    ctx.fillRect(x, TREBLE_TOP, 3, BASS_BOTTOM - TREBLE_TOP);
+  }
+  ctx.restore();
+
+  const names = timing.fifths < 0 ? FLAT_NAMES : SHARP_NAMES;
+  const key = keySpec(timing.fifths);
+  const drawn: { ev: ScoreEvent; note: StaveNote; staff: 'treble' | 'bass' }[] = [];
+
+  for (const m of measures) {
+    for (const staff of ['treble', 'bass'] as const) {
+      const stave = staves[staff];
+      const list = m[staff].map((ev) => {
+        const rest = ev.pitches.length === 0;
+        const d = ev.wholeRest ? { code: 'w', dots: 0 } : DURATIONS[ev.dur];
+        const note = new StaveNote({
+          clef: staff,
+          keys: rest ? [staff === 'treble' ? 'b/4' : 'd/3'] : ev.pitches.map((p) => `${names[p % 12]}/${Math.floor(p / 12) - 1}`),
+          duration: d.code + (rest ? 'r' : ''),
+          dots: d.dots,
+          auto_stem: true,
+        });
+        if (d.dots) Dot.buildAndAttach([note], { all: true });
+        return { ev, note };
+      });
+      const voice = new Voice({ num_beats: m.num, beat_value: m.den }).setMode(Voice.Mode.SOFT).addTickables(list.map((x) => x.note));
+      Accidental.applyAccidentals([voice], key);
+      const beams = Beam.generateBeams(
+        list.map((x) => x.note),
+        { groups: Beam.getDefaultBeamGroups(`${m.num}/${m.den}`) },
+      );
+
+      for (const { ev, note } of list) {
+        note.setStave(stave).setContext(ctx);
+        note.addToModifierContext(new ModifierContext());
+        const tc = new TickContext().addTickable(note);
+        tc.preFormat();
+        tc.setX(0);
+        const base = note.getAbsoluteX();
+        // 符頭中心對準這個音的時間；整小節休止符放在小節正中間
+        const sec = ev.wholeRest ? (qSec(m.start) + qSec(m.start + m.length)) / 2 : qSec(ev.start);
+        tc.setX(xOf(sec) - note.getGlyphWidth() / 2 - base);
+        drawn.push({ ev, note, staff });
+      }
+      for (const { note } of list) note.draw();
+      for (const b of beams) b.setContext(ctx).draw();
+    }
+  }
+
+  // 連結線：同一個音被拆成兩段（跨小節或拆成兩個音符值）
+  for (const staff of ['treble', 'bass'] as const) {
+    const list = drawn.filter((d) => d.staff === staff);
+    for (let i = 0; i + 1 < list.length; i++) {
+      const a = list[i];
+      const b = list[i + 1];
+      if (!a.ev.tie || b.ev.pitches.length === 0) continue;
+      const idx = a.ev.pitches.map((p, k) => [k, b.ev.pitches.indexOf(p)]).filter(([, k2]) => k2 >= 0);
+      if (!idx.length) continue;
+      new StaveTie({ first_note: a.note, last_note: b.note, first_indices: idx.map(([k]) => k), last_indices: idx.map(([, k2]) => k2) })
+        .setContext(ctx)
+        .draw();
+    }
+  }
+
+  const events = drawn
+    .filter((d) => d.ev.pitches.length > 0)
+    .map((d) => ({ start: qSec(d.ev.start), end: qSec(d.ev.start + d.ev.dur), el: d.note.getSVGElement() }))
+    .sort((a, b) => a.start - b.start);
+  return { width, events };
+}
+
+/** 左側固定的譜號區：大譜表連接線 + 高低音譜號 + 調號 + 拍號。回傳寬度（px） */
+function renderClefs(host: HTMLDivElement, timing: Timing, c: Colors): number {
+  host.innerHTML = '';
+  const key = keySpec(timing.fifths);
+  const meter = timing.meters[0];
+  const make = (y: number, clef: string) =>
+    new Stave(4, y, 400, { right_bar: false, fill_style: c.line }).addClef(clef).addKeySignature(key).addTimeSignature(`${meter.num}/${meter.den}`);
+  const w = Math.ceil(Math.max(make(TREBLE_Y, 'treble').getNoteStartX(), make(BASS_Y, 'bass').getNoteStartX()) + 8);
+  const renderer = new Renderer(host, Renderer.Backends.SVG);
+  renderer.resize(Math.ceil(w * S), HEIGHT);
+  const ctx = renderer.getContext();
+  ctx.scale(S, S);
+  ctx.setFillStyle(c.ink);
+  ctx.setStrokeStyle(c.ink);
+  for (const [y, clef] of [[TREBLE_Y, 'treble'], [BASS_Y, 'bass']] as const) {
+    const st = make(y, clef);
+    st.setWidth(w - 4);
+    st.setContext(ctx).draw();
+  }
+  ctx.save();
+  ctx.setFillStyle(c.line);
+  ctx.fillRect(4, TREBLE_TOP, 1.5, BASS_BOTTOM - TREBLE_TOP);
+  ctx.restore();
+  return Math.ceil(w * S);
 }
 
 interface Props {
   notes: Note[];
+  timing: Timing;
   duration: number;
   position: number;
   onSeek: (sec: number) => void;
+  /** 拍子是假設的（轉譜結果）時，讓使用者自己設速度 */
+  onBpm?: (bpm: number) => void;
 }
 
 /**
- * 依時間比例排列的大譜表（高音譜 + 低音譜）。
- * 音符的水平位置就是它的時間，後面拖一條淡淡的尾巴代表長度；
- * 沒有拍子 / 小節資訊，所以不畫符桿和小節線。
- * 外殼和 PianoRoll 一樣（外層捲動、canvas sticky），但不翻頁：播放時游標固定、譜面連續往左流。
- * 暫停時可以自己左右捲動看譜，點譜面就把那個位置拉到游標上。
+ * 會流動的大譜表（像 Simply Piano）：用正規的音符圖形（四分、八分、十六分音符、符槓、休止符…）畫譜，
+ * 音和音之間依拍子自然地留空，不再拖一條代表長度的尾巴。
+ * 播放時游標固定、譜面連續往左流；暫停時可以自己左右捲動看譜，點譜面就把那個位置拉到游標上。
  */
-export function StaffView({ notes, duration, position, onSeek }: Props) {
+export default function StaffView({ notes, timing, duration, position, onSeek, onBpm }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [pxPerSec, setPxPerSec] = useState(120);
-  const [scrollX, setScrollX] = useState(0);
+  const stripRef = useRef<HTMLDivElement>(null);
+  const clefRef = useRef<HTMLDivElement>(null);
+  const [pxPerSec, setPxPerSec] = useState(180);
   const [viewW, setViewW] = useState(800);
+  const [clefW, setClefW] = useState(80);
+  const [strip, setStrip] = useState<Strip | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const lit = useRef<Map<SVGElement, 'on' | 'past'>>(new Map());
   const theme = useTheme();
+  const c = PALETTE[theme];
+
+  const measures = useMemo(() => buildScore(notes, timing), [notes, timing]);
+
   /** 時間 0 在捲動內容中的 x。前面留出游標左邊那段空白，從頭播放時游標就已經在固定位置 */
-  const origin = CLEF_W + Math.max(22, (viewW - CLEF_W) * CURSOR_AT);
-  // 右邊也補一段，播到最後一個音時游標仍停在同一個位置
-  const contentW = origin + duration * pxPerSec + (viewW - origin);
+  const origin = clefW + Math.max(22, (viewW - clefW) * CURSOR_AT);
+  const contentW = origin + (strip ? strip.width - LEAD : duration * pxPerSec) + (viewW - origin);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -122,169 +220,104 @@ export function StaffView({ notes, duration, position, onSeek }: Props) {
   }, []);
 
   useEffect(() => {
-    const cv = canvasRef.current;
-    if (!cv) return;
-    const dpr = devicePixelRatio || 1;
-    cv.width = Math.round(viewW * dpr);
-    cv.height = Math.round(HEIGHT * dpr);
-  }, [viewW]);
+    if (clefRef.current) setClefW(renderClefs(clefRef.current, timing, c));
+  }, [timing, c]);
 
-  // 位置一變（播放、拖進度條、點譜面）譜面就對齊到游標，游標本身不動。
-  // scrollLeft = position * pxPerSec 時游標正好在 origin
+  // 排版整條譜（不便宜：縮放、換主題、換曲子才重排）
+  useEffect(() => {
+    const host = stripRef.current;
+    if (!host) return;
+    const id = window.setTimeout(() => {
+      try {
+        lit.current.clear();
+        setStrip(renderStrip(host, measures, timing, pxPerSec, duration, c));
+        setError(null);
+      } catch (e) {
+        console.error(e);
+        setError('這首曲子排版失敗了');
+      }
+    }, 0);
+    return () => clearTimeout(id);
+  }, [measures, timing, pxPerSec, duration, c]);
+
+  // 位置一變（播放、拖進度條、點譜面）譜面就對齊到游標，游標本身不動
   useEffect(() => {
     const el = scrollRef.current;
     if (el) el.scrollLeft = position * pxPerSec;
-  }, [position, pxPerSec, viewW]);
+  }, [position, pxPerSec, viewW, strip]);
 
+  // 正在響的音變綠、彈過的音變淡
   useEffect(() => {
-    const cv = canvasRef.current;
-    if (!cv) return;
-    const dpr = devicePixelRatio || 1;
-    const g = cv.getContext('2d')!;
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const c = PALETTE[theme];
-    g.fillStyle = c.bg;
-    g.fillRect(0, 0, viewW, HEIGHT);
-
-    const t0 = scrollX / pxPerSec;
-    const t1 = (scrollX + viewW) / pxPerSec;
-    const xOf = (t: number) => origin + (t - t0) * pxPerSec;
-
-    // 時間刻度：淡淡的直線 + 上方標籤
-    const stepSec = pxPerSec >= 60 ? 1 : pxPerSec >= 20 ? 5 : 10;
-    g.font = '10px system-ui';
-    for (let s = Math.ceil(t0 / stepSec) * stepSec; s <= t1; s += stepSec) {
-      const x = Math.round(xOf(s));
-      if (s % (stepSec * 5) === 0) {
-        g.fillStyle = c.grid;
-        g.fillRect(x, TREBLE_TOP - 2 * G, 1, BASS_BOTTOM - TREBLE_TOP + 4 * G);
-        g.fillStyle = c.label;
-        g.fillText(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, x + 3, 12);
-      }
+    if (!strip) return;
+    const prev = lit.current;
+    const now = new Map<SVGElement, 'on' | 'past'>();
+    for (const ev of strip.events) {
+      if (ev.start > position + 1e-3) break;
+      if (ev.el) now.set(ev.el, ev.end > position + 1e-3 ? 'on' : 'past');
     }
-
-    // 五線
-    g.fillStyle = c.line;
-    for (const top of [TREBLE_TOP, BASS_TOP]) {
-      for (let i = 0; i < 5; i++) g.fillRect(0, top + i * G, viewW, 1);
-    }
-
-    // 音符
-    const rx = G * 0.66;
-    const ry = G * 0.47;
-    const placed: Placed[] = [];
-    for (const n of notes) {
-      if (n.start > t1 + 0.1) break; // notes 依開始時間排序
-      if (n.start + n.duration < t0 - 0.1) continue;
-      const p = place(n);
-      // 和弦（幾乎同時開始）裡相差二度的兩個音，符頭左右錯開
-      let shift = 0;
-      for (let i = placed.length - 1; i >= 0 && n.start - placed[i].note.start < 0.03; i--) {
-        const q = placed[i];
-        if (Math.abs(q.y - p.y) < G * 0.6 && q.shift === 0 && (q.note.pitch >= 60) === (n.pitch >= 60)) shift = 1;
-      }
-      placed.push({ ...p, shift });
-    }
-    for (const p of placed) {
-      const { note: n } = p;
-      const end = n.start + n.duration;
-      const sounding = n.start <= position && end > position;
-      const color = sounding ? c.on : end <= position ? c.past : c.ink;
-      const x = xOf(n.start) + p.shift * rx * 1.9;
-
-      // 時值尾巴
-      g.globalAlpha = c.tail + 0.25 * n.velocity;
-      g.fillStyle = color;
-      g.fillRect(x, p.y - G * 0.17, Math.max(0, n.duration * pxPerSec - rx), G * 0.34);
-      g.globalAlpha = 1;
-
-      // 加線
-      g.fillStyle = c.line;
-      for (const ly of p.ledgers) g.fillRect(x - rx * 1.6, Math.round(ly), rx * 3.2, 1.5);
-
-      // 符頭
-      g.fillStyle = color;
-      g.beginPath();
-      g.ellipse(x, p.y + 0.5, rx, ry, -0.35, 0, Math.PI * 2);
-      g.fill();
-      if (p.sharp) {
-        g.font = `${G * 1.7}px serif`;
-        g.textAlign = 'right';
-        g.textBaseline = 'middle';
-        g.fillText('♯', x - rx - 2, p.y + 1);
-      }
-      if (p.octaveMark) {
-        g.font = `italic ${G * 1.1}px serif`;
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        g.fillText(p.octaveMark, x, p.octaveMark === '8va' ? p.y - G * 1.8 : p.y + G * 1.8);
-      }
-      g.textAlign = 'left';
-      g.textBaseline = 'alphabetic';
-    }
-
-    // 播放線
-    const px = xOf(position);
-    if (px >= CLEF_W && px <= viewW) {
-      g.fillStyle = c.head;
-      g.fillRect(px, TREBLE_TOP - 3 * G, 2, BASS_BOTTOM - TREBLE_TOP + 6 * G);
-    }
-
-    // 左側固定的譜號區：蓋住捲到左邊的音符
-    g.fillStyle = c.panel;
-    g.fillRect(0, 0, CLEF_W, HEIGHT);
-    g.fillStyle = c.line;
-    for (const top of [TREBLE_TOP, BASS_TOP]) {
-      for (let i = 0; i < 5; i++) g.fillRect(8, top + i * G, CLEF_W - 8, 1);
-    }
-    g.fillRect(8, TREBLE_TOP, 2, BASS_BOTTOM - TREBLE_TOP + 1); // 大譜表左邊的連接線
-    g.fillStyle = c.ink;
-    if (hasClefGlyphs()) {
-      g.font = `${G * 6.6}px ${CLEF_FONT}`;
-      g.textBaseline = 'alphabetic';
-      g.fillText('𝄞', 14, TREBLE_BOTTOM + G * 1.45);
-      g.font = `${G * 3.7}px ${CLEF_FONT}`;
-      g.fillText('𝄢', 14, BASS_TOP + G * 3.05);
-    } else {
-      g.font = `bold ${G * 3}px serif`;
-      g.textBaseline = 'middle';
-      g.fillText('G', 18, TREBLE_TOP + G * 3);
-      g.fillText('F', 18, BASS_TOP + G);
-      g.textBaseline = 'alphabetic';
-    }
-  }, [notes, pxPerSec, scrollX, viewW, position, theme, origin]);
+    for (const [el, cls] of prev) if (now.get(el) !== cls) el.classList.remove(cls);
+    for (const [el, cls] of now) if (prev.get(el) !== cls) el.classList.add(cls);
+    lit.current = now;
+  }, [strip, position]);
 
   function seekAt(clientX: number) {
     const el = scrollRef.current!;
     const x = clientX - el.getBoundingClientRect().left;
-    if (x < CLEF_W) return;
-    onSeek(Math.max(0, Math.min(duration, (scrollX + x - origin) / pxPerSec)));
+    if (x < clefW) return;
+    onSeek(Math.max(0, Math.min(duration, (el.scrollLeft + x - origin) / pxPerSec)));
   }
 
   function zoom(factor: number) {
     const el = scrollRef.current!;
     const at = el.scrollLeft / pxPerSec; // 游標所在的時間，縮放後維持在游標上
-    const next = Math.max(15, Math.min(400, pxPerSec * factor));
+    const next = Math.max(60, Math.min(600, pxPerSec * factor));
     setPxPerSec(next);
     requestAnimationFrame(() => (el.scrollLeft = at * next));
   }
 
   return (
-    <div className="roll staff">
+    <div className="roll staff" style={{ ['--staff-on' as string]: c.on, ['--staff-past' as string]: c.past }}>
       <div className="roll-tools">
         <span className="view-title">
           五線譜 <span className="muted small hint">譜面往左流到綠線時彈奏，點譜面可以跳到該位置</span>
         </span>
         <span className="roll-zoom">
-          <button onClick={() => zoom(1 / 1.5)} aria-label="縮小">－</button>
-          <button onClick={() => zoom(1.5)} aria-label="放大">＋</button>
+          {timing.assumed && onBpm && (
+            <label className="staff-bpm muted small" title="這份音樂沒有拍子資訊，調成曲子實際的速度，音符的長短才會對">
+              ♩ =
+              <input
+                type="number"
+                min={30}
+                max={260}
+                defaultValue={Math.round(timing.tempos[0].bpm)}
+                onBlur={(e) => onBpm(clampBpm(e.target.valueAsNumber))}
+                onKeyDown={(e) => e.key === 'Enter' && onBpm(clampBpm(e.currentTarget.valueAsNumber))}
+              />
+            </label>
+          )}
+          <button onClick={() => zoom(1 / 1.4)} aria-label="縮小">－</button>
+          <button onClick={() => zoom(1.4)} aria-label="放大">＋</button>
         </span>
       </div>
-      <div className="roll-scroll" ref={scrollRef} onScroll={(e) => setScrollX(e.currentTarget.scrollLeft)} onClick={(e) => seekAt(e.clientX)}>
-        <div style={{ width: contentW, height: HEIGHT }}>
-          <canvas ref={canvasRef} style={{ width: viewW, height: HEIGHT }} />
+      <div className="staff-view">
+        <div className="staff-lines" aria-hidden>
+          {STAFF_LINE_YS.map((y) => (
+            <div key={y} style={{ top: y, background: c.line }} />
+          ))}
         </div>
+        <div className="roll-scroll" ref={scrollRef} onClick={(e) => seekAt(e.clientX)}>
+          <div style={{ width: contentW, height: HEIGHT, position: 'relative' }}>
+            <div ref={stripRef} className="staff-svg" style={{ left: origin - LEAD }} />
+          </div>
+        </div>
+        <div className="staff-cursor" style={{ left: origin - 1, top: (TREBLE_TOP - 22) * S, height: (BASS_BOTTOM - TREBLE_TOP + 44) * S, background: c.head }} />
+        <div ref={clefRef} className="staff-clefs" style={{ height: HEIGHT }} />
+        {error && <div className="staff-error muted small">{error}</div>}
       </div>
     </div>
   );
+}
+
+function clampBpm(v: number) {
+  return Math.max(30, Math.min(260, Number.isFinite(v) ? Math.round(v) : 120));
 }
