@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-04
+
+A user-focused redesign with a light/dark theme, plus MIDI preview with a sampled piano and an 88-key keyboard.
+
 ### Added
 
 - **MIDI preview (`/midi`)**: open your own `.mid` file and play it in the browser with a piano sound, piano roll and 88-key keyboard. The file is read locally and never uploaded. All tracks are merged; drum tracks are skipped. Sustain pedal is not played yet.
@@ -51,4 +55,5 @@ First release: search YouTube for creator-shared MIDI files, plus an in-browser 
 - Transcription defaults tuned from accuracy tests (onset threshold 0.7, melodia trick off), which removes most octave/12th harmonic false positives.
 - Admin UI aligned with backend error codes; setup mode no longer sticks after first-admin setup.
 
+[1.1.0]: https://github.com/MomentaryChen/yt2MIDI/releases/tag/v1.1.0
 [1.0.0]: https://github.com/MomentaryChen/yt2MIDI/releases/tag/v1.0.0
