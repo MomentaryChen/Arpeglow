@@ -7,6 +7,7 @@ import { Detail } from './components/Detail';
 import { DashboardView } from './components/DashboardView';
 import { AboutPage, PrivacyPage, TermsPage } from './components/Legal';
 import { Link, navigate, usePath } from './router';
+import { MOBILE_QUERY, useMediaQuery } from './useMediaQuery';
 
 type Filter = 'all' | 'license' | 'links' | 'midi';
 
@@ -53,6 +54,38 @@ export default function App() {
   const [sort, setSort] = useState<SortKey>('recommended');
   const [page, setPage] = useState(1);
   const abortRef = useRef<AbortController | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // 手機：清單在前，點影片後以全螢幕面板顯示播放器與連結；返回鍵 / 手勢可關閉
+  const isMobile = useMediaQuery(MOBILE_QUERY);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const sheetOpenRef = useRef(false);
+  sheetOpenRef.current = sheetOpen;
+
+  function openSheet() {
+    if (sheetOpenRef.current) return;
+    history.pushState({ sheet: true }, '');
+    setSheetOpen(true);
+  }
+  function closeSheet() {
+    if (!sheetOpenRef.current) return;
+    if (history.state?.sheet) history.back();
+    else setSheetOpen(false);
+  }
+  useEffect(() => {
+    const onPop = () => setSheetOpen(false);
+    addEventListener('popstate', onPop);
+    return () => removeEventListener('popstate', onPop);
+  }, []);
+  // 換頁或切回桌面版時關閉面板
+  useEffect(() => setSheetOpen(false), [path, isMobile]);
+  // 面板開啟時鎖住背景捲動
+  useEffect(() => {
+    document.body.style.overflow = sheetOpen ? 'hidden' : '';
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [sheetOpen]);
 
   useEffect(() => {
     getConfig()
@@ -74,6 +107,7 @@ export default function App() {
 
   function select(v: VideoResult) {
     setSelected(v);
+    if (isMobile) openSheet();
     // YouTube 政策：「為兒童打造」的影片必須關閉追蹤
     if (!v.madeForKids) track({ type: 'video_select', videoId: v.id });
   }
@@ -110,6 +144,8 @@ export default function App() {
     e.preventDefault();
     const q = input.trim();
     if (!q || !consented) return;
+    // 手機：送出後收起鍵盤
+    if (isMobile) inputRef.current?.blur();
     navigate('/');
     setQuery(q);
     setSelected(null);
@@ -156,7 +192,7 @@ export default function App() {
           <a href="/" onClick={(e) => (e.preventDefault(), goHome())}>
             🎹 {cfg.siteName}
           </a>{' '}
-          <span>從 YouTube 找創作者分享的 MIDI</span>
+          <span className="tagline">從 YouTube 找創作者分享的 MIDI</span>
         </h1>
         <form className="search" onSubmit={onSubmit}>
           <input
@@ -164,7 +200,10 @@ export default function App() {
             onChange={(e) => setInput(e.target.value)}
             placeholder="輸入歌名，例如：Canon in D、River Flows in You"
             maxLength={100}
-            autoFocus
+            enterKeyHint="search"
+            // 手機上自動聚焦會一進站就跳出鍵盤，只在桌面版自動聚焦
+            autoFocus={!matchMedia('(pointer: coarse)').matches}
+            ref={inputRef}
           />
           <button type="submit" disabled={loading || !input.trim() || !consented}>
             {loading && page === 1 ? '搜尋中…' : '搜尋'}
@@ -226,11 +265,26 @@ export default function App() {
             )}
           </section>
 
-          <aside className="detail">
-            {selected ? <Detail video={selected} /> : query ? <div className="empty">從左側選一部影片</div> : null}
-          </aside>
+          {!isMobile && (
+            <aside className="detail">
+              {selected ? <Detail video={selected} /> : query ? <div className="empty">從左側選一部影片</div> : null}
+            </aside>
+          )}
         </main>
       ))}
+
+      {isMobile && sheetOpen && selected && (
+        <div className="sheet" role="dialog" aria-modal="true" aria-label="影片詳細資訊">
+          <div className="sheet-bar">
+            <button className="sheet-back" onClick={closeSheet} aria-label="返回清單">
+              ← 返回
+            </button>
+          </div>
+          <div className="sheet-body">
+            <Detail video={selected} />
+          </div>
+        </div>
+      )}
 
       <footer className="footer">
         <p>
