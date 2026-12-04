@@ -3,3 +3,4 @@ dist/
 .env
 *.log
 *.tsbuildinfo
+infra/docker-compose.vm.yml
