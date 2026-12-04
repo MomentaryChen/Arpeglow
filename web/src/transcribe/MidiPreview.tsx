@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { getAudioContext } from './audio';
 import type { Note } from './engine';
 import { loadPiano } from './piano';
@@ -144,7 +144,9 @@ export function MidiPreview({ notes, duration, original = null }: Props) {
     else p.stop(sec);
   }
 
-  function beginScrub() {
+  function beginScrub(e?: ReactPointerEvent<HTMLInputElement>) {
+    // 手指 / 游標拖出細細的進度條外再放開，也要收得到 pointerup
+    if (e) e.currentTarget.setPointerCapture(e.pointerId);
     if (scrubRef.current) return;
     const p = player();
     scrubRef.current = { resume: p.playing };
@@ -167,7 +169,9 @@ export function MidiPreview({ notes, duration, original = null }: Props) {
     if (s.resume) {
       const p = player();
       p.setMix(mixSynth, mixOrig);
-      void p.play(notes, duration, original, p.position).then(() => setPlaying(true));
+      const from = p.position >= duration - 0.1 ? 0 : p.position; // 拖到結尾就從頭播，和播放鍵一致
+      if (from === 0) setPosition(0);
+      void p.play(notes, duration, original, from).then(() => setPlaying(true));
     }
   }
 
@@ -231,7 +235,7 @@ export function MidiPreview({ notes, duration, original = null }: Props) {
         )}
       </div>
 
-      {views.has('staff') && <StaffView notes={notes} duration={duration} position={position} follow={playing} onSeek={seek} />}
+      {views.has('staff') && <StaffView notes={notes} duration={duration} position={position} onSeek={seek} />}
       {views.has('roll') && <PianoRoll notes={notes} duration={duration} position={position} follow={playing} onSeek={seek} />}
       <PianoKeyboard
         notes={notes}

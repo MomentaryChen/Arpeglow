@@ -7,8 +7,8 @@ const G = 9;
 const HEIGHT = 270;
 /** 左側譜號區寬度 */
 const CLEF_W = 58;
-/** 時間 0 的 x：譜號區右邊再留一點空，第一個音才不會被蓋住 */
-const ORIGIN = CLEF_W + 22;
+/** 播放線固定在譜號區右邊、可視寬度的這個比例處（像 Simply Piano：譜往左流、游標不動） */
+const CURSOR_AT = 0.25;
 /** 高音譜表最上線（F5）與最下線（E4）的 y */
 const TREBLE_TOP = 70;
 const TREBLE_BOTTOM = TREBLE_TOP + 4 * G;
@@ -91,23 +91,27 @@ interface Props {
   notes: Note[];
   duration: number;
   position: number;
-  follow: boolean;
   onSeek: (sec: number) => void;
 }
 
 /**
  * 依時間比例排列的大譜表（高音譜 + 低音譜）。
  * 音符的水平位置就是它的時間，後面拖一條淡淡的尾巴代表長度；
- * 沒有拍子 / 小節資訊，所以不畫符桿和小節線。外殼和 PianoRoll 一樣：外層捲動、canvas sticky。
+ * 沒有拍子 / 小節資訊，所以不畫符桿和小節線。
+ * 外殼和 PianoRoll 一樣（外層捲動、canvas sticky），但不翻頁：播放時游標固定、譜面連續往左流。
+ * 暫停時可以自己左右捲動看譜，點譜面就把那個位置拉到游標上。
  */
-export function StaffView({ notes, duration, position, follow, onSeek }: Props) {
+export function StaffView({ notes, duration, position, onSeek }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [pxPerSec, setPxPerSec] = useState(90);
   const [scrollX, setScrollX] = useState(0);
   const [viewW, setViewW] = useState(800);
   const theme = useTheme();
-  const contentW = Math.max(viewW, ORIGIN + duration * pxPerSec + 60);
+  /** 時間 0 在捲動內容中的 x。前面留出游標左邊那段空白，從頭播放時游標就已經在固定位置 */
+  const origin = CLEF_W + Math.max(22, (viewW - CLEF_W) * CURSOR_AT);
+  // 右邊也補一段，播到最後一個音時游標仍停在同一個位置
+  const contentW = origin + duration * pxPerSec + (viewW - origin);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -125,15 +129,12 @@ export function StaffView({ notes, duration, position, follow, onSeek }: Props) 
     cv.height = Math.round(HEIGHT * dpr);
   }, [viewW]);
 
-  // 像翻譜一樣：播放線快跑出畫面就整頁往後翻
+  // 位置一變（播放、拖進度條、點譜面）譜面就對齊到游標，游標本身不動。
+  // scrollLeft = position * pxPerSec 時游標正好在 origin
   useEffect(() => {
     const el = scrollRef.current;
-    if (!el || !follow) return;
-    const x = ORIGIN + position * pxPerSec;
-    if (x < el.scrollLeft + ORIGIN || x > el.scrollLeft + el.clientWidth - 60) {
-      el.scrollLeft = x - ORIGIN - el.clientWidth * 0.08;
-    }
-  }, [position, follow, pxPerSec]);
+    if (el) el.scrollLeft = position * pxPerSec;
+  }, [position, pxPerSec, viewW]);
 
   useEffect(() => {
     const cv = canvasRef.current;
@@ -147,7 +148,7 @@ export function StaffView({ notes, duration, position, follow, onSeek }: Props) 
 
     const t0 = scrollX / pxPerSec;
     const t1 = (scrollX + viewW) / pxPerSec;
-    const xOf = (t: number) => ORIGIN + (t - t0) * pxPerSec;
+    const xOf = (t: number) => origin + (t - t0) * pxPerSec;
 
     // 時間刻度：淡淡的直線 + 上方標籤
     const stepSec = pxPerSec >= 60 ? 1 : pxPerSec >= 20 ? 5 : 10;
@@ -251,28 +252,28 @@ export function StaffView({ notes, duration, position, follow, onSeek }: Props) 
       g.fillText('F', 18, BASS_TOP + G);
       g.textBaseline = 'alphabetic';
     }
-  }, [notes, pxPerSec, scrollX, viewW, position, theme]);
+  }, [notes, pxPerSec, scrollX, viewW, position, theme, origin]);
 
   function seekAt(clientX: number) {
     const el = scrollRef.current!;
     const x = clientX - el.getBoundingClientRect().left;
     if (x < CLEF_W) return;
-    onSeek(Math.max(0, Math.min(duration, (scrollX + x - ORIGIN) / pxPerSec)));
+    onSeek(Math.max(0, Math.min(duration, (scrollX + x - origin) / pxPerSec)));
   }
 
   function zoom(factor: number) {
     const el = scrollRef.current!;
-    const center = (el.scrollLeft + el.clientWidth / 2) / pxPerSec;
+    const at = el.scrollLeft / pxPerSec; // 游標所在的時間，縮放後維持在游標上
     const next = Math.max(15, Math.min(400, pxPerSec * factor));
     setPxPerSec(next);
-    requestAnimationFrame(() => (el.scrollLeft = center * next - el.clientWidth / 2));
+    requestAnimationFrame(() => (el.scrollLeft = at * next));
   }
 
   return (
     <div className="roll staff">
       <div className="roll-tools">
         <span className="view-title">
-          五線譜 <span className="muted small hint">依時間比例排列，點譜面可以跳到該位置</span>
+          五線譜 <span className="muted small hint">譜面往左流到綠線時彈奏，點譜面可以跳到該位置</span>
         </span>
         <span className="roll-zoom">
           <button onClick={() => zoom(1 / 1.5)} aria-label="縮小">－</button>
