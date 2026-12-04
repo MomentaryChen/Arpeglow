@@ -219,7 +219,7 @@ export default function App() {
           <section className="results">
             {!query ? (
               <DashboardView
-                selectedId={selected?.id ?? null}
+                selectedId={isMobile ? null : (selected?.id ?? null)}
                 onSelect={select}
                 onLoaded={(first) => setSelected((cur) => cur ?? first)}
               />
