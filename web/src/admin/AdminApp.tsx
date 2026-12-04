@@ -1,0 +1,158 @@
+import { useEffect, useState } from 'react';
+import './admin.css';
+import { adminApi, setSessionLostHandler } from './api';
+import { Login } from './Login';
+import type { AdminUser } from './types';
+import { ConfirmProvider, useConfirm } from './ui';
+import { Overview } from './tabs/Overview';
+import { Reports } from './tabs/Reports';
+import { Blocklist } from './tabs/Blocklist';
+import { Featured } from './tabs/Featured';
+import { CacheTab } from './tabs/Cache';
+import { Settings } from './tabs/Settings';
+import { Audit } from './tabs/Audit';
+import { Users } from './tabs/Users';
+import { Account } from './tabs/Account';
+
+const TABS = [
+  ['overview', '總覽'],
+  ['reports', '檢舉'],
+  ['blocklist', '封鎖清單'],
+  ['featured', '精選影片'],
+  ['cache', '快取'],
+  ['settings', '設定'],
+  ['audit', '稽核紀錄'],
+  ['users', '管理員'],
+  ['account', '我的帳號'],
+] as const;
+type Tab = (typeof TABS)[number][0];
+
+function tabFromHash(): Tab {
+  const h = location.hash.replace(/^#/, '');
+  return (TABS.find(([k]) => k === h)?.[0] ?? 'overview') as Tab;
+}
+
+/** /admin 期間加上 noindex，離開時移除 */
+function useNoIndex() {
+  useEffect(() => {
+    const meta = document.createElement('meta');
+    meta.name = 'robots';
+    meta.content = 'noindex, nofollow';
+    document.head.appendChild(meta);
+    const prevTitle = document.title;
+    document.title = '管理後台 — YT2MIDI';
+    return () => {
+      meta.remove();
+      document.title = prevTitle;
+    };
+  }, []);
+}
+
+export default function AdminApp() {
+  useNoIndex();
+  const [user, setUser] = useState<AdminUser | null>(null);
+  const [checking, setChecking] = useState(true);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSessionLostHandler(() => {
+      setNotice('登入已過期或已被登出，請重新登入');
+      setUser(null);
+    });
+    adminApi
+      .me()
+      .then((r) => setUser(r.user ?? null))
+      .catch(() => setUser(null))
+      .finally(() => setChecking(false));
+    return () => setSessionLostHandler(null);
+  }, []);
+
+  if (checking) return <div className="adm-root adm-center adm-muted">載入中…</div>;
+
+  return (
+    <div className="adm-root">
+      <ConfirmProvider>
+        {user ? (
+          <Shell
+            user={user}
+            onLoggedOut={(msg) => {
+              setNotice(msg);
+              setUser(null);
+            }}
+          />
+        ) : (
+          <Login
+            notice={notice}
+            onDone={(u) => {
+              setNotice(null);
+              setUser(u);
+            }}
+          />
+        )}
+      </ConfirmProvider>
+    </div>
+  );
+}
+
+function Shell({ user, onLoggedOut }: { user: AdminUser; onLoggedOut: (msg: string) => void }) {
+  const [tab, setTab] = useState<Tab>(tabFromHash);
+  const confirm = useConfirm();
+
+  useEffect(() => {
+    const onHash = () => setTab(tabFromHash());
+    addEventListener('hashchange', onHash);
+    return () => removeEventListener('hashchange', onHash);
+  }, []);
+
+  function go(t: Tab) {
+    setTab(t);
+    history.replaceState(null, '', `${location.pathname}#${t}`);
+  }
+
+  async function logout() {
+    if (!(await confirm({ title: '登出', message: '確定要登出嗎？（信任裝置不會被移除）', confirmLabel: '登出' }))) return;
+    try {
+      await adminApi.logout();
+    } catch {
+      /* 無論如何都回到登入畫面 */
+    }
+    onLoggedOut('已登出');
+  }
+
+  return (
+    <div className="adm-shell">
+      <header className="adm-header">
+        <div className="adm-brand">
+          🎹 YT2MIDI <span>管理後台</span>
+        </div>
+        <div className="adm-user">
+          <span className="adm-muted">{user.username}</span>
+          <a href="/" className="adm-btn small">
+            回到網站
+          </a>
+          <button className="adm-btn small" onClick={logout}>
+            登出
+          </button>
+        </div>
+      </header>
+      <nav className="adm-tabs" role="tablist">
+        {TABS.map(([k, label]) => (
+          <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'active' : ''} onClick={() => go(k)}>
+            {label}
+          </button>
+        ))}
+      </nav>
+      <main className="adm-main">
+        {tab === 'overview' && <Overview />}
+        {tab === 'reports' && <Reports />}
+        {tab === 'blocklist' && <Blocklist />}
+        {tab === 'featured' && <Featured />}
+        {tab === 'cache' && <CacheTab />}
+        {tab === 'settings' && <Settings />}
+        {tab === 'audit' && <Audit />}
+        {tab === 'users' && <Users me={user} />}
+        {tab === 'account' && <Account me={user} onLoggedOut={onLoggedOut} />}
+      </main>
+    </div>
+  );
+}
