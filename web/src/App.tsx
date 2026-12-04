@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { lazy, Suspense } from 'react';
 import { ApiError, getConfig, giveConsent, hasConsent, searchVideos, track, trackPageView } from './api';
 import { isLicenseClear, SORT_OPTIONS, sortVideos, type SortKey } from './sort';
 import type { SiteConfig, VideoResult } from './types';
@@ -37,7 +38,7 @@ function formatWait(sec?: number) {
   return `（約 ${Math.ceil(sec / 3600)} 小時後）`;
 }
 
-export default function App() {
+function PublicApp() {
   const path = usePath();
   const [config, setConfig] = useState<SiteConfig | null>(null);
   const [consented, setConsented] = useState(false);
@@ -288,4 +289,19 @@ export default function App() {
       )}
     </div>
   );
+}
+
+// 管理後台：另外打包（React.lazy），一般訪客不會下載；不顯示同意視窗、不送使用紀錄
+const AdminApp = lazy(() => import('./admin/AdminApp'));
+
+export default function App() {
+  const path = usePath();
+  if (path === '/admin' || path.startsWith('/admin/')) {
+    return (
+      <Suspense fallback={null}>
+        <AdminApp />
+      </Suspense>
+    );
+  }
+  return <PublicApp />;
 }
