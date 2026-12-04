@@ -23,6 +23,7 @@ const FALLBACK_CONFIG: SiteConfig = {
   siteName: 'YT2MIDI',
   operatorName: null,
   contactEmail: null,
+  contactGithub: null,
   governingLaw: null,
   legalEffectiveDate: null,
   consentVersion: '1',
@@ -199,6 +200,9 @@ export default function App() {
             🎹 {cfg.siteName}
           </a>{' '}
           <span className="tagline">從 YouTube 找創作者分享的 MIDI</span>
+          <Link to="/about" className="header-about">
+            關於 · 聯絡
+          </Link>
         </h1>
         <form className="search" onSubmit={onSubmit}>
           <input

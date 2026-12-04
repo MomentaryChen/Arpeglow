@@ -49,6 +49,31 @@ export function AboutPage({ config }: { config: SiteConfig }) {
         {config.siteName} 是一個<strong>搜尋與導連工具</strong>：輸入歌名後，透過 YouTube API 服務搜尋 YouTube
         上的 MIDI、鋼琴教學影片，並從影片說明中擷取作者附上的連結，方便你找到原始來源。
       </p>
+      {/* 初衷：草稿文字，請依自己的故事修改 */}
+      <h2>為什麼做這個網站</h2>
+      <p>
+        想練一首曲子時，常常會在 YouTube 看到很棒的 Synthesia 鋼琴影片，作者也大方地在說明欄附上 MIDI。
+        但這些連結散落在一部部影片的說明裡，要一個個點開、往下捲才找得到，還不知道哪些真的能下載、能不能自由使用。
+      </p>
+      <p>
+        所以我做了 {config.siteName}：把「找 MIDI」這件事變簡單，同時把功勞和流量留給原本的創作者。
+        本站只幫你找到連結，檔案永遠從作者提供的來源下載，希望能讓更多人開始彈自己喜歡的歌。
+      </p>
+      <h2 id="contact">聯絡我</h2>
+      <p>有建議、想合作、發現 bug，或只是想打聲招呼，都歡迎跟我聯絡：</p>
+      <ul className="contact-list">
+        <li>
+          📧 Email：<Contact config={config} />
+        </li>
+        {config.contactGithub && (
+          <li>
+            💻 GitHub：{' '}
+            <a href={config.contactGithub} target="_blank" rel="noreferrer">
+              {config.contactGithub.replace(/^https:\/\/(www\.)?/, '')}
+            </a>
+          </li>
+        )}
+      </ul>
       <h2>本站不做什麼</h2>
       <ul>
         <li>本站<strong>不託管、不儲存、不轉載</strong>任何 MIDI 或音樂檔案。</li>

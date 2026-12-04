@@ -38,6 +38,7 @@ export interface SiteConfig {
   siteName: string;
   operatorName: string | null;
   contactEmail: string | null;
+  contactGithub: string | null;
   governingLaw: string | null;
   legalEffectiveDate: string | null;
   consentVersion: string;

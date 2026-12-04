@@ -214,6 +214,8 @@ const siteConfig = {
   siteName: process.env.SITE_NAME || 'YT2MIDI',
   operatorName: process.env.OPERATOR_NAME || null,
   contactEmail: process.env.CONTACT_EMAIL || null,
+  /** 關於頁的 GitHub 連結；只接受 https 網址，避免設定錯誤變成可疑連結 */
+  contactGithub: /^https:\/\/\S+$/.test(process.env.CONTACT_GITHUB ?? '') ? process.env.CONTACT_GITHUB! : null,
   governingLaw: process.env.GOVERNING_LAW || null,
   legalEffectiveDate: process.env.LEGAL_EFFECTIVE_DATE || null,
   /** 條款或隱私權政策有重大修改時遞增，使用者需重新同意 */
