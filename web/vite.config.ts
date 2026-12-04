@@ -6,6 +6,6 @@ export default defineConfig({
   server: {
     port: 5173,
     // 開發時把 /api 轉給後端，前端就不用處理 CORS
-    proxy: { '/api': 'http://localhost:8787' },
+    proxy: { '/api': process.env.API_PROXY ?? 'http://localhost:8787' },
   },
 });

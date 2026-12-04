@@ -49,6 +49,7 @@ npm run dev        # 同時啟動 server (http://localhost:8787) 與 web (http:/
 |---|---|
 | `npm run db:up` / `npm run db:down` | 啟動或停止本機開發用的 PostgreSQL |
 | `npm run db:psql` | 進入資料庫的 psql |
+| `npm test -w server` | 執行後端測試 |
 
 ## 正式部署（Docker Compose）
 
@@ -171,6 +172,8 @@ curl -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:8787/api
 | 每個 IP 的搜尋次數（含快取命中） | 20 次 / 分鐘 | `RATE_LIMIT_SEARCH_PER_MIN` |
 | 每個 IP **真的打到 YouTube** 的新搜尋 | 10 次 / 小時、30 次 / 天 | `RATE_LIMIT_YOUTUBE_PER_HOUR` / `_PER_DAY` |
 | 每個 IP 的檢舉次數 | 5 次 / 小時 | `RATE_LIMIT_REPORT_PER_HOUR` |
+| 每個 IP 的連結安全檢查 | 30 次 / 分鐘 | `RATE_LIMIT_LINK_CHECK_PER_MIN` |
+| 每個 IP 真的連線去展開短網址（快取命中不算） | 15 次 / 分鐘 | `RATE_LIMIT_LINK_EXPAND_PER_MIN` |
 | **全站**每天打 YouTube 的搜尋次數（太平洋時間切日） | 90 次 | `DAILY_YOUTUBE_SEARCH_BUDGET` |
 
 細節：
@@ -187,6 +190,42 @@ curl -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:8787/api
 > 可以設成 `true`（信任所有代理）、數字（信任幾層），或 IP/CIDR 清單。直接對外服務時請留空，否則使用者可以偽造 `X-Forwarded-For`。
 >
 > 公開上線時，建議再加一層 Cloudflare（WAF、Bot Fight Mode，或在異常時啟用 Turnstile 驗證）。這需要你的 Cloudflare 帳號，所以沒有寫在程式裡。
+
+## 連結安全檢查（`server/src/linkSafety.ts`）
+
+影片說明裡的連結不會直接連出去。使用者點連結時，前端先開「即將離開本站」確認視窗，呼叫 `GET /api/link-check?u=<網址>`，顯示真正的目的地與警告，使用者按「前往」才離開。`link_click` 使用紀錄改在按「前往」時記錄。
+
+**1. 靜態規則**（套用在最終網址上）
+
+| 代碼 | 等級 | 情況 |
+|---|---|---|
+| `executable` | ⛔ danger | 指向執行檔（`.exe`、`.msi`、`.apk`、`.bat`、`.scr`、`.dmg` …），包括 `song.mid.exe` 這種雙副檔名 |
+| `userinfo` | ⛔ danger | 網址夾帶帳密格式，例如 `https://youtube.com@evil.example/` |
+| `private-address` | ⛔ danger | 指向內網、本機、保留位址（含 `169.254.169.254`）或 `localhost` / `.local` / `.internal` |
+| `ip-host` | ⚠️ warn | 直接使用公開 IP |
+| `punycode` | ⚠️ warn | 網域含 `xn--`（可能用相似字元冒充其他網站） |
+| `port` | ⚠️ warn | 非 80 / 443 的連接埠 |
+| `http` | ℹ️ info | 未加密連線 |
+| `known-host` / `trusted` | ℹ️ info | 常見分享站 / 自由授權網站 |
+
+**2. 展開短網址**：只展開 `SHORTENER_HOSTS` 裡的純轉址服務（bit.ly、tinyurl、t.co、goo.gl …）。按「前往」時，前往的是**檢查過的最終網址**，不是原本的短網址（避免檢查後被改掉目的地）。
+
+SSRF 防護：
+- 伺服器**只會連線到短網址服務**。轉址目的地不是短網址服務時，只讀取 `Location` 網址，不會連過去。
+- 每一跳都自己做 DNS 解析，**任何一個**解析結果是內網 / 本機 / 保留 / metadata 位址就拒絕（含 IPv4-mapped、NAT64、6to4 內嵌的 IPv4）。
+- 連線固定使用剛檢查過的 IP（自訂 `lookup`），避免 DNS rebinding。
+- 只允許 80 / 443、最多 5 跳、每跳 3 秒逾時、不帶 cookie、不讀取網頁內容。
+- 使用者點擊時才展開；結果在記憶體快取 10 分鐘；有每 IP 頻率限制；同一個網址同時被多人檢查時只連線一次。
+
+**3. 封鎖清單**：原始網址、每一跳、最終網址只要有一個在封鎖清單（`url` 或 `host`），就回 `verdict: "blocked"`，前端不提供「前往」。
+
+`verdict`：`blocked` > `danger`（按鈕變成紅色「仍要前往」）> `warn` > `ok`。檢查失敗（例如超過頻率限制）時，前端顯示「無法完成安全檢查」，讓使用者自行決定。
+
+> ⚠️ 這只是基本檢查，**沒有**查惡意網址資料庫（Google Safe Browsing / Web Risk 等，見後續規劃），也無法辨識放在正常網站（例如 Google Drive）上的惡意檔案。
+
+要新增短網址服務，把網域加到 `SHORTENER_HOSTS`；smart link 類（`lnk.to`、`smarturl.it`）本身是落地頁，不要加入。
+
+測試：`npm test -w server`（含 SSRF 防護、轉址、逾時、靜態規則）。
 
 ## 檢舉與下架
 
@@ -360,6 +399,7 @@ GROUP BY 1 ORDER BY 2 DESC;
 | GET | `/api/search?q=歌名&pageToken=&page=` | 搜尋 MIDI 影片，每次最多 30 部，依推薦順序排序。header `X-Visitor-Id` 用來記錄訪客 |
 | GET | `/api/dashboard` | 首頁 Dashboard：精選、熱門、最近在看、大家搜過的 MIDI 影片 |
 | POST | `/api/track` | 前端事件：`page_view`、`video_select`、`link_click` |
+| GET | `/api/link-check?u=網址` | 連結安全檢查：展開短網址、回傳最終網址、警告與 `verdict` |
 | GET | `/api/admin/stats?days=30&tz=` | 使用統計 🔒 |
 | GET / POST | `/api/admin/featured` | 列出或加入精選 🔒 |
 | DELETE | `/api/admin/featured/:videoId` | 移除精選 🔒 |
