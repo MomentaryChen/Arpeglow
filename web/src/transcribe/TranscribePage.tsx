@@ -21,6 +21,8 @@ type Stage =
   | { kind: 'done'; seconds: number }
   | { kind: 'error'; message: string };
 
+const STEPS = ['選擇音檔', 'AI 轉譜', '試聽與下載'];
+
 /**
  * 音檔轉 MIDI（原型）。全部在瀏覽器執行：檔案不會上傳到伺服器。
  * 模型：Spotify Basic Pitch（Apache-2.0），透過 TensorFlow.js 執行。
@@ -116,79 +118,121 @@ export default function TranscribePage() {
   }
 
   const busy = stage.kind === 'working';
+  // 步驟：1 選檔 → 2 轉譜 → 3 試聽與下載
+  const step = raw && audio ? 3 : busy ? 2 : 1;
 
   return (
-    <main className="transcribe">
-      <h2>音檔轉 MIDI <span className="badge-beta">原型</span></h2>
-      <p className="muted">
-        上傳你自己擁有或有權使用的音檔，在瀏覽器裡用 AI 轉成 MIDI。轉譜在你的電腦上完成，
-        <strong>檔案不會上傳到伺服器</strong>。鋼琴獨奏效果最好；有人聲、鼓的混音轉出來會比較雜。
-        已經有 MIDI 檔？到 <Link to="/midi">MIDI 試聽</Link> 直接聽。
-      </p>
-
-      <div
-        className={`dropzone${dragging ? ' over' : ''}${busy ? ' busy' : ''}`}
-        onDragOver={(e) => (e.preventDefault(), setDragging(true))}
-        onDragLeave={() => setDragging(false)}
-        onDrop={drop}
-        onClick={() => !busy && inputRef.current?.click()}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && !busy && inputRef.current?.click()}
-      >
-        <input ref={inputRef} type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac" hidden onChange={pick} />
-        {file ? (
-          <div>
-            🎵 <strong>{file.name}</strong>
-            {audio && <span className="muted"> · {fmt(audio.duration)}</span>}
-            {!busy && <div className="muted small">點這裡或拖曳換一個檔案</div>}
-          </div>
-        ) : (
-          <div>
-            <div>拖曳音檔到這裡，或<u>點此選擇檔案</u></div>
-            <div className="muted small">mp3 / wav / m4a，最長 {MAX_DURATION_SEC / 60} 分鐘</div>
-          </div>
-        )}
+    <div className="transcribe">
+      <div className="tx-head">
+        <h1>
+          音檔轉 MIDI <span className="badge-beta">原型</span>
+        </h1>
+        <p>
+          上傳你自己擁有或有權使用的音檔，在瀏覽器裡用 AI 轉成 MIDI。鋼琴獨奏效果最好；有人聲、鼓的混音轉出來會比較雜。
+        </p>
+        <span className="privacy-pill">🔒 轉譜在你的電腦上完成，檔案不會上傳到伺服器</span>
+        <p className="cross">
+          已經有 MIDI 檔？到 <Link to="/midi">MIDI 試聽</Link> 直接聽。
+        </p>
       </div>
 
-      {busy && (
-        <div className="progress-row">
-          <span>{stage.label}</span>
-          <div className="progress">
-            <div
-              className={stage.progress === null ? 'indeterminate' : ''}
-              style={stage.progress === null ? undefined : { width: `${Math.round(stage.progress * 100)}%` }}
-            />
+      <ol className="stepper" aria-label="步驟">
+        {STEPS.map((label, i) => {
+          const n = i + 1;
+          const cls = n === step ? 'active' : n < step ? 'done' : '';
+          return (
+            <li key={label} className={cls} aria-current={n === step ? 'step' : undefined}>
+              <span className="num">{n < step ? '✓' : n}</span>
+              <span className="step-label">{label}</span>
+            </li>
+          );
+        })}
+      </ol>
+
+      <section className="tx-card">
+        <div
+          className={`dropzone${dragging ? ' over' : ''}${busy ? ' busy' : ''}${file ? ' has-file' : ''}`}
+          onDragOver={(e) => (e.preventDefault(), setDragging(true))}
+          onDragLeave={() => setDragging(false)}
+          onDrop={drop}
+          onClick={() => !busy && inputRef.current?.click()}
+          role="button"
+          tabIndex={0}
+          aria-disabled={busy}
+          onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && !busy && inputRef.current?.click()}
+        >
+          <input ref={inputRef} type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac" hidden onChange={pick} />
+          {file ? (
+            <div>
+              <div className="main">
+                🎵 {file.name}
+                {audio && <span className="muted"> · {fmt(audio.duration)}</span>}
+              </div>
+              {!busy && <div className="muted small">點這裡或拖曳換一個檔案</div>}
+            </div>
+          ) : (
+            <div>
+              <div className="big" aria-hidden>
+                🎧
+              </div>
+              <div className="main">
+                拖曳音檔到這裡，或<u>點此選擇檔案</u>
+              </div>
+              <div className="muted small">支援 mp3 / wav / m4a / ogg / flac，最長 {MAX_DURATION_SEC / 60} 分鐘</div>
+            </div>
+          )}
+        </div>
+
+        {busy && (
+          <div className="progress-row" role="status">
+            <span>{stage.label}</span>
+            <div className="progress">
+              <div
+                className={stage.progress === null ? 'indeterminate' : ''}
+                style={stage.progress === null ? undefined : { width: `${Math.round(stage.progress * 100)}%` }}
+              />
+            </div>
+            <span className="muted small">{stage.progress === null ? '' : `${Math.round(stage.progress * 100)}%`}</span>
+            <button className="ghost" onClick={cancel}>
+              取消
+            </button>
           </div>
-          <span className="muted small">{stage.progress === null ? '' : `${Math.round(stage.progress * 100)}%`}</span>
-          <button className="ghost" onClick={cancel}>取消</button>
-        </div>
-      )}
-      {stage.kind === 'error' && <div className="error">⚠️ {stage.message}</div>}
-      {backend && backend !== 'webgl' && (
-        <div className="warn">
-          這個瀏覽器無法使用 GPU 加速（目前用 {backend}），轉譜會很慢。建議改用桌機版 Chrome、Edge 或 Firefox。
-        </div>
-      )}
+        )}
+        {stage.kind === 'error' && <div className="error">⚠️ {stage.message}</div>}
+        {backend && backend !== 'webgl' && (
+          <div className="warn">
+            這個瀏覽器無法使用 GPU 加速（目前用 {backend}），轉譜會很慢。建議改用桌機版 Chrome、Edge 或 Firefox。
+          </div>
+        )}
+      </section>
 
       {raw && audio && (
-        <>
+        <section className="tx-card">
           <div className="result-bar">
-            <span>
-              {notes.length.toLocaleString()} 個音符
-              {stage.kind === 'done' && (
-                <span className="muted"> · 轉譜耗時 {stage.seconds.toFixed(1)} 秒（{backend}）</span>
+            <div>
+              <div className="count">
+                {notes.length > 0 ? `✓ 轉出 ${notes.length.toLocaleString()} 個音符` : '沒有偵測到音符'}
+              </div>
+              {notes.length === 0 && (
+                <div className="muted small">可以打開下方「進階設定」調低門檻，或換一個樂器聲比較清楚的音檔。</div>
               )}
-            </span>
-            <button className="primary" onClick={download} disabled={notes.length === 0}>
+              {stage.kind === 'done' && (
+                <div className="muted small">
+                  轉譜耗時 {stage.seconds.toFixed(1)} 秒（{backend}）
+                </div>
+              )}
+            </div>
+            <button className="btn primary lg" onClick={download} disabled={notes.length === 0}>
               ⬇ 下載 MIDI
             </button>
           </div>
 
           <MidiPreview key={file?.name + String(audio.duration)} notes={notes} duration={audio.duration} original={audio.original} />
 
-          <details className="params" open>
-            <summary>轉譜參數（調整後即時重算，不用重跑模型）</summary>
+          <details className="params">
+            <summary>
+              ⚙ 進階設定 <span className="muted small">— 音符太多或漏音時再調整，即時重算不用重跑模型</span>
+            </summary>
             <Slider
               label="音符起始門檻"
               hint="越高越保守：漏音變多、雜音變少"
@@ -230,7 +274,7 @@ export default function TranscribePage() {
               恢復預設
             </button>
           </details>
-        </>
+        </section>
       )}
 
       <p className="muted small credits">
@@ -240,7 +284,7 @@ export default function TranscribePage() {
         </a>
         （Apache-2.0）；鋼琴音色：Salamander Grand Piano（Alexander Holm，CC BY 3.0）。轉出的 MIDI 是聽寫草稿，通常還需要在 MuseScore 或 DAW 裡整理。請只轉換你有權使用的音訊。
       </p>
-    </main>
+    </div>
   );
 }
 

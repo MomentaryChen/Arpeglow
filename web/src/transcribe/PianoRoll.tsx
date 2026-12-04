@@ -1,10 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Note } from './engine';
+import { useTheme } from '../theme';
 
 const HEIGHT = 320;
 const KEYS_W = 36; // 左側音名欄寬
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const BLACK = new Set([1, 3, 6, 8, 10]);
+
+/** canvas 不吃 CSS 變數，深淺色各準備一組 */
+const PALETTE = {
+  dark: { bg: '#12141a', blackRow: '#0d0f13', octave: '#262b36', gridMajor: '#2e3442', gridMinor: '#1c2029', label: '#5b6377', keys: '#161a22', keyText: '#8d95a8', note: (v: number) => `hsl(258 90% ${45 + v * 30}%)`, sounding: '#4ade80', head: '#22c55e' },
+  light: { bg: '#ffffff', blackRow: '#f1f2f7', octave: '#d5d9e4', gridMajor: '#d5d9e4', gridMinor: '#eceef4', label: '#8a91a3', keys: '#f6f7fb', keyText: '#5e6678', note: (v: number) => `hsl(258 85% ${68 - v * 26}%)`, sounding: '#16a34a', head: '#16a34a' },
+};
 
 interface Props {
   notes: Note[];
@@ -26,6 +33,7 @@ export function PianoRoll({ notes, duration, position, follow, onSeek }: Props) 
   const [pxPerSec, setPxPerSec] = useState(80);
   const [scrollX, setScrollX] = useState(0);
   const [viewW, setViewW] = useState(800);
+  const theme = useTheme();
 
   // 音域：依音符決定，上下各留一點空間
   let lo = 127;
@@ -66,7 +74,8 @@ export function PianoRoll({ notes, duration, position, follow, onSeek }: Props) 
     cv.height = Math.round(HEIGHT * dpr);
     const g = cv.getContext('2d')!;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.fillStyle = '#12141a';
+    const c = PALETTE[theme];
+    g.fillStyle = c.bg;
     g.fillRect(0, 0, viewW, HEIGHT);
 
     const t0 = scrollX / pxPerSec;
@@ -77,11 +86,11 @@ export function PianoRoll({ notes, duration, position, follow, onSeek }: Props) 
     // 黑鍵列底色
     for (let p = lo; p <= hi; p++) {
       if (BLACK.has(p % 12)) {
-        g.fillStyle = '#0d0f13';
+        g.fillStyle = c.blackRow;
         g.fillRect(KEYS_W, yOf(p), viewW, rowH);
       }
       if (p % 12 === 0) {
-        g.fillStyle = '#262b36';
+        g.fillStyle = c.octave;
         g.fillRect(KEYS_W, yOf(p) + rowH - 1, viewW, 1);
       }
     }
@@ -90,10 +99,10 @@ export function PianoRoll({ notes, duration, position, follow, onSeek }: Props) 
     g.font = '10px system-ui';
     for (let s = Math.ceil(t0 / step) * step; s <= t1; s += step) {
       const x = xOf(s);
-      g.fillStyle = s % (step * 5) === 0 ? '#2e3442' : '#1c2029';
+      g.fillStyle = s % (step * 5) === 0 ? c.gridMajor : c.gridMinor;
       g.fillRect(x, 0, 1, HEIGHT);
       if (s % (step * 5) === 0) {
-        g.fillStyle = '#5b6377';
+        g.fillStyle = c.label;
         g.fillText(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, x + 3, 11);
       }
     }
@@ -104,23 +113,23 @@ export function PianoRoll({ notes, duration, position, follow, onSeek }: Props) 
       const x = xOf(n.start);
       const w = Math.max(2, n.duration * pxPerSec);
       const sounding = n.start <= position && n.start + n.duration > position;
-      g.fillStyle = sounding ? '#4ade80' : `hsl(258 90% ${45 + n.velocity * 30}%)`;
+      g.fillStyle = sounding ? c.sounding : c.note(n.velocity);
       g.fillRect(x, yOf(n.pitch) + 0.5, w, Math.max(1, rowH - 1));
     }
     // 播放線
     const px = xOf(position);
     if (px >= KEYS_W && px <= viewW) {
-      g.fillStyle = '#22c55e';
+      g.fillStyle = c.head;
       g.fillRect(px, 0, 2, HEIGHT);
     }
     // 左側音名
-    g.fillStyle = '#171a21';
+    g.fillStyle = c.keys;
     g.fillRect(0, 0, KEYS_W, HEIGHT);
-    g.fillStyle = '#8b93a7';
+    g.fillStyle = c.keyText;
     for (let p = lo; p <= hi; p++) {
       if (p % 12 === 0 && rowH * 12 >= 14) g.fillText(`${NAMES[0]}${p / 12 - 1}`, 4, yOf(p) + rowH - 1);
     }
-  }, [notes, lo, hi, rowH, pxPerSec, scrollX, viewW, position]);
+  }, [notes, lo, hi, rowH, pxPerSec, scrollX, viewW, position, theme]);
 
   function seekAt(clientX: number) {
     const el = scrollRef.current!;

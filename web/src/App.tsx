@@ -1,25 +1,29 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, getConfig, giveConsent, hasConsent, searchVideos, track, trackPageView } from './api';
 import { isLicenseClear, SORT_OPTIONS, sortVideos, type SortKey } from './sort';
 import type { SiteConfig, VideoResult } from './types';
-import { VideoCard } from './components/VideoCard';
+import { VideoCard, VideoCardSkeleton } from './components/VideoCard';
 import { Detail } from './components/Detail';
 import { DashboardView } from './components/DashboardView';
+import { Hero } from './components/Home';
+import { SearchBox } from './components/SearchBox';
 import { AboutPage, PrivacyPage, TermsPage } from './components/Legal';
 import { Link, navigate, usePath } from './router';
 import { MOBILE_QUERY, useMediaQuery } from './useMediaQuery';
+import { decodeHtml } from './format';
+import { toggleTheme, useTheme } from './theme';
 
 // 轉譜頁會載入 TensorFlow.js（體積大），只有進到該頁才下載
 const TranscribePage = lazy(() => import('./transcribe/TranscribePage'));
 const MidiPreviewPage = lazy(() => import('./transcribe/MidiPreviewPage'));
 
-type Filter = 'all' | 'license' | 'links' | 'midi';
+type Filter = 'all' | 'midi' | 'links' | 'license';
 
-const FILTERS: [Filter, string][] = [
-  ['all', '全部'],
-  ['license', '授權明確'],
-  ['links', '有下載連結'],
-  ['midi', '只看 MIDI'],
+const FILTERS: { key: Filter; label: string; test: (v: VideoResult) => boolean }[] = [
+  { key: 'all', label: '全部', test: () => true },
+  { key: 'midi', label: '有 MIDI 連結', test: (v) => v.hasMidiLink },
+  { key: 'links', label: '有任何下載連結', test: (v) => v.hasMidiLink || v.hasDownloadLink },
+  { key: 'license', label: '授權明確', test: isLicenseClear },
 ];
 
 /** 設定載入失敗時的預設值：營運者資訊一律顯示「未設定」 */
@@ -43,10 +47,22 @@ function formatWait(sec?: number) {
   return `（約 ${Math.ceil(sec / 3600)} 小時後）`;
 }
 
+function ThemeToggle() {
+  const theme = useTheme();
+  const next = theme === 'dark' ? '淺色' : '深色';
+  return (
+    <button type="button" className="icon-btn" onClick={toggleTheme} aria-label={`切換為${next}主題`} title={`切換為${next}主題`}>
+      {theme === 'dark' ? '☀️' : '🌙'}
+    </button>
+  );
+}
+
 function PublicApp() {
   const path = usePath();
   const [config, setConfig] = useState<SiteConfig | null>(null);
   const [consented, setConsented] = useState(false);
+  /** 尚未同意就按了搜尋：先記住關鍵字，同意後自動搜尋 */
+  const [pendingQuery, setPendingQuery] = useState<string | null>(null);
 
   const [input, setInput] = useState('');
   const [query, setQuery] = useState('');
@@ -61,7 +77,7 @@ function PublicApp() {
   const abortRef = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // 搜尋結果 / 首頁滿版顯示；點影片才開啟面板（桌面：置中視窗；手機：全螢幕），返回鍵 / ESC 可關閉
+  // 點影片才開啟面板（桌面：置中視窗；手機：全螢幕），返回鍵 / ESC 可關閉
   const isMobile = useMediaQuery(MOBILE_QUERY);
   const [sheetOpen, setSheetOpen] = useState(false);
   const sheetOpenRef = useRef(false);
@@ -143,7 +159,7 @@ function PublicApp() {
     } catch (e) {
       if ((e as Error).name === 'AbortError') return;
       setError(
-        e instanceof ApiError ? `${e.message}${formatWait(e.retryAfterSec)}` : '無法連線到後端，請確認 server 是否啟動',
+        e instanceof ApiError ? `${e.message}${formatWait(e.retryAfterSec)}` : '無法連線到伺服器，請稍後再試',
       );
       if (!pageToken) setItems([]);
     } finally {
@@ -151,16 +167,40 @@ function PublicApp() {
     }
   }
 
-  function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    const q = input.trim();
-    if (!q || !consented) return;
+  /** 開始一次新的搜尋；還沒同意就先跳出同意視窗 */
+  function search(q: string) {
+    setInput(q);
+    if (!consented) {
+      navigate('/');
+      setPendingQuery(q);
+      return;
+    }
     // 手機：送出後收起鍵盤
     if (isMobile) inputRef.current?.blur();
     navigate('/');
+    scrollTo(0, 0);
     setQuery(q);
     setSelected(null);
+    setFilter('all');
+    setItems([]);
+    setNextPage(null);
     run(q);
+  }
+
+  function agree() {
+    if (!config) return;
+    giveConsent(config.consentVersion);
+    setConsented(true);
+    const q = pendingQuery;
+    setPendingQuery(null);
+    if (q) {
+      // consented 是非同步更新，這裡直接開始搜尋
+      navigate('/');
+      setQuery(q);
+      setSelected(null);
+      setFilter('all');
+      run(q);
+    }
   }
 
   function goHome() {
@@ -171,27 +211,18 @@ function PublicApp() {
     setNextPage(null);
     setError(null);
     setSelected(null);
+    setLoading(false);
     navigate('/');
   }
 
   // 「載入更多」後整份清單重新排序，順序才會正確
-  const visible = useMemo(
-    () =>
-      sortVideos(
-        items.filter((v) =>
-          filter === 'midi'
-            ? v.hasMidiLink
-            : filter === 'links'
-              ? v.hasMidiLink || v.hasDownloadLink
-              : filter === 'license'
-                ? isLicenseClear(v)
-                : true,
-        ),
-        sort,
-      ),
-    [items, filter, sort],
+  const activeTest = FILTERS.find((f) => f.key === filter)!.test;
+  const visible = useMemo(() => sortVideos(items.filter(activeTest), sort), [items, activeTest, sort]);
+  const counts = useMemo(
+    () => Object.fromEntries(FILTERS.map((f) => [f.key, items.filter(f.test).length])) as Record<Filter, number>,
+    [items],
   );
-  const midiCount = items.filter((v) => v.hasMidiLink).length;
+
   const cfg = config ?? FALLBACK_CONFIG;
   const legal =
     path === '/about' ? <AboutPage config={cfg} /> : path === '/terms' ? <TermsPage config={cfg} /> : path === '/privacy' ? <PrivacyPage config={cfg} /> : null;
@@ -207,75 +238,141 @@ function PublicApp() {
         <MidiPreviewPage />
       </Suspense>
     ) : null);
+  const isHome = !standalone && !query;
+
+  const searchBox = (size: 'md' | 'lg') => (
+    <SearchBox
+      size={size}
+      value={input}
+      onChange={setInput}
+      onSubmit={search}
+      loading={loading && page === 1}
+      autoFocus={size === 'lg'}
+      inputRef={inputRef}
+    />
+  );
 
   return (
     <div className="app">
-      <header className="header">
-        <h1>
-          <a href="/" onClick={(e) => (e.preventDefault(), goHome())}>
-            🎹 {cfg.siteName}
-          </a>{' '}
-          <span className="tagline">從 YouTube 找創作者分享的 MIDI</span>
-          <Link to="/transcribe" className="nav-transcribe">
-            🎙 音檔轉 MIDI
-          </Link>
-          <Link to="/midi" className="nav-transcribe">
-            🎹 MIDI 試聽
-          </Link>
-          <Link to="/about" className="header-about">
-            關於 · 聯絡
-          </Link>
-        </h1>
-        <form className="search" onSubmit={onSubmit}>
-          <input
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="輸入歌名，例如：Canon in D、River Flows in You"
-            maxLength={100}
-            enterKeyHint="search"
-            // 手機上自動聚焦會一進站就跳出鍵盤，只在桌面版自動聚焦
-            autoFocus={!matchMedia('(pointer: coarse)').matches}
-            ref={inputRef}
-          />
-          <button type="submit" disabled={loading || !input.trim() || !consented}>
-            {loading && page === 1 ? '搜尋中…' : '搜尋'}
-          </button>
-        </form>
+      <header className="topbar">
+        <div className="container topbar-inner">
+          <a href="/" className="brand" onClick={(e) => (e.preventDefault(), goHome())}>
+            <span className="brand-logo" aria-hidden>
+              🎹
+            </span>
+            <span className="brand-name">{cfg.siteName}</span>
+          </a>
+          <nav className="nav" aria-label="主要功能">
+            <a
+              href="/"
+              className={!standalone ? 'active' : ''}
+              onClick={(e) => (e.preventDefault(), goHome())}
+            >
+              找 MIDI
+            </a>
+            <Link to="/transcribe" className={path === '/transcribe' ? 'active' : ''}>
+              音檔轉 MIDI
+            </Link>
+            <Link to="/midi" className={path === '/midi' ? 'active' : ''}>
+              MIDI 試聽
+            </Link>
+            <Link to="/about" className={`nav-about${path === '/about' ? ' active' : ''}`}>
+              關於
+            </Link>
+          </nav>
+          {!isHome && <div className="topbar-search">{searchBox('md')}</div>}
+          <div className="topbar-end">
+            <ThemeToggle />
+          </div>
+        </div>
       </header>
 
-      {error && <div className="error">⚠️ {error}</div>}
+      <main className="container page">
+        {error && <div className="error">⚠️ {error}</div>}
 
-      {/* 同意前不載入任何內容（Dashboard、播放器），也不在裝置上產生 ID */}
-      {standalone ?? (!consented ? null : (
-        <main className="layout">
-          <section className="results">
-            {!query ? (
-              <DashboardView selectedId={null} onSelect={select} />
-            ) : (
-              <>
-                <div className="toolbar">
-                  <span>
-                    「{query}」共 {items.length} 部，{midiCount} 部附 MIDI 連結 · 搜尋結果來自 YouTube
-                  </span>
-                  <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} aria-label="排序">
+        {standalone ??
+          (isHome ? (
+            <>
+              {/* 設定載入前還不知道是否已同意：先只顯示搜尋區，避免老使用者看到新手介紹又縮回去 */}
+              <Hero compact={consented} ready={config !== null} search={searchBox('lg')} onExample={search} />
+              {/* 同意前不載入任何 API 內容（推薦影片、縮圖、播放器），也不在裝置上產生 ID */}
+              {consented && (
+                <section className="results">
+                  <DashboardView selectedId={null} onSelect={select} />
+                </section>
+              )}
+            </>
+          ) : (
+            <section className="results">
+              <div className="results-head">
+                <div>
+                  <h1>「{query}」的搜尋結果</h1>
+                  <div className="results-meta">
+                    {loading && items.length === 0 ? (
+                      '搜尋中…'
+                    ) : (
+                      <>
+                        找到 {items.length} 部影片，其中 <b>{counts.midi} 部附 MIDI 連結</b> · 搜尋結果來自 YouTube
+                      </>
+                    )}
+                  </div>
+                </div>
+                <label className="sort">
+                  排序
+                  <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
                     {SORT_OPTIONS.map(([key, label]) => (
                       <option key={key} value={key}>
                         {label}
                       </option>
                     ))}
                   </select>
-                </div>
-                <div className="filters">
-                  {FILTERS.map(([key, label]) => (
-                    <button key={key} className={filter === key ? 'active' : ''} onClick={() => setFilter(key)}>
-                      {label}
-                    </button>
+                </label>
+              </div>
+
+              <div className="seg" role="tablist" aria-label="篩選">
+                {FILTERS.map((f) => (
+                  <button
+                    key={f.key}
+                    role="tab"
+                    aria-selected={filter === f.key}
+                    className={filter === f.key ? 'active' : ''}
+                    onClick={() => setFilter(f.key)}
+                  >
+                    {f.label}
+                    <span className="count">{counts[f.key]}</span>
+                  </button>
+                ))}
+              </div>
+
+              {loading && items.length === 0 ? (
+                <ul className="list" aria-busy="true">
+                  {Array.from({ length: 6 }, (_, i) => (
+                    <li key={i}>
+                      <VideoCardSkeleton />
+                    </li>
                   ))}
+                </ul>
+              ) : visible.length === 0 && !error ? (
+                <div className="empty-state">
+                  <div className="big">🎼</div>
+                  {items.length > 0 ? (
+                    <>
+                      <strong>目前載入的影片沒有符合「{FILTERS.find((f) => f.key === filter)!.label}」的</strong>
+                      可以看看全部結果，或載入更多影片再篩選。
+                      <div>
+                        <button className="btn" onClick={() => setFilter('all')}>
+                          顯示全部 {items.length} 部
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <strong>沒有找到相關影片</strong>
+                      試試英文歌名、原曲名稱，或加上作曲者 / 歌手名字。
+                    </>
+                  )}
                 </div>
-
-                {loading && items.length === 0 && <div className="empty">搜尋中…</div>}
-                {!loading && visible.length === 0 && <div className="empty">沒有符合條件的影片</div>}
-
+              ) : (
                 <ul className="list">
                   {visible.map((v) => (
                     <li key={v.id}>
@@ -283,26 +380,35 @@ function PublicApp() {
                     </li>
                   ))}
                 </ul>
+              )}
 
-                {nextPage && (
-                  <button className="more" disabled={loading} onClick={() => run(query, nextPage)}>
-                    {loading ? '載入中…' : '載入更多（每次 30 部）'}
+              {nextPage && items.length > 0 && (
+                <div className="more">
+                  <button className="btn" disabled={loading} onClick={() => run(query, nextPage)}>
+                    {loading ? '載入中…' : '載入更多影片'}
                   </button>
-                )}
-              </>
-            )}
-          </section>
-
-        </main>
-      ))}
+                </div>
+              )}
+              {!nextPage && items.length > 0 && !loading && <p className="end-note">已經是全部的結果了</p>}
+            </section>
+          ))}
+      </main>
 
       {sheetOpen && selected && (
         <div className="sheet-backdrop" onClick={closeSheet}>
           <div className="sheet" role="dialog" aria-modal="true" aria-label="影片詳細資訊" onClick={(e) => e.stopPropagation()}>
             <div className="sheet-bar">
-              <button className="sheet-back" onClick={closeSheet} aria-label="返回清單">
-                {isMobile ? '← 返回' : '✕ 關閉'}
-              </button>
+              {isMobile && (
+                <button className="sheet-back" onClick={closeSheet} aria-label="返回清單">
+                  ← 返回
+                </button>
+              )}
+              <span className="sheet-title">{decodeHtml(selected.title)}</span>
+              {!isMobile && (
+                <button className="sheet-back" onClick={closeSheet} aria-label="關閉">
+                  ✕ 關閉
+                </button>
+              )}
             </div>
             <div className="sheet-body">
               <Detail video={selected} />
@@ -312,32 +418,36 @@ function PublicApp() {
       )}
 
       <footer className="footer">
-        <p>
-          本站為搜尋與導連工具，不儲存任何 MIDI 或音樂檔案。連結來自第三方公開資訊，本站不保證其授權狀態。影片與搜尋結果由
-          YouTube 提供。
-        </p>
-        <nav>
-          <Link to="/transcribe">音檔轉 MIDI</Link>
-          <Link to="/midi">MIDI 試聽</Link>
-          <Link to="/about">關於本站</Link>
-          <Link to="/terms">服務條款</Link>
-          <Link to="/privacy">隱私權政策</Link>
-          <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">
-            YouTube 服務條款
-          </a>
-          <a href="http://www.google.com/policies/privacy" target="_blank" rel="noreferrer">
-            Google 隱私權政策
-          </a>
-        </nav>
+        <div className="container">
+          <p>
+            本站為搜尋與導連工具，不儲存任何 MIDI 或音樂檔案。連結來自第三方公開資訊，本站不保證其授權狀態。影片與搜尋結果由
+            YouTube 提供。
+          </p>
+          <nav>
+            <Link to="/transcribe">音檔轉 MIDI</Link>
+            <Link to="/midi">MIDI 試聽</Link>
+            <Link to="/about">關於本站</Link>
+            <Link to="/terms">服務條款</Link>
+            <Link to="/privacy">隱私權政策</Link>
+            <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">
+              YouTube 服務條款
+            </a>
+            <a href="http://www.google.com/policies/privacy" target="_blank" rel="noreferrer">
+              Google 隱私權政策
+            </a>
+          </nav>
+        </div>
       </footer>
 
-      {config && !consented && !standalone && (
-        <div className="modal-backdrop">
-          <div className="modal" role="dialog" aria-modal="true">
-            <h2>使用前請先同意</h2>
-            <p>
-              {config.siteName} 使用 YouTube API 服務搜尋影片。開始使用前，請閱讀並同意：
+      {/* 在條款 / 隱私權頁面時先隱藏，讓使用者讀完回首頁再同意 */}
+      {config && !consented && pendingQuery !== null && !standalone && (
+        <div className="modal-backdrop" onClick={() => setPendingQuery(null)}>
+          <div className="modal" role="dialog" aria-modal="true" aria-label="使用前請先同意" onClick={(e) => e.stopPropagation()}>
+            <h2>開始搜尋前，請先同意</h2>
+            <p className="consent-q">
+              即將搜尋：<strong>{pendingQuery}</strong>
             </p>
+            <p>{config.siteName} 使用 YouTube API 服務搜尋影片。開始使用前，請閱讀並同意：</p>
             <ul>
               <li>
                 本站<Link to="/terms">服務條款</Link>，以及{' '}
@@ -352,16 +462,11 @@ function PublicApp() {
                 </a>
               </li>
             </ul>
-            <p className="muted small">本站會在你的瀏覽器儲存一組匿名 ID，並記錄搜尋與點擊，用於統計使用情況。</p>
+            <p className="muted small">本站會在你的瀏覽器儲存一組匿名 ID，並記錄搜尋與點擊，用於統計使用情況。這個選擇只需要做一次。</p>
             <div className="actions">
-              <button
-                className="primary"
-                onClick={() => {
-                  giveConsent(config.consentVersion);
-                  setConsented(true);
-                }}
-              >
-                我同意，開始使用
+              <button onClick={() => setPendingQuery(null)}>取消</button>
+              <button className="primary" onClick={agree}>
+                我同意，開始搜尋
               </button>
             </div>
           </div>

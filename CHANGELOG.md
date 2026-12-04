@@ -10,9 +10,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **MIDI preview (`/midi`)**: open your own `.mid` file and play it in the browser with a piano sound, piano roll and 88-key keyboard. The file is read locally and never uploaded. All tracks are merged; drum tracks are skipped. Sustain pedal is not played yet.
 - **Piano keyboard** under the piano roll on both `/midi` and `/transcribe`: sounding keys light up during playback, and clicking a key auditions it. Sounding notes are also highlighted in the roll.
+- **Light / dark theme toggle** in the top bar. Defaults to the system setting; a manual choice is remembered in `localStorage` (`yt2midi.theme`) and applied before first paint. The admin console stays dark.
 
 ### Changed
 
+- **UI redesign from the user's point of view**:
+  - New top bar with navigation (Find MIDI / Audio to MIDI / MIDI preview / About) and a search box on inner pages.
+  - Home page has a large search box with example queries; first-time visitors also see the two tools and a three-step guide, returning visitors go straight to the recommendations.
+  - The consent dialog now appears on the first search instead of blocking the page on arrival, and runs the pending search after agreement. No API content is loaded and no visitor ID is created before consent.
+  - Search results show counts on each filter, loading skeletons, helpful empty states and at most two badges per card.
+  - Video details put the MIDI and download links next to the player (directly under the title on mobile); other links are collapsed.
+  - `/transcribe` and `/midi` use step cards; transcription parameters are collapsed under "Advanced settings".
 - **Piano sound for playback**: MIDI preview now uses Salamander Grand Piano samples (CC BY 3.0; 30 mono samples, about 1.5 MB, loaded on demand) instead of a triangle-wave synth, which remains the fallback while samples load or if they fail.
 - Seeking or changing transcription parameters during playback no longer re-triggers notes that have already ended; notes still held at the seek point continue from the matching point in the sample.
 

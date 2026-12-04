@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { decodeHtml, formatCount } from '../format';
-import { licenseBadges } from '../license';
+import { LICENSE_DISCLAIMER, licenseBadges } from '../license';
 import type { VideoResult } from '../types';
 
 export function VideoCard({
@@ -15,8 +15,19 @@ export function VideoCard({
   extra?: ReactNode;
 }) {
   const lic = licenseBadges(video);
+  // 標記精簡成「最多兩個」：一個說明有沒有連結，一個說明授權
+  const primary = video.hasMidiLink ? (
+    <span className="badge midi">🎼 MIDI 連結</span>
+  ) : video.hasDownloadLink ? (
+    <span className="badge dl">📦 下載連結</span>
+  ) : video.mentionsMidi ? (
+    <span className="badge hint">提到 MIDI</span>
+  ) : null;
   return (
-    <button className={`card ${selected ? 'selected' : ''}`} onClick={() => onSelect(video)}>
+    <button
+      className={`card${selected ? ' selected' : ''}${video.hasMidiLink ? ' has-midi' : ''}`}
+      onClick={() => onSelect(video)}
+    >
       <div className="thumb">
         <img src={video.thumbnail} alt="" loading="lazy" />
         {video.duration && <span className="duration">{video.duration}</span>}
@@ -28,20 +39,33 @@ export function VideoCard({
           {video.likeCount != null && <span title="讚數">👍 {formatCount(video.likeCount)}</span>}
           {video.viewCount != null && <span title="觀看數">▶ {formatCount(video.viewCount)}</span>}
         </div>
-        <div className="badges">
-          {lic.map((b) => (
-            <span key={b.label} className="badge lic" title={b.title}>
-              {b.label}
-            </span>
-          ))}
-          {video.hasMidiLink && <span className="badge midi">MIDI 連結</span>}
-          {!video.hasMidiLink && video.hasDownloadLink && <span className="badge dl">下載連結</span>}
-          {!video.hasMidiLink && !video.hasDownloadLink && video.mentionsMidi && (
-            <span className="badge hint">提到 MIDI</span>
-          )}
-        </div>
+        {(primary || lic.length > 0) && (
+          <div className="badges">
+            {primary}
+            {lic.length > 0 && (
+              <span className="badge lic" title={`${lic.map((b) => b.label).join('、')}。${LICENSE_DISCLAIMER}`}>
+                {lic[0].label}
+                {lic.length > 1 && ` +${lic.length - 1}`}
+              </span>
+            )}
+          </div>
+        )}
         {extra && <div className="extra">{extra}</div>}
       </div>
     </button>
+  );
+}
+
+/** 搜尋中的佔位卡片 */
+export function VideoCardSkeleton() {
+  return (
+    <div className="card skeleton" aria-hidden>
+      <div className="thumb" />
+      <div className="meta">
+        <div className="sk-line" style={{ width: '90%' }} />
+        <div className="sk-line" style={{ width: '60%' }} />
+        <div className="sk-line" style={{ width: '35%', marginTop: 'auto' }} />
+      </div>
+    </div>
   );
 }
