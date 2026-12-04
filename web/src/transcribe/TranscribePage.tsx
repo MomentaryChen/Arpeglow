@@ -306,6 +306,15 @@ export default function TranscribePage() {
               onChange={(v) => setParams({ ...params, minNoteMs: v })}
               format={(v) => `${v} ms`}
             />
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={params.melodiaTrick}
+                onChange={(e) => setParams({ ...params, melodiaTrick: e.target.checked })}
+              />
+              補抓沒有明顯起音的音
+              <span className="muted small"> 關掉可減少多餘的泛音，但可能漏掉輕柔的音</span>
+            </label>
             <button className="ghost" onClick={() => setParams(DEFAULT_PARAMS)}>
               恢復預設
             </button>

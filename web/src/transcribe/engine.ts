@@ -1,5 +1,6 @@
 import * as tf from '@tensorflow/tfjs';
-import { BasicPitch, noteFramesToTime, outputToNotesPoly } from '@spotify/basic-pitch';
+import { BasicPitch } from '@spotify/basic-pitch';
+import { frameToTime, N_PITCHES, toFrameNotes, type Activations } from './postprocess';
 import { Midi } from '@tonejs/midi';
 
 /** Basic Pitch 模型要求的取樣率（單聲道） */
@@ -21,10 +22,7 @@ export interface Note {
 }
 
 /** 模型的原始輸出。後處理參數改變時只要重跑 toNotes，不用重跑模型 */
-export interface RawOutput {
-  frames: number[][];
-  onsets: number[][];
-}
+export type RawOutput = Activations;
 
 export interface NoteParams {
   /** 音符起始的判定門檻（越高越保守） */
@@ -33,9 +31,16 @@ export interface NoteParams {
   frameThreshold: number;
   /** 最短音長（毫秒） */
   minNoteMs: number;
+  /** 補抓沒有明顯起音的音 */
+  melodiaTrick: boolean;
 }
 
-export const DEFAULT_PARAMS: NoteParams = { onsetThreshold: 0.5, frameThreshold: 0.3, minNoteMs: 120 };
+/**
+ * 預設值依實測調整（鋼琴取樣合成的已知樂譜 + 公有領域鋼琴錄音）：
+ * 套件預設（起始 0.5、開 melodia）召回率很高，但多出的音幾乎和真音一樣多，大多是八度/十二度泛音；
+ * 起始 0.7 + 關 melodia 在每組測試的 F1 都最高，召回率只降 0–2%（有殘響時降較多）。
+ */
+export const DEFAULT_PARAMS: NoteParams = { onsetThreshold: 0.7, frameThreshold: 0.3, minNoteMs: 120, melodiaTrick: false };
 
 export interface DecodedAudio {
   /** 原始音訊（原取樣率），給「原音」試聽用 */
@@ -68,13 +73,23 @@ export async function decodeAudio(file: File, ctx: AudioContext): Promise<Decode
 }
 
 let cachedModel: BasicPitch | null = null;
+let warmup: Promise<void> | null = null;
 
 /** 載入模型（只載一次）。回傳 tfjs 實際使用的後端，webgl 才夠快 */
 export async function loadModel(): Promise<{ model: BasicPitch; backend: string }> {
   await tf.ready();
-  cachedModel ??= new BasicPitch(tf.loadGraphModel(MODEL_URL));
+  if (!cachedModel) {
+    const model = new BasicPitch(tf.loadGraphModel(MODEL_URL));
+    cachedModel = model;
+    warmup = (async () => {
+      await model.model;
+      // 第一次推論時 WebGL 要編譯 shader，會卡住畫面好幾秒。
+      // 先用一段靜音跑一次，讓卡頓發生在「載入模型」階段，而不是轉譜進度跑到一半
+      await model.evaluateModel(new Float32Array(MODEL_SAMPLE_RATE), () => {}, () => {});
+    })();
+  }
   try {
-    await cachedModel.model;
+    await warmup;
   } catch {
     cachedModel = null; // 下次重試
     throw new Error('模型載入失敗，請檢查網路後重試');
@@ -89,33 +104,48 @@ export async function runModel(
   onProgress: (p: number) => void,
   signal: AbortSignal,
 ): Promise<RawOutput> {
-  const frames: number[][] = [];
-  const onsets: number[][] = [];
+  const frameRows: number[][] = [];
+  const onsetRows: number[][] = [];
   await model.evaluateModel(
     audio,
     (f, o) => {
       if (signal.aborted) throw new DOMException('已取消', 'AbortError');
       // 不保留 contours（音高彎曲）：鋼琴用不到，而且它佔掉大部分記憶體
-      frames.push(...f);
-      onsets.push(...o);
+      for (const r of f) frameRows.push(r);
+      for (const r of o) onsetRows.push(r);
     },
     onProgress,
   );
   onProgress(1);
-  return { frames, onsets };
+  // 轉成平面 Float32Array：記憶體約為 number[][] 的 1/4，後處理也快得多
+  const flatten = (rows: number[][]) => {
+    const out = new Float32Array(rows.length * N_PITCHES);
+    rows.forEach((r, t) => out.set(r, t * N_PITCHES));
+    return out;
+  };
+  const raw = { frames: flatten(frameRows), onsets: flatten(onsetRows), nFrames: frameRows.length };
+  return raw;
 }
 
 /** 把模型輸出轉成音符。參數調整時會重跑這一步 */
 export function toNotes(raw: RawOutput, p: NoteParams): Note[] {
   const minFrames = Math.max(1, Math.round((p.minNoteMs / 1000) * FRAMES_PER_SECOND));
-  const events = outputToNotesPoly(raw.frames, raw.onsets, p.onsetThreshold, p.frameThreshold, minFrames);
-  return noteFramesToTime(events)
-    .map((n) => ({
-      pitch: n.pitchMidi,
-      start: n.startTimeSeconds,
-      duration: n.durationSeconds,
-      velocity: Math.min(1, Math.max(0.05, n.amplitude)),
-    }))
+  const events = toFrameNotes(raw, {
+    onsetThreshold: p.onsetThreshold,
+    frameThreshold: p.frameThreshold,
+    minNoteFrames: minFrames,
+    melodiaTrick: p.melodiaTrick,
+  });
+  return events
+    .map((n) => {
+      const start = frameToTime(n.startFrame);
+      return {
+        pitch: n.pitchMidi,
+        start,
+        duration: frameToTime(n.startFrame + n.durationFrames) - start,
+        velocity: Math.min(1, Math.max(0.05, n.amplitude)),
+      };
+    })
     .sort((a, b) => a.start - b.start || a.pitch - b.pitch);
 }
 

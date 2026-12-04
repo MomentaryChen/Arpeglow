@@ -296,3 +296,4 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
   .slider { grid-template-columns: 1fr 56px; }
   .slider-label { grid-column: 1 / -1; }
 }
+.params .check { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 0 12px; font-size: 14px; cursor: pointer; }
