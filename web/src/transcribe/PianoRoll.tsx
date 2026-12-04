@@ -97,13 +97,14 @@ export function PianoRoll({ notes, duration, position, follow, onSeek }: Props) 
         g.fillText(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, x + 3, 11);
       }
     }
-    // 音符：亮度代表力度
+    // 音符：亮度代表力度；正在響的音用綠色，和下方鍵盤亮起的鍵對得上
     for (const n of notes) {
       if (n.start > t1) break; // notes 已依開始時間排序
       if (n.start + n.duration < t0) continue;
       const x = xOf(n.start);
       const w = Math.max(2, n.duration * pxPerSec);
-      g.fillStyle = `hsl(258 90% ${45 + n.velocity * 30}%)`;
+      const sounding = n.start <= position && n.start + n.duration > position;
+      g.fillStyle = sounding ? '#4ade80' : `hsl(258 90% ${45 + n.velocity * 30}%)`;
       g.fillRect(x, yOf(n.pitch) + 0.5, w, Math.max(1, rowH - 1));
     }
     // 播放線

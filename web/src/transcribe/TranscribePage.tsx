@@ -11,19 +11,15 @@ import {
   type NoteParams,
   type RawOutput,
 } from './engine';
-import { Player } from './player';
-import { PianoRoll } from './PianoRoll';
+import { getAudioContext } from './audio';
+import { fmtTime as fmt, MidiPreview } from './MidiPreview';
+import { Link } from '../router';
 
 type Stage =
   | { kind: 'idle' }
   | { kind: 'working'; label: string; progress: number | null }
   | { kind: 'done'; seconds: number }
   | { kind: 'error'; message: string };
-
-function fmt(sec: number) {
-  const s = Math.floor(sec);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-}
 
 /**
  * 音檔轉 MIDI（原型）。全部在瀏覽器執行：檔案不會上傳到伺服器。
@@ -37,37 +33,12 @@ export default function TranscribePage() {
   const [raw, setRaw] = useState<RawOutput | null>(null);
   const [params, setParams] = useState<NoteParams>(DEFAULT_PARAMS);
   const [appliedParams, setAppliedParams] = useState<NoteParams>(DEFAULT_PARAMS);
-  const [playing, setPlaying] = useState(false);
-  const [position, setPosition] = useState(0);
-  const [mixSynth, setMixSynth] = useState(true);
-  const [mixOrig, setMixOrig] = useState(false);
   const [dragging, setDragging] = useState(false);
 
-  const ctxRef = useRef<AudioContext | null>(null);
-  const playerRef = useRef<Player | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  function ctx() {
-    ctxRef.current ??= new AudioContext();
-    return ctxRef.current;
-  }
-  function player() {
-    if (!playerRef.current) {
-      playerRef.current = new Player(ctx());
-      playerRef.current.onEnded = () => setPlaying(false);
-    }
-    return playerRef.current;
-  }
-
-  useEffect(
-    () => () => {
-      abortRef.current?.abort();
-      playerRef.current?.dispose();
-      void ctxRef.current?.close();
-    },
-    [],
-  );
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   // 滑桿拖曳時不要每一格都重算，停手 250 ms 後再套用
   useEffect(() => {
@@ -77,34 +48,10 @@ export default function TranscribePage() {
 
   const notes = useMemo(() => (raw ? toNotes(raw, appliedParams) : []), [raw, appliedParams]);
 
-  useEffect(() => playerRef.current?.setMix(mixSynth, mixOrig), [mixSynth, mixOrig]);
-
-  // 播放中用 rAF 更新播放線
-  useEffect(() => {
-    if (!playing) return;
-    let id = 0;
-    const loop = () => {
-      setPosition(player().position);
-      id = requestAnimationFrame(loop);
-    };
-    id = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing]);
-
-  // 參數改了，正在播的排程就過時了：從目前位置重播
-  useEffect(() => {
-    if (playerRef.current?.playing && audio) void playerRef.current.play(notes, audio.original, playerRef.current.position);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [notes]);
-
   async function start(f: File) {
     abortRef.current?.abort();
     const ctrl = new AbortController();
     abortRef.current = ctrl;
-    playerRef.current?.stop(0);
-    setPlaying(false);
-    setPosition(0);
     setFile(f);
     setRaw(null);
     setAudio(null);
@@ -115,7 +62,7 @@ export default function TranscribePage() {
       if (ctrl.signal.aborted) return;
 
       setStage({ kind: 'working', label: '解碼音檔…', progress: null });
-      const decoded = await decodeAudio(f, ctx());
+      const decoded = await decodeAudio(f, getAudioContext());
       if (ctrl.signal.aborted) return;
       setAudio(decoded);
 
@@ -157,27 +104,6 @@ export default function TranscribePage() {
     if (f) void start(f);
   }
 
-  async function togglePlay() {
-    if (!audio) return;
-    const p = player();
-    if (p.playing) {
-      p.stop();
-      setPlaying(false);
-      setPosition(p.position);
-    } else {
-      p.setMix(mixSynth, mixOrig);
-      await p.play(notes, audio.original, position >= audio.duration - 0.1 ? 0 : position);
-      setPlaying(true);
-    }
-  }
-
-  function seek(sec: number) {
-    setPosition(sec);
-    const p = playerRef.current;
-    if (p?.playing && audio) void p.play(notes, audio.original, sec);
-    else p?.stop(sec);
-  }
-
   function download() {
     if (!file) return;
     const base = file.name.replace(/\.[^.]+$/, '') || 'transcription';
@@ -197,6 +123,7 @@ export default function TranscribePage() {
       <p className="muted">
         上傳你自己擁有或有權使用的音檔，在瀏覽器裡用 AI 轉成 MIDI。轉譜在你的電腦上完成，
         <strong>檔案不會上傳到伺服器</strong>。鋼琴獨奏效果最好；有人聲、鼓的混音轉出來會比較雜。
+        已經有 MIDI 檔？到 <Link to="/midi">MIDI 試聽</Link> 直接聽。
       </p>
 
       <div
@@ -258,23 +185,7 @@ export default function TranscribePage() {
             </button>
           </div>
 
-          <div className="player-bar">
-            <button className="play" onClick={togglePlay} aria-label={playing ? '暫停' : '播放'}>
-              {playing ? '⏸' : '▶'}
-            </button>
-            <span className="time">
-              {fmt(position)} / {fmt(audio.duration)}
-            </span>
-            <label>
-              <input type="checkbox" checked={mixSynth} onChange={(e) => setMixSynth(e.target.checked)} /> 轉譜結果
-            </label>
-            <label>
-              <input type="checkbox" checked={mixOrig} onChange={(e) => setMixOrig(e.target.checked)} /> 原音
-            </label>
-            <span className="muted small">兩個都勾可以疊在一起比對</span>
-          </div>
-
-          <PianoRoll notes={notes} duration={audio.duration} position={position} follow={playing} onSeek={seek} />
+          <MidiPreview key={file?.name + String(audio.duration)} notes={notes} duration={audio.duration} original={audio.original} />
 
           <details className="params" open>
             <summary>轉譜參數（調整後即時重算，不用重跑模型）</summary>
@@ -327,7 +238,7 @@ export default function TranscribePage() {
         <a href="https://github.com/spotify/basic-pitch-ts" target="_blank" rel="noreferrer">
           Spotify Basic Pitch
         </a>
-        （Apache-2.0）。轉出的 MIDI 是聽寫草稿，通常還需要在 MuseScore 或 DAW 裡整理。請只轉換你有權使用的音訊。
+        （Apache-2.0）；鋼琴音色：Salamander Grand Piano（Alexander Holm，CC BY 3.0）。轉出的 MIDI 是聽寫草稿，通常還需要在 MuseScore 或 DAW 裡整理。請只轉換你有權使用的音訊。
       </p>
     </main>
   );

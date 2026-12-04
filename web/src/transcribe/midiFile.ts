@@ -1,0 +1,48 @@
+import { Midi } from '@tonejs/midi';
+import type { Note } from './engine';
+
+/** 一般鋼琴 MIDI 都在幾十 KB 以內，5 MB 已經很寬鬆 */
+export const MAX_MIDI_BYTES = 5 * 1024 * 1024;
+/** 最後一個音放開後多留一點，讓餘音播完 */
+const TAIL_SEC = 1;
+
+export interface ParsedMidi {
+  /** 依開始時間排序 */
+  notes: Note[];
+  duration: number;
+  /** 有音符的軌數（不含鼓組） */
+  tracks: number;
+  /** 略過的鼓組音符數 */
+  drumNotes: number;
+}
+
+/** 讀取使用者上傳的 MIDI：合併所有軌，略過鼓組（第 10 聲道），全部在瀏覽器裡處理 */
+export async function parseMidiFile(file: File): Promise<ParsedMidi> {
+  if (file.size > MAX_MIDI_BYTES) throw new Error(`檔案太大（上限 ${MAX_MIDI_BYTES / 1024 / 1024} MB）`);
+  let midi: Midi;
+  try {
+    midi = new Midi(await file.arrayBuffer());
+  } catch {
+    throw new Error('無法讀取這個檔案，請確認是標準 MIDI 檔（.mid / .midi）');
+  }
+
+  const notes: Note[] = [];
+  let tracks = 0;
+  let drumNotes = 0;
+  for (const t of midi.tracks) {
+    if (t.instrument.percussion || t.channel === 9) {
+      drumNotes += t.notes.length;
+      continue;
+    }
+    if (t.notes.length > 0) tracks++;
+    for (const n of t.notes) {
+      notes.push({ pitch: n.midi, start: n.time, duration: Math.max(0.03, n.duration), velocity: n.velocity });
+    }
+  }
+  if (notes.length === 0) throw new Error(drumNotes > 0 ? '這個 MIDI 只有鼓組，沒有可以用鋼琴播的音符' : '這個 MIDI 沒有任何音符');
+  notes.sort((a, b) => a.start - b.start || a.pitch - b.pitch);
+
+  let end = 0;
+  for (const n of notes) end = Math.max(end, n.start + n.duration);
+  return { notes, duration: end + TAIL_SEC, tracks, drumNotes };
+}

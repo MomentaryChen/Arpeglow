@@ -11,6 +11,7 @@ import { MOBILE_QUERY, useMediaQuery } from './useMediaQuery';
 
 // 轉譜頁會載入 TensorFlow.js（體積大），只有進到該頁才下載
 const TranscribePage = lazy(() => import('./transcribe/TranscribePage'));
+const MidiPreviewPage = lazy(() => import('./transcribe/MidiPreviewPage'));
 
 type Filter = 'all' | 'license' | 'links' | 'midi';
 
@@ -194,12 +195,16 @@ function PublicApp() {
   const cfg = config ?? FALLBACK_CONFIG;
   const legal =
     path === '/about' ? <AboutPage config={cfg} /> : path === '/terms' ? <TermsPage config={cfg} /> : path === '/privacy' ? <PrivacyPage config={cfg} /> : null;
-  // 轉譜頁不使用 YouTube API、也不記錄使用紀錄，不需要先同意
+  // 轉譜頁和 MIDI 試聽不使用 YouTube API、也不記錄使用紀錄，不需要先同意
   const standalone =
     legal ??
     (path === '/transcribe' ? (
       <Suspense fallback={<div className="empty">載入轉譜工具…</div>}>
         <TranscribePage />
+      </Suspense>
+    ) : path === '/midi' ? (
+      <Suspense fallback={<div className="empty">載入 MIDI 試聽…</div>}>
+        <MidiPreviewPage />
       </Suspense>
     ) : null);
 
@@ -213,6 +218,9 @@ function PublicApp() {
           <span className="tagline">從 YouTube 找創作者分享的 MIDI</span>
           <Link to="/transcribe" className="nav-transcribe">
             🎙 音檔轉 MIDI
+          </Link>
+          <Link to="/midi" className="nav-transcribe">
+            🎹 MIDI 試聽
           </Link>
           <Link to="/about" className="header-about">
             關於 · 聯絡
@@ -310,6 +318,7 @@ function PublicApp() {
         </p>
         <nav>
           <Link to="/transcribe">音檔轉 MIDI</Link>
+          <Link to="/midi">MIDI 試聽</Link>
           <Link to="/about">關於本站</Link>
           <Link to="/terms">服務條款</Link>
           <Link to="/privacy">隱私權政策</Link>
