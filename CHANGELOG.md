@@ -1,0 +1,32 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.0.0] - 2026-12-04
+
+First release: search YouTube for creator-shared MIDI files, plus an in-browser audio-to-MIDI tool and an admin console.
+
+### Added
+
+- **MIDI search**: search YouTube (Data API v3) for MIDI and Synthesia piano videos, embed playback, and extract links from full video descriptions, flagging likely MIDI downloads. The site never downloads or stores any files.
+- **Sorting, filtering and license labels**: filters for MIDI links, download links and clear licensing; sort options; license tagging.
+- **Dashboard home page** with carousels and grid tiles, deduplicated across sections.
+- **Mobile-friendly UI**: list-first layout; video details open full screen on mobile and in a centered dialog on desktop.
+- **Link safety check**: confirmation before leaving the site, short-URL expansion, and hardening against malformed percent-encoding with IPv4/IPv6 fallback.
+- **Audio to MIDI (`/transcribe`, prototype)**: upload your own audio file and transcribe it in the browser with Spotify Basic Pitch (TensorFlow.js, WebGL). Files are never uploaded. Includes a piano roll, A/B playback (transcription vs. original), live-tunable note thresholds and MIDI download. The page is lazy-loaded, so TensorFlow.js stays out of the main bundle.
+- **Admin console (`/admin`)**: password + TOTP login with 90-day trusted devices, session-only API with CSRF checks, first-admin web setup, audit log, live settings, and tabs for stats, reports, blocklist, featured, cache, admins and account.
+- **Admin recovery CLI**: `create-admin`, `reset-password`, `reset-totp`, `unlock`, `list-admins`.
+- **Reporting and takedown** flow, and draft legal pages (About, Terms, Privacy) with an explicit consent gate.
+- **PostgreSQL**: 24-hour search cache, usage analytics, and versioned schema migrations with a `schema_migrations` history and DDL log.
+- **Abuse and quota protection** for YouTube API usage.
+- **Deployment**: multi-stage Dockerfile and Docker Compose (app + PostgreSQL).
+
+### Fixed
+
+- Transcription no longer freezes the page: note post-processing was ported to typed arrays (identical output to the library, 300x+ faster), and the first-run WebGL shader compile happens during model loading.
+- Transcription defaults tuned from accuracy tests (onset threshold 0.7, melodia trick off), which removes most octave/12th harmonic false positives.
+- Admin UI aligned with backend error codes; setup mode no longer sticks after first-admin setup.
+
+[1.0.0]: https://github.com/MomentaryChen/yt2MIDI/releases/tag/v1.0.0
