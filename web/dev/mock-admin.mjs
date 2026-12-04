@@ -29,6 +29,16 @@ const users = [
 const SETUP = process.env.MOCK_SETUP;
 const SETUP_KEY = SETUP === 'disabled' ? null : 'setup-key-123';
 if (SETUP) users.length = 0;
+function mockDaily(days, tz) {
+  const out = [];
+  for (let i = 0; i < days; i++) {
+    if (i === 9 || i === 10) continue;
+    const date = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date(Date.now() - i * 864e5));
+    const visitors = Math.round(40 + 25 * Math.sin(i / 3) + (i % 7 === 5 ? 30 : 0));
+    out.push({ date, visitors, page_views: visitors * 2 + 7, searches: Math.round(visitors * 1.4), video_selects: Math.round(visitors * 0.7), link_clicks: Math.round(visitors * 0.2) });
+  }
+  return out;
+}
 const pub = ({ password, ...u }) => u;
 const sessions = new Map(); // token -> userId
 const challenges = new Map(); // id -> { userId, setup }
@@ -275,9 +285,10 @@ createServer(async (req, res) => {
     return send(res, 200, {
       timezone: url.searchParams.get('tz') ?? 'UTC', days: Number(url.searchParams.get('days')) || 30,
       totals: { generated_at: now(), visitors_all_time: 1234, visitors_today: 56, searches_today: 78, youtube_search_calls_quota_day: 12 },
-      daily: [{ date: '2026-12-04', visitors: 56, page_views: 100, searches: 78, video_selects: 40, link_clicks: 12 }, { date: '2026-12-03', visitors: 50, page_views: 90, searches: 70, video_selects: 30, link_clicks: 10 }],
-      topQueries: [{ query: 'canon in d', count: 20, visitors: 15, last_searched_at: ago(5) }],
-      zeroResultQueries: [{ query: 'asdfgh', count: 2 }],
+      // 最近 N 天的假資料（新 → 舊，故意跳過幾天，模擬沒有事件的日子）
+      daily: mockDaily(Number(url.searchParams.get('days')) || 30, url.searchParams.get('tz') ?? 'UTC'),
+      topQueries: ['canon in d', 'river flows in you', '夜曲', 'kiss the rain', 'interstellar', '青花瓷', 'merry christmas mr lawrence', 'summer'].map((query, i) => ({ query, count: 40 - i * 4, visitors: 30 - i * 3, last_searched_at: ago(5 + i * 37) })),
+      zeroResultQueries: [{ query: 'asdfgh', count: 4 }, { query: 'cannon in dd', count: 2 }, { query: 'qwerty piano', count: 1 }],
       topVideos: [{ video_id: 'M7lc1UVf-VE', title: 'Some video', selects: 9 }, { video_id: 'zzzzzzzzzzz', title: null, selects: 2 }],
     });
   }

@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AdminApiError } from './api';
+import { tabMeta, type Tab } from './nav';
 
 export function errorText(e: unknown): string {
   if (e instanceof AdminApiError) return e.message;
@@ -88,6 +89,66 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   }, [reload]);
   return { data, setData, error, loading, reload };
 }
+
+/** 每個分頁最上方的標題列：圖示 + 標題 + 說明，右邊放操作按鈕 */
+export function PageHeader({ tab, children }: { tab: Tab; children?: ReactNode }) {
+  const t = tabMeta(tab);
+  return (
+    <header className="adm-page-head">
+      <div className="adm-page-title">
+        <span className="adm-page-icon" aria-hidden>
+          {t.icon}
+        </span>
+        <div>
+          <h2>{t.label}</h2>
+          <p>{t.hint}</p>
+        </div>
+      </div>
+      {children && <div className="adm-row">{children}</div>}
+    </header>
+  );
+}
+
+/** 和首頁 dashboard 一樣的區塊：標題 + 說明 + 數量 */
+export function Section({
+  title,
+  hint,
+  count,
+  actions,
+  panel = true,
+  className = '',
+  children,
+}: {
+  title: ReactNode;
+  hint?: ReactNode;
+  count?: number;
+  actions?: ReactNode;
+  /** false = 不加外框（內容自己是卡片，例如影片格狀清單） */
+  panel?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className={`adm-section ${panel ? 'adm-panel' : ''} ${className}`}>
+      <header className="adm-section-head">
+        <h3>{title}</h3>
+        {hint && <span className="adm-section-hint">{hint}</span>}
+        {count !== undefined && <span className="adm-count">{count.toLocaleString()}</span>}
+        {actions && <div className="adm-section-actions">{actions}</div>}
+      </header>
+      {children}
+    </section>
+  );
+}
+
+/** YouTube API 回來的標題有 HTML entity（&amp; 之類），顯示前先還原 */
+export function decodeHtml(s: string) {
+  const el = document.createElement('textarea');
+  el.innerHTML = s;
+  return el.value;
+}
+
+export const ytThumb = (id: string) => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
 
 export function ErrorBox({ children }: { children: ReactNode }) {
   if (!children) return null;

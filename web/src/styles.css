@@ -498,6 +498,22 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 .roll-zoom button { width: 30px; height: 26px; margin-left: 4px; border-radius: 6px; border: 1px solid var(--border); background: transparent; color: var(--text); }
 .roll-scroll { overflow-x: auto; overflow-y: hidden; cursor: crosshair; }
 .roll-scroll canvas { position: sticky; left: 0; display: block; }
+/* 流動五線譜：整條譜是一張很寬的 SVG，譜號區和播放線疊在上面不動 */
+.staff-view { position: relative; }
+.staff-svg { position: absolute; top: 0; }
+.staff-lines { position: absolute; inset: 0; pointer-events: none; }
+.staff-lines div { position: absolute; left: 0; right: 0; height: 1px; }
+.staff-view .roll-scroll { position: relative; }
+.staff-svg svg, .staff-clefs svg { display: block; }
+.staff-svg .on path, .staff-svg .on rect { fill: var(--staff-on); stroke: var(--staff-on); }
+.staff-svg .past path, .staff-svg .past rect { fill: var(--staff-past); stroke: var(--staff-past); }
+.staff-clefs { position: absolute; left: 0; top: 0; background: var(--panel); pointer-events: none; }
+.staff-clefs::after { content: ''; position: absolute; top: 0; bottom: 0; left: 100%; width: 18px; background: linear-gradient(to right, var(--panel), transparent); }
+.staff-cursor { position: absolute; width: 2px; border-radius: 1px; pointer-events: none; }
+.staff-error { position: absolute; left: 50%; top: 40%; transform: translateX(-50%); }
+.staff-loading { display: block; padding: 16px; }
+.staff-bpm { display: inline-flex; align-items: center; gap: 4px; margin-right: 6px; }
+.staff-bpm input { width: 58px; padding: 2px 6px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); }
 /* 88 鍵鍵盤（MIDI 試聽、轉譜結果） */
 .kbd-scroll { margin-top: 8px; overflow-x: auto; border-radius: 0 0 10px 10px; border: 1px solid var(--border); }
 .kbd { position: relative; min-width: 720px; height: 96px; user-select: none; touch-action: manipulation; background: var(--key-white-edge); }

@@ -26,23 +26,62 @@
 .adm-gap-top { margin-top: 10px; }
 .adm-dim { opacity: 0.55; }
 
-/* ---------- 版面 ---------- */
-.adm-shell { max-width: 1280px; margin: 0 auto; padding: 16px 20px 40px; }
-.adm-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
-.adm-brand { display: flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 700; }
-.adm-brand span { font-size: 14px; font-weight: 400; color: var(--muted); margin-left: 6px; }
-.adm-user { display: flex; align-items: center; gap: 8px; }
+/* ---------- 版面：左側欄 + 內容（和首頁 dashboard 同一套區塊樣式） ---------- */
+.adm-shell {
+  display: grid; grid-template-columns: 228px minmax(0, 1fr); min-height: 100vh;
+  /* 側欄底色延伸到整頁高度（側欄本身是 sticky、只有一個視窗高） */
+  background: linear-gradient(to right, var(--panel) 227px, var(--border) 227px 228px, transparent 228px);
+}
+.adm-side {
+  position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 16px;
+  padding: 18px 12px; background: var(--panel); border-right: 1px solid var(--border); overflow-y: auto;
+}
+.adm-brand { display: flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 700; padding: 0 8px; }
+.adm-brand span { font-size: 12px; font-weight: 400; color: var(--muted); }
+.adm-nav { display: flex; flex-direction: column; gap: 14px; flex: 1; }
+.adm-nav-group { display: flex; flex-direction: column; gap: 2px; }
+.adm-nav-label { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; color: var(--muted); padding: 0 10px 4px; }
+.adm-nav button {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--muted); font-size: 14px; text-align: left; white-space: nowrap;
+}
+.adm-nav button:hover { background: var(--surface-2); color: var(--text); }
+.adm-nav button.active { background: var(--accent-soft); color: var(--text); font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); }
+.adm-nav-icon { width: 20px; text-align: center; flex: none; }
+.adm-nav-text { flex: 1; }
+.adm-nav-badge {
+  min-width: 20px; padding: 0 6px; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
+  background: var(--adm-warn); color: #1a1205;
+}
+.adm-side-foot { display: flex; flex-direction: column; gap: 10px; padding: 12px 8px 0; border-top: 1px solid var(--border); }
+.adm-me { display: flex; align-items: center; gap: 8px; font-weight: 600; min-width: 0; }
+.adm-avatar {
+  width: 28px; height: 28px; border-radius: 50%; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--accent-soft); color: var(--accent-text); font-size: 13px;
+}
+.adm-main { min-width: 0; width: 100%; max-width: 1240px; padding: 22px 28px 48px; }
 
-.adm-tabs {
-  display: flex; gap: 2px; margin: 14px 0 18px; border-bottom: 1px solid var(--border);
-  overflow-x: auto; scrollbar-width: thin;
+/* 分頁標題（每頁最上方） */
+.adm-page-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding-bottom: 4px; }
+.adm-page-title { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.adm-page-icon {
+  width: 40px; height: 40px; flex: none; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center;
+  font-size: 20px; background: var(--panel); border: 1px solid var(--border);
 }
-.adm-tabs button {
-  flex: none; padding: 9px 14px; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
-  background: transparent; color: var(--muted); font-size: 14px; white-space: nowrap;
+.adm-root .adm-page-title h2 { font-size: 20px; }
+.adm-page-title p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+
+/* 區塊標題：和首頁 .dash-head 相同的「標題 + 說明 + 數量」 */
+.adm-section { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.adm-section-head { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+.adm-root .adm-section-head h3 { font-size: 15px; margin: 0; flex: none; }
+.adm-section-hint { font-size: 12px; color: var(--muted); flex: 1 1 120px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adm-count, .adm-pill-count {
+  font-size: 12px; color: var(--muted); flex: none; padding: 0 8px; border-radius: 999px; background: var(--bg); border: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
 }
-.adm-tabs button:hover { color: var(--text); }
-.adm-tabs button.active { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+.adm-pill-count { margin-left: 6px; font-size: 11px; color: inherit; background: rgba(0, 0, 0, 0.2); border-color: transparent; }
+.adm-section-actions { margin-left: auto; }
 
 .adm-stack { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .adm-stack > * { min-width: 0; }
@@ -189,7 +228,6 @@
   .adm-grid2, .adm-settings { grid-template-columns: 1fr; }
 }
 @media (max-width: 600px) {
-  .adm-shell { padding: 12px 12px 32px; }
   .adm-inline-form { flex-direction: column; align-items: stretch; }
   .adm-inline-form .adm-field, .adm-field.narrow { flex: none; }
   .adm-toolbar > .adm-row { width: 100%; }
@@ -205,3 +243,97 @@
 .adm-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; line-height: 1.6; }
 .adm-login-card h2 { font-size: 17px; margin-bottom: 4px; }
 .adm-login-card p { margin: 0; }
+
+/* ---------- 總覽：卡片、圖表、排行 ---------- */
+.adm-stat-main { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
+.adm-spark { width: 96px; height: 32px; flex: none; overflow: visible; }
+.adm-spark-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.adm-spark-area { fill: var(--accent-soft); }
+.adm-spark-dot { fill: var(--accent); stroke: var(--panel); stroke-width: 2; }
+.adm-delta { font-variant-numeric: tabular-nums; color: var(--muted); }
+.adm-delta.up { color: var(--adm-ok); }
+.adm-delta.down { color: var(--adm-bad); }
+.adm-stat-link { text-align: left; font: inherit; color: inherit; cursor: pointer; transition: border-color 0.15s, background-color 0.15s; }
+.adm-stat-link:hover { border-color: var(--border-strong); background: var(--surface-2); }
+.adm-stat-link.attn { border-color: rgba(245, 158, 11, 0.5); }
+.adm-stat-link.attn .adm-stat-value { color: var(--adm-warn); }
+
+.adm-chart { position: relative; }
+.adm-chart svg { display: block; max-width: 100%; }
+.adm-grid { stroke: var(--border); stroke-width: 1; stroke-dasharray: 2 4; }
+.adm-axis { stroke: var(--border-strong); stroke-width: 1; }
+.adm-tick { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.adm-bar-mark { fill: var(--accent); transition: opacity 0.12s; }
+.adm-bar-mark.dim { opacity: 0.35; }
+.adm-tooltip {
+  position: absolute; transform: translate(-50%, calc(-100% - 10px)); pointer-events: none; white-space: nowrap;
+  padding: 6px 10px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border-strong);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35); font-size: 13px;
+}
+.adm-detail-table summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+.adm-detail-table[open] summary { margin-bottom: 8px; }
+
+.adm-rank { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; max-height: 440px; overflow-y: auto; }
+.adm-rank li { display: flex; gap: 10px; align-items: flex-start; }
+.adm-rank-n { width: 20px; flex: none; text-align: right; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; line-height: 20px; }
+.adm-rank-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.adm-rank-row { display: flex; justify-content: space-between; gap: 10px; }
+.adm-rank-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-rank-value { font-weight: 600; font-variant-numeric: tabular-nums; }
+.adm-rank-bar { height: 4px; border-radius: 2px; background: var(--surface-2); overflow: hidden; }
+.adm-rank-bar > div { height: 100%; border-radius: 2px; background: var(--accent); }
+
+/* ---------- 影片格狀清單（同首頁 .tile） ---------- */
+.adm-tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 18px 14px; }
+.adm-tile { display: flex; flex-direction: column; gap: 3px; min-width: 0; color: inherit; text-decoration: none; }
+a.adm-tile:hover, .adm-tile a:hover { color: inherit; }
+.adm-tile-thumb { position: relative; display: block; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #000; border: 1px solid var(--border); }
+.adm-tile-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.2s; }
+.adm-tile:hover .adm-tile-thumb img { transform: scale(1.04); }
+.adm-tile-badge {
+  position: absolute; left: 6px; top: 6px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+  background: rgba(14, 16, 20, 0.82); color: #fff; backdrop-filter: blur(4px);
+}
+.adm-tile-badge.right { left: auto; right: 6px; }
+.adm-tile-badge.midi { background: rgba(20, 83, 45, 0.88); color: #86efac; }
+.adm-tile-title {
+  margin-top: 6px; font-weight: 600; font-size: 13px; line-height: 1.4; color: var(--text); text-decoration: none;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.adm-tile-sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adm-tile-note { font-size: 12px; color: var(--accent-text); overflow-wrap: anywhere; }
+.adm-tile-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 4px; }
+
+/* 檢舉卡片：左邊縮圖，待處理的加上左側色條 */
+.adm-report { flex-direction: row; gap: 14px; align-items: flex-start; }
+.adm-report-open { box-shadow: inset 3px 0 0 var(--adm-warn); }
+.adm-report-thumb { flex: none; width: 144px; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: #000; }
+.adm-report-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.adm-report-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+
+/* ---------- 側邊欄在窄螢幕改成上方橫向選單 ---------- */
+@media (max-width: 900px) {
+  .adm-shell { grid-template-columns: 1fr; background: none; }
+  .adm-side {
+    position: sticky; top: 0; z-index: 20; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center;
+    gap: 8px 12px; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--border); overflow: visible;
+  }
+  .adm-brand { padding: 0; }
+  .adm-side-foot { flex-direction: row; align-items: center; margin-left: auto; padding: 0; border-top: 0; }
+  .adm-me { display: none; }
+  .adm-nav { order: 3; flex: 1 0 100%; flex-direction: row; gap: 2px; overflow-x: auto; scrollbar-width: thin; }
+  .adm-nav-group { flex-direction: row; gap: 2px; }
+  .adm-nav-group + .adm-nav-group { border-left: 1px solid var(--border); padding-left: 4px; margin-left: 2px; }
+  .adm-nav-label { display: none; }
+  .adm-nav button { width: auto; padding: 6px 10px; gap: 6px; }
+  .adm-nav button.active { box-shadow: inset 0 -2px 0 var(--accent); }
+  .adm-main { padding: 16px 16px 40px; }
+}
+@media (max-width: 600px) {
+  .adm-main { padding: 12px 12px 32px; }
+  .adm-page-icon { display: none; }
+  .adm-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; }
+  .adm-report { flex-direction: column; }
+  .adm-report-thumb { width: 100%; max-width: 280px; }
+  .adm-spark { width: 64px; }
+}

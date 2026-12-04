@@ -1,7 +1,9 @@
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { adminApi } from '../api';
-import { ErrorBox, fmtTime, useLoad } from '../ui';
+import { ErrorBox, PageHeader, decodeHtml, Section, fmtTime, useLoad, ytThumb } from '../ui';
 import type { CacheResponse } from '../types';
+import type { Tab } from '../nav';
+import { BarChart, RankList, Sparkline, fillDays } from '../charts';
 
 const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
@@ -29,51 +31,91 @@ export function QuotaCard({ quota }: { quota: CacheResponse['quota'] }) {
   );
 }
 
-export function Overview() {
+const METRICS = [
+  ['visitors', '訪客'],
+  ['page_views', '瀏覽'],
+  ['searches', '搜尋'],
+  ['video_selects', '選影片'],
+  ['link_clicks', '點連結'],
+] as const;
+type Metric = (typeof METRICS)[number][0];
+
+/** 某個時區的「今天」，YYYY-MM-DD */
+function dayIn(timeZone: string, offsetDays = 0) {
+  const d = new Date(Date.now() + offsetDays * 86_400_000);
+  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+}
+
+export function Overview({ onGo, openReports }: { onGo: (t: Tab) => void; openReports: number | null }) {
   const [days, setDays] = useState(30);
+  const [metric, setMetric] = useState<Metric>('visitors');
   const stats = useLoad(() => adminApi.stats(days, tz), [days]);
   const cache = useLoad(() => adminApi.cache(), []);
   const s = stats.data;
 
+  const daily = useMemo(
+    () =>
+      s ? fillDays(s.daily, (date) => ({ date, visitors: 0, page_views: 0, searches: 0, video_selects: 0, link_clicks: 0 })) : [],
+    [s],
+  );
+  const series = (k: Metric) => daily.map((d) => d[k]);
+  const sum = (k: Metric) => daily.reduce((a, d) => a + d[k], 0);
+  const yesterday = s ? daily.find((d) => d.date === dayIn(s.timezone, -1)) : undefined;
+  const metricLabel = METRICS.find(([k]) => k === metric)![1];
+
   return (
     <div className="adm-stack">
-      <div className="adm-toolbar">
-        <h2>總覽</h2>
-        <div className="adm-row">
-          <select className="adm-input" value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label="統計期間">
-            {[7, 30, 90, 365].map((d) => (
-              <option key={d} value={d}>
-                最近 {d} 天
-              </option>
-            ))}
-          </select>
-          <button
-            className="adm-btn"
-            onClick={() => {
-              void stats.reload();
-              void cache.reload();
-            }}
-          >
-            重新整理
-          </button>
-        </div>
-      </div>
+      <PageHeader tab="overview">
+        <select className="adm-input" value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label="統計期間">
+          {[7, 30, 90, 365].map((d) => (
+            <option key={d} value={d}>
+              最近 {d} 天
+            </option>
+          ))}
+        </select>
+        <button
+          className="adm-btn"
+          onClick={() => {
+            void stats.reload();
+            void cache.reload();
+          }}
+        >
+          重新整理
+        </button>
+      </PageHeader>
 
       <div className="adm-cards">
         {s && (
           <>
-            <Stat label="今日訪客" value={s.totals.visitors_today} />
-            <Stat label="累計訪客" value={s.totals.visitors_all_time} />
-            <Stat label="今日搜尋" value={s.totals.searches_today} />
-            <Stat label="今日實際呼叫 YouTube（依事件）" value={s.totals.youtube_search_calls_quota_day} />
+            <Stat
+              label="今日訪客"
+              value={s.totals.visitors_today}
+              delta={yesterday ? s.totals.visitors_today - yesterday.visitors : undefined}
+              spark={series('visitors')}
+            />
+            <Stat
+              label="今日搜尋"
+              value={s.totals.searches_today}
+              delta={yesterday ? s.totals.searches_today - yesterday.searches : undefined}
+              spark={series('searches')}
+            />
+            <Stat label={`最近 ${days} 天瀏覽`} value={sum('page_views')} spark={series('page_views')} />
+            <Stat label="累計訪客" value={s.totals.visitors_all_time} sub={`今日呼叫 YouTube ${s.totals.youtube_search_calls_quota_day} 次（依事件）`} />
           </>
         )}
         {cache.data && <QuotaCard quota={cache.data.quota} />}
+        {openReports !== null && (
+          <button type="button" className={`adm-stat adm-stat-link ${openReports > 0 ? 'attn' : ''}`} onClick={() => onGo('reports')}>
+            <div className="adm-stat-label">待處理檢舉</div>
+            <div className="adm-stat-value">{openReports}</div>
+            <div className="adm-small adm-muted">{openReports > 0 ? '前往處理 →' : '目前沒有待處理的檢舉'}</div>
+          </button>
+        )}
         {cache.data?.cache && (
           <Stat
             label="搜尋快取"
             value={cache.data.cache.live_entries}
-            sub={`共 ${cache.data.cache.entries} 筆 · 命中 ${cache.data.cache.hits} 次 · ${cache.data.cache.table_size}`}
+            sub={`共 ${cache.data.cache.entries} 筆 · 命中 ${cache.data.cache.hits.toLocaleString()} 次 · ${cache.data.cache.table_size}`}
           />
         )}
       </div>
@@ -83,52 +125,82 @@ export function Overview() {
 
       {s && (
         <>
-          <p className="adm-muted adm-small">
-            產生時間 {fmtTime(s.totals.generated_at)} · 依 {s.timezone} 切日
-          </p>
-          <div className="adm-grid2">
-            <section className="adm-panel">
-              <h3>熱門關鍵字</h3>
-              <SimpleTable
-                head={['關鍵字', '次數', '人數', '最後搜尋']}
-                rows={s.topQueries.map((q) => [q.query, q.count, q.visitors, fmtTime(q.last_searched_at)])}
-              />
-            </section>
-            <section className="adm-panel">
-              <h3>沒有結果的關鍵字</h3>
-              <SimpleTable head={['關鍵字', '次數']} rows={s.zeroResultQueries.map((q) => [q.query, q.count])} />
-            </section>
-            <section className="adm-panel">
-              <h3>最常被點選的影片</h3>
-              <SimpleTable
-                head={['影片', '點選']}
-                rows={s.topVideos.map((v) => [
-                  <a key={v.video_id} href={`https://www.youtube.com/watch?v=${v.video_id}`} target="_blank" rel="noreferrer">
-                    {v.title ?? v.video_id}
-                  </a>,
-                  v.selects,
-                ])}
-              />
-            </section>
-            <section className="adm-panel">
-              <h3>每日統計</h3>
+          <Section
+            title="📈 每日趨勢"
+            hint={`依 ${s.timezone} 切日 · 產生時間 ${fmtTime(s.totals.generated_at)}`}
+            actions={
+              <div className="adm-pills" role="group" aria-label="指標">
+                {METRICS.map(([k, label]) => (
+                  <button key={k} className={metric === k ? 'active' : ''} aria-pressed={metric === k} onClick={() => setMetric(k)}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            }
+          >
+            <BarChart data={daily.map((d) => ({ date: d.date, value: d[metric] }))} valueLabel={metricLabel} />
+            <details className="adm-detail-table">
+              <summary>顯示表格</summary>
               <SimpleTable
                 head={['日期', '訪客', '瀏覽', '搜尋', '選影片', '點連結']}
-                rows={s.daily.map((d) => [d.date, d.visitors, d.page_views, d.searches, d.video_selects, d.link_clicks])}
+                rows={[...daily].reverse().map((d) => [d.date, d.visitors, d.page_views, d.searches, d.video_selects, d.link_clicks])}
               />
-            </section>
+            </details>
+          </Section>
+
+          <div className="adm-grid2">
+            <Section title="🔥 熱門關鍵字" hint="依搜尋次數" count={s.topQueries.length}>
+              <RankList
+                items={s.topQueries}
+                value={(q) => q.count}
+                label={(q) => q.query}
+                sub={(q) => `${q.visitors} 人 · 最後搜尋 ${fmtTime(q.last_searched_at)}`}
+              />
+            </Section>
+            <Section title="🕳️ 沒有結果的關鍵字" hint="可以考慮加入精選或檢查拼字" count={s.zeroResultQueries.length}>
+              <RankList items={s.zeroResultQueries} value={(q) => q.count} label={(q) => q.query} empty="每個關鍵字都有結果 🎉" />
+            </Section>
           </div>
+
+          <Section title="🎬 最常被點選的影片" hint={`最近 ${days} 天`} count={s.topVideos.length} panel={false}>
+            {s.topVideos.length === 0 ? (
+              <div className="adm-empty adm-panel">沒有資料</div>
+            ) : (
+              <ul className="adm-tiles">
+                {s.topVideos.map((v, i) => (
+                  <li key={v.video_id}>
+                    <a className="adm-tile" href={`https://www.youtube.com/watch?v=${v.video_id}`} target="_blank" rel="noreferrer">
+                      <div className="adm-tile-thumb">
+                        <img src={ytThumb(v.video_id)} alt="" loading="lazy" />
+                        <span className="adm-tile-badge">#{i + 1}</span>
+                      </div>
+                      <div className="adm-tile-title">{v.title ? decodeHtml(v.title) : v.video_id}</div>
+                      <div className="adm-tile-sub">{v.selects.toLocaleString()} 次點選</div>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
         </>
       )}
     </div>
   );
 }
 
-function Stat({ label, value, sub }: { label: string; value: number | string; sub?: string }) {
+function Stat({ label, value, sub, delta, spark }: { label: string; value: number | string; sub?: string; delta?: number; spark?: number[] }) {
   return (
     <div className="adm-stat">
       <div className="adm-stat-label">{label}</div>
-      <div className="adm-stat-value">{typeof value === 'number' ? value.toLocaleString() : value}</div>
+      <div className="adm-stat-main">
+        <div className="adm-stat-value">{typeof value === 'number' ? value.toLocaleString() : value}</div>
+        {spark && <Sparkline values={spark} label={`${label}趨勢`} />}
+      </div>
+      {delta !== undefined && (
+        <div className={`adm-small adm-delta ${delta > 0 ? 'up' : delta < 0 ? 'down' : ''}`}>
+          {delta > 0 ? '▲' : delta < 0 ? '▼' : '—'} {Math.abs(delta).toLocaleString()} <span className="adm-muted">比昨天</span>
+        </div>
+      )}
       {sub && <div className="adm-small adm-muted">{sub}</div>}
     </div>
   );
