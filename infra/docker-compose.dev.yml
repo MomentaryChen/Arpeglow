@@ -1,0 +1,28 @@
+# 本機開發用：只啟動 PostgreSQL，搭配 `npm run dev`
+#   npm run db:up   （或 docker compose -f infra/docker-compose.dev.yml up -d）
+# server/.env 設定：DATABASE_URL=postgres://yt2midi:yt2midi@localhost:5433/yt2midi
+name: yt2-midi-dev
+
+services:
+  db:
+    image: postgres:17-alpine
+    # 資料庫一律使用 UTC；顯示時由前端轉成使用者時區
+    command: ["postgres", "-c", "timezone=UTC", "-c", "log_timezone=UTC"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: yt2midi
+      POSTGRES_PASSWORD: yt2midi
+      POSTGRES_DB: yt2midi
+      TZ: UTC
+    ports:
+      - "127.0.0.1:5433:5432"   # 只綁本機；用 5433 避免跟本機其他 Postgres 衝突
+    volumes:
+      - pgdata-dev:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U yt2midi -d yt2midi"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata-dev:

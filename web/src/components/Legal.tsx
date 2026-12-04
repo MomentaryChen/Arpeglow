@@ -1,0 +1,224 @@
+import { useState, type ReactNode } from 'react';
+import { deleteMyData, peekVisitorId } from '../api';
+import { Link } from '../router';
+import type { SiteConfig } from '../types';
+
+/**
+ * 法律頁面（草稿，上線前請由律師審閱）。
+ * 營運者名稱、聯絡信箱、準據法一律從後端設定讀取，未設定時顯示明顯的「未設定」，不自行編造。
+ */
+
+const YT_TERMS = 'https://www.youtube.com/t/terms';
+const GOOGLE_PRIVACY = 'http://www.google.com/policies/privacy';
+
+function Missing({ what }: { what: string }) {
+  return <span className="missing">【{what}：未設定】</span>;
+}
+
+function Contact({ config }: { config: SiteConfig }) {
+  return config.contactEmail ? (
+    <a href={`mailto:${config.contactEmail}`}>{config.contactEmail}</a>
+  ) : (
+    <Missing what="聯絡信箱 CONTACT_EMAIL" />
+  );
+}
+
+function Operator({ config }: { config: SiteConfig }) {
+  return config.operatorName ? <>{config.operatorName}</> : <Missing what="營運者名稱 OPERATOR_NAME" />;
+}
+
+function Page({ title, config, children }: { title: string; config: SiteConfig; children: ReactNode }) {
+  return (
+    <article className="legal">
+      <h1>{title}</h1>
+      <p className="muted small">
+        生效日期：{config.legalEffectiveDate ?? <Missing what="生效日期 LEGAL_EFFECTIVE_DATE" />}
+      </p>
+      {children}
+      <p className="muted small">
+        <Link to="/">← 回首頁</Link>
+      </p>
+    </article>
+  );
+}
+
+export function AboutPage({ config }: { config: SiteConfig }) {
+  return (
+    <Page title={`關於 ${config.siteName}`} config={config}>
+      <p>
+        {config.siteName} 是一個<strong>搜尋與導連工具</strong>：輸入歌名後，透過 YouTube API 服務搜尋 YouTube
+        上的 MIDI、鋼琴教學影片，並從影片說明中擷取作者附上的連結，方便你找到原始來源。
+      </p>
+      <h2>本站不做什麼</h2>
+      <ul>
+        <li>本站<strong>不託管、不儲存、不轉載</strong>任何 MIDI 或音樂檔案。</li>
+        <li>連結來自影片說明中的第三方公開資訊，本站<strong>不保證</strong>其授權狀態、正確性或安全性。</li>
+        <li>影片由 YouTube 播放器直接播放，內容與說明的權利屬於各影片作者。</li>
+      </ul>
+      <h2>標記與排序怎麼來的</h2>
+      <ul>
+        <li>「MIDI 連結」「下載連結」：依連結網址與說明文字自動判斷。</li>
+        <li>
+          「作者標示：公有領域 / CC 授權 / 可自由使用」：影片說明中出現相關字眼時自動標示，
+          <strong>只代表作者的聲明</strong>，本站無法確認。
+        </li>
+        <li>「YouTube 標示 CC BY」：影片在 YouTube 上的授權設定，這是影片本身的授權，不一定涵蓋說明中的 MIDI 檔。</li>
+        <li>
+          「自由授權網站連結」：說明中的 MIDI 連結指向聲明採自由授權或公有領域政策的網站（目前為 Mutopia Project、IMSLP）。
+          實際授權仍以該網站每個作品頁面的標示為準。
+        </li>
+        <li>預設排序：授權資訊明確的優先，其次是有 MIDI 連結的，再依讚數與觀看數。</li>
+      </ul>
+      <h2>發現問題？</h2>
+      <p>
+        每部影片與每個連結旁都有「檢舉」按鈕；權利人也可以寫信到 <Contact config={config} />
+        。處理方式見 <Link to="/terms">服務條款</Link>的「檢舉與下架」。
+      </p>
+    </Page>
+  );
+}
+
+export function TermsPage({ config }: { config: SiteConfig }) {
+  return (
+    <Page title="服務條款" config={config}>
+      <p className="draft">本條款為草稿，正式上線前應由法律專業人士審閱。</p>
+      <h2>1. 同意條款</h2>
+      <p>
+        {config.siteName}（以下稱「本站」，營運者：<Operator config={config} />
+        ）使用 YouTube API 服務。<strong>使用本站即表示你同意受 </strong>
+        <a href={YT_TERMS} target="_blank" rel="noreferrer">
+          YouTube 服務條款
+        </a>
+        <strong> 約束</strong>，並同意本條款與本站<Link to="/privacy">隱私權政策</Link>。
+      </p>
+      <h2>2. 服務性質</h2>
+      <p>
+        本站是搜尋與導連工具，只顯示 YouTube 搜尋結果、嵌入 YouTube 播放器，並列出影片說明中的原始來源連結。本站不託管、
+        不儲存、不轉載任何 MIDI 或音樂檔案。
+      </p>
+      <h2>3. 第三方連結與授權</h2>
+      <ul>
+        <li>連結來自第三方公開資訊，本站不儲存檔案，也不保證其授權狀態、正確性、可用性或安全性。</li>
+        <li>授權相關標記為自動偵測的作者聲明，不構成本站的保證或法律意見。</li>
+        <li>下載、使用、改編或散布任何檔案前，你應自行向原作者或權利人確認授權。</li>
+      </ul>
+      <h2>4. 使用規範</h2>
+      <ul>
+        <li>不得以自動化程式大量查詢、干擾本站運作，或規避頻率限制。</li>
+        <li>為維持服務與 YouTube API 配額，本站對每位使用者與全站每日的新搜尋次數設有上限。</li>
+        <li>不得濫用檢舉功能。</li>
+      </ul>
+      <h2>5. 檢舉與下架</h2>
+      <ol>
+        <li>
+          使用影片或連結旁的「檢舉」按鈕，或寫信至 <Contact config={config} />
+          。權利人請提供：作品名稱、你的權利說明、要移除的影片或連結網址、聯絡方式。
+        </li>
+        <li>本站會在收到通知後 {config.takedownResponseDays} 個工作天內審核。</li>
+        <li>
+          確認後，相關的影片、連結、頻道或網域會加入封鎖清單，從搜尋結果、首頁與精選中移除（立即生效；瀏覽器快取最多 1 分鐘）。
+        </li>
+        <li>檢舉不會自動移除內容，皆經人工審核，以避免被濫用。</li>
+        <li>影片本身由 YouTube 託管；若要移除 YouTube 上的影片，請另向 YouTube 提出著作權申訴。</li>
+      </ol>
+      <h2>6. 免責聲明</h2>
+      <p>
+        本站依「現狀」提供服務，不保證服務不中斷或無錯誤。對於因使用第三方連結或檔案所生的任何損害，本站在法律允許的範圍內不負責任。
+      </p>
+      <h2>7. 準據法</h2>
+      <p>{config.governingLaw ?? <Missing what="準據法 GOVERNING_LAW" />}</p>
+      <h2>8. 條款修改</h2>
+      <p>本站可能修改本條款；重大修改時會在你下次使用時再次請你同意。</p>
+    </Page>
+  );
+}
+
+export function PrivacyPage({ config }: { config: SiteConfig }) {
+  const [deleted, setDeleted] = useState<string | null>(null);
+  const [vid, setVid] = useState(() => peekVisitorId());
+
+  async function onDelete() {
+    if (!confirm('確定要刪除這個瀏覽器在本站的所有使用紀錄嗎？')) return;
+    try {
+      const r = await deleteMyData();
+      setDeleted(`已刪除 ${r.events} 筆紀錄，並已移除這個瀏覽器的匿名 ID。`);
+      setVid(peekVisitorId());
+    } catch {
+      setDeleted('刪除失敗，請稍後再試，或寫信與我們聯絡。');
+    }
+  }
+
+  return (
+    <Page title="隱私權政策" config={config}>
+      <p className="draft">本政策為草稿，正式上線前應由法律專業人士審閱。</p>
+      <h2>1. 我們使用 YouTube API 服務</h2>
+      <p>
+        本站透過 YouTube API 服務取得搜尋結果與影片資訊。與 YouTube 相關的資料處理受{' '}
+        <a href={GOOGLE_PRIVACY} target="_blank" rel="noreferrer">
+          Google 隱私權政策
+        </a>{' '}
+        規範。
+      </p>
+      <h2>2. 我們收集的資料</h2>
+      <ul>
+        <li>
+          <strong>匿名訪客 ID</strong>：第一次進站時在你的瀏覽器產生一組隨機 ID，用來計算使用人數。它不包含你的姓名、帳號或任何可直接識別你的資料。
+        </li>
+        <li>
+          <strong>使用紀錄</strong>：進站、搜尋關鍵字、點開了哪部影片、點了哪個連結，以及瀏覽器版本資訊（User-Agent）。
+        </li>
+        <li>
+          <strong>檢舉資料</strong>：你在檢舉表單中自願填寫的說明與聯絡方式，只用於處理該次檢舉。
+        </li>
+        <li>
+          <strong>IP 位址</strong>：只在伺服器記憶體中短暫用於防止濫用（頻率限制），不寫入資料庫或伺服器日誌。
+        </li>
+      </ul>
+      <h2>3. 儲存在你裝置上的資料</h2>
+      <ul>
+        <li>本站在瀏覽器的 localStorage 儲存匿名訪客 ID 與你同意本政策的紀錄。本站本身不使用 cookie。</li>
+        <li>
+          本站嵌入的 YouTube 播放器使用隱私強化模式（youtube-nocookie.com）且不自動播放；當你播放影片時，YouTube
+          可能在你的瀏覽器存取或設定 cookie 等資料，這部分受 Google 隱私權政策規範。
+        </li>
+      </ul>
+      <h2>4. 第三方內容</h2>
+      <p>
+        影片內容由 YouTube 提供。本站不刊登廣告，也不與第三方分享或出售你的資料。影片說明中的連結會帶你前往第三方網站，該網站的隱私做法不受本政策規範。
+      </p>
+      <h2>5. 兒童導向影片</h2>
+      <p>YouTube 標示為「為兒童打造」的影片，本站不記錄任何與它相關的互動。</p>
+      <h2>6. 保存期限</h2>
+      <ul>
+        <li>使用紀錄保存 {config.eventsRetentionDays} 天後自動刪除。</li>
+        <li>
+          從 YouTube 取得的資料（搜尋結果、影片資訊）最多保存 30 天，期間會更新或刪除；搜尋結果快取保存{' '}
+          {config.searchCacheHours} 小時。使用紀錄中的影片 ID 與連結也會在 30 天後清除，只保留事件種類與時間。
+        </li>
+        <li>為處理檢舉與下架，檢舉紀錄與封鎖清單會保留相關的影片 ID 與連結。</li>
+        <li>檢舉的聯絡方式在結案一年後清除。</li>
+      </ul>
+      <h2>7. 查詢與刪除你的資料</h2>
+      {vid ? (
+        <>
+          <p>
+            你在本站的匿名訪客 ID：<code>{vid}</code>
+          </p>
+          <p>
+            <button onClick={onDelete}>刪除我的使用紀錄</button> 會立即刪除伺服器上與這個 ID 相關的所有使用紀錄。你也可以寫信到{' '}
+            <Contact config={config} /> 並附上上述 ID，我們會在 7 天內刪除。
+          </p>
+        </>
+      ) : (
+        <p>這個瀏覽器目前沒有匿名訪客 ID，本站沒有與它相關的使用紀錄。</p>
+      )}
+      {deleted && <p className="note">{deleted}</p>}
+      <h2>8. 聯絡我們</h2>
+      <p>
+        營運者：<Operator config={config} />；聯絡信箱：<Contact config={config} />
+      </p>
+      <h2>9. 政策修改</h2>
+      <p>本政策修改時會更新生效日期；重大修改時會在你下次使用時再次請你同意。</p>
+    </Page>
+  );
+}

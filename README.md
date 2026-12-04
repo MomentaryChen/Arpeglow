@@ -1,0 +1,395 @@
+# YT2MIDI — 從 YouTube 找創作者分享的 MIDI
+
+輸入歌名後，網站會搜尋 YouTube 上的 MIDI 影片、Synthesia 鋼琴教學影片，在頁面上列出並嵌入播放。
+它也會從每部影片的**完整說明**中擷取作者附上的連結，並標示哪些可能是 MIDI 下載連結。
+網站本身**不下載也不轉存**任何檔案。
+
+| 部分 | 技術 |
+|---|---|
+| 前端 | React 19 + Vite + TypeScript |
+| 後端 | Node.js + Fastify + TypeScript |
+| 資料來源 | YouTube Data API v3（官方 API） |
+
+## 為什麼後端選 Node.js
+
+後端只負責三件事：
+1. 藏住 API key，不讓它出現在前端。
+2. 組合查詢字串，例如自動補上 `midi`。
+3. 快取搜尋結果，節省 API 配額。
+
+和 React 同語言，型別可以共用，部署也只需要一個 Node 程序。
+日後若要做「音訊轉 MIDI」這類 AI 轉譜，再另外加一個 Python 服務即可。
+
+## 取得 YouTube API key
+
+1. 到 [Google Cloud Console](https://console.cloud.google.com/) 建立專案。
+2. 在「API 和服務 → 程式庫」中啟用 **YouTube Data API v3**。
+3. 在「憑證」中建立 **API 金鑰**。建議在「API 限制」把它限定為只能用 YouTube Data API v3。
+4. 複製 `server/.env.example` 成 `server/.env`，然後填入：
+   ```
+   YOUTUBE_API_KEY=你的金鑰
+   ```
+
+> **配額注意：** 每次搜尋會呼叫一次 `search.list` 加一次 `videos.list`，其中 `search.list` 的成本很高。
+> 預設每日配額可以搜尋的次數有限，實際數字請以
+> [官方配額說明](https://developers.google.com/youtube/v3/determine_quota_cost) 為準。
+> 後端會把搜尋結果存進 PostgreSQL 快取 24 小時，詳見下方「搜尋快取」。
+
+## 開發
+
+```bash
+npm install
+npm run db:up      # 用 Docker 啟動本機 PostgreSQL（127.0.0.1:5433）；不需要使用紀錄可略過
+npm run dev        # 同時啟動 server (http://localhost:8787) 與 web (http://localhost:5173)
+```
+
+開發時打開 http://localhost:5173 即可。Vite 會把 `/api` 轉給後端。
+
+| 指令 | 說明 |
+|---|---|
+| `npm run db:up` / `npm run db:down` | 啟動或停止本機開發用的 PostgreSQL |
+| `npm run db:psql` | 進入資料庫的 psql |
+
+## 正式部署（Docker Compose）
+
+部署檔放在 `infra/`：
+
+| 檔案 | 用途 |
+|---|---|
+| `infra/Dockerfile` | multi-stage build，產出單一 image（後端 + 前端靜態檔） |
+| `infra/docker-compose.yml` | 正式部署：app + PostgreSQL。資料庫不對外開 port |
+| `infra/docker-compose.dev.yml` | 本機開發：只啟動 PostgreSQL |
+| `infra/.env.example` | 部署設定範本 |
+
+```bash
+cd infra
+cp .env.example .env      # 填入 YOUTUBE_API_KEY、POSTGRES_PASSWORD、ADMIN_TOKEN
+docker compose up -d --build
+docker compose logs -f app
+```
+
+- 網站會開在 `http://<主機>:${APP_PORT}`，預設 8787。
+- 資料庫資料存在 named volume `yt2-midi_pgdata`，`docker compose down` 不會刪掉它，加上 `-v` 才會刪。
+- 若要 HTTPS，建議在前面加一層 Caddy 或 Nginx 做反向代理。
+
+不用 Docker 也可以直接執行：
+
+```bash
+npm run build
+npm start          # 由 Fastify 同時提供 API 與前端靜態檔
+```
+
+## 搜尋與排序
+
+- **每頁 30 部**：每次搜尋，不論是第一頁還是每次「載入更多」（帶 `pageToken`），後端最多回傳 30 部影片。數字由 `server/src/youtube.ts` 的 `PAGE_SIZE` 決定。
+- **預設排序（推薦）**：依序比較以下條件，作者隱藏讚數的影片排在同組最後：
+  1. 授權資訊明確（見「授權標記」）
+  2. 有 MIDI 連結
+  3. 讚數
+  4. 觀看數
+- 「載入更多」之後，前端會把整份清單重新排序。另外也可以切換成依讚數、觀看數或上傳時間排序。
+
+## 搜尋快取（PostgreSQL）
+
+搜尋結果分兩層快取，**不需要另外架快取伺服器**：
+
+| 層 | 位置 | 預設保存 | 設定 |
+|---|---|---|---|
+| L1 | 程式記憶體（最多 500 筆） | 5 分鐘 | `MEMORY_CACHE_TTL_MINUTES` |
+| L2 | PostgreSQL `search_cache` 資料表 | 24 小時 | `CACHE_TTL_MINUTES`（上限 30 天，依 YouTube 政策） |
+
+查詢順序：
+1. 先查 L1；沒有就查 L2，L2 命中時會順便回填 L1。
+2. 兩層都沒有才打 YouTube。結果會同時寫進 L1 和 L2。
+
+其他行為：
+- **合併同時進來的相同查詢**：同一時間有多個相同的查詢，只會打一次 YouTube。
+- **資料庫掛掉時直接查 YouTube**：讀 L2 的逾時是 1.5 秒，超過就放棄 L2，搜尋不受影響。
+- **自動清理**：每小時刪除過期的快取。
+- **大小**：一筆約 20–25 KB 的 JSON，Postgres 會自動壓縮。預設配額下，一天最多約 100 筆新快取，資料表只有幾 MB。
+
+搜尋 API 回傳的 `cacheSource` 欄位說明這次結果的來源：
+
+| 值 | 意義 | 是否花配額 |
+|---|---|---|
+| `memory` | L1 命中 | 否 |
+| `database` | L2 命中 | 否 |
+| `shared` | 搭上同時進行的相同查詢 | 否 |
+| `null` | 這次真的打了 YouTube | 是 |
+
+```bash
+# 查看快取狀態
+curl -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:8787/api/admin/cache
+# 清除某個關鍵字的快取（含所有分頁）；不帶 q 則全部清除
+curl -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" "http://localhost:8787/api/admin/cache?q=river%20flows%20in%20you"
+```
+
+## Dashboard（首頁）
+
+還沒搜尋時，首頁顯示：
+
+| 區塊 | 來源 |
+|---|---|
+| ⭐ 精選 | 管理者用 `/api/admin/featured` 加入的影片 |
+| 🔥 近 7 天熱門 | 依「點開次數 + 2 × 點下載連結次數」排序 |
+| 🕒 大家剛剛在看 | 最近被點開的影片 |
+| 🎼 大家搜過的 MIDI 影片 | 曾出現在搜尋結果、附 MIDI 連結的影片，依讚數排序 |
+
+- Dashboard **不會公開任何人搜尋的關鍵字**，只顯示影片。
+- 結果在後端快取 60 秒。
+- 資料庫沒設定或掛掉時，回傳空清單，前端只顯示搜尋說明。
+
+### 管理精選
+
+```bash
+# 加入精選（可用網址或 11 碼影片 ID；sortOrder 數字小的排前面）
+curl -X POST http://localhost:8787/api/admin/featured   -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json"   -d '{"video":"https://youtu.be/NPBCbTZWnq0","note":"附免費 MIDI","sortOrder":0}'
+
+# 列出精選
+curl -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:8787/api/admin/featured
+
+# 移除精選
+curl -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:8787/api/admin/featured/NPBCbTZWnq0
+```
+
+如果影片不在資料庫裡，加入時後端會向 YouTube 抓一次資料，花 1 unit。
+
+> 在 Windows Git Bash 用 `-d` 直接帶中文時，可能會變成 `????`。這時把 JSON 存成 UTF-8 檔案，改用 `--data-binary @file.json` 送出。
+
+### YouTube 資料保存規則
+
+依照 YouTube API Services 開發者政策，從 API 取得的資料不能保存超過 30 天而不更新。後端每 6 小時會自動處理：
+- 刪除 30 天未更新的影片（精選除外）。
+- 精選影片超過 7 天沒更新，就重新向 YouTube 抓取。
+- 已經被刪除或轉成私人的影片，會從精選中移除。
+
+## 防刷與配額保護
+
+| 限制 | 預設值 | 設定 |
+|---|---|---|
+| 每個 IP 的 `/api` 請求數 | 120 次 / 分鐘 | `RATE_LIMIT_API_PER_MIN` |
+| 每個 IP 的搜尋次數（含快取命中） | 20 次 / 分鐘 | `RATE_LIMIT_SEARCH_PER_MIN` |
+| 每個 IP **真的打到 YouTube** 的新搜尋 | 10 次 / 小時、30 次 / 天 | `RATE_LIMIT_YOUTUBE_PER_HOUR` / `_PER_DAY` |
+| 每個 IP 的檢舉次數 | 5 次 / 小時 | `RATE_LIMIT_REPORT_PER_HOUR` |
+| **全站**每天打 YouTube 的搜尋次數（太平洋時間切日） | 90 次 | `DAILY_YOUTUBE_SEARCH_BUDGET` |
+
+細節：
+- **只有真的打 YouTube 才扣額度**：快取命中、搭便車的請求都不扣。
+- **全站額度用完時**：已經有人搜過的歌曲仍然可以搜，新歌會回 `DAILY_BUDGET_EXHAUSTED`（503），並說明多久後恢復。
+- **YouTube 回報配額用完時**：到太平洋時間午夜前都不會再嘗試。
+- **重啟後不歸零**：啟動時會從資料庫讀回今天已用的次數。
+- **超過限制時**：回 429（或 503），帶 `Retry-After` header 和中文訊息，前端會顯示等待時間。
+
+> ⚠️ 頻率限制和每日額度的計數存在**單一程式的記憶體**裡。開多個 instance 時，每個 instance 各算各的，實際上限會變成設定值 × instance 數。
+> 全站每日額度啟動時會從資料庫讀回，所以重啟不會歸零。
+>
+> ⚠️ **反向代理一定要設定 `TRUST_PROXY`**。網站前面有 Nginx、Caddy、Cloudflare 時，沒設定的話所有人都會被當成同一個 IP，一起被限流。
+> 可以設成 `true`（信任所有代理）、數字（信任幾層），或 IP/CIDR 清單。直接對外服務時請留空，否則使用者可以偽造 `X-Forwarded-For`。
+>
+> 公開上線時，建議再加一層 Cloudflare（WAF、Bot Fight Mode，或在異常時啟用 Turnstile 驗證）。這需要你的 Cloudflare 帳號，所以沒有寫在程式裡。
+
+## 檢舉與下架
+
+- **使用者檢舉**：每部影片和每個連結旁邊都有「檢舉」按鈕，原因分成四類：侵權、失效、不當內容、其他，可以選填聯絡方式。
+- **檢舉不會自動封鎖**：一律由人工審核，避免有人濫用檢舉來下架別人的內容。
+- **封鎖清單**：可以依 `video`（影片）、`channel`（頻道）、`url`（單一連結）、`host`（整個網域）封鎖。
+  - **在回應時過濾**：搜尋結果（包括快取裡的舊結果）、Dashboard、精選都會**立即**生效；瀏覽器端的 Dashboard 快取最多再延遲 1 分鐘。
+  - **只封鎖連結時**：保留影片，移除那個連結，並重新計算 MIDI 和下載標記。
+  - **多台 instance 同步**：每 60 秒從資料庫同步一次。
+
+```bash
+# 查看未處理的檢舉
+curl -H "Authorization: Bearer $ADMIN_TOKEN" "http://localhost:8787/api/admin/reports?status=open"
+
+# 結案並封鎖。預設：檢舉有指定連結就封鎖該連結，否則封鎖整部影片
+curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
+  http://localhost:8787/api/admin/reports/1/resolve -d '{"action":"block","note":"權利人要求"}'
+# 結案時也可以指定封鎖範圍：{"action":"block","kind":"channel","value":"UCxxxx..."}
+# 駁回：{"action":"dismiss","note":"非權利人"}
+
+# 不經過檢舉，直接封鎖（例如收到 Email 下架通知）。value 可以填網址
+curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
+  http://localhost:8787/api/admin/blocklist -d '{"kind":"video","value":"https://youtu.be/XXXXXXXXXXX","reason":"email 下架通知"}'
+
+# 列出封鎖清單 / 解除封鎖
+curl -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:8787/api/admin/blocklist
+curl -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:8787/api/admin/blocklist/1
+```
+
+收到新檢舉時，後端會寫一筆 warn 等級的日誌 `[moderation] 收到新的檢舉`，可以用來接告警。
+
+## 授權標記
+
+所有標記都是**自動偵測的聲明**。介面上只會說「作者標示」，**不會說「合法」或「已授權」**。
+
+| 標記 | 條件 |
+|---|---|
+| 作者標示：公有領域 | 說明提到 public domain、公有領域 |
+| 作者標示：CC 授權 | 說明提到 Creative Commons、CC BY、CC0 |
+| 作者標示：可自由使用 | 說明提到 free to use、royalty free、可自由使用 |
+| YouTube 標示 CC BY | 影片在 YouTube 設定為 CC 授權。這是**影片本身**的授權，不一定涵蓋說明裡的 MIDI 檔 |
+| 自由授權網站連結 | 說明中的 **MIDI 連結**指向 `TRUSTED_HOSTS` 的網站（只連到 IMSLP 樂譜不算） |
+
+偵測規則刻意保持狹窄：「free download」「free MIDI」只代表免費下載，不算授權。
+
+`TRUSTED_HOSTS` 只收錄**已查證網站本身授權聲明**的來源，查證日期 2026-12-04：
+
+| 網站 | 是否收錄 | 原因 |
+|---|---|---|
+| **Mutopia Project** | ✅ 收錄 | 官網 legal 頁聲明所有作品採 CC BY / CC BY-SA 或公有領域，實際授權依各作品頁面 |
+| **IMSLP** | ✅ 收錄 | 聲明收錄公有領域與自由授權（CC BY / BY-SA / CC0）作品，依加拿大著作權法判斷 |
+| BitMidi | ❌ 不收錄 | 網站沒有授權聲明，檔案來源不明 |
+| MuseScore | ❌ 不收錄 | 無法查證：網站拒絕存取 |
+| piano-midi.de | ❌ 不收錄 | 無法查證 |
+
+「自由授權網站」和連結種類分開判斷：這些網站不一定提供 MIDI 檔，所以連到它們的連結不會自動被當成「MIDI 連結」。
+
+請注意：**曲子是公版，不代表 MIDI 檔是公版**。編曲或輸入 MIDI 的人可能對那個檔案擁有著作權。
+
+## 法律頁面（草稿）
+
+| 頁面 | 內容 |
+|---|---|
+| `/about` | 關於本站與免責聲明 |
+| `/terms` | 服務條款：同意 YouTube 服務條款、第三方連結免責、檢舉下架程序 |
+| `/privacy` | 隱私權政策：依 YouTube API 開發者政策 III.A.2 的要求項目撰寫，並提供自行刪除紀錄的按鈕 |
+
+其他相關功能：
+- **第一次進站**：會跳出同意視窗，要求同意本站條款、YouTube 服務條款，以及本站和 Google 的隱私權政策。同意前：
+  - 不顯示首頁內容和播放器。
+  - 不能搜尋。
+  - 不在使用者裝置上產生匿名 ID，也不記錄任何使用紀錄。
+  - 法律頁面可以正常閱讀。
+- **頁尾**：一直顯示免責聲明和各政策連結。
+- **條款有重大修改時**：遞增 `CONSENT_VERSION`，所有人會被要求重新同意。
+
+營運者資訊從環境變數讀取。**沒有設定時，頁面會用紅字顯示「未設定」，程式不會自己編造：**
+- `OPERATOR_NAME`：營運者名稱
+- `CONTACT_EMAIL`：聯絡信箱
+- `GOVERNING_LAW`：準據法
+- `LEGAL_EFFECTIVE_DATE`：生效日期
+
+> ⚠️ 法律頁面是**草稿**，上線前請由律師審閱。特別是：
+> - 台灣《著作權法》網路服務提供者的安全港要件。
+> - 本站依 YouTube 資料做的分類和排序，是否符合 YouTube 開發者政策 III.C.5（不得修改搜尋結果）與 III.E.4.h（衍生指標）。
+> - 連結層級的下架，與 III.I.4（不得移除 API Data 中的連結）之間的關係。
+> - 檢舉紀錄與封鎖清單會**無限期**保留影片 ID 和連結（為了持續執行下架），這和 III.E.4 的 30 天規則之間的關係。
+>   `events` 裡的影片 ID 和連結 30 天後會清除，只保留事件種類與時間。
+> - 尚未處理 YouTube API 服務條款 9.2 要求的**歐盟使用者同意政策**（EU User Consent Policy）。如果服務對象包含歐盟使用者，需要另外處理。
+
+## 公開上線檢查清單
+
+- [ ] `infra/.env`：設定 `OPERATOR_NAME`、`CONTACT_EMAIL`、`GOVERNING_LAW`、`LEGAL_EFFECTIVE_DATE`。
+- [ ] 在反向代理（Caddy / Nginx / Cloudflare）設定 HTTPS，並設定 `TRUST_PROXY`。
+- [ ] 用 `GET /api/admin/whoami` 從**另一台電腦**確認伺服器看到的是使用者的真實 IP。如果每個人都顯示同一個 IP，例如 Docker gateway 的 `172.x.x.x`，頻率限制會把所有人當成同一個人。
+- [ ] 換一把新的 YouTube API key，限制只能用 YouTube Data API v3，並限制伺服器 IP。
+- [ ] 產生新的 `ADMIN_TOKEN` 和資料庫密碼。
+- [ ] 請律師審閱法律頁面。
+- [ ] 接上 `[moderation] 收到新的檢舉` 日誌告警，確保能在承諾的工作天數內處理。
+- [ ] 流量變大後，依 YouTube 政策申請擴充配額（需要隱私權政策頁面的公開網址）。
+
+## 使用紀錄（PostgreSQL）
+
+設定 `DATABASE_URL` 後，後端啟動時會自動建立資料表；舊版資料表也會自動補上新欄位，不用手動 migration。
+資料庫連線逾時是 3 秒，資料庫恢復後約 30 秒內會自動重連。資料庫有問題時的行為如下：
+- **沒有設定 `DATABASE_URL`**：只停止記錄，搜尋照常運作。
+- **有設定但連不上**：
+  - 封鎖清單**曾經載入成功**：沿用記憶體裡的清單，搜尋照常運作。
+  - 封鎖清單**從沒載入成功**（例如啟動時資料庫就掛了）：已快取的搜尋照常回應，**新的 YouTube 搜尋會被拒絕**（`MODERATION_UNAVAILABLE`），避免已下架的內容又出現。
+
+**怎麼算「多少人」**：瀏覽器第一次進站時會產生一組匿名 UUID，存在 localStorage，每次請求都會帶上。
+同一個瀏覽器算同一人。系統記錄的資料：
+- **IP**：不寫入資料庫，也不寫入日誌（日誌只記 method 和不含 query string 的路徑）；只在記憶體中用於頻率限制。
+- **個資**：唯一的個資是使用者在檢舉表單中**自願填寫**的聯絡方式，結案一年後自動清除。
+- **保存期限**：使用紀錄保存 `EVENTS_RETENTION_DAYS` 天（預設 400）後自動刪除。
+- **自行刪除**：使用者可在隱私權政策頁面按「刪除我的使用紀錄」，立即刪除自己的紀錄（`POST /api/privacy/delete`）。
+清除瀏覽器資料、換瀏覽器或用無痕模式，都會被算成新的訪客。
+
+### 時間一律用 UTC
+
+- 所有時間欄位都是 `timestamptz`，資料庫和連線 session 都設成 UTC（compose 裡設定 `-c timezone=UTC`）。
+- API 回傳的時間一律是 ISO 8601 UTC 格式，例如 `2026-12-04T06:31:03.660Z`。
+- 前端用 `Intl` 自動轉成使用者瀏覽器所在的時區顯示。
+
+| 資料表 | 內容 |
+|---|---|
+| `visitors` | 每個匿名訪客的首次與最後造訪時間 |
+| `events` | `page_view` 進站、`search` 搜尋（關鍵字、頁數、結果數、MIDI 數、是否快取、錯誤碼、耗時）、`video_select` 選影片、`link_click` 點下載連結 |
+| `videos` | 搜尋結果出現過的影片：標題、讚數、觀看數、擷取出的連結 |
+| `featured_videos` | 精選影片 |
+| `search_cache` | 搜尋結果快取（L2） |
+| `reports` | 使用者檢舉 |
+| `blocklist` | 封鎖清單 |
+
+### 統計 API
+
+```bash
+# tz 用來決定「每日」怎麼切，預設 UTC；可以帶使用者時區
+curl -H "Authorization: Bearer $ADMIN_TOKEN" "http://localhost:8787/api/admin/stats?days=30&tz=Asia/Taipei"
+```
+
+會回傳以下資料：
+- 總訪客數、今日訪客數、今日搜尋數。
+- 今天（太平洋時間，也就是 YouTube 配額重置的那一天）實際打到 YouTube 搜尋 API 的次數。
+- 每日訪客、進站、搜尋、點擊數。
+- 熱門關鍵字、零結果的關鍵字、熱門影片。
+
+`ADMIN_TOKEN` 沒設定時，所有 `/api/admin/*` 都會回 404。
+
+### 常用 SQL
+
+```sql
+-- 每日不重複訪客（切日時區自己指定）
+SELECT (created_at AT TIME ZONE 'Asia/Taipei')::date AS day, count(DISTINCT visitor_id)
+FROM events GROUP BY 1 ORDER BY 1 DESC;
+
+-- 熱門搜尋
+SELECT lower(query), count(*) FROM events WHERE type = 'search' AND page = 1
+GROUP BY 1 ORDER BY 2 DESC LIMIT 20;
+
+-- 最常被點的下載網站
+SELECT split_part(url, '/', 3) AS host, count(*) FROM events WHERE type = 'link_click'
+GROUP BY 1 ORDER BY 2 DESC;
+```
+
+## API
+
+| Method | Path | 說明 |
+|---|---|---|
+| GET | `/api/health` | 健康檢查，會回傳是否已設定 API key 和資料庫 |
+| GET | `/api/search?q=歌名&pageToken=&page=` | 搜尋 MIDI 影片，每次最多 30 部，依推薦順序排序。header `X-Visitor-Id` 用來記錄訪客 |
+| GET | `/api/dashboard` | 首頁 Dashboard：精選、熱門、最近在看、大家搜過的 MIDI 影片 |
+| POST | `/api/track` | 前端事件：`page_view`、`video_select`、`link_click` |
+| GET | `/api/admin/stats?days=30&tz=` | 使用統計 🔒 |
+| GET / POST | `/api/admin/featured` | 列出或加入精選 🔒 |
+| DELETE | `/api/admin/featured/:videoId` | 移除精選 🔒 |
+| GET / DELETE | `/api/admin/cache?q=` | 查看快取狀態與今日配額用量（回傳 `{cache, quota}`），或清除搜尋快取 🔒 |
+| GET | `/api/admin/whoami` | 伺服器看到的用戶端 IP，用來檢查 `TRUST_PROXY` 🔒 |
+| GET | `/api/config` | 網站與營運者設定（法律頁面用） |
+| POST | `/api/reports` | 使用者檢舉 |
+| POST | `/api/privacy/delete` | 使用者刪除自己的使用紀錄 |
+| GET | `/api/admin/reports?status=open` | 檢舉清單 🔒 |
+| POST | `/api/admin/reports/:id/resolve` | 結案（封鎖或駁回）🔒 |
+| GET / POST | `/api/admin/blocklist` | 封鎖清單 / 直接封鎖 🔒 |
+| DELETE | `/api/admin/blocklist/:id` | 解除封鎖 🔒 |
+
+🔒 = 需要 `Authorization: Bearer <ADMIN_TOKEN>`
+
+錯誤碼：
+- `YOUTUBE_API_KEY_MISSING` (503)：沒有設定 API key。
+- `QUOTA_EXCEEDED` (429)：當日配額已用完。
+- `API_KEY_INVALID` (500)：API key 無效。
+- `YOUTUBE_UNREACHABLE` (502)：連不到 YouTube。
+- `RATE_LIMITED` / `RATE_LIMITED_NEW_SEARCH` (429)：超過頻率限制。
+- `DAILY_BUDGET_EXHAUSTED` (503)：全站今日新搜尋額度已用完。
+- `MODERATION_UNAVAILABLE` (503)：封鎖清單無法載入，暫停新搜尋。
+
+## 連結判斷規則（`server/src/links.ts`）
+
+| 分類 | 條件 |
+|---|---|
+| **MIDI** | 網址以 `.mid` / `.midi` 結尾；或來自 MIDI 分享站（musescore、onlinesequencer、bitmidi…）；或同一行、上一行文字提到 MIDI |
+| **下載** | 來自檔案分享或創作者平台（Google Drive、MEGA、Dropbox、Patreon、Gumroad…） |
+| **其他** | 其餘連結 |
+
+要支援新的站點，把網域加到 `MIDI_HOSTS` 或 `DOWNLOAD_HOSTS` 即可。

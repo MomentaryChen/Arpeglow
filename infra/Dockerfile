@@ -1,0 +1,33 @@
+# build context 必須是專案根目錄（npm workspaces + 根目錄的 package-lock.json）
+# docker build -f infra/Dockerfile .
+
+# ---------- build ----------
+FROM node:22-alpine AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY server/package.json server/
+COPY web/package.json web/
+RUN npm ci
+COPY server server
+COPY web web
+RUN npm run build
+
+# ---------- runtime ----------
+FROM node:22-alpine
+WORKDIR /app
+ENV NODE_ENV=production \
+    PORT=8787 \
+    HOST=0.0.0.0
+COPY package.json package-lock.json ./
+COPY server/package.json server/
+COPY web/package.json web/
+# 只安裝後端的 production 相依套件（前端已經 build 成靜態檔）
+RUN npm ci --omit=dev --workspace server && npm cache clean --force
+# server/dist 與 web/dist 必須在同一層，後端會用 ../../web/dist 找前端
+COPY --from=build /app/server/dist server/dist
+COPY --from=build /app/web/dist web/dist
+USER node
+EXPOSE 8787
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD wget -qO- http://127.0.0.1:8787/api/health > /dev/null || exit 1
+CMD ["node", "server/dist/index.js"]

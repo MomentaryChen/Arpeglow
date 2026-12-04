@@ -1,0 +1,198 @@
+import { detectLicense, extractLinks, mentionsMidi, type ExtractedLink, type LicenseHint } from './links.js';
+
+/** 測試時可用 YOUTUBE_API_BASE 指向假的 API 伺服器（執行時才讀，因為 .env 比模組晚載入） */
+const apiBase = () => process.env.YOUTUBE_API_BASE || 'https://www.googleapis.com/youtube/v3';
+
+/** 每次搜尋（第一頁或每次用 pageToken 載入更多）最多回傳的影片數 */
+export const PAGE_SIZE = 30;
+
+export class YouTubeError extends Error {
+  constructor(public status: number, public code: string, message: string) {
+    super(message);
+  }
+}
+
+export interface VideoResult {
+  id: string;
+  title: string;
+  channelTitle: string;
+  channelId: string;
+  publishedAt: string;
+  thumbnail: string;
+  duration: string | null;
+  viewCount: number | null;
+  /** 作者隱藏讚數時為 null */
+  likeCount: number | null;
+  links: ExtractedLink[];
+  hasMidiLink: boolean;
+  hasDownloadLink: boolean;
+  mentionsMidi: boolean;
+  /** 作者在說明中自行聲明的授權（自動偵測），null = 沒有聲明 */
+  licenseHint: LicenseHint | null;
+  /** 影片在 YouTube 上被標示為 CC BY（這是影片本身的授權，不一定涵蓋 MIDI 檔） */
+  youtubeCreativeCommons: boolean;
+  /** 說明中有指向 TRUSTED_HOSTS 的 MIDI 連結 */
+  trustedSource: boolean;
+  /** YouTube「為兒童打造」的影片：依 YouTube 政策，本站不記錄與它相關的互動 */
+  madeForKids: boolean;
+}
+
+/** 授權資訊明確：作者有聲明、YouTube 標示 CC，或來自自由授權網站 */
+export const isLicenseClear = (v: Pick<VideoResult, 'licenseHint' | 'youtubeCreativeCommons' | 'trustedSource'>) =>
+  Boolean(v.licenseHint || v.youtubeCreativeCommons || v.trustedSource);
+
+export interface SearchResponse {
+  query: string;
+  items: VideoResult[];
+  nextPageToken: string | null;
+  cached: boolean;
+}
+
+async function call<T>(path: string, params: Record<string, string>, key: string): Promise<T> {
+  const url = new URL(`${apiBase()}/${path}`);
+  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
+  url.searchParams.set('key', key);
+
+  let res: Response;
+  try {
+    res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+  } catch {
+    throw new YouTubeError(502, 'YOUTUBE_UNREACHABLE', '暫時連不到 YouTube，請稍後再試');
+  }
+  const body = (await res.json().catch(() => ({}))) as any;
+  if (!res.ok) {
+    const reason: string = body?.error?.errors?.[0]?.reason ?? 'unknown';
+    const message: string = body?.error?.message ?? res.statusText;
+    if (reason === 'quotaExceeded' || reason === 'dailyLimitExceeded') {
+      throw new YouTubeError(429, 'QUOTA_EXCEEDED', '今日 YouTube API 配額已用完，請明天再試');
+    }
+    if (reason === 'keyInvalid' || res.status === 400 && /API key/i.test(message)) {
+      throw new YouTubeError(500, 'API_KEY_INVALID', 'YouTube API key 無效，請檢查 server/.env');
+    }
+    throw new YouTubeError(502, `YOUTUBE_${reason.toUpperCase()}`, `YouTube API 錯誤：${message}`);
+  }
+  return body as T;
+}
+
+/** ISO 8601 時長 (PT3M25S) 轉成 3:25 */
+function formatDuration(iso?: string): string | null {
+  if (!iso) return null;
+  const m = iso.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
+  if (!m) return null;
+  const [h, min, s] = [Number(m[1] ?? 0), Number(m[2] ?? 0), Number(m[3] ?? 0)];
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return h ? `${h}:${pad(min)}:${pad(s)}` : `${min}:${pad(s)}`;
+}
+
+/** 使用者輸入的歌名若沒有 MIDI 相關字眼，自動補上 */
+export function buildQuery(input: string): string {
+  const q = input.trim();
+  return /midi|synthesia/i.test(q) ? q : `${q} midi`;
+}
+
+export async function searchMidiVideos(
+  input: string,
+  key: string,
+  pageToken?: string,
+): Promise<Omit<SearchResponse, 'cached'>> {
+  const query = buildQuery(input);
+
+  // 1) search.list：找影片（只取可嵌入的）
+  const search = await call<any>(
+    'search',
+    {
+      part: 'snippet',
+      type: 'video',
+      videoEmbeddable: 'true',
+      maxResults: String(PAGE_SIZE),
+      safeSearch: 'moderate',
+      q: query,
+      ...(pageToken ? { pageToken } : {}),
+    },
+    key,
+  );
+
+  const ids: string[] = (search.items ?? []).map((it: any) => it.id?.videoId).filter(Boolean);
+  if (ids.length === 0) {
+    return { query, items: [], nextPageToken: search.nextPageToken ?? null };
+  }
+
+  // 2) videos.list：取得完整說明（search 回傳的說明會被截斷）、時長、觀看數、讚數
+  const items = sortRecommended(await fetchVideosByIds(ids, key));
+
+  return { query, items, nextPageToken: search.nextPageToken ?? null };
+}
+
+const toNumber = (v: unknown) => (v == null || v === '' ? null : Number(v));
+
+function toVideoResult(v: any): VideoResult {
+  const sn = v.snippet ?? {};
+  const description: string = sn.description ?? '';
+  const links = extractLinks(description);
+  const thumbs = sn.thumbnails ?? {};
+  return {
+    id: v.id,
+    title: sn.title ?? '',
+    channelTitle: sn.channelTitle ?? '',
+    channelId: sn.channelId ?? '',
+    publishedAt: sn.publishedAt ?? '',
+    thumbnail: (thumbs.medium ?? thumbs.high ?? thumbs.default)?.url ?? '',
+    duration: formatDuration(v.contentDetails?.duration),
+    viewCount: toNumber(v.statistics?.viewCount),
+    likeCount: toNumber(v.statistics?.likeCount),
+    links,
+    hasMidiLink: links.some((l) => l.kind === 'midi'),
+    hasDownloadLink: links.some((l) => l.kind === 'download'),
+    mentionsMidi: mentionsMidi(`${sn.title ?? ''}\n${description}`),
+    licenseHint: detectLicense(description),
+    youtubeCreativeCommons: v.status?.license === 'creativeCommon',
+    // 只有「指向自由授權網站的 MIDI 連結」才算；連到 IMSLP 的樂譜不代表 MIDI 檔的授權
+    trustedSource: links.some((l) => l.trusted && l.kind === 'midi'),
+    madeForKids: Boolean(v.status?.madeForKids),
+  };
+}
+
+/** 依影片 ID 取得完整資料（每 50 個 ID 花 1 unit），回傳順序與 ids 相同 */
+export async function fetchVideosByIds(ids: string[], key: string): Promise<VideoResult[]> {
+  const out: VideoResult[] = [];
+  for (let i = 0; i < ids.length; i += 50) {
+    const chunk = ids.slice(i, i + 50);
+    const details = await call<any>('videos', { part: 'snippet,contentDetails,statistics,status', id: chunk.join(',') }, key);
+    const byId = new Map<string, any>((details.items ?? []).map((v: any) => [v.id, v]));
+    for (const id of chunk) {
+      const v = byId.get(id);
+      if (v) out.push(toVideoResult(v));
+    }
+  }
+  return out;
+}
+
+/** 推薦排序：授權明確優先 → 有 MIDI 連結 → 讚數多 → 觀看數多（讚數被隱藏的排在後面） */
+export function sortRecommended(items: VideoResult[]): VideoResult[] {
+  const n = (x: number | null) => x ?? -1;
+  return [...items].sort(
+    (a, b) =>
+      Number(isLicenseClear(b)) - Number(isLicenseClear(a)) ||
+      Number(b.hasMidiLink) - Number(a.hasMidiLink) ||
+      n(b.likeCount) - n(a.likeCount) ||
+      n(b.viewCount) - n(a.viewCount),
+  );
+}
+
+/** 從 YouTube 網址或 11 碼 ID 取出影片 ID */
+export function parseVideoId(input: string): string | null {
+  const s = input.trim();
+  if (/^[\w-]{11}$/.test(s)) return s;
+  try {
+    const u = new URL(s);
+    const host = u.hostname.replace(/^(www|m|music)\./, '');
+    if (host === 'youtu.be') return u.pathname.slice(1, 12) || null;
+    if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+      const v = u.searchParams.get('v');
+      if (v && /^[\w-]{11}$/.test(v)) return v;
+      const m = u.pathname.match(/^\/(?:shorts|embed|live)\/([\w-]{11})/);
+      if (m) return m[1];
+    }
+  } catch {}
+  return null;
+}

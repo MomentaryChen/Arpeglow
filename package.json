@@ -1,0 +1,19 @@
+{
+  "name": "yt2-midi",
+  "private": true,
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "dev": "concurrently -n server,web -c blue,green \"npm run dev -w server\" \"npm run dev -w web\"",
+    "build": "npm run build -w server && npm run build -w web",
+    "start": "npm run start -w server",
+    "db:up": "docker compose -f infra/docker-compose.dev.yml up -d",
+    "db:down": "docker compose -f infra/docker-compose.dev.yml down",
+    "db:psql": "docker compose -f infra/docker-compose.dev.yml exec db psql -U yt2midi -d yt2midi"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}

@@ -1,0 +1,72 @@
+export type LinkKind = 'midi' | 'download' | 'other';
+
+export interface ExtractedLink {
+  url: string;
+  host: string;
+  label: string;
+  kind: LinkKind;
+  /** 來自已確認採自由授權政策的網站（舊資料可能沒有這個欄位） */
+  trusted?: boolean;
+}
+
+export type LicenseHint = 'public-domain' | 'creative-commons' | 'free-use';
+
+export interface VideoResult {
+  id: string;
+  title: string;
+  channelTitle: string;
+  channelId: string;
+  /** UTC ISO 8601 */
+  publishedAt: string;
+  thumbnail: string;
+  duration: string | null;
+  viewCount: number | null;
+  /** 作者隱藏讚數時為 null */
+  likeCount: number | null;
+  links: ExtractedLink[];
+  hasMidiLink: boolean;
+  hasDownloadLink: boolean;
+  mentionsMidi: boolean;
+  // 以下欄位舊資料可能沒有：缺少時視為「未知」
+  licenseHint?: LicenseHint | null;
+  youtubeCreativeCommons?: boolean;
+  trustedSource?: boolean;
+  madeForKids?: boolean;
+}
+
+export interface SiteConfig {
+  siteName: string;
+  operatorName: string | null;
+  contactEmail: string | null;
+  governingLaw: string | null;
+  legalEffectiveDate: string | null;
+  consentVersion: string;
+  eventsRetentionDays: number;
+  searchCacheHours: number;
+  takedownResponseDays: number;
+}
+
+export type ReportReason = 'copyright' | 'broken' | 'inappropriate' | 'other';
+
+export interface SearchResponse {
+  query: string;
+  items: VideoResult[];
+  nextPageToken: string | null;
+  cached: boolean;
+}
+
+export interface DashboardVideo extends VideoResult {
+  note?: string | null;
+  /** UTC ISO 8601 */
+  lastSelectedAt?: string | null;
+  selects?: number;
+  linkClicks?: number;
+}
+
+export interface Dashboard {
+  generatedAt: string;
+  featured: DashboardVideo[];
+  trending: DashboardVideo[];
+  recent: DashboardVideo[];
+  searchedMidi: DashboardVideo[];
+}

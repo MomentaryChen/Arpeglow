@@ -1,0 +1,291 @@
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { ApiError, getConfig, giveConsent, hasConsent, searchVideos, track, trackPageView } from './api';
+import { isLicenseClear, SORT_OPTIONS, sortVideos, type SortKey } from './sort';
+import type { SiteConfig, VideoResult } from './types';
+import { VideoCard } from './components/VideoCard';
+import { Detail } from './components/Detail';
+import { DashboardView } from './components/DashboardView';
+import { AboutPage, PrivacyPage, TermsPage } from './components/Legal';
+import { Link, navigate, usePath } from './router';
+
+type Filter = 'all' | 'license' | 'links' | 'midi';
+
+const FILTERS: [Filter, string][] = [
+  ['all', '全部'],
+  ['license', '授權明確'],
+  ['links', '有下載連結'],
+  ['midi', '只看 MIDI'],
+];
+
+/** 設定載入失敗時的預設值：營運者資訊一律顯示「未設定」 */
+const FALLBACK_CONFIG: SiteConfig = {
+  siteName: 'YT2MIDI',
+  operatorName: null,
+  contactEmail: null,
+  governingLaw: null,
+  legalEffectiveDate: null,
+  consentVersion: '1',
+  eventsRetentionDays: 400,
+  searchCacheHours: 24,
+  takedownResponseDays: 3,
+};
+
+function formatWait(sec?: number) {
+  if (!sec) return '';
+  if (sec < 90) return `（約 ${sec} 秒後）`;
+  if (sec < 5400) return `（約 ${Math.ceil(sec / 60)} 分鐘後）`;
+  return `（約 ${Math.ceil(sec / 3600)} 小時後）`;
+}
+
+export default function App() {
+  const path = usePath();
+  const [config, setConfig] = useState<SiteConfig | null>(null);
+  const [consented, setConsented] = useState(false);
+
+  const [input, setInput] = useState('');
+  const [query, setQuery] = useState('');
+  const [items, setItems] = useState<VideoResult[]>([]);
+  const [nextPage, setNextPage] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<VideoResult | null>(null);
+  const [filter, setFilter] = useState<Filter>('all');
+  const [sort, setSort] = useState<SortKey>('recommended');
+  const [page, setPage] = useState(1);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    getConfig()
+      .catch(() => FALLBACK_CONFIG)
+      .then((c) => {
+        setConfig(c);
+        setConsented(hasConsent(c.consentVersion));
+      });
+  }, []);
+
+  // 同意之後才開始記錄使用紀錄
+  useEffect(() => {
+    if (consented) trackPageView();
+  }, [consented]);
+
+  useEffect(() => {
+    document.title = config ? `${config.siteName} — 從 YouTube 找 MIDI` : document.title;
+  }, [config]);
+
+  function select(v: VideoResult) {
+    setSelected(v);
+    // YouTube 政策：「為兒童打造」的影片必須關閉追蹤
+    if (!v.madeForKids) track({ type: 'video_select', videoId: v.id });
+  }
+
+  async function run(q: string, pageToken?: string) {
+    const nextPageNo = pageToken ? page + 1 : 1;
+    abortRef.current?.abort();
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await searchVideos(q, { pageToken, page: nextPageNo, signal: ctrl.signal });
+      setPage(nextPageNo);
+      setItems((prev) => {
+        if (!pageToken) return res.items;
+        const seen = new Set(prev.map((v) => v.id));
+        return [...prev, ...res.items.filter((v) => !seen.has(v.id))];
+      });
+      setNextPage(res.nextPageToken);
+      if (!pageToken) setSelected(sortVideos(res.items, sort)[0] ?? null);
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return;
+      setError(
+        e instanceof ApiError ? `${e.message}${formatWait(e.retryAfterSec)}` : '無法連線到後端，請確認 server 是否啟動',
+      );
+      if (!pageToken) setItems([]);
+    } finally {
+      if (abortRef.current === ctrl) setLoading(false);
+    }
+  }
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    const q = input.trim();
+    if (!q || !consented) return;
+    navigate('/');
+    setQuery(q);
+    setSelected(null);
+    run(q);
+  }
+
+  function goHome() {
+    abortRef.current?.abort();
+    setQuery('');
+    setInput('');
+    setItems([]);
+    setNextPage(null);
+    setError(null);
+    setSelected(null);
+    navigate('/');
+  }
+
+  // 「載入更多」後整份清單重新排序，順序才會正確
+  const visible = useMemo(
+    () =>
+      sortVideos(
+        items.filter((v) =>
+          filter === 'midi'
+            ? v.hasMidiLink
+            : filter === 'links'
+              ? v.hasMidiLink || v.hasDownloadLink
+              : filter === 'license'
+                ? isLicenseClear(v)
+                : true,
+        ),
+        sort,
+      ),
+    [items, filter, sort],
+  );
+  const midiCount = items.filter((v) => v.hasMidiLink).length;
+  const cfg = config ?? FALLBACK_CONFIG;
+  const legal =
+    path === '/about' ? <AboutPage config={cfg} /> : path === '/terms' ? <TermsPage config={cfg} /> : path === '/privacy' ? <PrivacyPage config={cfg} /> : null;
+
+  return (
+    <div className="app">
+      <header className="header">
+        <h1>
+          <a href="/" onClick={(e) => (e.preventDefault(), goHome())}>
+            🎹 {cfg.siteName}
+          </a>{' '}
+          <span>從 YouTube 找創作者分享的 MIDI</span>
+        </h1>
+        <form className="search" onSubmit={onSubmit}>
+          <input
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="輸入歌名，例如：Canon in D、River Flows in You"
+            maxLength={100}
+            autoFocus
+          />
+          <button type="submit" disabled={loading || !input.trim() || !consented}>
+            {loading && page === 1 ? '搜尋中…' : '搜尋'}
+          </button>
+        </form>
+      </header>
+
+      {error && <div className="error">⚠️ {error}</div>}
+
+      {/* 同意前不載入任何內容（Dashboard、播放器），也不在裝置上產生 ID */}
+      {legal ?? (!consented ? null : (
+        <main className="layout">
+          <section className="results">
+            {!query ? (
+              <DashboardView
+                selectedId={selected?.id ?? null}
+                onSelect={select}
+                onLoaded={(first) => setSelected((cur) => cur ?? first)}
+              />
+            ) : (
+              <>
+                <div className="toolbar">
+                  <span>
+                    「{query}」共 {items.length} 部，{midiCount} 部附 MIDI 連結 · 搜尋結果來自 YouTube
+                  </span>
+                  <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} aria-label="排序">
+                    {SORT_OPTIONS.map(([key, label]) => (
+                      <option key={key} value={key}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="filters">
+                  {FILTERS.map(([key, label]) => (
+                    <button key={key} className={filter === key ? 'active' : ''} onClick={() => setFilter(key)}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                {loading && items.length === 0 && <div className="empty">搜尋中…</div>}
+                {!loading && visible.length === 0 && <div className="empty">沒有符合條件的影片</div>}
+
+                <ul className="list">
+                  {visible.map((v) => (
+                    <li key={v.id}>
+                      <VideoCard video={v} selected={selected?.id === v.id} onSelect={select} />
+                    </li>
+                  ))}
+                </ul>
+
+                {nextPage && (
+                  <button className="more" disabled={loading} onClick={() => run(query, nextPage)}>
+                    {loading ? '載入中…' : '載入更多（每次 30 部）'}
+                  </button>
+                )}
+              </>
+            )}
+          </section>
+
+          <aside className="detail">
+            {selected ? <Detail video={selected} /> : query ? <div className="empty">從左側選一部影片</div> : null}
+          </aside>
+        </main>
+      ))}
+
+      <footer className="footer">
+        <p>
+          本站為搜尋與導連工具，不儲存任何 MIDI 或音樂檔案。連結來自第三方公開資訊，本站不保證其授權狀態。影片與搜尋結果由
+          YouTube 提供。
+        </p>
+        <nav>
+          <Link to="/about">關於本站</Link>
+          <Link to="/terms">服務條款</Link>
+          <Link to="/privacy">隱私權政策</Link>
+          <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">
+            YouTube 服務條款
+          </a>
+          <a href="http://www.google.com/policies/privacy" target="_blank" rel="noreferrer">
+            Google 隱私權政策
+          </a>
+        </nav>
+      </footer>
+
+      {config && !consented && !legal && (
+        <div className="modal-backdrop">
+          <div className="modal" role="dialog" aria-modal="true">
+            <h2>使用前請先同意</h2>
+            <p>
+              {config.siteName} 使用 YouTube API 服務搜尋影片。開始使用前，請閱讀並同意：
+            </p>
+            <ul>
+              <li>
+                本站<Link to="/terms">服務條款</Link>，以及{' '}
+                <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">
+                  YouTube 服務條款
+                </a>
+              </li>
+              <li>
+                本站<Link to="/privacy">隱私權政策</Link>，以及{' '}
+                <a href="http://www.google.com/policies/privacy" target="_blank" rel="noreferrer">
+                  Google 隱私權政策
+                </a>
+              </li>
+            </ul>
+            <p className="muted small">本站會在你的瀏覽器儲存一組匿名 ID，並記錄搜尋與點擊，用於統計使用情況。</p>
+            <div className="actions">
+              <button
+                className="primary"
+                onClick={() => {
+                  giveConsent(config.consentVersion);
+                  setConsented(true);
+                }}
+              >
+                我同意，開始使用
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

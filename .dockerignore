@@ -1,0 +1,9 @@
+# 絕對不能把任何 .env（含 YouTube API key）打包進 image
+**/.env
+**/.env.*
+!**/.env.example
+**/node_modules
+**/dist
+infra/
+.git
+*.log
