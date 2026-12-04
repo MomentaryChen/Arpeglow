@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import './admin.css';
 import { adminApi, setSessionLostHandler } from './api';
-import { Login } from './Login';
+import { Login, type LoginMode } from './Login';
 import type { AdminUser } from './types';
 import { ConfirmProvider, useConfirm } from './ui';
 import { Overview } from './tabs/Overview';
@@ -53,16 +53,22 @@ export default function AdminApp() {
   const [user, setUser] = useState<AdminUser | null>(null);
   const [checking, setChecking] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
+  const [mode, setMode] = useState<LoginMode>('login');
 
   useEffect(() => {
     setSessionLostHandler(() => {
       setNotice('登入已過期或已被登出，請重新登入');
       setUser(null);
     });
-    adminApi
-      .me()
-      .then((r) => setUser(r.user ?? null))
-      .catch(() => setUser(null))
+    // 先看是不是還沒有任何管理者（網頁初始化）；這支 API 失敗時當作一般登入
+    Promise.all([
+      adminApi.setupStatus().catch(() => null),
+      adminApi.me().then((r) => r.user ?? null).catch(() => null),
+    ])
+      .then(([setup, me]) => {
+        setUser(me);
+        if (!me && setup?.needed) setMode(setup.enabled ? 'setup' : 'setup_disabled');
+      })
       .finally(() => setChecking(false));
     return () => setSessionLostHandler(null);
   }, []);
@@ -82,6 +88,8 @@ export default function AdminApp() {
           />
         ) : (
           <Login
+            key={mode}
+            initialMode={mode}
             notice={notice}
             onDone={(u) => {
               setNotice(null);

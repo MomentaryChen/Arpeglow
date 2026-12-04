@@ -40,6 +40,9 @@ export function notifySessionLost() {
 const ERROR_TEXT: Record<string, string> = {
   INVALID_CREDENTIALS: '帳號或密碼錯誤',
   INVALID_CODE: '驗證碼錯誤或已過期',
+  INVALID_SETUP_KEY: '初始化金鑰錯誤',
+  SETUP_DISABLED: '伺服器沒有設定 ADMIN_TOKEN，無法初始化',
+  SETUP_COMPLETED: '已經有管理者了，請直接登入',
   SESSION_REQUIRED: '需要登入後才能操作',
   UNAUTHORIZED: '尚未登入或登入已過期',
   DATABASE_UNAVAILABLE: '資料庫未設定或無法連線',
@@ -85,6 +88,17 @@ async function request<T>(method: string, path: string, body?: unknown, opts: Op
 const enc = encodeURIComponent;
 
 export const adminApi = {
+  // ---- 第一個管理者（網頁初始化）----
+  setupStatus: () =>
+    request<{ needed: boolean; enabled: boolean }>('GET', '/api/admin/setup', undefined, { noRedirect: true }),
+  setup: (setupKey: string, username: string, password: string) =>
+    request<Extract<LoginResponse, { step: 'totp_setup' }>>(
+      'POST',
+      '/api/admin/setup',
+      { setupKey, username, password },
+      { noRedirect: true },
+    ),
+
   // ---- 驗證 ----
   me: () => request<MeResponse>('GET', '/api/admin/auth/me', undefined, { noRedirect: true }),
   login: (username: string, password: string) =>

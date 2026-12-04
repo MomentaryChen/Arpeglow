@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { toDataURL } from 'qrcode';
-import { adminApi } from './api';
+import { AdminApiError, adminApi } from './api';
 import type { AdminUser } from './types';
 import { CopyButton, ErrorBox, errorText } from './ui';
 
@@ -9,7 +9,22 @@ type Step =
   | { step: 'totp'; challengeId: string }
   | { step: 'totp_setup'; challengeId: string; secret: string; otpauthUri: string };
 
-export function Login({ onDone, notice }: { onDone: (u: AdminUser) => void; notice?: string | null }) {
+/** login = 一般登入；setup = 還沒有任何管理者，用初始化金鑰建立第一個；setup_disabled = 需要但伺服器沒設 ADMIN_TOKEN */
+export type LoginMode = 'login' | 'setup' | 'setup_disabled';
+
+const USERNAME_RE = /^[a-z0-9_.-]{3,32}$/;
+const MIN_PASSWORD = 12;
+
+export function Login({
+  onDone,
+  notice,
+  initialMode = 'login',
+}: {
+  onDone: (u: AdminUser) => void;
+  notice?: string | null;
+  initialMode?: LoginMode;
+}) {
+  const [mode, setMode] = useState<LoginMode>(initialMode);
   const [step, setStep] = useState<Step>({ step: 'password' });
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -34,6 +49,7 @@ export function Login({ onDone, notice }: { onDone: (u: AdminUser) => void; noti
   }
 
   function backToPassword(msg?: string) {
+    setMode('login'); // 初始化時帳號已建立：之後用帳密登入會再回到 TOTP 設定
     setStep({ step: 'password' }); // 也一併丟掉 secret
     setPassword('');
     setError(msg ?? null);
@@ -43,8 +59,20 @@ export function Login({ onDone, notice }: { onDone: (u: AdminUser) => void; noti
     <div className="adm-login">
       <div className="adm-login-card">
         <h1>🎹 管理後台</h1>
-        {notice && step.step === 'password' && !error && <div className="adm-info">{notice}</div>}
-        {step.step === 'password' ? (
+        {notice && mode === 'login' && step.step === 'password' && !error && <div className="adm-info">{notice}</div>}
+        {step.step !== 'password' ? (
+          <TotpStep key={step.challengeId} step={step} onDone={onDone} onRestart={backToPassword} />
+        ) : mode === 'setup' ? (
+          <SetupForm
+            onChallenge={(r) => setStep(r)}
+            onCompleted={(msg) => {
+              setMode('login');
+              setError(msg);
+            }}
+          />
+        ) : mode === 'setup_disabled' ? (
+          <SetupDisabled onRecheck={setMode} />
+        ) : (
           <form onSubmit={submitPassword} className="adm-form">
             <label className="adm-field">
               <span>帳號</span>
@@ -74,10 +102,148 @@ export function Login({ onDone, notice }: { onDone: (u: AdminUser) => void; noti
               {busy ? '登入中…' : '下一步'}
             </button>
           </form>
-        ) : (
-          <TotpStep key={step.challengeId} step={step} onDone={onDone} onRestart={backToPassword} />
         )}
       </div>
+    </div>
+  );
+}
+
+/** 第一個管理者：初始化金鑰（= 伺服器 .env 的 ADMIN_TOKEN）＋帳號密碼 → 接著設定 TOTP */
+function SetupForm({
+  onChallenge,
+  onCompleted,
+}: {
+  onChallenge: (r: Extract<Step, { step: 'totp_setup' }>) => void;
+  onCompleted: (msg: string) => void;
+}) {
+  const [setupKey, setSetupKey] = useState('');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [again, setAgain] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const name = username.trim().toLowerCase();
+  const badName = !!name && !USERNAME_RE.test(name);
+  const tooShort = password.length > 0 && password.length < MIN_PASSWORD;
+  const mismatch = again.length > 0 && password !== again;
+  const valid = !!setupKey && USERNAME_RE.test(name) && password.length >= MIN_PASSWORD && password === again;
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!valid || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await adminApi.setup(setupKey, name, password);
+      setSetupKey('');
+      setPassword('');
+      setAgain('');
+      onChallenge(r);
+    } catch (err) {
+      if (err instanceof AdminApiError && err.code === 'SETUP_COMPLETED') {
+        onCompleted('已經有管理者了，請直接登入');
+        return;
+      }
+      setError(errorText(err));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="adm-form">
+      <div>
+        <h2>初始化管理者</h2>
+        <p className="adm-muted adm-small">
+          目前還沒有任何管理者。請建立第一個管理者帳號，建立後這個頁面就會關閉，之後的管理者由後台「管理員」分頁新增。
+        </p>
+      </div>
+      <label className="adm-field">
+        <span>初始化金鑰</span>
+        <input
+          className="adm-input"
+          type="password"
+          value={setupKey}
+          onChange={(e) => setSetupKey(e.target.value)}
+          autoComplete="off"
+          autoFocus
+        />
+        <span className="adm-small">伺服器 <code>.env</code> 裡 <code>ADMIN_TOKEN</code> 的值。</span>
+      </label>
+      <label className="adm-field">
+        <span>帳號（3–32 字，小寫英數與 _ . -）</span>
+        <input
+          className="adm-input"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          maxLength={32}
+          aria-invalid={badName || undefined}
+        />
+      </label>
+      <label className="adm-field">
+        <span>密碼（至少 {MIN_PASSWORD} 字）</span>
+        <input
+          className="adm-input"
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          autoComplete="new-password"
+          aria-invalid={tooShort || undefined}
+        />
+      </label>
+      <label className="adm-field">
+        <span>確認密碼</span>
+        <input
+          className="adm-input"
+          type="password"
+          value={again}
+          onChange={(e) => setAgain(e.target.value)}
+          autoComplete="new-password"
+          aria-invalid={mismatch || undefined}
+        />
+      </label>
+      {badName && <div className="adm-small adm-bad">帳號只能用 3–32 個小寫英數與 _ . -</div>}
+      {tooShort && <div className="adm-small adm-bad">密碼至少需要 {MIN_PASSWORD} 字</div>}
+      {mismatch && <div className="adm-small adm-bad">兩次輸入的密碼不一樣</div>}
+      <ErrorBox>{error}</ErrorBox>
+      <button className="adm-btn primary block" disabled={busy || !valid}>
+        {busy ? '建立中…' : '下一步：設定兩步驟驗證'}
+      </button>
+    </form>
+  );
+}
+
+function SetupDisabled({ onRecheck }: { onRecheck: (m: LoginMode) => void }) {
+  const [busy, setBusy] = useState(false);
+  async function recheck() {
+    setBusy(true);
+    try {
+      const s = await adminApi.setupStatus();
+      onRecheck(s.needed ? (s.enabled ? 'setup' : 'setup_disabled') : 'login');
+    } catch {
+      /* 維持原畫面 */
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="adm-form">
+      <h2>尚未設定管理者</h2>
+      <p>目前還沒有任何管理者，但網頁初始化功能未啟用。</p>
+      <ol className="adm-steps">
+        <li>
+          在伺服器的 <code>.env</code> 設定 <code>ADMIN_TOKEN</code>（一組夠長的隨機字串）。
+        </li>
+        <li>重新啟動伺服器。</li>
+        <li>回到這個頁面，用 <code>ADMIN_TOKEN</code> 的值當作初始化金鑰建立第一個管理者。</li>
+      </ol>
+      <p className="adm-muted adm-small">資料庫無法連線時也會出現這個畫面，請一併確認 DATABASE_URL。</p>
+      <button className="adm-btn block" onClick={recheck} disabled={busy}>
+        {busy ? '檢查中…' : '重新檢查'}
+      </button>
     </div>
   );
 }

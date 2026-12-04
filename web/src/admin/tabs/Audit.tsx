@@ -4,6 +4,7 @@ import type { AuditEntry } from '../types';
 import { ErrorBox, errorText, fmtTime } from '../ui';
 
 const ACTIONS: [string, string][] = [
+  ['admin.setup', '初始化第一個管理者'],
   ['auth.login', '登入'],
   ['auth.totp_setup', '設定兩步驟驗證'],
   ['auth.logout', '登出'],

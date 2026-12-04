@@ -9,6 +9,8 @@
  * 帳號：admin / password123456（已設定 TOTP）、newbie / password123456（第一次登入，要設定 TOTP）
  * 驗證碼：任何 6 位數都可以，除了 000000（模擬錯誤）。
  * 回應形狀照 docs/admin-design.md 與既有的 server/src 路由（snake_case、bigint id 是字串）。
+ * 環境變數 MOCK_SETUP=1：一開始沒有任何管理者，走網頁初始化（初始化金鑰 = setup-key-123）；
+ *   MOCK_SETUP=disabled：沒有管理者且沒設 ADMIN_TOKEN（初始化停用）。
  * 環境變數 MOCK_NO_DB=1：stats 回 503、cache.cache 回 null（模擬資料庫掛掉）。
  */
 import { createServer } from 'node:http';
@@ -24,6 +26,9 @@ const users = [
   { id: 1, username: 'admin', password: 'password123456', totpEnabled: true, disabled: false, lastLoginAt: ago(600), createdAt: ago(99999), createdBy: 'cli', lockedUntil: null },
   { id: 2, username: 'newbie', password: 'password123456', totpEnabled: false, disabled: false, lastLoginAt: null, createdAt: ago(3000), createdBy: 'admin', lockedUntil: new Date(Date.now() + 600_000).toISOString() },
 ];
+const SETUP = process.env.MOCK_SETUP;
+const SETUP_KEY = SETUP === 'disabled' ? null : 'setup-key-123';
+if (SETUP) users.length = 0;
 const pub = ({ password, ...u }) => u;
 const sessions = new Map(); // token -> userId
 const challenges = new Map(); // id -> { userId, setup }
@@ -107,10 +112,31 @@ createServer(async (req, res) => {
     if (raw && !(req.headers['content-type'] ?? '').startsWith('application/json')) return fail(res, 415, 'UNSUPPORTED_MEDIA_TYPE');
     try { body = raw ? JSON.parse(raw) : {}; } catch { return fail(res, 400, 'BAD_JSON'); }
   }
-  console.log(m, p, m !== 'GET' ? JSON.stringify(body).replace(/"(password|currentPassword|newPassword|code)":"[^"]*"/g, '"$1":"***"') : '');
+  console.log(m, p, m !== 'GET' ? JSON.stringify(body).replace(/"(password|currentPassword|newPassword|code|setupKey)":"[^"]*"/g, '"$1":"***"') : '');
   await new Promise((r) => setTimeout(r, 150));
   const c = cookies(req);
   const me = users.find((u) => u.id === sessions.get(c.yt2_admin_session));
+
+  // ---- 網頁初始化（不需要 session）----
+  if (p === '/api/admin/setup' && m === 'GET') return send(res, 200, { needed: users.length === 0, enabled: !!SETUP_KEY && !NO_DB });
+  if (p === '/api/admin/setup' && m === 'POST') {
+    if (users.length > 0) return fail(res, 409, 'SETUP_COMPLETED');
+    if (!SETUP_KEY) return fail(res, 403, 'SETUP_DISABLED');
+    if (body.setupKey !== SETUP_KEY) {
+      log('?setup', 'admin.setup', null, null, false, null);
+      return fail(res, 401, 'INVALID_SETUP_KEY');
+    }
+    const name = String(body.username ?? '').toLowerCase();
+    if (!/^[a-z0-9_.-]{3,32}$/.test(name)) return fail(res, 400, 'INVALID_USERNAME', '帳號格式不正確');
+    if (String(body.password ?? '').length < 12) return fail(res, 400, 'WEAK_PASSWORD', '密碼至少 12 字');
+    const u = { id: nextUserId++, username: name, password: body.password, totpEnabled: false, disabled: false, lastLoginAt: null, createdAt: now(), createdBy: 'setup', lockedUntil: null };
+    users.push(u);
+    log(name, 'admin.setup', `user:${name}`);
+    const challengeId = randomBytes(8).toString('hex');
+    challenges.set(challengeId, { userId: u.id, setup: true, tries: 0 });
+    const secret = 'KRSXG5CTMVRXEZLUKRSXG5CTMVRXEZLU';
+    return send(res, 200, { step: 'totp_setup', challengeId, secret, otpauthUri: `otpauth://totp/YT2MIDI:${name}?secret=${secret}&issuer=YT2MIDI&algorithm=SHA1&digits=6&period=30` });
+  }
 
   // ---- 驗證（不需要 session）----
   if (p === '/api/admin/auth/login' && m === 'POST') {

@@ -21,7 +21,7 @@
 .adm-tight { margin: 0; }
 .adm-bad { color: var(--adm-bad); }
 .adm-nowrap { white-space: nowrap; }
-.adm-break { word-break: break-all; }
+.adm-break { overflow-wrap: anywhere; }
 .adm-pre { white-space: pre-wrap; margin: 6px 0; }
 .adm-gap-top { margin-top: 10px; }
 .adm-dim { opacity: 0.55; }
@@ -196,4 +196,11 @@
   .adm-video img { width: 88px; }
   .adm-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .adm-stat-value { font-size: 20px; }
+  /* 表格在手機上橫向捲動，不要把欄位擠成一個字寬 */
+  .adm-table { min-width: 680px; }
+  .adm-grid2 .adm-table { min-width: 0; }
 }
+
+.adm-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; line-height: 1.6; }
+.adm-login-card h2 { font-size: 17px; margin-bottom: 4px; }
+.adm-login-card p { margin: 0; }
