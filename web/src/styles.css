@@ -162,7 +162,7 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 .topbar-inner { display: flex; align-items: center; gap: 16px; min-height: 60px; }
 .brand { display: flex; align-items: center; gap: 8px; color: var(--text); text-decoration: none; font-weight: 800; font-size: 18px; flex: none; }
 .brand:hover { color: var(--text); }
-.brand-logo { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: var(--accent); color: var(--on-accent); font-size: 17px; }
+.brand-logo { display: block; width: 32px; height: 32px; flex: none; }
 .nav { display: flex; gap: 2px; flex: none; }
 .nav a { padding: 7px 12px; border-radius: 8px; color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 500; white-space: nowrap; }
 .nav a:hover { color: var(--text); background: var(--surface-2); }

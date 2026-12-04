@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import './admin.css';
 import { adminApi, setSessionLostHandler } from './api';
 import { Login, type LoginMode } from './Login';
+import { BrandMark } from '../components/BrandMark';
 import type { AdminUser } from './types';
 import { ConfirmProvider, useConfirm } from './ui';
 import { Overview } from './tabs/Overview';
@@ -138,7 +139,7 @@ function Shell({ user, onLoggedOut }: { user: AdminUser; onLoggedOut: (msg: stri
     <div className="adm-shell">
       <header className="adm-header">
         <div className="adm-brand">
-          🎹 YT2MIDI <span>管理後台</span>
+          <BrandMark size={24} /> YT2MIDI <span>管理後台</span>
         </div>
         <div className="adm-user">
           <span className="adm-muted">{user.username}</span>
