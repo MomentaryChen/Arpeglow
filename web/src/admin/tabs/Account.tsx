@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { adminApi, AdminApiError, notifySessionLost } from '../api';
 import type { AdminUser, TrustedDevice } from '../types';
-import { ErrorBox, errorText, fmtTime, useConfirm, useLoad } from '../ui';
+import { PageHeader, ErrorBox, errorText, fmtTime, useConfirm, useLoad } from '../ui';
 
 const MIN_PASSWORD = 12;
 
@@ -70,12 +70,11 @@ export function Account({ me, onLoggedOut }: { me: AdminUser; onLoggedOut: (msg:
   const now = Date.now();
   return (
     <div className="adm-stack">
-      <div className="adm-toolbar">
-        <h2>我的帳號</h2>
+      <PageHeader tab="account">
         <button className="adm-btn" onClick={logout}>
           登出
         </button>
-      </div>
+      </PageHeader>
       <section className="adm-panel">
         <div className="adm-kv">
           <span>帳號</span>

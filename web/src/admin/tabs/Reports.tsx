@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { adminApi } from '../api';
 import type { BlockKind, Report } from '../types';
-import { ErrorBox, Modal, errorText, fmtTime, useLoad } from '../ui';
+import { ErrorBox, Modal, PageHeader, decodeHtml, errorText, fmtTime, useLoad, ytThumb } from '../ui';
 
 const STATUSES = [
   ['open', '待處理'],
@@ -27,24 +27,32 @@ export function Reports() {
 
   return (
     <div className="adm-stack">
-      <div className="adm-toolbar">
-        <h2>檢舉</h2>
-        <div className="adm-pills">
-          {STATUSES.map(([k, label]) => (
-            <button key={k} className={status === k ? 'active' : ''} onClick={() => setStatus(k)}>
-              {label}
-            </button>
-          ))}
-          <button onClick={() => void list.reload()}>重新整理</button>
-        </div>
+      <PageHeader tab="reports">
+        <button className="adm-btn" onClick={() => void list.reload()}>
+          重新整理
+        </button>
+      </PageHeader>
+      <div className="adm-pills" role="group" aria-label="狀態">
+        {STATUSES.map(([k, label]) => (
+          <button key={k} className={status === k ? 'active' : ''} aria-pressed={status === k} onClick={() => setStatus(k)}>
+            {label}
+            {status === k && list.data && !list.loading && <span className="adm-pill-count">{list.data.items.length}</span>}
+          </button>
+        ))}
       </div>
       {msg && <div className="adm-info">{msg}</div>}
       <ErrorBox>{list.error}</ErrorBox>
       {list.loading && !list.data && <div className="adm-muted">載入中…</div>}
-      {list.data && list.data.items.length === 0 && <div className="adm-empty">沒有檢舉</div>}
+      {list.data && list.data.items.length === 0 && (
+        <div className="adm-empty adm-panel">{status === 'open' ? '沒有待處理的檢舉 🎉' : '沒有檢舉'}</div>
+      )}
       <ul className="adm-list">
         {list.data?.items.map((r) => (
-          <li key={String(r.id)} className="adm-panel adm-report">
+          <li key={String(r.id)} className={`adm-panel adm-report adm-report-${r.status}`}>
+            <a className="adm-report-thumb" href={`https://www.youtube.com/watch?v=${r.video_id}`} target="_blank" rel="noreferrer" tabIndex={-1}>
+              <img src={ytThumb(r.video_id)} alt="" loading="lazy" />
+            </a>
+            <div className="adm-report-body">
             <div className="adm-report-head">
               <span className={`adm-tag ${r.status}`}>{STATUS_TEXT[r.status] ?? r.status}</span>
               <span className="adm-tag">{REASON_TEXT[r.reason] ?? r.reason}</span>
@@ -54,7 +62,7 @@ export function Reports() {
             </div>
             <div className="adm-report-title">
               <a href={`https://www.youtube.com/watch?v=${r.video_id}`} target="_blank" rel="noreferrer">
-                {r.title ?? r.video_id}
+                {r.title ? decodeHtml(r.title) : r.video_id}
               </a>
               {r.channel_title && <span className="adm-muted"> · {r.channel_title}</span>}
             </div>
@@ -83,6 +91,7 @@ export function Reports() {
                 </button>
               </div>
             )}
+            </div>
           </li>
         ))}
       </ul>
@@ -156,7 +165,7 @@ function ResolveDialog({
       }
     >
       <p className="adm-small">
-        影片：{report.title ?? report.video_id}
+        影片：{report.title ? decodeHtml(report.title) : report.video_id}
         <br />
         同一部影片 / 同一個連結的其他待處理檢舉也會一併結案。
       </p>

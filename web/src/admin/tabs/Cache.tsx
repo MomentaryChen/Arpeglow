@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { adminApi } from '../api';
-import { ErrorBox, errorText, useConfirm, useLoad } from '../ui';
+import { PageHeader, ErrorBox, errorText, useConfirm, useLoad } from '../ui';
 import { QuotaCard } from './Overview';
 
 export function CacheTab() {
@@ -52,12 +52,11 @@ export function CacheTab() {
   const c = data.data?.cache;
   return (
     <div className="adm-stack">
-      <div className="adm-toolbar">
-        <h2>快取</h2>
+      <PageHeader tab="cache">
         <button className="adm-btn" onClick={() => void data.reload()}>
           重新整理
         </button>
-      </div>
+      </PageHeader>
       <ErrorBox>{data.error}</ErrorBox>
       {data.data && (
         <div className="adm-cards">
