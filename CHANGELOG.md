@@ -21,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Search results show counts on each filter, loading skeletons, helpful empty states and at most two badges per card.
   - Video details put the MIDI and download links next to the player (directly under the title on mobile); other links are collapsed.
   - `/transcribe` and `/midi` use step cards; transcription parameters are collapsed under "Advanced settings".
+- **Privacy policy** now states that the anonymous visitor ID and usage logs start only after consent (asked on the first search), that actions inside Audio to MIDI and MIDI preview are not logged, and that the theme choice is kept in `localStorage` and never sent to the server.
+- **Piano keyboard on narrow screens** starts centred on middle C and scrolls to keep the sounding keys in view during playback.
 - **Piano sound for playback**: MIDI preview now uses Salamander Grand Piano samples (CC BY 3.0; 30 mono samples, about 1.5 MB, loaded on demand) instead of a triangle-wave synth, which remains the fallback while samples load or if they fail.
 - Seeking or changing transcription parameters during playback no longer re-triggers notes that have already ended; notes still held at the seek point continue from the matching point in the sample.
 
