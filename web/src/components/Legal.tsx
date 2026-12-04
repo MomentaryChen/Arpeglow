@@ -173,10 +173,13 @@ export function PrivacyPage({ config }: { config: SiteConfig }) {
         <li>
           <strong>IP 位址</strong>：只在伺服器記憶體中短暫用於防止濫用（頻率限制），不寫入資料庫或伺服器日誌。
         </li>
+        <li>
+          <strong>管理後台</strong>：本站管理者登入後台時，系統會記錄管理者的操作與 IP（稽核紀錄）。一般訪客不受影響。
+        </li>
       </ul>
       <h2>3. 儲存在你裝置上的資料</h2>
       <ul>
-        <li>本站在瀏覽器的 localStorage 儲存匿名訪客 ID 與你同意本政策的紀錄。本站本身不使用 cookie。</li>
+        <li>本站在瀏覽器的 localStorage 儲存匿名訪客 ID 與你同意本政策的紀錄。本站對一般訪客不使用 cookie；只有管理者登入後台時，會使用維持登入狀態所需的 cookie。</li>
         <li>
           本站嵌入的 YouTube 播放器使用隱私強化模式（youtube-nocookie.com）且不自動播放；當你播放影片時，YouTube
           可能在你的瀏覽器存取或設定 cookie 等資料，這部分受 Google 隱私權政策規範。

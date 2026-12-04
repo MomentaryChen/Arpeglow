@@ -98,7 +98,12 @@ function SettingRow({ item, onSaved }: { item: SettingItem; onSaved: (i: Setting
     setBusy(true);
     setError(null);
     try {
-      onSaved(await adminApi.updateSetting(item.key, isInt ? n : value.trim()));
+      // 後端不接受空字串：清空 = 恢復 env / 預設值
+      onSaved(
+        !isInt && value.trim() === ''
+          ? await adminApi.resetSetting(item.key)
+          : await adminApi.updateSetting(item.key, isInt ? n : value.trim()),
+      );
       setSaved(true);
     } catch (err) {
       setError(errorText(err));

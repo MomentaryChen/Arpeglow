@@ -178,9 +178,9 @@ function ChangePassword({ onChanged }: { onChanged: () => void }) {
       setDone(true);
       onChanged();
     } catch (err) {
-      // 這支 API 的 401 通常代表目前密碼錯誤；UNAUTHORIZED 才是登入過期
-      if (err instanceof AdminApiError && err.status === 401 && err.code === 'UNAUTHORIZED') notifySessionLost();
-      else setError(err instanceof AdminApiError && err.status === 401 ? '目前的密碼不正確' : errorText(err));
+      // 目前密碼錯誤是 400 INVALID_CURRENT_PASSWORD；401 一律代表登入過期
+      if (err instanceof AdminApiError && err.status === 401) notifySessionLost();
+      else setError(errorText(err));
     } finally {
       setBusy(false);
     }

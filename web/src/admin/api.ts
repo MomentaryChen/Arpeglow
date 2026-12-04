@@ -48,6 +48,16 @@ const ERROR_TEXT: Record<string, string> = {
   DATABASE_DISABLED: '資料庫未設定或無法連線',
   RATE_LIMITED: '嘗試次數過多，請稍後再試',
   NOT_FOUND: '找不到資料',
+  INVALID_CURRENT_PASSWORD: '目前的密碼不正確',
+  WEAK_PASSWORD: '密碼太短（至少 12 字）',
+  INVALID_USERNAME: '帳號格式不正確（3–32 字，只能用 a-z、0-9、_ . -）',
+  USERNAME_TAKEN: '這個帳號名稱已經有人使用',
+  CANNOT_DISABLE_SELF: '不能停用自己的帳號',
+  LAST_ACTIVE_ADMIN: '不能停用最後一個啟用中的管理者',
+  UNKNOWN_SETTING: '沒有這個設定項目',
+  INVALID_VALUE: '設定值不正確',
+  BAD_ORIGIN: '請求來源不正確，請重新整理頁面',
+  UNSUPPORTED_MEDIA_TYPE: '請求格式不正確',
 };
 
 interface Opts {
