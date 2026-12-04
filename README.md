@@ -133,6 +133,37 @@ node server/dist/cli.js unlock <username>          # 清除失敗次數與鎖定
 修改類請求（POST / PUT / PATCH / DELETE）必須帶與網站相同的 `Origin`，有 body 時 `Content-Type` 必須是 `application/json`，
 否則回 403 `BAD_ORIGIN` / 415 `UNSUPPORTED_MEDIA_TYPE`。
 
+## 資料庫 schema 變更（migration）
+
+所有 schema 變更都放在 `server/migrations/`，一個變更一個檔案，app 啟動時自動依序套用（`server/src/migrate.ts`）。
+
+| 規則 | 說明 |
+|---|---|
+| 檔名 | `NNN_說明.sql`，NNN 至少 3 位數，例如 `002_add_video_tags.sql`。檔名不符規則或版本重複，app 拒絕啟動 |
+| 套用 | 每個檔案在自己的 transaction 裡執行，失敗就整個回滾；多個 instance 同時啟動也只會套用一次 |
+| 紀錄 | 資料表 `schema_migrations`：版本、檔名、內容 SHA-256、套用時間、花費時間、由誰套用（`app@主機` / `cli@主機`） |
+| 不可修改 | 已套用的檔案被改過（雜湊值不同）→ app 拒絕啟動。要改 schema 一律新增下一個編號的檔案 |
+| 限制 | 不能用無法在 transaction 裡執行的語法（例如 `CREATE INDEX CONCURRENTLY`） |
+
+`001_baseline.sql` 是導入 migration 前的完整 schema（全部 `IF NOT EXISTS`），既有的資料庫套用它不會有任何改變，只會被記錄成已套用。
+
+查看狀態（不修改資料庫；有被修改的檔案時 exit code 為 2）：
+
+```bash
+node server/dist/cli.js migrations
+# 正式環境
+docker compose exec app node server/dist/cli.js migrations
+```
+
+### DDL 日誌
+
+Postgres 設定 `log_statement=ddl`：所有 `CREATE` / `ALTER` / `DROP`，包含有人直接用 psql 執行的，都會寫進資料目錄的 `log/postgresql-YYYY-MM.log`。
+日誌跟著資料 volume 保存，container 重建也不會消失。每一行會標示時間、使用者、資料庫、`app=`（`yt2-midi-app` / `yt2-midi-cli` / `psql`）與連線來源。
+
+```bash
+docker compose exec db sh -c 'cat "$PGDATA"/log/*.log'
+```
+
 ## 搜尋與排序
 
 - **每頁 30 部**：每次搜尋，不論是第一頁還是每次「載入更多」（帶 `pageToken`），後端最多回傳 30 部影片。數字由 `server/src/youtube.ts` 的 `PAGE_SIZE` 決定。

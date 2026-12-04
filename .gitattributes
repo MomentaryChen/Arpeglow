@@ -1,0 +1,2 @@
+# migration 檔案一律 LF：雜湊值計算雖然會把 CRLF 轉 LF，但保持一致比較單純
+*.sql text eol=lf

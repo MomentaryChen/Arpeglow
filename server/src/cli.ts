@@ -1,8 +1,11 @@
 import { existsSync } from 'node:fs';
+import { hostname } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import pg from 'pg';
 import type { FastifyBaseLogger } from 'fastify';
-import { Db } from './db.js';
+import { Db, MIGRATIONS_DIR } from './db.js';
+import { loadMigrations, migrationStatus } from './migrate.js';
 import { writeAudit } from './audit.js';
 import { AdminStore, generatePassword, hashPassword, normalizeUsername, validateNewPassword, type AdminUserRow } from './auth.js';
 
@@ -13,6 +16,8 @@ import { AdminStore, generatePassword, hashPassword, normalizeUsername, validate
  *   node server/dist/cli.js reset-totp <username>
  *   node server/dist/cli.js unlock <username>
  *   node server/dist/cli.js list-admins
+ *   node server/dist/cli.js migrations      列出 schema migration 狀態（不修改資料庫）
+ *   node server/dist/cli.js migrate         套用尚未套用的 migration（app 啟動時也會自動套用）
  * 讀 DATABASE_URL。有 TTY 時從 stdin 讀密碼（不回顯）；沒有 TTY 時自動產生 24 字隨機密碼並印出一次。
  * 所有操作都寫進稽核紀錄，actor = 'cli'。
  */
@@ -26,7 +31,9 @@ const USAGE = `用法：node server/dist/cli.js <command> [username]
   reset-password <username>  重設密碼，撤銷所有 session 與信任裝置
   reset-totp <username>      清除 TOTP（下次登入重新設定），撤銷所有 session 與信任裝置
   unlock <username>          清除失敗次數與鎖定
-  list-admins                列出管理者`;
+  list-admins                列出管理者
+  migrations                 列出 schema migration 狀態（已套用 / 待套用 / 被修改），不修改資料庫
+  migrate                    套用尚未套用的 migration（app 啟動時也會自動套用）`;
 
 // CLI 不需要結構化日誌，只把警告印到 stderr
 const noop = () => {};
@@ -36,7 +43,7 @@ const logger = {
   trace: noop,
   warn: (o: unknown, msg?: string) => console.error(msg ?? '', typeof o === 'object' ? JSON.stringify(o) : o),
   error: (o: unknown, msg?: string) => console.error(msg ?? '', typeof o === 'object' ? JSON.stringify(o) : o),
-  fatal: noop,
+  fatal: (o: unknown, msg?: string) => console.error(msg ?? '', typeof o === 'object' ? JSON.stringify(o) : o),
   silent: noop,
   level: 'warn',
   child: () => logger,
@@ -113,11 +120,18 @@ async function main() {
     console.error('未設定 DATABASE_URL');
     return 1;
   }
-  const db = new Db(logger, process.env.DATABASE_URL);
+  if (cmd === 'migrations') return showMigrations(process.env.DATABASE_URL);
+  const db = new Db(logger, process.env.DATABASE_URL, `cli@${hostname()}`);
   try {
     if (!(await db.init())) {
       console.error('無法連線到資料庫');
       return 1;
+    }
+
+    if (cmd === 'migrate') {
+      // db.init() 已經套用完所有 migration
+      console.log('schema 已是最新版本');
+      return 0;
     }
 
     if (cmd === 'list-admins') {
@@ -204,6 +218,25 @@ async function main() {
     return 0;
   } finally {
     await db.close();
+  }
+}
+
+/** 只讀：列出每個 migration 檔案與資料庫紀錄的對照 */
+async function showMigrations(url: string): Promise<number> {
+  const migrations = loadMigrations(MIGRATIONS_DIR);
+  const client = new pg.Client({ connectionString: url, connectionTimeoutMillis: 5000 });
+  await client.connect();
+  try {
+    const list = await migrationStatus(client, migrations);
+    const label = { applied: '已套用', pending: '待套用', modified: '已修改！', unknown: '程式裡沒有' } as const;
+    for (const m of list) {
+      const at = 'appliedAt' in m ? m.appliedAt.toISOString() : '';
+      const extra = m.state === 'applied' ? `  ${m.executionMs} ms  ${m.appliedBy ?? ''}` : '';
+      console.log(`${label[m.state].padEnd(6, '　')}  ${m.file.padEnd(40)} ${at}${extra}`);
+    }
+    return list.some((m) => m.state === 'modified') ? 2 : 0;
+  } finally {
+    await client.end();
   }
 }
 
