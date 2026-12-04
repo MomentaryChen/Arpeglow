@@ -12,6 +12,8 @@
   background: var(--bg);
 }
 * { box-sizing: border-box; }
+/* 開啟視窗鎖住捲動時，保留捲軸空間，避免版面左右跳動 */
+html { scrollbar-gutter: stable; }
 body { margin: 0; }
 a { color: #a9b8ff; }
 button { font: inherit; cursor: pointer; }
@@ -35,7 +37,9 @@ button { font: inherit; cursor: pointer; }
 .error { margin-top: 16px; padding: 12px 14px; border-radius: 10px; background: #3b1219; color: #ffb4bf; }
 .empty { color: var(--muted); padding: 32px 8px; text-align: center; }
 
-.layout { display: grid; grid-template-columns: minmax(340px, 1fr) minmax(0, 1.4fr); gap: 20px; margin-top: 20px; }
+.layout { margin-top: 20px; }
+/* 搜尋結果滿版：桌面多欄 */
+.results ul.list { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 10px; }
 
 .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; color: var(--muted); font-size: 14px; }
 .toolbar select { padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel); color: var(--text); font: inherit; font-size: 13px; }
@@ -156,10 +160,18 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .draft { padding: 8px 12px; border-radius: 8px; background: rgba(239,68,68,.12); color: #fca5a5; }
 
 /* ---------- 全螢幕面板（手機：點影片後顯示播放器與連結）---------- */
-.sheet {
-  position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column;
-  background: var(--bg); animation: sheet-in .18s ease-out;
+.sheet-backdrop {
+  position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; padding: 24px;
+  background: rgba(0,0,0,.65); animation: fade-in .15s ease-out;
 }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+/* 桌面：置中視窗 */
+.sheet {
+  width: min(900px, 100%); max-height: calc(100vh - 48px); display: flex; flex-direction: column; overflow: hidden;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 20px 60px rgba(0,0,0,.5);
+  animation: sheet-in .18s ease-out;
+}
+.sheet-bar { justify-content: flex-end; }
 @keyframes sheet-in { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 .sheet-bar {
   flex: none; display: flex; align-items: center; gap: 8px;
@@ -171,13 +183,22 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 }
 .sheet-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding-bottom: env(safe-area-inset-bottom); }
 .sheet .detail-inner { position: static; border: 0; border-radius: 0; padding: 0 0 24px; background: transparent; }
-.sheet .player { border-radius: 0; }
-.sheet .detail-inner > :not(.player) { margin-left: 14px; margin-right: 14px; }
+.sheet-body .detail-inner { padding: 16px 20px 24px; }
+@media (max-width: 900px) {
+  /* 手機：全螢幕面板 */
+  .sheet-backdrop { padding: 0; place-items: stretch; background: var(--bg); }
+  .sheet { width: 100%; max-height: none; height: 100%; border: 0; border-radius: 0; box-shadow: none; background: var(--bg); }
+  .sheet-bar { justify-content: flex-start; }
+  .sheet-body .detail-inner { padding: 0 0 24px; }
+  .sheet .player { border-radius: 0; }
+  .sheet .detail-inner > :not(.player) { margin-left: 14px; margin-right: 14px; }
+}
 
 /* ---------- 手機 / 平板直式 ---------- */
 @media (max-width: 900px) {
   .app { padding: 0 12px calc(16px + env(safe-area-inset-bottom)); }
-  .layout { grid-template-columns: 1fr; margin-top: 12px; }
+  .layout { margin-top: 12px; }
+  .results ul.list { grid-template-columns: 1fr; }
 
   /* 搜尋列固定在上方，捲動時仍可搜尋 */
   .header {

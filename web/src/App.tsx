@@ -56,7 +56,7 @@ export default function App() {
   const abortRef = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // 手機：清單在前，點影片後以全螢幕面板顯示播放器與連結；返回鍵 / 手勢可關閉
+  // 搜尋結果 / 首頁滿版顯示；點影片才開啟面板（桌面：置中視窗；手機：全螢幕），返回鍵 / ESC 可關閉
   const isMobile = useMediaQuery(MOBILE_QUERY);
   const [sheetOpen, setSheetOpen] = useState(false);
   const sheetOpenRef = useRef(false);
@@ -77,8 +77,15 @@ export default function App() {
     addEventListener('popstate', onPop);
     return () => removeEventListener('popstate', onPop);
   }, []);
-  // 換頁或切回桌面版時關閉面板
-  useEffect(() => setSheetOpen(false), [path, isMobile]);
+  // 換頁時關閉面板
+  useEffect(() => setSheetOpen(false), [path]);
+  useEffect(() => {
+    if (!sheetOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeSheet();
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sheetOpen]);
   // 面板開啟時鎖住背景捲動
   useEffect(() => {
     document.body.style.overflow = sheetOpen ? 'hidden' : '';
@@ -107,7 +114,7 @@ export default function App() {
 
   function select(v: VideoResult) {
     setSelected(v);
-    if (isMobile) openSheet();
+    openSheet();
     // YouTube 政策：「為兒童打造」的影片必須關閉追蹤
     if (!v.madeForKids) track({ type: 'video_select', videoId: v.id });
   }
@@ -128,7 +135,6 @@ export default function App() {
         return [...prev, ...res.items.filter((v) => !seen.has(v.id))];
       });
       setNextPage(res.nextPageToken);
-      if (!pageToken) setSelected(sortVideos(res.items, sort)[0] ?? null);
     } catch (e) {
       if ((e as Error).name === 'AbortError') return;
       setError(
@@ -218,11 +224,7 @@ export default function App() {
         <main className="layout">
           <section className="results">
             {!query ? (
-              <DashboardView
-                selectedId={isMobile ? null : (selected?.id ?? null)}
-                onSelect={select}
-                onLoaded={(first) => setSelected((cur) => cur ?? first)}
-              />
+              <DashboardView selectedId={null} onSelect={select} />
             ) : (
               <>
                 <div className="toolbar">
@@ -265,23 +267,20 @@ export default function App() {
             )}
           </section>
 
-          {!isMobile && (
-            <aside className="detail">
-              {selected ? <Detail video={selected} /> : query ? <div className="empty">從左側選一部影片</div> : null}
-            </aside>
-          )}
         </main>
       ))}
 
-      {isMobile && sheetOpen && selected && (
-        <div className="sheet" role="dialog" aria-modal="true" aria-label="影片詳細資訊">
-          <div className="sheet-bar">
-            <button className="sheet-back" onClick={closeSheet} aria-label="返回清單">
-              ← 返回
-            </button>
-          </div>
-          <div className="sheet-body">
-            <Detail video={selected} />
+      {sheetOpen && selected && (
+        <div className="sheet-backdrop" onClick={closeSheet}>
+          <div className="sheet" role="dialog" aria-modal="true" aria-label="影片詳細資訊" onClick={(e) => e.stopPropagation()}>
+            <div className="sheet-bar">
+              <button className="sheet-back" onClick={closeSheet} aria-label="返回清單">
+                {isMobile ? '← 返回' : '✕ 關閉'}
+              </button>
+            </div>
+            <div className="sheet-body">
+              <Detail video={selected} />
+            </div>
           </div>
         </div>
       )}

@@ -22,7 +22,7 @@ export function DashboardView({
   /** null = 不顯示選取狀態（手機沒有側邊播放器） */
   selectedId: string | null;
   onSelect: (v: VideoResult) => void;
-  onLoaded: (first: VideoResult | null) => void;
+  onLoaded?: (first: VideoResult | null) => void;
 }) {
   const [data, setData] = useState<Dashboard | null>(null);
   const [failed, setFailed] = useState(false);
@@ -33,7 +33,7 @@ export function DashboardView({
       .then((d) => {
         setData(d);
         const first = d.featured[0] ?? d.trending[0] ?? d.searchedMidi[0] ?? d.recent[0] ?? null;
-        onLoaded(first);
+        onLoaded?.(first);
       })
       .catch((e) => {
         if (e.name !== 'AbortError') setFailed(true);
