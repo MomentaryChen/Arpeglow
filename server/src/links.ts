@@ -49,6 +49,9 @@ const DOWNLOAD_HOSTS = [
   'linktr.ee',
 ];
 
+/** 常見的 MIDI / 檔案分享網站（連結安全檢查時顯示為「常見分享站」） */
+export const KNOWN_SHARE_HOSTS = [...MIDI_HOSTS, ...DOWNLOAD_HOSTS];
+
 const URL_RE = /https?:\/\/[^\s<>"'）)】」]+/gi;
 const MIDI_WORD_RE = /\bmidi\b|\.mid\b|ミディ/i;
 
