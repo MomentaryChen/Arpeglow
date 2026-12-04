@@ -79,6 +79,21 @@ npm run build
 npm start          # 由 Fastify 同時提供 API 與前端靜態檔
 ```
 
+## 音檔轉 MIDI（`/transcribe`，原型）
+
+使用者上傳自己的音檔，在**瀏覽器內**用 AI 轉成 MIDI。檔案不會上傳到伺服器，後端完全不參與，所以網站「不下載、不轉存」的定位不變。
+
+| 項目 | 說明 |
+|---|---|
+| 模型 | [Spotify Basic Pitch](https://github.com/spotify/basic-pitch-ts)（Apache-2.0），透過 TensorFlow.js 執行，有 WebGL 時用 GPU |
+| 模型檔 | `web/public/models/basic-pitch/`（約 900 KB，從 `@spotify/basic-pitch` 套件複製；升級套件時要一起更新） |
+| 程式 | `web/src/transcribe/`：`engine.ts`（解碼、重新取樣成 22050 Hz、跑模型、產生 MIDI）、`player.ts`（試聽）、`PianoRoll.tsx` |
+| 載入 | 頁面以 `React.lazy` 分包，TensorFlow.js（gzip 約 270 KB）只在進入 `/transcribe` 時下載 |
+| 限制 | 音檔最長 10 分鐘；不保留音高彎曲（contours），以節省記憶體 |
+
+轉譜參數（起始門檻、持續門檻、最短音長）調整後只重跑後處理，不用重跑模型。
+鋼琴獨奏效果最好；混了人聲、鼓的音檔會出現很多多餘的音。
+
 ## 搜尋與排序
 
 - **每頁 30 部**：每次搜尋，不論是第一頁還是每次「載入更多」（帶 `pageToken`），後端最多回傳 30 部影片。數字由 `server/src/youtube.ts` 的 `PAGE_SIZE` 決定。

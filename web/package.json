@@ -8,6 +8,9 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@spotify/basic-pitch": "^1.0.1",
+    "@tensorflow/tfjs": "^3.21.0",
+    "@tonejs/midi": "^2.0.28",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

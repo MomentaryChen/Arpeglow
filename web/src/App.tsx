@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ApiError, getConfig, giveConsent, hasConsent, searchVideos, track, trackPageView } from './api';
 import { isLicenseClear, SORT_OPTIONS, sortVideos, type SortKey } from './sort';
 import type { SiteConfig, VideoResult } from './types';
@@ -8,6 +8,9 @@ import { DashboardView } from './components/DashboardView';
 import { AboutPage, PrivacyPage, TermsPage } from './components/Legal';
 import { Link, navigate, usePath } from './router';
 import { MOBILE_QUERY, useMediaQuery } from './useMediaQuery';
+
+// 轉譜頁會載入 TensorFlow.js（體積大），只有進到該頁才下載
+const TranscribePage = lazy(() => import('./transcribe/TranscribePage'));
 
 type Filter = 'all' | 'license' | 'links' | 'midi';
 
@@ -190,6 +193,14 @@ export default function App() {
   const cfg = config ?? FALLBACK_CONFIG;
   const legal =
     path === '/about' ? <AboutPage config={cfg} /> : path === '/terms' ? <TermsPage config={cfg} /> : path === '/privacy' ? <PrivacyPage config={cfg} /> : null;
+  // 轉譜頁不使用 YouTube API、也不記錄使用紀錄，不需要先同意
+  const standalone =
+    legal ??
+    (path === '/transcribe' ? (
+      <Suspense fallback={<div className="empty">載入轉譜工具…</div>}>
+        <TranscribePage />
+      </Suspense>
+    ) : null);
 
   return (
     <div className="app">
@@ -199,6 +210,9 @@ export default function App() {
             🎹 {cfg.siteName}
           </a>{' '}
           <span className="tagline">從 YouTube 找創作者分享的 MIDI</span>
+          <Link to="/transcribe" className="nav-transcribe">
+            🎙 音檔轉 MIDI
+          </Link>
         </h1>
         <form className="search" onSubmit={onSubmit}>
           <input
@@ -220,7 +234,7 @@ export default function App() {
       {error && <div className="error">⚠️ {error}</div>}
 
       {/* 同意前不載入任何內容（Dashboard、播放器），也不在裝置上產生 ID */}
-      {legal ?? (!consented ? null : (
+      {standalone ?? (!consented ? null : (
         <main className="layout">
           <section className="results">
             {!query ? (
@@ -291,6 +305,7 @@ export default function App() {
           YouTube 提供。
         </p>
         <nav>
+          <Link to="/transcribe">音檔轉 MIDI</Link>
           <Link to="/about">關於本站</Link>
           <Link to="/terms">服務條款</Link>
           <Link to="/privacy">隱私權政策</Link>
@@ -303,7 +318,7 @@ export default function App() {
         </nav>
       </footer>
 
-      {config && !consented && !legal && (
+      {config && !consented && !standalone && (
         <div className="modal-backdrop">
           <div className="modal" role="dialog" aria-modal="true">
             <h2>使用前請先同意</h2>
