@@ -6,6 +6,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-04
+
+The scrolling staff now shows real engraved notation, the admin console gets a dashboard-style redesign, and the README is now in English.
+
+### Added
+
+- **Admin dashboard**: the Overview page has KPI cards with sparklines and change from the previous day, a daily bar chart you can switch between metrics (with hover tooltips; days with no data show as zero), ranked keyword lists and a thumbnail grid of top videos.
+- **Admin sidebar navigation**, grouped by area, with a badge for open reports. On narrow screens it becomes a scrollable bar at the top.
+- **English README** (`README.md`) is now the default. The Chinese version moved to `README.zh-TW.md`, and each links to the other.
+
+### Changed
+
+- **The scrolling staff uses standard notation**: engraved notes (VexFlow/Bravura) with quantized note values, stems, flags, beams, dots, rests, ties, accidentals, barlines and measure numbers, in place of oval noteheads with tails. Notes still sit at their beat time and scroll past a fixed cursor. The staff uses the same timing as the full score (with a tempo input when the tempo is assumed), the clef panel shows the key and time signature, and the staff loads on demand, sharing the score engine with the full score.
+- Admin pages share one header and section style that matches the homepage. Featured is now a thumbnail tile grid, and Reports show thumbnails, counts by status and a highlight on open reports.
+
+### Fixed
+
+- HTML entities in video titles (for example `&amp;`) are now decoded on the admin Reports and Overview pages.
+
 ## [1.2.0] - 2026-12-04
 
 New ways to read music in the MIDI preview — a falling-notes waterfall, a scrolling grand staff and a full engraved score — plus an app icon, the yt2MIDI name and the Apache 2.0 license.
@@ -80,6 +99,7 @@ First release: search YouTube for creator-shared MIDI files, plus an in-browser 
 - Transcription defaults tuned from accuracy tests (onset threshold 0.7, melodia trick off), which removes most octave/12th harmonic false positives.
 - Admin UI aligned with backend error codes; setup mode no longer sticks after first-admin setup.
 
+[1.3.0]: https://github.com/MomentaryChen/yt2MIDI/releases/tag/v1.3.0
 [1.2.0]: https://github.com/MomentaryChen/yt2MIDI/releases/tag/v1.2.0
 [1.1.0]: https://github.com/MomentaryChen/yt2MIDI/releases/tag/v1.1.0
 [1.0.0]: https://github.com/MomentaryChen/yt2MIDI/releases/tag/v1.0.0
