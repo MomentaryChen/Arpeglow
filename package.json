@@ -1,7 +1,7 @@
 {
   "name": "yt2-midi",
   "private": true,
-  "license": "MIT",
+  "license": "Apache-2.0",
   "workspaces": [
     "server",
     "web"

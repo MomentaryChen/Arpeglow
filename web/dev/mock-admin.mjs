@@ -47,7 +47,7 @@ for (let i = 0; i < 120; i++) log('admin', ['setting.update', 'blocklist.add', '
 log('?root', 'auth.login', null, { reason: 'bad_password' }, false, null);
 
 const settingDefs = [
-  ['siteName', '網站名稱', '顯示在標題與頁首', 'string', 'YT2MIDI', true, undefined, 40],
+  ['siteName', '網站名稱', '顯示在標題與頁首', 'string', 'yt2MIDI', true, undefined, 40],
   ['operatorName', '營運者名稱', '服務條款與隱私權政策中的營運者', 'string', null, true, undefined, 100],
   ['contactEmail', '聯絡 Email', '下架通知與聯絡用', 'email', null, true],
   ['governingLaw', '準據法', '', 'string', null, true, undefined, 100],
@@ -61,7 +61,7 @@ const settingDefs = [
   ['rateLimitYoutubePerHour', '每小時 YouTube 查詢上限（每 IP）', '', 'int', 30, false, 0, 1000],
   ['rateLimitYoutubePerDay', '每日 YouTube 查詢上限（每 IP）', '', 'int', 100, false, 0, 10000],
 ];
-const dbSettings = new Map([['siteName', { value: 'YT2MIDI 測試', updatedAt: ago(30), updatedBy: 'admin' }]]);
+const dbSettings = new Map([['siteName', { value: 'yt2MIDI 測試', updatedAt: ago(30), updatedBy: 'admin' }]]);
 function settingItem([key, label, description, type, def, live, min, max]) {
   const d = dbSettings.get(key);
   return {
@@ -135,7 +135,7 @@ createServer(async (req, res) => {
     const challengeId = randomBytes(8).toString('hex');
     challenges.set(challengeId, { userId: u.id, setup: true, tries: 0 });
     const secret = 'KRSXG5CTMVRXEZLUKRSXG5CTMVRXEZLU';
-    return send(res, 200, { step: 'totp_setup', challengeId, secret, otpauthUri: `otpauth://totp/YT2MIDI:${name}?secret=${secret}&issuer=YT2MIDI&algorithm=SHA1&digits=6&period=30` });
+    return send(res, 200, { step: 'totp_setup', challengeId, secret, otpauthUri: `otpauth://totp/yt2MIDI:${name}?secret=${secret}&issuer=yt2MIDI&algorithm=SHA1&digits=6&period=30` });
   }
 
   // ---- 驗證（不需要 session）----
@@ -156,7 +156,7 @@ createServer(async (req, res) => {
     challenges.set(challengeId, { userId: u.id, setup: !u.totpEnabled, tries: 0 });
     if (!u.totpEnabled) {
       const secret = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
-      return send(res, 200, { step: 'totp_setup', challengeId, secret, otpauthUri: `otpauth://totp/YT2MIDI:${u.username}?secret=${secret}&issuer=YT2MIDI&algorithm=SHA1&digits=6&period=30` });
+      return send(res, 200, { step: 'totp_setup', challengeId, secret, otpauthUri: `otpauth://totp/yt2MIDI:${u.username}?secret=${secret}&issuer=yt2MIDI&algorithm=SHA1&digits=6&period=30` });
     }
     return send(res, 200, { step: 'totp', challengeId });
   }

@@ -6,6 +6,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **License changed from MIT to Apache License 2.0.** Added a `NOTICE` file and set `"license": "Apache-2.0"` in every `package.json`. Code already published under MIT (v1.0.0, v1.1.0 and earlier `main` commits) remains available under MIT.
+- **The project's display name is now `yt2MIDI`** (was `YT2MIDI`): page titles, the admin console, the default `SITE_NAME` and the default TOTP issuer. A `siteName` already saved in the database is not changed, and authenticator entries enrolled before keep their old issuer label. Technical identifiers (npm package names, Docker Compose project, database name and volume) are unchanged, so existing deployments keep their data.
+
 ## [1.1.0] - 2026-12-04
 
 A user-focused redesign with a light/dark theme, plus MIDI preview with a sampled piano and an 88-key keyboard.
