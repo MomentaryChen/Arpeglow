@@ -93,10 +93,35 @@ POST /api/admin/auth/totp {challengeId, code, rememberDevice}
   鎖定中仍回 `INVALID_CREDENTIALS`（不透露）。
 - 帳號不存在時也要跑一次 scrypt（假雜湊），避免用回應時間判斷帳號是否存在。
 
-## 第一個管理者：CLI（不提供公開的初始化頁面）
+## 第一個管理者：網頁初始化（`/admin` 上的初始化頁面）
+
+使用者要求第一個管理者**在網頁上建立，不透過 CLI**。因為頁面在公開網址上，用兩道條件保護：
+
+1. **只在資料庫裡沒有任何管理者時可用**。建立第一個之後，初始化 API 永久回 409 `SETUP_COMPLETED`。
+2. **必須輸入初始化金鑰**：金鑰 = env `ADMIN_TOKEN`（營運者從 `.env` 取得）。沒設定 `ADMIN_TOKEN` 時初始化停用，回 403 `SETUP_DISABLED`。
+   比對用 `timingSafeEqual`。錯誤回 401 `INVALID_SETUP_KEY`，並計入登入用的每 IP 限流（15 分鐘 10 次）。
+
+| Method | Path | Body | 回應 |
+|---|---|---|---|
+| GET | `/api/admin/setup` | | `{needed: boolean, enabled: boolean}`。needed = 沒有任何管理者；enabled = 有設定 ADMIN_TOKEN 且資料庫可用 |
+| POST | `/api/admin/setup` | `{setupKey, username, password}` | 200 `{step:'totp_setup', challengeId, secret, otpauthUri}`，接著用 `POST /api/admin/auth/totp` 完成，和一般首次設定 TOTP 相同 |
+
+- 建立帳號要在 transaction 裡加 advisory lock，再確認 `admin_users` 是空的，避免兩個請求同時建立。
+- 帳號名稱、密碼規則同一般管理者（密碼 ≥ 12 字）。
+- 需要通過 Origin / JSON 檢查（同其他修改類請求），不需要 session。
+- 稽核：`admin.setup`（actor = 新帳號名稱，記 IP，因為成功後他就是管理者）。失敗的初始化嘗試記 `admin.setup` ok=false、actor `?setup`，不記 IP。
+- 如果帳號建好但 TOTP 還沒設定完就離開：用帳密登入會再回到 `totp_setup`，所以不會卡住。
+
+前端：進入 `/admin` 先呼叫 `GET /api/admin/setup`。
+- `needed && enabled` → 顯示「初始化管理者」表單：初始化金鑰、帳號、密碼、確認密碼 → QR 設定 TOTP → 進入後台。
+- `needed && !enabled` → 顯示說明：請在伺服器 `.env` 設定 `ADMIN_TOKEN` 並重新啟動。
+- 否則 → 一般登入畫面。
+
+## 救援用 CLI（選用，不是建立管理者的必要步驟）
 
 `server/src/cli.ts` → `node server/dist/cli.js <command>`，在 VM 上用
 `sudo docker exec -it yt2-midi-app-1 node server/dist/cli.js ...` 執行。讀 `DATABASE_URL`。
+只在忘記密碼、遺失 TOTP 裝置、所有管理者都被鎖定時使用。
 
 | 指令 | 說明 |
 |---|---|
@@ -178,7 +203,7 @@ CREATE TABLE IF NOT EXISTS settings (
 
 ### 稽核 action 名稱
 
-`auth.login`（ok=true/false，detail.reason: bad_password / locked / disabled / bad_totp / trusted_device）、`auth.totp_setup`、
+`admin.setup`、`auth.login`（ok=true/false，detail.reason: bad_password / locked / disabled / bad_totp / trusted_device）、`auth.totp_setup`、
 `auth.logout`、`auth.password_change`、`auth.device_revoke`、`admin.create`、`admin.disable`、`admin.enable`、`admin.reset_totp`、
 `admin.reset_password`、`admin.unlock`、`setting.update`、`setting.reset`、`featured.add`、`featured.remove`、`report.resolve`、
 `blocklist.add`、`blocklist.remove`、`cache.purge`。
