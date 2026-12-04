@@ -80,6 +80,29 @@ npm run build
 npm start          # 由 Fastify 同時提供 API 與前端靜態檔
 ```
 
+## 音檔轉 MIDI（`/transcribe`，原型）
+
+使用者上傳自己的音檔，在**瀏覽器內**用 AI 轉成 MIDI。檔案不會上傳到伺服器，後端完全不參與，所以網站「不下載、不轉存」的定位不變。
+
+| 項目 | 說明 |
+|---|---|
+| 模型 | [Spotify Basic Pitch](https://github.com/spotify/basic-pitch-ts)（Apache-2.0），透過 TensorFlow.js 執行，有 WebGL 時用 GPU |
+| 模型檔 | `web/public/models/basic-pitch/`（約 900 KB，從 `@spotify/basic-pitch` 套件複製；升級套件時要一起更新） |
+| 程式 | `web/src/transcribe/`：`engine.ts`（解碼、重新取樣成 22050 Hz、跑模型、產生 MIDI）、`player.ts`（試聽）、`PianoRoll.tsx` |
+| 載入 | 頁面以 `React.lazy` 分包，TensorFlow.js（gzip 約 270 KB）只在進入 `/transcribe` 時下載 |
+| 限制 | 音檔最長 10 分鐘；不保留音高彎曲（contours），以節省記憶體 |
+
+轉譜參數（起始門檻、持續門檻、最短音長、是否補抓無起音的音）調整後只重跑後處理，不用重跑模型。
+鋼琴獨奏效果最好；混了人聲、鼓的音檔會出現很多多餘的音。
+
+**後處理是自己移植的**（`web/src/transcribe/postprocess.ts`）：套件內建的 `outputToNotesPoly` 在 melodia trick
+有 O(矩陣大小 × 音符數) 的問題，3 分鐘錄音要卡住主執行緒 10–20 秒。移植版改用 Float32Array，
+經比對與原版輸出完全相同，速度快 300 倍以上（3 分鐘錄音約 20 ms）。
+
+**預設參數依實測調整**為起始門檻 0.7、關閉 melodia trick（套件預設是 0.5、開啟）。
+以 Salamander 鋼琴取樣演奏已知樂譜測試，F1 從 0.51–0.95 提升到 0.89–0.99；
+套件預設多出的音大多是八度、十二度泛音。
+
 ## 管理後台（`/admin`）
 
 管理介面在 `https://<網站>/admin`，用**帳號密碼 + TOTP 兩步驟驗證**登入（規格見 `docs/admin-design.md`）。
