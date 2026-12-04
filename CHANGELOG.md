@@ -6,8 +6,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-04
+
+New ways to read music in the MIDI preview — a falling-notes waterfall, a scrolling grand staff and a full engraved score — plus an app icon, the yt2MIDI name and the Apache 2.0 license.
+
+### Added
+
+- **Waterfall view** in MIDI preview and Audio to MIDI: notes fall onto the 88-key keyboard and light the key as they land. Notes below middle C and from middle C up use two colours, sounding notes glow green, and −/+ change the falling speed. On narrow screens it scrolls together with the keyboard, so notes stay aligned with their keys.
+- **Scrolling grand staff**: treble and bass staves, spaced in proportion to time, in the Simply Piano style. The green cursor stays fixed and the music flows left during playback. Shows sharps, ledger lines, 8va/8vb for very high or low notes and a tail for each note's length. Click the staff to seek.
+- **Full score (🎼)**: a full-screen engraved score, like MuseScore.
+  - Imported MIDI files use their own tempo, time signatures and key signature.
+  - Notes are quantized to sixteenths and laid out in measures with rests, dots, beams and ties.
+  - During playback the cursor moves beat by beat, sounding notes turn green and the page scrolls to the current line.
+  - Click a note to seek. Space plays or pauses, Esc closes, and −/+ zoom.
+  - Transcriptions have no tempo information, so they assume 4/4 with an editable BPM.
+  - The score engine (VexFlow, Bravura font, about 160 KB gzipped) loads only when the full score is first opened.
+- **View toggles**: waterfall, staff and piano roll can each be turned on or off. Waterfall is on by default, and the choice is remembered in `localStorage` (`yt2midi.previewViews`).
+- **Seek bar** in the player. Dragging pauses playback; releasing resumes from the new position.
+- **App icon** (`favicon.svg`, `apple-touch-icon.png`) and brand mark in the site and admin headers. The About page shows the app version.
+
 ### Changed
 
+- The piano roll is now an optional view (off by default).
 - **License changed from MIT to Apache License 2.0.** Added a `NOTICE` file and set `"license": "Apache-2.0"` in every `package.json`. Code already published under MIT (v1.0.0, v1.1.0 and earlier `main` commits) remains available under MIT.
 - **The project's display name is now `yt2MIDI`** (was `YT2MIDI`): page titles, the admin console, the default `SITE_NAME` and the default TOTP issuer. A `siteName` already saved in the database is not changed, and authenticator entries enrolled before keep their old issuer label. Technical identifiers (npm package names, Docker Compose project, database name and volume) are unchanged, so existing deployments keep their data.
 
@@ -60,5 +80,6 @@ First release: search YouTube for creator-shared MIDI files, plus an in-browser 
 - Transcription defaults tuned from accuracy tests (onset threshold 0.7, melodia trick off), which removes most octave/12th harmonic false positives.
 - Admin UI aligned with backend error codes; setup mode no longer sticks after first-admin setup.
 
+[1.2.0]: https://github.com/MomentaryChen/yt2MIDI/releases/tag/v1.2.0
 [1.1.0]: https://github.com/MomentaryChen/yt2MIDI/releases/tag/v1.1.0
 [1.0.0]: https://github.com/MomentaryChen/yt2MIDI/releases/tag/v1.0.0
