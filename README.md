@@ -1,529 +1,531 @@
-# yt2MIDI — 從 YouTube 找創作者分享的 MIDI
+# yt2MIDI — Find creator-shared MIDI files on YouTube
 
 <img src="web/public/favicon.svg" width="72" alt="yt2MIDI icon" />
 
-**Demo：<https://free-vm.tail0aa9e3.ts.net>**
+**English** | [繁體中文](README.zh-TW.md)
 
-輸入歌名後，網站會搜尋 YouTube 上的 MIDI 影片、Synthesia 鋼琴教學影片，在頁面上列出並嵌入播放。
-它也會從每部影片的**完整說明**中擷取作者附上的連結，並標示哪些可能是 MIDI 下載連結。
-網站本身**不下載也不轉存**任何檔案。
+**Demo: <https://free-vm.tail0aa9e3.ts.net>**
 
-| 部分 | 技術 |
+Type a song title and the site searches YouTube for MIDI videos and Synthesia piano tutorials, then lists and embeds them on the page.
+It also extracts the links creators put in each video's **full description** and flags the ones that look like MIDI downloads.
+The site itself **never downloads or re-hosts** any file.
+
+| Part | Stack |
 |---|---|
-| 前端 | React 19 + Vite + TypeScript |
-| 後端 | Node.js + Fastify + TypeScript |
-| 資料來源 | YouTube Data API v3（官方 API） |
+| Frontend | React 19 + Vite + TypeScript |
+| Backend | Node.js + Fastify + TypeScript |
+| Data source | YouTube Data API v3 (official API) |
 
-## 為什麼後端選 Node.js
+## Why Node.js for the backend
 
-後端只負責三件事：
-1. 藏住 API key，不讓它出現在前端。
-2. 組合查詢字串，例如自動補上 `midi`。
-3. 快取搜尋結果，節省 API 配額。
+The backend does only three things:
+1. Keeps the API key hidden from the frontend.
+2. Builds the query string, e.g. appending `midi` automatically.
+3. Caches search results to save API quota.
 
-和 React 同語言，型別可以共用，部署也只需要一個 Node 程序。
-日後若要做「音訊轉 MIDI」這類 AI 轉譜，再另外加一個 Python 服務即可。
+It uses the same language as React, so types can be shared, and deployment is a single Node process.
+If AI transcription such as "audio to MIDI" is ever done server-side, a separate Python service can be added.
 
-## 取得 YouTube API key
+## Getting a YouTube API key
 
-1. 到 [Google Cloud Console](https://console.cloud.google.com/) 建立專案。
-2. 在「API 和服務 → 程式庫」中啟用 **YouTube Data API v3**。
-3. 在「憑證」中建立 **API 金鑰**。建議在「API 限制」把它限定為只能用 YouTube Data API v3。
-4. 複製 `server/.env.example` 成 `server/.env`，然後填入：
+1. Create a project in the [Google Cloud Console](https://console.cloud.google.com/).
+2. Under "APIs & Services → Library", enable **YouTube Data API v3**.
+3. Under "Credentials", create an **API key**. Restricting it to YouTube Data API v3 under "API restrictions" is recommended.
+4. Copy `server/.env.example` to `server/.env` and fill in:
    ```
-   YOUTUBE_API_KEY=你的金鑰
+   YOUTUBE_API_KEY=your-key
    ```
 
-> **配額注意：** 每次搜尋會呼叫一次 `search.list` 加一次 `videos.list`，其中 `search.list` 的成本很高。
-> 預設每日配額可以搜尋的次數有限，實際數字請以
-> [官方配額說明](https://developers.google.com/youtube/v3/determine_quota_cost) 為準。
-> 後端會把搜尋結果存進 PostgreSQL 快取 24 小時，詳見下方「搜尋快取」。
+> **Quota note:** each search calls `search.list` once plus `videos.list` once, and `search.list` is expensive.
+> The default daily quota allows a limited number of searches; see the
+> [official quota documentation](https://developers.google.com/youtube/v3/determine_quota_cost) for exact numbers.
+> The backend caches search results in PostgreSQL for 24 hours; see "Search cache" below.
 
-## 開發
+## Development
 
 ```bash
 npm install
-npm run db:up      # 用 Docker 啟動本機 PostgreSQL（127.0.0.1:5433）；不需要使用紀錄可略過
-npm run dev        # 同時啟動 server (http://localhost:8787) 與 web (http://localhost:5173)
+npm run db:up      # start a local PostgreSQL with Docker (127.0.0.1:5433); skip if you don't need usage tracking
+npm run dev        # start server (http://localhost:8787) and web (http://localhost:5173) together
 ```
 
-開發時打開 http://localhost:5173 即可。Vite 會把 `/api` 轉給後端。
+Open http://localhost:5173 during development. Vite proxies `/api` to the backend.
 
-| 指令 | 說明 |
+| Command | Description |
 |---|---|
-| `npm run db:up` / `npm run db:down` | 啟動或停止本機開發用的 PostgreSQL |
-| `npm run db:psql` | 進入資料庫的 psql |
-| `npm test -w server` | 執行後端測試 |
+| `npm run db:up` / `npm run db:down` | Start or stop the local development PostgreSQL |
+| `npm run db:psql` | Open psql on the database |
+| `npm test -w server` | Run backend tests |
 
-## 正式部署（Docker Compose）
+## Production deployment (Docker Compose)
 
-部署檔放在 `infra/`：
+Deployment files live in `infra/`:
 
-| 檔案 | 用途 |
+| File | Purpose |
 |---|---|
-| `infra/Dockerfile` | multi-stage build，產出單一 image（後端 + 前端靜態檔） |
-| `infra/docker-compose.yml` | 正式部署：app + PostgreSQL。資料庫不對外開 port |
-| `infra/docker-compose.dev.yml` | 本機開發：只啟動 PostgreSQL |
-| `infra/.env.example` | 部署設定範本 |
+| `infra/Dockerfile` | Multi-stage build producing a single image (backend + frontend static files) |
+| `infra/docker-compose.yml` | Production: app + PostgreSQL. The database exposes no public port |
+| `infra/docker-compose.dev.yml` | Local development: PostgreSQL only |
+| `infra/.env.example` | Deployment settings template |
 
 ```bash
 cd infra
-cp .env.example .env      # 填入 YOUTUBE_API_KEY、POSTGRES_PASSWORD、ADMIN_TOKEN（初始化金鑰）
+cp .env.example .env      # fill in YOUTUBE_API_KEY, POSTGRES_PASSWORD, ADMIN_TOKEN (setup key)
 docker compose up -d --build
 docker compose logs -f app
 ```
 
-- 網站會開在 `http://<主機>:${APP_PORT}`，預設 8787。
-- 資料庫資料存在 named volume `yt2-midi_pgdata`，`docker compose down` 不會刪掉它，加上 `-v` 才會刪。
-- 若要 HTTPS，建議在前面加一層 Caddy 或 Nginx 做反向代理。
+- The site is served at `http://<host>:${APP_PORT}`, default 8787.
+- Database data lives in the named volume `yt2-midi_pgdata`. `docker compose down` keeps it; only `-v` deletes it.
+- For HTTPS, put a reverse proxy such as Caddy or Nginx in front.
 
-不用 Docker 也可以直接執行：
+You can also run it without Docker:
 
 ```bash
 npm run build
-npm start          # 由 Fastify 同時提供 API 與前端靜態檔
+npm start          # Fastify serves both the API and the frontend static files
 ```
 
-## 音檔轉 MIDI（`/transcribe`，原型）
+## Audio to MIDI (`/transcribe`, prototype)
 
-使用者上傳自己的音檔，在**瀏覽器內**用 AI 轉成 MIDI。檔案不會上傳到伺服器，後端完全不參與，所以網站「不下載、不轉存」的定位不變。
+Users upload their own audio and it is transcribed to MIDI by AI **in the browser**. The file is never uploaded and the backend is not involved, so the site's "no downloading, no re-hosting" stance is unchanged.
 
-| 項目 | 說明 |
+| Item | Details |
 |---|---|
-| 模型 | [Spotify Basic Pitch](https://github.com/spotify/basic-pitch-ts)（Apache-2.0），透過 TensorFlow.js 執行，有 WebGL 時用 GPU |
-| 模型檔 | `web/public/models/basic-pitch/`（約 900 KB，從 `@spotify/basic-pitch` 套件複製；升級套件時要一起更新） |
-| 程式 | `web/src/transcribe/`：`engine.ts`（解碼、重新取樣成 22050 Hz、跑模型、產生 MIDI）、`player.ts`（試聽）、`PianoRoll.tsx` |
-| 載入 | 頁面以 `React.lazy` 分包，TensorFlow.js（gzip 約 270 KB）只在進入 `/transcribe` 時下載 |
-| 限制 | 音檔最長 10 分鐘；不保留音高彎曲（contours），以節省記憶體 |
+| Model | [Spotify Basic Pitch](https://github.com/spotify/basic-pitch-ts) (Apache-2.0), run with TensorFlow.js, on the GPU when WebGL is available |
+| Model files | `web/public/models/basic-pitch/` (about 900 KB, copied from the `@spotify/basic-pitch` package; update them when upgrading the package) |
+| Code | `web/src/transcribe/`: `engine.ts` (decode, resample to 22050 Hz, run the model, build MIDI), `player.ts` (preview playback), `PianoRoll.tsx` |
+| Loading | The page is code-split with `React.lazy`; TensorFlow.js (about 270 KB gzipped) is downloaded only when entering `/transcribe` |
+| Limits | Audio up to 10 minutes; pitch bends (contours) are not kept, to save memory |
 
-轉譜參數（起始門檻、持續門檻、最短音長、是否補抓無起音的音）調整後只重跑後處理，不用重跑模型。
-鋼琴獨奏效果最好；混了人聲、鼓的音檔會出現很多多餘的音。
+Changing the transcription parameters (onset threshold, frame threshold, minimum note length, whether to infer notes without onsets) only reruns post-processing, not the model.
+Solo piano works best; audio mixed with vocals or drums produces many extra notes.
 
-**後處理是自己移植的**（`web/src/transcribe/postprocess.ts`）：套件內建的 `outputToNotesPoly` 在 melodia trick
-有 O(矩陣大小 × 音符數) 的問題，3 分鐘錄音要卡住主執行緒 10–20 秒。移植版改用 Float32Array，
-經比對與原版輸出完全相同，速度快 300 倍以上（3 分鐘錄音約 20 ms）。
+**Post-processing is our own port** (`web/src/transcribe/postprocess.ts`): the package's built-in `outputToNotesPoly` has an
+O(matrix size × note count) problem in the melodia trick, blocking the main thread for 10–20 seconds on a 3-minute recording. The port uses Float32Array,
+produces output identical to the original, and is more than 300× faster (about 20 ms for 3 minutes of audio).
 
-**預設參數依實測調整**為起始門檻 0.7、關閉 melodia trick（套件預設是 0.5、開啟）。
-以 Salamander 鋼琴取樣演奏已知樂譜測試，F1 從 0.51–0.95 提升到 0.89–0.99；
-套件預設多出的音大多是八度、十二度泛音。
+**Default parameters are tuned from measurements**: onset threshold 0.7 with the melodia trick off (the package defaults are 0.5 and on).
+Tested by rendering known scores with Salamander piano samples, F1 improved from 0.51–0.95 to 0.89–0.99;
+most of the extra notes with the package defaults were octave and twelfth overtones.
 
-## 管理後台（`/admin`）
+## Admin console (`/admin`)
 
-管理介面在 `https://<網站>/admin`，用**帳號密碼 + TOTP 兩步驟驗證**登入（規格見 `docs/admin-design.md`）。
-所有 `/api/admin/*`（除了初始化與登入）都需要登入後的 session cookie；沒有 session 一律回 401。
+The admin UI is at `https://<site>/admin` and uses **username + password + TOTP two-factor authentication** (spec in `docs/admin-design.md`).
+Every `/api/admin/*` endpoint (except setup and login) requires a logged-in session cookie; without one it returns 401.
 
-### 建立第一個管理者（網頁初始化）
+### Creating the first admin (web setup)
 
-1. 在 `infra/.env` 設定 `ADMIN_TOKEN`（隨機長字串），啟動服務。
-   產生方式：`node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"`
-2. 打開 `/admin`。資料庫裡還沒有任何管理者時，會出現「初始化管理者」表單：輸入初始化金鑰（= `ADMIN_TOKEN`）、帳號、密碼（至少 12 字）。
-3. 用 Google Authenticator 等 App 掃 QR code，輸入一次 6 位數驗證碼，就會登入後台。
+1. Set `ADMIN_TOKEN` (a long random string) in `infra/.env` and start the service.
+   To generate one: `node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"`
+2. Open `/admin`. While the database has no admins, a "set up admin" form appears: enter the setup key (= `ADMIN_TOKEN`), a username, and a password (at least 12 characters).
+3. Scan the QR code with an app such as Google Authenticator and enter one 6-digit code to log in.
 
-- 建立第一個管理者之後，初始化 API 永久停用（回 409）；其他管理者在後台「管理員」分頁新增。
-- **`ADMIN_TOKEN` 只是初始化金鑰**，不能用來呼叫管理 API（`Authorization: Bearer` 會被忽略）。沒設定時初始化停用。
-- 登入時可勾選「記住這台裝置 90 天」，之後在這台裝置只需要帳號密碼。改密碼、重設 TOTP、停用帳號或在「我的帳號」撤銷時失效。
-- 連續 5 次密碼或驗證碼錯誤會鎖定帳號 15 分鐘（之後每多 5 次加倍，上限 24 小時）；每個 IP 15 分鐘最多 10 次登入嘗試。
-- Session：閒置 2 小時或登入 12 小時後過期，存在資料庫，重啟服務不會登出。
+- Once the first admin exists, the setup API is permanently disabled (returns 409); add further admins in the console's "Admins" tab.
+- **`ADMIN_TOKEN` is only a setup key** and cannot be used to call admin APIs (`Authorization: Bearer` is ignored). If unset, setup is disabled.
+- At login you can tick "remember this device for 90 days"; afterwards only username and password are needed on that device. It is invalidated by a password change, TOTP reset, account deactivation, or revocation under "My account".
+- 5 consecutive wrong passwords or codes lock the account for 15 minutes (doubling for every further 5, up to 24 hours); each IP gets at most 10 login attempts per 15 minutes.
+- Sessions expire after 2 hours idle or 12 hours after login. They are stored in the database, so restarting the service does not log anyone out.
 
-### 救援用 CLI
+### Recovery CLI
 
-忘記密碼、遺失 TOTP 裝置、所有管理者都被鎖定時使用（讀 `DATABASE_URL`；所有操作都寫進稽核紀錄，actor 為 `cli`）：
+For forgotten passwords, lost TOTP devices, or when all admins are locked out (reads `DATABASE_URL`; every action is written to the audit log with actor `cli`):
 
 ```bash
-# VM 上：sudo docker exec -it yt2-midi-app-1 node server/dist/cli.js <command>
+# On the VM: sudo docker exec -it yt2-midi-app-1 node server/dist/cli.js <command>
 node server/dist/cli.js list-admins
-node server/dist/cli.js create-admin <username>    # 有 TTY 時輸入密碼（不回顯）；沒有 TTY 時產生 24 字隨機密碼並印出一次
-node server/dist/cli.js reset-password <username>  # 同上，並撤銷所有 session 與信任裝置
-node server/dist/cli.js reset-totp <username>      # 下次登入重新設定 TOTP，並撤銷所有 session 與信任裝置
-node server/dist/cli.js unlock <username>          # 清除失敗次數與鎖定
+node server/dist/cli.js create-admin <username>    # prompts for a password with a TTY (no echo); without a TTY, generates and prints a 24-char random password once
+node server/dist/cli.js reset-password <username>  # same as above, and revokes all sessions and trusted devices
+node server/dist/cli.js reset-totp <username>      # re-enroll TOTP at next login, and revokes all sessions and trusted devices
+node server/dist/cli.js unlock <username>          # clear failed attempts and lockout
 ```
 
-### 稽核紀錄與線上設定
+### Audit log and live settings
 
-- **稽核紀錄**（`admin_audit`）：每個修改操作、每次登入 / 登出都記一筆（誰、做了什麼、對象、前後值、結果）。
-  已登入管理者的操作會記錄 IP；**未登入者的失敗登入只記嘗試的帳號名稱，不記 IP**。絕不記錄密碼、驗證碼、secret 或 token。
-  保存 `AUDIT_RETENTION_DAYS` 天（預設 730）。
-- **線上設定**（`settings`）：網站名稱、營運者、聯絡信箱、條款日期、同意版本、每日 YouTube 搜尋上限、快取時間、限流等可以在後台修改，
-  資料庫的值優先於 env。標示「重啟後生效」的設定（快取時間、保存天數、每 IP 限流）要重啟才會套用。
-  `YOUTUBE_API_KEY`、資料庫密碼、`ADMIN_TOKEN` 不能從介面看或改。
+- **Audit log** (`admin_audit`): one entry for every change and every login / logout (who, what, target, before/after values, result).
+  Actions by logged-in admins record the IP; **failed logins by unauthenticated users record only the attempted username, not the IP**. Passwords, codes, secrets and tokens are never recorded.
+  Kept for `AUDIT_RETENTION_DAYS` days (default 730).
+- **Live settings** (`settings`): site name, operator, contact email, terms date, consent version, daily YouTube search cap, cache duration, rate limits, etc. can be edited in the console;
+  database values take precedence over env. Settings marked "applies after restart" (cache duration, retention days, per-IP rate limits) need a restart.
+  `YOUTUBE_API_KEY`, the database password, and `ADMIN_TOKEN` cannot be viewed or changed from the UI.
 
-### 管理相關環境變數
+### Admin environment variables
 
-| 變數 | 說明 |
+| Variable | Description |
 |---|---|
-| `ADMIN_TOKEN` | 第一個管理者的初始化金鑰；留空 = 初始化停用 |
-| `TRUST_PROXY` | 前面有反向代理時必須設定（見「防刷」）。設定後 CSRF 檢查會用 `X-Forwarded-Host` 比對 `Origin` |
-| `COOKIE_SECURE` | 管理 cookie 是否加 `Secure`，預設 `true`。瀏覽器允許 `http://localhost` 用 Secure cookie，一般不用關；只有用非 localhost 的 http 測試時設 `false` |
-| `ADMIN_ALLOWED_ORIGINS` | 額外允許的 `Origin`（逗號分隔），例如開發時 Vite 的 `http://localhost:5173` |
-| `AUDIT_RETENTION_DAYS` | 稽核紀錄保存天數，預設 730 |
+| `ADMIN_TOKEN` | Setup key for the first admin; empty = setup disabled |
+| `TRUST_PROXY` | Required behind a reverse proxy (see "Abuse protection"). When set, the CSRF check compares `Origin` against `X-Forwarded-Host` |
+| `COOKIE_SECURE` | Whether admin cookies get `Secure`, default `true`. Browsers allow Secure cookies on `http://localhost`, so it rarely needs changing; set `false` only when testing over plain http on a non-localhost host |
+| `ADMIN_ALLOWED_ORIGINS` | Extra allowed `Origin` values (comma-separated), e.g. Vite's `http://localhost:5173` in development |
+| `AUDIT_RETENTION_DAYS` | Audit log retention in days, default 730 |
 
-修改類請求（POST / PUT / PATCH / DELETE）必須帶與網站相同的 `Origin`，有 body 時 `Content-Type` 必須是 `application/json`，
-否則回 403 `BAD_ORIGIN` / 415 `UNSUPPORTED_MEDIA_TYPE`。
+Mutating requests (POST / PUT / PATCH / DELETE) must carry the site's own `Origin`, and requests with a body must use `Content-Type: application/json`;
+otherwise they get 403 `BAD_ORIGIN` / 415 `UNSUPPORTED_MEDIA_TYPE`.
 
-## 資料庫 schema 變更（migration）
+## Database schema changes (migrations)
 
-所有 schema 變更都放在 `server/migrations/`，一個變更一個檔案，app 啟動時自動依序套用（`server/src/migrate.ts`）。
+All schema changes live in `server/migrations/`, one file per change, applied in order automatically at app startup (`server/src/migrate.ts`).
 
-| 規則 | 說明 |
+| Rule | Details |
 |---|---|
-| 檔名 | `NNN_說明.sql`，NNN 至少 3 位數，例如 `002_add_video_tags.sql`。檔名不符規則或版本重複，app 拒絕啟動 |
-| 套用 | 每個檔案在自己的 transaction 裡執行，失敗就整個回滾；多個 instance 同時啟動也只會套用一次 |
-| 紀錄 | 資料表 `schema_migrations`：版本、檔名、內容 SHA-256、套用時間、花費時間、由誰套用（`app@主機` / `cli@主機`） |
-| 不可修改 | 已套用的檔案被改過（雜湊值不同）→ app 拒絕啟動。要改 schema 一律新增下一個編號的檔案 |
-| 限制 | 不能用無法在 transaction 裡執行的語法（例如 `CREATE INDEX CONCURRENTLY`） |
+| File name | `NNN_description.sql`, NNN at least 3 digits, e.g. `002_add_video_tags.sql`. An invalid name or duplicate version makes the app refuse to start |
+| Applying | Each file runs in its own transaction and rolls back entirely on failure; multiple instances starting at once still apply it only once |
+| Record | Table `schema_migrations`: version, file name, content SHA-256, applied at, duration, applied by (`app@host` / `cli@host`) |
+| Immutable | If an applied file has been edited (hash differs), the app refuses to start. Schema changes always go in a new, next-numbered file |
+| Restrictions | No statements that can't run inside a transaction (e.g. `CREATE INDEX CONCURRENTLY`) |
 
-`001_baseline.sql` 是導入 migration 前的完整 schema（全部 `IF NOT EXISTS`），既有的資料庫套用它不會有任何改變，只會被記錄成已套用。
+`001_baseline.sql` is the full schema from before migrations were introduced (all `IF NOT EXISTS`); applying it to an existing database changes nothing and only records it as applied.
 
-查看狀態（不修改資料庫；有被修改的檔案時 exit code 為 2）：
+Check status (read-only; exit code 2 if any file has been modified):
 
 ```bash
 node server/dist/cli.js migrations
-# 正式環境
+# production
 docker compose exec app node server/dist/cli.js migrations
 ```
 
-### DDL 日誌
+### DDL log
 
-Postgres 設定 `log_statement=ddl`：所有 `CREATE` / `ALTER` / `DROP`，包含有人直接用 psql 執行的，都會寫進資料目錄的 `log/postgresql-YYYY-MM.log`。
-日誌跟著資料 volume 保存，container 重建也不會消失。每一行會標示時間、使用者、資料庫、`app=`（`yt2-midi-app` / `yt2-midi-cli` / `psql`）與連線來源。
+Postgres is configured with `log_statement=ddl`: every `CREATE` / `ALTER` / `DROP`, including ones run directly in psql, is written to `log/postgresql-YYYY-MM.log` in the data directory.
+The log lives with the data volume, so it survives container rebuilds. Each line shows the time, user, database, `app=` (`yt2-midi-app` / `yt2-midi-cli` / `psql`) and connection source.
 
 ```bash
 docker compose exec db sh -c 'cat "$PGDATA"/log/*.log'
 ```
 
-## 搜尋與排序
+## Search and ranking
 
-- **每頁 30 部**：每次搜尋，不論是第一頁還是每次「載入更多」（帶 `pageToken`），後端最多回傳 30 部影片。數字由 `server/src/youtube.ts` 的 `PAGE_SIZE` 決定。
-- **預設排序（推薦）**：依序比較以下條件，作者隱藏讚數的影片排在同組最後：
-  1. 授權資訊明確（見「授權標記」）
-  2. 有 MIDI 連結
-  3. 讚數
-  4. 觀看數
-- 「載入更多」之後，前端會把整份清單重新排序。另外也可以切換成依讚數、觀看數或上傳時間排序。
+- **30 per page**: for every search, whether the first page or each "load more" (with `pageToken`), the backend returns at most 30 videos. Set by `PAGE_SIZE` in `server/src/youtube.ts`.
+- **Default sort (recommended)**: compares the following in order; videos whose creator hides the like count go last within their group:
+  1. Clear licensing info (see "License badges")
+  2. Has a MIDI link
+  3. Likes
+  4. Views
+- After "load more", the frontend re-sorts the whole list. You can also sort by likes, views, or upload date.
 
-## 搜尋快取（PostgreSQL）
+## Search cache (PostgreSQL)
 
-搜尋結果分兩層快取，**不需要另外架快取伺服器**：
+Search results are cached in two layers, **with no separate cache server needed**:
 
-| 層 | 位置 | 預設保存 | 設定 |
+| Layer | Location | Default TTL | Setting |
 |---|---|---|---|
-| L1 | 程式記憶體（最多 500 筆） | 5 分鐘 | `MEMORY_CACHE_TTL_MINUTES` |
-| L2 | PostgreSQL `search_cache` 資料表 | 24 小時 | `CACHE_TTL_MINUTES`（上限 30 天，依 YouTube 政策） |
+| L1 | Process memory (up to 500 entries) | 5 minutes | `MEMORY_CACHE_TTL_MINUTES` |
+| L2 | PostgreSQL `search_cache` table | 24 hours | `CACHE_TTL_MINUTES` (max 30 days, per YouTube policy) |
 
-查詢順序：
-1. 先查 L1；沒有就查 L2，L2 命中時會順便回填 L1。
-2. 兩層都沒有才打 YouTube。結果會同時寫進 L1 和 L2。
+Lookup order:
+1. Check L1; on a miss check L2, and an L2 hit backfills L1.
+2. Only if both miss is YouTube called. The result is written to both L1 and L2.
 
-其他行為：
-- **合併同時進來的相同查詢**：同一時間有多個相同的查詢，只會打一次 YouTube。
-- **資料庫掛掉時直接查 YouTube**：讀 L2 的逾時是 1.5 秒，超過就放棄 L2，搜尋不受影響。
-- **自動清理**：每小時刪除過期的快取。
-- **大小**：一筆約 20–25 KB 的 JSON，Postgres 會自動壓縮。預設配額下，一天最多約 100 筆新快取，資料表只有幾 MB。
+Other behavior:
+- **Coalescing identical concurrent queries**: identical queries arriving at the same time hit YouTube only once.
+- **Falls back to YouTube when the database is down**: reading L2 times out after 1.5 seconds, then L2 is skipped and search still works.
+- **Automatic cleanup**: expired cache entries are deleted hourly.
+- **Size**: one entry is about 20–25 KB of JSON, compressed automatically by Postgres. Under the default quota there are at most about 100 new entries per day, so the table stays a few MB.
 
-搜尋 API 回傳的 `cacheSource` 欄位說明這次結果的來源：
+The search API's `cacheSource` field tells where the result came from:
 
-| 值 | 意義 | 是否花配額 |
+| Value | Meaning | Uses quota |
 |---|---|---|
-| `memory` | L1 命中 | 否 |
-| `database` | L2 命中 | 否 |
-| `shared` | 搭上同時進行的相同查詢 | 否 |
-| `null` | 這次真的打了 YouTube | 是 |
+| `memory` | L1 hit | No |
+| `database` | L2 hit | No |
+| `shared` | Joined an identical in-flight query | No |
+| `null` | Actually called YouTube | Yes |
 
-快取狀態與今日配額用量在管理後台的「快取」分頁查看，也可以在那裡清除某個關鍵字（含所有分頁）或全部快取
-（`GET / DELETE /api/admin/cache?q=`）。
+Cache status and today's quota usage are shown in the console's "Cache" tab, where you can also clear one keyword (all pages) or the whole cache
+(`GET / DELETE /api/admin/cache?q=`).
 
-## Dashboard（首頁）
+## Dashboard (home page)
 
-還沒搜尋時，首頁顯示：
+Before any search, the home page shows:
 
-| 區塊 | 來源 |
+| Section | Source |
 |---|---|
-| ⭐ 精選 | 管理者用 `/api/admin/featured` 加入的影片 |
-| 🔥 近 7 天熱門 | 依「點開次數 + 2 × 點下載連結次數」排序 |
-| 🕒 大家剛剛在看 | 最近被點開的影片 |
-| 🎼 大家搜過的 MIDI 影片 | 曾出現在搜尋結果、附 MIDI 連結的影片，依讚數排序 |
+| ⭐ Featured | Videos added by admins via `/api/admin/featured` |
+| 🔥 Trending (last 7 days) | Sorted by "opens + 2 × download link clicks" |
+| 🕒 Recently watched | Videos opened most recently |
+| 🎼 MIDI videos others searched | Videos that appeared in search results with a MIDI link, sorted by likes |
 
-- Dashboard **不會公開任何人搜尋的關鍵字**，只顯示影片。
-- 結果在後端快取 60 秒。
-- 資料庫沒設定或掛掉時，回傳空清單，前端只顯示搜尋說明。
+- The dashboard **never exposes anyone's search keywords**, only videos.
+- Results are cached on the backend for 60 seconds.
+- If the database is not configured or is down, it returns empty lists and the frontend shows only search instructions.
 
-### 管理精選
+### Managing featured videos
 
-在管理後台的「精選影片」分頁新增（YouTube 網址或 11 碼影片 ID、備註、排序；數字小的排前面）或移除。
+Add (YouTube URL or 11-character video ID, note, sort order; lower numbers first) or remove them in the console's "Featured videos" tab.
 
-如果影片不在資料庫裡，加入時後端會向 YouTube 抓一次資料，花 1 unit。
+If a video is not in the database yet, the backend fetches it from YouTube once when adding, costing 1 unit.
 
-### YouTube 資料保存規則
+### YouTube data retention
 
-依照 YouTube API Services 開發者政策，從 API 取得的資料不能保存超過 30 天而不更新。後端每 6 小時會自動處理：
-- 刪除 30 天未更新的影片（精選除外）。
-- 精選影片超過 7 天沒更新，就重新向 YouTube 抓取。
-- 已經被刪除或轉成私人的影片，會從精選中移除。
+Under the YouTube API Services Developer Policies, data obtained from the API may not be stored for more than 30 days without refreshing. Every 6 hours the backend automatically:
+- Deletes videos not refreshed for 30 days (except featured ones).
+- Refetches featured videos not refreshed for more than 7 days.
+- Removes videos that have been deleted or made private from the featured list.
 
-## 防刷與配額保護
+## Abuse protection and quota safeguards
 
-| 限制 | 預設值 | 設定 |
+| Limit | Default | Setting |
 |---|---|---|
-| 每個 IP 的 `/api` 請求數 | 120 次 / 分鐘 | `RATE_LIMIT_API_PER_MIN` |
-| 每個 IP 的搜尋次數（含快取命中） | 20 次 / 分鐘 | `RATE_LIMIT_SEARCH_PER_MIN` |
-| 每個 IP **真的打到 YouTube** 的新搜尋 | 10 次 / 小時、30 次 / 天 | `RATE_LIMIT_YOUTUBE_PER_HOUR` / `_PER_DAY` |
-| 每個 IP 的檢舉次數 | 5 次 / 小時 | `RATE_LIMIT_REPORT_PER_HOUR` |
-| 每個 IP 的連結安全檢查 | 30 次 / 分鐘 | `RATE_LIMIT_LINK_CHECK_PER_MIN` |
-| 每個 IP 真的連線去展開短網址（快取命中不算） | 15 次 / 分鐘 | `RATE_LIMIT_LINK_EXPAND_PER_MIN` |
-| **全站**每天打 YouTube 的搜尋次數（太平洋時間切日） | 90 次 | `DAILY_YOUTUBE_SEARCH_BUDGET` |
+| `/api` requests per IP | 120 / minute | `RATE_LIMIT_API_PER_MIN` |
+| Searches per IP (including cache hits) | 20 / minute | `RATE_LIMIT_SEARCH_PER_MIN` |
+| New searches per IP that **actually reach YouTube** | 10 / hour, 30 / day | `RATE_LIMIT_YOUTUBE_PER_HOUR` / `_PER_DAY` |
+| Reports per IP | 5 / hour | `RATE_LIMIT_REPORT_PER_HOUR` |
+| Link safety checks per IP | 30 / minute | `RATE_LIMIT_LINK_CHECK_PER_MIN` |
+| Short-URL expansions per IP that actually connect (cache hits excluded) | 15 / minute | `RATE_LIMIT_LINK_EXPAND_PER_MIN` |
+| **Site-wide** YouTube searches per day (day boundary in Pacific Time) | 90 | `DAILY_YOUTUBE_SEARCH_BUDGET` |
 
-細節：
-- **只有真的打 YouTube 才扣額度**：快取命中、搭便車的請求都不扣。
-- **全站額度用完時**：已經有人搜過的歌曲仍然可以搜，新歌會回 `DAILY_BUDGET_EXHAUSTED`（503），並說明多久後恢復。
-- **YouTube 回報配額用完時**：到太平洋時間午夜前都不會再嘗試。
-- **重啟後不歸零**：啟動時會從資料庫讀回今天已用的次數。
-- **超過限制時**：回 429（或 503），帶 `Retry-After` header 和中文訊息，前端會顯示等待時間。
+Details:
+- **Only real YouTube calls count**: cache hits and coalesced requests don't.
+- **When the site-wide budget runs out**: songs someone already searched still work; new songs get `DAILY_BUDGET_EXHAUSTED` (503) with how long until it resets.
+- **When YouTube reports the quota exhausted**: no further attempts until midnight Pacific Time.
+- **Survives restarts**: today's usage is read back from the database at startup.
+- **When a limit is exceeded**: returns 429 (or 503) with a `Retry-After` header and a message; the frontend shows the wait time.
 
-> ⚠️ 頻率限制和每日額度的計數存在**單一程式的記憶體**裡。開多個 instance 時，每個 instance 各算各的，實際上限會變成設定值 × instance 數。
-> 全站每日額度啟動時會從資料庫讀回，所以重啟不會歸零。
+> ⚠️ Rate-limit and daily-budget counters live in **a single process's memory**. With multiple instances, each counts separately, so the effective limit becomes the setting × the number of instances.
+> The site-wide daily budget is read back from the database at startup, so restarts don't reset it.
 >
-> ⚠️ **反向代理一定要設定 `TRUST_PROXY`**。網站前面有 Nginx、Caddy、Cloudflare 時，沒設定的話所有人都會被當成同一個 IP，一起被限流。
-> 可以設成 `true`（信任所有代理）、數字（信任幾層），或 IP/CIDR 清單。直接對外服務時請留空，否則使用者可以偽造 `X-Forwarded-For`。
+> ⚠️ **Always set `TRUST_PROXY` behind a reverse proxy**. With Nginx, Caddy or Cloudflare in front and no setting, everyone looks like the same IP and gets rate-limited together.
+> It can be `true` (trust all proxies), a number (trust that many hops), or a list of IPs/CIDRs. Leave it empty when serving directly, otherwise users can spoof `X-Forwarded-For`.
 >
-> 公開上線時，建議再加一層 Cloudflare（WAF、Bot Fight Mode，或在異常時啟用 Turnstile 驗證）。這需要你的 Cloudflare 帳號，所以沒有寫在程式裡。
+> For a public launch, adding Cloudflare (WAF, Bot Fight Mode, or Turnstile challenges during incidents) is recommended. That needs your own Cloudflare account, so it isn't built into the code.
 
-## 連結安全檢查（`server/src/linkSafety.ts`）
+## Link safety checks (`server/src/linkSafety.ts`)
 
-影片說明裡的連結不會直接連出去。使用者點連結時，前端先開「即將離開本站」確認視窗，呼叫 `GET /api/link-check?u=<網址>`，顯示真正的目的地與警告，使用者按「前往」才離開。`link_click` 使用紀錄改在按「前往」時記錄。
+Links in video descriptions never open directly. When a user clicks one, the frontend opens a "you are leaving this site" dialog, calls `GET /api/link-check?u=<url>`, and shows the real destination and any warnings; the user leaves only after clicking "Continue". The `link_click` usage event is recorded when "Continue" is clicked.
 
-**1. 靜態規則**（套用在最終網址上）
+**1. Static rules** (applied to the final URL)
 
-| 代碼 | 等級 | 情況 |
+| Code | Level | Condition |
 |---|---|---|
-| `executable` | ⛔ danger | 指向執行檔（`.exe`、`.msi`、`.apk`、`.bat`、`.scr`、`.dmg` …），包括 `song.mid.exe` 這種雙副檔名 |
-| `userinfo` | ⛔ danger | 網址夾帶帳密格式，例如 `https://youtube.com@evil.example/` |
-| `private-address` | ⛔ danger | 指向內網、本機、保留位址（含 `169.254.169.254`）或 `localhost` / `.local` / `.internal` |
-| `ip-host` | ⚠️ warn | 直接使用公開 IP |
-| `punycode` | ⚠️ warn | 網域含 `xn--`（可能用相似字元冒充其他網站） |
-| `port` | ⚠️ warn | 非 80 / 443 的連接埠 |
-| `http` | ℹ️ info | 未加密連線 |
-| `known-host` / `trusted` | ℹ️ info | 常見分享站 / 自由授權網站 |
+| `executable` | ⛔ danger | Points to an executable (`.exe`, `.msi`, `.apk`, `.bat`, `.scr`, `.dmg` …), including double extensions like `song.mid.exe` |
+| `userinfo` | ⛔ danger | URL embeds credentials, e.g. `https://youtube.com@evil.example/` |
+| `private-address` | ⛔ danger | Points to a private, loopback or reserved address (including `169.254.169.254`) or `localhost` / `.local` / `.internal` |
+| `ip-host` | ⚠️ warn | Uses a public IP directly |
+| `punycode` | ⚠️ warn | Domain contains `xn--` (may impersonate another site with look-alike characters) |
+| `port` | ⚠️ warn | Port other than 80 / 443 |
+| `http` | ℹ️ info | Unencrypted connection |
+| `known-host` / `trusted` | ℹ️ info | Common sharing site / openly licensed site |
 
-**2. 展開短網址**：只展開 `SHORTENER_HOSTS` 裡的純轉址服務（bit.ly、tinyurl、t.co、goo.gl …）。按「前往」時，前往的是**檢查過的最終網址**，不是原本的短網址（避免檢查後被改掉目的地）。
+**2. Short-URL expansion**: only pure redirect services in `SHORTENER_HOSTS` are expanded (bit.ly, tinyurl, t.co, goo.gl …). "Continue" goes to the **checked final URL**, not the original short URL (so the destination can't be swapped after the check).
 
-SSRF 防護：
-- 伺服器**只會連線到短網址服務**。轉址目的地不是短網址服務時，只讀取 `Location` 網址，不會連過去。
-- 每一跳都自己做 DNS 解析，**任何一個**解析結果是內網 / 本機 / 保留 / metadata 位址就拒絕（含 IPv4-mapped、NAT64、6to4 內嵌的 IPv4）。
-- 連線固定使用剛檢查過的 IP（自訂 `lookup`），避免 DNS rebinding。
-- 只允許 80 / 443、最多 5 跳、每跳 3 秒逾時、不帶 cookie、不讀取網頁內容。
-- 使用者點擊時才展開；結果在記憶體快取 10 分鐘；有每 IP 頻率限制；同一個網址同時被多人檢查時只連線一次。
+SSRF protection:
+- The server **only connects to short-URL services**. When a redirect target isn't a short-URL service, only the `Location` URL is read; the server does not connect to it.
+- Each hop does its own DNS resolution and is rejected if **any** result is a private / loopback / reserved / metadata address (including IPv4 embedded via IPv4-mapped, NAT64 and 6to4).
+- Connections are pinned to the just-checked IP (custom `lookup`) to prevent DNS rebinding.
+- Only ports 80 / 443, at most 5 hops, 3-second timeout per hop, no cookies, no page content read.
+- Expansion happens only on user click; results are cached in memory for 10 minutes; there is a per-IP rate limit; concurrent checks of the same URL connect only once.
 
-**3. 封鎖清單**：原始網址、每一跳、最終網址只要有一個在封鎖清單（`url` 或 `host`），就回 `verdict: "blocked"`，前端不提供「前往」。
+**3. Blocklist**: if the original URL, any hop, or the final URL is on the blocklist (`url` or `host`), the result is `verdict: "blocked"` and the frontend offers no "Continue".
 
-`verdict`：`blocked` > `danger`（按鈕變成紅色「仍要前往」）> `warn` > `ok`。檢查失敗（例如超過頻率限制）時，前端顯示「無法完成安全檢查」，讓使用者自行決定。
+`verdict`: `blocked` > `danger` (the button turns red: "Continue anyway") > `warn` > `ok`. If the check fails (e.g. rate-limited), the frontend shows "safety check could not be completed" and lets the user decide.
 
-> ⚠️ 這只是基本檢查，**沒有**查惡意網址資料庫（Google Safe Browsing / Web Risk 等，見後續規劃），也無法辨識放在正常網站（例如 Google Drive）上的惡意檔案。
+> ⚠️ This is only a basic check. It does **not** query malicious-URL databases (Google Safe Browsing / Web Risk, etc.; see future plans), and it can't detect malicious files hosted on legitimate sites (e.g. Google Drive).
 
-要新增短網址服務，把網域加到 `SHORTENER_HOSTS`；smart link 類（`lnk.to`、`smarturl.it`）本身是落地頁，不要加入。
+To add a short-URL service, add its domain to `SHORTENER_HOSTS`; smart-link services (`lnk.to`, `smarturl.it`) are landing pages themselves and should not be added.
 
-測試：`npm test -w server`（含 SSRF 防護、轉址、逾時、靜態規則）。
+Tests: `npm test -w server` (covers SSRF protection, redirects, timeouts and static rules).
 
-## 檢舉與下架
+## Reports and takedowns
 
-- **使用者檢舉**：每部影片和每個連結旁邊都有「檢舉」按鈕，原因分成四類：侵權、失效、不當內容、其他，可以選填聯絡方式。
-- **檢舉不會自動封鎖**：一律由人工審核，避免有人濫用檢舉來下架別人的內容。
-- **封鎖清單**：可以依 `video`（影片）、`channel`（頻道）、`url`（單一連結）、`host`（整個網域）封鎖。
-  - **在回應時過濾**：搜尋結果（包括快取裡的舊結果）、Dashboard、精選都會**立即**生效；瀏覽器端的 Dashboard 快取最多再延遲 1 分鐘。
-  - **只封鎖連結時**：保留影片，移除那個連結，並重新計算 MIDI 和下載標記。
-  - **多台 instance 同步**：每 60 秒從資料庫同步一次。
+- **User reports**: every video and every link has a "Report" button, with four reasons: infringement, broken, inappropriate, other; contact info is optional.
+- **Reports never block automatically**: all are reviewed by a human, so reports can't be abused to take down other people's content.
+- **Blocklist**: block by `video`, `channel`, `url` (single link) or `host` (whole domain).
+  - **Filtered at response time**: search results (including old cached ones), the dashboard and featured videos take effect **immediately**; the browser-side dashboard cache may lag up to 1 more minute.
+  - **When only a link is blocked**: the video stays, the link is removed, and MIDI and download badges are recomputed.
+  - **Multi-instance sync**: synced from the database every 60 seconds.
 
-在管理後台處理：
-- 「檢舉」分頁：依狀態（open / blocked / dismissed / all）列出檢舉，封鎖或駁回。
-  封鎖預設：檢舉有指定連結就封鎖該連結，否則封鎖整部影片；也可以指定封鎖範圍（例如整個頻道）。
-- 「封鎖清單」分頁：不經過檢舉直接封鎖（例如收到 Email 下架通知，value 可以填網址），或解除封鎖。
+Handled in the admin console:
+- "Reports" tab: list reports by status (open / blocked / dismissed / all), block or dismiss.
+  Default block: the reported link if one was specified, otherwise the whole video; you can also choose a scope (e.g. the whole channel).
+- "Blocklist" tab: block directly without a report (e.g. for an emailed takedown notice; value can be a URL), or unblock.
 
-收到新檢舉時，後端會寫一筆 warn 等級的日誌 `[moderation] 收到新的檢舉`，可以用來接告警。
+On each new report the backend writes a warn-level log line `[moderation] 收到新的檢舉` ("new report received"), which you can hook alerts to.
 
-## 授權標記
+## License badges
 
-所有標記都是**自動偵測的聲明**。介面上只會說「作者標示」，**不會說「合法」或「已授權」**。
+All badges are **automatically detected claims**. The UI only says "creator states", and **never says "legal" or "licensed"**.
 
-| 標記 | 條件 |
+| Badge | Condition |
 |---|---|
-| 作者標示：公有領域 | 說明提到 public domain、公有領域 |
-| 作者標示：CC 授權 | 說明提到 Creative Commons、CC BY、CC0 |
-| 作者標示：可自由使用 | 說明提到 free to use、royalty free、可自由使用 |
-| YouTube 標示 CC BY | 影片在 YouTube 設定為 CC 授權。這是**影片本身**的授權，不一定涵蓋說明裡的 MIDI 檔 |
-| 自由授權網站連結 | 說明中的 **MIDI 連結**指向 `TRUSTED_HOSTS` 的網站（只連到 IMSLP 樂譜不算） |
+| Creator states: public domain | Description mentions public domain (or 公有領域) |
+| Creator states: CC license | Description mentions Creative Commons, CC BY, CC0 |
+| Creator states: free to use | Description mentions free to use, royalty free (or 可自由使用) |
+| YouTube marks CC BY | The video is set to a CC license on YouTube. This licenses **the video itself** and doesn't necessarily cover MIDI files in the description |
+| Openly licensed site link | A **MIDI link** in the description points to a site in `TRUSTED_HOSTS` (linking only to IMSLP sheet music doesn't count) |
 
-偵測規則刻意保持狹窄：「free download」「free MIDI」只代表免費下載，不算授權。
+Detection is deliberately narrow: "free download" or "free MIDI" only means free of charge, not a license.
 
-`TRUSTED_HOSTS` 只收錄**已查證網站本身授權聲明**的來源，查證日期 2026-12-04：
+`TRUSTED_HOSTS` only includes sources **whose own licensing statements have been verified**, as of 2026-12-04:
 
-| 網站 | 是否收錄 | 原因 |
+| Site | Included | Reason |
 |---|---|---|
-| **Mutopia Project** | ✅ 收錄 | 官網 legal 頁聲明所有作品採 CC BY / CC BY-SA 或公有領域，實際授權依各作品頁面 |
-| **IMSLP** | ✅ 收錄 | 聲明收錄公有領域與自由授權（CC BY / BY-SA / CC0）作品，依加拿大著作權法判斷 |
-| BitMidi | ❌ 不收錄 | 網站沒有授權聲明，檔案來源不明 |
-| MuseScore | ❌ 不收錄 | 無法查證：網站拒絕存取 |
-| piano-midi.de | ❌ 不收錄 | 無法查證 |
+| **Mutopia Project** | ✅ Yes | Its legal page states all works are CC BY / CC BY-SA or public domain; the actual license is on each work's page |
+| **IMSLP** | ✅ Yes | States it hosts public-domain and openly licensed (CC BY / BY-SA / CC0) works, judged under Canadian copyright law |
+| BitMidi | ❌ No | No licensing statement; file origins unknown |
+| MuseScore | ❌ No | Could not verify: the site refused access |
+| piano-midi.de | ❌ No | Could not verify |
 
-「自由授權網站」和連結種類分開判斷：這些網站不一定提供 MIDI 檔，所以連到它們的連結不會自動被當成「MIDI 連結」。
+"Openly licensed site" is judged separately from link type: these sites don't necessarily offer MIDI files, so links to them aren't automatically treated as "MIDI links".
 
-請注意：**曲子是公版，不代表 MIDI 檔是公版**。編曲或輸入 MIDI 的人可能對那個檔案擁有著作權。
+Note: **a public-domain piece doesn't mean the MIDI file is public domain**. Whoever arranged or sequenced the MIDI may hold copyright in that file.
 
-## 法律頁面（草稿）
+## Legal pages (draft)
 
-| 頁面 | 內容 |
+| Page | Content |
 |---|---|
-| `/about` | 關於本站與免責聲明 |
-| `/terms` | 服務條款：同意 YouTube 服務條款、第三方連結免責、檢舉下架程序 |
-| `/privacy` | 隱私權政策：依 YouTube API 開發者政策 III.A.2 的要求項目撰寫，並提供自行刪除紀錄的按鈕 |
+| `/about` | About the site and disclaimer |
+| `/terms` | Terms of service: agreement to the YouTube Terms of Service, third-party link disclaimer, report and takedown process |
+| `/privacy` | Privacy policy: written to the items required by YouTube API Developer Policy III.A.2, with a button to delete your own records |
 
-其他相關功能：
-- **第一次進站**：會跳出同意視窗，要求同意本站條款、YouTube 服務條款，以及本站和 Google 的隱私權政策。同意前：
-  - 不顯示首頁內容和播放器。
-  - 不能搜尋。
-  - 不在使用者裝置上產生匿名 ID，也不記錄任何使用紀錄。
-  - 法律頁面可以正常閱讀。
-- **頁尾**：一直顯示免責聲明和各政策連結。
-- **條款有重大修改時**：遞增 `CONSENT_VERSION`，所有人會被要求重新同意。
+Related behavior:
+- **First visit**: a consent dialog asks the user to agree to the site's terms, the YouTube Terms of Service, and the privacy policies of this site and Google. Before agreeing:
+  - Home page content and the player are hidden.
+  - Search is disabled.
+  - No anonymous ID is created on the user's device and no usage is recorded.
+  - Legal pages can be read normally.
+- **Footer**: always shows the disclaimer and policy links.
+- **On material changes to the terms**: increment `CONSENT_VERSION` and everyone is asked to agree again.
 
-營運者資訊從環境變數讀取。**沒有設定時，頁面會用紅字顯示「未設定」，程式不會自己編造：**
-- `OPERATOR_NAME`：營運者名稱
-- `CONTACT_EMAIL`：聯絡信箱
-- `GOVERNING_LAW`：準據法
-- `LEGAL_EFFECTIVE_DATE`：生效日期
+Operator information comes from environment variables. **If unset, the pages show "not set" in red; the code never makes anything up:**
+- `OPERATOR_NAME`: operator name
+- `CONTACT_EMAIL`: contact email
+- `GOVERNING_LAW`: governing law
+- `LEGAL_EFFECTIVE_DATE`: effective date
 
-> ⚠️ 法律頁面是**草稿**，上線前請由律師審閱。特別是：
-> - 台灣《著作權法》網路服務提供者的安全港要件。
-> - 本站依 YouTube 資料做的分類和排序，是否符合 YouTube 開發者政策 III.C.5（不得修改搜尋結果）與 III.E.4.h（衍生指標）。
-> - 連結層級的下架，與 III.I.4（不得移除 API Data 中的連結）之間的關係。
-> - 檢舉紀錄與封鎖清單會**無限期**保留影片 ID 和連結（為了持續執行下架），這和 III.E.4 的 30 天規則之間的關係。
->   `events` 裡的影片 ID 和連結 30 天後會清除，只保留事件種類與時間。
-> - 尚未處理 YouTube API 服務條款 9.2 要求的**歐盟使用者同意政策**（EU User Consent Policy）。如果服務對象包含歐盟使用者，需要另外處理。
+> ⚠️ The legal pages are **drafts**; have a lawyer review them before launch. In particular:
+> - Safe-harbor requirements for online service providers under Taiwan's Copyright Act.
+> - Whether the site's categorization and ranking of YouTube data comply with YouTube Developer Policies III.C.5 (no modifying search results) and III.E.4.h (derived metrics).
+> - How link-level takedowns relate to III.I.4 (no removing links in API Data).
+> - Reports and the blocklist keep video IDs and links **indefinitely** (to keep takedowns enforced); how this relates to the 30-day rule in III.E.4.
+>   Video IDs and links in `events` are cleared after 30 days, keeping only event type and time.
+> - The **EU User Consent Policy** required by YouTube API Services Terms 9.2 is not yet handled. If the service targets EU users, this needs separate work.
 
-## 公開上線檢查清單
+## Public launch checklist
 
-- [ ] `infra/.env`：設定 `OPERATOR_NAME`、`CONTACT_EMAIL`、`GOVERNING_LAW`、`LEGAL_EFFECTIVE_DATE`。
-- [ ] 在反向代理（Caddy / Nginx / Cloudflare）設定 HTTPS，並設定 `TRUST_PROXY`。
-- [ ] 登入管理後台後用 `GET /api/admin/whoami` 從**另一台電腦**確認伺服器看到的是使用者的真實 IP。如果每個人都顯示同一個 IP，例如 Docker gateway 的 `172.x.x.x`，頻率限制會把所有人當成同一個人。
-- [ ] 換一把新的 YouTube API key，限制只能用 YouTube Data API v3，並限制伺服器 IP。
-- [ ] 產生新的 `ADMIN_TOKEN`（初始化金鑰）和資料庫密碼，並在 `/admin` 建立第一個管理者、設定 TOTP。
-- [ ] 請律師審閱法律頁面。
-- [ ] 接上 `[moderation] 收到新的檢舉` 日誌告警，確保能在承諾的工作天數內處理。
-- [ ] 流量變大後，依 YouTube 政策申請擴充配額（需要隱私權政策頁面的公開網址）。
+- [ ] `infra/.env`: set `OPERATOR_NAME`, `CONTACT_EMAIL`, `GOVERNING_LAW`, `LEGAL_EFFECTIVE_DATE`.
+- [ ] Set up HTTPS on the reverse proxy (Caddy / Nginx / Cloudflare) and set `TRUST_PROXY`.
+- [ ] After logging into the console, call `GET /api/admin/whoami` from **another computer** to confirm the server sees the user's real IP. If everyone shows the same IP, e.g. the Docker gateway's `172.x.x.x`, rate limiting will treat everyone as one person.
+- [ ] Rotate to a new YouTube API key restricted to YouTube Data API v3 and to the server's IP.
+- [ ] Generate a new `ADMIN_TOKEN` (setup key) and database password, then create the first admin at `/admin` and set up TOTP.
+- [ ] Have a lawyer review the legal pages.
+- [ ] Hook alerts to the `[moderation] 收到新的檢舉` log line so reports are handled within the promised business days.
+- [ ] As traffic grows, apply for a quota extension per YouTube policy (requires a public URL for the privacy policy page).
 
-## 使用紀錄（PostgreSQL）
+## Usage tracking (PostgreSQL)
 
-設定 `DATABASE_URL` 後，後端啟動時會自動建立資料表；舊版資料表也會自動補上新欄位，不用手動 migration。
-資料庫連線逾時是 3 秒，資料庫恢復後約 30 秒內會自動重連。資料庫有問題時的行為如下：
-- **沒有設定 `DATABASE_URL`**：只停止記錄，搜尋照常運作。
-- **有設定但連不上**：
-  - 封鎖清單**曾經載入成功**：沿用記憶體裡的清單，搜尋照常運作。
-  - 封鎖清單**從沒載入成功**（例如啟動時資料庫就掛了）：已快取的搜尋照常回應，**新的 YouTube 搜尋會被拒絕**（`MODERATION_UNAVAILABLE`），避免已下架的內容又出現。
+When `DATABASE_URL` is set, the backend creates the tables at startup and adds new columns to older tables automatically, with no manual migration.
+The database connection timeout is 3 seconds, and it reconnects within about 30 seconds after the database recovers. When the database has problems:
+- **`DATABASE_URL` not set**: only tracking stops; search works normally.
+- **Set but unreachable**:
+  - If the blocklist **has loaded successfully before**: the in-memory copy is used and search works normally.
+  - If the blocklist **has never loaded** (e.g. the database was down at startup): cached searches still respond, but **new YouTube searches are refused** (`MODERATION_UNAVAILABLE`) so taken-down content can't reappear.
 
-**怎麼算「多少人」**：瀏覽器第一次進站時會產生一組匿名 UUID，存在 localStorage，每次請求都會帶上。
-同一個瀏覽器算同一人。系統記錄的資料：
-- **IP**：不寫入資料庫，也不寫入日誌（日誌只記 method 和不含 query string 的路徑）；只在記憶體中用於頻率限制。
-  例外：**管理後台會記錄管理者的操作與 IP**（稽核紀錄與 session），訪客不受影響。
-- **個資**：唯一的個資是使用者在檢舉表單中**自願填寫**的聯絡方式，結案一年後自動清除。
-- **保存期限**：使用紀錄保存 `EVENTS_RETENTION_DAYS` 天（預設 400）後自動刪除。
-- **自行刪除**：使用者可在隱私權政策頁面按「刪除我的使用紀錄」，立即刪除自己的紀錄（`POST /api/privacy/delete`）。
-清除瀏覽器資料、換瀏覽器或用無痕模式，都會被算成新的訪客。
+**How "people" are counted**: on first visit the browser generates an anonymous UUID, stores it in localStorage, and sends it with every request.
+One browser counts as one person. What the system records:
+- **IP**: not written to the database or logs (logs record only the method and the path without query string); used only in memory for rate limiting.
+  Exception: **the admin console records admins' actions and IPs** (audit log and sessions); visitors are unaffected.
+- **Personal data**: the only personal data is contact info users **voluntarily enter** in the report form, deleted automatically one year after the report is closed.
+- **Retention**: usage records are deleted automatically after `EVENTS_RETENTION_DAYS` days (default 400).
+- **Self-service deletion**: users can click "Delete my usage records" on the privacy policy page to delete their records immediately (`POST /api/privacy/delete`).
+Clearing browser data, switching browsers, or using private mode all count as a new visitor.
 
-### 時間一律用 UTC
+### All times are UTC
 
-- 所有時間欄位都是 `timestamptz`，資料庫和連線 session 都設成 UTC（compose 裡設定 `-c timezone=UTC`）。
-- API 回傳的時間一律是 ISO 8601 UTC 格式，例如 `2026-12-04T06:31:03.660Z`。
-- 前端用 `Intl` 自動轉成使用者瀏覽器所在的時區顯示。
+- All time columns are `timestamptz`, and both the database and connection sessions are set to UTC (`-c timezone=UTC` in compose).
+- API timestamps are always ISO 8601 UTC, e.g. `2026-12-04T06:31:03.660Z`.
+- The frontend uses `Intl` to display them in the browser's time zone.
 
-| 資料表 | 內容 |
+| Table | Content |
 |---|---|
-| `visitors` | 每個匿名訪客的首次與最後造訪時間 |
-| `events` | `page_view` 進站、`search` 搜尋（關鍵字、頁數、結果數、MIDI 數、是否快取、錯誤碼、耗時）、`video_select` 選影片、`link_click` 點下載連結 |
-| `videos` | 搜尋結果出現過的影片：標題、讚數、觀看數、擷取出的連結 |
-| `featured_videos` | 精選影片 |
-| `search_cache` | 搜尋結果快取（L2） |
-| `reports` | 使用者檢舉 |
-| `blocklist` | 封鎖清單 |
+| `visitors` | First and last visit time of each anonymous visitor |
+| `events` | `page_view` visits, `search` (keyword, page, result count, MIDI count, cached or not, error code, duration), `video_select` video picks, `link_click` download link clicks |
+| `videos` | Videos that appeared in search results: title, likes, views, extracted links |
+| `featured_videos` | Featured videos |
+| `search_cache` | Search result cache (L2) |
+| `reports` | User reports |
+| `blocklist` | Blocklist |
 
-### 統計 API
+### Stats API
 
-管理後台的「總覽」分頁使用 `GET /api/admin/stats?days=30&tz=Asia/Taipei`（需要登入）。
-tz 用來決定「每日」怎麼切，預設 UTC；前端會帶使用者瀏覽器的時區。
+The console's "Overview" tab uses `GET /api/admin/stats?days=30&tz=Asia/Taipei` (login required).
+`tz` decides how "daily" is split, default UTC; the frontend sends the browser's time zone.
 
-會回傳以下資料：
-- 總訪客數、今日訪客數、今日搜尋數。
-- 今天（太平洋時間，也就是 YouTube 配額重置的那一天）實際打到 YouTube 搜尋 API 的次數。
-- 每日訪客、進站、搜尋、點擊數。
-- 熱門關鍵字、零結果的關鍵字、熱門影片。
+It returns:
+- Total visitors, today's visitors, today's searches.
+- How many times the YouTube search API was actually called today (Pacific Time, i.e. the day YouTube's quota resets).
+- Daily visitors, visits, searches, clicks.
+- Top keywords, zero-result keywords, top videos.
 
-### 常用 SQL
+### Useful SQL
 
 ```sql
--- 每日不重複訪客（切日時區自己指定）
+-- Daily unique visitors (choose the day-boundary time zone yourself)
 SELECT (created_at AT TIME ZONE 'Asia/Taipei')::date AS day, count(DISTINCT visitor_id)
 FROM events GROUP BY 1 ORDER BY 1 DESC;
 
--- 熱門搜尋
+-- Top searches
 SELECT lower(query), count(*) FROM events WHERE type = 'search' AND page = 1
 GROUP BY 1 ORDER BY 2 DESC LIMIT 20;
 
--- 最常被點的下載網站
+-- Most-clicked download sites
 SELECT split_part(url, '/', 3) AS host, count(*) FROM events WHERE type = 'link_click'
 GROUP BY 1 ORDER BY 2 DESC;
 ```
 
 ## API
 
-| Method | Path | 說明 |
+| Method | Path | Description |
 |---|---|---|
-| GET | `/api/health` | 健康檢查，會回傳是否已設定 API key 和資料庫 |
-| GET | `/api/search?q=歌名&pageToken=&page=` | 搜尋 MIDI 影片，每次最多 30 部，依推薦順序排序。header `X-Visitor-Id` 用來記錄訪客 |
-| GET | `/api/dashboard` | 首頁 Dashboard：精選、熱門、最近在看、大家搜過的 MIDI 影片 |
-| POST | `/api/track` | 前端事件：`page_view`、`video_select`、`link_click` |
-| GET | `/api/link-check?u=網址` | 連結安全檢查：展開短網址、回傳最終網址、警告與 `verdict` |
-| GET | `/api/admin/stats?days=30&tz=` | 使用統計 🔒 |
-| GET / POST | `/api/admin/featured` | 列出或加入精選 🔒 |
-| DELETE | `/api/admin/featured/:videoId` | 移除精選 🔒 |
-| GET / DELETE | `/api/admin/cache?q=` | 查看快取狀態與今日配額用量（回傳 `{cache, quota}`），或清除搜尋快取 🔒 |
-| GET | `/api/admin/whoami` | 伺服器看到的用戶端 IP，用來檢查 `TRUST_PROXY` 🔒 |
-| GET | `/api/config` | 網站與營運者設定（法律頁面用） |
-| POST | `/api/reports` | 使用者檢舉 |
-| POST | `/api/privacy/delete` | 使用者刪除自己的使用紀錄 |
-| GET | `/api/admin/reports?status=open` | 檢舉清單 🔒 |
-| POST | `/api/admin/reports/:id/resolve` | 結案（封鎖或駁回）🔒 |
-| GET / POST | `/api/admin/blocklist` | 封鎖清單 / 直接封鎖 🔒 |
-| DELETE | `/api/admin/blocklist/:id` | 解除封鎖 🔒 |
-| GET / POST | `/api/admin/setup` | 第一個管理者的網頁初始化（只在沒有管理者時可用） |
-| POST | `/api/admin/auth/login`、`/api/admin/auth/totp` | 登入（帳密 → TOTP） |
-| GET / POST | `/api/admin/auth/me`、`logout`、`password`、`devices` | 我的帳號、登出、改密碼、信任裝置 🔒 |
-| GET / POST | `/api/admin/users`… | 管理者帳號 🔒 |
-| GET | `/api/admin/audit` | 稽核紀錄 🔒 |
-| GET / PUT / DELETE | `/api/admin/settings/:key` | 線上設定 🔒 |
+| GET | `/api/health` | Health check; reports whether the API key and database are configured |
+| GET | `/api/search?q=song&pageToken=&page=` | Search MIDI videos, up to 30 per call, in recommended order. Header `X-Visitor-Id` identifies the visitor |
+| GET | `/api/dashboard` | Home dashboard: featured, trending, recently watched, MIDI videos others searched |
+| POST | `/api/track` | Frontend events: `page_view`, `video_select`, `link_click` |
+| GET | `/api/link-check?u=url` | Link safety check: expands short URLs, returns the final URL, warnings and `verdict` |
+| GET | `/api/admin/stats?days=30&tz=` | Usage stats 🔒 |
+| GET / POST | `/api/admin/featured` | List or add featured videos 🔒 |
+| DELETE | `/api/admin/featured/:videoId` | Remove a featured video 🔒 |
+| GET / DELETE | `/api/admin/cache?q=` | View cache status and today's quota usage (returns `{cache, quota}`), or clear the search cache 🔒 |
+| GET | `/api/admin/whoami` | Client IP as seen by the server, for checking `TRUST_PROXY` 🔒 |
+| GET | `/api/config` | Site and operator settings (for legal pages) |
+| POST | `/api/reports` | User report |
+| POST | `/api/privacy/delete` | User deletes their own usage records |
+| GET | `/api/admin/reports?status=open` | Report list 🔒 |
+| POST | `/api/admin/reports/:id/resolve` | Resolve (block or dismiss) 🔒 |
+| GET / POST | `/api/admin/blocklist` | Blocklist / block directly 🔒 |
+| DELETE | `/api/admin/blocklist/:id` | Unblock 🔒 |
+| GET / POST | `/api/admin/setup` | Web setup of the first admin (only while no admin exists) |
+| POST | `/api/admin/auth/login`, `/api/admin/auth/totp` | Login (password → TOTP) |
+| GET / POST | `/api/admin/auth/me`, `logout`, `password`, `devices` | My account, logout, change password, trusted devices 🔒 |
+| GET / POST | `/api/admin/users`… | Admin accounts 🔒 |
+| GET | `/api/admin/audit` | Audit log 🔒 |
+| GET / PUT / DELETE | `/api/admin/settings/:key` | Live settings 🔒 |
 
-🔒 = 需要管理後台登入後的 session cookie（`docs/admin-design.md`）
+🔒 = requires an admin console session cookie (`docs/admin-design.md`)
 
-錯誤碼：
-- `YOUTUBE_API_KEY_MISSING` (503)：沒有設定 API key。
-- `QUOTA_EXCEEDED` (429)：當日配額已用完。
-- `API_KEY_INVALID` (500)：API key 無效。
-- `YOUTUBE_UNREACHABLE` (502)：連不到 YouTube。
-- `RATE_LIMITED` / `RATE_LIMITED_NEW_SEARCH` (429)：超過頻率限制。
-- `DAILY_BUDGET_EXHAUSTED` (503)：全站今日新搜尋額度已用完。
-- `MODERATION_UNAVAILABLE` (503)：封鎖清單無法載入，暫停新搜尋。
+Error codes:
+- `YOUTUBE_API_KEY_MISSING` (503): API key not configured.
+- `QUOTA_EXCEEDED` (429): daily quota used up.
+- `API_KEY_INVALID` (500): invalid API key.
+- `YOUTUBE_UNREACHABLE` (502): can't reach YouTube.
+- `RATE_LIMITED` / `RATE_LIMITED_NEW_SEARCH` (429): rate limit exceeded.
+- `DAILY_BUDGET_EXHAUSTED` (503): site-wide new-search budget for today used up.
+- `MODERATION_UNAVAILABLE` (503): blocklist can't be loaded; new searches paused.
 
-## 連結判斷規則（`server/src/links.ts`）
+## Link classification rules (`server/src/links.ts`)
 
-| 分類 | 條件 |
+| Category | Condition |
 |---|---|
-| **MIDI** | 網址以 `.mid` / `.midi` 結尾；或來自 MIDI 分享站（musescore、onlinesequencer、bitmidi…）；或同一行、上一行文字提到 MIDI |
-| **下載** | 來自檔案分享或創作者平台（Google Drive、MEGA、Dropbox、Patreon、Gumroad…） |
-| **其他** | 其餘連結 |
+| **MIDI** | URL ends in `.mid` / `.midi`; or comes from a MIDI sharing site (musescore, onlinesequencer, bitmidi…); or the same or previous line mentions MIDI |
+| **Download** | Comes from a file-sharing or creator platform (Google Drive, MEGA, Dropbox, Patreon, Gumroad…) |
+| **Other** | Everything else |
 
-要支援新的站點，把網域加到 `MIDI_HOSTS` 或 `DOWNLOAD_HOSTS` 即可。
+To support a new site, add its domain to `MIDI_HOSTS` or `DOWNLOAD_HOSTS`.
 
-## 授權條款
+## License
 
-本專案程式碼以 [Apache License 2.0](LICENSE) 釋出，著作權聲明見 [NOTICE](NOTICE)。
+This project's code is released under the [Apache License 2.0](LICENSE); see [NOTICE](NOTICE) for the copyright notice.
 
-- Apache-2.0 適用於 v1.1.0 之後的版本。先前已以 MIT 釋出的程式碼（v1.0.0、v1.1.0，以及改用 Apache-2.0 之前 `main` 上的 commit）仍可依 MIT 使用。
-- 第三方套件依各自授權使用；其中 `@spotify/basic-pitch` 與 `@tensorflow/tfjs` 採 Apache-2.0，散佈打包後的前端時請保留其授權聲明。
-- 使用 YouTube Data API 仍須遵守 [YouTube API 服務條款](https://developers.google.com/youtube/terms/api-services-terms-of-service)。
-- 本授權只涵蓋本專案程式碼，不涵蓋網站列出的影片或 MIDI 檔案。
+- Apache-2.0 applies to versions after v1.1.0. Code previously released under MIT (v1.0.0, v1.1.0, and commits on `main` before the switch to Apache-2.0) remains available under MIT.
+- Third-party packages are used under their own licenses; `@spotify/basic-pitch` and `@tensorflow/tfjs` are Apache-2.0, so keep their license notices when distributing the bundled frontend.
+- Use of the YouTube Data API is still subject to the [YouTube API Services Terms of Service](https://developers.google.com/youtube/terms/api-services-terms-of-service).
+- This license covers only this project's code, not the videos or MIDI files listed on the site.
