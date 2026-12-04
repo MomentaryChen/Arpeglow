@@ -514,3 +514,11 @@ GROUP BY 1 ORDER BY 2 DESC;
 | **其他** | 其餘連結 |
 
 要支援新的站點，把網域加到 `MIDI_HOSTS` 或 `DOWNLOAD_HOSTS` 即可。
+
+## 授權條款
+
+本專案程式碼以 [MIT License](LICENSE) 釋出，適用於 v1.0.0 起的所有版本（包含加入 LICENSE 檔之前已發布的 v1.0.0 與 v1.1.0）。
+
+- 第三方套件依各自授權使用；其中 `@spotify/basic-pitch` 與 `@tensorflow/tfjs` 採 Apache-2.0，散佈打包後的前端時請保留其授權聲明。
+- 使用 YouTube Data API 仍須遵守 [YouTube API 服務條款](https://developers.google.com/youtube/terms/api-services-terms-of-service)。
+- 本授權只涵蓋本專案程式碼，不涵蓋網站列出的影片或 MIDI 檔案。
