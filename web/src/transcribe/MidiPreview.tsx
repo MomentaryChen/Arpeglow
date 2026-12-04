@@ -120,12 +120,14 @@ export function MidiPreview({ notes, duration, original = null }: Props) {
         </span>
         {original && (
           <>
-            <label>
-              <input type="checkbox" checked={mixSynth} onChange={(e) => setMixSynth(e.target.checked)} /> 轉譜結果
-            </label>
-            <label>
-              <input type="checkbox" checked={mixOrig} onChange={(e) => setMixOrig(e.target.checked)} /> 原音
-            </label>
+            <span className="toggle-group" role="group" aria-label="播放內容">
+              <label>
+                <input type="checkbox" checked={mixSynth} onChange={(e) => setMixSynth(e.target.checked)} /> 轉譜結果
+              </label>
+              <label>
+                <input type="checkbox" checked={mixOrig} onChange={(e) => setMixOrig(e.target.checked)} /> 原音
+              </label>
+            </span>
             <span className="muted small">兩個都勾可以疊在一起比對</span>
           </>
         )}

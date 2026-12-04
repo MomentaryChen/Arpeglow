@@ -57,7 +57,11 @@ export function LinkGate({
         <h2>即將離開本站</h2>
         <p className="muted small">{link.label || '影片說明中的連結'}</p>
 
-        {!check && !error && <p className="gate-loading">正在檢查連結…</p>}
+        {!check && !error && (
+          <p className="gate-loading">
+            <span className="spinner" aria-hidden /> 正在檢查連結…
+          </p>
+        )}
 
         {check && (
           <>

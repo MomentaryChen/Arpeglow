@@ -204,10 +204,10 @@ export function PrivacyPage({ config }: { config: SiteConfig }) {
       <h2>2. 我們收集的資料</h2>
       <ul>
         <li>
-          <strong>匿名訪客 ID</strong>：第一次進站時在你的瀏覽器產生一組隨機 ID，用來計算使用人數。它不包含你的姓名、帳號或任何可直接識別你的資料。
+          <strong>匿名訪客 ID</strong>：你第一次搜尋時，本站會先請你同意本政策；同意之後才在你的瀏覽器產生一組隨機 ID，用來計算使用人數。同意之前本站不產生這個 ID，也不記錄任何使用紀錄。它不包含你的姓名、帳號或任何可直接識別你的資料。
         </li>
         <li>
-          <strong>使用紀錄</strong>：進站、搜尋關鍵字、點開了哪部影片、點了哪個連結，以及瀏覽器版本資訊（User-Agent）。
+          <strong>使用紀錄</strong>（同意之後才記錄）：進站、搜尋關鍵字、點開了哪部影片、點了哪個連結，以及瀏覽器版本資訊（User-Agent）。你在「音檔轉 MIDI」與「MIDI 試聽」裡的操作不會被記錄，你選的檔案也不會上傳。
         </li>
         <li>
           <strong>檢舉資料</strong>：你在檢舉表單中自願填寫的說明與聯絡方式，只用於處理該次檢舉。
@@ -221,7 +221,10 @@ export function PrivacyPage({ config }: { config: SiteConfig }) {
       </ul>
       <h2>3. 儲存在你裝置上的資料</h2>
       <ul>
-        <li>本站在瀏覽器的 localStorage 儲存匿名訪客 ID 與你同意本政策的紀錄。本站對一般訪客不使用 cookie；只有管理者登入後台時，會使用維持登入狀態所需的 cookie。</li>
+        <li>
+          本站在瀏覽器的 localStorage 儲存：匿名訪客 ID 與你同意本政策的紀錄（同意之後才儲存）；以及你選擇的顯示主題（深色 / 淺色），只在你按下主題切換按鈕時儲存，用來記住你的偏好，不會傳送到伺服器。本站對一般訪客不使用
+          cookie；只有管理者登入後台時，會使用維持登入狀態所需的 cookie。
+        </li>
         <li>
           本站嵌入的 YouTube 播放器使用隱私強化模式（youtube-nocookie.com）且不自動播放；當你播放影片時，YouTube
           可能在你的瀏覽器存取或設定 cookie 等資料，這部分受 Google 隱私權政策規範。

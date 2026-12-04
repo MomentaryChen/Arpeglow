@@ -1,4 +1,4 @@
-import { memo, useMemo } from 'react';
+import { memo, useEffect, useMemo, useRef, type RefObject } from 'react';
 import type { Note } from './engine';
 
 const LOW = 21; // A0
@@ -47,13 +47,46 @@ export function PianoKeyboard({ notes, position, onKey }: Props) {
   // 只有亮起的鍵改變時才重畫 88 個鍵
   const activeKey = [...active].sort((a, b) => a - b).join(',');
   const activeSet = useMemo(() => new Set(activeKey ? activeKey.split(',').map(Number) : []), [activeKey]);
-  return <Keys active={activeSet} onKey={onKey} />;
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  // 螢幕比鍵盤窄（手機）時會左右捲動：一開始置中在中央 C，播放時亮起的鍵跑出畫面就捲過去
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el && el.scrollWidth > el.clientWidth) el.scrollLeft = keyCenter(el, 60) - el.clientWidth / 2;
+  }, []);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || el.scrollWidth <= el.clientWidth || activeSet.size === 0) return;
+    const xs = [...activeSet].map((p) => keyCenter(el, p));
+    const lo = Math.min(...xs);
+    const hi = Math.max(...xs);
+    const margin = 24;
+    if (lo >= el.scrollLeft + margin && hi <= el.scrollLeft + el.clientWidth - margin) return;
+    el.scrollTo({ left: (lo + hi) / 2 - el.clientWidth / 2, behavior: 'smooth' });
+  }, [activeSet]);
+
+  return <Keys active={activeSet} onKey={onKey} scrollRef={scrollRef} />;
 }
 
-const Keys = memo(function Keys({ active, onKey }: { active: Set<number>; onKey: (pitch: number) => void }) {
+/** 某個音高的琴鍵中心在捲動內容中的 x 座標（px） */
+function keyCenter(el: HTMLDivElement, pitch: number): number {
+  const k = KEYS[Math.min(Math.max(pitch, LOW), HIGH) - LOW];
+  const w = el.scrollWidth / WHITE_COUNT;
+  return k.black ? (k.slot + 1) * w : (k.slot + 0.5) * w;
+}
+
+const Keys = memo(function Keys({
+  active,
+  onKey,
+  scrollRef,
+}: {
+  active: Set<number>;
+  onKey: (pitch: number) => void;
+  scrollRef: RefObject<HTMLDivElement | null>;
+}) {
   const w = 100 / WHITE_COUNT;
   return (
-    <div className="kbd-scroll">
+    <div className="kbd-scroll" ref={scrollRef}>
       <div className="kbd" role="group" aria-label="鋼琴鍵盤，點琴鍵可以試音">
         {KEYS.map((k) => (
           <button
