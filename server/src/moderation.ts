@@ -150,14 +150,15 @@ export class Blocklist {
     return row;
   }
 
-  async remove(id: number): Promise<boolean> {
+  /** 解除封鎖；回傳被刪除的 {kind, value}（稽核用），找不到回 null */
+  async remove(id: number): Promise<{ kind: BlockKind; value: string } | null> {
     const row = await this.db.exec(async (p) => {
       const r = await p.query(`DELETE FROM blocklist WHERE id = $1 RETURNING kind, value`, [id]);
       return r.rows[0];
     });
-    if (!row) return false;
+    if (!row) return null;
     this.sets[row.kind as BlockKind]?.delete(row.value);
-    return true;
+    return { kind: row.kind as BlockKind, value: row.value };
   }
 
   list() {

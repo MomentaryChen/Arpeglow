@@ -109,6 +109,69 @@ CREATE TABLE IF NOT EXISTS featured_videos (
   sort_order  int NOT NULL DEFAULT 0,
   created_at  timestamptz NOT NULL DEFAULT now()
 );
+
+-- ===== 管理後台（docs/admin-design.md）=====
+CREATE TABLE IF NOT EXISTS admin_users (
+  id                   bigserial PRIMARY KEY,
+  username             text NOT NULL UNIQUE,          -- 一律存小寫，3–32 字 [a-z0-9_.-]
+  password_hash        text NOT NULL,                 -- scrypt$16384$8$1$<salt b64>$<hash b64>
+  totp_secret          text,                          -- base32；NULL = 尚未設定
+  totp_enabled         boolean NOT NULL DEFAULT false,
+  totp_last_step       bigint NOT NULL DEFAULT 0,
+  disabled             boolean NOT NULL DEFAULT false,
+  failed_attempts      int NOT NULL DEFAULT 0,
+  locked_until         timestamptz,
+  password_changed_at  timestamptz NOT NULL DEFAULT now(),
+  last_login_at        timestamptz,
+  created_at           timestamptz NOT NULL DEFAULT now(),
+  created_by           text
+);
+
+CREATE TABLE IF NOT EXISTS admin_sessions (
+  token_hash    text PRIMARY KEY,                     -- sha256 hex
+  user_id       bigint NOT NULL REFERENCES admin_users(id) ON DELETE CASCADE,
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  last_seen_at  timestamptz NOT NULL DEFAULT now(),
+  expires_at    timestamptz NOT NULL,                 -- 絕對過期
+  ip            text,
+  user_agent    text
+);
+CREATE INDEX IF NOT EXISTS admin_sessions_user_idx ON admin_sessions (user_id);
+
+CREATE TABLE IF NOT EXISTS admin_trusted_devices (
+  id            bigserial PRIMARY KEY,
+  token_hash    text NOT NULL UNIQUE,
+  user_id       bigint NOT NULL REFERENCES admin_users(id) ON DELETE CASCADE,
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  last_used_at  timestamptz,
+  expires_at    timestamptz NOT NULL,
+  revoked_at    timestamptz,
+  ip            text,
+  user_agent    text
+);
+CREATE INDEX IF NOT EXISTS admin_trusted_devices_user_idx ON admin_trusted_devices (user_id);
+
+-- 稽核紀錄：絕不放密碼、TOTP code、secret、token；未登入者的失敗登入不記 IP
+CREATE TABLE IF NOT EXISTS admin_audit (
+  id          bigserial PRIMARY KEY,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  actor       text NOT NULL,
+  action      text NOT NULL,
+  target      text,
+  detail      jsonb,
+  ok          boolean NOT NULL DEFAULT true,
+  ip          text
+);
+CREATE INDEX IF NOT EXISTS admin_audit_created_at_idx ON admin_audit (created_at);
+CREATE INDEX IF NOT EXISTS admin_audit_actor_idx ON admin_audit (actor, created_at);
+
+-- 線上設定：env 是預設值，這裡的值優先
+CREATE TABLE IF NOT EXISTS settings (
+  key         text PRIMARY KEY,
+  value       jsonb NOT NULL,
+  updated_at  timestamptz NOT NULL DEFAULT now(),
+  updated_by  text
+);
 `;
 
 const RETRY_MS = 30_000;
@@ -209,6 +272,24 @@ export class Db {
     if (!this.pool) throw new Error('DATABASE_DISABLED');
     if (!(await this.init())) throw new Error('DATABASE_UNAVAILABLE');
     return fn(this.pool);
+  }
+
+  /** 在同一個 transaction 裡執行（修改資料 + 稽核紀錄）；任何錯誤都會 ROLLBACK 並往外丟 */
+  async tx<T>(fn: (client: pg.PoolClient) => Promise<T>): Promise<T> {
+    return this.exec(async (pool) => {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const result = await fn(client);
+        await client.query('COMMIT');
+        return result;
+      } catch (err) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw err;
+      } finally {
+        client.release();
+      }
+    });
   }
 
   private onError(err: unknown) {

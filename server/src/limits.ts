@@ -82,6 +82,11 @@ export class QuotaGuard {
 
   constructor(private budget: number) {}
 
+  /** 管理介面修改每日上限時即時生效（0 = 不限制） */
+  setBudget(budget: number): void {
+    if (Number.isInteger(budget) && budget >= 0) this.budget = budget;
+  }
+
   /** 啟動時從 events 表讀回今天（太平洋時間）已經打過幾次 YouTube，重啟不會歸零 */
   async seed(db: Db): Promise<boolean> {
     const n = await db.read(async (p) => {
