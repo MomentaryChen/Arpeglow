@@ -1,11 +1,16 @@
 import type { Note } from './engine';
+import { nearestSample, type PianoSamples } from './piano';
 
 const LOOKAHEAD_SEC = 0.4;
 const TICK_MS = 100;
+/** 放開琴鍵後的衰減時間常數（秒） */
+const RELEASE_TAU = 0.12;
 
 /**
- * 試聽用播放器：用簡單合成器播轉譜結果，也可以同時播原音做比對。
+ * 試聽用播放器：用鋼琴取樣播 MIDI 音符，也可以同時播原音做比對（只有轉譜結果才有原音）。
+ * 取樣還沒載好或載入失敗時，改用簡易合成音。
  * 音符分批排程（每 100 ms 排接下來 0.4 秒），避免一次建立上千個節點。
+ * notes 必須依開始時間排序。
  */
 export class Player {
   private ctx: AudioContext;
@@ -21,6 +26,7 @@ export class Player {
   private startCtx = 0;
   private startSong = 0;
   private duration = 0;
+  private piano: PianoSamples | null = null;
   playing = false;
   onEnded: (() => void) | null = null;
 
@@ -35,9 +41,13 @@ export class Player {
     this.origBus.connect(this.master);
   }
 
+  setPiano(piano: PianoSamples | null) {
+    this.piano = piano;
+  }
+
   setMix(synth: boolean, original: boolean) {
     const t = this.ctx.currentTime;
-    this.synthBus.gain.setTargetAtTime(synth ? 0.35 : 0, t, 0.02);
+    this.synthBus.gain.setTargetAtTime(synth ? 0.8 : 0, t, 0.02);
     this.origBus.gain.setTargetAtTime(original ? 0.8 : 0, t, 0.02);
   }
 
@@ -47,28 +57,29 @@ export class Player {
     return Math.min(this.duration, this.startSong + (this.ctx.currentTime - this.startCtx));
   }
 
-  async play(notes: Note[], original: AudioBuffer, from: number) {
+  /**
+   * 從 from 秒開始播。
+   * @param duration 歌曲長度，播到這裡就停
+   * @param original 原音；沒有就只播 MIDI
+   */
+  async play(notes: Note[], duration: number, original: AudioBuffer | null, from: number) {
     this.stop();
     if (this.ctx.state === 'suspended') await this.ctx.resume();
     this.notes = notes;
-    this.duration = original.duration;
-    this.startSong = Math.max(0, Math.min(from, original.duration));
+    this.duration = duration;
+    this.startSong = Math.max(0, Math.min(from, duration));
     this.startCtx = this.ctx.currentTime + 0.05;
-    // 從中間開始播：跳過已經結束的音符
+    // 從中間開始播：跳過已經結束的音符（後面零星已結束的音符在 schedule 裡略過）
     this.nextIdx = notes.findIndex((n) => n.start + n.duration > this.startSong);
     if (this.nextIdx < 0) this.nextIdx = notes.length;
 
-    const src = this.ctx.createBufferSource();
-    src.buffer = original;
-    src.connect(this.origBus);
-    src.start(this.startCtx, this.startSong);
-    src.onended = () => {
-      if (this.origSrc === src) {
-        this.stop(this.duration);
-        this.onEnded?.();
-      }
-    };
-    this.origSrc = src;
+    if (original && this.startSong < original.duration) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = original;
+      src.connect(this.origBus);
+      src.start(this.startCtx, this.startSong);
+      this.origSrc = src;
+    }
     this.playing = true;
     this.schedule();
     this.timer = window.setInterval(() => this.schedule(), TICK_MS);
@@ -98,35 +109,71 @@ export class Player {
     this.startSong = pos;
   }
 
+  /** 點琴鍵試音：馬上發一個音，不受「轉譜結果」開關影響，也不會被 stop() 切掉 */
+  async noteOn(pitch: number, velocity = 0.7, held = 0.6) {
+    if (this.ctx.state === 'suspended') await this.ctx.resume();
+    this.voice(this.ctx.currentTime + 0.01, pitch, velocity, held, 0, this.master, false);
+  }
+
   private schedule() {
-    const horizon = this.position + LOOKAHEAD_SEC;
+    const pos = this.position;
+    if (pos >= this.duration) {
+      this.stop(this.duration);
+      this.onEnded?.();
+      return;
+    }
+    const horizon = pos + LOOKAHEAD_SEC;
     while (this.nextIdx < this.notes.length && this.notes[this.nextIdx].start < horizon) {
-      this.voice(this.notes[this.nextIdx]);
-      this.nextIdx++;
+      const n = this.notes[this.nextIdx++];
+      const offset = Math.max(0, this.startSong - n.start); // >0：從中間開始播時，這個音已經按下一段時間
+      if (offset >= n.duration) continue; // 已經結束的音不補發，否則每次跳轉都會冒出一堆音頭
+      const when = this.startCtx + Math.max(0, n.start - this.startSong);
+      this.voice(when, n.pitch, n.velocity, n.duration - offset, offset, this.synthBus, true);
     }
   }
 
-  /** 一個很陽春的「鋼琴」：三角波 + 快速衰減，只求聽得出音高與節奏 */
-  private voice(n: Note) {
-    const offset = Math.max(0, this.startSong - n.start); // 從中間開始播時，已開始的音符從當下補發
-    const when = this.startCtx + Math.max(0, n.start - this.startSong);
-    const dur = Math.max(0.05, n.duration - offset);
-    const freq = 440 * 2 ** ((n.pitch - 69) / 12);
-    const osc = this.ctx.createOscillator();
-    osc.type = 'triangle';
-    osc.frequency.value = freq;
+  /**
+   * 發一個音。
+   * @param held 還要按住幾秒
+   * @param offset 這個音已經按下多久：從取樣的對應位置接著播，不重新起音
+   * @param track 是否列入播放中的音（stop() 時一起停掉）
+   */
+  private voice(when: number, pitch: number, velocity: number, held: number, offset: number, dest: AudioNode, track: boolean) {
     const g = this.ctx.createGain();
-    const peak = 0.15 + 0.6 * n.velocity;
-    g.gain.setValueAtTime(0, when);
-    g.gain.linearRampToValueAtTime(peak, when + 0.005);
-    g.gain.setTargetAtTime(peak * 0.3, when + 0.01, 0.4); // 鋼琴式的自然衰減
-    g.gain.setTargetAtTime(0, when + dur, 0.08); // 放開琴鍵
-    osc.connect(g).connect(this.synthBus);
-    osc.start(when);
-    osc.stop(when + dur + 0.5);
-    this.voices.add(osc);
-    osc.onended = () => {
-      this.voices.delete(osc);
+    let node: AudioScheduledSourceNode;
+    if (this.piano) {
+      const s = nearestSample(this.piano, pitch);
+      const rate = 2 ** ((pitch - s.pitch) / 12);
+      const at = s.offset + offset * rate;
+      if (at >= s.buffer.duration) return; // 取樣已經衰減完了
+      const src = this.ctx.createBufferSource();
+      src.buffer = s.buffer;
+      src.playbackRate.value = rate;
+      // 力度曲線：保留一點底，輕的音才不會整個聽不到
+      g.gain.setValueAtTime(0.2 + 0.8 * velocity, when);
+      g.gain.setTargetAtTime(0, when + held, RELEASE_TAU);
+      src.connect(g);
+      src.start(when, at);
+      node = src;
+    } else {
+      // 簡易合成音：三角波 + 快速衰減，只求聽得出音高與節奏
+      const osc = this.ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.value = 440 * 2 ** ((pitch - 69) / 12);
+      const peak = (0.15 + 0.6 * velocity) * 0.45;
+      g.gain.setValueAtTime(0, when);
+      g.gain.linearRampToValueAtTime(peak, when + 0.005);
+      g.gain.setTargetAtTime(peak * 0.3, when + 0.01, 0.4);
+      g.gain.setTargetAtTime(0, when + Math.max(0.05, held), 0.08);
+      osc.connect(g);
+      osc.start(when);
+      node = osc;
+    }
+    g.connect(dest);
+    node.stop(when + held + RELEASE_TAU * 6);
+    if (track) this.voices.add(node);
+    node.onended = () => {
+      this.voices.delete(node);
       g.disconnect();
     };
   }

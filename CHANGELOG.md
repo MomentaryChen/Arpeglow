@@ -4,6 +4,18 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **MIDI preview (`/midi`)**: open your own `.mid` file and play it in the browser with a piano sound, piano roll and 88-key keyboard. The file is read locally and never uploaded. All tracks are merged; drum tracks are skipped. Sustain pedal is not played yet.
+- **Piano keyboard** under the piano roll on both `/midi` and `/transcribe`: sounding keys light up during playback, and clicking a key auditions it. Sounding notes are also highlighted in the roll.
+
+### Changed
+
+- **Piano sound for playback**: MIDI preview now uses Salamander Grand Piano samples (CC BY 3.0; 30 mono samples, about 1.5 MB, loaded on demand) instead of a triangle-wave synth, which remains the fallback while samples load or if they fail.
+- Seeking or changing transcription parameters during playback no longer re-triggers notes that have already ended; notes still held at the seek point continue from the matching point in the sample.
+
 ## [1.0.0] - 2026-12-04
 
 First release: search YouTube for creator-shared MIDI files, plus an in-browser audio-to-MIDI tool and an admin console.
