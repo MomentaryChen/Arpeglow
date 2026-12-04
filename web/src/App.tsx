@@ -8,6 +8,7 @@ import { DashboardView } from './components/DashboardView';
 import { Hero } from './components/Home';
 import { SearchBox } from './components/SearchBox';
 import { AboutPage, PrivacyPage, TermsPage } from './components/Legal';
+import { BrandMark } from './components/BrandMark';
 import { Link, navigate, usePath } from './router';
 import { MOBILE_QUERY, useMediaQuery } from './useMediaQuery';
 import { decodeHtml } from './format';
@@ -257,9 +258,7 @@ function PublicApp() {
       <header className="topbar">
         <div className="container topbar-inner">
           <a href="/" className="brand" onClick={(e) => (e.preventDefault(), goHome())}>
-            <span className="brand-logo" aria-hidden>
-              🎹
-            </span>
+            <BrandMark className="brand-logo" />
             <span className="brand-name">{cfg.siteName}</span>
           </a>
           <nav className="nav" aria-label="主要功能">
