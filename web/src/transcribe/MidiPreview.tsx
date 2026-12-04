@@ -5,7 +5,6 @@ import { loadPiano } from './piano';
 import { PianoKeyboard } from './PianoKeyboard';
 import { PianoRoll } from './PianoRoll';
 import { Player } from './player';
-import { StaffView } from './StaffView';
 import { assumedTiming, type Timing } from './timing';
 import { Waterfall } from './Waterfall';
 
@@ -30,6 +29,8 @@ type PianoState = 'loading' | 'ready' | 'failed';
 
 /** 全譜用到 VexFlow（體積不小），按下「全譜」才載入 */
 const FullScore = lazy(() => import('./FullScore'));
+/** 五線譜也用 VexFlow，打開這個檢視才載入 */
+const StaffView = lazy(() => import('./StaffView'));
 
 /** 可以各自開關的檢視；鍵盤一直都在 */
 type View = 'fall' | 'staff' | 'roll';
@@ -255,7 +256,18 @@ export function MidiPreview({ notes, duration, original = null, timing, title }:
         )}
       </div>
 
-      {views.has('staff') && <StaffView notes={notes} duration={duration} position={position} onSeek={seek} />}
+      {views.has('staff') && (
+        <Suspense fallback={<div className="roll staff staff-loading muted small">載入五線譜…</div>}>
+          <StaffView
+            notes={notes}
+            timing={scoreTiming}
+            duration={duration}
+            position={position}
+            onSeek={seek}
+            onBpm={timing && !timing.assumed ? undefined : setBpm}
+          />
+        </Suspense>
+      )}
       {views.has('roll') && <PianoRoll notes={notes} duration={duration} position={position} follow={playing} onSeek={seek} />}
       {scoreOpen && (
         <Suspense fallback={<div className="score-overlay"><div className="score-busy muted">載入樂譜…</div></div>}>
