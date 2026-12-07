@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Link extraction**: the "is there a link on the previous line" check now uses its own regex without the `g` flag, so it keeps no `lastIndex` state between calls, and the manual `lastIndex = 0` resets are gone. Behaviour is unchanged; new tests guard against the state leaking back.
+
 ## [1.4.0] - 2026-12-07
 
 Search results are checked against the song you typed and open on the MIDI filter, the search cache saves YouTube quota and serves stale results while it refreshes, Audio to MIDI runs in a Web Worker with a much smaller download, and the project now has unit tests and CI.

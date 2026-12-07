@@ -52,7 +52,10 @@ const DOWNLOAD_HOSTS = [
 /** 常見的 MIDI / 檔案分享網站（連結安全檢查時顯示為「常見分享站」） */
 export const KNOWN_SHARE_HOSTS = [...MIDI_HOSTS, ...DOWNLOAD_HOSTS];
 
-const URL_RE = /https?:\/\/[^\s<>"'）)】」]+/gi;
+/** 只拿來判斷「有沒有網址」（.test）：不帶 g 旗標，沒有 lastIndex 狀態 */
+const HAS_URL_RE = /https?:\/\/[^\s<>"'）)】」]+/i;
+/** 只拿來取出 / 移除所有網址（.match / .replace）：這兩個方法每次都從頭比對，不受 lastIndex 影響 */
+const URL_RE = new RegExp(HAS_URL_RE.source, 'gi');
 const MIDI_WORD_RE = /\bmidi\b|\.mid\b|ミディ/i;
 
 function hostOf(url: string): string {
@@ -80,9 +83,7 @@ export function extractLinks(description: string): ExtractedLink[] {
     // 這一行已有自己的說明（例如「SHEET MUSIC: …」）就只看這一行，避免被上一行的 MIDI 誤判
     const prevLine = lines[i - 1] ?? '';
     const ownText = line.replace(URL_RE, '').replace(/[\s:：\-–—|>→↓⬇👇➤•·()（）]+/gu, '');
-    URL_RE.lastIndex = 0;
-    const context = ownText ? line : `${URL_RE.test(prevLine) ? '' : prevLine} ${line}`;
-    URL_RE.lastIndex = 0;
+    const context = ownText ? line : `${HAS_URL_RE.test(prevLine) ? '' : prevLine} ${line}`;
     for (const raw of urls) {
       const url = raw.replace(/[.,;:!?]+$/, '');
       if (seen.has(url)) continue;
@@ -100,8 +101,7 @@ export function extractLinks(description: string): ExtractedLink[] {
       const clean = (s: string) => s.replace(URL_RE, '').replace(/[\s:：\-–—|>→↓⬇👇]+$/gu, '').trim();
       // 同一行沒有說明文字時，改用上一行（但上一行若本身就是連結則不用）
       const prev = lines[i - 1] ?? '';
-      const label = (clean(line) || (URL_RE.test(prev) ? '' : clean(prev))).slice(0, 80);
-      URL_RE.lastIndex = 0;
+      const label = (clean(line) || (HAS_URL_RE.test(prev) ? '' : clean(prev))).slice(0, 80);
       results.push({ url, host, label, kind, trusted: matchesHost(host, TRUSTED_HOSTS) });
     }
   });
