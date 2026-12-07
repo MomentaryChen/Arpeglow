@@ -6,6 +6,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Tempo detection for transcriptions**: the tempo and beat phase are estimated from the note onsets, and the score uses the detected tempo by default (you can still change it). When the estimate isn't reliable (rubato, free time, too few notes), the score falls back to 120 BPM as before. The page shows which tempo is in use.
+- **Better MIDI downloads from Audio to MIDI**: the file now carries the tempo shown on the score and a 4/4 time signature, and has two tracks, right hand (middle C and up) and left hand. An optional "Align to beat" setting quantizes notes to 16ths using the score's rules; it is off by default.
+- **Harmonic filter** (advanced settings, off by default): removes a note that starts with another note 12 or 19 semitones below it and is much weaker. On synthesized test scores it lowered overall F1 slightly because it also removes real octaves, so it stays opt-in.
+
+### Changed
+
+- **Lower memory use during transcription**: model output is written straight into a typed array sized from the audio length, and the per-window tensors that `@spotify/basic-pitch` never freed are now released (42 seconds of audio used to leave about 42 MB behind). Output is bit-identical.
+- The BPM box on the staff and full score now updates when the tempo changes.
+- TensorFlow.js stays on 3.x: `@spotify/basic-pitch` depends on 3.x, and a 4.x / WebGPU upgrade would ship two major versions and a larger worker without a way to verify WebGPU in the worker. See the README.
+
 ## [1.4.0] - 2026-12-07
 
 Search results are checked against the song you typed and open on the MIDI filter, the search cache saves YouTube quota and serves stale results while it refreshes, Audio to MIDI runs in a Web Worker with a much smaller download, and the project now has unit tests and CI.

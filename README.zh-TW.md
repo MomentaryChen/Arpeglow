@@ -100,7 +100,7 @@ npm start          # 由 Fastify 同時提供 API 與前端靜態檔
 | 模型 | [Spotify Basic Pitch](https://github.com/spotify/basic-pitch-ts)（Apache-2.0），透過 TensorFlow.js 執行，有 WebGL 時用 GPU |
 | 執行緒 | 模型載入與推論在 Web Worker（`transcribe.worker.ts`，WebGL 透過 `OffscreenCanvas`）裡跑，進度條與取消鈕不會卡住。音檔解碼留在主執行緒（worker 沒有 Web Audio），重新取樣後的音訊以 transfer 交給 worker，不複製。worker 只能用 CPU 而頁面能用 WebGL 時，改在主執行緒跑；頁面上會顯示實際使用的後端 |
 | 模型檔 | `web/public/models/basic-pitch/`（約 900 KB，從 `@spotify/basic-pitch` 套件複製；升級套件時要一起更新） |
-| 程式 | `web/src/transcribe/`：`engine.ts`（解碼、重新取樣成 22050 Hz、worker 介面、產生 MIDI）、`inference.ts`（tfjs 載入模型與推論）、`transcribe.worker.ts`、`player.ts`（試聽）、`PianoRoll.tsx` |
+| 程式 | `web/src/transcribe/`：`engine.ts`（解碼、重新取樣成 22050 Hz、worker 介面、音符）、`inference.ts`（tfjs 載入模型與推論）、`activations.ts`（模型輸出緩衝）、`postprocess.ts`（音符、泛音抑制）、`tempo.ts`（速度偵測）、`midiExport.ts`（MIDI 檔）、`transcribe.worker.ts`、`player.ts`（試聽）、`PianoRoll.tsx` |
 | 載入 | 頁面以 `React.lazy` 分包（gzip 約 6 KB）；TensorFlow.js 在開始轉譜時才由 worker 下載（brotli 約 150 KB）。`vite.config.ts` 把 `@tensorflow/tfjs` alias 到 `tfjs-lite.ts`（core + converter + WebGL/CPU 後端，不含 layers/data） |
 | 限制 | 音檔最長 10 分鐘；不保留音高彎曲（contours），以節省記憶體 |
 
@@ -114,6 +114,39 @@ npm start          # 由 Fastify 同時提供 API 與前端靜態檔
 **預設參數依實測調整**為起始門檻 0.7、關閉 melodia trick（套件預設是 0.5、開啟）。
 以 Salamander 鋼琴取樣演奏已知樂譜測試，F1 從 0.51–0.95 提升到 0.89–0.99；
 套件預設多出的音大多是八度、十二度泛音。
+
+**推論記憶體**：模型輸出依音檔長度預先配置 `Float32Array`、直接寫入，不再先累積 `number[][]` 再攤平（結果逐位元相同）。
+`@spotify/basic-pitch` 從不釋放每段 2 秒產生的張量，`inference.ts` 在每段外面包一層 tfjs engine scope 回收。
+改之前，42 秒的音檔會留下 268 個張量（42 MB）。
+
+**速度**：`tempo.ts` 從音符起始時間估計一個速度與拍點相位（起音自相關，以 110 BPM 附近為先驗，再細調），結果摺進 60–180 BPM。
+落在十六分音符格線上的比例（扣掉隨機的期望值後）低於 60% 時，就不採用，樂譜退回 120 BPM。rubato、無固定節拍、速度明顯漂移時都會這樣。
+樂譜預設顯示偵測到的速度，仍可手動修改；下載的 MIDI 一律使用樂譜上顯示的同一個速度。
+已知限制：
+- 整首只有一個速度。
+- 不偵測強拍與拍號（一律 4/4）。
+- 很快的曲子可能被判成半速。
+
+**MIDI 匯出**：寫入速度與 4/4，分兩軌：中央 C（C4）以上是右手，以下是左手，與高低音譜表的分法相同。
+「對齊節拍（量化）」用與樂譜相同的規則（`score.ts` 的 `quantizeNote`），把音的開始與結束對齊到十六分音符，格線從偵測到的拍點相位開始。
+預設關閉：速度估錯時，未量化的檔案聽起來仍然正確，量化過的就亂了。
+
+**泛音抑制**（進階設定，預設關閉）：若一個音與比它低 12 或 19 個半音的另一個音在 2 個 frame（約 23 ms）內同時開始，而且振幅不到後者的 0.6 倍，就移除。
+
+**量測**用 13 段合成音檔：以 Salamander 取樣演奏 9 首已知樂譜（每首約 30–55 秒），其中 4 首另做殘響版本。有幾首刻意包含上方音較輕的真八度、真十二度。模型在 Node 用 tfjs CPU 後端執行，量測程式沒有放進 repo。
+
+| 項目 | 結果 |
+|---|---|
+| 速度：固定速度（11 段） | 10 段誤差在 0.1% 內；十六分音符音階的殘響版判為不可信，退回 120 |
+| 速度：rubato（±12%）、隨機起音 | 都判為不可信（退回 120） |
+| 十六分音符量化（相鄰起音間隔量化正確的比例） | 用偵測到的速度：每段固定速度的都是 100%；固定 120 BPM：18–100%（多數 55–80%） |
+| 泛音抑制：整體音符 F1（起始 ±50 ms） | 開啟後 0.813 → 0.802。沒有真八度的曲子略升（例如 0.969 → 0.996），有八度、十二度重疊的曲子下降（例如 0.669 → 0.590）。真八度、十二度上方音的召回率從 47% 降到 34%，所以預設關閉 |
+
+這組素材刻意加了很多八度，比較嚴苛，F1 不能與上面的 0.89–0.99 直接比較。
+
+**TensorFlow.js 暫時維持 3.x。** `@spotify/basic-pitch`（最新 1.0.1）把 `@tensorflow/tfjs ^3.2.0` 列為一般依賴，不是 peer dependency。
+我們自己的套件升到 4.22 可以運作，因為 `vite.config.ts` 會把套件內的 `@tensorflow/tfjs` alias 掉；CPU 後端上 tfjs 4 的模型輸出也逐位元相同。
+但這樣 `node_modules` 會同時存在兩個主版本，worker chunk 也從 gzip 196 kB 增加到 208 kB（加上 WebGPU 後端是 272 kB）。WebGL／WebGPU 在 worker 裡的實際表現無法在瀏覽器驗證。
 
 ## 管理後台（`/admin`）
 

@@ -100,7 +100,7 @@ Users upload their own audio and it is transcribed to MIDI by AI **in the browse
 | Model | [Spotify Basic Pitch](https://github.com/spotify/basic-pitch-ts) (Apache-2.0), run with TensorFlow.js, on the GPU when WebGL is available |
 | Threading | Model loading and inference run in a Web Worker (`transcribe.worker.ts`, WebGL via `OffscreenCanvas`), so the progress bar and Cancel button stay responsive. Audio decoding stays on the main thread (Web Audio isn't available in workers) and the resampled audio is transferred, not copied. If the worker can only get the CPU backend but the page can use WebGL, it falls back to the main thread; the backend actually used is shown on the page |
 | Model files | `web/public/models/basic-pitch/` (about 900 KB, copied from the `@spotify/basic-pitch` package; update them when upgrading the package) |
-| Code | `web/src/transcribe/`: `engine.ts` (decode, resample to 22050 Hz, worker client, build MIDI), `inference.ts` (tfjs model loading and inference), `transcribe.worker.ts`, `player.ts` (preview playback), `PianoRoll.tsx` |
+| Code | `web/src/transcribe/`: `engine.ts` (decode, resample to 22050 Hz, worker client, notes), `inference.ts` (tfjs model loading and inference), `activations.ts` (model output buffer), `postprocess.ts` (notes, harmonic filter), `tempo.ts` (tempo detection), `midiExport.ts` (MIDI file), `transcribe.worker.ts`, `player.ts` (preview playback), `PianoRoll.tsx` |
 | Loading | The page is code-split with `React.lazy` (about 6 KB gzipped). TensorFlow.js is downloaded only when transcription starts, inside the worker (about 150 KB brotli). `@tensorflow/tfjs` is aliased to `tfjs-lite.ts` (core + converter + WebGL/CPU backends, without layers/data) in `vite.config.ts` |
 | Limits | Audio up to 10 minutes; pitch bends (contours) are not kept, to save memory |
 
@@ -114,6 +114,39 @@ produces output identical to the original, and is more than 300× faster (about 
 **Default parameters are tuned from measurements**: onset threshold 0.7 with the melodia trick off (the package defaults are 0.5 and on).
 Tested by rendering known scores with Salamander piano samples, F1 improved from 0.51–0.95 to 0.89–0.99;
 most of the extra notes with the package defaults were octave and twelfth overtones.
+
+**Inference memory**: model output is written straight into a `Float32Array` sized from the audio length, instead of collecting `number[][]` and flattening it (the result is bit-identical).
+`@spotify/basic-pitch` never disposes the tensors it creates for each 2-second window, so `inference.ts` wraps each window in a tfjs engine scope.
+Before this, 42 seconds of audio left 268 tensors (42 MB) behind.
+
+**Tempo**: `tempo.ts` estimates one tempo and beat phase from the note onsets (onset autocorrelation with a prior around 110 BPM, then a fine search). The result is folded into 60–180 BPM.
+If fewer than 60% of the onsets (above chance) land on the 16th-note grid, the estimate is discarded and the score falls back to 120 BPM. This happens with rubato, free time or heavy drift.
+The score shows the detected tempo by default and you can still change it. The MIDI download always uses the same tempo the score shows.
+Known limits:
+- One tempo for the whole piece.
+- No downbeat or meter detection (always 4/4).
+- Very fast pieces may come out at half tempo.
+
+**MIDI export**: the file has the tempo and 4/4, and two tracks split at middle C: right hand from C4 up, left hand below, the same split as the treble and bass staves.
+"Align to beat" quantizes onsets and ends to 16ths with the same rule the score uses (`quantizeNote` in `score.ts`), on a grid starting at the detected beat phase.
+It is off by default: with a wrong tempo, an unquantized file still sounds right but a quantized one doesn't.
+
+**Harmonic filter** (advanced settings, off by default): drops a note that starts within 2 frames (about 23 ms) of another note 12 or 19 semitones below it and has less than 0.6× its amplitude.
+
+**Measurements** were run on 13 synthesized clips: 9 known scores rendered with the Salamander samples (about 30–55 s each) plus reverb versions of 4. Several clips deliberately include real octaves and twelfths where the upper note is softer. The model ran in Node on the tfjs CPU backend. The test harness is not in the repo.
+
+| Item | Result |
+|---|---|
+| Tempo, steady tempo (11 clips) | Within 0.1% on 10. The 16th-note scale with reverb was rejected as unreliable and fell back to 120 |
+| Tempo, rubato (±12%) and random onsets | Both rejected as unreliable (fall back to 120) |
+| 16th-note quantization (onset intervals quantized correctly) | 100% with the detected tempo on every steady clip, versus 18–100% (most 55–80%) with a fixed 120 BPM |
+| Harmonic filter, overall note F1 (onset ±50 ms) | 0.813 → 0.802 with the filter. Clips without real octaves improve slightly (for example 0.969 → 0.996), clips with octave/twelfth doublings drop (for example 0.669 → 0.590). Recall of real upper octaves/twelfths falls from 47% to 34%, so it stays off |
+
+These clips are a harsher, octave-heavy set, so their F1 is not comparable with the 0.89–0.99 above.
+
+**TensorFlow.js stays on 3.x for now.** `@spotify/basic-pitch` (latest is 1.0.1) depends on `@tensorflow/tfjs ^3.2.0` as a regular dependency, not a peer dependency.
+Upgrading our own packages to 4.22 works, because `vite.config.ts` aliases the package's `@tensorflow/tfjs` import, and on the CPU backend tfjs 4 gives bit-identical model output.
+Even so, it leaves two major versions in `node_modules`, and the worker chunk grows from 196 kB to 208 kB gzipped (272 kB with the WebGPU backend). WebGL/WebGPU behaviour inside the worker could not be checked in a browser.
 
 ## Admin console (`/admin`)
 
