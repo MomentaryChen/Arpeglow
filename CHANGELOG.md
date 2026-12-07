@@ -13,11 +13,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Search relevance**: results are now checked against the song name you typed (title and description; CJK text is matched by character pairs). Videos that don't mention it are collapsed into a "may be unrelated" section at the bottom instead of mixed into the list, and recommended sorting puts related videos first.
+- **MIDI filter by default**: when any related video has a MIDI link, search results open on the "has MIDI link" filter. When none do, all results are shown with a pointer to audio-to-MIDI.
+- Known limitation: a Traditional Chinese query does not match a Simplified Chinese title (告白氣球 vs 告白气球), so such videos land in the collapsed section.
+- **Search cache keys on the query actually sent to YouTube**, so 「卡農」 and 「卡農 midi」 share one entry and use quota once. Clearing a keyword in the console clears that shared entry. The cache-key version is bumped, so existing entries are refetched once.
+- **Stale-while-revalidate**: a cached search past its fresh TTL (`CACHE_TTL_MINUTES`) but under 30 days old is returned right away (`cacheSource: "stale"`) and refreshed in the background. The refresh uses the site-wide daily budget but not the user's per-IP new-search limit; when the budget is used up, the stale result keeps being served instead of an error. Each background refresh is logged as a search event so the quota count is right after a restart, and a failed refresh is not retried for 5 minutes. Hourly cleanup now deletes only entries older than 30 days.
+- The in-memory cache evicts the least recently used entry instead of the oldest one.
 - The README states that the app must run as a single instance: rate limits, the daily budget, the L1 search cache and in-flight coalescing live in process memory, and horizontal scaling would need these moved to PostgreSQL or Redis.
 
 ### Fixed
 
-- **Daily YouTube budget counts the same before and after a restart**: a search that failed before reaching YouTube (`YOUTUBE_UNREACHABLE`, `INTERNAL`) is now refunded, while YouTube API errors still count. The in-memory counter, the startup read-back from the database and the admin "YouTube search calls today" figure share one rule, and requests that joined someone else's in-flight search are no longer counted again after a restart.
+- **Daily YouTube budget counts the same before and after a restart**: a search that failed before reaching YouTube (`YOUTUBE_UNREACHABLE`, `INTERNAL`) is now refunded, while YouTube API errors still count. The in-memory counter, the startup read-back from the database and the admin "YouTube search calls today" figure share one rule, and requests that joined someone else's in-flight search are no longer counted again after a restart. Background stale-cache refreshes follow the same rule.
+- In-memory (L1) cache hits now count toward the cache hit total in the console.
 - `youtu.be` links with a short or invalid video ID (for example `https://youtu.be/abc`) were accepted as a video ID; they are now rejected, as the other link forms already were. This affected adding featured videos and video block entries in the admin console.
 
 ## [1.3.0] - 2026-12-04

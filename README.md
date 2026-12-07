@@ -211,17 +211,22 @@ Search results are cached in two layers, **with no separate cache server needed*
 
 | Layer | Location | Default TTL | Setting |
 |---|---|---|---|
-| L1 | Process memory (up to 500 entries) | 5 minutes | `MEMORY_CACHE_TTL_MINUTES` |
-| L2 | PostgreSQL `search_cache` table | 24 hours | `CACHE_TTL_MINUTES` (max 30 days, per YouTube policy) |
+| L1 | Process memory (up to 500 entries, least recently used evicted first) | 5 minutes | `MEMORY_CACHE_TTL_MINUTES` |
+| L2 | PostgreSQL `search_cache` table | 24 hours fresh, kept up to 30 days | `CACHE_TTL_MINUTES` (max 30 days, per YouTube policy) |
+
+The cache key is the query **as actually sent to YouTube**: the backend appends ` midi` when the keyword has neither "midi" nor "synthesia", so 「卡農」 and 「卡農 midi」 share one entry and cost quota only once.
 
 Lookup order:
-1. Check L1; on a miss check L2, and an L2 hit backfills L1.
-2. Only if both miss is YouTube called. The result is written to both L1 and L2.
+1. Check L1; on a miss check L2, and a fresh L2 hit backfills L1.
+2. If L2 only has an entry that is past its fresh TTL but younger than 30 days, it is returned immediately (**stale-while-revalidate**) and refreshed in the background.
+   The background refresh counts toward the site-wide daily YouTube budget but not toward the user's per-IP new-search limit; if the budget is used up, the stale entry keeps being served. A successful refresh is written to L1, L2 and the `videos` table. Each refresh is logged as a `search` event (`cached = false`, no visitor) so the quota count survives a restart; after a failed refresh the same keyword is not retried for 5 minutes.
+3. Only if there is no usable entry is YouTube called. The result is written to both L1 and L2.
 
 Other behavior:
 - **Coalescing identical concurrent queries**: identical queries arriving at the same time hit YouTube only once.
 - **Falls back to YouTube when the database is down**: reading L2 times out after 1.5 seconds, then L2 is skipped and search still works.
-- **Automatic cleanup**: expired cache entries are deleted hourly.
+- **Automatic cleanup**: entries older than 30 days (and entries from older cache-key versions) are deleted hourly.
+- **Hit counting**: L1 hits are counted in memory and added to `search_cache.hit_count` once a minute, so the console's hit total includes them.
 - **Size**: one entry is about 20–25 KB of JSON, compressed automatically by Postgres. Under the default quota there are at most about 100 new entries per day, so the table stays a few MB.
 
 The search API's `cacheSource` field tells where the result came from:
@@ -230,6 +235,7 @@ The search API's `cacheSource` field tells where the result came from:
 |---|---|---|
 | `memory` | L1 hit | No |
 | `database` | L2 hit | No |
+| `stale` | Past the fresh TTL but under 30 days old; refreshed in the background | No (the background refresh uses site-wide quota) |
 | `shared` | Joined an identical in-flight query | No |
 | `null` | Actually called YouTube | Yes |
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { isLicenseClear, SORT_OPTIONS, sortVideos, type SortKey } from './sort.ts';
+import { isLicenseClear, isRelevant, SORT_OPTIONS, sortVideos, type SortKey } from './sort.ts';
 import type { VideoResult } from './types.ts';
 
 const video = (id: string, over: Partial<VideoResult> = {}): VideoResult => ({
@@ -30,6 +30,25 @@ describe('isLicenseClear', () => {
     assert.equal(isLicenseClear(video('a', { youtubeCreativeCommons: true })), true);
     assert.equal(isLicenseClear(video('a', { trustedSource: true })), true);
     assert.equal(isLicenseClear(video('a', { licenseHint: null, youtubeCreativeCommons: false, trustedSource: false })), false);
+  });
+});
+
+describe('isRelevant', () => {
+  test('沒有相關度資料（舊快取、Dashboard）視為相關', () => {
+    assert.equal(isRelevant(video('a')), true);
+    assert.equal(isRelevant(video('a', { relevant: true })), true);
+    assert.equal(isRelevant(video('a', { relevant: false })), false);
+  });
+  test('推薦排序：相關的排在前面，即使不相關的授權明確又有 MIDI', () => {
+    const out = sortVideos(
+      [
+        video('off-topic', { relevant: false, youtubeCreativeCommons: true, hasMidiLink: true, likeCount: 999 }),
+        video('on-topic', { relevant: true }),
+        video('unknown'),
+      ],
+      'recommended',
+    );
+    assert.deepEqual(ids(out), ['on-topic', 'unknown', 'off-topic']);
   });
 });
 
