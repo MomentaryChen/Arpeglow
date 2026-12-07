@@ -1,5 +1,6 @@
 import { useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { Link } from '../router';
+import { MidiDevicePanel } from './MidiDevicePanel';
 import { MAX_MIDI_BYTES, parseMidiFile, type ParsedMidi } from './midiFile';
 import { fmtTime, MidiPreview } from './MidiPreview';
 
@@ -83,6 +84,8 @@ export default function MidiPreviewPage() {
 
         {error && <div className="error">⚠️ {error}</div>}
       </section>
+
+      <MidiDevicePanel />
 
       {midi && (
         <section className="tx-card">
