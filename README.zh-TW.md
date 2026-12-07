@@ -154,6 +154,31 @@ rubato、無固定節拍、漂移超過約 3% 時都會這樣；慢慢漂移的�
 我們自己的套件升到 4.22 可以運作，因為 `vite.config.ts` 會把套件內的 `@tensorflow/tfjs` alias 掉；CPU 後端上 tfjs 4 的模型輸出也逐位元相同。
 但這樣 `node_modules` 會同時存在兩個主版本，TensorFlow.js chunk（`inference-*.js`）也從 gzip 196 kB 增加到 208 kB（加上 WebGPU 後端是 272 kB）。WebGL／WebGPU 在 worker 裡的實際表現無法在瀏覽器驗證。
 
+## 連接 MIDI 鋼琴（`/midi`，Web MIDI）
+
+在「MIDI 試聽」頁（`/midi`）可以把數位鋼琴、電子琴或 MIDI 控制器接上電腦（USB 或藍牙 MIDI）一起使用，用的是瀏覽器的 [Web MIDI API](https://developer.mozilla.org/en-US/docs/Web/API/Web_MIDI_API)。MIDI 訊息**只在你的瀏覽器裡處理**，不會傳到伺服器。
+
+| 功能 | 說明 |
+|---|---|
+| 連接 | 按「連接鋼琴 / 電子琴」才向瀏覽器要求 MIDI 權限，不會一進頁面就跳出詢問。列出輸入與輸出裝置，支援熱插拔。選的裝置記在 `localStorage`（`yt2midi.midiInput`、`yt2midi.midiOutput`），再次插上時自動接回。只有一個輸入裝置、之前也沒選過時，自動選它 |
+| 即時顯示 | 琴上按著（或被延音踏板 CC64 延住）的鍵，在鍵盤上亮成琥珀色，瀑布底部也會亮起。可以選擇用內建鋼琴音色發聲，給本身沒有聲音的控制器用 |
+| 播放到琴 | 選了輸出裝置後，預覽播放可以用接上的琴、內建音色或兩個一起，音符照播放器的時間軸送出。暫停、拖動進度、停止、播完、換裝置或拔掉、離開頁面時，都會對每個還按著的音送 note off，再送放開踏板（CC64 = 0）和 all notes off（CC123） |
+| 跟彈練習 | 播放會停在下一組音，等你在琴上彈對才繼續；和弦要整組都按過才算。彈錯的鍵標紅，放開才消失。可以練雙手、右手或左手：中央 C（60）以上是右手，和瀑布的顏色分法相同。練完顯示正確率、一次就彈對的組數、彈對與彈錯的音數和用時 |
+| 錄音 | 「錄下我的彈奏」會錄下音符、力度與延音踏板。錄完在預覽裡播放、看瀑布與樂譜，「下載 .mid」下載檔案：和轉譜下載一樣分左右手兩軌，兩軌都寫 CC64，速度用 `tempo.ts` 偵測（不可信時用 120；速度只決定檔案的拍子格線，音符時間不變） |
+
+程式：`web/src/transcribe/midiDevice.ts`（訊息解析、按鍵與踏板狀態、裝置管理）、`midiOut.ts`（輸出排程與全部放開）、`practice.ts`、`recording.ts`、`MidiDevicePanel.tsx`、`PracticePanel.tsx`、`MidiRecorder.tsx`。純邏輯都有單元測試，用假的 `MIDIAccess`。
+`npm run dev` 時打開 `/midi?midimock` 可以用假的裝置：A W S E D F T G Y H U J K 彈 C4–C5，空白鍵是延音踏板，Z / X 換八度；`window.midiMock` 記錄送到輸出的訊息，也能模擬拔掉。正式 build 不包含它。
+
+**限制**
+- **支援 Chrome 與 Firefox（電腦版）。Safari 與所有 iPhone／iPad 上的瀏覽器不支援 Web MIDI，無法使用此功能。** 這些瀏覽器會顯示說明，網站其他功能照常可用。Edge 等 Chromium 系瀏覽器也有 Web MIDI，但沒有測試過。
+- 需要在 **HTTPS（或 localhost）** 下使用；瀏覽器只在安全環境開放 Web MIDI。
+- 第一次使用時，瀏覽器會詢問是否允許存取 MIDI 裝置。**Firefox**（108 以後）會請你替這個網站安裝一個**網站權限附加元件（site permission add-on）**，裝了才會開放 Web MIDI；依 MDN 的說明，有接上 MIDI 裝置時才會跳出這個詢問，所以請先接好琴再按「連接」。如果按了拒絕，請到瀏覽器的網站設定允許 MIDI，再重新整理。
+- 內建播放器不會播放匯入檔案的延音踏板；錄音的預覽改成把踏板延住的部分算進音長（下載的檔案保留 CC64）。
+- 踏板只錄踩下／放開兩種狀態（中間的半踏板值不保留）。輸出只用 MIDI 第 1 聲道。
+- 輸出的時間靠計時器；分頁在背景時瀏覽器會放慢計時器，送到琴的播放可能斷斷續續。
+- 練習固定以中央 C 分左右手，樂譜與 MIDI 下載則依兩手音域分（`score.ts` 的 `splitHands`），所以高於中央 C 的左手音在練習裡算右手。
+- 沒有用實體琴測試：自動化驗證用的是假的裝置（單元測試，以及用無頭 Chrome 跑 `?midimock`，這段腳本不在 repo 裡）。
+
 ## 管理後台（`/admin`）
 
 管理介面在 `https://<網站>/admin`，用**帳號密碼 + TOTP 兩步驟驗證**登入（規格見 `docs/admin-design.md`）。
