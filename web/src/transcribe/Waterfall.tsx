@@ -17,6 +17,7 @@ const PALETTE = {
     on: ['#86efac', '#22c55e'],
     glow: 'rgba(74,222,128,0.85)',
     edge: 'rgba(0,0,0,0.35)',
+    live: ['rgba(251,191,36,0)', 'rgba(251,191,36,0.9)'],
   },
   light: {
     bgTop: '#fbfbfe',
@@ -30,6 +31,7 @@ const PALETTE = {
     on: ['#4ade80', '#16a34a'],
     glow: 'rgba(22,163,74,0.7)',
     edge: 'rgba(255,255,255,0.55)',
+    live: ['rgba(217,119,6,0)', 'rgba(217,119,6,0.85)'],
   },
 };
 
@@ -42,13 +44,19 @@ interface Props {
   position: number;
   /** 每秒幾 px：越大落得越慢、看得越細 */
   pxPerSec: number;
+  /** 實體琴上正在按的鍵：在琴鍵上方畫一道光 */
+  live?: Set<number>;
 }
+
+const NO_LIVE = new Set<number>();
+/** 實體琴按下的鍵，光柱的高度（px） */
+const LIVE_H = 56;
 
 /**
  * 瀑布式檢視：音符從上往下落，碰到下方鍵盤時那個鍵亮起。
  * 放在 PianoKeyboard 的 above 裡，和鍵盤同寬、一起捲動，用 keyRect 對齊琴鍵。
  */
-export function Waterfall({ notes, position, pxPerSec }: Props) {
+export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ w: 720, h: 320 });
@@ -160,7 +168,17 @@ export function Waterfall({ notes, position, pxPerSec }: Props) {
       g.fillStyle = rg;
       g.fillRect(cx - 40, H - 40, 80, 40);
     }
-  }, [notes, position, pxPerSec, size, theme]);
+
+    // 實體琴正在按的鍵：從琴鍵往上的光柱
+    for (const p of live) {
+      const r = keyRect(p, W);
+      const lg = g.createLinearGradient(0, H - LIVE_H, 0, H);
+      lg.addColorStop(0, c.live[0]);
+      lg.addColorStop(1, c.live[1]);
+      g.fillStyle = lg;
+      g.fillRect(r.x, H - LIVE_H, r.w, LIVE_H);
+    }
+  }, [notes, position, pxPerSec, size, theme, live]);
 
   return (
     <div className="fall" ref={boxRef}>

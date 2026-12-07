@@ -676,6 +676,54 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 .score-zoom button { width: 36px; height: 36px; font-size: 16px; }
 .score-zoom button:disabled { opacity: 0.4; }
 
+/* 連接鋼琴（Web MIDI） */
+.midi-device-title { margin: 0 0 10px; font-size: 16px; }
+.midi-device p { margin: 8px 0 0; }
+.midi-connect { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.midi-ports { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
+.midi-ports label { display: flex; flex-direction: column; gap: 4px; }
+.midi-ports select, .midi-select { min-height: 34px; min-width: 180px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel); color: var(--text); font: inherit; font-size: 13px; }
+.midi-live { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; }
+.midi-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--border); }
+.midi-dot.on { background: #22c55e; border-color: #22c55e; box-shadow: 0 0 8px rgba(34, 197, 94, 0.7); }
+/* 實體琴按下的鍵（琥珀色）；同時是播放中的音時下緣留一條綠色；練習彈錯的鍵標紅 */
+.kbd-white.live { background: #fbbf24; }
+.kbd-black.live { background: #d97706; box-shadow: none; }
+.kbd button.on.live { box-shadow: inset 0 -6px 0 var(--midi); }
+.kbd-white.wrong { background: #f87171; }
+.kbd-black.wrong { background: #dc2626; box-shadow: none; }
+.midi-monitor { display: flex; align-items: center; gap: 6px; margin-top: 10px; cursor: pointer; }
+/* 錄音 */
+.midi-rec { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.midi-rec + p { margin: 12px 0 0; }
+.rec-btn.on, .rec-btn.on:hover { border-color: var(--danger-solid); background: var(--danger-solid); color: #fff; }
+/* 錄音中：整塊加紅框與淡紅底，一眼看得出正在錄 */
+.midi-rec.is-recording { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--danger-border); background: var(--danger-bg); }
+.rec-status { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; font-variant-numeric: tabular-nums; color: var(--danger-text); }
+.rec-clock { font-size: 18px; font-weight: 700; }
+.rec-wait { font-weight: 600; animation: rec-breathe 1.6s ease-in-out infinite; }
+.rec-count { display: inline-block; font-weight: 600; animation: rec-pop 0.25s ease-out; }
+.rec-hint { flex-basis: 100%; }
+.rec-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--danger-solid); animation: rec-blink 1s steps(2, start) infinite; }
+@keyframes rec-blink { to { visibility: hidden; } }
+@keyframes rec-breathe { 50% { opacity: 0.45; } }
+@keyframes rec-pop { from { transform: scale(1.35); } to { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .rec-wait, .rec-count, .rec-dot { animation: none; } }
+.out-mode { display: inline-flex; align-items: center; gap: 6px; }
+.out-mode .midi-select { min-width: 0; }
+/* 跟彈練習 */
+.practice-btn { margin-left: auto; }
+.practice-btn + .score-btn { margin-left: 0; }
+.practice-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--accent); background: var(--accent-soft); font-size: 14px; }
+.practice-title { font-size: 14px; }
+.practice-hint { font-weight: 600; color: var(--accent-text); }
+.practice-actions { display: inline-flex; gap: 8px; margin-left: auto; }
+.practice-result { margin-bottom: 10px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--ok-border); background: var(--ok-bg); }
+.practice-result-title { font-weight: 700; margin-bottom: 8px; color: var(--ok-text); }
+.practice-result dl { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0 0 12px; }
+.practice-result dt { font-size: 12px; color: var(--muted, inherit); opacity: 0.8; }
+.practice-result dd { margin: 0; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
 /* ---------- 介紹頁（/intro） ---------- */
 .more-intro { margin: -20px 0 32px; font-size: 14px; }
 .intro { max-width: 920px; margin: 12px auto; line-height: 1.8; }

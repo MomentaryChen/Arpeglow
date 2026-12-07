@@ -154,6 +154,31 @@ The low F1 on the 16th-note scale clip (0.69) comes from the 120 ms minimum note
 Upgrading our own packages to 4.22 works, because `vite.config.ts` aliases the package's `@tensorflow/tfjs` import, and on the CPU backend tfjs 4 gives bit-identical model output.
 Even so, it leaves two major versions in `node_modules`, and the TensorFlow.js chunk (`inference-*.js`) grows from 196 kB to 208 kB gzipped (272 kB with the WebGPU backend). WebGL/WebGPU behaviour inside the worker could not be checked in a browser.
 
+## Connect a MIDI piano (`/midi`, Web MIDI)
+
+On the MIDI preview page (`/midi`) you can connect a digital piano, keyboard or MIDI controller to the computer (USB or Bluetooth MIDI) and use it with the site. It uses the browser's [Web MIDI API](https://developer.mozilla.org/en-US/docs/Web/API/Web_MIDI_API). MIDI messages are handled **only in your browser** and are never sent to the server.
+
+| Feature | Details |
+|---|---|
+| Connect | Click "連接鋼琴 / 電子琴" (Connect piano). The browser asks for MIDI access only then, never on page load. Inputs and outputs are listed and follow hot-plugging. The chosen devices are remembered in `localStorage` (`yt2midi.midiInput`, `yt2midi.midiOutput`) and reconnected when they are plugged in again. With a single input and nothing chosen before, it is selected automatically |
+| Live keys | Keys held on the piano (or held by the sustain pedal, CC64) light up in amber on the keyboard and as a glow at the bottom of the waterfall. An optional switch plays them with the built-in piano sound, for controllers that make no sound of their own |
+| Play to the piano | With an output selected, preview playback can use the piano, the built-in sound, or both. Notes follow the player's timeline. Pause, seeking, stop, the end of the piece, switching or unplugging the output and leaving the page all send a note off for every note still on, then sustain off (CC64 = 0) and all notes off (CC123) |
+| Play-along practice | "跟彈練習" (Play along) stops the playhead at the next group of notes until you play them on the piano; a chord counts once all its notes have been pressed. Wrong keys turn red until released. Practise both hands, the right hand or the left hand: middle C (60) and up is the right hand, the same split as the waterfall colours. A finished run shows accuracy, groups right first time, correct and wrong notes, and time |
+| Record | "錄下我的彈奏" (Record) captures notes with velocity and the sustain pedal. The recording opens in the preview (waterfall, staff, full score) and "下載 .mid" downloads it: two tracks split like the transcription download, CC64 on both, and a tempo from `tempo.ts` (120 when it isn't reliable; it only sets the file's beat grid, note times are unchanged) |
+
+Code: `web/src/transcribe/midiDevice.ts` (message parsing, key and pedal state, device hub), `midiOut.ts` (output scheduling and all-notes-off), `practice.ts`, `recording.ts`, `MidiDevicePanel.tsx`, `PracticePanel.tsx`, `MidiRecorder.tsx`. The pure logic has unit tests that use a fake `MIDIAccess`.
+In `npm run dev`, open `/midi?midimock` for a fake device: keys A W S E D F T G Y H U J K play C4–C5, Space is the sustain pedal, Z / X change octave, `window.midiMock` logs what is sent to the output and can simulate unplugging. Production builds don't include it.
+
+**Limitations**
+- **Supported in Chrome and Firefox (desktop). Safari and every browser on iPhone / iPad do not support Web MIDI, so this feature can't be used there.** Other browsers show an explanation and the rest of the site works as usual. Chromium-based browsers such as Edge also have Web MIDI but were not tested.
+- The page must be served over **HTTPS (or from localhost)**; browsers only expose Web MIDI in secure contexts.
+- The first time, the browser asks for permission to access MIDI devices. **Firefox** (108 and later) asks you to install a **site permission add-on** for the site, which is what enables Web MIDI there; per MDN, the prompt appears when MIDI devices are connected, so plug the piano in before clicking Connect. If you deny access, allow MIDI for the site in the browser's site settings and reload.
+- The built-in player doesn't play the sustain pedal of imported files; for recordings the preview lengthens notes held by the pedal instead (the downloaded file keeps CC64).
+- Only on/off pedal states are recorded (half-pedal values in between are dropped). Output uses MIDI channel 1 only.
+- Output timing relies on timers; in a background tab browsers slow timers down, so playback to the piano can stutter there.
+- Practice uses a fixed split at middle C, while the score and MIDI download split hands by range (`splitHands` in `score.ts`), so a left-hand note above middle C counts as right hand in practice.
+- Not tested with real hardware: the automated checks use a fake device (unit tests, and a headless Chrome run against `?midimock` that is not in the repo).
+
 ## Admin console (`/admin`)
 
 The admin UI is at `https://<site>/admin` and uses **username + password + TOTP two-factor authentication** (spec in `docs/admin-design.md`).

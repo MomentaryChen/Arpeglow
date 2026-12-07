@@ -1,0 +1,155 @@
+/**
+ * 跟彈練習：播放會停在下一組要彈的音，等使用者在實體琴上彈對（和弦要整組彈對）才繼續。純邏輯，可在 Node 測試。
+ *
+ * 規則：
+ * - 同時開始（50 ms 內）的音為一組。左右手沿用瀑布的分法：中央 C（60）以上右手，以下左手。
+ *   只練一隻手時，另一隻手的音不用彈，按到另一隻手音域的鍵也不算錯。
+ * - 一組裡的每個音都要在這一組輪到之後「按下」過才算彈對；不必同時按住，順序不限。
+ *   前一組就按著沒放的鍵不算（同音連彈要重新按）。
+ * - 按到這一組沒有的鍵算一次錯音，那個鍵標紅直到放開；錯音不會清掉已經彈對的音。
+ * - 正確率 = 彈對的按鍵數 ÷（彈對的按鍵數 + 錯音數）。
+ */
+import type { Note } from './engine';
+
+export type Hand = 'both' | 'right' | 'left';
+/** 和 Waterfall.tsx 的 SPLIT 相同：60 以上右手 */
+export const HAND_SPLIT = 60;
+/** 開始時間相差這麼多以內的音算同一組 */
+export const CHORD_WINDOW_SEC = 0.05;
+
+export interface Step {
+  /** 這一組第一個音的開始時間（秒） */
+  time: number;
+  /** 這一組最後一個音的開始時間：播放停在這裡等，這一組的音才會全部亮起 */
+  waitAt: number;
+  /** 由低到高、不重複 */
+  pitches: number[];
+}
+
+export const inHand = (pitch: number, hand: Hand) => hand === 'both' || (hand === 'right' ? pitch >= HAND_SPLIT : pitch < HAND_SPLIT);
+
+/** notes 依開始時間排序 */
+export function buildSteps(notes: Note[], hand: Hand, window = CHORD_WINDOW_SEC): Step[] {
+  const steps: Step[] = [];
+  let cur: { time: number; waitAt: number; set: Set<number> } | null = null;
+  for (const n of notes) {
+    if (!inHand(n.pitch, hand)) continue;
+    if (cur && n.start - cur.time <= window) {
+      cur.set.add(n.pitch);
+      cur.waitAt = Math.max(cur.waitAt, n.start);
+      continue;
+    }
+    if (cur) steps.push({ time: cur.time, waitAt: cur.waitAt, pitches: [...cur.set].sort((a, b) => a - b) });
+    cur = { time: n.start, waitAt: n.start, set: new Set([n.pitch]) };
+  }
+  if (cur) steps.push({ time: cur.time, waitAt: cur.waitAt, pitches: [...cur.set].sort((a, b) => a - b) });
+  return steps;
+}
+
+export interface PracticeStats {
+  /** 這次練習經過的組數（從開始練的位置算起） */
+  steps: number;
+  /** 一次就彈對（期間沒有錯音）的組數 */
+  cleanSteps: number;
+  correct: number;
+  wrong: number;
+  /** 0–1；還沒按任何鍵時是 null */
+  accuracy: number | null;
+  /** 從第一次按鍵到彈完最後一組（毫秒）；還沒按鍵時是 0 */
+  elapsedMs: number;
+}
+
+export type PressResult = 'hit' | 'step' | 'wrong' | 'ignored';
+
+export class Practice {
+  idx = 0;
+  /** 這一組已經彈對的音 */
+  readonly hit = new Set<number>();
+  /** 按著的錯音（標紅） */
+  readonly wrong = new Set<number>();
+  private first = 0;
+  private correct = 0;
+  private wrongCount = 0;
+  private stepHadWrong = false;
+  private cleanSteps = 0;
+  private startMs: number | null = null;
+  private endMs: number | null = null;
+
+  constructor(
+    readonly steps: Step[],
+    readonly hand: Hand,
+  ) {}
+
+  get current(): Step | null {
+    return this.steps[this.idx] ?? null;
+  }
+
+  get finished(): boolean {
+    return this.idx >= this.steps.length;
+  }
+
+  /** 從 sec 秒開始練（拖動進度、重新開始）：統計歸零 */
+  seek(sec: number) {
+    this.idx = this.steps.findIndex((s) => s.waitAt >= sec - 1e-6);
+    if (this.idx < 0) this.idx = this.steps.length;
+    this.first = this.idx;
+    this.hit.clear();
+    this.wrong.clear();
+    this.correct = 0;
+    this.wrongCount = 0;
+    this.cleanSteps = 0;
+    this.stepHadWrong = false;
+    this.startMs = null;
+    this.endMs = null;
+  }
+
+  /**
+   * 使用者按下一個鍵。
+   * @returns hit：彈對這一組的一個音；step：這一組彈完了（idx 已前進）；wrong：錯音；ignored：不算（另一隻手、重複按、已經練完）
+   */
+  press(pitch: number, nowMs: number): PressResult {
+    const step = this.current;
+    if (!step || !inHand(pitch, this.hand)) return 'ignored';
+    this.startMs ??= nowMs;
+    if (!step.pitches.includes(pitch)) {
+      this.wrong.add(pitch);
+      this.wrongCount++;
+      this.stepHadWrong = true;
+      return 'wrong';
+    }
+    if (this.hit.has(pitch)) return 'ignored';
+    this.hit.add(pitch);
+    this.correct++;
+    if (this.hit.size < step.pitches.length) return 'hit';
+    if (!this.stepHadWrong) this.cleanSteps++;
+    this.idx++;
+    this.hit.clear();
+    this.stepHadWrong = false;
+    if (this.finished) this.endMs = nowMs;
+    return 'step';
+  }
+
+  /** 使用者放開一個鍵：錯音的紅色拿掉 */
+  release(pitch: number): boolean {
+    return this.wrong.delete(pitch);
+  }
+
+  /** 播放位置往前走 dt 秒，但不超過目前這一組（等使用者彈） */
+  advance(position: number, dt: number): number {
+    const step = this.current;
+    const next = position + dt;
+    return step ? Math.min(next, Math.max(position, step.waitAt)) : next;
+  }
+
+  stats(nowMs: number): PracticeStats {
+    const total = this.correct + this.wrongCount;
+    return {
+      steps: this.idx - this.first,
+      cleanSteps: this.cleanSteps,
+      correct: this.correct,
+      wrong: this.wrongCount,
+      accuracy: total ? this.correct / total : null,
+      elapsedMs: this.startMs === null ? 0 : (this.endMs ?? nowMs) - this.startMs,
+    };
+  }
+}
