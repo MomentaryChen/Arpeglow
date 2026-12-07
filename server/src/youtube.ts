@@ -1,4 +1,5 @@
 import { detectLicense, extractLinks, mentionsMidi, type ExtractedLink, type LicenseHint } from './links.js';
+import { queryTerms, scoreRelevance } from './relevance.js';
 
 /** 測試時可用 YOUTUBE_API_BASE 指向假的 API 伺服器（執行時才讀，因為 .env 比模組晚載入） */
 const apiBase = () => process.env.YOUTUBE_API_BASE || 'https://www.googleapis.com/youtube/v3';
@@ -35,6 +36,10 @@ export interface VideoResult {
   trustedSource: boolean;
   /** YouTube「為兒童打造」的影片：依 YouTube 政策，本站不記錄與它相關的互動 */
   madeForKids: boolean;
+  /** 只有搜尋結果才有：跟使用者輸入的歌名對上的關鍵詞比例（0–1），見 relevance.ts */
+  relevance?: number;
+  /** 只有搜尋結果才有：false = 標題與說明都對不上歌名，前端會收起來 */
+  relevant?: boolean;
 }
 
 /** 授權資訊明確：作者有聲明、YouTube 標示 CC，或來自自由授權網站 */
@@ -117,15 +122,16 @@ export async function searchMidiVideos(
     return { query, items: [], nextPageToken: search.nextPageToken ?? null };
   }
 
-  // 2) videos.list：取得完整說明（search 回傳的說明會被截斷）、時長、觀看數、讚數
-  const items = sortRecommended(await fetchVideosByIds(ids, key));
+  // 2) videos.list：取得完整說明（search 回傳的說明會被截斷）、時長、觀看數、讚數，
+  //    順便用完整說明判斷跟歌名的相關度（用使用者原本的輸入，不含自動補上的 midi）
+  const items = sortRecommended(await fetchVideosByIds(ids, key, queryTerms(input)));
 
   return { query, items, nextPageToken: search.nextPageToken ?? null };
 }
 
 const toNumber = (v: unknown) => (v == null || v === '' ? null : Number(v));
 
-function toVideoResult(v: any): VideoResult {
+function toVideoResult(v: any, terms?: string[]): VideoResult {
   const sn = v.snippet ?? {};
   const description: string = sn.description ?? '';
   const links = extractLinks(description);
@@ -149,11 +155,12 @@ function toVideoResult(v: any): VideoResult {
     // 只有「指向自由授權網站的 MIDI 連結」才算；連到 IMSLP 的樂譜不代表 MIDI 檔的授權
     trustedSource: links.some((l) => l.trusted && l.kind === 'midi'),
     madeForKids: Boolean(v.status?.madeForKids),
+    ...(terms ? scoreRelevance(terms, sn.title ?? '', description) : {}),
   };
 }
 
-/** 依影片 ID 取得完整資料（每 50 個 ID 花 1 unit），回傳順序與 ids 相同 */
-export async function fetchVideosByIds(ids: string[], key: string): Promise<VideoResult[]> {
+/** 依影片 ID 取得完整資料（每 50 個 ID 花 1 unit），回傳順序與 ids 相同；給了 terms 才計算相關度 */
+export async function fetchVideosByIds(ids: string[], key: string, terms?: string[]): Promise<VideoResult[]> {
   const out: VideoResult[] = [];
   for (let i = 0; i < ids.length; i += 50) {
     const chunk = ids.slice(i, i + 50);
@@ -161,17 +168,20 @@ export async function fetchVideosByIds(ids: string[], key: string): Promise<Vide
     const byId = new Map<string, any>((details.items ?? []).map((v: any) => [v.id, v]));
     for (const id of chunk) {
       const v = byId.get(id);
-      if (v) out.push(toVideoResult(v));
+      if (v) out.push(toVideoResult(v, terms));
     }
   }
   return out;
 }
 
-/** 推薦排序：授權明確優先 → 有 MIDI 連結 → 讚數多 → 觀看數多（讚數被隱藏的排在後面） */
+/** 推薦排序：跟歌名相關優先 → 授權明確 → 有 MIDI 連結 → 讚數多 → 觀看數多（讚數被隱藏的排在後面） */
 export function sortRecommended(items: VideoResult[]): VideoResult[] {
   const n = (x: number | null) => x ?? -1;
+  // 沒有相關度資料（不是搜尋結果）視為相關
+  const rel = (v: VideoResult) => Number(v.relevant !== false);
   return [...items].sort(
     (a, b) =>
+      rel(b) - rel(a) ||
       Number(isLicenseClear(b)) - Number(isLicenseClear(a)) ||
       Number(b.hasMidiLink) - Number(a.hasMidiLink) ||
       n(b.likeCount) - n(a.likeCount) ||
@@ -186,7 +196,10 @@ export function parseVideoId(input: string): string | null {
   try {
     const u = new URL(s);
     const host = u.hostname.replace(/^(www|m|music)\./, '');
-    if (host === 'youtu.be') return u.pathname.slice(1, 12) || null;
+    if (host === 'youtu.be') {
+      const m = u.pathname.match(/^\/([\w-]{11})/);
+      return m ? m[1] : null;
+    }
     if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
       const v = u.searchParams.get('v');
       if (v && /^[\w-]{11}$/.test(v)) return v;

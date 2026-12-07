@@ -55,7 +55,8 @@ npm run dev        # 同時啟動 server (http://localhost:8787) 與 web (http:/
 |---|---|
 | `npm run db:up` / `npm run db:down` | 啟動或停止本機開發用的 PostgreSQL |
 | `npm run db:psql` | 進入資料庫的 psql |
-| `npm test -w server` | 執行後端測試 |
+| `npm test` | 執行全部測試（後端與前端），不需要 YouTube API key 或資料庫 |
+| `npm test -w server` / `npm test -w web` | 只執行後端或前端測試 |
 
 ## 正式部署（Docker Compose）
 
@@ -78,6 +79,7 @@ docker compose logs -f app
 - 網站會開在 `http://<主機>:${APP_PORT}`，預設 8787。
 - 資料庫資料存在 named volume `yt2-midi_pgdata`，`docker compose down` 不會刪掉它，加上 `-v` 才會刪。
 - 若要 HTTPS，建議在前面加一層 Caddy 或 Nginx 做反向代理。
+- **只能跑一個 `app` instance**（不要加 `replicas` 或 `docker compose up --scale app=N`），原因見[防刷與配額保護](#防刷與配額保護)的單一 instance 說明。
 
 不用 Docker 也可以直接執行：
 
@@ -86,6 +88,9 @@ npm run build
 npm start          # 由 Fastify 同時提供 API 與前端靜態檔
 ```
 
+`npm run build` 也會在前端檔案旁產生 `.br` / `.gz`（`web/scripts/compress.mjs`），Fastify 依 `Accept-Encoding` 直接送壓縮檔。
+`/assets/` 下帶 hash 的檔案快取一年（`immutable`），`/models/`、`/samples/` 快取 7 天，`index.html` 為 `no-cache`，部署後重新整理就會拿到新版。
+
 ## 音檔轉 MIDI（`/transcribe`，原型）
 
 使用者上傳自己的音檔，在**瀏覽器內**用 AI 轉成 MIDI。檔案不會上傳到伺服器，後端完全不參與，所以網站「不下載、不轉存」的定位不變。
@@ -93,9 +98,10 @@ npm start          # 由 Fastify 同時提供 API 與前端靜態檔
 | 項目 | 說明 |
 |---|---|
 | 模型 | [Spotify Basic Pitch](https://github.com/spotify/basic-pitch-ts)（Apache-2.0），透過 TensorFlow.js 執行，有 WebGL 時用 GPU |
+| 執行緒 | 模型載入與推論在 Web Worker（`transcribe.worker.ts`，WebGL 透過 `OffscreenCanvas`）裡跑，進度條與取消鈕不會卡住。音檔解碼留在主執行緒（worker 沒有 Web Audio），重新取樣後的音訊以 transfer 交給 worker，不複製。worker 只能用 CPU 而頁面能用 WebGL 時，改在主執行緒跑；頁面上會顯示實際使用的後端 |
 | 模型檔 | `web/public/models/basic-pitch/`（約 900 KB，從 `@spotify/basic-pitch` 套件複製；升級套件時要一起更新） |
-| 程式 | `web/src/transcribe/`：`engine.ts`（解碼、重新取樣成 22050 Hz、跑模型、產生 MIDI）、`player.ts`（試聽）、`PianoRoll.tsx` |
-| 載入 | 頁面以 `React.lazy` 分包，TensorFlow.js（gzip 約 270 KB）只在進入 `/transcribe` 時下載 |
+| 程式 | `web/src/transcribe/`：`engine.ts`（解碼、重新取樣成 22050 Hz、worker 介面、產生 MIDI）、`inference.ts`（tfjs 載入模型與推論）、`transcribe.worker.ts`、`player.ts`（試聽）、`PianoRoll.tsx` |
+| 載入 | 頁面以 `React.lazy` 分包（gzip 約 6 KB）；TensorFlow.js 在開始轉譜時才由 worker 下載（brotli 約 150 KB）。`vite.config.ts` 把 `@tensorflow/tfjs` alias 到 `tfjs-lite.ts`（core + converter + WebGL/CPU 後端，不含 layers/data） |
 | 限制 | 音檔最長 10 分鐘；不保留音高彎曲（contours），以節省記憶體 |
 
 轉譜參數（起始門檻、持續門檻、最短音長、是否補抓無起音的音）調整後只重跑後處理，不用重跑模型。
@@ -209,17 +215,22 @@ docker compose exec db sh -c 'cat "$PGDATA"/log/*.log'
 
 | 層 | 位置 | 預設保存 | 設定 |
 |---|---|---|---|
-| L1 | 程式記憶體（最多 500 筆） | 5 分鐘 | `MEMORY_CACHE_TTL_MINUTES` |
-| L2 | PostgreSQL `search_cache` 資料表 | 24 小時 | `CACHE_TTL_MINUTES`（上限 30 天，依 YouTube 政策） |
+| L1 | 程式記憶體（最多 500 筆，滿了先淘汰最久沒用到的） | 5 分鐘 | `MEMORY_CACHE_TTL_MINUTES` |
+| L2 | PostgreSQL `search_cache` 資料表 | 24 小時內算新鮮，最多保留 30 天 | `CACHE_TTL_MINUTES`（上限 30 天，依 YouTube 政策） |
+
+快取 key 以**實際送給 YouTube 的查詢**為準：關鍵字沒有「midi」或「synthesia」時後端會自動補上 ` midi`，所以「卡農」和「卡農 midi」共用同一筆快取，只花一次配額。
 
 查詢順序：
-1. 先查 L1；沒有就查 L2，L2 命中時會順便回填 L1。
-2. 兩層都沒有才打 YouTube。結果會同時寫進 L1 和 L2。
+1. 先查 L1；沒有就查 L2，L2 新鮮資料命中時會順便回填 L1。
+2. L2 只有過了新鮮期限、但未滿 30 天的資料時，直接回傳舊資料（**stale-while-revalidate**），並在背景更新。
+   背景更新會算進全站每日 YouTube 預算，但不算這位使用者的每 IP 新搜尋次數；預算用完時就繼續提供舊資料。更新成功後寫回 L1、L2 與 `videos` 表。每次背景更新都會記一筆 `search` 事件（`cached = false`、不帶訪客），重啟後配額計數才會一致；背景更新失敗後，同一個關鍵字 5 分鐘內不再重試。
+3. 都沒有可用的資料才打 YouTube。結果會同時寫進 L1 和 L2。
 
 其他行為：
 - **合併同時進來的相同查詢**：同一時間有多個相同的查詢，只會打一次 YouTube。
 - **資料庫掛掉時直接查 YouTube**：讀 L2 的逾時是 1.5 秒，超過就放棄 L2，搜尋不受影響。
-- **自動清理**：每小時刪除過期的快取。
+- **自動清理**：每小時刪除超過 30 天的快取（以及舊版 key 的快取）。
+- **命中計數**：L1 命中先累積在記憶體，每分鐘一次加進 `search_cache.hit_count`，管理後台的命中數會包含 L1。
 - **大小**：一筆約 20–25 KB 的 JSON，Postgres 會自動壓縮。預設配額下，一天最多約 100 筆新快取，資料表只有幾 MB。
 
 搜尋 API 回傳的 `cacheSource` 欄位說明這次結果的來源：
@@ -228,6 +239,7 @@ docker compose exec db sh -c 'cat "$PGDATA"/log/*.log'
 |---|---|---|
 | `memory` | L1 命中 | 否 |
 | `database` | L2 命中 | 否 |
+| `stale` | 過了新鮮期限、未滿 30 天的舊資料，背景更新中 | 否（背景更新花的是全站配額） |
 | `shared` | 搭上同時進行的相同查詢 | 否 |
 | `null` | 這次真的打了 YouTube | 是 |
 
@@ -276,12 +288,14 @@ docker compose exec db sh -c 'cat "$PGDATA"/log/*.log'
 
 細節：
 - **只有真的打 YouTube 才扣額度**：快取命中、搭便車的請求都不扣。
+- **失敗的呼叫只有送到 YouTube 才算**：YouTube 回了 API 錯誤（`QUOTA_EXCEEDED`、`API_KEY_INVALID`、`YOUTUBE_<reason>`）照算，因為 YouTube 仍可能扣配額；`YOUTUBE_UNREACHABLE`（連線失敗、逾時）和 `INTERNAL` 會退回。記憶體計數與啟動時從資料庫讀回採用同一條規則（`server/src/limits.ts` 的 `countsAgainstQuota` / `QUOTA_COUNTED_SQL`）。
 - **全站額度用完時**：已經有人搜過的歌曲仍然可以搜，新歌會回 `DAILY_BUDGET_EXHAUSTED`（503），並說明多久後恢復。
 - **YouTube 回報配額用完時**：到太平洋時間午夜前都不會再嘗試。
 - **重啟後不歸零**：啟動時會從資料庫讀回今天已用的次數。
 - **超過限制時**：回 429（或 503），帶 `Retry-After` header 和中文訊息，前端會顯示等待時間。
 
-> ⚠️ 頻率限制和每日額度的計數存在**單一程式的記憶體**裡。開多個 instance 時，每個 instance 各算各的，實際上限會變成設定值 × instance 數。
+> ⚠️ **目前只能跑單一 instance**：頻率限制、每日額度的計數，以及搜尋的 L1 快取、in-flight 合併都存在**單一程式的記憶體**裡。開多個 instance 時，每個 instance 各算各的，頻率限制和每日額度實際上會變成設定值 × instance 數。
+> 要水平擴充得先把這些計數搬到 PostgreSQL 或 Redis 等共用儲存。
 > 全站每日額度啟動時會從資料庫讀回，所以重啟不會歸零。
 >
 > ⚠️ **反向代理一定要設定 `TRUST_PROXY`**。網站前面有 Nginx、Caddy、Cloudflare 時，沒設定的話所有人都會被當成同一個 IP，一起被限流。

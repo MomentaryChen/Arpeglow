@@ -6,6 +6,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-07
+
+Search results are checked against the song you typed and open on the MIDI filter, the search cache saves YouTube quota and serves stale results while it refreshes, Audio to MIDI runs in a Web Worker with a much smaller download, and the project now has unit tests and CI.
+
+### Added
+
+- **Tests**: backend unit tests for rate limiting and the daily YouTube quota (Pacific-midnight roll-over, including daylight saving time), YouTube URL parsing, query building, recommended sorting and API error mapping (against a local fake API server), and link extraction / MIDI and licence detection. Frontend unit tests for sorting, display formatting and the transcription post-processing (`toFrameNotes`, `frameToTime`). `npm test` at the root runs both; no YouTube API key or database is needed.
+- **CI**: a GitHub Actions workflow builds and tests every push to `main` / `develop` and every pull request, and checks that the Docker image builds.
+
+### Changed
+
+- **Search relevance**: results are now checked against the song name you typed (title and description; CJK text is matched by character pairs). Videos that don't mention it are collapsed into a "may be unrelated" section at the bottom instead of mixed into the list, and recommended sorting puts related videos first.
+- **MIDI filter by default**: when any related video has a MIDI link, search results open on the "has MIDI link" filter. When none do, all results are shown with a pointer to audio-to-MIDI.
+- Known limitation: a Traditional Chinese query does not match a Simplified Chinese title (告白氣球 vs 告白气球), so such videos land in the collapsed section.
+- **Search cache keys on the query actually sent to YouTube**, so 「卡農」 and 「卡農 midi」 share one entry and use quota once. Clearing a keyword in the console clears that shared entry. The cache-key version is bumped, so existing entries are refetched once.
+- **Stale-while-revalidate**: a cached search past its fresh TTL (`CACHE_TTL_MINUTES`) but under 30 days old is returned right away (`cacheSource: "stale"`) and refreshed in the background. The refresh uses the site-wide daily budget but not the user's per-IP new-search limit; when the budget is used up, the stale result keeps being served instead of an error. Each background refresh is logged as a search event so the quota count is right after a restart, and a failed refresh is not retried for 5 minutes. Hourly cleanup now deletes only entries older than 30 days.
+- The in-memory cache evicts the least recently used entry instead of the oldest one.
+- **Server routes are split into modules** (internal refactor, no API change). `server/src/index.ts` now only loads the environment, builds the shared services, registers the error handler and routes, serves the web build and starts listening. The routes live in `server/src/routes/`: `search.ts` (health, search, dashboard, config), `linkCheck.ts`, `public.ts` (reports, privacy delete, track) and `adminCatalog.ts` (admin stats, featured, reports, blocklist, cache, whoami). Services are passed in explicitly instead of read from module globals.
+- **One error handler for the server.** Routes throw, and the global handler turns database, YouTube and `AppError` errors into the same responses as before. This replaces the `try`/`catch` + `dbError()` block that was repeated in 11 routes.
+- **Required body fields are checked with JSON Schema** on `/api/reports`, `/api/privacy/delete`, `/api/track` and `POST /api/admin/blocklist`. Error codes, messages and the order of checks are unchanged, and type coercion is turned off so a schema never rewrites the body. Route-level tests (`app.inject`) now cover validation and error responses.
+- The README states that the app must run as a single instance: rate limits, the daily budget, the L1 search cache and in-flight coalescing live in process memory, and horizontal scaling would need these moved to PostgreSQL or Redis.
+- **Audio to MIDI runs in a Web Worker**: model loading, warm-up and inference no longer freeze the page, so the progress bar and Cancel respond during transcription. Audio is still decoded on the main thread and handed to the worker without copying. If the worker can't use WebGL but the page can, transcription falls back to the main thread, and the page shows the backend actually used.
+- **Smaller transcription bundle**: TensorFlow.js now ships only core, the graph-model converter and the WebGL/CPU backends (no layers/data). The Audio to MIDI page chunk drops from 1,016 KB to 14 KB, and TensorFlow.js (774 KB, down from about 1,000 KB) loads in the worker only when transcription starts.
+- **Static file caching and compression**: the build pre-compresses frontend files (brotli and gzip), including the model, whose weights drop from 742 kB to 100 kB over the wire. Hashed `/assets/` files are cached for a year as immutable, `/models/` and `/samples/` for 7 days, and `index.html` is always revalidated.
+
+### Fixed
+
+- **Daily YouTube budget counts the same before and after a restart**: a search that failed before reaching YouTube (`YOUTUBE_UNREACHABLE`, `INTERNAL`) is now refunded, while YouTube API errors still count. The in-memory counter, the startup read-back from the database and the admin "YouTube search calls today" figure share one rule, and requests that joined someone else's in-flight search are no longer counted again after a restart. Background stale-cache refreshes follow the same rule.
+- In-memory (L1) cache hits now count toward the cache hit total in the console.
+- `youtu.be` links with a short or invalid video ID (for example `https://youtu.be/abc`) were accepted as a video ID; they are now rejected, as the other link forms already were. This affected adding featured videos and video block entries in the admin console.
+
 ## [1.3.0] - 2026-12-04
 
 The scrolling staff now shows real engraved notation, the admin console gets a dashboard-style redesign, and the README is now in English.
@@ -99,6 +130,7 @@ First release: search YouTube for creator-shared MIDI files, plus an in-browser 
 - Transcription defaults tuned from accuracy tests (onset threshold 0.7, melodia trick off), which removes most octave/12th harmonic false positives.
 - Admin UI aligned with backend error codes; setup mode no longer sticks after first-admin setup.
 
+[1.4.0]: https://github.com/MomentaryChen/yt2MIDI/releases/tag/v1.4.0
 [1.3.0]: https://github.com/MomentaryChen/yt2MIDI/releases/tag/v1.3.0
 [1.2.0]: https://github.com/MomentaryChen/yt2MIDI/releases/tag/v1.2.0
 [1.1.0]: https://github.com/MomentaryChen/yt2MIDI/releases/tag/v1.1.0

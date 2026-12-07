@@ -59,7 +59,7 @@ export default function TranscribePage() {
     setAudio(null);
     try {
       setStage({ kind: 'working', label: '載入模型…', progress: null });
-      const { model, backend } = await loadModel();
+      const { backend } = await loadModel();
       setBackend(backend);
       if (ctrl.signal.aborted) return;
 
@@ -71,7 +71,6 @@ export default function TranscribePage() {
       const t0 = performance.now();
       setStage({ kind: 'working', label: '轉譜中…', progress: 0 });
       const out = await runModel(
-        model,
         decoded.resampled,
         (p) => !ctrl.signal.aborted && setStage({ kind: 'working', label: '轉譜中…', progress: p }),
         ctrl.signal,
