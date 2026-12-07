@@ -88,6 +88,9 @@ npm run build
 npm start          # 由 Fastify 同時提供 API 與前端靜態檔
 ```
 
+`npm run build` 也會在前端檔案旁產生 `.br` / `.gz`（`web/scripts/compress.mjs`），Fastify 依 `Accept-Encoding` 直接送壓縮檔。
+`/assets/` 下帶 hash 的檔案快取一年（`immutable`），`/models/`、`/samples/` 快取 7 天，`index.html` 為 `no-cache`，部署後重新整理就會拿到新版。
+
 ## 音檔轉 MIDI（`/transcribe`，原型）
 
 使用者上傳自己的音檔，在**瀏覽器內**用 AI 轉成 MIDI。檔案不會上傳到伺服器，後端完全不參與，所以網站「不下載、不轉存」的定位不變。
@@ -95,9 +98,10 @@ npm start          # 由 Fastify 同時提供 API 與前端靜態檔
 | 項目 | 說明 |
 |---|---|
 | 模型 | [Spotify Basic Pitch](https://github.com/spotify/basic-pitch-ts)（Apache-2.0），透過 TensorFlow.js 執行，有 WebGL 時用 GPU |
+| 執行緒 | 模型載入與推論在 Web Worker（`transcribe.worker.ts`，WebGL 透過 `OffscreenCanvas`）裡跑，進度條與取消鈕不會卡住。音檔解碼留在主執行緒（worker 沒有 Web Audio），重新取樣後的音訊以 transfer 交給 worker，不複製。worker 只能用 CPU 而頁面能用 WebGL 時，改在主執行緒跑；頁面上會顯示實際使用的後端 |
 | 模型檔 | `web/public/models/basic-pitch/`（約 900 KB，從 `@spotify/basic-pitch` 套件複製；升級套件時要一起更新） |
-| 程式 | `web/src/transcribe/`：`engine.ts`（解碼、重新取樣成 22050 Hz、跑模型、產生 MIDI）、`player.ts`（試聽）、`PianoRoll.tsx` |
-| 載入 | 頁面以 `React.lazy` 分包，TensorFlow.js（gzip 約 270 KB）只在進入 `/transcribe` 時下載 |
+| 程式 | `web/src/transcribe/`：`engine.ts`（解碼、重新取樣成 22050 Hz、worker 介面、產生 MIDI）、`inference.ts`（tfjs 載入模型與推論）、`transcribe.worker.ts`、`player.ts`（試聽）、`PianoRoll.tsx` |
+| 載入 | 頁面以 `React.lazy` 分包（gzip 約 6 KB）；TensorFlow.js 在開始轉譜時才由 worker 下載（brotli 約 150 KB）。`vite.config.ts` 把 `@tensorflow/tfjs` alias 到 `tfjs-lite.ts`（core + converter + WebGL/CPU 後端，不含 layers/data） |
 | 限制 | 音檔最長 10 分鐘；不保留音高彎曲（contours），以節省記憶體 |
 
 轉譜參數（起始門檻、持續門檻、最短音長、是否補抓無起音的音）調整後只重跑後處理，不用重跑模型。

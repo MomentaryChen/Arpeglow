@@ -151,7 +151,28 @@ registerAdminCatalogRoutes(app, routeDeps);
 // 正式環境：由後端直接提供前端 build 後的靜態檔
 const webDist = path.resolve(here, '../../web/dist');
 if (existsSync(webDist)) {
-  await app.register(fastifyStatic, { root: webDist });
+  /** 依檔案位置決定快取策略（Cache-Control 由這裡全權負責，所以關掉 send 預設的那一個） */
+  const cacheControlOf = (rel: string): string => {
+    const top = rel.split(path.sep)[0];
+    // Vite 產生的檔名帶內容 hash，內容變了檔名就會變：可以永久快取
+    if (top === 'assets') return 'public, max-age=31536000, immutable';
+    // 模型與鋼琴音色檔名固定、很少更新：快取 7 天，過期後用 ETag 重新驗證
+    if (top === 'models' || top === 'samples') return 'public, max-age=604800';
+    // index.html 等：每次都要重新驗證，部署後才拿得到新的 hash 檔名
+    return 'no-cache';
+  };
+  await app.register(fastifyStatic, {
+    root: webDist,
+    // build 時已產生 .br / .gz（web/scripts/compress.mjs），依 Accept-Encoding 直接送壓縮檔
+    preCompressed: true,
+    cacheControl: false,
+    setHeaders: (res, filePath) => {
+      // preCompressed 時 filePath 可能是 xxx.js.br，要用原始檔名判斷
+      const rel = path.relative(webDist, filePath.replace(/\.(br|gz)$/, ''));
+      res.setHeader('Cache-Control', cacheControlOf(rel));
+      res.setHeader('Vary', 'Accept-Encoding');
+    },
+  });
   app.setNotFoundHandler((req, reply) =>
     req.url.startsWith('/api/') ? reply.code(404).send({ error: 'NOT_FOUND' }) : reply.sendFile('index.html'),
   );

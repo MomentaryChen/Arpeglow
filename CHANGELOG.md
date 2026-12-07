@@ -23,6 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **One error handler for the server.** Routes throw, and the global handler turns database, YouTube and `AppError` errors into the same responses as before. This replaces the `try`/`catch` + `dbError()` block that was repeated in 11 routes.
 - **Required body fields are checked with JSON Schema** on `/api/reports`, `/api/privacy/delete`, `/api/track` and `POST /api/admin/blocklist`. Error codes, messages and the order of checks are unchanged, and type coercion is turned off so a schema never rewrites the body. Route-level tests (`app.inject`) now cover validation and error responses.
 - The README states that the app must run as a single instance: rate limits, the daily budget, the L1 search cache and in-flight coalescing live in process memory, and horizontal scaling would need these moved to PostgreSQL or Redis.
+- **Audio to MIDI runs in a Web Worker**: model loading, warm-up and inference no longer freeze the page, so the progress bar and Cancel respond during transcription. Audio is still decoded on the main thread and handed to the worker without copying. If the worker can't use WebGL but the page can, transcription falls back to the main thread, and the page shows the backend actually used.
+- **Smaller transcription bundle**: TensorFlow.js now ships only core, the graph-model converter and the WebGL/CPU backends (no layers/data). The Audio to MIDI page chunk drops from 1,016 KB to 14 KB, and TensorFlow.js (774 KB, down from about 1,000 KB) loads in the worker only when transcription starts.
+- **Static file caching and compression**: the build pre-compresses frontend files (brotli and gzip), including the model, whose weights drop from 742 kB to 100 kB over the wire. Hashed `/assets/` files are cached for a year as immutable, `/models/` and `/samples/` for 7 days, and `index.html` is always revalidated.
 
 ### Fixed
 
