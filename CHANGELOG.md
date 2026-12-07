@@ -22,9 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Server routes are split into modules** (internal refactor, no API change). `server/src/index.ts` now only loads the environment, builds the shared services, registers the error handler and routes, serves the web build and starts listening. The routes live in `server/src/routes/`: `search.ts` (health, search, dashboard, config), `linkCheck.ts`, `public.ts` (reports, privacy delete, track) and `adminCatalog.ts` (admin stats, featured, reports, blocklist, cache, whoami). Services are passed in explicitly instead of read from module globals.
 - **One error handler for the server.** Routes throw, and the global handler turns database, YouTube and `AppError` errors into the same responses as before. This replaces the `try`/`catch` + `dbError()` block that was repeated in 11 routes.
 - **Required body fields are checked with JSON Schema** on `/api/reports`, `/api/privacy/delete`, `/api/track` and `POST /api/admin/blocklist`. Error codes, messages and the order of checks are unchanged, and type coercion is turned off so a schema never rewrites the body. Route-level tests (`app.inject`) now cover validation and error responses.
+- The README states that the app must run as a single instance: rate limits, the daily budget, the L1 search cache and in-flight coalescing live in process memory, and horizontal scaling would need these moved to PostgreSQL or Redis.
 
 ### Fixed
 
+- **Daily YouTube budget counts the same before and after a restart**: a search that failed before reaching YouTube (`YOUTUBE_UNREACHABLE`, `INTERNAL`) is now refunded, while YouTube API errors still count. The in-memory counter, the startup read-back from the database and the admin "YouTube search calls today" figure share one rule, and requests that joined someone else's in-flight search are no longer counted again after a restart. Background stale-cache refreshes follow the same rule.
 - In-memory (L1) cache hits now count toward the cache hit total in the console.
 - `youtu.be` links with a short or invalid video ID (for example `https://youtu.be/abc`) were accepted as a video ID; they are now rejected, as the other link forms already were. This affected adding featured videos and video block entries in the admin console.
 

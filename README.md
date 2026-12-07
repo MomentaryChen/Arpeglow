@@ -79,6 +79,7 @@ docker compose logs -f app
 - The site is served at `http://<host>:${APP_PORT}`, default 8787.
 - Database data lives in the named volume `yt2-midi_pgdata`. `docker compose down` keeps it; only `-v` deletes it.
 - For HTTPS, put a reverse proxy such as Caddy or Nginx in front.
+- **Run exactly one `app` instance** (don't add `replicas` or `docker compose up --scale app=N`). See the single-instance note under [Abuse protection and quota safeguards](#abuse-protection-and-quota-safeguards).
 
 You can also run it without Docker:
 
@@ -283,12 +284,14 @@ Under the YouTube API Services Developer Policies, data obtained from the API ma
 
 Details:
 - **Only real YouTube calls count**: cache hits and coalesced requests don't.
+- **Failed calls count only if they reached YouTube**: a YouTube API error (`QUOTA_EXCEEDED`, `API_KEY_INVALID`, `YOUTUBE_<reason>`) counts, because YouTube may still charge quota for it. `YOUTUBE_UNREACHABLE` (network error or timeout) and `INTERNAL` are refunded. The in-memory counter and the startup read-back use the same rule (`countsAgainstQuota` / `QUOTA_COUNTED_SQL` in `server/src/limits.ts`).
 - **When the site-wide budget runs out**: songs someone already searched still work; new songs get `DAILY_BUDGET_EXHAUSTED` (503) with how long until it resets.
 - **When YouTube reports the quota exhausted**: no further attempts until midnight Pacific Time.
 - **Survives restarts**: today's usage is read back from the database at startup.
 - **When a limit is exceeded**: returns 429 (or 503) with a `Retry-After` header and a message; the frontend shows the wait time.
 
-> ⚠️ Rate-limit and daily-budget counters live in **a single process's memory**. With multiple instances, each counts separately, so the effective limit becomes the setting × the number of instances.
+> ⚠️ **Single instance only (for now)**: rate-limit and daily-budget counters, the L1 search cache and in-flight request coalescing all live in **a single process's memory**. With multiple instances, each counts separately, so the effective limits and the daily budget become the setting × the number of instances.
+> Horizontal scaling would first require moving these counters to shared storage such as PostgreSQL or Redis.
 > The site-wide daily budget is read back from the database at startup, so restarts don't reset it.
 >
 > ⚠️ **Always set `TRUST_PROXY` behind a reverse proxy**. With Nginx, Caddy or Cloudflare in front and no setting, everyone looks like the same IP and gets rate-limited together.

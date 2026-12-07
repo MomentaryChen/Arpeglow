@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { LimitError } from '../limits.js';
+import { countsAgainstQuota, LimitError } from '../limits.js';
 import { searchMidiVideos, YouTubeError, type SearchResponse } from '../youtube.js';
 import { isVisitorId } from '../analytics.js';
 import type { RouteDeps } from './deps.js';
@@ -70,6 +70,8 @@ export function registerSearchRoutes(app: FastifyInstance, deps: SearchRouteDeps
       });
     }
 
+    // 這個請求自己扣了額度（真的要打 YouTube）時記下扣在哪一天；失敗時依 countsAgainstQuota 決定要不要退
+    let spentDay: string | null = null;
     try {
       limits.search.hit(req.ip, 'RATE_LIMITED', '搜尋太頻繁，請稍等一下再試');
       // 封鎖清單從沒載入成功時，不能回傳任何結果（快取裡可能有已下架的內容）
@@ -89,18 +91,19 @@ export function registerSearchRoutes(app: FastifyInstance, deps: SearchRouteDeps
           if (wait > 0) throw new LimitError('RATE_LIMITED_NEW_SEARCH', msg, wait);
           limits.youtubeHour.consume(ip);
           limits.youtubeDay.consume(ip);
-          quota.spend();
+          spentDay = quota.spend();
         },
         // 背景更新過期快取：只扣全站配額，不算這位使用者的新搜尋次數；配額不足就繼續用舊資料。
         // 背景更新也寫一筆 events（cached = false、不帶 visitor），重啟時 QuotaGuard.seed() 的計數才會一致
         (() => {
           let refreshStarted = 0;
+          let refreshSpentDay: string | null = null;
           const logRefresh = (r: { resultCount?: number; midiCount?: number; errorCode?: string }) =>
             analytics.recordSearch({ query: q, page, cached: false, durationMs: Date.now() - refreshStarted, ...r });
           return {
             beforeRefresh: () => {
               quota.assertAvailable();
-              quota.spend();
+              refreshSpentDay = quota.spend();
               refreshStarted = Date.now();
             },
             onRefresh: (fresh: Pick<SearchResponse, 'items'>) => {
@@ -108,8 +111,11 @@ export function registerSearchRoutes(app: FastifyInstance, deps: SearchRouteDeps
               catalog.saveVideos(fresh.items);
             },
             onRefreshError: (err: unknown) => {
-              if (err instanceof YouTubeError && err.code === 'QUOTA_EXCEEDED') quota.markExhausted();
-              logRefresh({ errorCode: err instanceof YouTubeError ? err.code : 'INTERNAL' });
+              const code = err instanceof YouTubeError ? err.code : 'INTERNAL';
+              if (code === 'QUOTA_EXCEEDED') quota.markExhausted();
+              // 與前景搜尋同一規則：沒有打到 YouTube 的失敗（UNREACHABLE / INTERNAL）退回額度
+              if (refreshSpentDay && !countsAgainstQuota(code)) quota.refund(refreshSpentDay);
+              logRefresh({ errorCode: code });
             },
           };
         })(),
@@ -127,10 +133,13 @@ export function registerSearchRoutes(app: FastifyInstance, deps: SearchRouteDeps
       }
       if (err instanceof YouTubeError) {
         if (err.code === 'QUOTA_EXCEEDED') quota.markExhausted();
-        log({ errorCode: err.code });
+        if (spentDay && !countsAgainstQuota(err.code)) quota.refund(spentDay);
+        // cached: false 只標在自己打了 YouTube 的紀錄，重啟時 seed() 才不會把搭便車的請求重複計算
+        log({ errorCode: err.code, cached: spentDay ? false : undefined });
         return reply.code(err.status).send({ error: err.code, message: err.message });
       }
       req.log.error(err);
+      if (spentDay) quota.refund(spentDay); // INTERNAL 不算用量（見 countsAgainstQuota）
       log({ errorCode: 'INTERNAL' });
       return reply.code(500).send({ error: 'INTERNAL', message: '伺服器發生錯誤' });
     }
