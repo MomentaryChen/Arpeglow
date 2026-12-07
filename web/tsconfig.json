@@ -11,5 +11,7 @@
     "isolatedModules": true,
     "types": ["vite/client"]
   },
-  "include": ["src"]
+  "include": ["src"],
+  // 測試檔用 Node 的 test runner + tsx 執行（npm test -w web），不進前端 build
+  "exclude": ["src/**/*.test.ts"]
 }
