@@ -86,6 +86,9 @@ npm run build
 npm start          # Fastify serves both the API and the frontend static files
 ```
 
+`npm run build` also writes `.br` / `.gz` copies next to the frontend files (`web/scripts/compress.mjs`), and Fastify sends them based on `Accept-Encoding`.
+Hashed files under `/assets/` are cached for a year (`immutable`), `/models/` and `/samples/` for 7 days, and `index.html` uses `no-cache`, so a new deploy shows up on the next page load.
+
 ## Audio to MIDI (`/transcribe`, prototype)
 
 Users upload their own audio and it is transcribed to MIDI by AI **in the browser**. The file is never uploaded and the backend is not involved, so the site's "no downloading, no re-hosting" stance is unchanged.
@@ -93,9 +96,10 @@ Users upload their own audio and it is transcribed to MIDI by AI **in the browse
 | Item | Details |
 |---|---|
 | Model | [Spotify Basic Pitch](https://github.com/spotify/basic-pitch-ts) (Apache-2.0), run with TensorFlow.js, on the GPU when WebGL is available |
+| Threading | Model loading and inference run in a Web Worker (`transcribe.worker.ts`, WebGL via `OffscreenCanvas`), so the progress bar and Cancel button stay responsive. Audio decoding stays on the main thread (Web Audio isn't available in workers) and the resampled audio is transferred, not copied. If the worker can only get the CPU backend but the page can use WebGL, it falls back to the main thread; the backend actually used is shown on the page |
 | Model files | `web/public/models/basic-pitch/` (about 900 KB, copied from the `@spotify/basic-pitch` package; update them when upgrading the package) |
-| Code | `web/src/transcribe/`: `engine.ts` (decode, resample to 22050 Hz, run the model, build MIDI), `player.ts` (preview playback), `PianoRoll.tsx` |
-| Loading | The page is code-split with `React.lazy`; TensorFlow.js (about 270 KB gzipped) is downloaded only when entering `/transcribe` |
+| Code | `web/src/transcribe/`: `engine.ts` (decode, resample to 22050 Hz, worker client, build MIDI), `inference.ts` (tfjs model loading and inference), `transcribe.worker.ts`, `player.ts` (preview playback), `PianoRoll.tsx` |
+| Loading | The page is code-split with `React.lazy` (about 6 KB gzipped). TensorFlow.js is downloaded only when transcription starts, inside the worker (about 150 KB brotli). `@tensorflow/tfjs` is aliased to `tfjs-lite.ts` (core + converter + WebGL/CPU backends, without layers/data) in `vite.config.ts` |
 | Limits | Audio up to 10 minutes; pitch bends (contours) are not kept, to save memory |
 
 Changing the transcription parameters (onset threshold, frame threshold, minimum note length, whether to infer notes without onsets) only reruns post-processing, not the model.

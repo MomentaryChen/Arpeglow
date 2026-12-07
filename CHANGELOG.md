@@ -6,6 +6,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Audio to MIDI runs in a Web Worker**: model loading, warm-up and inference no longer freeze the page, so the progress bar and Cancel respond during transcription. Audio is still decoded on the main thread and handed to the worker without copying. If the worker can't use WebGL but the page can, transcription falls back to the main thread, and the page shows the backend actually used.
+- **Smaller transcription bundle**: TensorFlow.js now ships only core, the graph-model converter and the WebGL/CPU backends (no layers/data). The Audio to MIDI page chunk drops from 1,016 KB to 14 KB, and TensorFlow.js (774 KB, down from about 1,000 KB) loads in the worker only when transcription starts.
+- **Static file caching and compression**: the build pre-compresses frontend files (brotli and gzip), including the model, whose weights drop from 742 kB to 100 kB over the wire. Hashed `/assets/` files are cached for a year as immutable, `/models/` and `/samples/` for 7 days, and `index.html` is always revalidated.
+
 ## [1.3.0] - 2026-12-04
 
 The scrolling staff now shows real engraved notation, the admin console gets a dashboard-style redesign, and the README is now in English.
