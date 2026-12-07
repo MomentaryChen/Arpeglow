@@ -213,17 +213,28 @@ app.get<{ Querystring: { q?: string; pageToken?: string; page?: string } }>('/ap
         limits.youtubeDay.consume(ip);
         quota.spend();
       },
-      // 背景更新過期快取：只扣全站配額，不算這位使用者的新搜尋次數；配額不足就繼續用舊資料
-      {
-        beforeRefresh: () => {
-          quota.assertAvailable();
-          quota.spend();
-        },
-        onRefresh: (fresh) => catalog.saveVideos(fresh.items),
-        onRefreshError: (err) => {
-          if (err instanceof YouTubeError && err.code === 'QUOTA_EXCEEDED') quota.markExhausted();
-        },
-      },
+      // 背景更新過期快取：只扣全站配額，不算這位使用者的新搜尋次數；配額不足就繼續用舊資料。
+      // 背景更新也寫一筆 events（cached = false、不帶 visitor），重啟時 QuotaGuard.seed() 的計數才會一致
+      (() => {
+        let refreshStarted = 0;
+        const logRefresh = (r: { resultCount?: number; midiCount?: number; errorCode?: string }) =>
+          analytics.recordSearch({ query: q, page, cached: false, durationMs: Date.now() - refreshStarted, ...r });
+        return {
+          beforeRefresh: () => {
+            quota.assertAvailable();
+            quota.spend();
+            refreshStarted = Date.now();
+          },
+          onRefresh: (fresh: Pick<SearchResponse, 'items'>) => {
+            logRefresh(summary(fresh.items));
+            catalog.saveVideos(fresh.items);
+          },
+          onRefreshError: (err: unknown) => {
+            if (err instanceof YouTubeError && err.code === 'QUOTA_EXCEEDED') quota.markExhausted();
+            logRefresh({ errorCode: err instanceof YouTubeError ? err.code : 'INTERNAL' });
+          },
+        };
+      })(),
     );
     // stale（過期舊資料）也算快取命中：這個請求沒有花配額
     log({ ...summary(value.items), cached: source !== null });

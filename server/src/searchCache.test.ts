@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { describe, test } from 'node:test';
+import { describe, mock, test } from 'node:test';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Db } from './db.js';
 import { SearchCache, cacheQuery, type CachedSearch } from './searchCache.js';
@@ -283,21 +283,34 @@ describe('SearchCache stale-while-revalidate', () => {
     assert.equal(again.source, 'stale');
   });
 
-  test('背景更新失敗：呼叫 onRefreshError，之後仍可提供舊資料並重試', async () => {
-    const { cache } = await staleSetup();
-    const errors: unknown[] = [];
-    const failing = async () => {
-      throw new Error('YT_DOWN');
-    };
-    const r = await cache.get('song', undefined, failing, undefined, { onRefreshError: (e) => errors.push(e) });
-    assert.equal(r.source, 'stale');
-    await settle();
-    assert.equal(errors.length, 1);
-    const fetcher = countingFetcher('new');
-    const again = await cache.get('song', undefined, fetcher);
-    assert.equal(again.source, 'stale');
-    await settle();
-    assert.equal(fetcher.calls, 1, '失敗後 in-flight 已清除，可以再次更新');
+  test('背景更新失敗：呼叫 onRefreshError，冷卻期間不重試，之後才再更新', async () => {
+    mock.timers.enable({ apis: ['Date'], now: Date.now() });
+    try {
+      const { cache } = await staleSetup();
+      const errors: unknown[] = [];
+      const failing = async () => {
+        throw new Error('YT_DOWN');
+      };
+      const r = await cache.get('song', undefined, failing, undefined, { onRefreshError: (e) => errors.push(e) });
+      assert.equal(r.source, 'stale');
+      await settle();
+      assert.equal(errors.length, 1);
+      const fetcher = countingFetcher('new');
+      let refreshChecks = 0;
+      const hooks = { beforeRefresh: () => refreshChecks++ };
+      const again = await cache.get('song', undefined, fetcher, undefined, hooks);
+      assert.equal(again.source, 'stale');
+      await settle();
+      assert.equal(fetcher.calls, 0, '冷卻期間不重試，也不扣配額');
+      assert.equal(refreshChecks, 0);
+      mock.timers.tick(5 * 60_000 + 1);
+      await cache.get('song', undefined, fetcher, undefined, hooks);
+      await settle();
+      assert.equal(fetcher.calls, 1, '冷卻結束後可以再次更新');
+      assert.equal(refreshChecks, 1);
+    } finally {
+      mock.timers.reset();
+    }
   });
 });
 

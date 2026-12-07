@@ -43,6 +43,8 @@ const L2_READ_TIMEOUT_MS = 1500;
 /** L1 命中次數累積在記憶體，定期一次寫回 search_cache.hit_count */
 const HIT_FLUSH_MS = 60_000;
 const MAX_PENDING_HIT_KEYS = 1000;
+/** 背景更新失敗後，同一個 key 這段時間內不再重試（避免 YouTube 出錯時每個請求都花一次全站配額） */
+const REFRESH_FAIL_COOLDOWN_MS = 5 * 60_000;
 
 export function normalizeQuery(q: string): string {
   return q.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -59,6 +61,8 @@ export class SearchCache {
   private inflight = new Map<string, Promise<CachedSearch>>();
   /** 尚未寫回資料庫的 L1 命中次數（cache_key → 次數） */
   private pendingHits = new Map<string, number>();
+  /** 背景更新失敗的 key → 可以再重試的時間 */
+  private refreshRetryAt = new TtlCache<true>(REFRESH_FAIL_COOLDOWN_MS, 500);
 
   constructor(
     private db: Db,
@@ -127,7 +131,10 @@ export class SearchCache {
     }
   }
 
-  /** 背景更新過期的快取；同一個 key 已在查詢時不重複，配額不足（beforeRefresh 丟錯）就放棄 */
+  /**
+   * 背景更新過期的快取；同一個 key 已在查詢時不重複，配額不足（beforeRefresh 丟錯）就放棄，
+   * 剛失敗過的 key 冷卻一段時間再重試
+   */
   private revalidate(
     key: string,
     query: string,
@@ -135,7 +142,7 @@ export class SearchCache {
     fetcher: () => Promise<CachedSearch>,
     hooks: RefreshHooks | undefined,
   ) {
-    if (this.inflight.has(key)) return;
+    if (this.inflight.has(key) || this.refreshRetryAt.get(key)) return;
     try {
       hooks?.beforeRefresh?.();
     } catch {
@@ -155,6 +162,7 @@ export class SearchCache {
       .finally(() => this.inflight.delete(key));
     this.inflight.set(key, pending);
     pending.catch((err) => {
+      this.refreshRetryAt.set(key, true);
       this.log.warn({ err: err instanceof Error ? err.message : err }, '[cache] 背景更新過期快取失敗，繼續提供舊資料');
       try {
         hooks?.onRefreshError?.(err);

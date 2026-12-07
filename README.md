@@ -217,7 +217,7 @@ The cache key is the query **as actually sent to YouTube**: the backend appends 
 Lookup order:
 1. Check L1; on a miss check L2, and a fresh L2 hit backfills L1.
 2. If L2 only has an entry that is past its fresh TTL but younger than 30 days, it is returned immediately (**stale-while-revalidate**) and refreshed in the background.
-   The background refresh counts toward the site-wide daily YouTube budget but not toward the user's per-IP new-search limit; if the budget is used up, the stale entry keeps being served. A successful refresh is written to L1, L2 and the `videos` table.
+   The background refresh counts toward the site-wide daily YouTube budget but not toward the user's per-IP new-search limit; if the budget is used up, the stale entry keeps being served. A successful refresh is written to L1, L2 and the `videos` table. Each refresh is logged as a `search` event (`cached = false`, no visitor) so the quota count survives a restart; after a failed refresh the same keyword is not retried for 5 minutes.
 3. Only if there is no usable entry is YouTube called. The result is written to both L1 and L2.
 
 Other behavior:
