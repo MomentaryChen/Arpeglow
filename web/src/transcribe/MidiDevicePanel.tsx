@@ -26,7 +26,7 @@ function useLiveMonitor(enabled: boolean) {
     const keys = new KeyState();
     const offInput = hub.onInput((e) => {
       const { on, off } = liveTransitions(keys, e);
-      if (on) void player.liveOn(on.pitch, on.velocity);
+      if (on) player.liveOn(on.pitch, on.velocity);
       for (const p of off) player.liveOff(p);
     });
     // 換裝置或拔掉時 hub 會清空按鍵，這裡也跟著停掉所有聲音

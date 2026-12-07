@@ -130,7 +130,8 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   /** 實體琴（Web MIDI 輸入）正在按的鍵 */
   const live = hub.sounding;
   const [outMode, setOutMode] = useState<OutMode>(loadOutMode);
-  const toPiano = hub.outputId !== null && outMode !== 'internal';
+  // 轉譜頁取消勾選「轉譜結果」（只聽原音）時，琴也不發聲
+  const toPiano = hub.outputId !== null && outMode !== 'internal' && mixSynth;
   /** 內建音色要不要出聲：只送到琴時關掉 */
   const synthOn = mixSynth && !(hub.outputId !== null && outMode === 'external');
   /** 拖進度條時：先停住、只移動畫面，放開才從新位置接著播（每次 seek 都要重排全部音符） */
@@ -187,6 +188,13 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     player().setMidiOut(toPiano ? (midiHub().getOutput() as MidiSink | null) : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [toPiano, hub.outputId]);
+
+  // 關分頁、重新整理、離開網站：讓琴上還按著的音放開（站內換頁時元件卸載，dispose 會處理）
+  useEffect(() => {
+    const onHide = () => playerRef.current?.stop();
+    addEventListener('pagehide', onHide);
+    return () => removeEventListener('pagehide', onHide);
+  }, []);
 
   function changeOutMode(m: OutMode) {
     setOutMode(m);

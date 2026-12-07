@@ -182,8 +182,12 @@ export class Player {
   }
 
   /** 實體琴按下一個鍵：用內建音色發聲，直到 liveOff */
-  async liveOn(pitch: number, velocity: number) {
-    if (this.ctx.state === 'suspended') await this.ctx.resume();
+  liveOn(pitch: number, velocity: number) {
+    // 瀏覽器還沒允許發聲（頁面載入後使用者還沒點過）：不要等，等的時候的音會在 resume 後一次冒出來、而且放不掉
+    if (this.ctx.state === 'suspended') {
+      void this.ctx.resume();
+      return;
+    }
     this.liveOff(pitch);
     const v = this.voice(this.ctx.currentTime, pitch, velocity, LIVE_MAX_SEC, 0, this.master, false);
     if (v) this.live.set(pitch, v);
