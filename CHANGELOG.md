@@ -6,6 +6,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Tests**: backend unit tests for rate limiting and the daily YouTube quota (Pacific-midnight roll-over, including daylight saving time), YouTube URL parsing, query building, recommended sorting and API error mapping (against a local fake API server), and link extraction / MIDI and licence detection. Frontend unit tests for sorting, display formatting and the transcription post-processing (`toFrameNotes`, `frameToTime`). `npm test` at the root runs both; no YouTube API key or database is needed.
+- **CI**: a GitHub Actions workflow builds and tests every push to `main` / `develop` and every pull request, and checks that the Docker image builds.
+
+### Fixed
+
+- `youtu.be` links with a short or invalid video ID (for example `https://youtu.be/abc`) were accepted as a video ID; they are now rejected, as the other link forms already were. This affected adding featured videos and video block entries in the admin console.
+
 ## [1.3.0] - 2026-12-04
 
 The scrolling staff now shows real engraved notation, the admin console gets a dashboard-style redesign, and the README is now in English.
