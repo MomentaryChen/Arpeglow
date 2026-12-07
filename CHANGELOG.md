@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **50 results per page instead of 30**: `search.list` costs 100 units whatever `maxResults` is, and `videos.list` costs 1 unit per 50 IDs, so each search now returns up to 50 videos for the same quota. The search cache key version is bumped to `v5` (cached page tokens were made for 30-per-page), so existing entries are refetched once.
+- **Link extraction**: the "is there a link on the previous line" check now uses its own regex without the `g` flag, so it keeps no `lastIndex` state between calls, and the manual `lastIndex = 0` resets are gone. Behaviour is unchanged; new tests guard against the state leaking back.
 
 ## [1.4.0] - 2026-12-07
 
