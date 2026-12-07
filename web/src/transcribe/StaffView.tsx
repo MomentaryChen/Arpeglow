@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Accidental, Beam, Dot, ModifierContext, Renderer, Stave, StaveNote, StaveTie, TickContext, Voice } from 'vexflow/bravura';
 import type { Note } from './engine';
-import { buildScore, DURATIONS, type Measure, type ScoreEvent } from './score';
+import { buildScore, DURATIONS, vexKey, type Measure, type ScoreEvent } from './score';
 import { beatToSec, keySpec, type Timing } from './timing';
 import { useTheme } from '../theme';
 
@@ -17,27 +17,30 @@ const BASS_BOTTOM = BASS_Y + LINE_TOP + 40;
 const HEIGHT = Math.round((BASS_BOTTOM + 70) * S);
 /** 十條譜線的 y（px） */
 const STAFF_LINE_YS = [TREBLE_TOP, BASS_Y + LINE_TOP].flatMap((top) => [0, 1, 2, 3, 4].map((i) => Math.round((top + i * 10) * S)));
-/** 時間 0 前面留的空間（px），放第一個音的升降記號 */
+/** 時間 0（或第一小節開頭，如果比較早）前面留的空間（px），放第一個音的升降記號 */
 const LEAD = 30;
+/** 小節號那一列的 y（VexFlow 單位）：在譜表上方、和音符分開 */
+const NUMBER_Y = 11;
 /** 小節線畫在下一小節第一拍前面這麼多（VexFlow 單位），不要和拍點上的音疊在一起 */
 const BAR_GAP = 13;
 /** 播放線固定在譜號區右邊、可視寬度的這個比例處（像 Simply Piano：譜往左流、游標不動） */
 const CURSOR_AT = 0.25;
 
-const SHARP_NAMES = ['c', 'c#', 'd', 'd#', 'e', 'f', 'f#', 'g', 'g#', 'a', 'a#', 'b'];
-const FLAT_NAMES = ['c', 'db', 'd', 'eb', 'e', 'f', 'gb', 'g', 'ab', 'a', 'bb', 'b'];
-
 const PALETTE = {
-  dark: { line: '#8b93a7', ink: '#f4f6fb', past: '#79819a', on: '#4ade80', head: '#22c55e' },
-  light: { line: '#5e6678', ink: '#0f1115', past: '#9aa1b1', on: '#16a34a', head: '#16a34a' },
+  dark: { line: '#8b93a7', ink: '#f4f6fb', past: '#79819a', on: '#4ade80', head: '#22c55e', num: '#6b7387' },
+  light: { line: '#5e6678', ink: '#0f1115', past: '#9aa1b1', on: '#16a34a', head: '#16a34a', num: '#8a91a3' },
 };
 type Colors = (typeof PALETTE)['dark'];
 
 interface Strip {
   /** SVG 寬度（px） */
   width: number;
+  /** 時間 0 在 SVG 裡的 x（px） */
+  lead: number;
   /** 依開始時間排序的音符（秒），用來把正在響 / 已經彈過的音變色 */
   events: { start: number; end: number; el: SVGElement | undefined }[];
+  /** 點譜面可以跳到的時間（秒，排序過）：每個音的開始和每小節的開頭 */
+  targets: number[];
 }
 
 /**
@@ -47,11 +50,13 @@ interface Strip {
 function renderStrip(host: HTMLDivElement, measures: Measure[], timing: Timing, pxPerSec: number, duration: number, c: Colors): Strip {
   host.innerHTML = '';
   const qSec = (q: number) => beatToSec(timing, q / 4);
+  // 猜出來的第一小節可能從負的時間開始（第一個音前面有弱起的休止），前面多留這段
+  const lead = LEAD + Math.max(0, -qSec(0)) * pxPerSec;
   /** 時間（秒）→ VexFlow 座標 x */
-  const xOf = (sec: number) => (LEAD + sec * pxPerSec) / S;
+  const xOf = (sec: number) => (lead + sec * pxPerSec) / S;
   const last = measures[measures.length - 1];
   const endSec = Math.max(duration, last ? qSec(last.start + last.length) : 0);
-  const width = Math.ceil(LEAD + endSec * pxPerSec + 40);
+  const width = Math.ceil(lead + endSec * pxPerSec + 40);
 
   const renderer = new Renderer(host, Renderer.Backends.SVG);
   renderer.resize(width, HEIGHT);
@@ -68,16 +73,17 @@ function renderStrip(host: HTMLDivElement, measures: Measure[], timing: Timing, 
   // 五線本身由元件底下那層 .staff-lines 畫（橫跨整個可視寬度，譜的開頭前、結尾後也有線），這裡只用 Stave 定位音高
   for (const st of Object.values(staves)) st.setDefaultLedgerLineStyle({ strokeStyle: c.line, lineWidth: 1.4 });
 
-  // 小節線：貫穿高低音譜，畫在每小節第一拍前一點；上方標小節號
+  // 小節線：貫穿高低音譜，畫在每小節第一拍前一點。小節號放在譜表上方獨立的一列，不和高音的音符、連結線撞在一起
   ctx.save();
   ctx.setFillStyle(c.line);
-  ctx.setFont('sans-serif', 9);
   for (const m of measures) {
     if (m.index === 0) continue;
     const x = xOf(qSec(m.start)) - BAR_GAP;
     ctx.fillRect(x, TREBLE_TOP, 1, BASS_BOTTOM - TREBLE_TOP);
-    ctx.fillText(String(m.index + 1), x - 3, TREBLE_TOP - 8);
   }
+  ctx.setFillStyle(c.num);
+  ctx.setFont('system-ui, sans-serif', 8.5);
+  for (const m of measures) if (m.index > 0) ctx.fillText(String(m.index + 1), xOf(qSec(m.start)) - BAR_GAP + 2, NUMBER_Y);
   if (last) {
     const x = xOf(qSec(last.start + last.length)) - BAR_GAP;
     ctx.fillRect(x - 4, TREBLE_TOP, 1, BASS_BOTTOM - TREBLE_TOP);
@@ -85,7 +91,6 @@ function renderStrip(host: HTMLDivElement, measures: Measure[], timing: Timing, 
   }
   ctx.restore();
 
-  const names = timing.fifths < 0 ? FLAT_NAMES : SHARP_NAMES;
   const key = keySpec(timing.fifths);
   const drawn: { ev: ScoreEvent; note: StaveNote; staff: 'treble' | 'bass' }[] = [];
 
@@ -97,7 +102,7 @@ function renderStrip(host: HTMLDivElement, measures: Measure[], timing: Timing, 
         const d = ev.wholeRest ? { code: 'w', dots: 0 } : DURATIONS[ev.dur];
         const note = new StaveNote({
           clef: staff,
-          keys: rest ? [staff === 'treble' ? 'b/4' : 'd/3'] : ev.pitches.map((p) => `${names[p % 12]}/${Math.floor(p / 12) - 1}`),
+          keys: rest ? [staff === 'treble' ? 'b/4' : 'd/3'] : ev.pitches.map((p) => vexKey(p, timing.fifths)),
           duration: d.code + (rest ? 'r' : ''),
           dots: d.dots,
           auto_stem: true,
@@ -111,6 +116,8 @@ function renderStrip(host: HTMLDivElement, measures: Measure[], timing: Timing, 
         list.map((x) => x.note),
         { groups: Beam.getDefaultBeamGroups(`${m.num}/${m.den}`) },
       );
+      // 預設的符槓可以很斜（跟著音高大幅上下），放平一點比較好讀
+      for (const b of beams) Object.assign(b.render_options, { max_slope: 0.1, min_slope: -0.1 });
 
       for (const { ev, note } of list) {
         note.setStave(stave).setContext(ctx);
@@ -148,7 +155,10 @@ function renderStrip(host: HTMLDivElement, measures: Measure[], timing: Timing, 
     .filter((d) => d.ev.pitches.length > 0)
     .map((d) => ({ start: qSec(d.ev.start), end: qSec(d.ev.start + d.ev.dur), el: d.note.getSVGElement() }))
     .sort((a, b) => a.start - b.start);
-  return { width, events };
+  const targets = [...new Set([...events.map((e) => e.start), ...measures.map((m) => qSec(m.start))])]
+    .filter((t) => t >= 0)
+    .sort((a, b) => a - b);
+  return { width, lead, events, targets };
 }
 
 /** 左側固定的譜號區：大譜表連接線 + 高低音譜號 + 調號 + 拍號。回傳寬度（px） */
@@ -202,6 +212,8 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
   const [strip, setStrip] = useState<Strip | null>(null);
   const [error, setError] = useState<string | null>(null);
   const lit = useRef<Map<SVGElement, 'on' | 'past'>>(new Map());
+  /** 滑鼠所在位置會跳到的時間（秒），顯示成一條虛線讓人點之前就知道 */
+  const [hover, setHover] = useState<number | null>(null);
   const theme = useTheme();
   const c = PALETTE[theme];
 
@@ -209,7 +221,7 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
 
   /** 時間 0 在捲動內容中的 x。前面留出游標左邊那段空白，從頭播放時游標就已經在固定位置 */
   const origin = clefW + Math.max(22, (viewW - clefW) * CURSOR_AT);
-  const contentW = origin + (strip ? strip.width - LEAD : duration * pxPerSec) + (viewW - origin);
+  const contentW = origin + (strip ? strip.width - strip.lead : duration * pxPerSec) + (viewW - origin);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -240,10 +252,15 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
     return () => clearTimeout(id);
   }, [measures, timing, pxPerSec, duration, c]);
 
-  // 位置一變（播放、拖進度條、點譜面）譜面就對齊到游標，游標本身不動
+  // 位置一變（播放、拖進度條、點譜面）譜面就對齊到游標，游標本身不動。
+  // 點譜面跳轉時用平滑捲動：直接瞬移的話，剛點的音會從滑鼠底下消失，看不出跳去哪
+  const glide = useRef(false);
   useEffect(() => {
     const el = scrollRef.current;
-    if (el) el.scrollLeft = position * pxPerSec;
+    if (!el) return;
+    if (glide.current) el.scrollTo({ left: position * pxPerSec, behavior: 'smooth' });
+    else el.scrollLeft = position * pxPerSec;
+    glide.current = false;
   }, [position, pxPerSec, viewW, strip]);
 
   // 正在響的音變綠、彈過的音變淡
@@ -260,11 +277,32 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
     lit.current = now;
   }, [strip, position]);
 
-  function seekAt(clientX: number) {
+  /** 滑鼠位置對應的跳轉目標：最靠近的音或小節開頭（不會停在兩個音中間）；在譜號區上回傳 null */
+  function targetAt(clientX: number): number | null {
     const el = scrollRef.current!;
     const x = clientX - el.getBoundingClientRect().left;
-    if (x < clefW) return;
-    onSeek(Math.max(0, Math.min(duration, (el.scrollLeft + x - origin) / pxPerSec)));
+    if (x < clefW) return null;
+    const sec = Math.max(0, Math.min(duration, (el.scrollLeft + x - origin) / pxPerSec));
+    const ts = strip?.targets;
+    if (!ts?.length) return sec;
+    let lo = 0;
+    let hi = ts.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (ts[mid] < sec) lo = mid + 1;
+      else hi = mid;
+    }
+    const a = ts[Math.max(0, lo - 1)];
+    const b = ts[lo];
+    return Math.abs(sec - a) <= Math.abs(b - sec) ? a : b;
+  }
+
+  function seekAt(clientX: number) {
+    const t = targetAt(clientX);
+    if (t === null) return;
+    setHover(null);
+    glide.current = true;
+    onSeek(Math.min(duration, t));
   }
 
   function zoom(factor: number) {
@@ -283,7 +321,7 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
         </span>
         <span className="roll-zoom">
           {timing.assumed && onBpm && (
-            <label className="staff-bpm muted small" title="這份音樂沒有拍子資訊，調成曲子實際的速度，音符的長短才會對">
+            <label className="staff-bpm muted small" title="這份音樂沒有拍子資訊，速度是從音符猜的；不對的話調成曲子實際的速度，音符的長短才會對">
               ♩ =
               <input
                 type="number"
@@ -306,9 +344,22 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
             <div key={y} style={{ top: y, background: c.line }} />
           ))}
         </div>
-        <div className="roll-scroll" ref={scrollRef} onClick={(e) => seekAt(e.clientX)}>
+        <div
+          className="roll-scroll"
+          ref={scrollRef}
+          onClick={(e) => seekAt(e.clientX)}
+          onMouseMove={(e) => setHover(targetAt(e.clientX))}
+          onMouseLeave={() => setHover(null)}
+        >
           <div style={{ width: contentW, height: HEIGHT, position: 'relative' }}>
-            <div ref={stripRef} className="staff-svg" style={{ left: origin - LEAD }} />
+            <div ref={stripRef} className="staff-svg" style={{ left: origin - (strip?.lead ?? LEAD) }} />
+            <div className="staff-hit" aria-hidden />
+            {hover !== null && Math.abs(hover - position) > 1e-3 && (
+              <div
+                className="staff-hover"
+                style={{ left: origin + hover * pxPerSec - 1, top: (TREBLE_TOP - 22) * S, height: (BASS_BOTTOM - TREBLE_TOP + 44) * S, borderColor: c.head }}
+              />
+            )}
           </div>
         </div>
         <div className="staff-cursor" style={{ left: origin - 1, top: (TREBLE_TOP - 22) * S, height: (BASS_BOTTOM - TREBLE_TOP + 44) * S, background: c.head }} />

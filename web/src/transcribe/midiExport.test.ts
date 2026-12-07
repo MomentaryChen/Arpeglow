@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import type { Midi as MidiType } from '@tonejs/midi';
 import type { Note } from './engine.ts';
 import { encodeMidi, planMidi, type MidiExportOptions } from './midiExport.ts';
+import { splitHands } from './score.ts';
 
 // @tonejs/midi 的 main 是 UMD bundle，ESM 的具名 import 在 Node 拿不到，改用 require
 const { Midi } = createRequire(import.meta.url)('@tonejs/midi') as { Midi: typeof MidiType };
@@ -27,12 +28,15 @@ describe('toMidiFile', () => {
     assert.deepEqual(midi.header.timeSignatures[0].timeSignature, [4, 4]);
   });
 
-  test('分左右手兩軌：中央 C（60）以上右手，以下左手', async () => {
+  test('分左右手兩軌，和樂譜的高低音譜表分法相同（splitHands）', async () => {
     const midi = await readBack(toMidiFile(notes, 'x', { bpm: 120 }));
     assert.equal(midi.tracks.length, 2);
     const [right, left] = midi.tracks;
-    assert.deepEqual(right.notes.map((x) => x.midi), [64, 60, 72]);
-    assert.deepEqual(left.notes.map((x) => x.midi), [48, 59]);
+    // 64 → 59 → 60 → 72 是一條旋律，59 雖然低於中央 C 仍是右手；48 是左手
+    assert.deepEqual(right.notes.map((x) => x.midi), [64, 59, 60, 72]);
+    assert.deepEqual(left.notes.map((x) => x.midi), [48]);
+    const hands = splitHands(notes);
+    assert.deepEqual(right.notes.map((x) => x.midi), hands.treble.map((x) => x.pitch));
     assert.notEqual(right.channel, left.channel);
   });
 

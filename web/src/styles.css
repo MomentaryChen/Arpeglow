@@ -509,12 +509,14 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 .staff-lines { position: absolute; inset: 0; pointer-events: none; }
 .staff-lines div { position: absolute; left: 0; right: 0; height: 1px; }
 .staff-view .roll-scroll { position: relative; }
-.staff-svg svg, .staff-clefs svg { display: block; }
+.staff-svg svg, .staff-clefs svg { display: block; pointer-events: none; }
 .staff-svg .on path, .staff-svg .on rect { fill: var(--staff-on); stroke: var(--staff-on); }
 .staff-svg .past path, .staff-svg .past rect { fill: var(--staff-past); stroke: var(--staff-past); }
 .staff-clefs { position: absolute; left: 0; top: 0; background: var(--panel); pointer-events: none; }
 .staff-clefs::after { content: ''; position: absolute; top: 0; bottom: 0; left: 100%; width: 18px; background: linear-gradient(to right, var(--panel), transparent); }
 .staff-cursor { position: absolute; width: 2px; border-radius: 1px; pointer-events: none; }
+.staff-view .roll-scroll { cursor: pointer; }
+.staff-hover { position: absolute; width: 0; border-left: 2px dashed; opacity: 0.55; pointer-events: none; }
 .staff-error { position: absolute; left: 50%; top: 40%; transform: translateX(-50%); }
 .staff-loading { display: block; padding: 16px; }
 .staff-bpm { display: inline-flex; align-items: center; gap: 4px; margin-right: 6px; }
@@ -655,10 +657,17 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 .score-note { padding: 6px 16px; border-bottom: 1px solid var(--border); }
 .score-scroll { flex: 1; overflow: auto; scrollbar-gutter: stable; padding: 16px 12px 40vh; }
 .score-paper { position: relative; margin: 0 auto; min-height: 200px; background: #fff; color: #000; border-radius: 4px; box-shadow: 0 2px 18px rgba(0, 0, 0, 0.25); cursor: pointer; }
-.score-paper svg { display: block; }
+/* 點擊、hover 只看座標，譜面的 SVG 不參與命中測試：播放時瀏覽器每格都會替停著的滑鼠重新判斷指到哪，
+   上千個音符的 SVG 每次都要算一遍，會讓全譜播放掉格 */
+.score-paper svg { display: block; pointer-events: none; }
 .score-paper .on path, .score-paper .on rect { fill: #16a34a; stroke: #16a34a; }
-.score-cursor { position: absolute; left: 0; top: 0; width: 14px; border-radius: 4px; background: rgba(106, 70, 245, 0.18); border: 1px solid rgba(106, 70, 245, 0.45); pointer-events: none; transition: transform 0.06s linear; }
+.score-cursor { position: absolute; left: 0; top: 0; width: 14px; border-radius: 4px; background: rgba(106, 70, 245, 0.18); border: 1px solid rgba(106, 70, 245, 0.45); pointer-events: none; transition: transform 0.06s linear; will-change: transform; }
 .score-busy { padding: 40px; text-align: center; }
+/* 透明點擊層蓋在譜面上：瀏覽器判斷滑鼠指到什麼時到這層就停（播放時每格都會判斷一次） */
+.score-hit, .staff-hit { position: absolute; inset: 0; }
+/* 全譜蓋住整個畫面時，底下的頁面不必畫（瀏覽器不會自動略過被蓋住的內容） */
+.preview.score-open > :not(.score-overlay) { visibility: hidden; }
+.score-hover { position: absolute; left: 0; top: 0; will-change: transform; width: 14px; border-radius: 4px; border: 1px dashed rgba(106, 70, 245, 0.6); pointer-events: none; }
 @media (max-width: 640px) {
   .score-meta { display: none; }
   .score-scroll { padding: 8px 0 40vh; }
