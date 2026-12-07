@@ -94,6 +94,9 @@ export function Hero({
               </div>
             </li>
           </ol>
+          <p className="more-intro">
+            <Link to="/intro">看完整功能介紹與操作說明 →</Link>
+          </p>
         </>
       )}
     </>

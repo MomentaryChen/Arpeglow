@@ -49,6 +49,9 @@ export function AboutPage({ config }: { config: SiteConfig }) {
         {config.siteName} 是一個<strong>搜尋與導連工具</strong>：輸入歌名後，透過 YouTube API 服務搜尋 YouTube
         上的 MIDI、鋼琴教學影片，並從影片說明中擷取作者附上的連結，方便你找到原始來源。
       </p>
+      <p>
+        想知道有哪些功能、該怎麼操作，請看<Link to="/intro">功能介紹</Link>。
+      </p>
       {/* 初衷：草稿文字，請依自己的故事修改 */}
       <h2>為什麼做這個網站</h2>
       <p>
@@ -116,7 +119,7 @@ export function AboutPage({ config }: { config: SiteConfig }) {
       <h2>開放原始碼</h2>
       <p>
         {config.siteName} 的程式碼以 Apache-2.0 授權公開在 GitHub，歡迎查看、自架或參與貢獻。授權重點、技術架構與使用到的第三方元件見
-        <Link to="/open-source">開放原始碼</Link>頁面。
+        <Link to="/intro#open-source">介紹頁的「開放原始碼」</Link>。
       </p>
       <h2>版本</h2>
       <p>
