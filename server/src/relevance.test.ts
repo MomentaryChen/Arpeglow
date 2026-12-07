@@ -50,6 +50,19 @@ describe('scoreRelevance', () => {
     assert.equal(scoreRelevance(terms, 'Never gonna stop', '').relevant, false); // 2/5
     assert.equal(scoreRelevance(terms, 'You never gonna give', '').relevant, true); // 4/5
   });
+  test('說明裡的套話不會讓英文短字誤判（it ≠ visit、be ≠ subscribe）', () => {
+    const terms = queryTerms('Let It Be');
+    const boilerplate = 'Be sure to subscribe and check it out! Visit my website for more.';
+    assert.equal(scoreRelevance(terms, 'Top 10 MIDI songs for beginners', boilerplate).relevant, false);
+    assert.equal(scoreRelevance(terms, 'The Beatles - Let It Be (Piano Synthesia)', boilerplate).relevant, true);
+  });
+  test('英文字要整個字對上', () => {
+    assert.equal(scoreRelevance(queryTerms('all of me'), 'Allegro in C major', 'smell of rain').relevant, false);
+    assert.equal(scoreRelevance(queryTerms('all of me'), 'John Legend - All of Me', '').relevant, true);
+  });
+  test('已知限制：繁體查詢對不上簡體標題', () => {
+    assert.equal(scoreRelevance(queryTerms('告白氣球'), '周杰伦 告白气球 钢琴', '').relevant, false);
+  });
   test('查詢只有通用字時一律相關', () => {
     assert.deepEqual(scoreRelevance(queryTerms('piano midi'), 'anything', ''), { relevance: 1, relevant: true });
   });

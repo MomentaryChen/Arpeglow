@@ -43,7 +43,7 @@ const VIDEO_COLUMNS = `
   v.view_count, v.like_count, v.links, v.has_midi_link, v.has_download_link, v.mentions_midi,
   v.license_hint, v.youtube_cc, v.trusted_source, v.made_for_kids`;
 
-/** 推薦順序（與 youtube.ts sortRecommended、web/src/sort.ts 一致）：授權明確 → 有 MIDI → 讚數 → 觀看數 */
+/** 推薦順序（與 youtube.ts sortRecommended、web/src/sort.ts 相同，但 Dashboard 沒有搜尋相關度這一層）：授權明確 → 有 MIDI → 讚數 → 觀看數 */
 const LICENSE_CLEAR = `(v.license_hint IS NOT NULL OR v.youtube_cc OR v.trusted_source)`;
 
 const num = (v: unknown) => (v == null ? null : Number(v));

@@ -10,7 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Search relevance**: results are now checked against the song name you typed (title and description; CJK text is matched by character pairs). Videos that don't mention it are collapsed into a "may be unrelated" section at the bottom instead of mixed into the list, and recommended sorting puts related videos first.
 - **MIDI filter by default**: when any related video has a MIDI link, search results open on the "has MIDI link" filter. When none do, all results are shown with a pointer to audio-to-MIDI.
-- The search cache format changed (`v4`), so searches cached before this release are fetched from YouTube again.
+- Searches cached before this release have no relevance data and show as before until the cache expires (24 hours by default).
+- Known limitation: a Traditional Chinese query does not match a Simplified Chinese title (告白氣球 vs 告白气球), so such videos land in the collapsed section.
 
 ## [1.3.0] - 2026-12-04
 

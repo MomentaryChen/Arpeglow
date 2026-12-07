@@ -398,7 +398,7 @@ function PublicApp() {
                       可以看看全部結果，或載入更多影片再篩選。
                       <div>
                         <button className="btn" onClick={() => setFilter('all')}>
-                          顯示全部 {items.length} 部
+                          顯示全部 {relevantItems.length} 部
                         </button>
                       </div>
                     </>

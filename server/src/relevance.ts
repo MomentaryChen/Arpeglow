@@ -12,6 +12,15 @@ const GENERIC_TERMS = new Set([
   '鋼琴', '钢琴', 'ピアノ', '教學', '教学', '琴譜', '琴谱', '樂譜', '乐谱',
 ]);
 
+/**
+ * 英文常見短字：影片說明的套話裡到處都是（「be sure to subscribe」「check it out」），
+ * 所以這些字只跟標題比對，不看說明。
+ */
+const STOPWORDS = new Set([
+  'the', 'of', 'it', 'be', 'me', 'to', 'in', 'on', 'my', 'you', 'your', 'and', 'is', 'for', 'that', 'this',
+  'we', 'us', 'so', 'do', 'no', 'oh', 'at', 'by', 'or', 'up', 'all', 'are', 'was', 'with', 'from', 'an',
+]);
+
 const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
 const CJK_RUN = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}ー]+/gu;
 
@@ -60,10 +69,20 @@ export interface Relevance {
 
 export function scoreRelevance(terms: string[], title: string, description: string): Relevance {
   if (terms.length === 0) return { relevance: 1, relevant: true };
+  const titleWords = new Set(normalizeText(title).split(' '));
   const text = normalizeText(`${title}\n${description}`);
+  const words = new Set(text.split(' '));
   // 去掉空白再比一次：「yoasobi」對「YO ASOBI」、「夜に駆ける」被標點切開時也能對上
   const compact = text.replace(/ /g, '');
-  const hit = terms.filter((t) => text.includes(t) || compact.includes(t)).length;
+  const matches = (t: string) => {
+    // 中日韓 bigram：沒有分詞，直接找子字串
+    if (CJK.test(t)) return compact.includes(t);
+    // 英文常見短字只看標題，而且要整個字對上
+    if (STOPWORDS.has(t)) return titleWords.has(t);
+    // 其他英文字要整個字對上（避免 it 對上 visit）；4 個字以上才允許忽略空白比對
+    return words.has(t) || (t.length >= 4 && compact.includes(t));
+  };
+  const hit = terms.filter(matches).length;
   const relevance = Math.round((hit / terms.length) * 100) / 100;
   return { relevance, relevant: relevance >= RELEVANCE_THRESHOLD };
 }
