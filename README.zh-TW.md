@@ -78,6 +78,7 @@ docker compose logs -f app
 - 網站會開在 `http://<主機>:${APP_PORT}`，預設 8787。
 - 資料庫資料存在 named volume `yt2-midi_pgdata`，`docker compose down` 不會刪掉它，加上 `-v` 才會刪。
 - 若要 HTTPS，建議在前面加一層 Caddy 或 Nginx 做反向代理。
+- **只能跑一個 `app` instance**（不要加 `replicas` 或 `docker compose up --scale app=N`），原因見[防刷與配額保護](#防刷與配額保護)的單一 instance 說明。
 
 不用 Docker 也可以直接執行：
 
@@ -276,12 +277,14 @@ docker compose exec db sh -c 'cat "$PGDATA"/log/*.log'
 
 細節：
 - **只有真的打 YouTube 才扣額度**：快取命中、搭便車的請求都不扣。
+- **失敗的呼叫只有送到 YouTube 才算**：YouTube 回了 API 錯誤（`QUOTA_EXCEEDED`、`API_KEY_INVALID`、`YOUTUBE_<reason>`）照算，因為 YouTube 仍可能扣配額；`YOUTUBE_UNREACHABLE`（連線失敗、逾時）和 `INTERNAL` 會退回。記憶體計數與啟動時從資料庫讀回採用同一條規則（`server/src/limits.ts` 的 `countsAgainstQuota` / `QUOTA_COUNTED_SQL`）。
 - **全站額度用完時**：已經有人搜過的歌曲仍然可以搜，新歌會回 `DAILY_BUDGET_EXHAUSTED`（503），並說明多久後恢復。
 - **YouTube 回報配額用完時**：到太平洋時間午夜前都不會再嘗試。
 - **重啟後不歸零**：啟動時會從資料庫讀回今天已用的次數。
 - **超過限制時**：回 429（或 503），帶 `Retry-After` header 和中文訊息，前端會顯示等待時間。
 
-> ⚠️ 頻率限制和每日額度的計數存在**單一程式的記憶體**裡。開多個 instance 時，每個 instance 各算各的，實際上限會變成設定值 × instance 數。
+> ⚠️ **目前只能跑單一 instance**：頻率限制、每日額度的計數，以及搜尋的 L1 快取、in-flight 合併都存在**單一程式的記憶體**裡。開多個 instance 時，每個 instance 各算各的，頻率限制和每日額度實際上會變成設定值 × instance 數。
+> 要水平擴充得先把這些計數搬到 PostgreSQL 或 Redis 等共用儲存。
 > 全站每日額度啟動時會從資料庫讀回，所以重啟不會歸零。
 >
 > ⚠️ **反向代理一定要設定 `TRUST_PROXY`**。網站前面有 Nginx、Caddy、Cloudflare 時，沒設定的話所有人都會被當成同一個 IP，一起被限流。

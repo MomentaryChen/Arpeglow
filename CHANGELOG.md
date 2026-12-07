@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Daily YouTube budget counts the same before and after a restart**: a search that failed before reaching YouTube (`YOUTUBE_UNREACHABLE`, `INTERNAL`) is now refunded, while YouTube API errors still count. The in-memory counter, the startup read-back from the database and the admin "YouTube search calls today" figure share one rule, and requests that joined someone else's in-flight search are no longer counted again after a restart.
+
+### Changed
+
+- The README states that the app must run as a single instance: rate limits, the daily budget, the L1 search cache and in-flight coalescing live in process memory, and horizontal scaling would need these moved to PostgreSQL or Redis.
+
 ## [1.3.0] - 2026-12-04
 
 The scrolling staff now shows real engraved notation, the admin console gets a dashboard-style redesign, and the README is now in English.
