@@ -6,6 +6,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Site catalog search saves YouTube quota**: when the search cache has nothing for a keyword, the first page now looks in the site's own `videos` table (videos fetched from YouTube in the last 30 days) before calling YouTube. If at least 8 videos are related (3/4 of the query terms in the title) and have a MIDI link after the blocklist is applied, they are returned with `cacheSource: "catalog"` and no quota is used; otherwise search goes to YouTube as before. Catalog results are never written back to `videos` or the search cache, so the 30-day limit is not reset. "Load more" on a catalog result asks YouTube for the first page. If the database is unavailable or slow (1.5 s), search falls back to YouTube. Migration `002_videos_title_search.sql` adds an optional `pg_trgm` index on video titles; if the extension can't be created the migration still succeeds.
+- The search API's `cacheSource` is now in the frontend `SearchResponse` type, including the new `catalog` value. Catalog results show "videos collected by this site in the last 30 days" and the load-more button reads "到 YouTube 搜尋更多影片".
+
+### Changed
+
+- **50 results per page instead of 30**: `search.list` costs 100 units whatever `maxResults` is, and `videos.list` costs 1 unit per 50 IDs, so each search now returns up to 50 videos for the same quota. The search cache key version is bumped to `v5` (cached page tokens were made for 30-per-page), so existing entries are refetched once.
+
 ## [1.4.0] - 2026-12-07
 
 Search results are checked against the song you typed and open on the MIDI filter, the search cache saves YouTube quota and serves stale results while it refreshes, Audio to MIDI runs in a Web Worker with a much smaller download, and the project now has unit tests and CI.

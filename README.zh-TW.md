@@ -201,7 +201,7 @@ docker compose exec db sh -c 'cat "$PGDATA"/log/*.log'
 
 ## 搜尋與排序
 
-- **每頁 30 部**：每次搜尋，不論是第一頁還是每次「載入更多」（帶 `pageToken`），後端最多回傳 30 部影片。數字由 `server/src/youtube.ts` 的 `PAGE_SIZE` 決定。
+- **每頁 50 部**：每次搜尋，不論是第一頁還是每次「載入更多」（帶 `pageToken`），後端最多回傳 50 部影片。數字由 `server/src/youtube.ts` 的 `PAGE_SIZE` 決定。`search.list` 不論取幾筆都是 100 units，`videos.list` 每 50 個 ID 1 unit，所以直接取 API 上限 50，同樣的配額拿到最多影片。
 - **預設排序（推薦）**：依序比較以下條件，作者隱藏讚數的影片排在同組最後：
   1. 授權資訊明確（見「授權標記」）
   2. 有 MIDI 連結
@@ -224,14 +224,15 @@ docker compose exec db sh -c 'cat "$PGDATA"/log/*.log'
 1. 先查 L1；沒有就查 L2，L2 新鮮資料命中時會順便回填 L1。
 2. L2 只有過了新鮮期限、但未滿 30 天的資料時，直接回傳舊資料（**stale-while-revalidate**），並在背景更新。
    背景更新會算進全站每日 YouTube 預算，但不算這位使用者的每 IP 新搜尋次數；預算用完時就繼續提供舊資料。更新成功後寫回 L1、L2 與 `videos` 表。每次背景更新都會記一筆 `search` 事件（`cached = false`、不帶訪客），重啟後配額計數才會一致；背景更新失敗後，同一個關鍵字 5 分鐘內不再重試。
-3. 都沒有可用的資料才打 YouTube。結果會同時寫進 L1 和 L2。
+3. 快取都沒有時，第一頁會先做**站內搜尋**（見下一節）；結果足夠就直接回傳，不打 YouTube。
+4. 都沒有可用的資料才打 YouTube。結果會同時寫進 L1 和 L2。
 
 其他行為：
 - **合併同時進來的相同查詢**：同一時間有多個相同的查詢，只會打一次 YouTube。
 - **資料庫掛掉時直接查 YouTube**：讀 L2 的逾時是 1.5 秒，超過就放棄 L2，搜尋不受影響。
 - **自動清理**：每小時刪除超過 30 天的快取（以及舊版 key 的快取）。
 - **命中計數**：L1 命中先累積在記憶體，每分鐘一次加進 `search_cache.hit_count`，管理後台的命中數會包含 L1。
-- **大小**：一筆約 20–25 KB 的 JSON，Postgres 會自動壓縮。預設配額下，一天最多約 100 筆新快取，資料表只有幾 MB。
+- **大小**：一筆約 35–40 KB 的 JSON（每頁 50 部），Postgres 會自動壓縮。預設配額下，一天最多約 100 筆新快取，資料表只有幾 MB。
 
 搜尋 API 回傳的 `cacheSource` 欄位說明這次結果的來源：
 
@@ -241,10 +242,24 @@ docker compose exec db sh -c 'cat "$PGDATA"/log/*.log'
 | `database` | L2 命中 | 否 |
 | `stale` | 過了新鮮期限、未滿 30 天的舊資料，背景更新中 | 否（背景更新花的是全站配額） |
 | `shared` | 搭上同時進行的相同查詢 | 否 |
+| `catalog` | 站內搜尋：本站 `videos` 表裡 30 天內更新過的影片 | 否 |
 | `null` | 這次真的打了 YouTube | 是 |
 
 快取狀態與今日配額用量在管理後台的「快取」分頁查看，也可以在那裡清除某個關鍵字（含所有分頁）或全部快取
 （`GET / DELETE /api/admin/cache?q=`）。
+
+### 站內搜尋（省配額）
+
+每次打 YouTube 的結果都會存進 `videos` 表。搜尋快取沒有某個關鍵字時（L1、L2、過期舊資料、同時進行的查詢都沒有），第一頁會先在 `videos` 表找標題含關鍵字的影片，夠多就直接回傳（`cacheSource: "catalog"`），不花 YouTube 配額。
+
+- **門檻**：套用封鎖清單後，至少要有 8 部「相關且附 MIDI 連結」的影片（`CATALOG_MIN_MIDI`，`server/src/catalog.ts`）。搜尋結果預設開在「有 MIDI 連結」篩選，8 部大約是一個畫面；少於這個數量時使用者很可能還得按「載入更多」，不如直接問 YouTube 拿 50 部。
+- **相關度**：與 YouTube 結果用同一套 `relevance.ts`，但 `videos` 表沒有存影片說明，所以**只比對標題**，而且門檻較嚴：至少 3/4 的關鍵詞要出現在標題裡（`CATALOG_RELEVANCE`，一般搜尋是 1/2）。只回傳相關的影片，最多一頁（50 部），依推薦順序。查詢裡沒有可比對的字（例如只搜「piano」）時不做站內搜尋。
+- **YouTube API 政策**：只使用 30 天內從 YouTube 更新過的影片（`videos.updated_at`），精選影片也一樣。站內搜尋的結果**不會**寫回 `videos` 或 `search_cache`，30 天的期限不會因為被站內搜尋用到而重設。
+- **載入更多**：站內結果的 `nextPageToken` 是 `catalog:youtube`，按「到 YouTube 搜尋更多影片」會改問 YouTube 第一頁（走一般快取與配額規則），前端以影片 ID 去重後接在後面。
+- **一致性**：封鎖清單、使用紀錄（`cached = true`，不算進 YouTube 配額）與快取命中一樣處理；不扣使用者的新搜尋次數。
+- **資料庫不可用時**：站內搜尋丟錯或超過 1.5 秒都當作沒有結果，照常打 YouTube，搜尋不會失敗。
+- **索引**：migration `002_videos_title_search.sql` 會嘗試啟用 `pg_trgm` 並在 `lower(title)` 建 GIN 索引，讓 3 個字以上的關鍵詞不用掃表。沒有權限建立 extension 時只會留下 NOTICE，migration 照樣成功、站內搜尋改用掃表。少於 3 個字的關鍵詞（例如中文 bigram「卡農」）本來就用不到 trigram 索引；`videos` 只保留 30 天，掃表成本不高。
+- **已知限制**：只比對標題，標題沒寫歌名、只寫在說明裡的影片不會被站內搜尋找到；繁簡不同（告白氣球 vs 告白气球）也對不上。這些情況結果不夠門檻，就會改問 YouTube。
 
 ## Dashboard（首頁）
 

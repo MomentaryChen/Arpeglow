@@ -4,8 +4,12 @@ import { queryTerms, scoreRelevance } from './relevance.js';
 /** 測試時可用 YOUTUBE_API_BASE 指向假的 API 伺服器（執行時才讀，因為 .env 比模組晚載入） */
 const apiBase = () => process.env.YOUTUBE_API_BASE || 'https://www.googleapis.com/youtube/v3';
 
-/** 每次搜尋（第一頁或每次用 pageToken 載入更多）最多回傳的影片數 */
-export const PAGE_SIZE = 30;
+/**
+ * 每次搜尋（第一頁或每次用 pageToken 載入更多）最多回傳的影片數。
+ * search.list 不論 maxResults 多少都是 100 units，videos.list 每 50 個 ID 1 unit，
+ * 所以取到上限 50：同樣的配額拿到最多影片，使用者也比較少需要「載入更多」（又花 100 units）。
+ */
+export const PAGE_SIZE = 50;
 
 export class YouTubeError extends Error {
   constructor(public status: number, public code: string, message: string) {

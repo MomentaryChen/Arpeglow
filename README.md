@@ -201,7 +201,7 @@ docker compose exec db sh -c 'cat "$PGDATA"/log/*.log'
 
 ## Search and ranking
 
-- **30 per page**: for every search, whether the first page or each "load more" (with `pageToken`), the backend returns at most 30 videos. Set by `PAGE_SIZE` in `server/src/youtube.ts`.
+- **50 per page**: for every search, whether the first page or each "load more" (with `pageToken`), the backend returns at most 50 videos. Set by `PAGE_SIZE` in `server/src/youtube.ts`. `search.list` costs 100 units however many results it returns, and `videos.list` costs 1 unit per 50 IDs, so the page size is the API maximum of 50 to get the most videos for the same quota.
 - **Default sort (recommended)**: compares the following in order; videos whose creator hides the like count go last within their group:
   1. Clear licensing info (see "License badges")
   2. Has a MIDI link
@@ -224,14 +224,15 @@ Lookup order:
 1. Check L1; on a miss check L2, and a fresh L2 hit backfills L1.
 2. If L2 only has an entry that is past its fresh TTL but younger than 30 days, it is returned immediately (**stale-while-revalidate**) and refreshed in the background.
    The background refresh counts toward the site-wide daily YouTube budget but not toward the user's per-IP new-search limit; if the budget is used up, the stale entry keeps being served. A successful refresh is written to L1, L2 and the `videos` table. Each refresh is logged as a `search` event (`cached = false`, no visitor) so the quota count survives a restart; after a failed refresh the same keyword is not retried for 5 minutes.
-3. Only if there is no usable entry is YouTube called. The result is written to both L1 and L2.
+3. With no cache entry at all, the first page first tries the **site catalog search** (next section); if it finds enough, the result is returned without calling YouTube.
+4. Only if there is no usable entry is YouTube called. The result is written to both L1 and L2.
 
 Other behavior:
 - **Coalescing identical concurrent queries**: identical queries arriving at the same time hit YouTube only once.
 - **Falls back to YouTube when the database is down**: reading L2 times out after 1.5 seconds, then L2 is skipped and search still works.
 - **Automatic cleanup**: entries older than 30 days (and entries from older cache-key versions) are deleted hourly.
 - **Hit counting**: L1 hits are counted in memory and added to `search_cache.hit_count` once a minute, so the console's hit total includes them.
-- **Size**: one entry is about 20–25 KB of JSON, compressed automatically by Postgres. Under the default quota there are at most about 100 new entries per day, so the table stays a few MB.
+- **Size**: one entry is about 35–40 KB of JSON (50 videos per page), compressed automatically by Postgres. Under the default quota there are at most about 100 new entries per day, so the table stays a few MB.
 
 The search API's `cacheSource` field tells where the result came from:
 
@@ -241,10 +242,24 @@ The search API's `cacheSource` field tells where the result came from:
 | `database` | L2 hit | No |
 | `stale` | Past the fresh TTL but under 30 days old; refreshed in the background | No (the background refresh uses site-wide quota) |
 | `shared` | Joined an identical in-flight query | No |
+| `catalog` | Site catalog search: videos in this site's `videos` table updated within 30 days | No |
 | `null` | Actually called YouTube | Yes |
 
 Cache status and today's quota usage are shown in the console's "Cache" tab, where you can also clear one keyword (all pages) or the whole cache
 (`GET / DELETE /api/admin/cache?q=`).
+
+### Site catalog search (saves quota)
+
+Every result fetched from YouTube is stored in the `videos` table. When the search cache has nothing for a keyword (no L1, L2, stale entry or in-flight query), the first page first looks in `videos` for videos whose title contains the keyword. If there are enough, they are returned directly (`cacheSource: "catalog"`) and no YouTube quota is used.
+
+- **Threshold**: after the blocklist is applied, at least 8 videos must be both related and have a MIDI link (`CATALOG_MIN_MIDI` in `server/src/catalog.ts`). Search results open on the "has MIDI link" filter, and 8 videos is about one screen; with fewer, the user would probably press "load more" anyway, so it is better to ask YouTube for 50.
+- **Relevance**: the same `relevance.ts` as YouTube results, but `videos` does not store descriptions, so **only the title is matched**, with a stricter bar: at least 3/4 of the query terms must appear in the title (`CATALOG_RELEVANCE`; regular search uses 1/2). Only related videos are returned, at most one page (50), in recommended order. Queries with no terms to match (for example just "piano") skip the catalog.
+- **YouTube API policy**: only videos refreshed from YouTube within 30 days (`videos.updated_at`) are used, featured videos included. Catalog results are **not** written back to `videos` or `search_cache`, so using a video in a catalog result never resets its 30-day clock.
+- **Load more**: a catalog result's `nextPageToken` is `catalog:youtube`. "Search YouTube for more" then asks YouTube for the first page (normal cache and quota rules), and the frontend appends it, skipping videos already shown.
+- **Consistency**: the blocklist, analytics (`cached = true`, not counted as YouTube quota) and the per-user new-search limit are handled as for a cache hit.
+- **When the database is unavailable**: a catalog lookup that throws or takes over 1.5 seconds counts as "not enough", and YouTube is called as usual; search never fails because of it.
+- **Index**: migration `002_videos_title_search.sql` tries to enable `pg_trgm` and build a GIN index on `lower(title)` so terms of 3+ characters don't need a table scan. Without permission to create the extension it only logs a NOTICE, the migration still succeeds and the catalog search scans the table. Terms shorter than 3 characters (such as the CJK bigram 「卡農」) can't use a trigram index anyway; `videos` only keeps 30 days of data, so the scan is cheap.
+- **Known limitations**: only titles are matched, so a video that names the song only in its description is not found, and Traditional vs Simplified Chinese (告白氣球 vs 告白气球) doesn't match. In those cases the threshold isn't met and YouTube is called.
 
 ## Dashboard (home page)
 

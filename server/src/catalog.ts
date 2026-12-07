@@ -1,7 +1,8 @@
 import type pg from 'pg';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Db } from './db.js';
-import { fetchVideosByIds, type VideoResult } from './youtube.js';
+import { buildQuery, fetchVideosByIds, PAGE_SIZE, sortRecommended, type SearchResponse, type VideoResult } from './youtube.js';
+import { queryTerms, scoreRelevance } from './relevance.js';
 
 /**
  * 影片目錄：把搜尋結果存進 videos 表，供 Dashboard（精選、大家在看）使用。
@@ -45,6 +46,53 @@ const VIDEO_COLUMNS = `
 
 /** 推薦順序（與 youtube.ts sortRecommended、web/src/sort.ts 相同，但 Dashboard 沒有搜尋相關度這一層）：授權明確 → 有 MIDI → 讚數 → 觀看數 */
 const LICENSE_CLEAR = `(v.license_hint IS NOT NULL OR v.youtube_cc OR v.trusted_source)`;
+
+// ---------- 站內搜尋（快取沒有時先查 videos 表，夠多就不打 YouTube） ----------
+
+/**
+ * 站內搜尋的回應用這個 nextPageToken 表示「下一步改問 YouTube 第一頁」。
+ * 真正的 YouTube pageToken 只有英數字，不會跟它撞在一起。
+ */
+export const CATALOG_MORE_TOKEN = 'catalog:youtube';
+
+/**
+ * 站內搜尋只比對標題（videos 表沒有存影片說明），背後也沒有 YouTube 的排序，
+ * 所以相關門檻比一般搜尋（0.5）嚴：至少 3/4 的關鍵詞要出現在標題裡。
+ * 例：「告白氣球」拆成 告白/白氣/氣球，三個都要對上；「canon in d」要 canon 與 in 都在標題。
+ */
+export const CATALOG_RELEVANCE = 0.75;
+
+/**
+ * 至少要有幾部「相關且附 MIDI 連結」的影片（套用封鎖清單之後）才直接回傳站內結果。
+ * 本站的搜尋結果預設開在「有 MIDI 連結」篩選，8 部大約是一個畫面；
+ * 少於這個數量時，使用者很可能還得按「載入更多」，不如直接問 YouTube 拿 50 筆。
+ */
+export const CATALOG_MIN_MIDI = 8;
+
+/** SQL 預篩最多取幾筆候選，再在程式裡算相關度（與 YouTube 結果用同一套 relevance.ts） */
+const CATALOG_CANDIDATES = 400;
+
+const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
+
+/**
+ * 從候選影片挑出站內搜尋結果；不夠門檻回傳 null（改問 YouTube）。
+ * filter 是封鎖清單，門檻在過濾之後才算，避免被封鎖的影片讓結果看起來足夠。
+ */
+export function pickCatalogResults(
+  input: string,
+  candidates: VideoResult[],
+  filter: (items: VideoResult[]) => VideoResult[] = (x) => x,
+): Omit<SearchResponse, 'cached'> | null {
+  const terms = queryTerms(input);
+  if (terms.length === 0) return null;
+  const relevant = candidates
+    .map((v) => ({ ...v, ...scoreRelevance(terms, v.title, '') }))
+    .filter((v) => (v.relevance ?? 0) >= CATALOG_RELEVANCE)
+    .map((v) => ({ ...v, relevant: true }));
+  const items = sortRecommended(filter(relevant)).slice(0, PAGE_SIZE);
+  if (items.filter((v) => v.hasMidiLink).length < CATALOG_MIN_MIDI) return null;
+  return { query: buildQuery(input), items, nextPageToken: CATALOG_MORE_TOKEN };
+}
 
 const num = (v: unknown) => (v == null ? null : Number(v));
 
@@ -118,6 +166,37 @@ export class Catalog {
   /** 搜尋結果寫入 videos 表（fire-and-forget，不影響搜尋速度） */
   saveVideos(items: VideoResult[]) {
     this.db.write((pool) => upsert(pool, items));
+  }
+
+  /**
+   * 站內搜尋：在 videos 表找標題含使用者關鍵詞的影片，夠多（見 pickCatalogResults）就回傳，否則 null。
+   * - YouTube API 政策：只用 30 天內從 YouTube 更新過的資料（updated_at），精選影片也一樣
+   * - 這裡回傳的資料不會再寫回 videos 或 search_cache，30 天的期限不會被重設
+   * - 資料庫停用、掛掉或查詢逾時都回 null，由呼叫端改問 YouTube
+   * - SQL 只用 ILIKE 預篩（任一關鍵詞出現在標題），相關度在程式裡用 relevance.ts 判斷；
+   *   有 pg_trgm 索引時（migration 002）3 個字以上的關鍵詞可以走索引，沒有時就是掃表，videos 只留 30 天，資料量不大
+   */
+  async search(
+    input: string,
+    filter?: (items: VideoResult[]) => VideoResult[],
+  ): Promise<Omit<SearchResponse, 'cached'> | null> {
+    const terms = queryTerms(input);
+    if (terms.length === 0 || !this.db.enabled) return null;
+    const rows = await this.db.read(async (p) => {
+      const r = await p.query({
+        text: `SELECT ${VIDEO_COLUMNS}
+                 FROM videos v
+                WHERE v.updated_at >= now() - make_interval(days => ${RETENTION_DAYS})
+                  AND lower(v.title) LIKE ANY($1::text[])
+                ORDER BY v.has_midi_link DESC, v.like_count DESC NULLS LAST
+                LIMIT $2`,
+        values: [terms.map((t) => `%${escapeLike(t)}%`), CATALOG_CANDIDATES],
+        query_timeout: 1500,
+      } as any);
+      return r.rows.map(rowToVideo);
+    });
+    if (!rows) return null;
+    return pickCatalogResults(input, rows, filter);
   }
 
   /** 公開 Dashboard。資料庫停用或掛掉時回傳空清單 */
