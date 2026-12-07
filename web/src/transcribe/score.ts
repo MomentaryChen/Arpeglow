@@ -59,14 +59,20 @@ interface Chord {
 /** 中央 C 以上放高音譜 */
 export const SPLIT_PITCH = 60;
 
-export function buildScore(notes: Note[], timing: Timing): Measure[] {
+/**
+ * 把一個音（秒）量化到十六分音符格（q），樂譜顯示（buildScore）與 MIDI 的量化匯出共用同一套規則：
+ * 開始點取最近的十六分音符；結束點方面，MIDI 的音通常比譜上寫的短一點點，
+ * 八分音符以上的音對齊到八分音符，不然會拆出一堆十六分音符的尾巴。長度至少一個十六分音符。
+ */
+export function quantizeNote(n: Pick<Note, 'start' | 'duration'>, timing: Timing): { start: number; end: number } {
   const qf = (sec: number) => secToBeat(timing, sec) * Q_PER_BEAT;
-  const q = (sec: number) => Math.round(qf(sec));
-  /** 結束點：MIDI 的音通常比譜上寫的短一點點，八分音符以上的音對齊到八分音符，不然會拆出一堆十六分音符的尾巴 */
-  const qEnd = (startQ: number, sec: number) => {
-    const raw = qf(sec);
-    return raw - startQ >= 1.5 ? Math.round(raw / 2) * 2 : Math.round(raw);
-  };
+  const start = Math.round(qf(n.start));
+  const raw = qf(n.start + n.duration);
+  const end = raw - start >= 1.5 ? Math.round(raw / 2) * 2 : Math.round(raw);
+  return { start, end: Math.max(start + 1, end) };
+}
+
+export function buildScore(notes: Note[], timing: Timing): Measure[] {
   const staves: Record<'treble' | 'bass', Note[]> = { treble: [], bass: [] };
   for (const n of notes) staves[n.pitch >= SPLIT_PITCH ? 'treble' : 'bass'].push(n);
 
@@ -74,8 +80,7 @@ export function buildScore(notes: Note[], timing: Timing): Measure[] {
   const chordsOf = (list: Note[]): Chord[] => {
     const byStart = new Map<number, Chord>();
     for (const n of list) {
-      const s = q(n.start);
-      const e = Math.max(s + 1, qEnd(s, n.start + n.duration));
+      const { start: s, end: e } = quantizeNote(n, timing);
       const c = byStart.get(s);
       if (c) {
         if (!c.pitches.includes(n.pitch)) c.pitches.push(n.pitch);

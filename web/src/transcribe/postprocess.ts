@@ -167,3 +167,41 @@ export function toFrameNotes(a: Activations, p: PostParams): FrameNote[] {
   }
   return notes;
 }
+
+export interface HarmonicParams {
+  /** 起始時間差在幾個 frame 以內算「同時」（1 frame ≈ 11.6 ms） */
+  maxOnsetFrames: number;
+  /** 上方音的振幅 < 下方音 × ratio 才移除 */
+  ratio: number;
+  /** 視為泛音的音程（半音），預設八度與十二度 */
+  intervals: readonly number[];
+}
+
+export const DEFAULT_HARMONIC_PARAMS: HarmonicParams = { maxOnsetFrames: 2, ratio: 0.6, intervals: [12, 19] };
+
+/**
+ * 泛音抑制：Basic Pitch 多抓的音大多是真音的八度、十二度泛音。
+ * 規則：若音 h 與另一個音 f 幾乎同時開始（|起始差| ≤ maxOnsetFrames）、h 比 f 高 12 或 19 個半音、
+ * 而且 h 的振幅（frame 活化的平均值）< f 的振幅 × ratio，就把 h 當成 f 的泛音移除。
+ * 每個音都和「原始」清單比較（被移除的音仍可當基音），結果與處理順序無關。
+ * 代價：真的同時彈、上方又比較輕的八度/十二度也會被移除（量測見 README）。
+ */
+export function suppressHarmonics(notes: FrameNote[], p: HarmonicParams = DEFAULT_HARMONIC_PARAMS): FrameNote[] {
+  if (notes.length < 2) return notes;
+  const byStart = notes.map((n, i) => i).sort((a, b) => notes[a].startFrame - notes[b].startFrame);
+  const remove = new Uint8Array(notes.length);
+  let lo = 0;
+  for (let k = 0; k < byStart.length; k++) {
+    const h = notes[byStart[k]];
+    while (notes[byStart[lo]].startFrame < h.startFrame - p.maxOnsetFrames) lo++;
+    for (let j = lo; j < byStart.length; j++) {
+      const f = notes[byStart[j]];
+      if (f.startFrame > h.startFrame + p.maxOnsetFrames) break;
+      if (p.intervals.includes(h.pitchMidi - f.pitchMidi) && h.amplitude < f.amplitude * p.ratio) {
+        remove[byStart[k]] = 1;
+        break;
+      }
+    }
+  }
+  return notes.filter((_, i) => !remove[i]);
+}

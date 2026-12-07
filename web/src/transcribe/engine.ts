@@ -1,7 +1,10 @@
 // 這裡刻意不 import tfjs / basic-pitch：模型在 Web Worker（transcribe.worker.ts）裡跑，
 // 主執行緒退回方案才動態 import ./inference，TranscribePage 的 chunk 因此不含 tfjs
-import { frameToTime, toFrameNotes, type Activations } from './postprocess';
+import { DEFAULT_HARMONIC_PARAMS, frameToTime, suppressHarmonics, toFrameNotes, type Activations } from './postprocess';
 import { Midi } from '@tonejs/midi';
+import { encodeMidi, planMidi, type MidiExportOptions } from './midiExport';
+
+export type { MidiExportOptions } from './midiExport';
 
 /** Basic Pitch 模型要求的取樣率（單聲道） */
 export const MODEL_SAMPLE_RATE = 22050;
@@ -31,14 +34,25 @@ export interface NoteParams {
   minNoteMs: number;
   /** 補抓沒有明顯起音的音 */
   melodiaTrick: boolean;
+  /** 移除疑似八度/十二度泛音（postprocess.ts 的 suppressHarmonics） */
+  suppressHarmonics: boolean;
 }
+
+/** 泛音抑制預設是否開啟（依合成樂譜的量測決定，見 README） */
+export const SUPPRESS_HARMONICS_DEFAULT = false;
 
 /**
  * 預設值依實測調整（鋼琴取樣合成的已知樂譜 + 公有領域鋼琴錄音）：
  * 套件預設（起始 0.5、開 melodia）召回率很高，但多出的音幾乎和真音一樣多，大多是八度/十二度泛音；
  * 起始 0.7 + 關 melodia 在每組測試的 F1 都最高，召回率只降 0–2%（有殘響時降較多）。
  */
-export const DEFAULT_PARAMS: NoteParams = { onsetThreshold: 0.7, frameThreshold: 0.3, minNoteMs: 120, melodiaTrick: false };
+export const DEFAULT_PARAMS: NoteParams = {
+  onsetThreshold: 0.7,
+  frameThreshold: 0.3,
+  minNoteMs: 120,
+  melodiaTrick: false,
+  suppressHarmonics: SUPPRESS_HARMONICS_DEFAULT,
+};
 
 export interface DecodedAudio {
   /** 原始音訊（原取樣率），給「原音」試聽用 */
@@ -292,12 +306,13 @@ export async function runModel(
 /** 把模型輸出轉成音符。參數調整時會重跑這一步 */
 export function toNotes(raw: RawOutput, p: NoteParams): Note[] {
   const minFrames = Math.max(1, Math.round((p.minNoteMs / 1000) * FRAMES_PER_SECOND));
-  const events = toFrameNotes(raw, {
+  let events = toFrameNotes(raw, {
     onsetThreshold: p.onsetThreshold,
     frameThreshold: p.frameThreshold,
     minNoteFrames: minFrames,
     melodiaTrick: p.melodiaTrick,
   });
+  if (p.suppressHarmonics) events = suppressHarmonics(events, DEFAULT_HARMONIC_PARAMS);
   return events
     .map((n) => {
       const start = frameToTime(n.startFrame);
@@ -311,15 +326,7 @@ export function toNotes(raw: RawOutput, p: NoteParams): Note[] {
     .sort((a, b) => a.start - b.start || a.pitch - b.pitch);
 }
 
-/** 產生單軌鋼琴 MIDI 檔 */
-export function toMidiFile(notes: Note[], name: string): Blob {
-  const midi = new Midi();
-  midi.header.name = name;
-  const track = midi.addTrack();
-  track.name = 'Piano';
-  track.instrument.number = 0; // Acoustic Grand Piano
-  for (const n of notes) {
-    track.addNote({ midi: n.pitch, time: n.start, duration: n.duration, velocity: n.velocity });
-  }
-  return new Blob([new Uint8Array(midi.toArray())], { type: 'audio/midi' });
+/** 產生鋼琴 MIDI 檔：寫入速度、分左右手兩軌、可選擇量化（規則見 midiExport.ts） */
+export function toMidiFile(notes: Note[], name: string, opts: MidiExportOptions = { bpm: 120 }): Blob {
+  return new Blob([encodeMidi(planMidi(notes, opts), name, Midi)], { type: 'audio/midi' });
 }

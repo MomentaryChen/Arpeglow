@@ -382,6 +382,7 @@ export default function FullScore({ notes, timing, title, duration, position, pl
                 type="number"
                 min={30}
                 max={260}
+                key={Math.round(timing.tempos[0].bpm)}
                 defaultValue={Math.round(timing.tempos[0].bpm)}
                 onBlur={(e) => onBpm(clampBpm(e.target.valueAsNumber))}
                 onKeyDown={(e) => e.key === 'Enter' && onBpm(clampBpm(e.currentTarget.valueAsNumber))}
@@ -405,7 +406,9 @@ export default function FullScore({ notes, timing, title, duration, position, pl
       </div>
       {timing.assumed && (
         <div className="score-note muted small">
-          這份音樂沒有拍子資訊，先假設 4/4 拍、♩ = {Math.round(timing.tempos[0].bpm)}。調成曲子實際的速度，小節才會對得準。
+          {timing.estimated
+            ? `速度 ♩ = ${Math.round(timing.tempos[0].bpm)} 是從音符自動估計的，拍號假設 4/4；不對的話可以改成曲子實際的速度。`
+            : `這份音樂沒有拍子資訊，先假設 4/4 拍、♩ = ${Math.round(timing.tempos[0].bpm)}。調成曲子實際的速度，小節才會對得準。`}
         </div>
       )}
       <div className="score-scroll" ref={scrollRef}>
