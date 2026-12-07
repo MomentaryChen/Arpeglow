@@ -11,8 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Tests**: backend unit tests for rate limiting and the daily YouTube quota (Pacific-midnight roll-over, including daylight saving time), YouTube URL parsing, query building, recommended sorting and API error mapping (against a local fake API server), and link extraction / MIDI and licence detection. Frontend unit tests for sorting, display formatting and the transcription post-processing (`toFrameNotes`, `frameToTime`). `npm test` at the root runs both; no YouTube API key or database is needed.
 - **CI**: a GitHub Actions workflow builds and tests every push to `main` / `develop` and every pull request, and checks that the Docker image builds.
 
+### Changed
+
+- **Search cache keys on the query actually sent to YouTube**, so 「卡農」 and 「卡農 midi」 share one entry and use quota once. Clearing a keyword in the console clears that shared entry. The cache-key version is bumped, so existing entries are refetched once.
+- **Stale-while-revalidate**: a cached search past its fresh TTL (`CACHE_TTL_MINUTES`) but under 30 days old is returned right away (`cacheSource: "stale"`) and refreshed in the background. The refresh uses the site-wide daily budget but not the user's per-IP new-search limit; when the budget is used up, the stale result keeps being served instead of an error. Each background refresh is logged as a search event so the quota count is right after a restart, and a failed refresh is not retried for 5 minutes. Hourly cleanup now deletes only entries older than 30 days.
+- The in-memory cache evicts the least recently used entry instead of the oldest one.
+
 ### Fixed
 
+- In-memory (L1) cache hits now count toward the cache hit total in the console.
 - `youtu.be` links with a short or invalid video ID (for example `https://youtu.be/abc`) were accepted as a video ID; they are now rejected, as the other link forms already were. This affected adding featured videos and video block entries in the admin console.
 
 ## [1.3.0] - 2026-12-04

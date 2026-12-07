@@ -210,17 +210,22 @@ docker compose exec db sh -c 'cat "$PGDATA"/log/*.log'
 
 | 層 | 位置 | 預設保存 | 設定 |
 |---|---|---|---|
-| L1 | 程式記憶體（最多 500 筆） | 5 分鐘 | `MEMORY_CACHE_TTL_MINUTES` |
-| L2 | PostgreSQL `search_cache` 資料表 | 24 小時 | `CACHE_TTL_MINUTES`（上限 30 天，依 YouTube 政策） |
+| L1 | 程式記憶體（最多 500 筆，滿了先淘汰最久沒用到的） | 5 分鐘 | `MEMORY_CACHE_TTL_MINUTES` |
+| L2 | PostgreSQL `search_cache` 資料表 | 24 小時內算新鮮，最多保留 30 天 | `CACHE_TTL_MINUTES`（上限 30 天，依 YouTube 政策） |
+
+快取 key 以**實際送給 YouTube 的查詢**為準：關鍵字沒有「midi」或「synthesia」時後端會自動補上 ` midi`，所以「卡農」和「卡農 midi」共用同一筆快取，只花一次配額。
 
 查詢順序：
-1. 先查 L1；沒有就查 L2，L2 命中時會順便回填 L1。
-2. 兩層都沒有才打 YouTube。結果會同時寫進 L1 和 L2。
+1. 先查 L1；沒有就查 L2，L2 新鮮資料命中時會順便回填 L1。
+2. L2 只有過了新鮮期限、但未滿 30 天的資料時，直接回傳舊資料（**stale-while-revalidate**），並在背景更新。
+   背景更新會算進全站每日 YouTube 預算，但不算這位使用者的每 IP 新搜尋次數；預算用完時就繼續提供舊資料。更新成功後寫回 L1、L2 與 `videos` 表。每次背景更新都會記一筆 `search` 事件（`cached = false`、不帶訪客），重啟後配額計數才會一致；背景更新失敗後，同一個關鍵字 5 分鐘內不再重試。
+3. 都沒有可用的資料才打 YouTube。結果會同時寫進 L1 和 L2。
 
 其他行為：
 - **合併同時進來的相同查詢**：同一時間有多個相同的查詢，只會打一次 YouTube。
 - **資料庫掛掉時直接查 YouTube**：讀 L2 的逾時是 1.5 秒，超過就放棄 L2，搜尋不受影響。
-- **自動清理**：每小時刪除過期的快取。
+- **自動清理**：每小時刪除超過 30 天的快取（以及舊版 key 的快取）。
+- **命中計數**：L1 命中先累積在記憶體，每分鐘一次加進 `search_cache.hit_count`，管理後台的命中數會包含 L1。
 - **大小**：一筆約 20–25 KB 的 JSON，Postgres 會自動壓縮。預設配額下，一天最多約 100 筆新快取，資料表只有幾 MB。
 
 搜尋 API 回傳的 `cacheSource` 欄位說明這次結果的來源：
@@ -229,6 +234,7 @@ docker compose exec db sh -c 'cat "$PGDATA"/log/*.log'
 |---|---|---|
 | `memory` | L1 命中 | 否 |
 | `database` | L2 命中 | 否 |
+| `stale` | 過了新鮮期限、未滿 30 天的舊資料，背景更新中 | 否（背景更新花的是全站配額） |
 | `shared` | 搭上同時進行的相同查詢 | 否 |
 | `null` | 這次真的打了 YouTube | 是 |
 
