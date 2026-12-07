@@ -1,7 +1,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import { TtlCache } from './cache.js';
 import type { Db } from './db.js';
-import type { SearchResponse } from './youtube.js';
+import { buildQuery, type SearchResponse } from './youtube.js';
 
 /**
  * 搜尋結果快取（兩層）
@@ -9,25 +9,56 @@ import type { SearchResponse } from './youtube.js';
  *   L2：PostgreSQL search_cache 表，長時間（預設 24 小時），重啟 / 部署後仍保留
  * 另外：同一個 key 同時有多個請求時只打一次 YouTube（in-flight 合併）。
  *
+ * key 以「實際送給 YouTube 的查詢字串」為準（buildQuery 會自動補 " midi"），
+ * 所以「卡農」與「卡農 midi」共用同一筆快取，不會各花一次配額。
+ *
+ * stale-while-revalidate：L2 過了新鮮期限（expires_at）但還在 30 天保存上限內時，
+ * 先回傳舊資料，再於背景向 YouTube 更新（只扣全站每日配額，不算使用者的新搜尋次數）。
+ *
  * payload 以 jsonb 儲存，Postgres 對超過約 2 KB 的值會自動壓縮（TOAST），不用自己 gzip。
  * YouTube API 政策：資料保存不得超過 30 天未更新，所以 TTL 上限鎖在 30 天。
  */
 
 export type CachedSearch = Omit<SearchResponse, 'cached'>;
-/** memory/database = 快取命中；shared = 搭上別人正在進行的同一個查詢；null = 這次真的打了 YouTube */
-export type CacheSource = 'memory' | 'database' | 'shared' | null;
+/**
+ * memory/database = 快取命中；stale = 過期但仍在保存上限內的舊資料（背景更新中）；
+ * shared = 搭上別人正在進行的同一個查詢；null = 這次真的打了 YouTube
+ */
+export type CacheSource = 'memory' | 'database' | 'stale' | 'shared' | null;
 
+/** 背景更新過期快取用的 hook（由呼叫端注入，SearchCache 不直接依賴配額模組） */
+export interface RefreshHooks {
+  /** 背景更新前呼叫，用來檢查並扣全站配額；丟錯就放棄這次更新，繼續提供舊資料 */
+  beforeRefresh?: () => void;
+  /** 背景更新成功後呼叫（例如寫入 videos 表） */
+  onRefresh?: (value: CachedSearch) => void;
+  /** 背景更新失敗時呼叫（例如 YouTube 回報配額用完） */
+  onRefreshError?: (err: unknown) => void;
+}
+
+/** YouTube API 政策：資料保存不得超過 30 天未更新 */
 const MAX_TTL_MIN = 30 * 24 * 60;
+const MAX_AGE_SEC = MAX_TTL_MIN * 60;
 const L2_READ_TIMEOUT_MS = 1500;
+/** L1 命中次數累積在記憶體，定期一次寫回 search_cache.hit_count */
+const HIT_FLUSH_MS = 60_000;
+const MAX_PENDING_HIT_KEYS = 1000;
 
 export function normalizeQuery(q: string): string {
   return q.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+/** 快取 key 與 search_cache.query 欄位用的查詢字串：實際送給 YouTube 的查詢，再正規化 */
+export function cacheQuery(input: string): string {
+  return normalizeQuery(buildQuery(input));
 }
 
 export class SearchCache {
   private l1: TtlCache<CachedSearch>;
   private l2TtlMs: number;
   private inflight = new Map<string, Promise<CachedSearch>>();
+  /** 尚未寫回資料庫的 L1 命中次數（cache_key → 次數） */
+  private pendingHits = new Map<string, number>();
 
   constructor(
     private db: Db,
@@ -40,33 +71,43 @@ export class SearchCache {
   }
 
   /** 資料格式改變時遞增版本，舊版快取自然失效 */
-  static readonly VERSION = 'v3';
+  static readonly VERSION = 'v4';
 
   key(query: string, pageToken?: string) {
-    return `${SearchCache.VERSION}:${normalizeQuery(query)}|${pageToken ?? ''}`;
+    return `${SearchCache.VERSION}:${cacheQuery(query)}|${pageToken ?? ''}`;
   }
 
   /**
    * 取得搜尋結果：L1 → L2 → fetcher（YouTube）。
    * fetcher 成功後寫回 L1 + L2；L2 讀寫失敗都不影響搜尋。
-   * beforeFetch 只在「這個請求真的要打 YouTube」時呼叫（快取命中、搭便車都不會），
+   * beforeFetch 只在「這個請求真的要打 YouTube」時呼叫（快取命中、舊資料、搭便車都不會），
    * 用來檢查配額與頻率限制；它丟出的錯誤只影響這個請求，不會傳給其他等待中的請求。
+   * L2 只剩過期資料時直接回傳（source = 'stale'），並在背景更新；背景更新只呼叫 refresh.beforeRefresh。
    */
   async get(
     query: string,
     pageToken: string | undefined,
     fetcher: () => Promise<CachedSearch>,
     beforeFetch?: () => void,
+    refresh?: RefreshHooks,
   ): Promise<{ value: CachedSearch; source: CacheSource }> {
     const key = this.key(query, pageToken);
 
     const mem = this.l1.get(key);
-    if (mem) return { value: mem, source: 'memory' };
+    if (mem) {
+      this.recordHit(key);
+      return { value: mem, source: 'memory' };
+    }
 
     const fromDb = await this.readL2(key);
-    if (fromDb) {
+    if (fromDb && fromDb.remainingMs > 0) {
       this.l1.set(key, fromDb.value, fromDb.remainingMs);
       return { value: fromDb.value, source: 'database' };
+    }
+    if (fromDb) {
+      // 過期但還在保存上限內：先回舊資料，背景更新（舊資料不放進 L1，下一個請求才會再檢查是否已更新）
+      this.revalidate(key, query, pageToken, fetcher, refresh);
+      return { value: fromDb.value, source: 'stale' };
     }
 
     // 同一個 key 正在向 YouTube 查詢時，等同一個結果，不重複花配額
@@ -77,7 +118,7 @@ export class SearchCache {
       const pending = fetcher()
         .then((value) => {
           this.l1.set(key, value);
-          this.writeL2(key, normalizeQuery(query), pageToken, value);
+          this.writeL2(key, cacheQuery(query), pageToken, value);
           return value;
         })
         .finally(() => this.inflight.delete(key));
@@ -86,13 +127,75 @@ export class SearchCache {
     }
   }
 
+  /** 背景更新過期的快取；同一個 key 已在查詢時不重複，配額不足（beforeRefresh 丟錯）就放棄 */
+  private revalidate(
+    key: string,
+    query: string,
+    pageToken: string | undefined,
+    fetcher: () => Promise<CachedSearch>,
+    hooks: RefreshHooks | undefined,
+  ) {
+    if (this.inflight.has(key)) return;
+    try {
+      hooks?.beforeRefresh?.();
+    } catch {
+      return; // 配額用完：繼續提供舊資料
+    }
+    const pending = fetcher()
+      .then((value) => {
+        this.l1.set(key, value);
+        this.writeL2(key, cacheQuery(query), pageToken, value);
+        try {
+          hooks?.onRefresh?.(value);
+        } catch (err) {
+          this.log.warn({ err }, '[cache] 背景更新後續處理失敗');
+        }
+        return value;
+      })
+      .finally(() => this.inflight.delete(key));
+    this.inflight.set(key, pending);
+    pending.catch((err) => {
+      this.log.warn({ err: err instanceof Error ? err.message : err }, '[cache] 背景更新過期快取失敗，繼續提供舊資料');
+      try {
+        hooks?.onRefreshError?.(err);
+      } catch {
+        /* 忽略 */
+      }
+    });
+  }
+
+  /** L1 命中只累積在記憶體，由 flushHits 定期寫回；絕不拖慢搜尋 */
+  private recordHit(key: string) {
+    if (!this.db.enabled) return;
+    const n = this.pendingHits.get(key);
+    if (n !== undefined) this.pendingHits.set(key, n + 1);
+    else if (this.pendingHits.size < MAX_PENDING_HIT_KEYS) this.pendingHits.set(key, 1);
+  }
+
+  /** 把累積的 L1 命中次數一次寫回 search_cache（fire-and-forget） */
+  flushHits() {
+    if (this.pendingHits.size === 0) return;
+    const keys = [...this.pendingHits.keys()];
+    const counts = [...this.pendingHits.values()];
+    this.pendingHits.clear();
+    this.db.write((p) =>
+      p.query(
+        `UPDATE search_cache s SET hit_count = s.hit_count + h.n, last_hit_at = now()
+           FROM unnest($1::text[], $2::int[]) AS h(k, n)
+          WHERE s.cache_key = h.k`,
+        [keys, counts],
+      ),
+    );
+  }
+
+  /** remainingMs ≤ 0 表示已過新鮮期限（但還在 30 天保存上限內） */
   private async readL2(key: string): Promise<{ value: CachedSearch; remainingMs: number } | null> {
     return this.db.read(async (p) => {
       const r = await p.query({
         text: `UPDATE search_cache SET hit_count = hit_count + 1, last_hit_at = now()
-                WHERE cache_key = $1 AND expires_at > now()
+                WHERE cache_key = $1 AND created_at > now() - make_interval(secs => $2)
             RETURNING payload, expires_at`,
-        values: [key],
+        values: [key, MAX_AGE_SEC],
         query_timeout: L2_READ_TIMEOUT_MS, // 快取讀太慢就直接問 YouTube
       } as any);
       if (r.rowCount === 0) return null;
@@ -115,7 +218,7 @@ export class SearchCache {
 
   /** 清除快取：給 query 只清該關鍵字（所有分頁），不給則全部清除 */
   async purge(query?: string): Promise<{ memory: number; database: number | null }> {
-    const nq = query ? normalizeQuery(query) : null;
+    const nq = query ? cacheQuery(query) : null;
     const prefix = `${SearchCache.VERSION}:${nq}|`;
     const memory = this.l1.deleteWhere((k) => nq === null || k.startsWith(prefix));
     const database = await this.db.read(async (p) => {
@@ -140,14 +243,23 @@ export class SearchCache {
     });
   }
 
-  /** 每小時刪除過期的快取 */
+  /**
+   * 每小時刪除超過 30 天保存上限的快取，以及舊版 key 的快取。
+   * 過了新鮮期限但還在上限內的保留下來，供 stale-while-revalidate 使用。
+   * 另外每分鐘把 L1 命中次數寫回資料庫。
+   */
   startCleanup(intervalMs = 60 * 60_000) {
     const run = () =>
       this.db.write(async (p) => {
-        const r = await p.query(`DELETE FROM search_cache WHERE expires_at <= now()`);
+        const r = await p.query(
+          `DELETE FROM search_cache
+            WHERE created_at <= now() - make_interval(secs => $1) OR cache_key NOT LIKE $2`,
+          [MAX_AGE_SEC, `${SearchCache.VERSION}:%`],
+        );
         if (r.rowCount) this.log.info(`[cache] 已清除 ${r.rowCount} 筆過期快取`);
       });
     setTimeout(run, 60_000).unref();
     setInterval(run, intervalMs).unref();
+    setInterval(() => this.flushHits(), HIT_FLUSH_MS).unref();
   }
 }

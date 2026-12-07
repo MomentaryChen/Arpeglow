@@ -6,6 +6,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Search cache keys on the query actually sent to YouTube**, so 「卡農」 and 「卡農 midi」 share one entry and use quota once. Clearing a keyword in the console clears that shared entry. The cache-key version is bumped, so existing entries are refetched once.
+- **Stale-while-revalidate**: a cached search past its fresh TTL (`CACHE_TTL_MINUTES`) but under 30 days old is returned right away (`cacheSource: "stale"`) and refreshed in the background. The refresh uses the site-wide daily budget but not the user's per-IP new-search limit; when the budget is used up, the stale result keeps being served instead of an error. Hourly cleanup now deletes only entries older than 30 days.
+- The in-memory cache evicts the least recently used entry instead of the oldest one.
+
+### Fixed
+
+- In-memory (L1) cache hits now count toward the cache hit total in the console.
+
 ## [1.3.0] - 2026-12-04
 
 The scrolling staff now shows real engraved notation, the admin console gets a dashboard-style redesign, and the README is now in English.

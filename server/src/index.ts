@@ -213,7 +213,19 @@ app.get<{ Querystring: { q?: string; pageToken?: string; page?: string } }>('/ap
         limits.youtubeDay.consume(ip);
         quota.spend();
       },
+      // 背景更新過期快取：只扣全站配額，不算這位使用者的新搜尋次數；配額不足就繼續用舊資料
+      {
+        beforeRefresh: () => {
+          quota.assertAvailable();
+          quota.spend();
+        },
+        onRefresh: (fresh) => catalog.saveVideos(fresh.items),
+        onRefreshError: (err) => {
+          if (err instanceof YouTubeError && err.code === 'QUOTA_EXCEEDED') quota.markExhausted();
+        },
+      },
     );
+    // stale（過期舊資料）也算快取命中：這個請求沒有花配額
     log({ ...summary(value.items), cached: source !== null });
     // 只有真的向 YouTube 查詢時才更新 videos 表（快取命中的資料已經寫過）
     if (source === null) catalog.saveVideos(value.items);
