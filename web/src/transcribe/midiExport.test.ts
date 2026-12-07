@@ -69,6 +69,15 @@ describe('toMidiFile', () => {
     assert.equal(all.find((x) => x.midi === 72)!.ticks, 12 * sixteenth);
   });
 
+  test('所有音都在同一手（另一軌是空的）也能匯出並讀回', async () => {
+    for (const quantize of [false, true]) {
+      const midi = await readBack(toMidiFile([n(72, 0.5, 0.3), n(76, 1, 0.3)], 'x', { bpm: 100, quantize }));
+      assert.equal(midi.tracks.length, 2);
+      assert.equal(midi.tracks[0].notes.length, 2);
+      assert.equal(midi.tracks[1].notes.length, 0);
+    }
+  });
+
   test('沒有給選項時仍可匯出（預設 120 BPM、未量化）', async () => {
     const midi = await readBack(toMidiFile(notes, 'x'));
     assert.ok(Math.abs(midi.header.tempos[0].bpm - 120) < 0.01);

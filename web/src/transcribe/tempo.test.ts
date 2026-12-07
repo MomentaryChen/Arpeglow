@@ -72,6 +72,19 @@ describe('detectTempo', () => {
     }
   });
 
+  test('速度慢慢漂移（90 秒內 100 → 102 BPM）：仍可信，回報平均速度；整首同一條格線的吻合度較低', () => {
+    const notes: { start: number; velocity: number }[] = [];
+    for (let t = 0.2; t < 90; ) {
+      const bpm = 100 * (1 + (0.02 * t) / 90);
+      notes.push({ start: t, velocity: 0.7 }, { start: t + 60 / bpm / 2, velocity: 0.5 });
+      t += 60 / bpm;
+    }
+    const r = detectTempo(notes)!;
+    assert.ok(r.reliable, `confidence ${r.confidence}`);
+    assert.ok(r.bpm > 100 && r.bpm < 102, `偵測到 ${r.bpm}`);
+    assert.ok(r.globalConfidence < r.confidence);
+  });
+
   test('音符太少或太短時回傳 null', () => {
     assert.equal(detectTempo([]), null);
     assert.equal(detectTempo(steady(120, { seconds: 3 })), null);

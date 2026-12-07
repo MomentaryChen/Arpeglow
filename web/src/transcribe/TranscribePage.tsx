@@ -12,7 +12,7 @@ import {
   type RawOutput,
 } from './engine';
 import { getAudioContext } from './audio';
-import { detectTempo, estimatePhase } from './tempo';
+import { detectTempo, estimatePhase, TEMPO_MIN_CONFIDENCE } from './tempo';
 import { fmtTime as fmt, MidiPreview } from './MidiPreview';
 import { Link } from '../router';
 
@@ -58,6 +58,13 @@ export default function TranscribePage() {
   const autoBpm = tempo?.reliable ? tempo.bpm : null;
   /** 樂譜顯示與 MIDI 匯出共用同一個速度 */
   const bpm = userBpm ?? autoBpm ?? 120;
+  /**
+   * 樂譜上的速度輸入框失焦時一定會回報（顯示的是四捨五入的整數）：值沒變就忽略，
+   * 否則只是點一下輸入框，偵測到的 96.4 就會被改成 96，長曲子的格線會越偏越多
+   */
+  const changeBpm = (v: number) => {
+    if (v !== Math.round(bpm)) setUserBpm(v);
+  };
 
   async function start(f: File) {
     abortRef.current?.abort();
@@ -238,6 +245,11 @@ export default function TranscribePage() {
                     : autoBpm !== null
                       ? '（自動偵測，可在五線譜或全譜上修改）'
                       : '（偵測不到穩定的速度，先用預設值；可在五線譜或全譜上修改）'}
+                  {userBpm !== null && autoBpm !== null && (
+                    <button className="ghost" onClick={() => setUserBpm(null)}>
+                      改回自動偵測（♩ = {Math.round(autoBpm)}）
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -249,6 +261,9 @@ export default function TranscribePage() {
                 <input type="checkbox" checked={quantize} onChange={(e) => setQuantize(e.target.checked)} />
                 對齊節拍（量化）
               </label>
+              {quantize && userBpm === null && tempo?.reliable && tempo.globalConfidence < TEMPO_MIN_CONFIDENCE && (
+                <div className="muted small">⚠ 這首的速度有些漂移，量化後越到後面可能越對不準</div>
+              )}
               <div className="muted small">分左右手兩軌：中央 C 以上為右手</div>
             </div>
           </div>
@@ -260,7 +275,7 @@ export default function TranscribePage() {
             original={audio.original}
             title={file?.name.replace(/\.[^.]+$/, '')}
             bpm={bpm}
-            onBpm={setUserBpm}
+            onBpm={changeBpm}
             bpmEstimated={userBpm === null && autoBpm !== null}
           />
 

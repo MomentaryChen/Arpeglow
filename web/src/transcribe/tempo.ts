@@ -7,8 +7,9 @@
  * 2. 把事件畫成 100 Hz 的起音強度曲線（高斯平滑），算自相關；每個候選速度的分數 =
  *    該速度一拍長度的自相關 × 以 110 BPM 為中心的對數常態先驗（減少倍速/半速的誤判）。
  * 3. 在最佳候選 ±3% 內細調：讓事件在「拍」與「半拍」兩層的圓周統計量最集中，同時求出相位。
- * 4. 可信度：落在十六分音符格線容許範圍內（±15% 格寬）的事件權重比例，扣掉隨機分布時的期望值（30%）後正規化。
- *    rubato、無節拍的音樂、或速度明顯漂移的錄音，格線對不上，可信度就低。
+ * 4. 可信度：每 10 秒一個視窗、各自對齊相位後，落在十六分音符格線容許範圍內（±15% 格寬）的事件權重比例，
+ *    扣掉隨機分布時的期望值（30%）後正規化。無節拍的音樂或明顯的 rubato 對不上格線，可信度就低；
+ *    慢慢漂移的速度在每個視窗內仍對得上，可信度不受影響（另外回報整首同一條格線的 globalConfidence）。
  *
  * 限制：整首只估一個速度，不處理漸快漸慢與變換拍號；倍速/半速仍可能誤判（結果摺進 60–180 BPM）；
  * 不猜強拍與拍號（一律 4/4）。
@@ -19,8 +20,13 @@ export interface TempoEstimate {
   bpm: number;
   /** 某一拍的時間（秒），0 ≤ phase < 60 / bpm */
   phase: number;
-  /** 0–1 */
+  /** 0–1：各 10 秒視窗內，起音落在十六分音符格線上的程度（扣掉隨機期望值） */
   confidence: number;
+  /**
+   * 0–1：整首用同一條格線（bpm + phase）時的吻合度。速度有漂移時會比 confidence 低很多，
+   * 代表量化匯出（整首同一條格線）越到後面越對不準
+   */
+  globalConfidence: number;
   /** confidence ≥ TEMPO_MIN_CONFIDENCE 且事件數夠多 */
   reliable: boolean;
   /** 參與估計的起音事件數 */
@@ -42,6 +48,9 @@ const PRIOR_CENTER = 110;
 const PRIOR_OCTAVES = 0.8;
 /** 可信度用的格線容許範圍（佔十六分音符格寬的比例，單邊） */
 const GRID_TOL = 0.15;
+/** 局部可信度的視窗長度與間隔 */
+const LOCAL_WINDOW_SEC = 10;
+const LOCAL_HOP_SEC = 5;
 
 interface OnsetEvent {
   t: number;
@@ -171,13 +180,28 @@ export function detectTempo(notes: { start: number; velocity: number }[]): Tempo
   while (fine >= FOLD_MAX) fine /= 2;
 
   const phase = phaseOf(events, fine);
-  const fit = gridFit(events, fine, phase);
   const random = 2 * GRID_TOL;
-  const confidence = Math.max(0, Math.min(1, (fit - random) / (1 - random)));
+  const norm = (fit: number) => Math.max(0, Math.min(1, (fit - random) / (1 - random)));
+  // 可信度看局部：每個 10 秒視窗各自對齊相位再算格線吻合度，加權平均。
+  // 真人演奏的速度會慢慢漂移，整首用同一條格線時，1% 的漂移在 90 秒後就差了快一拍，
+  // 但每一段裡仍有穩定的拍子，這時平均速度仍適合拿來當樂譜的預設
+  let fitSum = 0;
+  let wSum = 0;
+  for (let w0 = t0; w0 < t0 + span; w0 += LOCAL_HOP_SEC) {
+    const win = events.filter((e) => e.t >= w0 && e.t < w0 + LOCAL_WINDOW_SEC);
+    if (win.length < 4) continue;
+    const w = win.reduce((a, e) => a + e.w, 0);
+    fitSum += w * gridFit(win, fine, phaseOf(win, fine));
+    wSum += w;
+    if (w0 + LOCAL_WINDOW_SEC >= t0 + span) break;
+  }
+  const confidence = wSum > 0 ? norm(fitSum / wSum) : 0;
+  const globalConfidence = norm(gridFit(events, fine, phase));
   return {
     bpm: fine,
     phase,
     confidence,
+    globalConfidence,
     reliable: confidence >= TEMPO_MIN_CONFIDENCE,
     events: events.length,
   };
