@@ -1,6 +1,7 @@
 import { useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { Link } from '../router';
-import { MidiDevicePanel } from './MidiDevicePanel';
+import { MidiDevicePanel, useMidiHub } from './MidiDevicePanel';
+import { PianoKeyboard } from './PianoKeyboard';
 import { MAX_MIDI_BYTES, parseMidiFile, type ParsedMidi } from './midiFile';
 import { fmtTime, MidiPreview } from './MidiPreview';
 
@@ -10,6 +11,9 @@ interface Loaded extends ParsedMidi {
   id: number;
 }
 
+const NO_NOTES: ParsedMidi['notes'] = [];
+const noop = () => {};
+
 /** MIDI 試聽：上傳自己的 MIDI 檔，用鋼琴音色播放，邊聽邊看鍵盤。檔案只在瀏覽器裡讀取，不會上傳 */
 export default function MidiPreviewPage() {
   const [midi, setMidi] = useState<Loaded | null>(null);
@@ -17,6 +21,7 @@ export default function MidiPreviewPage() {
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const seq = useRef(0);
+  const hub = useMidiHub();
 
   async function open(f: File) {
     setError(null);
@@ -86,6 +91,13 @@ export default function MidiPreviewPage() {
       </section>
 
       <MidiDevicePanel />
+
+      {!midi && hub.inputId && (
+        <section className="tx-card" aria-label="即時鍵盤">
+          <p className="muted small">在琴上彈，下面的鍵盤會跟著亮。載入 MIDI 檔之後，也會疊在瀑布和鍵盤上。</p>
+          <PianoKeyboard notes={NO_NOTES} position={0} onKey={noop} live={hub.sounding} />
+        </section>
+      )}
 
       {midi && (
         <section className="tx-card">

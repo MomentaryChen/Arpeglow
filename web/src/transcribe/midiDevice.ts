@@ -93,6 +93,20 @@ export class KeyState {
   }
 }
 
+/**
+ * 用內建音色替實體琴發聲時：套用事件到 keys，回傳要發聲的音（note on，包括被踏板延住的鍵再按一次）
+ * 和要停掉的音（放開琴鍵且沒踩踏板、放開踏板、all notes off）。
+ */
+export function liveTransitions(keys: KeyState, e: MidiEvent): { on: { pitch: number; velocity: number } | null; off: number[] } {
+  const before = keys.sounding();
+  keys.apply(e);
+  const after = keys.sounding();
+  return {
+    on: e.type === 'noteon' ? { pitch: e.pitch, velocity: e.velocity } : null,
+    off: [...before].filter((p) => !after.has(p)),
+  };
+}
+
 // ---------- 輸出 ----------
 
 export function noteOnMessage(pitch: number, velocity: number, channel = 0): number[] {

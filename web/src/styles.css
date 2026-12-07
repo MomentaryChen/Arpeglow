@@ -686,3 +686,10 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 .midi-live { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; }
 .midi-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--border); }
 .midi-dot.on { background: #22c55e; border-color: #22c55e; box-shadow: 0 0 8px rgba(34, 197, 94, 0.7); }
+/* 實體琴按下的鍵（琥珀色）；同時是播放中的音時下緣留一條綠色；練習彈錯的鍵標紅 */
+.kbd-white.live { background: #fbbf24; }
+.kbd-black.live { background: #d97706; box-shadow: none; }
+.kbd button.on.live { box-shadow: inset 0 -6px 0 var(--midi); }
+.kbd-white.wrong { background: #f87171; }
+.kbd-black.wrong { background: #dc2626; box-shadow: none; }
+.midi-monitor { display: flex; align-items: center; gap: 6px; margin-top: 10px; cursor: pointer; }

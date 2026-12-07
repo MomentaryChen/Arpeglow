@@ -1,10 +1,45 @@
-import { useSyncExternalStore } from 'react';
-import { connectMidi, midiHub, type HubSnapshot } from './midiDevice';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { getAudioContext } from './audio';
+import { connectMidi, KeyState, liveTransitions, midiHub, type HubSnapshot } from './midiDevice';
+import { loadPiano } from './piano';
+import { Player } from './player';
+
+const MONITOR_KEY = 'yt2midi.midiMonitor';
 
 /** 訂閱全站共用的 MIDI 連線狀態 */
 export function useMidiHub(): HubSnapshot {
   const hub = midiHub();
   return useSyncExternalStore(hub.subscribe, hub.getSnapshot, hub.getSnapshot);
+}
+
+/** 實體琴沒有聲音（MIDI 控制器）時，用內建鋼琴音色替它發聲 */
+function useLiveMonitor(enabled: boolean) {
+  useEffect(() => {
+    if (!enabled) return;
+    const hub = midiHub();
+    const player = new Player(getAudioContext());
+    let alive = true;
+    loadPiano(getAudioContext()).then(
+      (p) => alive && player.setPiano(p),
+      () => {}, // 載入失敗就用簡易音色
+    );
+    const keys = new KeyState();
+    const offInput = hub.onInput((e) => {
+      const { on, off } = liveTransitions(keys, e);
+      if (on) void player.liveOn(on.pitch, on.velocity);
+      for (const p of off) player.liveOff(p);
+    });
+    // 換裝置或拔掉時 hub 會清空按鍵，這裡也跟著停掉所有聲音
+    const offSnap = hub.subscribe(() => {
+      if (hub.getSnapshot().sounding.size === 0 && keys.reset()) player.liveAllOff();
+    });
+    return () => {
+      alive = false;
+      offInput();
+      offSnap();
+      player.dispose();
+    };
+  }, [enabled]);
 }
 
 /**
@@ -14,6 +49,22 @@ export function useMidiHub(): HubSnapshot {
 export function MidiDevicePanel() {
   const s = useMidiHub();
   const hub = midiHub();
+  const [monitor, setMonitor] = useState(() => {
+    try {
+      return localStorage.getItem(MONITOR_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  useLiveMonitor(monitor && s.status === 'ready' && s.inputId !== null);
+
+  function toggleMonitor(on: boolean) {
+    setMonitor(on);
+    if (on) void getAudioContext().resume(); // 要在使用者點擊時解除瀏覽器的自動播放限制
+    try {
+      localStorage.setItem(MONITOR_KEY, on ? '1' : '0');
+    } catch {}
+  }
 
   let body;
   switch (s.status) {
@@ -73,13 +124,18 @@ export function MidiDevicePanel() {
               </select>
             </label>
             {s.inputId && (
-              <span className="midi-live small" aria-live="polite">
+              <span className="midi-live small">
                 <span className={`midi-dot${s.sounding.size > 0 ? ' on' : ''}`} aria-hidden />
                 {s.sounding.size > 0 ? `按著 ${s.sounding.size} 個鍵` : '等你彈'}
                 {s.pedal && ' · 踩著延音踏板'}
               </span>
             )}
           </div>
+          {s.inputId && (
+            <label className="midi-monitor small">
+              <input type="checkbox" checked={monitor} onChange={(e) => toggleMonitor(e.target.checked)} /> 用電腦的鋼琴音色發聲（琴本身沒有聲音時打開；數位鋼琴本身會發聲，通常不需要）
+            </label>
+          )}
           {s.inputs.length === 0 && s.outputs.length === 0 && (
             <p className="muted small">沒有偵測到 MIDI 裝置。接上琴之後會自動出現在清單裡，不用重新整理。</p>
           )}

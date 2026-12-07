@@ -51,14 +51,26 @@ interface Props {
   onKey: (pitch: number) => void;
   /** 放在鍵盤正上方、和鍵盤一起左右捲動的內容（瀑布） */
   above?: ReactNode;
+  /** 實體琴上正在按（或被延音踏板延住）的鍵 */
+  live?: Set<number>;
+  /** 練習時彈錯的鍵（標紅） */
+  wrong?: Set<number>;
+}
+
+const EMPTY = new Set<number>();
+
+/** 集合內容沒變就沿用同一個物件，88 個鍵才不會每次都重畫 */
+function useStableSet(set: Set<number>): Set<number> {
+  const key = [...set].sort((a, b) => a - b).join(',');
+  return useMemo(() => new Set(key ? key.split(',').map(Number) : []), [key]);
 }
 
 /** 88 鍵鍵盤：播放時亮起正在按的鍵 */
-export function PianoKeyboard({ notes, position, onKey, above }: Props) {
-  const active = activePitches(notes, position);
+export function PianoKeyboard({ notes, position, onKey, above, live = EMPTY, wrong = EMPTY }: Props) {
   // 只有亮起的鍵改變時才重畫 88 個鍵
-  const activeKey = [...active].sort((a, b) => a - b).join(',');
-  const activeSet = useMemo(() => new Set(activeKey ? activeKey.split(',').map(Number) : []), [activeKey]);
+  const activeSet = useStableSet(activePitches(notes, position));
+  const liveSet = useStableSet(live);
+  const wrongSet = useStableSet(wrong);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // 螢幕比鍵盤窄（手機）時會左右捲動：一開始置中在中央 C，播放時亮起的鍵跑出畫面就捲過去
@@ -68,19 +80,20 @@ export function PianoKeyboard({ notes, position, onKey, above }: Props) {
   }, []);
   useEffect(() => {
     const el = scrollRef.current;
-    if (!el || el.scrollWidth <= el.clientWidth || activeSet.size === 0) return;
-    const xs = [...activeSet].map((p) => keyCenter(el, p));
+    const shown = [...activeSet, ...liveSet];
+    if (!el || el.scrollWidth <= el.clientWidth || shown.length === 0) return;
+    const xs = shown.map((p) => keyCenter(el, p));
     const lo = Math.min(...xs);
     const hi = Math.max(...xs);
     const margin = 24;
     if (lo >= el.scrollLeft + margin && hi <= el.scrollLeft + el.clientWidth - margin) return;
     el.scrollTo({ left: (lo + hi) / 2 - el.clientWidth / 2, behavior: 'smooth' });
-  }, [activeSet]);
+  }, [activeSet, liveSet]);
 
   return (
     <div className={`kbd-scroll${above ? ' with-fall' : ''}`} ref={scrollRef}>
       {above}
-      <Keys active={activeSet} onKey={onKey} />
+      <Keys active={activeSet} live={liveSet} wrong={wrongSet} onKey={onKey} />
     </div>
   );
 }
@@ -91,7 +104,14 @@ function keyCenter(el: HTMLDivElement, pitch: number): number {
   return r.x + r.w / 2;
 }
 
-const Keys = memo(function Keys({ active, onKey }: { active: Set<number>; onKey: (pitch: number) => void }) {
+interface KeysProps {
+  active: Set<number>;
+  live: Set<number>;
+  wrong: Set<number>;
+  onKey: (pitch: number) => void;
+}
+
+const Keys = memo(function Keys({ active, live, wrong, onKey }: KeysProps) {
   const w = 100 / WHITE_COUNT;
   return (
     <div className="kbd" role="group" aria-label="鋼琴鍵盤，點琴鍵可以試音">
@@ -99,7 +119,7 @@ const Keys = memo(function Keys({ active, onKey }: { active: Set<number>; onKey:
         <button
           key={k.pitch}
           type="button"
-          className={`${k.black ? 'kbd-black' : 'kbd-white'}${active.has(k.pitch) ? ' on' : ''}`}
+          className={`${k.black ? 'kbd-black' : 'kbd-white'}${active.has(k.pitch) ? ' on' : ''}${live.has(k.pitch) ? ' live' : ''}${wrong.has(k.pitch) ? ' wrong' : ''}`}
           style={k.black ? { left: `${(k.slot + 1) * w - w * 0.3}%`, width: `${w * 0.6}%` } : { left: `${k.slot * w}%`, width: `${w}%` }}
           onPointerDown={(e) => {
             e.preventDefault();

@@ -5,6 +5,8 @@ const LOOKAHEAD_SEC = 0.4;
 const TICK_MS = 100;
 /** 放開琴鍵後的衰減時間常數（秒） */
 const RELEASE_TAU = 0.12;
+/** 實體琴按住不放時，內建音色最多響幾秒（取樣本身只有 5 秒） */
+const LIVE_MAX_SEC = 30;
 
 /**
  * 試聽用播放器：用鋼琴取樣播 MIDI 音符，也可以同時播原音做比對（只有轉譜結果才有原音）。
@@ -27,6 +29,8 @@ export class Player {
   private startSong = 0;
   private duration = 0;
   private piano: PianoSamples | null = null;
+  /** 實體琴彈的音（用內建音色發聲時）：放開琴鍵才停 */
+  private live = new Map<number, { g: GainNode; node: AudioScheduledSourceNode }>();
   playing = false;
   onEnded: (() => void) | null = null;
 
@@ -115,6 +119,33 @@ export class Player {
     this.voice(this.ctx.currentTime + 0.01, pitch, velocity, held, 0, this.master, false);
   }
 
+  /** 實體琴按下一個鍵：用內建音色發聲，直到 liveOff */
+  async liveOn(pitch: number, velocity: number) {
+    if (this.ctx.state === 'suspended') await this.ctx.resume();
+    this.liveOff(pitch);
+    const v = this.voice(this.ctx.currentTime, pitch, velocity, LIVE_MAX_SEC, 0, this.master, false);
+    if (v) this.live.set(pitch, v);
+  }
+
+  /** 實體琴放開一個鍵（或放開延音踏板） */
+  liveOff(pitch: number) {
+    const v = this.live.get(pitch);
+    if (!v) return;
+    this.live.delete(pitch);
+    const t = this.ctx.currentTime;
+    v.g.gain.cancelScheduledValues(t);
+    v.g.gain.setTargetAtTime(0, t, RELEASE_TAU);
+    try {
+      v.node.stop(t + RELEASE_TAU * 6);
+    } catch {
+      /* 已經停了 */
+    }
+  }
+
+  liveAllOff() {
+    for (const p of [...this.live.keys()]) this.liveOff(p);
+  }
+
   private schedule() {
     const pos = this.position;
     if (pos >= this.duration) {
@@ -138,14 +169,22 @@ export class Player {
    * @param offset 這個音已經按下多久：從取樣的對應位置接著播，不重新起音
    * @param track 是否列入播放中的音（stop() 時一起停掉）
    */
-  private voice(when: number, pitch: number, velocity: number, held: number, offset: number, dest: AudioNode, track: boolean) {
+  private voice(
+    when: number,
+    pitch: number,
+    velocity: number,
+    held: number,
+    offset: number,
+    dest: AudioNode,
+    track: boolean,
+  ): { g: GainNode; node: AudioScheduledSourceNode } | null {
     const g = this.ctx.createGain();
     let node: AudioScheduledSourceNode;
     if (this.piano) {
       const s = nearestSample(this.piano, pitch);
       const rate = 2 ** ((pitch - s.pitch) / 12);
       const at = s.offset + offset * rate;
-      if (at >= s.buffer.duration) return; // 取樣已經衰減完了
+      if (at >= s.buffer.duration) return null; // 取樣已經衰減完了
       const src = this.ctx.createBufferSource();
       src.buffer = s.buffer;
       src.playbackRate.value = rate;
@@ -176,10 +215,12 @@ export class Player {
       this.voices.delete(node);
       g.disconnect();
     };
+    return { g, node };
   }
 
   dispose() {
     this.stop();
+    this.liveAllOff();
     this.master.disconnect();
   }
 }

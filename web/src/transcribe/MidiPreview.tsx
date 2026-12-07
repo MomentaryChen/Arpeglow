@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { getAudioContext } from './audio';
 import type { Note } from './engine';
+import { useMidiHub } from './MidiDevicePanel';
 import { loadPiano } from './piano';
 import { PianoKeyboard } from './PianoKeyboard';
 import { PianoRoll } from './PianoRoll';
@@ -105,6 +106,8 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     return keyGuess !== null ? { ...t, fifths: keyGuess } : t;
   }, [timing, bpm, estimated, bars, keyGuess]);
   const playerRef = useRef<Player | null>(null);
+  /** 實體琴（Web MIDI 輸入）正在按的鍵 */
+  const live = useMidiHub().sounding;
   /** 拖進度條時：先停住、只移動畫面，放開才從新位置接著播（每次 seek 都要重排全部音符） */
   const scrubRef = useRef<{ resume: boolean } | null>(null);
 
@@ -328,7 +331,8 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         notes={notes}
         position={bgPosition}
         onKey={onKey}
-        above={views.has('fall') ? <Waterfall notes={notes} position={bgPosition} pxPerSec={fallPxPerSec} /> : undefined}
+        live={live}
+        above={views.has('fall') ? <Waterfall notes={notes} position={bgPosition} pxPerSec={fallPxPerSec} live={live} /> : undefined}
       />
     </div>
   );

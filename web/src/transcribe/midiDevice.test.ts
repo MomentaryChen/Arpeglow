@@ -3,6 +3,7 @@ import { describe, test } from 'node:test';
 import {
   INPUT_KEY,
   KeyState,
+  liveTransitions,
   MidiHub,
   OUTPUT_KEY,
   panicMessages,
@@ -87,6 +88,17 @@ describe('KeyState', () => {
     assert.equal(k.pedal, false);
     assert.equal(k.reset(), false);
   });
+});
+
+test('liveTransitions：內建音色什麼時候發聲、什麼時候停', () => {
+  const k = new KeyState();
+  const t = (d: number[]) => liveTransitions(k, parseMidiMessage(d)!);
+  assert.deepEqual(t([0x90, 60, 127]), { on: { pitch: 60, velocity: 1 }, off: [] });
+  assert.deepEqual(t([0xb0, 64, 127]), { on: null, off: [] });
+  assert.deepEqual(t([0x80, 60, 0]), { on: null, off: [] }, '踩著踏板放開：繼續響');
+  assert.deepEqual(t([0x90, 64, 127]), { on: { pitch: 64, velocity: 1 }, off: [] });
+  assert.deepEqual(t([0xb0, 64, 0]), { on: null, off: [60] }, '放開踏板：只停已經放開的鍵');
+  assert.deepEqual(t([0x90, 64, 0]), { on: null, off: [64] });
 });
 
 test('panicMessages：逐音 note off，再放開踏板、all notes off', () => {
