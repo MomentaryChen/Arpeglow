@@ -32,6 +32,10 @@ export interface VideoResult {
   youtubeCreativeCommons?: boolean;
   trustedSource?: boolean;
   madeForKids?: boolean;
+  /** 只有搜尋結果才有：跟輸入的歌名對上的關鍵詞比例（0–1） */
+  relevance?: number;
+  /** 只有搜尋結果才有：false = 標題與說明都對不上歌名；缺少時視為相關 */
+  relevant?: boolean;
 }
 
 export interface SiteConfig {
