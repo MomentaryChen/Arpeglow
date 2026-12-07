@@ -113,6 +113,11 @@ export function AboutPage({ config }: { config: SiteConfig }) {
         每部影片與每個連結旁都有「檢舉」按鈕；權利人也可以寫信到 <Contact config={config} />
         。處理方式見 <Link to="/terms">服務條款</Link>的「檢舉與下架」。
       </p>
+      <h2>開放原始碼</h2>
+      <p>
+        {config.siteName} 的程式碼以 Apache-2.0 授權公開在 GitHub，歡迎查看、自架或參與貢獻。授權重點、技術架構與使用到的第三方元件見
+        <Link to="/open-source">開放原始碼</Link>頁面。
+      </p>
       <h2>版本</h2>
       <p>
         目前版本：<code>v{__APP_VERSION__}</code>

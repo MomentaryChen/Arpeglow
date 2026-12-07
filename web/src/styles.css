@@ -666,3 +666,12 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 .score-canvas { position: relative; transform-origin: 0 0; }
 .score-zoom button { width: 36px; height: 36px; font-size: 16px; }
 .score-zoom button:disabled { opacity: 0.4; }
+
+/* ---------- 開放原始碼頁（/open-source） ---------- */
+.os-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 8px; }
+.os-code { margin: 8px 0; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); overflow-x: auto; font-size: 13px; line-height: 1.6; }
+.os-table-wrap { overflow-x: auto; }
+.os-table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.5; }
+.os-table th, .os-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.os-table th { color: var(--muted); font-weight: 600; font-size: 13px; }
+.os-table td:last-child { white-space: nowrap; }
