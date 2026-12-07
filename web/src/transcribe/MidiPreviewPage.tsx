@@ -1,5 +1,5 @@
 import { Midi } from '@tonejs/midi';
-import { useRef, useState, type ChangeEvent, type DragEvent } from 'react';
+import { useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from 'react';
 import { Link } from '../router';
 import { MidiDevicePanel, useMidiHub } from './MidiDevicePanel';
 import { PianoKeyboard } from './PianoKeyboard';
@@ -26,15 +26,48 @@ function recordingName(d = new Date()): string {
 
 const NO_NOTES: ParsedMidi['notes'] = [];
 
+type Tab = 'file' | 'play';
+const TAB_KEY = 'yt2midi.midiTab';
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'file', label: '📂 開啟檔案' },
+  { id: 'play', label: '🎹 彈奏 / 錄音' },
+];
+
+function loadTab(): Tab {
+  try {
+    return localStorage.getItem(TAB_KEY) === 'play' ? 'play' : 'file';
+  } catch {
+    return 'file';
+  }
+}
+
 /** MIDI 試聽：上傳自己的 MIDI 檔，用鋼琴音色播放，邊聽邊看鍵盤。檔案只在瀏覽器裡讀取，不會上傳 */
 export default function MidiPreviewPage() {
   const [midi, setMidi] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [recording, setRecording] = useState(false);
+  const [tab, setTabState] = useState<Tab>(loadTab);
   const inputRef = useRef<HTMLInputElement>(null);
   const seq = useRef(0);
   const hub = useMidiHub();
+  const inputName = hub.inputs.find((p) => p.id === hub.inputId)?.name ?? null;
+
+  function setTab(t: Tab) {
+    setTabState(t);
+    try {
+      localStorage.setItem(TAB_KEY, t);
+    } catch {}
+  }
+
+  /** 方向鍵在兩個分頁之間切換（tablist 的標準操作） */
+  function tabKey(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const next = TABS[(TABS.findIndex((t) => t.id === tab) + 1) % TABS.length].id;
+    setTab(next);
+    document.getElementById(`midi-tab-${next}`)?.focus();
+  }
 
   async function open(f: File) {
     setError(null);
@@ -93,58 +126,87 @@ export default function MidiPreviewPage() {
     <div className="transcribe">
       <div className="tx-head">
         <h1>MIDI 試聽</h1>
-        <p>選一個 MIDI 檔，用鋼琴音色播放，同時用瀑布或五線譜看曲子，鍵盤上會亮起正在按的鍵。</p>
+        <p>開啟 MIDI 檔，或接上鋼琴（也可以用電腦鍵盤、滑鼠）彈奏並錄下來，用鋼琴音色播放，同時用瀑布或五線譜看曲子。</p>
         <span className="privacy-pill">🔒 檔案只在你的瀏覽器裡讀取，不會上傳到伺服器</span>
         <p className="cross">
           想把錄音轉成 MIDI？請用 <Link to="/transcribe">音檔轉 MIDI</Link>。
         </p>
       </div>
 
-      <section className="tx-card">
-        <div
-          className={`dropzone${dragging ? ' over' : ''}${midi ? ' has-file' : ''}`}
-          onDragOver={(e) => (e.preventDefault(), setDragging(true))}
-          onDragLeave={() => setDragging(false)}
-          onDrop={drop}
-          onClick={() => inputRef.current?.click()}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && inputRef.current?.click()}
-        >
-          <input ref={inputRef} type="file" accept=".mid,.midi,audio/midi,audio/x-midi" hidden onChange={pick} />
-          {midi ? (
-            <div>
-              <div className="main">🎹 {midi.name}</div>
-              <div className="muted small">點這裡或拖曳換一個檔案</div>
-            </div>
-          ) : (
-            <div>
-              <div className="big" aria-hidden>
-                🎹
-              </div>
-              <div className="main">
-                拖曳 MIDI 檔到這裡，或<u>點此選擇檔案</u>
-              </div>
-              <div className="muted small">.mid / .midi，最大 {MAX_MIDI_BYTES / 1024 / 1024} MB</div>
-            </div>
+      <section className="tx-card midi-source">
+        <div className="midi-tabs">
+          <div className="seg" role="tablist" aria-label="怎麼取得曲子" onKeyDown={tabKey}>
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                id={`midi-tab-${t.id}`}
+                role="tab"
+                aria-selected={tab === t.id}
+                aria-controls={`midi-panel-${t.id}`}
+                tabIndex={tab === t.id ? 0 : -1}
+                className={tab === t.id ? 'active' : ''}
+                onClick={() => setTab(t.id)}
+              >
+                {t.label}
+                {t.id === 'play' && recording && <span className="rec-dot" aria-label="錄音中" />}
+              </button>
+            ))}
+          </div>
+          {/* 接琴狀態：兩個分頁都看得到，點了切到「彈奏 / 錄音」 */}
+          {hub.status !== 'unsupported' && hub.status !== 'insecure' && (
+            <button className={`midi-status-chip${inputName ? ' on' : ''}`} onClick={() => setTab('play')} title="連接鋼琴的設定在「彈奏 / 錄音」">
+              <span className={`midi-dot${inputName ? ' on' : ''}`} aria-hidden />
+              {inputName ? `已連接：${inputName}` : '未接琴'}
+            </button>
           )}
         </div>
 
-        {error && <div className="error">⚠️ {error}</div>}
-      </section>
+        {/* 兩個分頁都保持掛載、只切換顯示：切走時接琴的發聲與進行中的錄音不會中斷 */}
+        <div id="midi-panel-file" role="tabpanel" aria-labelledby="midi-tab-file" hidden={tab !== 'file'}>
+          <div
+            className={`dropzone${dragging ? ' over' : ''}${midi && !midi.recording ? ' has-file' : ''}`}
+            onDragOver={(e) => (e.preventDefault(), setDragging(true))}
+            onDragLeave={() => setDragging(false)}
+            onDrop={drop}
+            onClick={() => inputRef.current?.click()}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && inputRef.current?.click()}
+          >
+            <input ref={inputRef} type="file" accept=".mid,.midi,audio/midi,audio/x-midi" hidden onChange={pick} />
+            {midi && !midi.recording ? (
+              <div>
+                <div className="main">🎹 {midi.name}</div>
+                <div className="muted small">點這裡或拖曳換一個檔案</div>
+              </div>
+            ) : (
+              <div>
+                <div className="big" aria-hidden>
+                  🎹
+                </div>
+                <div className="main">
+                  拖曳 MIDI 檔到這裡，或<u>點此選擇檔案</u>
+                </div>
+                <div className="muted small">.mid / .midi，最大 {MAX_MIDI_BYTES / 1024 / 1024} MB</div>
+              </div>
+            )}
+          </div>
+          {error && <div className="error">⚠️ {error}</div>}
+        </div>
 
-      <MidiDevicePanel />
-
-      {/* 沒接琴（或瀏覽器不支援 Web MIDI）也能用滑鼠點螢幕上的鍵盤彈、錄音 */}
-      <section className="tx-card" aria-label="彈奏與錄音">
-        <MidiRecorder onDone={recorded} onRecordingChange={setRecording} replaces={midi !== null} />
-        {/* 錄音中一律顯示即時鍵盤：已載入曲子時，下方預覽的鍵盤可能不在畫面內 */}
-        {(!midi || recording) && (
-          <>
-            <p className="muted small">在琴上彈，或用滑鼠按住下面的琴鍵（可以按著滑過去），鍵盤會跟著亮。載入 MIDI 檔之後，也會疊在瀑布和鍵盤上。</p>
-            <PianoKeyboard notes={NO_NOTES} position={0} live={hub.sounding} />
-          </>
-        )}
+        <div id="midi-panel-play" role="tabpanel" aria-labelledby="midi-tab-play" hidden={tab !== 'play'} className="midi-play-panel">
+          <MidiDevicePanel embedded />
+          <div className="midi-play-rec">
+            <MidiRecorder onDone={recorded} onRecordingChange={setRecording} replaces={midi !== null} />
+            {/* 還沒有曲子、或錄音中：在這裡顯示即時鍵盤（有曲子時下方預覽也有鍵盤） */}
+            {(!midi || recording) && (
+              <>
+                <p className="muted small">在琴上彈、用電腦鍵盤，或用滑鼠按住下面的琴鍵（可以按著滑過去），鍵盤會跟著亮。</p>
+                <PianoKeyboard notes={NO_NOTES} position={0} live={hub.sounding} />
+              </>
+            )}
+          </div>
+        </div>
       </section>
 
       {midi && (

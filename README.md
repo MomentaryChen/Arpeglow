@@ -158,6 +158,8 @@ Even so, it leaves two major versions in `node_modules`, and the TensorFlow.js c
 
 On the MIDI preview page (`/midi`) you can connect a digital piano, keyboard or MIDI controller to the computer (USB or Bluetooth MIDI) and use it with the site. It uses the browser's [Web MIDI API](https://developer.mozilla.org/en-US/docs/Web/API/Web_MIDI_API). MIDI messages are handled **only in your browser** and are never sent to the server.
 
+The top of the page has two tabs, "📂 開啟檔案" (Open a file) and "🎹 彈奏 / 錄音" (Play / record), remembered as `yt2midi.midiTab` in `localStorage`. A chip in the corner shows whether a piano is connected and switches to the play tab. The opened file or the recording shows in the same preview below. Switching tabs doesn't interrupt the piano's sound or a recording in progress.
+
 | Feature | Details |
 |---|---|
 | Connect | Click "連接鋼琴 / 電子琴" (Connect piano). The browser asks for MIDI access only then, never on page load. Inputs and outputs are listed and follow hot-plugging. The chosen devices are remembered in `localStorage` (`yt2midi.midiInput`, `yt2midi.midiOutput`) and reconnected when they are plugged in again. With a single input and nothing chosen before, it is selected automatically |

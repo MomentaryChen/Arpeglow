@@ -47,7 +47,7 @@ function useLiveMonitor(enabled: boolean) {
  * 「連接鋼琴」面板：要求權限、選擇輸入（從琴彈進來）與輸出（播放到琴）裝置。
  * 不支援 Web MIDI 的瀏覽器只顯示說明，頁面其他功能照常。
  */
-export function MidiDevicePanel() {
+export function MidiDevicePanel({ embedded = false }: { embedded?: boolean } = {}) {
   const s = useMidiHub();
   const hub = midiHub();
   const [monitor, setMonitor] = useState(() => {
@@ -150,7 +150,7 @@ export function MidiDevicePanel() {
   }
 
   return (
-    <section className="tx-card midi-device" aria-label="連接鋼琴">
+    <section className={embedded ? 'midi-device embedded' : 'tx-card midi-device'} aria-label="連接鋼琴">
       <h2 className="midi-device-title">🎹 連接鋼琴</h2>
       {body}
       <p className="muted small">琴鍵資料只在你的瀏覽器裡處理，不會上傳到伺服器。</p>

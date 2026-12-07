@@ -158,6 +158,8 @@ rubato、無固定節拍、漂移超過約 3% 時都會這樣；慢慢漂移的�
 
 在「MIDI 試聽」頁（`/midi`）可以把數位鋼琴、電子琴或 MIDI 控制器接上電腦（USB 或藍牙 MIDI）一起使用，用的是瀏覽器的 [Web MIDI API](https://developer.mozilla.org/en-US/docs/Web/API/Web_MIDI_API)。MIDI 訊息**只在你的瀏覽器裡處理**，不會傳到伺服器。
 
+頁面上方分成「📂 開啟檔案」和「🎹 彈奏 / 錄音」兩個分頁（記在 `localStorage` 的 `yt2midi.midiTab`），右上角的標籤顯示是否已接琴，點了會切到「彈奏 / 錄音」。開啟的檔案或錄好的音都顯示在下方同一個預覽區。切換分頁時，接琴的發聲和進行中的錄音不會中斷。
+
 | 功能 | 說明 |
 |---|---|
 | 連接 | 按「連接鋼琴 / 電子琴」才向瀏覽器要求 MIDI 權限，不會一進頁面就跳出詢問。列出輸入與輸出裝置，支援熱插拔。選的裝置記在 `localStorage`（`yt2midi.midiInput`、`yt2midi.midiOutput`），再次插上時自動接回。只有一個輸入裝置、之前也沒選過時，自動選它 |
