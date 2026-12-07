@@ -4,7 +4,7 @@ import path from 'node:path';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import fastifyStatic from '@fastify/static';
 import { SearchCache } from './searchCache.js';
-import { LimitError, QuotaGuard, RateLimiter } from './limits.js';
+import { countsAgainstQuota, LimitError, QuotaGuard, RateLimiter } from './limits.js';
 import { TtlCache } from './cache.js';
 import {
   createExpander,
@@ -192,6 +192,8 @@ app.get<{ Querystring: { q?: string; pageToken?: string; page?: string } }>('/ap
     });
   }
 
+  // 這個請求自己扣了額度（真的要打 YouTube）時記下扣在哪一天；失敗時依 countsAgainstQuota 決定要不要退
+  let spentDay: string | null = null;
   try {
     limits.search.hit(req.ip, 'RATE_LIMITED', '搜尋太頻繁，請稍等一下再試');
     // 封鎖清單從沒載入成功時，不能回傳任何結果（快取裡可能有已下架的內容）
@@ -211,7 +213,7 @@ app.get<{ Querystring: { q?: string; pageToken?: string; page?: string } }>('/ap
         if (wait > 0) throw new LimitError('RATE_LIMITED_NEW_SEARCH', msg, wait);
         limits.youtubeHour.consume(ip);
         limits.youtubeDay.consume(ip);
-        quota.spend();
+        spentDay = quota.spend();
       },
     );
     log({ ...summary(value.items), cached: source !== null });
@@ -226,10 +228,13 @@ app.get<{ Querystring: { q?: string; pageToken?: string; page?: string } }>('/ap
     }
     if (err instanceof YouTubeError) {
       if (err.code === 'QUOTA_EXCEEDED') quota.markExhausted();
-      log({ errorCode: err.code });
+      if (spentDay && !countsAgainstQuota(err.code)) quota.refund(spentDay);
+      // cached: false 只標在自己打了 YouTube 的紀錄，重啟時 seed() 才不會把搭便車的請求重複計算
+      log({ errorCode: err.code, cached: spentDay ? false : undefined });
       return reply.code(err.status).send({ error: err.code, message: err.message });
     }
     req.log.error(err);
+    if (spentDay) quota.refund(spentDay); // INTERNAL 不算用量（見 countsAgainstQuota）
     log({ errorCode: 'INTERNAL' });
     return reply.code(500).send({ error: 'INTERNAL', message: '伺服器發生錯誤' });
   }

@@ -1,4 +1,5 @@
 import type { Db } from './db.js';
+import { QUOTA_COUNTED_SQL } from './limits.js';
 
 /** 使用紀錄：訪客、搜尋、點擊（時間一律以 UTC 寫入） */
 
@@ -126,8 +127,8 @@ export class Analytics {
                WHERE created_at >= date_trunc('day', now(), $1))::int AS visitors_today,
              (SELECT count(*) FROM events WHERE type = 'search'
                AND created_at >= date_trunc('day', now(), $1))::int AS searches_today,
-             -- YouTube 配額在太平洋時間午夜重置，所以這個數字固定用太平洋時間切日
-             (SELECT count(*) FROM events WHERE type = 'search' AND cached = false AND error_code IS NULL
+             -- YouTube 配額在太平洋時間午夜重置，所以這個數字固定用太平洋時間切日；計算規則同 QuotaGuard
+             (SELECT count(*) FROM events WHERE ${QUOTA_COUNTED_SQL}
                AND created_at >= date_trunc('day', now(), 'America/Los_Angeles'))::int AS youtube_search_calls_quota_day`,
           [tz],
         ),
