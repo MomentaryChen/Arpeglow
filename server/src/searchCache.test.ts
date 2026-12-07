@@ -122,7 +122,7 @@ describe('SearchCache key', () => {
     assert.equal(cache.key('Canon'), cache.key('canon midi'));
     assert.equal(cache.key('canon synthesia'), `${SearchCache.VERSION}:canon synthesia|`);
     assert.notEqual(cache.key('卡農'), cache.key('卡農', 'PAGE2'));
-    assert.ok(cache.key('x').startsWith('v4:'));
+    assert.ok(cache.key('x').startsWith('v5:'));
   });
 });
 
@@ -311,6 +311,105 @@ describe('SearchCache stale-while-revalidate', () => {
     } finally {
       mock.timers.reset();
     }
+  });
+});
+
+describe('SearchCache 站內目錄（local）', () => {
+  const catalogHit = async () => result('catalog');
+
+  test('快取沒有時先查目錄：有結果就不打 YouTube、不扣額度、不寫入 L1/L2', async () => {
+    const { db, cache } = setup();
+    const fetcher = countingFetcher();
+    const r = await cache.get('song', undefined, fetcher, () => assert.fail('不應呼叫 beforeFetch'), undefined, catalogHit);
+    assert.equal(r.source, 'catalog');
+    assert.equal((r.value as any).nextPageToken, 'catalog');
+    await settle();
+    assert.equal(fetcher.calls, 0);
+    assert.equal(db.rows.size, 0, '目錄結果不寫入 L2（不能重設 30 天期限）');
+    const again = await cache.get('song', undefined, fetcher, undefined, undefined, catalogHit);
+    assert.equal(again.source, 'catalog', '也沒有寫入 L1');
+  });
+
+  test('目錄不夠（null）、丟錯：照常打 YouTube', async () => {
+    const { cache } = setup();
+    const fetcher = countingFetcher();
+    let checks = 0;
+    const r1 = await cache.get('a', undefined, fetcher, () => checks++, undefined, async () => null);
+    assert.equal(r1.source, null);
+    const r2 = await cache.get('b', undefined, fetcher, () => checks++, undefined, async () => {
+      throw new Error('DB_DOWN');
+    });
+    assert.equal(r2.source, null);
+    assert.equal(fetcher.calls, 2);
+    assert.equal(checks, 2);
+  });
+
+  test('目錄查詢逾時（1.5 秒）：改打 YouTube', async () => {
+    mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+      const { cache } = setup();
+      const fetcher = countingFetcher();
+      const p = cache.get('slow', undefined, fetcher, undefined, undefined, () => new Promise(() => {}));
+      await settle();
+      mock.timers.tick(1500);
+      const r = await p;
+      assert.equal(r.source, null);
+      assert.equal(fetcher.calls, 1);
+    } finally {
+      mock.timers.reset();
+    }
+  });
+
+  test('快取命中、載入更多（pageToken）都不查目錄', async () => {
+    const { cache } = setup();
+    let lookups = 0;
+    const local = async () => {
+      lookups++;
+      return null;
+    };
+    await cache.get('hot', undefined, countingFetcher(), undefined, undefined, local);
+    assert.equal(lookups, 1);
+    assert.equal((await cache.get('hot', undefined, countingFetcher(), undefined, undefined, local)).source, 'memory');
+    assert.equal((await cache.get('hot', 'PAGE2', countingFetcher(), undefined, undefined, local)).source, null);
+    assert.equal(lookups, 1);
+  });
+
+  test('查目錄期間別的請求已開始打 YouTube：搭便車，只打一次', async () => {
+    const { cache } = setup();
+    const fetcher = deferredFetcher();
+    let releaseLocal!: (v: null) => void;
+    const slowLocal = () => new Promise<null>((res) => (releaseLocal = res));
+    let checks = 0;
+    const p1 = cache.get('c', undefined, fetcher, () => checks++, undefined, slowLocal);
+    await settle();
+    const p2 = cache.get('c', undefined, fetcher, () => checks++, undefined, async () => null);
+    await settle();
+    assert.equal(fetcher.calls, 1, '第二個請求先查完目錄、開始打 YouTube');
+    releaseLocal(null);
+    await settle();
+    fetcher.resolve(result('x'));
+    const [r1, r2] = await Promise.all([p1, p2]);
+    assert.deepEqual([r1.source, r2.source], ['shared', null]);
+    assert.equal(fetcher.calls, 1);
+    assert.equal(checks, 1);
+  });
+
+  test('查目錄期間別的請求已打完 YouTube（寫進 L1）：用 L1，不再打一次', async () => {
+    const { cache } = setup();
+    let releaseLocal!: (v: null) => void;
+    const slowLocal = () => new Promise<null>((res) => (releaseLocal = res));
+    const fetcher = countingFetcher();
+    let checks = 0;
+    const p1 = cache.get('d', undefined, fetcher, () => checks++, undefined, slowLocal);
+    await settle();
+    // 例如站內結果的「載入更多」：不查目錄，直接打 YouTube 並寫入 L1
+    const r2 = await cache.get('d', undefined, fetcher, () => checks++);
+    assert.equal(r2.source, null);
+    releaseLocal(null);
+    const r1 = await p1;
+    assert.equal(r1.source, 'memory');
+    assert.equal(fetcher.calls, 1);
+    assert.equal(checks, 1);
   });
 });
 

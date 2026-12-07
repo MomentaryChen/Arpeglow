@@ -8,12 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Site catalog search saves YouTube quota**: when the search cache has nothing for a keyword, the first page now looks in the site's own `videos` table (videos fetched from YouTube in the last 30 days) before calling YouTube. If at least 8 videos are related (3/4 of the query terms in the title) and have a MIDI link after the blocklist is applied, they are returned with `cacheSource: "catalog"` and no quota is used; otherwise search goes to YouTube as before. Catalog results are never written back to `videos` or the search cache, so the 30-day limit is not reset. "Load more" on a catalog result asks YouTube for the first page. If the database is unavailable or slow (1.5 s), search falls back to YouTube. Migration `002_videos_title_search.sql` adds an optional `pg_trgm` index on video titles; if the extension can't be created the migration still succeeds.
+- The search API's `cacheSource` is now in the frontend `SearchResponse` type, including the new `catalog` value. Catalog results show "videos collected by this site in the last 30 days" and the load-more button reads "到 YouTube 搜尋更多影片".
 - **Tempo detection for transcriptions**: the tempo and beat phase are estimated from the note onsets, and the score uses the detected tempo by default (you can still change it). When the estimate isn't reliable (rubato, free time, too few notes), the score falls back to 120 BPM as before. The page shows which tempo is in use. A tempo you type is kept, and "Back to detected tempo" restores the estimate.
 - **Better MIDI downloads from Audio to MIDI**: the file now carries the tempo shown on the score and a 4/4 time signature, and has two tracks, right hand (middle C and up) and left hand. An optional "Align to beat" setting quantizes notes to 16ths using the score's rules; it is off by default.
 - **Harmonic filter** (advanced settings, off by default): removes a note that starts with another note 12 or 19 semitones below it and is much weaker. On synthesized test scores it lowered overall F1 slightly because it also removes real octaves, so it stays opt-in.
 
 ### Changed
 
+- **50 results per page instead of 30**: `search.list` costs 100 units whatever `maxResults` is, and `videos.list` costs 1 unit per 50 IDs, so each search now returns up to 50 videos for the same quota. The search cache key version is bumped to `v5` (cached page tokens were made for 30-per-page), so existing entries are refetched once.
+- **Link extraction**: the "is there a link on the previous line" check now uses its own regex without the `g` flag, so it keeps no `lastIndex` state between calls, and the manual `lastIndex = 0` resets are gone. Behaviour is unchanged; new tests guard against the state leaking back.
 - **Lower memory use during transcription**: model output is written straight into a typed array sized from the audio length, and the per-window tensors that `@spotify/basic-pitch` never freed are now released (42 seconds of audio used to leave about 42 MB behind). Output is bit-identical.
 - The BPM box on the staff and full score now updates when the tempo changes.
 

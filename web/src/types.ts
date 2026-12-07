@@ -58,6 +58,12 @@ export interface SearchResponse {
   items: VideoResult[];
   nextPageToken: string | null;
   cached: boolean;
+  /**
+   * 結果來源：memory / database = 快取；stale = 過期快取（背景更新中）；shared = 搭上同時進行的相同查詢；
+   * catalog = 本站已收錄的影片（站內搜尋，沒有打 YouTube；nextPageToken 會改問 YouTube 第一頁）；
+   * null = 這次真的打了 YouTube
+   */
+  cacheSource: 'memory' | 'database' | 'stale' | 'shared' | 'catalog' | null;
 }
 
 export interface DashboardVideo extends VideoResult {

@@ -68,6 +68,67 @@ describe('extractLinks', () => {
     );
   });
 
+  test('連續多行只有網址時，「上一行是不是連結」的判斷不受前面幾行影響（regex 不殘留 lastIndex）', () => {
+    // 若判斷用的 regex 帶 g 旗標，.test() 會把 lastIndex 留在上一次比對的結尾，
+    // 下一次比對較短的行就會從錯誤位置開始而誤判「不是連結」，把含 midi 的上一行網址當成說明文字
+    const long = 'https://example.com/' + 'a'.repeat(120);
+    const desc = [
+      long,
+      'https://example.com/midi/1',
+      'https://example.com/2',
+      'https://example.com/3',
+      'https://example.com/midi/4',
+      'https://example.com/5',
+    ].join('\n');
+    const expected = [
+      ['https://example.com/midi/1', 'midi'],
+      ['https://example.com/midi/4', 'midi'],
+      [long, 'other'],
+      ['https://example.com/2', 'other'],
+      ['https://example.com/3', 'other'],
+      ['https://example.com/5', 'other'],
+    ];
+    for (let run = 0; run < 3; run++) {
+      const links = extractLinks(desc);
+      assert.deepEqual(
+        links.map((l) => [l.url, l.kind]),
+        expected,
+        `run ${run}`,
+      );
+      assert.ok(
+        links.every((l) => l.label === ''),
+        JSON.stringify(links),
+      );
+    }
+  });
+
+  test('上一行是「說明＋網址」時，下一行只有網址也不拿上一行當 label', () => {
+    // 判斷 context 與 label 各會對上一行做一次「有沒有網址」的比對；
+    // 若 regex 帶 g 旗標，第二次會從第一次的結尾開始而比對失敗，誤把「Follow me」當成下一個連結的 label
+    for (let run = 0; run < 3; run++) {
+      const links = extractLinks('Follow me https://instagram.com/someone\nhttps://example.com/b');
+      assert.deepEqual(
+        links.map((l) => [l.host, l.label]),
+        [
+          ['instagram.com', 'Follow me'],
+          ['example.com', ''],
+        ],
+        `run ${run}`,
+      );
+    }
+  });
+
+  test('連續呼叫結果一致（不同輸入交錯呼叫也一樣）', () => {
+    const a = 'MIDI ↓\nhttps://drive.google.com/file/d/abc/view\nhttps://example.com/x';
+    const b = 'https://example.com/' + 'b'.repeat(80) + '\nhttps://example.com/midi/c\nhttps://example.com/d';
+    const firstA = extractLinks(a);
+    const firstB = extractLinks(b);
+    for (let run = 0; run < 3; run++) {
+      assert.deepEqual(extractLinks(a), firstA);
+      assert.deepEqual(extractLinks(b), firstB);
+    }
+  });
+
   test('去掉結尾標點、中文括號，並去除重複網址', () => {
     const links = extractLinks('下載（https://mega.nz/file/abc）。\n再一次：https://mega.nz/file/abc.\nhttps://example.com/x!');
     assert.deepEqual(

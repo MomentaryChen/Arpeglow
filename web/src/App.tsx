@@ -69,6 +69,8 @@ function PublicApp() {
   const [query, setQuery] = useState('');
   const [items, setItems] = useState<VideoResult[]>([]);
   const [nextPage, setNextPage] = useState<string | null>(null);
+  /** 目前的結果來自本站已收錄的影片（站內搜尋），「載入更多」會改問 YouTube */
+  const [fromCatalog, setFromCatalog] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<VideoResult | null>(null);
@@ -164,6 +166,8 @@ function PublicApp() {
         return [...prev, ...res.items.filter((v) => !seen.has(v.id))];
       });
       setNextPage(res.nextPageToken);
+      // 站內搜尋只會是第一頁；它的「載入更多」改問 YouTube，之後就是一般結果
+      setFromCatalog(res.cacheSource === 'catalog');
     } catch (e) {
       if ((e as Error).name === 'AbortError') return;
       setError(
@@ -334,6 +338,7 @@ function PublicApp() {
                       <>
                         找到 {relevantItems.length} 部相關影片，其中 <b>{counts.midi} 部附 MIDI 連結</b>
                         {offTopic.length > 0 && `（另有 ${offTopic.length} 部可能不相關）`} · 搜尋結果來自 YouTube
+                        {fromCatalog && '（本站近 30 天收錄的影片）'}
                       </>
                     )}
                   </div>
@@ -433,7 +438,7 @@ function PublicApp() {
               {nextPage && items.length > 0 && (
                 <div className="more">
                   <button className="btn" disabled={loading} onClick={() => run(query, nextPage)}>
-                    {loading ? '載入中…' : '載入更多影片'}
+                    {loading ? '載入中…' : fromCatalog ? '到 YouTube 搜尋更多影片' : '載入更多影片'}
                   </button>
                 </div>
               )}

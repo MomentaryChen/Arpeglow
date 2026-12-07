@@ -22,9 +22,16 @@ import { buildQuery, type SearchResponse } from './youtube.js';
 export type CachedSearch = Omit<SearchResponse, 'cached'>;
 /**
  * memory/database = 快取命中；stale = 過期但仍在保存上限內的舊資料（背景更新中）；
- * shared = 搭上別人正在進行的同一個查詢；null = 這次真的打了 YouTube
+ * shared = 搭上別人正在進行的同一個查詢；catalog = 快取沒有，改用本站 videos 表（站內搜尋）找到足夠結果；
+ * null = 這次真的打了 YouTube
  */
-export type CacheSource = 'memory' | 'database' | 'stale' | 'shared' | null;
+export type CacheSource = 'memory' | 'database' | 'stale' | 'shared' | 'catalog' | null;
+
+/**
+ * 快取沒有時、打 YouTube 之前先試的本地來源（站內目錄搜尋）。
+ * 回傳 null 表示結果不夠，改走 YouTube；丟錯或逾時也視為 null。
+ */
+export type LocalLookup = () => Promise<CachedSearch | null>;
 
 /** 背景更新過期快取用的 hook（由呼叫端注入，SearchCache 不直接依賴配額模組） */
 export interface RefreshHooks {
@@ -40,6 +47,8 @@ export interface RefreshHooks {
 const MAX_TTL_MIN = 30 * 24 * 60;
 const MAX_AGE_SEC = MAX_TTL_MIN * 60;
 const L2_READ_TIMEOUT_MS = 1500;
+/** 站內目錄搜尋太慢就放棄，直接問 YouTube（與 L2 讀取同一個上限） */
+const LOCAL_LOOKUP_TIMEOUT_MS = 1500;
 /** L1 命中次數累積在記憶體，定期一次寫回 search_cache.hit_count */
 const HIT_FLUSH_MS = 60_000;
 const MAX_PENDING_HIT_KEYS = 1000;
@@ -74,8 +83,11 @@ export class SearchCache {
     this.l1 = new TtlCache(Math.max(0, opts.memoryTtlMinutes) * 60_000, opts.memoryMaxEntries ?? 500);
   }
 
-  /** 資料格式改變時遞增版本，舊版快取自然失效 */
-  static readonly VERSION = 'v4';
+  /**
+   * 資料格式改變時遞增版本，舊版快取自然失效。
+   * v5：每頁從 30 筆改成 50 筆（舊快取裡的 nextPageToken 是以 30 筆分頁取得的，混用會漏掉或重複影片）
+   */
+  static readonly VERSION = 'v5';
 
   key(query: string, pageToken?: string) {
     return `${SearchCache.VERSION}:${cacheQuery(query)}|${pageToken ?? ''}`;
@@ -87,6 +99,8 @@ export class SearchCache {
    * beforeFetch 只在「這個請求真的要打 YouTube」時呼叫（快取命中、舊資料、搭便車都不會），
    * 用來檢查配額與頻率限制；它丟出的錯誤只影響這個請求，不會傳給其他等待中的請求。
    * L2 只剩過期資料時直接回傳（source = 'stale'），並在背景更新；背景更新只呼叫 refresh.beforeRefresh。
+   * local（只用在第一頁）：L1/L2/in-flight 都沒有時，打 YouTube 之前先試站內目錄；
+   * 有結果就回傳（source = 'catalog'），不寫入 L1/L2（目錄資料的 30 天期限以 videos.updated_at 為準，不能被重設）。
    */
   async get(
     query: string,
@@ -94,6 +108,7 @@ export class SearchCache {
     fetcher: () => Promise<CachedSearch>,
     beforeFetch?: () => void,
     refresh?: RefreshHooks,
+    local?: LocalLookup,
   ): Promise<{ value: CachedSearch; source: CacheSource }> {
     const key = this.key(query, pageToken);
 
@@ -117,6 +132,19 @@ export class SearchCache {
     // 同一個 key 正在向 YouTube 查詢時，等同一個結果，不重複花配額
     const existing = this.inflight.get(key);
     if (existing) return { value: await existing, source: 'shared' };
+
+    if (local && !pageToken) {
+      const fromCatalog = await this.lookupLocal(local);
+      if (fromCatalog) return { value: fromCatalog, source: 'catalog' };
+      // 查目錄（最多 1.5 秒）期間，別的請求可能已打完 YouTube（寫進 L1）或正在打：用它的結果，不重複花配額
+      const done = this.l1.get(key);
+      if (done) {
+        this.recordHit(key);
+        return { value: done, source: 'memory' };
+      }
+      const started = this.inflight.get(key);
+      if (started) return { value: await started, source: 'shared' };
+    }
     {
       beforeFetch?.();
       const pending = fetcher()
@@ -170,6 +198,24 @@ export class SearchCache {
         /* 忽略 */
       }
     });
+  }
+
+  /** 站內目錄搜尋：丟錯或超過時限都當作沒有結果，絕不讓搜尋失敗 */
+  private async lookupLocal(local: LocalLookup): Promise<CachedSearch | null> {
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      return await Promise.race([
+        local(),
+        new Promise<null>((resolve) => {
+          timer = setTimeout(() => resolve(null), LOCAL_LOOKUP_TIMEOUT_MS);
+        }),
+      ]);
+    } catch (err) {
+      this.log.warn({ err: err instanceof Error ? err.message : err }, '[cache] 站內目錄搜尋失敗，改問 YouTube');
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   /** L1 命中只累積在記憶體，由 flushHits 定期寫回；絕不拖慢搜尋 */
