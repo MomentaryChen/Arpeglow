@@ -3,7 +3,9 @@ import { BLOCK_KINDS, normalizeBlockValue, type BlockKind } from '../moderation.
 import { normalizeTimeZone } from '../analytics.js';
 import { parseVideoId } from '../youtube.js';
 import { actorOf, auditIpOf } from '../admin.js';
+import { AppError, fieldErrors } from '../errors.js';
 import type { RouteDeps } from './deps.js';
+import { orderedRequired } from './schemas.js';
 
 export type AdminCatalogRouteDeps = Pick<RouteDeps, 'audit' | 'analytics' | 'catalog' | 'blocklist' | 'reports' | 'searchCache' | 'quota'>;
 
@@ -98,18 +100,26 @@ export function registerAdminCatalogRoutes(app: FastifyInstance, deps: AdminCata
   });
 
   /** 直接封鎖（例如收到 Email 下架通知）。kind: video | channel | url | host；value 可用網址 */
-  app.post<{ Body: { kind?: unknown; value?: unknown; reason?: unknown } }>('/api/admin/blocklist', { config: { bareInternalError: true } }, async (req, reply) => {
-    const { kind, value, reason } = req.body ?? {};
-    if (typeof kind !== 'string' || !BLOCK_KINDS.has(kind as BlockKind)) {
-      return reply.code(400).send({ error: 'INVALID_KIND', message: 'kind 必須是 video / channel / url / host' });
-    }
-    const v = typeof value === 'string' ? normalizeBlockValue(kind as BlockKind, value) : null;
-    if (!v) return reply.code(400).send({ error: 'INVALID_VALUE', message: `無法解析 ${kind} 的值` });
-    const row = await blocklist.add(kind as BlockKind, v, typeof reason === 'string' ? reason.slice(0, 500) : null, null);
-    catalog.invalidateDashboard();
-    await auditOf(req, 'blocklist.add', `blocklist:${row.id}`, { kind, value: v, reason: row.reason });
-    return reply.code(201).send(row);
-  });
+  app.post<{ Body: { kind: BlockKind; value?: unknown; reason?: unknown } }>(
+    '/api/admin/blocklist',
+    {
+      config: { bareInternalError: true },
+      schema: { body: orderedRequired([['kind', { type: 'string', enum: [...BLOCK_KINDS] }]]) },
+      schemaErrorFormatter: fieldErrors([
+        ['kind', () => new AppError(400, 'INVALID_KIND', 'kind 必須是 video / channel / url / host')],
+      ]),
+    },
+    async (req, reply) => {
+      const { kind, value, reason } = req.body;
+      // value 要依 kind 正規化（網址、頻道…），維持手寫檢查
+      const v = typeof value === 'string' ? normalizeBlockValue(kind, value) : null;
+      if (!v) return reply.code(400).send({ error: 'INVALID_VALUE', message: `無法解析 ${kind} 的值` });
+      const row = await blocklist.add(kind, v, typeof reason === 'string' ? reason.slice(0, 500) : null, null);
+      catalog.invalidateDashboard();
+      await auditOf(req, 'blocklist.add', `blocklist:${row.id}`, { kind, value: v, reason: row.reason });
+      return reply.code(201).send(row);
+    },
+  );
 
   app.delete<{ Params: { id: string } }>('/api/admin/blocklist/:id', { config: { bareInternalError: true } }, async (req, reply) => {
     const removed = await blocklist.remove(Number(req.params.id));
