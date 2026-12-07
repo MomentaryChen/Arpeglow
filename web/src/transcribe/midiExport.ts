@@ -4,7 +4,7 @@
  */
 import type { Midi } from '@tonejs/midi';
 import type { Note } from './engine';
-import { quantizeNote, Q_PER_BEAT, SPLIT_PITCH } from './score';
+import { quantizeNote, Q_PER_BEAT, splitHands } from './score';
 import { assumedTiming, gridTiming, secToBeat } from './timing';
 
 export interface MidiExportOptions {
@@ -34,7 +34,7 @@ export interface MidiPlan {
 /**
  * 決定 MIDI 的內容（純計算）：
  * - 速度 opts.bpm、拍號 4/4。
- * - 分兩軌：中央 C（MIDI 60）以上為右手、以下為左手，與樂譜的高低音譜表分法相同（score.ts 的 SPLIT_PITCH）。
+ * - 分兩軌：右手、左手，與樂譜的高低音譜表分法相同（score.ts 的 splitHands：依兩手的音域分，不是固定切在中央 C）。
  * - 未量化（預設）：音符時間與轉譜結果相同，秒換算成 tick（480 PPQ，120 BPM 時約 1 ms）。
  * - 量化：拍點格線從相位 phase 開始，每個音的開始/結束用 quantizeNote 對齊到十六分音符；
  *   tick 0 是第 0 秒或之前最近的拍點，所以檔案開頭可能多出不到一拍的空白。
@@ -46,6 +46,8 @@ export function planMidi(notes: Note[], opts: MidiExportOptions = { bpm: 120 }):
   const grid = opts.quantize ? gridTiming(opts.bpm, opts.phase ?? 0) : null;
   const plain = assumedTiming(opts.bpm);
   const tick = (sec: number) => Math.max(0, Math.round(secToBeat(plain, sec) * PPQ));
+  const hands = splitHands(notes);
+  const rightSet = new Set(hands.treble);
   for (const n of notes) {
     let ticks: number;
     let durationTicks: number;
@@ -57,7 +59,7 @@ export function planMidi(notes: Note[], opts: MidiExportOptions = { bpm: 120 }):
       ticks = tick(n.start);
       durationTicks = Math.max(1, tick(n.start + n.duration) - ticks);
     }
-    (n.pitch >= SPLIT_PITCH ? right : left).push({ midi: n.pitch, ticks, durationTicks, velocity: n.velocity });
+    (rightSet.has(n) ? right : left).push({ midi: n.pitch, ticks, durationTicks, velocity: n.velocity });
   }
   return {
     bpm: opts.bpm,

@@ -13,18 +13,23 @@ export interface Timing {
   fifths: number;
   /** true = 檔案裡沒有拍子資訊，是假設的 */
   assumed: boolean;
-  /** assumed 時：速度是從音符自動偵測的（tempo.ts），不是固定的 120 */
+  /** assumed 時：速度是從音符自動偵測的（tempo.ts），不是固定的 120；拍號與第一拍也是猜的（analysis.ts 的 placeBars） */
   estimated?: boolean;
+  /** true = 檔案裡沒有調號（fifths 0 分不出「C 大調」還是「不知道」），可以用 estimateKey 從音符猜 */
+  keyAssumed?: boolean;
 }
 
-export function assumedTiming(bpm = 120, estimated = false): Timing {
-  return { tempos: [{ beat: 0, sec: 0, bpm }], meters: [{ beat: 0, num: 4, den: 4 }], fifths: 0, assumed: true, estimated };
+/**
+ * 沒有拍子資訊時用的假設：固定速度，第一小節從 origin 秒開始（可以是負的：第一個音前面有弱起的休止），每小節 num 拍。
+ */
+export function assumedTiming(bpm = 120, estimated = false, origin = 0, num = 4, den = 4): Timing {
+  return { tempos: [{ beat: 0, sec: origin, bpm }], meters: [{ beat: 0, num, den }], fifths: 0, assumed: true, estimated, keyAssumed: true };
 }
 
 /**
  * 量化匯出用的格線：固定速度、拍點落在 phase + k × 一拍。
  * 第 0 拍放在第 0 秒或之前最近的拍點（phase > 0 時是 phase − 一拍，為負值），曲子裡每個音的拍數都 ≥ 0。
- * 只給 MIDI 匯出用；樂譜顯示仍用 assumedTiming（第 0 拍在第 0 秒）。
+ * 只給 MIDI 匯出用；樂譜顯示用 assumedTiming 加上 placeBars 猜出的第一小節位置與拍號。
  */
 export function gridTiming(bpm: number, phase = 0): Timing {
   const beat = 60 / bpm;
@@ -58,7 +63,7 @@ export function timingFromMidi(midi: Midi): Timing {
   const ks = midi.header.keySignatures[0];
   const fifths = ks ? MAJOR_KEYS.indexOf(ks.key) - 7 : 0;
   const assumed = midi.header.tempos.length === 0 && midi.header.timeSignatures.length === 0;
-  return { tempos, meters, fifths: fifths >= -7 ? fifths : 0, assumed };
+  return { tempos, meters, fifths: fifths >= -7 ? fifths : 0, assumed, keyAssumed: !ks || fifths < -7 };
 }
 
 export function secToBeat(t: Timing, sec: number): number {

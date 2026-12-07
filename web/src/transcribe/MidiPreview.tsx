@@ -5,6 +5,8 @@ import { loadPiano } from './piano';
 import { PianoKeyboard } from './PianoKeyboard';
 import { PianoRoll } from './PianoRoll';
 import { Player } from './player';
+import { estimateKey, placeBars } from './analysis';
+import { detectTempo } from './tempo';
 import { assumedTiming, type Timing } from './timing';
 import { Waterfall } from './Waterfall';
 
@@ -72,13 +74,36 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   const [views, setViews] = useState<Set<View>>(loadViews);
   const [fallPxPerSec, setFallPxPerSec] = useState(120);
   const [scoreOpen, setScoreOpen] = useState(false);
-  const [ownBpm, setOwnBpm] = useState(120);
-  const bpm = bpmProp ?? ownBpm;
+  /** 沒有由呼叫端控制速度時（上傳 MIDI 的頁面），使用者自己設的速度；null = 用偵測的 */
+  const [ownBpm, setOwnBpm] = useState<number | null>(null);
   const setBpm = onBpm ?? setOwnBpm;
-  const scoreTiming = useMemo(
-    () => (timing && !timing.assumed ? timing : assumedTiming(bpm, bpmEstimated)),
-    [timing, bpm, bpmEstimated],
-  );
+  // 檔案沒有的資訊才從音符猜：速度（tempo.ts）、第一小節的位置與拍號、調號（analysis.ts）。檔案有寫的一律照檔案。
+  // 猜要花一點時間，只在看得到譜（五線譜或全譜開著）時才算；速度改了（使用者設的）就用新速度重算第一拍和拍號
+  const needScore = views.has('staff') || scoreOpen;
+  const untimed = !timing || timing.assumed;
+  const autoBpm = useMemo(() => {
+    if (bpmProp !== undefined || !untimed || !needScore) return null;
+    const d = detectTempo(notes);
+    return d?.reliable ? d.bpm : null;
+  }, [bpmProp, untimed, needScore, notes]);
+  const bpm = bpmProp ?? ownBpm ?? autoBpm ?? 120;
+  const estimated = bpmProp !== undefined ? bpmEstimated : ownBpm === null && autoBpm !== null;
+  // 全譜是蓋住整個畫面的，開著時底下的五線譜、瀑布、卷簾、鍵盤看不到，不要每格跟著重畫
+  // （長曲子的五線譜每格捲動、瀑布每格重畫，會把全譜播放拖到掉格）。關掉全譜時再跳到目前位置
+  const shownAt = useRef(0);
+  if (!scoreOpen) shownAt.current = position;
+  const bgPosition = scoreOpen ? shownAt.current : position;
+  const bars = useMemo(() => (needScore && untimed ? placeBars(notes, bpm) : null), [needScore, untimed, notes, bpm]);
+  const keyGuess = useMemo(() => (needScore && (!timing || timing.keyAssumed) ? estimateKey(notes) : null), [needScore, notes, timing]);
+  const scoreTiming = useMemo(() => {
+    let t: Timing;
+    if (timing && !timing.assumed) t = timing;
+    else {
+      t = assumedTiming(bpm, estimated, bars?.origin ?? 0, bars?.num ?? 4);
+      if (timing && !timing.keyAssumed) t = { ...t, fifths: timing.fifths, keyAssumed: false };
+    }
+    return keyGuess !== null ? { ...t, fifths: keyGuess } : t;
+  }, [timing, bpm, estimated, bars, keyGuess]);
   const playerRef = useRef<Player | null>(null);
   /** 拖進度條時：先停住、只移動畫面，放開才從新位置接著播（每次 seek 都要重排全部音符） */
   const scrubRef = useRef<{ resume: boolean } | null>(null);
@@ -209,7 +234,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   const onKey = useCallback((pitch: number) => void player().noteOn(pitch), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="preview">
+    <div className={scoreOpen ? 'preview score-open' : 'preview'}>
       <div className="player-bar">
         <button className="play" onClick={togglePlay} aria-label={playing ? '暫停' : '播放'}>
           {playing ? '⏸' : '▶'}
@@ -275,13 +300,13 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
             notes={notes}
             timing={scoreTiming}
             duration={duration}
-            position={position}
+            position={bgPosition}
             onSeek={seek}
             onBpm={timing && !timing.assumed ? undefined : setBpm}
           />
         </Suspense>
       )}
-      {views.has('roll') && <PianoRoll notes={notes} duration={duration} position={position} follow={playing} onSeek={seek} />}
+      {views.has('roll') && <PianoRoll notes={notes} duration={duration} position={bgPosition} follow={playing} onSeek={seek} />}
       {scoreOpen && (
         <Suspense fallback={<div className="score-overlay"><div className="score-busy muted">載入樂譜…</div></div>}>
           <FullScore
@@ -301,9 +326,9 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
 
       <PianoKeyboard
         notes={notes}
-        position={position}
+        position={bgPosition}
         onKey={onKey}
-        above={views.has('fall') ? <Waterfall notes={notes} position={position} pxPerSec={fallPxPerSec} /> : undefined}
+        above={views.has('fall') ? <Waterfall notes={notes} position={bgPosition} pxPerSec={fallPxPerSec} /> : undefined}
       />
     </div>
   );
