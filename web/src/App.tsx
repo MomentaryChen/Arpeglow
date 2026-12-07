@@ -8,6 +8,7 @@ import { DashboardView } from './components/DashboardView';
 import { Hero } from './components/Home';
 import { SearchBox } from './components/SearchBox';
 import { AboutPage, PrivacyPage, TermsPage } from './components/Legal';
+import { GitHubIcon, IntroPage, REPO_URL } from './components/Intro';
 import { BrandMark } from './components/BrandMark';
 import { Link, navigate, usePath } from './router';
 import { MOBILE_QUERY, useMediaQuery } from './useMediaQuery';
@@ -251,7 +252,15 @@ function PublicApp() {
 
   const cfg = config ?? FALLBACK_CONFIG;
   const legal =
-    path === '/about' ? <AboutPage config={cfg} /> : path === '/terms' ? <TermsPage config={cfg} /> : path === '/privacy' ? <PrivacyPage config={cfg} /> : null;
+    path === '/about' ? (
+      <AboutPage config={cfg} />
+    ) : path === '/intro' ? (
+      <IntroPage config={cfg} />
+    ) : path === '/terms' ? (
+      <TermsPage config={cfg} />
+    ) : path === '/privacy' ? (
+      <PrivacyPage config={cfg} />
+    ) : null;
   // 轉譜頁和 MIDI 試聽不使用 YouTube API、也不記錄使用紀錄，不需要先同意
   const standalone =
     legal ??
@@ -300,12 +309,15 @@ function PublicApp() {
             <Link to="/midi" className={path === '/midi' ? 'active' : ''}>
               MIDI 試聽
             </Link>
-            <Link to="/about" className={`nav-about${path === '/about' ? ' active' : ''}`}>
-              關於
+            <Link to="/intro" className={`nav-about${path === '/intro' ? ' active' : ''}`}>
+              介紹
             </Link>
           </nav>
           {!isHome && <div className="topbar-search">{searchBox('md')}</div>}
           <div className="topbar-end">
+            <a className="icon-btn" href={REPO_URL} target="_blank" rel="noreferrer" aria-label="GitHub 原始碼" title="GitHub 原始碼">
+              <GitHubIcon size={18} />
+            </a>
             <ThemeToggle />
           </div>
         </div>
@@ -479,7 +491,9 @@ function PublicApp() {
           <nav>
             <Link to="/transcribe">音檔轉 MIDI</Link>
             <Link to="/midi">MIDI 試聽</Link>
+            <Link to="/intro">功能介紹</Link>
             <Link to="/about">關於本站</Link>
+            <Link to="/intro#open-source">開放原始碼</Link>
             <Link to="/terms">服務條款</Link>
             <Link to="/privacy">隱私權政策</Link>
             <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">
