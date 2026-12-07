@@ -197,13 +197,12 @@ export function PracticeBar({ state, inputConnected }: { state: PracticeState; i
       <span className="muted small">
         {Math.min(p.idx + 1, p.steps.length)} / {p.steps.length} 組
       </span>
-      {!inputConnected ? (
-        <span className="practice-hint small">請先在上方「連接鋼琴」選擇輸入裝置</span>
-      ) : cur && state.waiting ? (
+      {cur && state.waiting && (
         <span className="practice-hint small" aria-live="polite">
           等你彈：{cur.pitches.filter((x) => !p.hit.has(x)).map(noteName).join(' ')}
+          {!inputConnected && <span className="muted">（沒接琴時用滑鼠點下方鍵盤）</span>}
         </span>
-      ) : null}
+      )}
       <span className="practice-actions">
         <button className="btn" onClick={state.restart}>
           重新開始

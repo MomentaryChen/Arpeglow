@@ -243,3 +243,17 @@ describe('MidiHub', () => {
     assert.equal(hub.getSnapshot().inputs.length, 2);
   });
 });
+
+describe('MidiHub 輸入來源', () => {
+  test('螢幕鍵盤的事件標成 screen，實體琴預設是 device；兩者都更新按鍵狀態', () => {
+    const hub = new MidiHub(memStorage(), 'idle');
+    const got: string[] = [];
+    hub.onInput((e, _t, source) => got.push(`${source}:${e.type}`));
+    hub.handle([0x90, 60, 90], 0, 'screen');
+    assert.deepEqual([...hub.getSnapshot().sounding], [60]);
+    hub.handle([0x90, 64, 90], 1);
+    hub.handle([0x80, 60, 0], 2, 'screen');
+    assert.deepEqual([...hub.getSnapshot().sounding], [64]);
+    assert.deepEqual(got, ['screen:noteon', 'device:noteon', 'screen:noteoff']);
+  });
+});

@@ -91,7 +91,7 @@ export function MidiRecorder({ onDone, onRecordingChange, replaces }: Props) {
               </>
             )}
           </span>
-          <span className="muted small rec-hint">琴本身沒有聲音時，打開上方「用電腦的鋼琴音色發聲」就聽得到自己彈的音。</span>
+          <span className="muted small rec-hint">聽不到自己彈的音？確認上方「用電腦的鋼琴音色發聲」有勾選。</span>
         </>
       ) : (
         <>

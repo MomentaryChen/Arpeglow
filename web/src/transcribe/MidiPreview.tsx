@@ -298,8 +298,6 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   const togglePlayRef = useCallback(() => void toggleRef.current(), []);
   const closeScore = useCallback(() => setScoreOpen(false), []);
 
-  const onKey = useCallback((pitch: number) => void player().noteOn(pitch), []); // eslint-disable-line react-hooks/exhaustive-deps
-
   return (
     <div className={scoreOpen ? 'preview score-open' : 'preview'}>
       <div className="player-bar">
@@ -361,8 +359,8 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
             </label>
           ))}
         </span>
-        {hub.inputId !== null && !practice.on && (
-          <button className="btn practice-btn" onClick={practice.start} title="播放會停在下一組音，等你在琴上彈對才繼續">
+        {!practice.on && (
+          <button className="btn practice-btn" onClick={practice.start} title="播放會停在下一組音，等你在琴上（或用滑鼠點下方鍵盤）彈對才繼續">
             🎯 跟彈練習
           </button>
         )}
@@ -414,7 +412,6 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
       <PianoKeyboard
         notes={notes}
         position={bgPosition}
-        onKey={onKey}
         live={live}
         wrong={practice.wrong}
         above={views.has('fall') ? <Waterfall notes={notes} position={bgPosition} pxPerSec={fallPxPerSec} live={live} /> : undefined}

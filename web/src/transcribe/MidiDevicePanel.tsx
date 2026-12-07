@@ -24,7 +24,8 @@ function useLiveMonitor(enabled: boolean) {
       () => {}, // 載入失敗就用簡易音色
     );
     const keys = new KeyState();
-    const offInput = hub.onInput((e) => {
+    const offInput = hub.onInput((e, _t, source) => {
+      if (source === 'screen') return; // 螢幕鍵盤自己會發聲（screenPiano.ts）
       const { on, off } = liveTransitions(keys, e);
       if (on) player.liveOn(on.pitch, on.velocity);
       for (const p of off) player.liveOff(p);
@@ -46,14 +47,15 @@ function useLiveMonitor(enabled: boolean) {
  * 「連接鋼琴」面板：要求權限、選擇輸入（從琴彈進來）與輸出（播放到琴）裝置。
  * 不支援 Web MIDI 的瀏覽器只顯示說明，頁面其他功能照常。
  */
-export function MidiDevicePanel() {
+export function MidiDevicePanel({ embedded = false }: { embedded?: boolean } = {}) {
   const s = useMidiHub();
   const hub = midiHub();
   const [monitor, setMonitor] = useState(() => {
     try {
-      return localStorage.getItem(MONITOR_KEY) === '1';
+      // 預設開啟：沒有喇叭的控制器也立刻聽得到；只有使用者自己關掉（存成 '0'）才不發聲
+      return localStorage.getItem(MONITOR_KEY) !== '0';
     } catch {
-      return false;
+      return true;
     }
   });
   useLiveMonitor(monitor && s.status === 'ready' && s.inputId !== null);
@@ -85,7 +87,10 @@ export function MidiDevicePanel() {
       body = (
         <>
           <div className="midi-connect">
-            <button className="btn primary" onClick={() => void connectMidi()} disabled={s.status === 'requesting'}>
+            <button className="btn primary" onClick={() => {
+                void getAudioContext().resume(); // 預設會用電腦音色發聲：趁這次點擊解除瀏覽器的自動播放限制
+                void connectMidi();
+              }} disabled={s.status === 'requesting'}>
               {s.status === 'requesting' ? '等待瀏覽器授權…' : s.status === 'denied' ? '再試一次' : '連接鋼琴 / 電子琴'}
             </button>
             <span className="muted small">先用 USB 或藍牙 MIDI 把琴接上電腦，再按這裡。</span>
@@ -133,7 +138,7 @@ export function MidiDevicePanel() {
           </div>
           {s.inputId && (
             <label className="midi-monitor small">
-              <input type="checkbox" checked={monitor} onChange={(e) => toggleMonitor(e.target.checked)} /> 用電腦的鋼琴音色發聲（琴本身沒有聲音時打開；數位鋼琴本身會發聲，通常不需要）
+              <input type="checkbox" checked={monitor} onChange={(e) => toggleMonitor(e.target.checked)} /> 用電腦的鋼琴音色發聲（數位鋼琴本身會發聲時可以關掉，避免聽到兩次）
             </label>
           )}
           {s.inputs.length === 0 && s.outputs.length === 0 && (
@@ -145,7 +150,7 @@ export function MidiDevicePanel() {
   }
 
   return (
-    <section className="tx-card midi-device" aria-label="連接鋼琴">
+    <section className={embedded ? 'midi-device embedded' : 'tx-card midi-device'} aria-label="連接鋼琴">
       <h2 className="midi-device-title">🎹 連接鋼琴</h2>
       {body}
       <p className="muted small">琴鍵資料只在你的瀏覽器裡處理，不會上傳到伺服器。</p>

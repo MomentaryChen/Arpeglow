@@ -530,6 +530,16 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 .kbd-white.on { background: var(--key-on-white); }
 .kbd-black.on { background: var(--key-on-black); box-shadow: none; }
 .kbd span { font-size: 9px; color: var(--key-label); margin-bottom: 4px; pointer-events: none; }
+/* 電腦鍵盤對應的鍵帽字：固定在同一高度，不會被 C4 之類的字推上去 */
+.kbd-hint { position: absolute; left: 50%; transform: translateX(-50%); pointer-events: none; font: 700 10px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: 2px 0; width: 82%; max-width: 16px; text-align: center; border-radius: 3px; }
+.kbd-white .kbd-hint { bottom: 20px; background: var(--accent); color: var(--on-accent); }
+.kbd-black .kbd-hint { bottom: 6px; background: #f5f5f5; color: #111; }
+.kbd-legend { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; margin-top: 8px; }
+.kbd-octave { display: inline-flex; gap: 6px; }
+.kbd-octave .btn { padding: 2px 10px; min-height: 28px; font-size: 13px; }
+.kbd-toggle { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+/* 只有觸控、沒有實體鍵盤的裝置：不顯示電腦鍵盤的標示 */
+@media (hover: none) and (pointer: coarse) { .kbd-hint, .kbd-legend { display: none; } }
 .midi-info { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; font-size: 14px; }
 .midi-info .count { font-size: 18px; font-weight: 700; }
 .tx-head + .tx-card { margin-top: 22px; }
@@ -676,6 +686,15 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 .score-zoom button { width: 36px; height: 36px; font-size: 16px; }
 .score-zoom button:disabled { opacity: 0.4; }
 
+/* MIDI 試聽：開啟檔案 / 彈奏・錄音 分頁 */
+.midi-tabs { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+.midi-tabs .seg { margin: 0; padding: 0; flex-wrap: nowrap; }
+.midi-tabs .seg button { min-height: 38px; padding: 0 16px; font-size: 14px; }
+.midi-tabs .seg .rec-dot { width: 8px; height: 8px; }
+.midi-status-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); font-size: 12px; cursor: pointer; }
+.midi-status-chip:hover { border-color: var(--border-strong); color: var(--text); }
+.midi-status-chip.on { color: var(--text); }
+.midi-device.embedded { padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
 /* 連接鋼琴（Web MIDI） */
 .midi-device-title { margin: 0 0 10px; font-size: 16px; }
 .midi-device p { margin: 8px 0 0; }
