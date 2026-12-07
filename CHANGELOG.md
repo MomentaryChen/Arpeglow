@@ -6,12 +6,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Tests**: backend unit tests for rate limiting and the daily YouTube quota (Pacific-midnight roll-over, including daylight saving time), YouTube URL parsing, query building, recommended sorting and API error mapping (against a local fake API server), and link extraction / MIDI and licence detection. Frontend unit tests for sorting, display formatting and the transcription post-processing (`toFrameNotes`, `frameToTime`). `npm test` at the root runs both; no YouTube API key or database is needed.
+- **CI**: a GitHub Actions workflow builds and tests every push to `main` / `develop` and every pull request, and checks that the Docker image builds.
+
 ### Changed
 
 - **Search relevance**: results are now checked against the song name you typed (title and description; CJK text is matched by character pairs). Videos that don't mention it are collapsed into a "may be unrelated" section at the bottom instead of mixed into the list, and recommended sorting puts related videos first.
 - **MIDI filter by default**: when any related video has a MIDI link, search results open on the "has MIDI link" filter. When none do, all results are shown with a pointer to audio-to-MIDI.
 - Searches cached before this release have no relevance data and show as before until the cache expires (24 hours by default).
 - Known limitation: a Traditional Chinese query does not match a Simplified Chinese title (告白氣球 vs 告白气球), so such videos land in the collapsed section.
+
+### Fixed
+
+- `youtu.be` links with a short or invalid video ID (for example `https://youtu.be/abc`) were accepted as a video ID; they are now rejected, as the other link forms already were. This affected adding featured videos and video block entries in the admin console.
 
 ## [1.3.0] - 2026-12-04
 

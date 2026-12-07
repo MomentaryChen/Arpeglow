@@ -55,7 +55,8 @@ Open http://localhost:5173 during development. Vite proxies `/api` to the backen
 |---|---|
 | `npm run db:up` / `npm run db:down` | Start or stop the local development PostgreSQL |
 | `npm run db:psql` | Open psql on the database |
-| `npm test -w server` | Run backend tests |
+| `npm test` | Run all tests (backend and frontend); needs no YouTube API key or database |
+| `npm test -w server` / `npm test -w web` | Run backend or frontend tests only |
 
 ## Production deployment (Docker Compose)
 
