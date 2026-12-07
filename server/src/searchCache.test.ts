@@ -393,6 +393,24 @@ describe('SearchCache 站內目錄（local）', () => {
     assert.equal(fetcher.calls, 1);
     assert.equal(checks, 1);
   });
+
+  test('查目錄期間別的請求已打完 YouTube（寫進 L1）：用 L1，不再打一次', async () => {
+    const { cache } = setup();
+    let releaseLocal!: (v: null) => void;
+    const slowLocal = () => new Promise<null>((res) => (releaseLocal = res));
+    const fetcher = countingFetcher();
+    let checks = 0;
+    const p1 = cache.get('d', undefined, fetcher, () => checks++, undefined, slowLocal);
+    await settle();
+    // 例如站內結果的「載入更多」：不查目錄，直接打 YouTube 並寫入 L1
+    const r2 = await cache.get('d', undefined, fetcher, () => checks++);
+    assert.equal(r2.source, null);
+    releaseLocal(null);
+    const r1 = await p1;
+    assert.equal(r1.source, 'memory');
+    assert.equal(fetcher.calls, 1);
+    assert.equal(checks, 1);
+  });
 });
 
 describe('SearchCache 命中計數與清除', () => {

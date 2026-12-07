@@ -173,7 +173,8 @@ export class Catalog {
    * - YouTube API 政策：只用 30 天內從 YouTube 更新過的資料（updated_at），精選影片也一樣
    * - 這裡回傳的資料不會再寫回 videos 或 search_cache，30 天的期限不會被重設
    * - 資料庫停用、掛掉或查詢逾時都回 null，由呼叫端改問 YouTube
-   * - SQL 只用 ILIKE 預篩（任一關鍵詞出現在標題），相關度在程式裡用 relevance.ts 判斷；
+   * - SQL 只用 LIKE 預篩（任一關鍵詞出現在標題），對上越多關鍵詞的排越前面（「let it go」的 %it% 會命中很多標題，
+   *   不能讓它們把真正的結果擠出候選上限），相關度在程式裡用 relevance.ts 判斷；
    *   有 pg_trgm 索引時（migration 002）3 個字以上的關鍵詞可以走索引，沒有時就是掃表，videos 只留 30 天，資料量不大
    */
   async search(
@@ -188,7 +189,8 @@ export class Catalog {
                  FROM videos v
                 WHERE v.updated_at >= now() - make_interval(days => ${RETENTION_DAYS})
                   AND lower(v.title) LIKE ANY($1::text[])
-                ORDER BY v.has_midi_link DESC, v.like_count DESC NULLS LAST
+                ORDER BY (SELECT count(*) FROM unnest($1::text[]) AS t(p) WHERE lower(v.title) LIKE t.p) DESC,
+                         v.has_midi_link DESC, v.like_count DESC NULLS LAST
                 LIMIT $2`,
         values: [terms.map((t) => `%${escapeLike(t)}%`), CATALOG_CANDIDATES],
         query_timeout: 1500,

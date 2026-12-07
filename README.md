@@ -259,7 +259,10 @@ Every result fetched from YouTube is stored in the `videos` table. When the sear
 - **Consistency**: the blocklist, analytics (`cached = true`, not counted as YouTube quota) and the per-user new-search limit are handled as for a cache hit.
 - **When the database is unavailable**: a catalog lookup that throws or takes over 1.5 seconds counts as "not enough", and YouTube is called as usual; search never fails because of it.
 - **Index**: migration `002_videos_title_search.sql` tries to enable `pg_trgm` and build a GIN index on `lower(title)` so terms of 3+ characters don't need a table scan. Without permission to create the extension it only logs a NOTICE, the migration still succeeds and the catalog search scans the table. Terms shorter than 3 characters (such as the CJK bigram 「卡農」) can't use a trigram index anyway; `videos` only keeps 30 days of data, so the scan is cheap.
-- **Known limitations**: only titles are matched, so a video that names the song only in its description is not found, and Traditional vs Simplified Chinese (告白氣球 vs 告白气球) doesn't match. In those cases the threshold isn't met and YouTube is called.
+- **Known limitations**:
+  - Only titles are matched, so a video that names the song only in its description is not found, and Traditional vs Simplified Chinese (告白氣球 vs 告白气球) doesn't match. In those cases the threshold isn't met and YouTube is called.
+  - A single-term query (such as 「告白」 or "hello") also counts other songs whose title contains that term as related (「告白」 can return 「告白氣球」 videos). This is deliberate so that common short queries like 「卡農」 or "canon" also save quota; "search YouTube for more" is always available.
+  - Catalog results are not refreshed from YouTube in the background; a query goes back to YouTube only once its videos expire from the catalog (30 days without being refreshed by any YouTube search).
 
 ## Dashboard (home page)
 

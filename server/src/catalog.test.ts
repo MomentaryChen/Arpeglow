@@ -57,6 +57,12 @@ describe('pickCatalogResults', () => {
     assert.ok(enough);
   });
 
+  test('已知限制：單一關鍵詞的查詢，包含它的其他歌名也算相關', () => {
+    // 「告白」只有一個 term，「告白氣球」的影片 relevance = 1；刻意保留，讓「卡農」「canon」這類短查詢也能省配額
+    const r = pickCatalogResults('告白', many(CATALOG_MIN_MIDI, '告白氣球 周杰倫'));
+    assert.ok(r);
+  });
+
   test('門檻在封鎖清單之後才算', () => {
     const items = many(CATALOG_MIN_MIDI, 'canon in d');
     assert.ok(pickCatalogResults('canon in d', items));

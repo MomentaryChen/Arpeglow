@@ -136,7 +136,12 @@ export class SearchCache {
     if (local && !pageToken) {
       const fromCatalog = await this.lookupLocal(local);
       if (fromCatalog) return { value: fromCatalog, source: 'catalog' };
-      // 查目錄期間可能已有別的請求開始打 YouTube：搭它的便車，不重複花配額
+      // 查目錄（最多 1.5 秒）期間，別的請求可能已打完 YouTube（寫進 L1）或正在打：用它的結果，不重複花配額
+      const done = this.l1.get(key);
+      if (done) {
+        this.recordHit(key);
+        return { value: done, source: 'memory' };
+      }
       const started = this.inflight.get(key);
       if (started) return { value: await started, source: 'shared' };
     }
