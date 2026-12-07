@@ -13,10 +13,24 @@ export interface Timing {
   fifths: number;
   /** true = 檔案裡沒有拍子資訊，是假設的 */
   assumed: boolean;
+  /** assumed 時：速度是從音符自動偵測的（tempo.ts），不是固定的 120 */
+  estimated?: boolean;
 }
 
-export function assumedTiming(bpm = 120): Timing {
-  return { tempos: [{ beat: 0, sec: 0, bpm }], meters: [{ beat: 0, num: 4, den: 4 }], fifths: 0, assumed: true };
+export function assumedTiming(bpm = 120, estimated = false): Timing {
+  return { tempos: [{ beat: 0, sec: 0, bpm }], meters: [{ beat: 0, num: 4, den: 4 }], fifths: 0, assumed: true, estimated };
+}
+
+/**
+ * 量化匯出用的格線：固定速度、拍點落在 phase + k × 一拍。
+ * 第 0 拍放在第 0 秒或之前最近的拍點（phase > 0 時是 phase − 一拍，為負值），曲子裡每個音的拍數都 ≥ 0。
+ * 只給 MIDI 匯出用；樂譜顯示仍用 assumedTiming（第 0 拍在第 0 秒）。
+ */
+export function gridTiming(bpm: number, phase = 0): Timing {
+  const beat = 60 / bpm;
+  const p = ((phase % beat) + beat) % beat;
+  const sec = p > 1e-6 && beat - p > 1e-6 ? p - beat : 0;
+  return { ...assumedTiming(bpm), tempos: [{ beat: 0, sec, bpm }] };
 }
 
 const MAJOR_KEYS = ['Cb', 'Gb', 'Db', 'Ab', 'Eb', 'Bb', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#'];

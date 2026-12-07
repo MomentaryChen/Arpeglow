@@ -1,0 +1,184 @@
+/**
+ * 從音符起始時間估計速度（單一固定 BPM）與拍點相位。轉譜結果沒有拍子資訊，
+ * 偵測到可信的速度就拿來當樂譜顯示與 MIDI 匯出的預設；不可信就回傳 reliable: false，呼叫端退回 120。
+ *
+ * 做法：
+ * 1. 起始時間相近（30 ms 內）的音合成一個起音事件，權重 = 力度總和（和弦比單音重）。
+ * 2. 把事件畫成 100 Hz 的起音強度曲線（高斯平滑），算自相關；每個候選速度的分數 =
+ *    該速度一拍長度的自相關 × 以 110 BPM 為中心的對數常態先驗（減少倍速/半速的誤判）。
+ * 3. 在最佳候選 ±3% 內細調：讓事件在「拍」與「半拍」兩層的圓周統計量最集中，同時求出相位。
+ * 4. 可信度：落在十六分音符格線容許範圍內（±15% 格寬）的事件權重比例，扣掉隨機分布時的期望值（30%）後正規化。
+ *    rubato、無節拍的音樂、或速度明顯漂移的錄音，格線對不上，可信度就低。
+ *
+ * 限制：整首只估一個速度，不處理漸快漸慢與變換拍號；倍速/半速仍可能誤判（結果摺進 60–180 BPM）；
+ * 不猜強拍與拍號（一律 4/4）。
+ */
+
+export interface TempoEstimate {
+  /** 每分鐘四分音符數，60–180 */
+  bpm: number;
+  /** 某一拍的時間（秒），0 ≤ phase < 60 / bpm */
+  phase: number;
+  /** 0–1 */
+  confidence: number;
+  /** confidence ≥ TEMPO_MIN_CONFIDENCE 且事件數夠多 */
+  reliable: boolean;
+  /** 參與估計的起音事件數 */
+  events: number;
+}
+
+/** 低於這個可信度就不採用偵測值（由合成樂譜的量測決定，見 README） */
+export const TEMPO_MIN_CONFIDENCE = 0.6;
+/** 太少起音事件或太短的片段，不估速度 */
+const MIN_EVENTS = 12;
+const MIN_SPAN_SEC = 6;
+const CLUSTER_SEC = 0.03;
+const BIN = 0.01;
+const SEARCH_MIN = 30;
+const SEARCH_MAX = 240;
+const FOLD_MIN = 60;
+const FOLD_MAX = 180;
+const PRIOR_CENTER = 110;
+const PRIOR_OCTAVES = 0.8;
+/** 可信度用的格線容許範圍（佔十六分音符格寬的比例，單邊） */
+const GRID_TOL = 0.15;
+
+interface OnsetEvent {
+  t: number;
+  w: number;
+}
+
+export function onsetEvents(notes: { start: number; velocity: number }[]): OnsetEvent[] {
+  const sorted = notes.map((n) => ({ t: n.start, w: n.velocity })).sort((a, b) => a.t - b.t);
+  const out: OnsetEvent[] = [];
+  let head = -Infinity;
+  for (const n of sorted) {
+    const last = out[out.length - 1];
+    if (last && n.t - head <= CLUSTER_SEC) {
+      last.w += n.w;
+    } else {
+      head = n.t;
+      out.push({ t: n.t, w: n.w });
+    }
+  }
+  return out;
+}
+
+/** 事件在週期 period 上的圓周統計：回傳 (resultant 長度 / 總權重, 角度) */
+function circular(events: OnsetEvent[], period: number): { r: number; angle: number } {
+  let c = 0;
+  let s = 0;
+  let total = 0;
+  const k = (2 * Math.PI) / period;
+  for (const e of events) {
+    c += e.w * Math.cos(k * e.t);
+    s += e.w * Math.sin(k * e.t);
+    total += e.w;
+  }
+  return { r: total > 0 ? Math.hypot(c, s) / total : 0, angle: Math.atan2(s, c) };
+}
+
+/** 落在十六分音符格線 ±GRID_TOL 內的事件權重比例 */
+export function gridFit(events: OnsetEvent[], bpm: number, phase: number): number {
+  const sixteenth = 60 / bpm / 4;
+  let hit = 0;
+  let total = 0;
+  for (const e of events) {
+    const x = (e.t - phase) / sixteenth;
+    if (Math.abs(x - Math.round(x)) <= GRID_TOL) hit += e.w;
+    total += e.w;
+  }
+  return total > 0 ? hit / total : 0;
+}
+
+function phaseOf(events: OnsetEvent[], bpm: number): number {
+  const beat = 60 / bpm;
+  const beatLevel = circular(events, beat);
+  const halfLevel = circular(events, beat / 2);
+  // 拍層的集中度太低（例如全是均勻的八分音符）時，相位改用半拍層的
+  const useBeat = beatLevel.r >= 0.5 * halfLevel.r;
+  const angle = useBeat ? beatLevel.angle : halfLevel.angle;
+  const period = useBeat ? beat : beat / 2;
+  let phase = ((angle / (2 * Math.PI)) * period) % beat;
+  if (phase < 0) phase += beat;
+  return phase;
+}
+
+/** 給定速度時，拍點的相位（秒，0 ≤ phase < 一拍）。使用者手動改速度後，量化匯出用這個重新對齊格線 */
+export function estimatePhase(notes: { start: number; velocity: number }[], bpm: number): number {
+  const events = onsetEvents(notes);
+  return events.length > 0 ? phaseOf(events, bpm) : 0;
+}
+
+export function detectTempo(notes: { start: number; velocity: number }[]): TempoEstimate | null {
+  const events = onsetEvents(notes);
+  if (events.length < 2) return null;
+  const t0 = events[0].t;
+  const span = events[events.length - 1].t - t0;
+  if (events.length < MIN_EVENTS || span < MIN_SPAN_SEC) return null;
+
+  // 起音強度曲線（100 Hz，高斯 σ = 15 ms）
+  const n = Math.ceil(span / BIN) + 8;
+  const env = new Float64Array(n);
+  for (const e of events) {
+    const c = (e.t - t0) / BIN + 4;
+    const i0 = Math.round(c);
+    for (let i = i0 - 4; i <= i0 + 4; i++) {
+      if (i >= 0 && i < n) env[i] += e.w * Math.exp(-0.5 * ((i - c) / 1.5) ** 2);
+    }
+  }
+  const maxLag = Math.min(n - 1, Math.ceil(60 / SEARCH_MIN / BIN) + 2);
+  const ac = new Float64Array(maxLag + 1);
+  for (let lag = 0; lag <= maxLag; lag++) {
+    let s = 0;
+    for (let i = 0; i + lag < n; i++) s += env[i] * env[i + lag];
+    ac[lag] = s / (n - lag); // 去掉長 lag 重疊變少造成的偏差
+  }
+  if (!(ac[0] > 0)) return null;
+  const acAt = (lag: number) => {
+    const i = Math.floor(lag);
+    if (i + 1 > maxLag) return 0;
+    return (ac[i] + (lag - i) * (ac[i + 1] - ac[i])) / ac[0];
+  };
+
+  // 粗估：自相關 × 先驗
+  let best = 0;
+  let bestScore = -Infinity;
+  for (let bpm = SEARCH_MIN; bpm <= SEARCH_MAX; bpm += 0.5) {
+    const lag = 60 / bpm / BIN;
+    if (lag > maxLag - 1) continue;
+    const prior = Math.exp(-0.5 * (Math.log2(bpm / PRIOR_CENTER) / PRIOR_OCTAVES) ** 2);
+    const score = acAt(lag) * prior;
+    if (score > bestScore) {
+      bestScore = score;
+      best = bpm;
+    }
+  }
+  if (best === 0) return null;
+
+  // 細調：拍與半拍兩層的圓周集中度
+  let fine = best;
+  let fineScore = -Infinity;
+  for (let bpm = best * 0.97; bpm <= best * 1.03; bpm += 0.02) {
+    const beat = 60 / bpm;
+    const score = circular(events, beat).r + circular(events, beat / 2).r;
+    if (score > fineScore) {
+      fineScore = score;
+      fine = bpm;
+    }
+  }
+  while (fine < FOLD_MIN) fine *= 2;
+  while (fine >= FOLD_MAX) fine /= 2;
+
+  const phase = phaseOf(events, fine);
+  const fit = gridFit(events, fine, phase);
+  const random = 2 * GRID_TOL;
+  const confidence = Math.max(0, Math.min(1, (fit - random) / (1 - random)));
+  return {
+    bpm: fine,
+    phase,
+    confidence,
+    reliable: confidence >= TEMPO_MIN_CONFIDENCE,
+    events: events.length,
+  };
+}

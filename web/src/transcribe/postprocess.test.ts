@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { frameToTime, N_PITCHES, toFrameNotes, type Activations, type PostParams } from './postprocess.ts';
+import { frameToTime, N_PITCHES, suppressHarmonics, toFrameNotes, type Activations, type FrameNote, type PostParams } from './postprocess.ts';
 
 const SR = 22050;
 const HOP = 256;
@@ -130,5 +130,45 @@ describe('toFrameNotes', () => {
     toFrameNotes(a, params({ melodiaTrick: true }));
     assert.deepEqual(a.frames, framesBefore);
     assert.deepEqual(a.onsets, onsetsBefore);
+  });
+});
+
+describe('suppressHarmonics', () => {
+  const fn = (pitchMidi: number, startFrame: number, amplitude: number): FrameNote => ({ pitchMidi, startFrame, durationFrames: 20, amplitude });
+  const opts = { maxOnsetFrames: 2, ratio: 0.6, intervals: [12, 19] };
+  const pitches = (ns: FrameNote[]) => ns.map((n) => n.pitchMidi).sort((a, b) => a - b);
+
+  test('同時開始、高八度或十二度、明顯較弱 → 移除', () => {
+    const out = suppressHarmonics([fn(48, 100, 0.8), fn(60, 101, 0.3), fn(67, 99, 0.4)], opts);
+    assert.deepEqual(pitches(out), [48]);
+  });
+
+  test('振幅不夠弱（≥ ratio × 基音）→ 保留', () => {
+    const out = suppressHarmonics([fn(48, 100, 0.8), fn(60, 100, 0.5)], opts);
+    assert.deepEqual(pitches(out), [48, 60]);
+  });
+
+  test('起始時間差超過 maxOnsetFrames → 保留', () => {
+    const out = suppressHarmonics([fn(48, 100, 0.8), fn(60, 103, 0.2)], opts);
+    assert.deepEqual(pitches(out), [48, 60]);
+  });
+
+  test('其他音程（例如五度、兩個八度）不處理', () => {
+    const out = suppressHarmonics([fn(48, 100, 0.8), fn(55, 100, 0.1), fn(72, 100, 0.1)], opts);
+    assert.deepEqual(pitches(out), [48, 55, 72]);
+  });
+
+  test('下方音不會因為上方較強的音被移除', () => {
+    const out = suppressHarmonics([fn(48, 100, 0.2), fn(60, 100, 0.9)], opts);
+    assert.deepEqual(pitches(out), [48, 60]);
+  });
+
+  test('結果與輸入順序無關', () => {
+    const ns = [fn(36, 50, 0.9), fn(48, 50, 0.5), fn(60, 51, 0.2), fn(55, 50, 0.2), fn(64, 200, 0.7)];
+    const a = pitches(suppressHarmonics(ns, opts));
+    const b = pitches(suppressHarmonics([...ns].reverse(), opts));
+    assert.deepEqual(a, b);
+    // 48 是 36 的八度且 < 0.6 × 0.9 → 移除；55 是 36 的十二度 → 移除；60 是 48 的八度（48 雖被移除仍可當基音）→ 移除
+    assert.deepEqual(a, [36, 64]);
   });
 });

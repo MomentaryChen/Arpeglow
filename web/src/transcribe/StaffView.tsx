@@ -289,6 +289,7 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
                 type="number"
                 min={30}
                 max={260}
+                key={Math.round(timing.tempos[0].bpm)}
                 defaultValue={Math.round(timing.tempos[0].bpm)}
                 onBlur={(e) => onBpm(clampBpm(e.target.valueAsNumber))}
                 onKeyDown={(e) => e.key === 'Enter' && onBpm(clampBpm(e.currentTarget.valueAsNumber))}

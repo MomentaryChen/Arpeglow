@@ -23,6 +23,14 @@ interface Props {
   timing?: Timing;
   /** 曲名，顯示在全譜上 */
   title?: string;
+  /**
+   * 沒有拍子資訊時樂譜用的速度。給了就由呼叫端控制（轉譜頁：偵測值或使用者改的值，MIDI 匯出也用同一個），
+   * 使用者在樂譜上改速度時呼叫 onBpm；沒給就由元件自己記，預設 120。
+   */
+  bpm?: number;
+  onBpm?: (bpm: number) => void;
+  /** bpm 是自動偵測的（樂譜上的說明文字不同） */
+  bpmEstimated?: boolean;
 }
 
 type PianoState = 'loading' | 'ready' | 'failed';
@@ -55,7 +63,7 @@ function loadViews(): Set<View> {
  * MIDI 試聽：播放列 + 可各自開關的檢視（五線譜、瀑布、卷簾）+ 88 鍵鍵盤。轉譜結果和使用者上傳的 MIDI 共用。
  * 換一首曲子請用 key 讓元件重新掛載；notes 在播放中改變（例如調轉譜參數）會從目前位置接著播。
  */
-export function MidiPreview({ notes, duration, original = null, timing, title }: Props) {
+export function MidiPreview({ notes, duration, original = null, timing, title, bpm: bpmProp, onBpm, bpmEstimated = false }: Props) {
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(0);
   const [mixSynth, setMixSynth] = useState(true);
@@ -64,8 +72,13 @@ export function MidiPreview({ notes, duration, original = null, timing, title }:
   const [views, setViews] = useState<Set<View>>(loadViews);
   const [fallPxPerSec, setFallPxPerSec] = useState(120);
   const [scoreOpen, setScoreOpen] = useState(false);
-  const [bpm, setBpm] = useState(120);
-  const scoreTiming = useMemo(() => (timing && !timing.assumed ? timing : assumedTiming(bpm)), [timing, bpm]);
+  const [ownBpm, setOwnBpm] = useState(120);
+  const bpm = bpmProp ?? ownBpm;
+  const setBpm = onBpm ?? setOwnBpm;
+  const scoreTiming = useMemo(
+    () => (timing && !timing.assumed ? timing : assumedTiming(bpm, bpmEstimated)),
+    [timing, bpm, bpmEstimated],
+  );
   const playerRef = useRef<Player | null>(null);
   /** 拖進度條時：先停住、只移動畫面，放開才從新位置接著播（每次 seek 都要重排全部音符） */
   const scrubRef = useRef<{ resume: boolean } | null>(null);
