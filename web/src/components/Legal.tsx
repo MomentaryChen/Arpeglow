@@ -49,6 +49,9 @@ export function AboutPage({ config }: { config: SiteConfig }) {
         {config.siteName} 是一個<strong>搜尋與導連工具</strong>：輸入歌名後，透過 YouTube API 服務搜尋 YouTube
         上的 MIDI、鋼琴教學影片，並從影片說明中擷取作者附上的連結，方便你找到原始來源。
       </p>
+      <p>
+        想知道有哪些功能、該怎麼操作，請看<Link to="/intro">功能介紹</Link>。
+      </p>
       {/* 初衷：草稿文字，請依自己的故事修改 */}
       <h2>為什麼做這個網站</h2>
       <p>
@@ -112,6 +115,11 @@ export function AboutPage({ config }: { config: SiteConfig }) {
       <p>
         每部影片與每個連結旁都有「檢舉」按鈕；權利人也可以寫信到 <Contact config={config} />
         。處理方式見 <Link to="/terms">服務條款</Link>的「檢舉與下架」。
+      </p>
+      <h2>開放原始碼</h2>
+      <p>
+        {config.siteName} 的程式碼以 Apache-2.0 授權公開在 GitHub，歡迎查看、自架或參與貢獻。授權重點、技術架構與使用到的第三方元件見
+        <Link to="/intro#open-source">介紹頁的「開放原始碼」</Link>。
       </p>
       <h2>版本</h2>
       <p>
@@ -211,7 +219,7 @@ export function PrivacyPage({ config }: { config: SiteConfig }) {
           <strong>匿名訪客 ID</strong>：你第一次搜尋時，本站會先請你同意本政策；同意之後才在你的瀏覽器產生一組隨機 ID，用來計算使用人數。同意之前本站不產生這個 ID，也不記錄任何使用紀錄。它不包含你的姓名、帳號或任何可直接識別你的資料。
         </li>
         <li>
-          <strong>使用紀錄</strong>（同意之後才記錄）：進站、搜尋關鍵字、點開了哪部影片、點了哪個連結，以及瀏覽器版本資訊（User-Agent）。你在「音檔轉 MIDI」與「MIDI 試聽」裡的操作不會被記錄，你選的檔案也不會上傳。
+          <strong>使用紀錄</strong>（同意之後才記錄）：進站、搜尋關鍵字、點開了哪部影片、點了哪個連結，以及瀏覽器版本資訊（User-Agent）。你在「音檔轉 MIDI」與「MIDI 試聽」裡的操作不會被記錄，你選的檔案也不會上傳。在「MIDI 試聽」連接 MIDI 鋼琴時，琴鍵與踏板資料（包括錄下的彈奏）只在你的瀏覽器裡處理，不會上傳到伺服器。
         </li>
         <li>
           <strong>檢舉資料</strong>：你在檢舉表單中自願填寫的說明與聯絡方式，只用於處理該次檢舉。
@@ -226,7 +234,7 @@ export function PrivacyPage({ config }: { config: SiteConfig }) {
       <h2>3. 儲存在你裝置上的資料</h2>
       <ul>
         <li>
-          本站在瀏覽器的 localStorage 儲存：匿名訪客 ID 與你同意本政策的紀錄（同意之後才儲存）；以及你選擇的顯示主題（深色 / 淺色），只在你按下主題切換按鈕時儲存，用來記住你的偏好，不會傳送到伺服器。本站對一般訪客不使用
+          本站在瀏覽器的 localStorage 儲存：匿名訪客 ID 與你同意本政策的紀錄（同意之後才儲存）；以及你選擇的顯示主題（深色 / 淺色），只在你按下主題切換按鈕時儲存，用來記住你的偏好，不會傳送到伺服器；連接 MIDI 鋼琴時選擇的裝置也以同樣方式儲存。本站對一般訪客不使用
           cookie；只有管理者登入後台時，會使用維持登入狀態所需的 cookie。
         </li>
         <li>

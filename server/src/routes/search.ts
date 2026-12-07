@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { countsAgainstQuota, LimitError } from '../limits.js';
 import { searchMidiVideos, YouTubeError, type SearchResponse } from '../youtube.js';
 import { isVisitorId } from '../analytics.js';
+import { CATALOG_MORE_TOKEN } from '../catalog.js';
 import type { RouteDeps } from './deps.js';
 
 export type SearchRouteDeps = Pick<
@@ -41,8 +42,11 @@ export function registerSearchRoutes(app: FastifyInstance, deps: SearchRouteDeps
   app.get<{ Querystring: { q?: string; pageToken?: string; page?: string } }>('/api/search', async (req, reply) => {
     const started = Date.now();
     const q = (req.query.q ?? '').trim();
-    const pageToken = req.query.pageToken?.trim() || undefined;
-    const page = Math.max(1, Math.min(50, Number(req.query.page) || (pageToken ? 2 : 1)));
+    const rawPageToken = req.query.pageToken?.trim() || undefined;
+    // 站內搜尋結果的「載入更多」：改問 YouTube 第一頁（走一般快取），不再查站內目錄
+    const fromCatalogMore = rawPageToken === CATALOG_MORE_TOKEN;
+    const pageToken = fromCatalogMore ? undefined : rawPageToken;
+    const page = Math.max(1, Math.min(50, Number(req.query.page) || (rawPageToken ? 2 : 1)));
 
     if (!q) return reply.code(400).send({ error: 'QUERY_REQUIRED', message: '請輸入歌名或關鍵字' });
     if (q.length > 100) return reply.code(400).send({ error: 'QUERY_TOO_LONG', message: '關鍵字太長（上限 100 字）' });
@@ -119,10 +123,12 @@ export function registerSearchRoutes(app: FastifyInstance, deps: SearchRouteDeps
             },
           };
         })(),
+        // 快取沒有時先查站內目錄（只有第一頁）；門檻在套用封鎖清單後才算，不夠或資料庫不可用就照常問 YouTube
+        fromCatalogMore ? undefined : () => catalog.search(q, (items) => blocklist.apply(items)),
       );
-      // stale（過期舊資料）也算快取命中：這個請求沒有花配額
+      // stale（過期舊資料）與 catalog（站內目錄）也算快取命中：這個請求沒有花配額
       log({ ...summary(value.items), cached: source !== null });
-      // 只有真的向 YouTube 查詢時才更新 videos 表（快取命中的資料已經寫過）
+      // 只有真的向 YouTube 查詢時才更新 videos 表（快取命中的資料已經寫過；站內目錄的資料不能重設 30 天期限）
       if (source === null) catalog.saveVideos(value.items);
       // 封鎖清單在回應時套用，快取裡的舊結果也會立即生效
       return { ...value, items: blocklist.apply(value.items), cached: source !== null, cacheSource: source };

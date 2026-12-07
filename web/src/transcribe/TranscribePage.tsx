@@ -12,6 +12,7 @@ import {
   type RawOutput,
 } from './engine';
 import { getAudioContext } from './audio';
+import { detectTempo, estimatePhase, TEMPO_MIN_CONFIDENCE } from './tempo';
 import { fmtTime as fmt, MidiPreview } from './MidiPreview';
 import { Link } from '../router';
 
@@ -36,6 +37,10 @@ export default function TranscribePage() {
   const [params, setParams] = useState<NoteParams>(DEFAULT_PARAMS);
   const [appliedParams, setAppliedParams] = useState<NoteParams>(DEFAULT_PARAMS);
   const [dragging, setDragging] = useState(false);
+  /** 使用者在樂譜上改過的速度；null = 用偵測值（偵測不可信時 120） */
+  const [userBpm, setUserBpm] = useState<number | null>(null);
+  /** 匯出時對齊到十六分音符格線（預設關：速度估錯時量化會把節奏弄壞，未量化的檔案聽起來仍然正確） */
+  const [quantize, setQuantize] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -49,6 +54,17 @@ export default function TranscribePage() {
   }, [params]);
 
   const notes = useMemo(() => (raw ? toNotes(raw, appliedParams) : []), [raw, appliedParams]);
+  const tempo = useMemo(() => detectTempo(notes), [notes]);
+  const autoBpm = tempo?.reliable ? tempo.bpm : null;
+  /** 樂譜顯示與 MIDI 匯出共用同一個速度 */
+  const bpm = userBpm ?? autoBpm ?? 120;
+  /**
+   * 樂譜上的速度輸入框失焦時一定會回報（顯示的是四捨五入的整數）：值沒變就忽略，
+   * 否則只是點一下輸入框，偵測到的 96.4 就會被改成 96，長曲子的格線會越偏越多
+   */
+  const changeBpm = (v: number) => {
+    if (v !== Math.round(bpm)) setUserBpm(v);
+  };
 
   async function start(f: File) {
     abortRef.current?.abort();
@@ -57,6 +73,7 @@ export default function TranscribePage() {
     setFile(f);
     setRaw(null);
     setAudio(null);
+    setUserBpm(null);
     try {
       setStage({ kind: 'working', label: '載入模型…', progress: null });
       const { backend } = await loadModel();
@@ -108,7 +125,7 @@ export default function TranscribePage() {
   function download() {
     if (!file) return;
     const base = file.name.replace(/\.[^.]+$/, '') || 'transcription';
-    const url = URL.createObjectURL(toMidiFile(notes, base));
+    const url = URL.createObjectURL(toMidiFile(notes, base, { bpm, phase: estimatePhase(notes, bpm), quantize }));
     const a = document.createElement('a');
     a.href = url;
     a.download = `${base}.mid`;
@@ -220,10 +237,35 @@ export default function TranscribePage() {
                   轉譜耗時 {stage.seconds.toFixed(1)} 秒（{backend}）
                 </div>
               )}
+              {notes.length > 0 && (
+                <div className="muted small">
+                  ♩ = {Math.round(bpm)}
+                  {userBpm !== null
+                    ? '（手動設定）'
+                    : autoBpm !== null
+                      ? '（自動偵測，可在五線譜或全譜上修改）'
+                      : '（偵測不到穩定的速度，先用預設值；可在五線譜或全譜上修改）'}
+                  {userBpm !== null && autoBpm !== null && (
+                    <button className="ghost" onClick={() => setUserBpm(null)}>
+                      改回自動偵測（♩ = {Math.round(autoBpm)}）
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
-            <button className="btn primary lg" onClick={download} disabled={notes.length === 0}>
-              ⬇ 下載 MIDI
-            </button>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
+              <button className="btn primary lg" onClick={download} disabled={notes.length === 0}>
+                ⬇ 下載 MIDI
+              </button>
+              <label className="check small" title="把每個音的開始與結束對齊到十六分音符（以上面的速度為準）。速度不對時節奏會被弄亂">
+                <input type="checkbox" checked={quantize} onChange={(e) => setQuantize(e.target.checked)} />
+                對齊節拍（量化）
+              </label>
+              {quantize && userBpm === null && tempo?.reliable && tempo.globalConfidence < TEMPO_MIN_CONFIDENCE && (
+                <div className="muted small">⚠ 這首的速度有些漂移，量化後越到後面可能越對不準</div>
+              )}
+              <div className="muted small">分左右手兩軌：中央 C 以上為右手</div>
+            </div>
           </div>
 
           <MidiPreview
@@ -232,6 +274,9 @@ export default function TranscribePage() {
             duration={audio.duration}
             original={audio.original}
             title={file?.name.replace(/\.[^.]+$/, '')}
+            bpm={bpm}
+            onBpm={changeBpm}
+            bpmEstimated={userBpm === null && autoBpm !== null}
           />
 
           <details className="params">
@@ -274,6 +319,15 @@ export default function TranscribePage() {
               />
               補抓沒有明顯起音的音
               <span className="muted small"> 關掉可減少多餘的泛音，但可能漏掉輕柔的音</span>
+            </label>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={params.suppressHarmonics}
+                onChange={(e) => setParams({ ...params, suppressHarmonics: e.target.checked })}
+              />
+              移除疑似泛音
+              <span className="muted small"> 同時響起、高八度或十二度且明顯較弱的音當成泛音移除；真的八度也可能被拿掉</span>
             </label>
             <button className="ghost" onClick={() => setParams(DEFAULT_PARAMS)}>
               恢復預設

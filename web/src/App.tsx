@@ -8,6 +8,7 @@ import { DashboardView } from './components/DashboardView';
 import { Hero } from './components/Home';
 import { SearchBox } from './components/SearchBox';
 import { AboutPage, PrivacyPage, TermsPage } from './components/Legal';
+import { GitHubIcon, IntroPage, REPO_URL } from './components/Intro';
 import { BrandMark } from './components/BrandMark';
 import { Link, navigate, usePath } from './router';
 import { MOBILE_QUERY, useMediaQuery } from './useMediaQuery';
@@ -69,6 +70,8 @@ function PublicApp() {
   const [query, setQuery] = useState('');
   const [items, setItems] = useState<VideoResult[]>([]);
   const [nextPage, setNextPage] = useState<string | null>(null);
+  /** 目前的結果來自本站已收錄的影片（站內搜尋），「載入更多」會改問 YouTube */
+  const [fromCatalog, setFromCatalog] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<VideoResult | null>(null);
@@ -164,6 +167,8 @@ function PublicApp() {
         return [...prev, ...res.items.filter((v) => !seen.has(v.id))];
       });
       setNextPage(res.nextPageToken);
+      // 站內搜尋只會是第一頁；它的「載入更多」改問 YouTube，之後就是一般結果
+      setFromCatalog(res.cacheSource === 'catalog');
     } catch (e) {
       if ((e as Error).name === 'AbortError') return;
       setError(
@@ -247,7 +252,15 @@ function PublicApp() {
 
   const cfg = config ?? FALLBACK_CONFIG;
   const legal =
-    path === '/about' ? <AboutPage config={cfg} /> : path === '/terms' ? <TermsPage config={cfg} /> : path === '/privacy' ? <PrivacyPage config={cfg} /> : null;
+    path === '/about' ? (
+      <AboutPage config={cfg} />
+    ) : path === '/intro' ? (
+      <IntroPage config={cfg} />
+    ) : path === '/terms' ? (
+      <TermsPage config={cfg} />
+    ) : path === '/privacy' ? (
+      <PrivacyPage config={cfg} />
+    ) : null;
   // 轉譜頁和 MIDI 試聽不使用 YouTube API、也不記錄使用紀錄，不需要先同意
   const standalone =
     legal ??
@@ -296,12 +309,15 @@ function PublicApp() {
             <Link to="/midi" className={path === '/midi' ? 'active' : ''}>
               MIDI 試聽
             </Link>
-            <Link to="/about" className={`nav-about${path === '/about' ? ' active' : ''}`}>
-              關於
+            <Link to="/intro" className={`nav-about${path === '/intro' ? ' active' : ''}`}>
+              介紹
             </Link>
           </nav>
           {!isHome && <div className="topbar-search">{searchBox('md')}</div>}
           <div className="topbar-end">
+            <a className="icon-btn" href={REPO_URL} target="_blank" rel="noreferrer" aria-label="GitHub 原始碼" title="GitHub 原始碼">
+              <GitHubIcon size={18} />
+            </a>
             <ThemeToggle />
           </div>
         </div>
@@ -334,6 +350,7 @@ function PublicApp() {
                       <>
                         找到 {relevantItems.length} 部相關影片，其中 <b>{counts.midi} 部附 MIDI 連結</b>
                         {offTopic.length > 0 && `（另有 ${offTopic.length} 部可能不相關）`} · 搜尋結果來自 YouTube
+                        {fromCatalog && '（本站近 30 天收錄的影片）'}
                       </>
                     )}
                   </div>
@@ -433,7 +450,7 @@ function PublicApp() {
               {nextPage && items.length > 0 && (
                 <div className="more">
                   <button className="btn" disabled={loading} onClick={() => run(query, nextPage)}>
-                    {loading ? '載入中…' : '載入更多影片'}
+                    {loading ? '載入中…' : fromCatalog ? '到 YouTube 搜尋更多影片' : '載入更多影片'}
                   </button>
                 </div>
               )}
@@ -474,7 +491,9 @@ function PublicApp() {
           <nav>
             <Link to="/transcribe">音檔轉 MIDI</Link>
             <Link to="/midi">MIDI 試聽</Link>
+            <Link to="/intro">功能介紹</Link>
             <Link to="/about">關於本站</Link>
+            <Link to="/intro#open-source">開放原始碼</Link>
             <Link to="/terms">服務條款</Link>
             <Link to="/privacy">隱私權政策</Link>
             <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">

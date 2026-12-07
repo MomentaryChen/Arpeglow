@@ -1,10 +1,16 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { getAudioContext } from './audio';
 import type { Note } from './engine';
+import { useMidiHub } from './MidiDevicePanel';
+import { midiHub } from './midiDevice';
+import type { MidiSink } from './midiOut';
 import { loadPiano } from './piano';
 import { PianoKeyboard } from './PianoKeyboard';
 import { PianoRoll } from './PianoRoll';
 import { Player } from './player';
+import { PracticeBar, PracticeResult, usePractice } from './PracticePanel';
+import { estimateKey, placeBars } from './analysis';
+import { detectTempo } from './tempo';
 import { assumedTiming, type Timing } from './timing';
 import { Waterfall } from './Waterfall';
 
@@ -23,6 +29,14 @@ interface Props {
   timing?: Timing;
   /** 曲名，顯示在全譜上 */
   title?: string;
+  /**
+   * 沒有拍子資訊時樂譜用的速度。給了就由呼叫端控制（轉譜頁：偵測值或使用者改的值，MIDI 匯出也用同一個），
+   * 使用者在樂譜上改速度時呼叫 onBpm；沒給就由元件自己記，預設 120。
+   */
+  bpm?: number;
+  onBpm?: (bpm: number) => void;
+  /** bpm 是自動偵測的（樂譜上的說明文字不同） */
+  bpmEstimated?: boolean;
 }
 
 type PianoState = 'loading' | 'ready' | 'failed';
@@ -40,6 +54,23 @@ const VIEWS: { id: View; label: string }[] = [
   { id: 'roll', label: '卷簾' },
 ];
 const VIEW_KEY = 'yt2midi.previewViews';
+
+/** 接了 MIDI 輸出裝置時，播放用哪個音色：內建鋼琴、接上的琴，或兩個一起 */
+type OutMode = 'internal' | 'external' | 'both';
+const OUT_MODE_KEY = 'yt2midi.midiOutMode';
+const OUT_MODES: { id: OutMode; label: string }[] = [
+  { id: 'external', label: '接上的琴' },
+  { id: 'internal', label: '內建鋼琴音色' },
+  { id: 'both', label: '兩個一起' },
+];
+
+function loadOutMode(): OutMode {
+  try {
+    const v = localStorage.getItem(OUT_MODE_KEY);
+    if (OUT_MODES.some((m) => m.id === v)) return v as OutMode;
+  } catch {}
+  return 'external';
+}
 const DEFAULT_VIEWS: View[] = ['fall'];
 
 /** 檢視開關記在 localStorage：換一首曲子（元件重新掛載）或下次再來都維持 */
@@ -55,7 +86,7 @@ function loadViews(): Set<View> {
  * MIDI 試聽：播放列 + 可各自開關的檢視（五線譜、瀑布、卷簾）+ 88 鍵鍵盤。轉譜結果和使用者上傳的 MIDI 共用。
  * 換一首曲子請用 key 讓元件重新掛載；notes 在播放中改變（例如調轉譜參數）會從目前位置接著播。
  */
-export function MidiPreview({ notes, duration, original = null, timing, title }: Props) {
+export function MidiPreview({ notes, duration, original = null, timing, title, bpm: bpmProp, onBpm, bpmEstimated = false }: Props) {
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(0);
   const [mixSynth, setMixSynth] = useState(true);
@@ -64,9 +95,45 @@ export function MidiPreview({ notes, duration, original = null, timing, title }:
   const [views, setViews] = useState<Set<View>>(loadViews);
   const [fallPxPerSec, setFallPxPerSec] = useState(120);
   const [scoreOpen, setScoreOpen] = useState(false);
-  const [bpm, setBpm] = useState(120);
-  const scoreTiming = useMemo(() => (timing && !timing.assumed ? timing : assumedTiming(bpm)), [timing, bpm]);
+  /** 沒有由呼叫端控制速度時（上傳 MIDI 的頁面），使用者自己設的速度；null = 用偵測的 */
+  const [ownBpm, setOwnBpm] = useState<number | null>(null);
+  const setBpm = onBpm ?? setOwnBpm;
+  // 檔案沒有的資訊才從音符猜：速度（tempo.ts）、第一小節的位置與拍號、調號（analysis.ts）。檔案有寫的一律照檔案。
+  // 猜要花一點時間，只在看得到譜（五線譜或全譜開著）時才算；速度改了（使用者設的）就用新速度重算第一拍和拍號
+  const needScore = views.has('staff') || scoreOpen;
+  const untimed = !timing || timing.assumed;
+  const autoBpm = useMemo(() => {
+    if (bpmProp !== undefined || !untimed || !needScore) return null;
+    const d = detectTempo(notes);
+    return d?.reliable ? d.bpm : null;
+  }, [bpmProp, untimed, needScore, notes]);
+  const bpm = bpmProp ?? ownBpm ?? autoBpm ?? 120;
+  const estimated = bpmProp !== undefined ? bpmEstimated : ownBpm === null && autoBpm !== null;
+  // 全譜是蓋住整個畫面的，開著時底下的五線譜、瀑布、卷簾、鍵盤看不到，不要每格跟著重畫
+  // （長曲子的五線譜每格捲動、瀑布每格重畫，會把全譜播放拖到掉格）。關掉全譜時再跳到目前位置
+  const shownAt = useRef(0);
+  if (!scoreOpen) shownAt.current = position;
+  const bgPosition = scoreOpen ? shownAt.current : position;
+  const bars = useMemo(() => (needScore && untimed ? placeBars(notes, bpm) : null), [needScore, untimed, notes, bpm]);
+  const keyGuess = useMemo(() => (needScore && (!timing || timing.keyAssumed) ? estimateKey(notes) : null), [needScore, notes, timing]);
+  const scoreTiming = useMemo(() => {
+    let t: Timing;
+    if (timing && !timing.assumed) t = timing;
+    else {
+      t = assumedTiming(bpm, estimated, bars?.origin ?? 0, bars?.num ?? 4);
+      if (timing && !timing.keyAssumed) t = { ...t, fifths: timing.fifths, keyAssumed: false };
+    }
+    return keyGuess !== null ? { ...t, fifths: keyGuess } : t;
+  }, [timing, bpm, estimated, bars, keyGuess]);
   const playerRef = useRef<Player | null>(null);
+  const hub = useMidiHub();
+  /** 實體琴（Web MIDI 輸入）正在按的鍵 */
+  const live = hub.sounding;
+  const [outMode, setOutMode] = useState<OutMode>(loadOutMode);
+  // 轉譜頁取消勾選「轉譜結果」（只聽原音）時，琴也不發聲
+  const toPiano = hub.outputId !== null && outMode !== 'internal' && mixSynth;
+  /** 內建音色要不要出聲：只送到琴時關掉 */
+  const synthOn = mixSynth && !(hub.outputId !== null && outMode === 'external');
   /** 拖進度條時：先停住、只移動畫面，放開才從新位置接著播（每次 seek 都要重排全部音符） */
   const scrubRef = useRef<{ resume: boolean } | null>(null);
 
@@ -114,7 +181,27 @@ export function MidiPreview({ notes, duration, original = null, timing, title }:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => playerRef.current?.setMix(mixSynth, mixOrig), [mixSynth, mixOrig]);
+  useEffect(() => player().setMix(synthOn, mixOrig), [synthOn, mixOrig]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 播放到實體琴：換裝置、拔掉或關掉時，Player 會先讓舊裝置全部停下
+  useEffect(() => {
+    player().setMidiOut(toPiano ? (midiHub().getOutput() as MidiSink | null) : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [toPiano, hub.outputId]);
+
+  // 關分頁、重新整理、離開網站：讓琴上還按著的音放開（站內換頁時元件卸載，dispose 會處理）
+  useEffect(() => {
+    const onHide = () => playerRef.current?.stop();
+    addEventListener('pagehide', onHide);
+    return () => removeEventListener('pagehide', onHide);
+  }, []);
+
+  function changeOutMode(m: OutMode) {
+    setOutMode(m);
+    try {
+      localStorage.setItem(OUT_MODE_KEY, m);
+    } catch {}
+  }
 
   // 播放中用 rAF 更新播放線
   useEffect(() => {
@@ -136,14 +223,31 @@ export function MidiPreview({ notes, duration, original = null, timing, title }:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [notes]);
 
+  /** 跟彈練習：開著時播放位置由練習的時鐘推進，不經過 Player */
+  const practice = usePractice({
+    notes,
+    duration,
+    position,
+    setPosition,
+    stopPlayback: () => {
+      const p = playerRef.current;
+      if (p?.playing) {
+        p.stop();
+        setPlaying(false);
+      }
+    },
+  });
+  const running = playing || practice.running;
+
   async function togglePlay() {
+    if (practice.on) return practice.toggleRun();
     const p = player();
     if (p.playing) {
       p.stop();
       setPlaying(false);
       setPosition(p.position);
     } else {
-      p.setMix(mixSynth, mixOrig);
+      p.setMix(synthOn, mixOrig);
       await p.play(notes, duration, original, position >= duration - 0.1 ? 0 : position);
       setPlaying(true);
     }
@@ -151,6 +255,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title }:
 
   function seek(sec: number) {
     setPosition(sec);
+    if (practice.on) return practice.seek(sec);
     const p = player();
     if (p.playing) void p.play(notes, duration, original, sec);
     else p.stop(sec);
@@ -159,7 +264,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title }:
   function beginScrub(e?: ReactPointerEvent<HTMLInputElement>) {
     // 手指 / 游標拖出細細的進度條外再放開，也要收得到 pointerup
     if (e) e.currentTarget.setPointerCapture(e.pointerId);
-    if (scrubRef.current) return;
+    if (scrubRef.current || practice.on) return; // 練習時拖動直接跳（seek），不必先停播放
     const p = player();
     scrubRef.current = { resume: p.playing };
     if (p.playing) {
@@ -180,7 +285,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title }:
     scrubRef.current = null;
     if (s.resume) {
       const p = player();
-      p.setMix(mixSynth, mixOrig);
+      p.setMix(synthOn, mixOrig);
       const from = p.position >= duration - 0.1 ? 0 : p.position; // 拖到結尾就從頭播，和播放鍵一致
       if (from === 0) setPosition(0);
       void p.play(notes, duration, original, from).then(() => setPlaying(true));
@@ -193,13 +298,11 @@ export function MidiPreview({ notes, duration, original = null, timing, title }:
   const togglePlayRef = useCallback(() => void toggleRef.current(), []);
   const closeScore = useCallback(() => setScoreOpen(false), []);
 
-  const onKey = useCallback((pitch: number) => void player().noteOn(pitch), []); // eslint-disable-line react-hooks/exhaustive-deps
-
   return (
-    <div className="preview">
+    <div className={scoreOpen ? 'preview score-open' : 'preview'}>
       <div className="player-bar">
-        <button className="play" onClick={togglePlay} aria-label={playing ? '暫停' : '播放'}>
-          {playing ? '⏸' : '▶'}
+        <button className="play" onClick={togglePlay} aria-label={running ? '暫停' : '播放'}>
+          {running ? '⏸' : '▶'}
         </button>
         <span className="time">
           {fmtTime(position)} / {fmtTime(duration)}
@@ -232,6 +335,18 @@ export function MidiPreview({ notes, duration, original = null, timing, title }:
             <span className="muted small">兩個都勾可以疊在一起比對</span>
           </>
         )}
+        {hub.outputId !== null && (
+          <label className="out-mode small">
+            播放音色
+            <select className="midi-select" value={outMode} onChange={(e) => changeOutMode(e.target.value as OutMode)}>
+              {OUT_MODES.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {piano === 'loading' && <span className="muted small">鋼琴音色載入中，先用簡易音色…</span>}
         {piano === 'failed' && <span className="muted small">鋼琴音色載入失敗，改用簡易音色</span>}
       </div>
@@ -244,6 +359,11 @@ export function MidiPreview({ notes, duration, original = null, timing, title }:
             </label>
           ))}
         </span>
+        {!practice.on && (
+          <button className="btn practice-btn" onClick={practice.start} title="播放會停在下一組音，等你在琴上（或用滑鼠點下方鍵盤）彈對才繼續">
+            🎯 跟彈練習
+          </button>
+        )}
         <button className="btn score-btn" onClick={() => setScoreOpen(true)}>
           🎼 全譜
         </button>
@@ -256,19 +376,22 @@ export function MidiPreview({ notes, duration, original = null, timing, title }:
         )}
       </div>
 
+      {practice.on && <PracticeBar state={practice} inputConnected={hub.inputId !== null} />}
+      {practice.practice?.finished && <PracticeResult stats={practice.practice.stats(performance.now())} onRestart={practice.restart} />}
+
       {views.has('staff') && (
         <Suspense fallback={<div className="roll staff staff-loading muted small">載入五線譜…</div>}>
           <StaffView
             notes={notes}
             timing={scoreTiming}
             duration={duration}
-            position={position}
+            position={bgPosition}
             onSeek={seek}
             onBpm={timing && !timing.assumed ? undefined : setBpm}
           />
         </Suspense>
       )}
-      {views.has('roll') && <PianoRoll notes={notes} duration={duration} position={position} follow={playing} onSeek={seek} />}
+      {views.has('roll') && <PianoRoll notes={notes} duration={duration} position={bgPosition} follow={running} onSeek={seek} />}
       {scoreOpen && (
         <Suspense fallback={<div className="score-overlay"><div className="score-busy muted">載入樂譜…</div></div>}>
           <FullScore
@@ -277,7 +400,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title }:
             title={title}
             duration={duration}
             position={position}
-            playing={playing}
+            playing={running}
             onTogglePlay={togglePlayRef}
             onSeek={seek}
             onClose={closeScore}
@@ -288,9 +411,10 @@ export function MidiPreview({ notes, duration, original = null, timing, title }:
 
       <PianoKeyboard
         notes={notes}
-        position={position}
-        onKey={onKey}
-        above={views.has('fall') ? <Waterfall notes={notes} position={position} pxPerSec={fallPxPerSec} /> : undefined}
+        position={bgPosition}
+        live={live}
+        wrong={practice.wrong}
+        above={views.has('fall') ? <Waterfall notes={notes} position={bgPosition} pxPerSec={fallPxPerSec} live={live} /> : undefined}
       />
     </div>
   );

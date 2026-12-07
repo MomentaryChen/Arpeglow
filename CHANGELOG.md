@@ -6,6 +6,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-07
+
+Connect a MIDI piano to light up, record, play along and preview through it (or play with the mouse and computer keyboard), Audio to MIDI detects tempo and exports two-hand MIDI, the score finds bars, meter, key and hand split on its own, and search serves first pages from the site's catalog with 50 results per page to save YouTube quota.
+
+### Added
+
+- **Intro page** (`/intro`): feature overview, step-by-step usage for search, Audio to MIDI and MIDI preview, privacy notes, FAQ and an open-source section (Apache-2.0 summary, tech stack, self-hosting, contributing, third-party acknowledgements). 「介紹」 replaces 「關於」 in the top nav, the home, about page and footer link to it, and the top bar has a GitHub link.
+
+- **Site catalog search saves YouTube quota**: when the search cache has nothing for a keyword, the first page now looks in the site's own `videos` table (videos fetched from YouTube in the last 30 days) before calling YouTube. If at least 8 videos are related (3/4 of the query terms in the title) and have a MIDI link after the blocklist is applied, they are returned with `cacheSource: "catalog"` and no quota is used; otherwise search goes to YouTube as before. Catalog results are never written back to `videos` or the search cache, so the 30-day limit is not reset. "Load more" on a catalog result asks YouTube for the first page. If the database is unavailable or slow (1.5 s), search falls back to YouTube. Migration `002_videos_title_search.sql` adds an optional `pg_trgm` index on video titles; if the extension can't be created the migration still succeeds.
+- The search API's `cacheSource` is now in the frontend `SearchResponse` type, including the new `catalog` value. Catalog results show "videos collected by this site in the last 30 days" and the load-more button reads "到 YouTube 搜尋更多影片".
+- **Tempo detection for transcriptions**: the tempo and beat phase are estimated from the note onsets, and the score uses the detected tempo by default (you can still change it). When the estimate isn't reliable (rubato, free time, too few notes), the score falls back to 120 BPM as before. The page shows which tempo is in use. A tempo you type is kept, and "Back to detected tempo" restores the estimate.
+- **Better MIDI downloads from Audio to MIDI**: the file now carries the tempo shown on the score and a 4/4 time signature, and has two tracks, right hand and left hand, split the same way as the score's two staves. An optional "Align to beat" setting quantizes notes to 16ths using the score's rules; it is off by default.
+- **Connect a MIDI piano** (MIDI preview, Web MIDI): connect a digital piano, keyboard or controller and pick its input and output; devices follow hot-plugging and the choice is remembered. Keys you play light up on the keyboard and the waterfall, and sound with the built-in piano by default (switch it off for a digital piano that makes its own sound). Preview playback can go to the piano, the built-in sound or both, and pause, seek and stop always release every note. **Play-along practice** waits for you to play each note or chord, marks wrong keys in red, practises both hands, right or left (split at middle C), and shows accuracy at the end. **Record** what you play, with velocity and sustain pedal, preview it on the site and download it as `.mid`. **Play with the mouse**: without a piano, press and hold the on-screen keys (drag for a glissando) to play, record and practise; this also works in browsers without Web MIDI, and clicking a key in the preview now holds the note instead of a fixed short tap. **Play with the computer keyboard**: the home row plays white keys and the row above black keys (A = C4, 1.5 octaves), the letters are shown on the on-screen keys, Z / X change octave, and it can be switched off. The MIDI preview page puts **Open a file** and **Play / record** in two tabs instead of stacking them, with a chip showing whether a piano is connected. MIDI data stays in the browser. Works in Chrome and Firefox; Safari and all browsers on iPhone / iPad don't support Web MIDI and show an explanation instead. Needs HTTPS (or localhost).
+- **Harmonic filter** (advanced settings, off by default): removes a note that starts with another note 12 or 19 semitones below it and is much weaker. On synthesized test scores it lowered overall F1 slightly because it also removes real octaves, so it stays opt-in.
+
+### Changed
+
+- **50 results per page instead of 30**: `search.list` costs 100 units whatever `maxResults` is, and `videos.list` costs 1 unit per 50 IDs, so each search now returns up to 50 videos for the same quota. The search cache key version is bumped to `v5` (cached page tokens were made for 30-per-page), so existing entries are refetched once.
+- **Link extraction**: the "is there a link on the previous line" check now uses its own regex without the `g` flag, so it keeps no `lastIndex` state between calls, and the manual `lastIndex = 0` resets are gone. Behaviour is unchanged; new tests guard against the state leaking back.
+- **Lower memory use during transcription**: model output is written straight into a typed array sized from the audio length, and the per-window tensors that `@spotify/basic-pitch` never freed are now released (42 seconds of audio used to leave about 42 MB behind). Output is bit-identical.
+- The BPM box on the staff and full score now updates when the tempo changes.
+- **Score bars and meter for music without timing**: on top of the detected tempo, the score now also finds where the first bar starts (including a pickup before it) and whether the piece is in 3/4 or 4/4, so bar lines fall on the downbeats. Changing the tempo recomputes both. MIDI files you open that have no timing get the same tempo detection. Timing written in a MIDI file is always used as is.
+- **Key signature** is estimated from the notes when the file has none, and notes are spelled for the key (C♯ in F major, not D♭), so the score shows far fewer accidentals.
+- **Left / right hand split** follows the hands' ranges instead of a fixed split at middle C, so left-hand chords that cross middle C stay in the bass staff instead of merging with the melody. The MIDI download's two tracks use the same split.
+- Staff layout: measure numbers have their own row above the staff, beams are flatter, each full-score system gets the vertical space its notes need, and the full score prints the title.
+- **Clicking the score to jump** snaps to the nearest note or bar start, the scrolling staff glides to it instead of jumping, and a dashed marker shows the target before you click.
+
+### Fixed
+
+- **Smoother full-score playback**: views hidden under the full score no longer redraw every frame, and the score is no longer hit-tested element by element on every frame. With the CPU slowed 4×, a 5-minute piece now plays at about 60 fps instead of about 20 fps.
+
 ## [1.4.0] - 2026-12-07
 
 Search results are checked against the song you typed and open on the MIDI filter, the search cache saves YouTube quota and serves stale results while it refreshes, Audio to MIDI runs in a Web Worker with a much smaller download, and the project now has unit tests and CI.
@@ -130,6 +161,7 @@ First release: search YouTube for creator-shared MIDI files, plus an in-browser 
 - Transcription defaults tuned from accuracy tests (onset threshold 0.7, melodia trick off), which removes most octave/12th harmonic false positives.
 - Admin UI aligned with backend error codes; setup mode no longer sticks after first-admin setup.
 
+[1.5.0]: https://github.com/MomentaryChen/yt2MIDI/releases/tag/v1.5.0
 [1.4.0]: https://github.com/MomentaryChen/yt2MIDI/releases/tag/v1.4.0
 [1.3.0]: https://github.com/MomentaryChen/yt2MIDI/releases/tag/v1.3.0
 [1.2.0]: https://github.com/MomentaryChen/yt2MIDI/releases/tag/v1.2.0

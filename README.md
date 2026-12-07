@@ -100,7 +100,7 @@ Users upload their own audio and it is transcribed to MIDI by AI **in the browse
 | Model | [Spotify Basic Pitch](https://github.com/spotify/basic-pitch-ts) (Apache-2.0), run with TensorFlow.js, on the GPU when WebGL is available |
 | Threading | Model loading and inference run in a Web Worker (`transcribe.worker.ts`, WebGL via `OffscreenCanvas`), so the progress bar and Cancel button stay responsive. Audio decoding stays on the main thread (Web Audio isn't available in workers) and the resampled audio is transferred, not copied. If the worker can only get the CPU backend but the page can use WebGL, it falls back to the main thread; the backend actually used is shown on the page |
 | Model files | `web/public/models/basic-pitch/` (about 900 KB, copied from the `@spotify/basic-pitch` package; update them when upgrading the package) |
-| Code | `web/src/transcribe/`: `engine.ts` (decode, resample to 22050 Hz, worker client, build MIDI), `inference.ts` (tfjs model loading and inference), `transcribe.worker.ts`, `player.ts` (preview playback), `PianoRoll.tsx` |
+| Code | `web/src/transcribe/`: `engine.ts` (decode, resample to 22050 Hz, worker client, notes), `inference.ts` (tfjs model loading and inference), `activations.ts` (model output buffer), `postprocess.ts` (notes, harmonic filter), `tempo.ts` (tempo detection), `midiExport.ts` (MIDI file), `transcribe.worker.ts`, `player.ts` (preview playback), `PianoRoll.tsx` |
 | Loading | The page is code-split with `React.lazy` (about 6 KB gzipped). TensorFlow.js is downloaded only when transcription starts, inside the worker (about 150 KB brotli). `@tensorflow/tfjs` is aliased to `tfjs-lite.ts` (core + converter + WebGL/CPU backends, without layers/data) in `vite.config.ts` |
 | Limits | Audio up to 10 minutes; pitch bends (contours) are not kept, to save memory |
 
@@ -114,6 +114,74 @@ produces output identical to the original, and is more than 300× faster (about 
 **Default parameters are tuned from measurements**: onset threshold 0.7 with the melodia trick off (the package defaults are 0.5 and on).
 Tested by rendering known scores with Salamander piano samples, F1 improved from 0.51–0.95 to 0.89–0.99;
 most of the extra notes with the package defaults were octave and twelfth overtones.
+
+**Inference memory**: model output is written straight into a `Float32Array` sized from the audio length, instead of collecting `number[][]` and flattening it (the result is bit-identical).
+`@spotify/basic-pitch` never disposes the tensors it creates for each 2-second window, so `inference.ts` wraps each window in a tfjs engine scope.
+Before this, 42 seconds of audio left 268 tensors (42 MB) behind.
+
+**Tempo**: `tempo.ts` estimates one tempo and beat phase from the note onsets (onset autocorrelation with a prior around 110 BPM, then a fine search). The result is folded into 60–180 BPM.
+Reliability is checked in 10-second windows, each aligned to its own beat phase. If, after subtracting what random timing would give, less than 60% of the onsets land on the 16th-note grid, the estimate is discarded and the score falls back to 120 BPM.
+This happens with rubato, free time, or drift above about 3%. Slow drift is accepted, and the score uses the average tempo.
+The score shows the detected tempo by default and you can still change it. The MIDI download always uses the same tempo the score shows.
+Known limits:
+- One tempo for the whole piece.
+- No downbeat or meter detection (always 4/4).
+- Very fast pieces may come out at half tempo.
+- Triplets and 6/8 were not tested.
+- The score view uses the tempo but not the beat phase: its grid starts at 0 s. Only the quantized MIDI export uses the phase (see the measurements).
+
+**MIDI export**: the file has the tempo and 4/4, and two tracks split at middle C: right hand from C4 up, left hand below, the same split as the treble and bass staves.
+"Align to beat" quantizes onsets and ends to 16ths with the same rule the score uses (`quantizeNote` in `score.ts`), on a grid starting at the detected beat phase.
+It is off by default: with a wrong tempo, an unquantized file still sounds right but a quantized one doesn't. When the tempo drifts, a warning appears next to the option.
+
+**Harmonic filter** (advanced settings, off by default): drops a note that starts within 2 frames (about 23 ms) of another note 12 or 19 semitones below it and has less than 0.6× its amplitude.
+
+**Measurements** were run on 13 synthesized clips: 9 known scores rendered with the Salamander samples (about 30–55 s each) plus reverb versions of 4. Several clips deliberately include real octaves and twelfths where the upper note is softer. The model ran in Node on the tfjs CPU backend. The test harness is not in the repo.
+
+| Item | Result |
+|---|---|
+| Tempo, steady tempo (11 clips) | Within 0.1% on 10. The 16th-note scale with reverb was rejected as unreliable and fell back to 120 |
+| Tempo, rubato (±12%) and random onsets | Both rejected as unreliable (fall back to 120) |
+| Tempo, linear drift (synthetic onsets) | 1–2% drift accepted (average tempo); 3% over 30 s accepted, over 90 s rejected; 5% rejected |
+| 16th-note quantization (share of consecutive onset intervals quantized correctly; 10 clips with a detected tempo) | Export grid (detected tempo + phase): 100% on every clip, also with 0.03–0.37 s of silence added at the start. Score grid (detected tempo, phase 0): 100% without leading silence, 51–100% (average 0.80–0.99) with it. Fixed 120 BPM: 18–100% (most 55–80%) |
+| Harmonic filter, overall note F1 (onset ±50 ms) | 0.813 → 0.802 with the filter. Clips without real octaves improve slightly (for example 0.969 → 0.996), clips with octave/twelfth doublings drop (for example 0.669 → 0.590). Recall of real upper octaves/twelfths falls from 47% to 34%, so it stays off |
+
+These clips are a harsher, octave-heavy set, so their F1 is not comparable with the 0.89–0.99 above.
+On this set the package defaults (onset 0.5, melodia on) score 0.804 overall versus 0.813 for the current defaults; they do better on the chord- and octave-heavy clips. The defaults are unchanged.
+The low F1 on the 16th-note scale clip (0.69) comes from the 120 ms minimum note length: its 16ths last about 115 ms. With 60 ms it rises to 0.85.
+
+**TensorFlow.js stays on 3.x for now.** `@spotify/basic-pitch` (latest is 1.0.1) depends on `@tensorflow/tfjs ^3.2.0` as a regular dependency, not a peer dependency.
+Upgrading our own packages to 4.22 works, because `vite.config.ts` aliases the package's `@tensorflow/tfjs` import, and on the CPU backend tfjs 4 gives bit-identical model output.
+Even so, it leaves two major versions in `node_modules`, and the TensorFlow.js chunk (`inference-*.js`) grows from 196 kB to 208 kB gzipped (272 kB with the WebGPU backend). WebGL/WebGPU behaviour inside the worker could not be checked in a browser.
+
+## Connect a MIDI piano (`/midi`, Web MIDI)
+
+On the MIDI preview page (`/midi`) you can connect a digital piano, keyboard or MIDI controller to the computer (USB or Bluetooth MIDI) and use it with the site. It uses the browser's [Web MIDI API](https://developer.mozilla.org/en-US/docs/Web/API/Web_MIDI_API). MIDI messages are handled **only in your browser** and are never sent to the server.
+
+The top of the page has two tabs, "📂 開啟檔案" (Open a file) and "🎹 彈奏 / 錄音" (Play / record), remembered as `yt2midi.midiTab` in `localStorage`. A chip in the corner shows whether a piano is connected and switches to the play tab. The opened file or the recording shows in the same preview below. Switching tabs doesn't interrupt the piano's sound or a recording in progress.
+
+| Feature | Details |
+|---|---|
+| Connect | Click "連接鋼琴 / 電子琴" (Connect piano). The browser asks for MIDI access only then, never on page load. Inputs and outputs are listed and follow hot-plugging. The chosen devices are remembered in `localStorage` (`yt2midi.midiInput`, `yt2midi.midiOutput`) and reconnected when they are plugged in again. With a single input and nothing chosen before, it is selected automatically |
+| Live keys | Keys held on the piano (or held by the sustain pedal, CC64) light up in amber on the keyboard and as a glow at the bottom of the waterfall. They also play with the built-in piano sound, on by default so controllers without speakers are heard; turn it off for a digital piano that makes its own sound |
+| Play with the mouse | No piano needed: press and hold the on-screen keys with the mouse or touch to play, release to stop, and drag across keys for a glissando. Like a real piano they light up and count for recording and play-along practice (fixed velocity 90, since a mouse has none). Works even in browsers without Web MIDI |
+| Play with the computer keyboard | The home row A S D F G H J K L ; ' plays white keys and the row above (W E T Y U O P) plays black keys; A is C of the current octave, 1.5 octaves in all (C4–F5 by default). The letters are shown on the on-screen keys; Z / X or the buttons below the keyboard change octave. Keys are matched by physical position, so it works with an IME switched on, and it never fires while typing in a text field or with Ctrl / ⌘ / Alt held. It can be switched off below the keyboard (stored as `yt2midi.computerKeys` in `localStorage`). Touch-only devices don't show the letters |
+| Play to the piano | With an output selected, preview playback can use the piano, the built-in sound, or both. Notes follow the player's timeline. Pause, seeking, stop, the end of the piece, switching or unplugging the output and leaving the page all send a note off for every note still on, then sustain off (CC64 = 0) and all notes off (CC123) |
+| Play-along practice | "跟彈練習" (Play along) stops the playhead at the next group of notes until you play them on the piano; a chord counts once all its notes have been pressed. Wrong keys turn red until released. Practise both hands, the right hand or the left hand: middle C (60) and up is the right hand, the same split as the waterfall colours. A finished run shows accuracy, groups right first time, correct and wrong notes, and time |
+| Record | "錄下我的彈奏" (Record) captures notes with velocity and the sustain pedal. The recording opens in the preview (waterfall, staff, full score) and "下載 .mid" downloads it: two tracks split like the transcription download, CC64 on both, and a tempo from `tempo.ts` (120 when it isn't reliable; it only sets the file's beat grid, note times are unchanged) |
+
+Code: `web/src/transcribe/midiDevice.ts` (message parsing, key and pedal state, device hub), `screenPiano.ts` (on-screen keyboard), `computerKeys.ts` (computer keyboard), `midiOut.ts` (output scheduling and all-notes-off), `practice.ts`, `recording.ts`, `MidiDevicePanel.tsx`, `PracticePanel.tsx`, `MidiRecorder.tsx`. The pure logic has unit tests that use a fake `MIDIAccess`.
+In `npm run dev`, open `/midi?midimock` for a fake device: send input from the console with `window.midiMock.send([0x90, 60, 100])` (`[0xb0, 64, 127]` for the sustain pedal); `window.midiMock.sent` logs what is sent to the output and `unplug()` / `plug()` simulate hot-plugging. Production builds don't include it.
+
+**Limitations**
+- **Supported in Chrome and Firefox (desktop). Safari and every browser on iPhone / iPad do not support Web MIDI, so a piano can't be connected there.** These browsers show an explanation; you can still play, record and practise with the mouse on the on-screen keyboard, and the rest of the site works as usual. Chromium-based browsers such as Edge also have Web MIDI but were not tested.
+- The page must be served over **HTTPS (or from localhost)**; browsers only expose Web MIDI in secure contexts.
+- The first time, the browser asks for permission to access MIDI devices. **Firefox** (108 and later) asks you to install a **site permission add-on** for the site, which is what enables Web MIDI there; per MDN, the prompt appears when MIDI devices are connected, so plug the piano in before clicking Connect. If you deny access, allow MIDI for the site in the browser's site settings and reload.
+- The built-in player doesn't play the sustain pedal of imported files; for recordings the preview lengthens notes held by the pedal instead (the downloaded file keeps CC64).
+- Only on/off pedal states are recorded (half-pedal values in between are dropped). Output uses MIDI channel 1 only.
+- Output timing relies on timers; in a background tab browsers slow timers down, so playback to the piano can stutter there.
+- Practice uses a fixed split at middle C, while the score and MIDI download split hands by range (`splitHands` in `score.ts`), so a left-hand note above middle C counts as right hand in practice.
+- Not tested with real hardware: the automated checks use a fake device (unit tests, and a headless Chrome run against `?midimock` that is not in the repo).
 
 ## Admin console (`/admin`)
 
@@ -201,7 +269,7 @@ docker compose exec db sh -c 'cat "$PGDATA"/log/*.log'
 
 ## Search and ranking
 
-- **30 per page**: for every search, whether the first page or each "load more" (with `pageToken`), the backend returns at most 30 videos. Set by `PAGE_SIZE` in `server/src/youtube.ts`.
+- **50 per page**: for every search, whether the first page or each "load more" (with `pageToken`), the backend returns at most 50 videos. Set by `PAGE_SIZE` in `server/src/youtube.ts`. `search.list` costs 100 units however many results it returns, and `videos.list` costs 1 unit per 50 IDs, so the page size is the API maximum of 50 to get the most videos for the same quota.
 - **Default sort (recommended)**: compares the following in order; videos whose creator hides the like count go last within their group:
   1. Clear licensing info (see "License badges")
   2. Has a MIDI link
@@ -224,14 +292,15 @@ Lookup order:
 1. Check L1; on a miss check L2, and a fresh L2 hit backfills L1.
 2. If L2 only has an entry that is past its fresh TTL but younger than 30 days, it is returned immediately (**stale-while-revalidate**) and refreshed in the background.
    The background refresh counts toward the site-wide daily YouTube budget but not toward the user's per-IP new-search limit; if the budget is used up, the stale entry keeps being served. A successful refresh is written to L1, L2 and the `videos` table. Each refresh is logged as a `search` event (`cached = false`, no visitor) so the quota count survives a restart; after a failed refresh the same keyword is not retried for 5 minutes.
-3. Only if there is no usable entry is YouTube called. The result is written to both L1 and L2.
+3. With no cache entry at all, the first page first tries the **site catalog search** (next section); if it finds enough, the result is returned without calling YouTube.
+4. Only if there is no usable entry is YouTube called. The result is written to both L1 and L2.
 
 Other behavior:
 - **Coalescing identical concurrent queries**: identical queries arriving at the same time hit YouTube only once.
 - **Falls back to YouTube when the database is down**: reading L2 times out after 1.5 seconds, then L2 is skipped and search still works.
 - **Automatic cleanup**: entries older than 30 days (and entries from older cache-key versions) are deleted hourly.
 - **Hit counting**: L1 hits are counted in memory and added to `search_cache.hit_count` once a minute, so the console's hit total includes them.
-- **Size**: one entry is about 20–25 KB of JSON, compressed automatically by Postgres. Under the default quota there are at most about 100 new entries per day, so the table stays a few MB.
+- **Size**: one entry is about 35–40 KB of JSON (50 videos per page), compressed automatically by Postgres. Under the default quota there are at most about 100 new entries per day, so the table stays a few MB.
 
 The search API's `cacheSource` field tells where the result came from:
 
@@ -241,10 +310,27 @@ The search API's `cacheSource` field tells where the result came from:
 | `database` | L2 hit | No |
 | `stale` | Past the fresh TTL but under 30 days old; refreshed in the background | No (the background refresh uses site-wide quota) |
 | `shared` | Joined an identical in-flight query | No |
+| `catalog` | Site catalog search: videos in this site's `videos` table updated within 30 days | No |
 | `null` | Actually called YouTube | Yes |
 
 Cache status and today's quota usage are shown in the console's "Cache" tab, where you can also clear one keyword (all pages) or the whole cache
 (`GET / DELETE /api/admin/cache?q=`).
+
+### Site catalog search (saves quota)
+
+Every result fetched from YouTube is stored in the `videos` table. When the search cache has nothing for a keyword (no L1, L2, stale entry or in-flight query), the first page first looks in `videos` for videos whose title contains the keyword. If there are enough, they are returned directly (`cacheSource: "catalog"`) and no YouTube quota is used.
+
+- **Threshold**: after the blocklist is applied, at least 8 videos must be both related and have a MIDI link (`CATALOG_MIN_MIDI` in `server/src/catalog.ts`). Search results open on the "has MIDI link" filter, and 8 videos is about one screen; with fewer, the user would probably press "load more" anyway, so it is better to ask YouTube for 50.
+- **Relevance**: the same `relevance.ts` as YouTube results, but `videos` does not store descriptions, so **only the title is matched**, with a stricter bar: at least 3/4 of the query terms must appear in the title (`CATALOG_RELEVANCE`; regular search uses 1/2). Only related videos are returned, at most one page (50), in recommended order. Queries with no terms to match (for example just "piano") skip the catalog.
+- **YouTube API policy**: only videos refreshed from YouTube within 30 days (`videos.updated_at`) are used, featured videos included. Catalog results are **not** written back to `videos` or `search_cache`, so using a video in a catalog result never resets its 30-day clock.
+- **Load more**: a catalog result's `nextPageToken` is `catalog:youtube`. "Search YouTube for more" then asks YouTube for the first page (normal cache and quota rules), and the frontend appends it, skipping videos already shown.
+- **Consistency**: the blocklist, analytics (`cached = true`, not counted as YouTube quota) and the per-user new-search limit are handled as for a cache hit.
+- **When the database is unavailable**: a catalog lookup that throws or takes over 1.5 seconds counts as "not enough", and YouTube is called as usual; search never fails because of it.
+- **Index**: migration `002_videos_title_search.sql` tries to enable `pg_trgm` and build a GIN index on `lower(title)` so terms of 3+ characters don't need a table scan. Without permission to create the extension it only logs a NOTICE, the migration still succeeds and the catalog search scans the table. Terms shorter than 3 characters (such as the CJK bigram 「卡農」) can't use a trigram index anyway; `videos` only keeps 30 days of data, so the scan is cheap.
+- **Known limitations**:
+  - Only titles are matched, so a video that names the song only in its description is not found, and Traditional vs Simplified Chinese (告白氣球 vs 告白气球) doesn't match. In those cases the threshold isn't met and YouTube is called.
+  - A single-term query (such as 「告白」 or "hello") also counts other songs whose title contains that term as related (「告白」 can return 「告白氣球」 videos). This is deliberate so that common short queries like 「卡農」 or "canon" also save quota; "search YouTube for more" is always available.
+  - Catalog results are not refreshed from YouTube in the background; a query goes back to YouTube only once its videos expire from the catalog (30 days without being refreshed by any YouTube search).
 
 ## Dashboard (home page)
 

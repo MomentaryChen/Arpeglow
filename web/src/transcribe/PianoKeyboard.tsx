@@ -1,5 +1,7 @@
 import { memo, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import type { Note } from './engine';
+import { attachComputerKeys, labelsFor, MAX_OCTAVE, MIN_OCTAVE, rangeText, setComputerKeysEnabled, shiftOctave, useComputerKeys } from './computerKeys';
+import { pressScreenKey, releaseAllScreenKeys, releaseScreenKey } from './screenPiano';
 
 const LOW = 21; // A0
 const HIGH = 108; // C8
@@ -47,19 +49,48 @@ export function activePitches(notes: Note[], position: number): Set<number> {
 interface Props {
   notes: Note[];
   position: number;
-  /** 點琴鍵試音 */
-  onKey: (pitch: number) => void;
   /** 放在鍵盤正上方、和鍵盤一起左右捲動的內容（瀑布） */
   above?: ReactNode;
+  /** 實體琴上正在按（或被延音踏板延住）的鍵 */
+  live?: Set<number>;
+  /** 練習時彈錯的鍵（標紅） */
+  wrong?: Set<number>;
+}
+
+const EMPTY = new Set<number>();
+
+/** 集合內容沒變就沿用同一個物件，88 個鍵才不會每次都重畫 */
+function useStableSet(set: Set<number>): Set<number> {
+  const key = [...set].sort((a, b) => a - b).join(',');
+  return useMemo(() => new Set(key ? key.split(',').map(Number) : []), [key]);
 }
 
 /** 88 鍵鍵盤：播放時亮起正在按的鍵 */
-export function PianoKeyboard({ notes, position, onKey, above }: Props) {
-  const active = activePitches(notes, position);
+export function PianoKeyboard({ notes, position, above, live = EMPTY, wrong = EMPTY }: Props) {
   // 只有亮起的鍵改變時才重畫 88 個鍵
-  const activeKey = [...active].sort((a, b) => a - b).join(',');
-  const activeSet = useMemo(() => new Set(activeKey ? activeKey.split(',').map(Number) : []), [activeKey]);
+  const activeSet = useStableSet(activePitches(notes, position));
+  const liveSet = useStableSet(live);
+  const wrongSet = useStableSet(wrong);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  // 在鍵盤外放開滑鼠、切走視窗、離開頁面：放開所有用滑鼠按著的鍵，不會卡音
+  useEffect(() => {
+    const up = () => releaseAllScreenKeys('pointer');
+    addEventListener('pointerup', up);
+    addEventListener('pointercancel', up);
+    addEventListener('blur', up);
+    return () => {
+      removeEventListener('pointerup', up);
+      removeEventListener('pointercancel', up);
+      removeEventListener('blur', up);
+      up();
+    };
+  }, []);
+
+  // 電腦鍵盤彈奏：頁面上有鋼琴鍵盤時才聽按鍵
+  useEffect(() => attachComputerKeys(), []);
+  const ck = useComputerKeys();
+  const labels = useMemo(() => (ck.enabled ? labelsFor(ck.octave) : NO_LABELS), [ck.enabled, ck.octave]);
 
   // 螢幕比鍵盤窄（手機）時會左右捲動：一開始置中在中央 C，播放時亮起的鍵跑出畫面就捲過去
   useEffect(() => {
@@ -68,22 +99,49 @@ export function PianoKeyboard({ notes, position, onKey, above }: Props) {
   }, []);
   useEffect(() => {
     const el = scrollRef.current;
-    if (!el || el.scrollWidth <= el.clientWidth || activeSet.size === 0) return;
-    const xs = [...activeSet].map((p) => keyCenter(el, p));
+    const shown = [...activeSet, ...liveSet];
+    if (!el || el.scrollWidth <= el.clientWidth || shown.length === 0) return;
+    const xs = shown.map((p) => keyCenter(el, p));
     const lo = Math.min(...xs);
     const hi = Math.max(...xs);
     const margin = 24;
     if (lo >= el.scrollLeft + margin && hi <= el.scrollLeft + el.clientWidth - margin) return;
     el.scrollTo({ left: (lo + hi) / 2 - el.clientWidth / 2, behavior: 'smooth' });
-  }, [activeSet]);
+  }, [activeSet, liveSet]);
 
   return (
-    <div className={`kbd-scroll${above ? ' with-fall' : ''}`} ref={scrollRef}>
-      {above}
-      <Keys active={activeSet} onKey={onKey} />
-    </div>
+    <>
+      <div className={`kbd-scroll${above ? ' with-fall' : ''}`} ref={scrollRef}>
+        {above}
+        <Keys active={activeSet} live={liveSet} wrong={wrongSet} labels={labels} />
+      </div>
+      <div className="kbd-legend small">
+        {ck.enabled ? (
+          <>
+            <span>
+              ⌨️ 電腦鍵盤彈奏：按琴鍵上標的字母（中間一排是白鍵、上一排是黑鍵），目前 <strong>{rangeText(ck.octave)}</strong>
+            </span>
+            <span className="kbd-octave">
+              <button className="btn" onClick={() => shiftOctave(-1)} disabled={ck.octave <= MIN_OCTAVE} title="降八度（Z）">
+                Z 低八度
+              </button>
+              <button className="btn" onClick={() => shiftOctave(1)} disabled={ck.octave >= MAX_OCTAVE} title="升八度（X）">
+                X 高八度
+              </button>
+            </span>
+          </>
+        ) : (
+          <span className="muted">⌨️ 電腦鍵盤彈奏已關閉</span>
+        )}
+        <label className="kbd-toggle muted">
+          <input type="checkbox" checked={ck.enabled} onChange={(e) => setComputerKeysEnabled(e.target.checked)} /> 顯示按鍵並用電腦鍵盤彈
+        </label>
+      </div>
+    </>
   );
 }
+
+const NO_LABELS = new Map<number, string>();
 
 /** 某個音高的琴鍵中心在捲動內容中的 x 座標（px） */
 function keyCenter(el: HTMLDivElement, pitch: number): number {
@@ -91,23 +149,40 @@ function keyCenter(el: HTMLDivElement, pitch: number): number {
   return r.x + r.w / 2;
 }
 
-const Keys = memo(function Keys({ active, onKey }: { active: Set<number>; onKey: (pitch: number) => void }) {
+interface KeysProps {
+  active: Set<number>;
+  live: Set<number>;
+  wrong: Set<number>;
+  /** 音高 → 電腦鍵盤的鍵帽字 */
+  labels: Map<number, string>;
+}
+
+const Keys = memo(function Keys({ active, live, wrong, labels }: KeysProps) {
   const w = 100 / WHITE_COUNT;
   return (
-    <div className="kbd" role="group" aria-label="鋼琴鍵盤，點琴鍵可以試音">
+    <div className="kbd" role="group" aria-label="鋼琴鍵盤，可以用滑鼠或觸控按住琴鍵彈奏">
       {KEYS.map((k) => (
         <button
           key={k.pitch}
           type="button"
-          className={`${k.black ? 'kbd-black' : 'kbd-white'}${active.has(k.pitch) ? ' on' : ''}`}
+          className={`${k.black ? 'kbd-black' : 'kbd-white'}${active.has(k.pitch) ? ' on' : ''}${live.has(k.pitch) ? ' live' : ''}${wrong.has(k.pitch) ? ' wrong' : ''}`}
           style={k.black ? { left: `${(k.slot + 1) * w - w * 0.3}%`, width: `${w * 0.6}%` } : { left: `${k.slot * w}%`, width: `${w}%` }}
           onPointerDown={(e) => {
+            if (e.button !== 0) return;
             e.preventDefault();
-            onKey(k.pitch);
+            // 觸控會自動捕捉指標，放掉才能滑到隔壁的鍵（刮奏）
+            if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+            pressScreenKey(k.pitch);
           }}
+          onPointerEnter={(e) => {
+            if (e.buttons & 1) pressScreenKey(k.pitch); // 按著滑過來
+          }}
+          onPointerLeave={() => releaseScreenKey(k.pitch)}
+          onPointerUp={() => releaseScreenKey(k.pitch)}
           tabIndex={-1}
-          aria-label={`MIDI ${k.pitch}`}
+          aria-label={`MIDI ${k.pitch}${labels.has(k.pitch) ? `，電腦鍵盤 ${labels.get(k.pitch)}` : ''}`}
         >
+          {labels.has(k.pitch) && <kbd className="kbd-hint">{labels.get(k.pitch)}</kbd>}
           {k.pitch % 12 === 0 && <span>C{k.pitch / 12 - 1}</span>}
         </button>
       ))}

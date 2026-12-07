@@ -2,22 +2,29 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Accidental, Beam, Dot, Formatter, Renderer, Stave, StaveConnector, StaveNote, StaveTie, Voice } from 'vexflow/bravura';
 import type { Note } from './engine';
 import { fmtTime } from './MidiPreview';
-import { buildScore, DURATIONS, Q_PER_BEAT, type Measure, type ScoreEvent } from './score';
+import { buildScore, DURATIONS, Q_PER_BEAT, staffStep, vexKey, type Measure, type ScoreEvent } from './score';
 import { beatToSec, keySpec, secToBeat, type Timing } from './timing';
 
-/* 版面（px）。VexFlow 的 Stave 第一條線在 y + 40 */
+/* 版面（px）。VexFlow 的 Stave 第一條線在 y + 40，線距 10（一級 = 5） */
 const PAD_X = 28;
-const TOP = 30;
-const BASS_OFFSET = 100; // 低音譜 Stave 相對高音譜的 y
-const SYSTEM_GAP = 250; // 相鄰兩行大譜表的 y 間距
+const TOP = 16;
+/** 曲名佔的高度 */
+const TITLE_H = 58;
 const LINE_TOP = 40; // Stave y → 第一條線
-const STAFF_SPAN = BASS_OFFSET + 80; // 高音譜第一條線 → 低音譜最後一條線（+40）
+/** 高音譜下緣到低音譜上緣的最小距離 */
+const MIN_GAP = 60;
+/** 相鄰兩行大譜表之間（上一行最低的東西 → 下一行最高的東西）至少留這麼多 */
+const SYSTEM_SPACE = 34;
+/* 譜線的位置（staffStep：C4 = 28） */
+const TREBLE_TOP_STEP = 38; // F5
+const TREBLE_BOTTOM_STEP = 30; // E4
+const BASS_TOP_STEP = 26; // A3
+const BASS_BOTTOM_STEP = 18; // G2
+/** 符桿長度（級） */
+const STEM = 7;
 
 const MIN_LOGICAL_W = 520;
 const ZOOMS = [0.7, 0.85, 1, 1.15, 1.3, 1.5, 1.75];
-
-const SHARP_NAMES = ['c', 'c#', 'd', 'd#', 'e', 'f', 'f#', 'g', 'g#', 'a', 'a#', 'b'];
-const FLAT_NAMES = ['c', 'db', 'd', 'eb', 'e', 'f', 'gb', 'g', 'ab', 'a', 'bb', 'b'];
 
 interface Built {
   tv: Voice;
@@ -28,7 +35,6 @@ interface Built {
 
 /** 建一個小節的 VexFlow 物件（音符、聲部、符槓）。VexFlow 的物件只能排版一次，量寬度和正式繪製各建一次 */
 function buildMeasure(m: Measure, fifths: number): Built {
-  const names = fifths < 0 ? FLAT_NAMES : SHARP_NAMES;
   const drawn: Built['drawn'] = [];
   const beams: Beam[] = [];
   const voices = (['treble', 'bass'] as const).map((staff) => {
@@ -37,7 +43,7 @@ function buildMeasure(m: Measure, fifths: number): Built {
       const d = ev.wholeRest ? { code: 'w', dots: 0 } : DURATIONS[ev.dur];
       const note = new StaveNote({
         clef: staff,
-        keys: rest ? [staff === 'treble' ? 'b/4' : 'd/3'] : ev.pitches.map((p) => `${names[p % 12]}/${Math.floor(p / 12) - 1}`),
+        keys: rest ? [staff === 'treble' ? 'b/4' : 'd/3'] : ev.pitches.map((p) => vexKey(p, fifths)),
         duration: d.code + (rest ? 'r' : ''),
         dots: d.dots,
         auto_stem: true,
@@ -49,7 +55,10 @@ function buildMeasure(m: Measure, fifths: number): Built {
     });
     const voice = new Voice({ num_beats: m.num, beat_value: m.den }).setMode(Voice.Mode.SOFT).addTickables(notes);
     Accidental.applyAccidentals([voice], keySpec(fifths));
-    beams.push(...Beam.generateBeams(notes, { groups: Beam.getDefaultBeamGroups(`${m.num}/${m.den}`) }));
+    const bs = Beam.generateBeams(notes, { groups: Beam.getDefaultBeamGroups(`${m.num}/${m.den}`) });
+    // 預設的符槓可以很斜（跟著音高大幅上下），放平一點比較好讀
+    for (const b of bs) Object.assign(b.render_options, { max_slope: 0.1, min_slope: -0.1 });
+    beams.push(...bs);
     return voice;
   });
   return { tv: voices[0], bv: voices[1], beams, drawn };
@@ -72,11 +81,13 @@ interface Layout {
   placed: Placed[];
   /** 每行大譜表的高音譜第一條線 y */
   systemY: number[];
+  /** 每行大譜表從高音譜第一條線到低音譜最後一條線的高度 */
+  systemSpan: number[];
   events: { start: number; end: number; el: SVGElement | undefined }[];
 }
 
 /** 排版並把整份譜畫進 host（清掉原本的內容） */
-function render(host: HTMLDivElement, measures: Measure[], timing: Timing, width: number): Layout {
+function render(host: HTMLDivElement, measures: Measure[], timing: Timing, width: number, title?: string): Layout {
   host.innerHTML = '';
   const key = keySpec(timing.fifths);
   const avail = width - PAD_X * 2;
@@ -109,18 +120,66 @@ function render(host: HTMLDivElement, measures: Measure[], timing: Timing, width
     i = j;
   }
 
-  const height = TOP + systems.length * SYSTEM_GAP + 10;
+  // 每一行依實際的音域留空間：加線多的行（很高或很低的音）不要和上下行擠在一起，音域窄的行也不要空太多
+  const extents = systems.map((sys) => {
+    // 單位：級，相對於各自譜表的上 / 下緣；符頭在中線以上符桿朝下，以下朝上
+    let above = 0;
+    let trebleBelow = 0;
+    let bassAbove = 0;
+    let below = 0;
+    for (const m of measures.slice(sys.from, sys.to)) {
+      for (const ev of m.treble)
+        for (const p of ev.pitches) {
+          const st = staffStep(p, timing.fifths);
+          const stemUp = st < 34;
+          above = Math.max(above, (stemUp ? st + STEM : st) - TREBLE_TOP_STEP);
+          trebleBelow = Math.max(trebleBelow, TREBLE_BOTTOM_STEP - (stemUp ? st : st - STEM));
+        }
+      for (const ev of m.bass)
+        for (const p of ev.pitches) {
+          const st = staffStep(p, timing.fifths);
+          const stemUp = st < 22;
+          bassAbove = Math.max(bassAbove, (stemUp ? st + STEM : st) - BASS_TOP_STEP);
+          below = Math.max(below, BASS_BOTTOM_STEP - (stemUp ? st : st - STEM));
+        }
+    }
+    const gap = Math.max(MIN_GAP, (Math.max(0, trebleBelow) + Math.max(0, bassAbove)) * 5 + 24);
+    return { above: Math.max(0, above) * 5 + 8, gap, below: Math.max(0, below) * 5 + 8 };
+  });
+  const lineTops: number[] = [];
+  let cursorY = TOP + (title ? TITLE_H : 0);
+  extents.forEach((e, si) => {
+    // 第一行上方還有速度記號，其他行有小節號
+    const top = Math.max(e.above, si === 0 ? 40 : 22);
+    lineTops.push(cursorY + top);
+    cursorY += top + 80 + e.gap + e.below + SYSTEM_SPACE;
+  });
+  const height = cursorY - SYSTEM_SPACE + 16;
+
   const renderer = new Renderer(host, Renderer.Backends.SVG);
   renderer.resize(width, height);
   const ctx = renderer.getContext();
+  if (title) {
+    ctx.save();
+    ctx.setFont('Georgia, "Times New Roman", serif', 20);
+    // 太長的曲名截斷加「…」，不要超出紙面
+    let text = title;
+    while (text.length > 1 && ctx.measureText(text).width > width - PAD_X * 2) text = text.slice(0, -2) + '…';
+    const w = ctx.measureText(text).width;
+    ctx.fillText(text, Math.max(PAD_X, (width - w) / 2), TOP + 26);
+    ctx.restore();
+  }
 
   const placed: Placed[] = [];
   const systemY: number[] = [];
+  const systemSpan: number[] = [];
   const allDrawn: (Built['drawn'][number] & { system: number })[] = [];
 
   systems.forEach((sys, si) => {
-    const y = TOP + si * SYSTEM_GAP;
-    systemY.push(y + LINE_TOP);
+    const y = lineTops[si] - LINE_TOP;
+    const BASS_OFFSET = 40 + extents[si].gap;
+    systemY.push(lineTops[si]);
+    systemSpan.push(BASS_OFFSET + 40);
     const natural = minW.slice(sys.from, sys.to).reduce((a, b) => a + b, 0);
     const fixed = prefixW(measures[sys.from].showMeter) + measures.slice(sys.from + 1, sys.to).filter((m) => m.showMeter).length * meterW;
     const last = si === systems.length - 1;
@@ -201,7 +260,7 @@ function render(host: HTMLDivElement, measures: Measure[], timing: Timing, width
     .filter((d) => d.ev.pitches.length > 0)
     .map((d) => ({ start: d.ev.start, end: d.ev.start + d.ev.dur, el: d.note.getSVGElement() }))
     .sort((a, b) => a.start - b.start);
-  return { width, height, placed, systemY, events };
+  return { width, height, placed, systemY, systemSpan, events };
 }
 
 interface Props {
@@ -240,6 +299,8 @@ export default function FullScore({ notes, timing, title, duration, position, pl
   const [layout, setLayout] = useState<Layout | null>(null);
   const [error, setError] = useState<string | null>(null);
   const lit = useRef<Set<SVGElement>>(new Set());
+  /** 滑鼠所在位置會跳到的音，點之前先用虛線框標出來 */
+  const [hover, setHover] = useState<{ q: number; x: number; system: number } | null>(null);
   const lastSystem = useRef(-1);
 
   const measures = useMemo(() => buildScore(notes, timing), [notes, timing]);
@@ -272,7 +333,7 @@ export default function FullScore({ notes, timing, title, duration, position, pl
       try {
         lit.current.clear();
         lastSystem.current = -1;
-        setLayout(render(host, measures, timing, logicalW));
+        setLayout(render(host, measures, timing, logicalW, title));
         setError(null);
       } catch (e) {
         console.error(e);
@@ -280,7 +341,7 @@ export default function FullScore({ notes, timing, title, duration, position, pl
       }
     }, 30);
     return () => clearTimeout(id);
-  }, [measures, timing, logicalW, ready]);
+  }, [measures, timing, logicalW, ready, title]);
 
   // Esc 關閉、空白鍵播放 / 暫停；開著時背後的頁面不要捲
   useEffect(() => {
@@ -318,7 +379,7 @@ export default function FullScore({ notes, timing, title, duration, position, pl
     if (q >= a[a.length - 1].q) x = a[a.length - 1].x;
     const y = layout.systemY[p.system];
     cur.style.transform = `translate(${x - 7}px, ${y - 14}px)`;
-    cur.style.height = `${STAFF_SPAN + 28}px`;
+    cur.style.height = `${layout.systemSpan[p.system] + 28}px`;
 
     const now = new Set<SVGElement>();
     for (const ev of layout.events) {
@@ -340,26 +401,39 @@ export default function FullScore({ notes, timing, title, duration, position, pl
     }
   }, [layout, position, timing, playing, zoom]);
 
-  function seekAt(e: MouseEvent<HTMLDivElement>) {
-    if (!layout) return;
+  /** 滑鼠位置對應的跳轉目標（最靠近的音，不內插到音和音之間）與它在譜面上的位置 */
+  function targetAt(e: MouseEvent<HTMLDivElement>): { q: number; x: number; system: number } | null {
+    if (!layout) return null;
     const r = e.currentTarget.getBoundingClientRect();
     const x = (e.clientX - r.left) / zoom;
     const y = (e.clientY - r.top) / zoom;
-    const system = layout.systemY.findIndex((sy) => y >= sy - 60 && y < sy + STAFF_SPAN + 60);
-    if (system < 0) return;
+    // 最靠近的那一行（點在兩行之間的空白時，算離得近的那行；離太遠就不算）
+    let system = -1;
+    let best = 80;
+    layout.systemY.forEach((sy, i) => {
+      const d = y < sy ? sy - y : Math.max(0, y - (sy + layout.systemSpan[i]));
+      if (d < best) [best, system] = [d, i];
+    });
+    if (system < 0) return null;
     const row = layout.placed.filter((p) => p.system === system);
     const p = row.find((pp) => x < pp.x1) ?? row[row.length - 1];
-    if (!p) return;
-    let q = p.m.start;
+    if (!p) return null;
     const a = p.anchors;
+    let k = 0;
     for (let i = 0; i + 1 < a.length; i++) {
       if (x >= a[i].x && x < a[i + 1].x) {
-        // 點在哪個音附近就跳到那個音，不內插到音和音之間
-        q = x - a[i].x < a[i + 1].x - x || i + 1 === a.length - 1 ? a[i].q : a[i + 1].q;
+        k = x - a[i].x < a[i + 1].x - x || i + 1 === a.length - 1 ? i : i + 1;
         break;
       }
     }
-    onSeek(Math.max(0, Math.min(duration, beatToSec(timing, q / Q_PER_BEAT))));
+    return { q: a[k].q, x: a[k].x, system };
+  }
+
+  function seekAt(e: MouseEvent<HTMLDivElement>) {
+    const t = targetAt(e);
+    if (!t) return;
+    setHover(null);
+    onSeek(Math.max(0, Math.min(duration, beatToSec(timing, t.q / Q_PER_BEAT))));
   }
 
   const meter = timing.meters[0];
@@ -382,6 +456,7 @@ export default function FullScore({ notes, timing, title, duration, position, pl
                 type="number"
                 min={30}
                 max={260}
+                key={Math.round(timing.tempos[0].bpm)}
                 defaultValue={Math.round(timing.tempos[0].bpm)}
                 onBlur={(e) => onBpm(clampBpm(e.target.valueAsNumber))}
                 onKeyDown={(e) => e.key === 'Enter' && onBpm(clampBpm(e.currentTarget.valueAsNumber))}
@@ -405,15 +480,31 @@ export default function FullScore({ notes, timing, title, duration, position, pl
       </div>
       {timing.assumed && (
         <div className="score-note muted small">
-          這份音樂沒有拍子資訊，先假設 4/4 拍、♩ = {Math.round(timing.tempos[0].bpm)}。調成曲子實際的速度，小節才會對得準。
+          {timing.estimated
+            ? `速度和拍號（♩ = ${Math.round(timing.tempos[0].bpm)}、${meter.num}/${meter.den}）是從音符自動估計的；不對的話可以改成曲子實際的速度。`
+            : `這份音樂沒有拍子資訊，先假設 ${meter.num}/${meter.den} 拍、♩ = ${Math.round(timing.tempos[0].bpm)}。調成曲子實際的速度，小節才會對得準。`}
         </div>
       )}
       <div className="score-scroll" ref={scrollRef}>
-        <div className="score-paper" style={{ width: width || undefined, height: layout ? layout.height * zoom : undefined }} onClick={seekAt}>
+        <div className="score-paper" style={{ width: width || undefined, height: layout ? layout.height * zoom : undefined }} onClick={seekAt} onMouseMove={(e) => {
+            const t = targetAt(e);
+            setHover((h) => (h?.q === t?.q && h?.system === t?.system ? h : t));
+          }} onMouseLeave={() => setHover(null)}>
           <div className="score-canvas" style={{ width: logicalW, transform: zoom !== 1 ? `scale(${zoom})` : undefined }}>
             <div ref={hostRef} />
             {layout && <div className="score-cursor" ref={cursorRef} />}
+            {layout && hover && layout.systemY[hover.system] !== undefined && (
+              <div
+                className="score-hover"
+                style={{
+                  transform: `translate(${hover.x - 7}px, ${layout.systemY[hover.system] - 14}px)`,
+                  height: layout.systemSpan[hover.system] + 28,
+                }}
+              />
+            )}
           </div>
+          {/* 最上層的透明點擊層：點擊、hover 只看座標，命中測試到這裡就停，不用走過上千個 SVG 元素 */}
+          <div className="score-hit" aria-hidden />
           {!layout && !error && <div className="score-busy muted">排版中…</div>}
           {error && <div className="score-busy">{error}</div>}
         </div>
