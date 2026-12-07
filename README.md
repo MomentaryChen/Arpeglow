@@ -120,16 +120,19 @@ most of the extra notes with the package defaults were octave and twelfth overto
 Before this, 42 seconds of audio left 268 tensors (42 MB) behind.
 
 **Tempo**: `tempo.ts` estimates one tempo and beat phase from the note onsets (onset autocorrelation with a prior around 110 BPM, then a fine search). The result is folded into 60–180 BPM.
-If fewer than 60% of the onsets (above chance) land on the 16th-note grid, the estimate is discarded and the score falls back to 120 BPM. This happens with rubato, free time or heavy drift.
+Reliability is checked in 10-second windows, each aligned to its own beat phase. If, after subtracting what random timing would give, less than 60% of the onsets land on the 16th-note grid, the estimate is discarded and the score falls back to 120 BPM.
+This happens with rubato, free time, or drift above about 3%. Slow drift is accepted, and the score uses the average tempo.
 The score shows the detected tempo by default and you can still change it. The MIDI download always uses the same tempo the score shows.
 Known limits:
 - One tempo for the whole piece.
 - No downbeat or meter detection (always 4/4).
 - Very fast pieces may come out at half tempo.
+- Triplets and 6/8 were not tested.
+- The score view uses the tempo but not the beat phase: its grid starts at 0 s. Only the quantized MIDI export uses the phase (see the measurements).
 
 **MIDI export**: the file has the tempo and 4/4, and two tracks split at middle C: right hand from C4 up, left hand below, the same split as the treble and bass staves.
 "Align to beat" quantizes onsets and ends to 16ths with the same rule the score uses (`quantizeNote` in `score.ts`), on a grid starting at the detected beat phase.
-It is off by default: with a wrong tempo, an unquantized file still sounds right but a quantized one doesn't.
+It is off by default: with a wrong tempo, an unquantized file still sounds right but a quantized one doesn't. When the tempo drifts, a warning appears next to the option.
 
 **Harmonic filter** (advanced settings, off by default): drops a note that starts within 2 frames (about 23 ms) of another note 12 or 19 semitones below it and has less than 0.6× its amplitude.
 
@@ -139,14 +142,17 @@ It is off by default: with a wrong tempo, an unquantized file still sounds right
 |---|---|
 | Tempo, steady tempo (11 clips) | Within 0.1% on 10. The 16th-note scale with reverb was rejected as unreliable and fell back to 120 |
 | Tempo, rubato (±12%) and random onsets | Both rejected as unreliable (fall back to 120) |
-| 16th-note quantization (onset intervals quantized correctly) | 100% with the detected tempo on every steady clip, versus 18–100% (most 55–80%) with a fixed 120 BPM |
+| Tempo, linear drift (synthetic onsets) | 1–2% drift accepted (average tempo); 3% over 30 s accepted, over 90 s rejected; 5% rejected |
+| 16th-note quantization (share of consecutive onset intervals quantized correctly; 10 clips with a detected tempo) | Export grid (detected tempo + phase): 100% on every clip, also with 0.03–0.37 s of silence added at the start. Score grid (detected tempo, phase 0): 100% without leading silence, 51–100% (average 0.80–0.99) with it. Fixed 120 BPM: 18–100% (most 55–80%) |
 | Harmonic filter, overall note F1 (onset ±50 ms) | 0.813 → 0.802 with the filter. Clips without real octaves improve slightly (for example 0.969 → 0.996), clips with octave/twelfth doublings drop (for example 0.669 → 0.590). Recall of real upper octaves/twelfths falls from 47% to 34%, so it stays off |
 
 These clips are a harsher, octave-heavy set, so their F1 is not comparable with the 0.89–0.99 above.
+On this set the package defaults (onset 0.5, melodia on) score 0.804 overall versus 0.813 for the current defaults; they do better on the chord- and octave-heavy clips. The defaults are unchanged.
+The low F1 on the 16th-note scale clip (0.69) comes from the 120 ms minimum note length: its 16ths last about 115 ms. With 60 ms it rises to 0.85.
 
 **TensorFlow.js stays on 3.x for now.** `@spotify/basic-pitch` (latest is 1.0.1) depends on `@tensorflow/tfjs ^3.2.0` as a regular dependency, not a peer dependency.
 Upgrading our own packages to 4.22 works, because `vite.config.ts` aliases the package's `@tensorflow/tfjs` import, and on the CPU backend tfjs 4 gives bit-identical model output.
-Even so, it leaves two major versions in `node_modules`, and the worker chunk grows from 196 kB to 208 kB gzipped (272 kB with the WebGPU backend). WebGL/WebGPU behaviour inside the worker could not be checked in a browser.
+Even so, it leaves two major versions in `node_modules`, and the TensorFlow.js chunk (`inference-*.js`) grows from 196 kB to 208 kB gzipped (272 kB with the WebGPU backend). WebGL/WebGPU behaviour inside the worker could not be checked in a browser.
 
 ## Admin console (`/admin`)
 
