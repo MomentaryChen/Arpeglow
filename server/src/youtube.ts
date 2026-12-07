@@ -186,7 +186,10 @@ export function parseVideoId(input: string): string | null {
   try {
     const u = new URL(s);
     const host = u.hostname.replace(/^(www|m|music)\./, '');
-    if (host === 'youtu.be') return u.pathname.slice(1, 12) || null;
+    if (host === 'youtu.be') {
+      const m = u.pathname.match(/^\/([\w-]{11})/);
+      return m ? m[1] : null;
+    }
     if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
       const v = u.searchParams.get('v');
       if (v && /^[\w-]{11}$/.test(v)) return v;
