@@ -6,7 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-07
+
+Connect a MIDI piano to light up, record, play along and preview through it (or play with the mouse and computer keyboard), Audio to MIDI detects tempo and exports two-hand MIDI, the score finds bars, meter, key and hand split on its own, and search serves first pages from the site's catalog with 50 results per page to save YouTube quota.
+
 ### Added
+
+- **Intro page** (`/intro`): feature overview, step-by-step usage for search, Audio to MIDI and MIDI preview, privacy notes, FAQ and an open-source section (Apache-2.0 summary, tech stack, self-hosting, contributing, third-party acknowledgements). 「介紹」 replaces 「關於」 in the top nav, the home, about page and footer link to it, and the top bar has a GitHub link.
 
 - **Site catalog search saves YouTube quota**: when the search cache has nothing for a keyword, the first page now looks in the site's own `videos` table (videos fetched from YouTube in the last 30 days) before calling YouTube. If at least 8 videos are related (3/4 of the query terms in the title) and have a MIDI link after the blocklist is applied, they are returned with `cacheSource: "catalog"` and no quota is used; otherwise search goes to YouTube as before. Catalog results are never written back to `videos` or the search cache, so the 30-day limit is not reset. "Load more" on a catalog result asks YouTube for the first page. If the database is unavailable or slow (1.5 s), search falls back to YouTube. Migration `002_videos_title_search.sql` adds an optional `pg_trgm` index on video titles; if the extension can't be created the migration still succeeds.
 - The search API's `cacheSource` is now in the frontend `SearchResponse` type, including the new `catalog` value. Catalog results show "videos collected by this site in the last 30 days" and the load-more button reads "到 YouTube 搜尋更多影片".
@@ -155,6 +161,7 @@ First release: search YouTube for creator-shared MIDI files, plus an in-browser 
 - Transcription defaults tuned from accuracy tests (onset threshold 0.7, melodia trick off), which removes most octave/12th harmonic false positives.
 - Admin UI aligned with backend error codes; setup mode no longer sticks after first-admin setup.
 
+[1.5.0]: https://github.com/MomentaryChen/yt2MIDI/releases/tag/v1.5.0
 [1.4.0]: https://github.com/MomentaryChen/yt2MIDI/releases/tag/v1.4.0
 [1.3.0]: https://github.com/MomentaryChen/yt2MIDI/releases/tag/v1.3.0
 [1.2.0]: https://github.com/MomentaryChen/yt2MIDI/releases/tag/v1.2.0
