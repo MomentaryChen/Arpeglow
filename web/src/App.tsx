@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, getConfig, giveConsent, hasConsent, searchVideos, track, trackPageView } from './api';
-import { isLicenseClear, SORT_OPTIONS, sortVideos, type SortKey } from './sort';
+import { isLicenseClear, isRelevant, SORT_OPTIONS, sortVideos, type SortKey } from './sort';
 import type { SiteConfig, VideoResult } from './types';
 import { VideoCard, VideoCardSkeleton } from './components/VideoCard';
 import { Detail } from './components/Detail';
@@ -73,6 +73,8 @@ function PublicApp() {
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<VideoResult | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
+  /** 「可能不相關」的影片預設收起來 */
+  const [showOffTopic, setShowOffTopic] = useState(false);
   const [sort, setSort] = useState<SortKey>('recommended');
   const [page, setPage] = useState(1);
   const abortRef = useRef<AbortController | null>(null);
@@ -151,6 +153,11 @@ function PublicApp() {
     try {
       const res = await searchVideos(q, { pageToken, page: nextPageNo, signal: ctrl.signal });
       setPage(nextPageNo);
+      // 新搜尋：有附 MIDI 的相關影片就直接只顯示它們，一部都沒有才顯示全部
+      if (!pageToken) {
+        setFilter(res.items.some((v) => isRelevant(v) && v.hasMidiLink) ? 'midi' : 'all');
+        setShowOffTopic(false);
+      }
       setItems((prev) => {
         if (!pageToken) return res.items;
         const seen = new Set(prev.map((v) => v.id));
@@ -216,12 +223,26 @@ function PublicApp() {
     navigate('/');
   }
 
-  // 「載入更多」後整份清單重新排序，順序才會正確
+  // 「載入更多」後整份清單重新排序，順序才會正確；跟歌名對不上的影片另外收起來
   const activeTest = FILTERS.find((f) => f.key === filter)!.test;
-  const visible = useMemo(() => sortVideos(items.filter(activeTest), sort), [items, activeTest, sort]);
+  const relevantItems = useMemo(() => items.filter(isRelevant), [items]);
+  const offTopic = useMemo(() => items.filter((v) => !isRelevant(v)), [items]);
+  const visible = useMemo(() => sortVideos(relevantItems.filter(activeTest), sort), [relevantItems, activeTest, sort]);
+  const visibleOffTopic = useMemo(() => sortVideos(offTopic.filter(activeTest), sort), [offTopic, activeTest, sort]);
   const counts = useMemo(
-    () => Object.fromEntries(FILTERS.map((f) => [f.key, items.filter(f.test).length])) as Record<Filter, number>,
-    [items],
+    () => Object.fromEntries(FILTERS.map((f) => [f.key, relevantItems.filter(f.test).length])) as Record<Filter, number>,
+    [relevantItems],
+  );
+  /** 結果全部都對不上歌名：直接列出來，但標示可能不相關 */
+  const onlyOffTopic = relevantItems.length === 0 && offTopic.length > 0;
+  const renderList = (list: VideoResult[]) => (
+    <ul className="list">
+      {list.map((v) => (
+        <li key={v.id}>
+          <VideoCard video={v} selected={selected?.id === v.id} onSelect={select} />
+        </li>
+      ))}
+    </ul>
   );
 
   const cfg = config ?? FALLBACK_CONFIG;
@@ -311,7 +332,8 @@ function PublicApp() {
                       '搜尋中…'
                     ) : (
                       <>
-                        找到 {items.length} 部影片，其中 <b>{counts.midi} 部附 MIDI 連結</b> · 搜尋結果來自 YouTube
+                        找到 {relevantItems.length} 部相關影片，其中 <b>{counts.midi} 部附 MIDI 連結</b>
+                        {offTopic.length > 0 && `（另有 ${offTopic.length} 部可能不相關）`} · 搜尋結果來自 YouTube
                       </>
                     )}
                   </div>
@@ -351,6 +373,22 @@ function PublicApp() {
                     </li>
                   ))}
                 </ul>
+              ) : onlyOffTopic ? (
+                <>
+                  <div className="empty-state compact">
+                    <strong>沒有找到標題或說明提到「{query}」的影片</strong>
+                    下面是 YouTube 回傳的其他結果，可能和這首歌無關。試試英文歌名、原曲名稱，或加上歌手名字。
+                  </div>
+                  {visibleOffTopic.length > 0 ? (
+                    renderList(visibleOffTopic)
+                  ) : (
+                    <div className="empty-state compact">
+                      <button className="btn" onClick={() => setFilter('all')}>
+                        顯示全部 {offTopic.length} 部
+                      </button>
+                    </div>
+                  )}
+                </>
               ) : visible.length === 0 && !error ? (
                 <div className="empty-state">
                   <div className="big">🎼</div>
@@ -372,13 +410,24 @@ function PublicApp() {
                   )}
                 </div>
               ) : (
-                <ul className="list">
-                  {visible.map((v) => (
-                    <li key={v.id}>
-                      <VideoCard video={v} selected={selected?.id === v.id} onSelect={select} />
-                    </li>
-                  ))}
-                </ul>
+                <>
+                  {filter === 'all' && counts.midi === 0 && !loading && (
+                    <p className="no-midi-note">
+                      目前載入的相關影片都沒有附 MIDI 連結。可以載入更多影片，或用
+                      <Link to="/transcribe">音檔轉 MIDI</Link>自己轉一份。
+                    </p>
+                  )}
+                  {renderList(visible)}
+                </>
+              )}
+
+              {!onlyOffTopic && visibleOffTopic.length > 0 && (
+                <div className="off-topic">
+                  <button className="btn" aria-expanded={showOffTopic} onClick={() => setShowOffTopic((s) => !s)}>
+                    {showOffTopic ? '收起' : '顯示'} {visibleOffTopic.length} 部可能和「{query}」無關的影片
+                  </button>
+                  {showOffTopic && renderList(visibleOffTopic)}
+                </div>
               )}
 
               {nextPage && items.length > 0 && (

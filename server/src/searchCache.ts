@@ -40,7 +40,7 @@ export class SearchCache {
   }
 
   /** 資料格式改變時遞增版本，舊版快取自然失效 */
-  static readonly VERSION = 'v3';
+  static readonly VERSION = 'v4';
 
   key(query: string, pageToken?: string) {
     return `${SearchCache.VERSION}:${normalizeQuery(query)}|${pageToken ?? ''}`;
