@@ -163,12 +163,13 @@ rubato、無固定節拍、漂移超過約 3% 時都會這樣；慢慢漂移的�
 | 連接 | 按「連接鋼琴 / 電子琴」才向瀏覽器要求 MIDI 權限，不會一進頁面就跳出詢問。列出輸入與輸出裝置，支援熱插拔。選的裝置記在 `localStorage`（`yt2midi.midiInput`、`yt2midi.midiOutput`），再次插上時自動接回。只有一個輸入裝置、之前也沒選過時，自動選它 |
 | 即時顯示 | 琴上按著（或被延音踏板 CC64 延住）的鍵，在鍵盤上亮成琥珀色，瀑布底部也會亮起。預設也會用內建鋼琴音色發聲，沒有喇叭的控制器也聽得到；數位鋼琴本身會發聲時可以關掉 |
 | 用滑鼠彈 | 不接琴也能彈：用滑鼠或觸控按住螢幕上的琴鍵發聲，放開停止，按著滑過去可以刮奏。和實體琴一樣會亮鍵，也算進錄音與跟彈練習（滑鼠沒有力度，固定用 90）。瀏覽器不支援 Web MIDI 時也能用 |
+| 用電腦鍵盤彈 | 中間一排 A S D F G H J K L ; ' 是白鍵、上一排 W E T Y U O P 是黑鍵，A 是目前八度的 C，一共 1.5 個八度（預設 C4–F5）。對應的字母直接標在螢幕的琴鍵上；Z / X 或鍵盤下方的按鈕降 / 升八度。依實體按鍵位置判斷，注音輸入法開著也能彈；在輸入框打字或按著 Ctrl / ⌘ / Alt 時不會觸發。可以在鍵盤下方關掉（記在 `localStorage` 的 `yt2midi.computerKeys`）。只有觸控的裝置不顯示標示 |
 | 播放到琴 | 選了輸出裝置後，預覽播放可以用接上的琴、內建音色或兩個一起，音符照播放器的時間軸送出。暫停、拖動進度、停止、播完、換裝置或拔掉、離開頁面時，都會對每個還按著的音送 note off，再送放開踏板（CC64 = 0）和 all notes off（CC123） |
 | 跟彈練習 | 播放會停在下一組音，等你在琴上彈對才繼續；和弦要整組都按過才算。彈錯的鍵標紅，放開才消失。可以練雙手、右手或左手：中央 C（60）以上是右手，和瀑布的顏色分法相同。練完顯示正確率、一次就彈對的組數、彈對與彈錯的音數和用時 |
 | 錄音 | 「錄下我的彈奏」會錄下音符、力度與延音踏板。錄完在預覽裡播放、看瀑布與樂譜，「下載 .mid」下載檔案：和轉譜下載一樣分左右手兩軌，兩軌都寫 CC64，速度用 `tempo.ts` 偵測（不可信時用 120；速度只決定檔案的拍子格線，音符時間不變） |
 
-程式：`web/src/transcribe/midiDevice.ts`（訊息解析、按鍵與踏板狀態、裝置管理）、`screenPiano.ts`（螢幕鍵盤）、`midiOut.ts`（輸出排程與全部放開）、`practice.ts`、`recording.ts`、`MidiDevicePanel.tsx`、`PracticePanel.tsx`、`MidiRecorder.tsx`。純邏輯都有單元測試，用假的 `MIDIAccess`。
-`npm run dev` 時打開 `/midi?midimock` 可以用假的裝置：A W S E D F T G Y H U J K 彈 C4–C5，空白鍵是延音踏板，Z / X 換八度；`window.midiMock` 記錄送到輸出的訊息，也能模擬拔掉。正式 build 不包含它。
+程式：`web/src/transcribe/midiDevice.ts`（訊息解析、按鍵與踏板狀態、裝置管理）、`screenPiano.ts`（螢幕鍵盤）、`computerKeys.ts`（電腦鍵盤彈奏）、`midiOut.ts`（輸出排程與全部放開）、`practice.ts`、`recording.ts`、`MidiDevicePanel.tsx`、`PracticePanel.tsx`、`MidiRecorder.tsx`。純邏輯都有單元測試，用假的 `MIDIAccess`。
+`npm run dev` 時打開 `/midi?midimock` 可以用假的裝置：在 console 用 `window.midiMock.send([0x90, 60, 100])` 送 note on（`[0xb0, 64, 127]` 踩踏板），`window.midiMock.sent` 記錄送到輸出的訊息，`unplug()` / `plug()` 模擬拔插。正式 build 不包含它。
 
 **限制**
 - **支援 Chrome 與 Firefox（電腦版）。Safari 與所有 iPhone／iPad 上的瀏覽器不支援 Web MIDI，無法連接實體琴。** 這些瀏覽器會顯示說明，仍可用滑鼠彈螢幕上的鍵盤、錄音與練習，網站其他功能照常可用。Edge 等 Chromium 系瀏覽器也有 Web MIDI，但沒有測試過。
