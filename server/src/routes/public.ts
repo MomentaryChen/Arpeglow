@@ -1,19 +1,21 @@
 import type { FastifyInstance } from 'fastify';
 import { normalizeUrl, REPORT_REASONS, type ReportReason } from '../moderation.js';
 import { CLIENT_EVENT_TYPES, isVisitorId, type ClientEventType } from '../analytics.js';
-import { dbError } from '../errors.js';
 import type { RouteDeps } from './deps.js';
 
 export type PublicRouteDeps = Pick<RouteDeps, 'analytics' | 'reports' | 'limits'>;
 
-/** 公開的使用者動作：檢舉、刪除自己的紀錄、前端事件 */
+/**
+ * 公開的使用者動作：檢舉、刪除自己的紀錄、前端事件。
+ * 錯誤直接 throw，由全域錯誤處理器回應；config.bareInternalError 保留以前 dbError() 的 500 格式（見 errors.ts）。
+ */
 export function registerPublicRoutes(app: FastifyInstance, deps: PublicRouteDeps) {
   const { analytics, reports, limits } = deps;
 
   // ---------- 檢舉 ----------
   app.post<{ Body: { visitorId?: unknown; videoId?: unknown; url?: unknown; reason?: unknown; message?: unknown; contact?: unknown } }>(
     '/api/reports',
-    { bodyLimit: 4096 },
+    { bodyLimit: 4096, config: { bareInternalError: true } },
     async (req, reply) => {
       limits.report.hit(req.ip, 'RATE_LIMITED', '檢舉次數太多，請稍後再試');
       const { visitorId, videoId, url, reason, message, contact } = req.body ?? {};
@@ -26,32 +28,24 @@ export function registerPublicRoutes(app: FastifyInstance, deps: PublicRouteDeps
       const link = typeof url === 'string' && url ? (normalizeUrl(url) ? url.slice(0, 500) : null) : undefined;
       if (link === null) return reply.code(400).send({ error: 'INVALID_URL', message: '連結格式不正確' });
       const str = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined);
-      try {
-        const id = await reports.create({
-          visitorId: isVisitorId(visitorId) ? visitorId.toLowerCase() : undefined,
-          videoId,
-          url: link,
-          reason: reason as ReportReason,
-          message: str(message, 2000),
-          contact: str(contact, 200),
-        });
-        return reply.code(201).send({ ok: true, reportId: id });
-      } catch (err) {
-        return dbError(reply, err);
-      }
+      const id = await reports.create({
+        visitorId: isVisitorId(visitorId) ? visitorId.toLowerCase() : undefined,
+        videoId,
+        url: link,
+        reason: reason as ReportReason,
+        message: str(message, 2000),
+        contact: str(contact, 200),
+      });
+      return reply.code(201).send({ ok: true, reportId: id });
     },
   );
 
   // ---------- 隱私：使用者自行刪除自己的紀錄 ----------
-  app.post<{ Body: { visitorId?: unknown } }>('/api/privacy/delete', { bodyLimit: 512 }, async (req, reply) => {
+  app.post<{ Body: { visitorId?: unknown } }>('/api/privacy/delete', { bodyLimit: 512, config: { bareInternalError: true } }, async (req, reply) => {
     const { visitorId } = req.body ?? {};
     if (!isVisitorId(visitorId)) return reply.code(400).send({ error: 'INVALID_VISITOR_ID' });
-    try {
-      const result = await analytics.deleteVisitor(visitorId.toLowerCase());
-      return { ok: true, ...result };
-    } catch (err) {
-      return dbError(reply, err);
-    }
+    const result = await analytics.deleteVisitor(visitorId.toLowerCase());
+    return { ok: true, ...result };
   });
 
   // 前端事件：進站、選影片、點連結。公開端點，所以嚴格驗證欄位

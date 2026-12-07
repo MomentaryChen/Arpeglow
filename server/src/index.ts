@@ -4,13 +4,15 @@ import path from 'node:path';
 import Fastify from 'fastify';
 import fastifyStatic from '@fastify/static';
 import { SearchCache } from './searchCache.js';
-import { LimitError, QuotaGuard, RateLimiter } from './limits.js';
+import { QuotaGuard, RateLimiter } from './limits.js';
 import { Blocklist, Reports } from './moderation.js';
 import { Db } from './db.js';
 import { Catalog } from './catalog.js';
 import { Audit } from './audit.js';
 import { Settings } from './settings.js';
 import { registerAdmin } from './admin.js';
+import { errorHandler } from './errors.js';
+import { ajvOptions, allowEmptyJsonBody } from './http.js';
 import { Analytics } from './analytics.js';
 import type { RouteDeps } from './routes/deps.js';
 import { registerSearchRoutes } from './routes/search.js';
@@ -53,6 +55,7 @@ function trustProxySetting(): boolean | string {
 const TRUST_PROXY = trustProxySetting();
 const app = Fastify({
   trustProxy: TRUST_PROXY,
+  ajv: ajvOptions,
   logger: {
     level: 'info',
     // 隱私：日誌不記錄 IP 與 query string（搜尋關鍵字只存在 events 表，依隱私權政策處理）
@@ -62,13 +65,7 @@ const app = Fastify({
   },
 });
 
-// 修改類請求一律帶 Content-Type: application/json；沒有 body 的（登出、停用…）也要能通過
-const defaultJsonParser = app.getDefaultJsonParser('error', 'error');
-app.removeContentTypeParser('application/json');
-app.addContentTypeParser('application/json', { parseAs: 'string' }, (req, body, done) => {
-  if (body === '') return done(null, undefined);
-  defaultJsonParser(req, body as string, done);
-});
+allowEmptyJsonBody(app);
 
 const db = new Db(app.log, process.env.DATABASE_URL || undefined);
 /** 線上設定：DB > env > 預設。「重啟後生效」的設定只在這裡讀一次，所以要在建立限流器、快取之前載入 */
@@ -103,19 +100,8 @@ app.addHook('onRequest', async (req, reply) => {
   limits.api.hit(req.ip, 'RATE_LIMITED', '請求太頻繁，請稍後再試');
 });
 
-app.setErrorHandler((err: Error & { statusCode?: number; code?: string }, req, reply) => {
-  if (err instanceof LimitError) {
-    reply.header('Retry-After', String(err.retryAfterSec));
-    return reply.code(err.status).send({ error: err.code, message: err.message, retryAfterSec: err.retryAfterSec });
-  }
-  if (err.message === 'DATABASE_DISABLED' || err.message === 'DATABASE_UNAVAILABLE') {
-    return reply.code(503).send({ error: err.message, message: '資料庫未設定或無法連線' });
-  }
-  const status = err.statusCode;
-  if (status && status < 500) return reply.code(status).send({ error: err.code ?? 'BAD_REQUEST', message: err.message });
-  req.log.error(err);
-  return reply.code(500).send({ error: 'INTERNAL', message: '伺服器發生錯誤' });
-});
+// 錯誤一律在這裡轉成 { error, message? }：LimitError、AppError、資料庫 / YouTube 的既有錯誤、Fastify 的 4xx
+app.setErrorHandler(errorHandler);
 const EVENTS_RETENTION_DAYS = settings.getInt('eventsRetentionDays');
 const CACHE_TTL_MINUTES = settings.getInt('cacheTtlMinutes');
 const analytics = new Analytics(db, EVENTS_RETENTION_DAYS);

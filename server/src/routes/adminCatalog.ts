@@ -3,7 +3,6 @@ import { BLOCK_KINDS, normalizeBlockValue, type BlockKind } from '../moderation.
 import { normalizeTimeZone } from '../analytics.js';
 import { parseVideoId } from '../youtube.js';
 import { actorOf, auditIpOf } from '../admin.js';
-import { dbError } from '../errors.js';
 import type { RouteDeps } from './deps.js';
 
 export type AdminCatalogRouteDeps = Pick<RouteDeps, 'audit' | 'analytics' | 'catalog' | 'blocklist' | 'reports' | 'searchCache' | 'quota'>;
@@ -11,6 +10,7 @@ export type AdminCatalogRouteDeps = Pick<RouteDeps, 'audit' | 'analytics' | 'cat
 /**
  * 管理 API：使用統計、精選、檢舉與封鎖、搜尋快取。
  * 驗證、CSRF 由 registerAdmin 的 onRequest hook 處理（所有 /api/admin/* 都需要 session）。
+ * 錯誤直接 throw，由全域錯誤處理器回應；config.bareInternalError 保留以前 dbError() 的 500 格式（見 errors.ts）。
  */
 export function registerAdminCatalogRoutes(app: FastifyInstance, deps: AdminCatalogRouteDeps) {
   const { audit, analytics, catalog, blocklist, reports, searchCache, quota } = deps;
@@ -32,55 +32,40 @@ export function registerAdminCatalogRoutes(app: FastifyInstance, deps: AdminCata
     return stats;
   });
 
-  app.get('/api/admin/featured', async (req, reply) => {
-    try {
-      return { items: await catalog.listFeatured() };
-    } catch (err) {
-      return dbError(reply, err);
-    }
+  app.get('/api/admin/featured', { config: { bareInternalError: true } }, async (req, reply) => {
+    return { items: await catalog.listFeatured() };
   });
 
   app.post<{ Body: { video?: unknown; note?: unknown; sortOrder?: unknown } }>(
     '/api/admin/featured',
-    { bodyLimit: 4096 },
+    { bodyLimit: 4096, config: { bareInternalError: true } },
     async (req, reply) => {
       const { video, note, sortOrder } = req.body ?? {};
       const videoId = typeof video === 'string' ? parseVideoId(video) : null;
       if (!videoId) return reply.code(400).send({ error: 'INVALID_VIDEO', message: 'video 需為 YouTube 網址或 11 碼影片 ID' });
       const n = typeof note === 'string' && note.trim() ? note.trim().slice(0, 200) : null;
       const order = Number.isInteger(sortOrder) ? (sortOrder as number) : 0;
-      try {
-        await catalog.addFeatured(videoId, n, order);
-        await auditOf(req, 'featured.add', `featured:${videoId}`, { note: n, sortOrder: order });
-        return reply.code(201).send({ ok: true, videoId });
-      } catch (err) {
-        return dbError(reply, err);
-      }
+      await catalog.addFeatured(videoId, n, order);
+      await auditOf(req, 'featured.add', `featured:${videoId}`, { note: n, sortOrder: order });
+      return reply.code(201).send({ ok: true, videoId });
     },
   );
 
-  app.delete<{ Params: { videoId: string } }>('/api/admin/featured/:videoId', async (req, reply) => {
-    try {
-      const removed = await catalog.removeFeatured(req.params.videoId);
-      if (removed) await auditOf(req, 'featured.remove', `featured:${req.params.videoId}`);
-      return removed ? reply.code(204).send() : reply.code(404).send({ error: 'NOT_FOUND' });
-    } catch (err) {
-      return dbError(reply, err);
-    }
+  app.delete<{ Params: { videoId: string } }>('/api/admin/featured/:videoId', { config: { bareInternalError: true } }, async (req, reply) => {
+    const removed = await catalog.removeFeatured(req.params.videoId);
+    if (removed) await auditOf(req, 'featured.remove', `featured:${req.params.videoId}`);
+    return removed ? reply.code(204).send() : reply.code(404).send({ error: 'NOT_FOUND' });
   });
 
   // ---------- 管理：檢舉與封鎖 ----------
-  app.get<{ Querystring: { status?: string } }>('/api/admin/reports', async (req, reply) => {
+  app.get<{ Querystring: { status?: string } }>('/api/admin/reports', { config: { bareInternalError: true } }, async (req, reply) => {
     const status = ['open', 'blocked', 'dismissed', 'all'].includes(req.query.status ?? '') ? req.query.status! : 'open';
-    try {
-      return { items: await reports.list(status) };
-    } catch (err) {
-      return dbError(reply, err);
-    }
+    return { items: await reports.list(status) };
   });
 
   app.post<{ Params: { id: string }; Body: { action?: unknown; note?: unknown; kind?: unknown; value?: unknown } }>(
     '/api/admin/reports/:id/resolve',
+    { config: { bareInternalError: true } },
     async (req, reply) => {
       const id = Number(req.params.id);
       const { action, note, kind, value } = req.body ?? {};
@@ -95,58 +80,42 @@ export function registerAdminCatalogRoutes(app: FastifyInstance, deps: AdminCata
         if (!v) return reply.code(400).send({ error: 'INVALID_BLOCK', message: 'kind / value 不正確' });
         block = { kind: kind as BlockKind, value: v };
       }
-      try {
-        const r = await reports.resolve(id, action, typeof note === 'string' ? note.slice(0, 500) : null, block);
-        if (!r) return reply.code(404).send({ error: 'NOT_FOUND' });
-        catalog.invalidateDashboard();
-        await auditOf(req, 'report.resolve', `report:${id}`, {
-          action,
-          note: typeof note === 'string' ? note.slice(0, 500) : null,
-          blocked: r.blocked ? { id: Number(r.blocked.id), kind: r.blocked.kind, value: r.blocked.value } : null,
-          closedReports: r.closedReports,
-        });
-        return r;
-      } catch (err) {
-        return dbError(reply, err);
-      }
+      const r = await reports.resolve(id, action, typeof note === 'string' ? note.slice(0, 500) : null, block);
+      if (!r) return reply.code(404).send({ error: 'NOT_FOUND' });
+      catalog.invalidateDashboard();
+      await auditOf(req, 'report.resolve', `report:${id}`, {
+        action,
+        note: typeof note === 'string' ? note.slice(0, 500) : null,
+        blocked: r.blocked ? { id: Number(r.blocked.id), kind: r.blocked.kind, value: r.blocked.value } : null,
+        closedReports: r.closedReports,
+      });
+      return r;
     },
   );
 
-  app.get('/api/admin/blocklist', async (req, reply) => {
-    try {
-      return { items: await blocklist.list() };
-    } catch (err) {
-      return dbError(reply, err);
-    }
+  app.get('/api/admin/blocklist', { config: { bareInternalError: true } }, async (req, reply) => {
+    return { items: await blocklist.list() };
   });
 
   /** 直接封鎖（例如收到 Email 下架通知）。kind: video | channel | url | host；value 可用網址 */
-  app.post<{ Body: { kind?: unknown; value?: unknown; reason?: unknown } }>('/api/admin/blocklist', async (req, reply) => {
+  app.post<{ Body: { kind?: unknown; value?: unknown; reason?: unknown } }>('/api/admin/blocklist', { config: { bareInternalError: true } }, async (req, reply) => {
     const { kind, value, reason } = req.body ?? {};
     if (typeof kind !== 'string' || !BLOCK_KINDS.has(kind as BlockKind)) {
       return reply.code(400).send({ error: 'INVALID_KIND', message: 'kind 必須是 video / channel / url / host' });
     }
     const v = typeof value === 'string' ? normalizeBlockValue(kind as BlockKind, value) : null;
     if (!v) return reply.code(400).send({ error: 'INVALID_VALUE', message: `無法解析 ${kind} 的值` });
-    try {
-      const row = await blocklist.add(kind as BlockKind, v, typeof reason === 'string' ? reason.slice(0, 500) : null, null);
-      catalog.invalidateDashboard();
-      await auditOf(req, 'blocklist.add', `blocklist:${row.id}`, { kind, value: v, reason: row.reason });
-      return reply.code(201).send(row);
-    } catch (err) {
-      return dbError(reply, err);
-    }
+    const row = await blocklist.add(kind as BlockKind, v, typeof reason === 'string' ? reason.slice(0, 500) : null, null);
+    catalog.invalidateDashboard();
+    await auditOf(req, 'blocklist.add', `blocklist:${row.id}`, { kind, value: v, reason: row.reason });
+    return reply.code(201).send(row);
   });
 
-  app.delete<{ Params: { id: string } }>('/api/admin/blocklist/:id', async (req, reply) => {
-    try {
-      const removed = await blocklist.remove(Number(req.params.id));
-      catalog.invalidateDashboard();
-      if (removed) await auditOf(req, 'blocklist.remove', `blocklist:${req.params.id}`, removed);
-      return removed ? reply.code(204).send() : reply.code(404).send({ error: 'NOT_FOUND' });
-    } catch (err) {
-      return dbError(reply, err);
-    }
+  app.delete<{ Params: { id: string } }>('/api/admin/blocklist/:id', { config: { bareInternalError: true } }, async (req, reply) => {
+    const removed = await blocklist.remove(Number(req.params.id));
+    catalog.invalidateDashboard();
+    if (removed) await auditOf(req, 'blocklist.remove', `blocklist:${req.params.id}`, removed);
+    return removed ? reply.code(204).send() : reply.code(404).send({ error: 'NOT_FOUND' });
   });
 
   /** 檢查反向代理設定：伺服器看到的用戶端 IP（只回給管理員，不記錄） */
@@ -159,14 +128,10 @@ export function registerAdminCatalogRoutes(app: FastifyInstance, deps: AdminCata
   });
 
   /** 清除搜尋快取：?q=關鍵字 只清該關鍵字（含所有分頁）；不帶 q 則全部清除 */
-  app.delete<{ Querystring: { q?: string } }>('/api/admin/cache', async (req, reply) => {
+  app.delete<{ Querystring: { q?: string } }>('/api/admin/cache', { config: { bareInternalError: true } }, async (req, reply) => {
     const q = req.query.q?.trim();
-    try {
-      const result = await searchCache.purge(q || undefined);
-      await auditOf(req, 'cache.purge', q ? `cache:${q.slice(0, 100)}` : 'cache:all', result);
-      return result;
-    } catch (err) {
-      return dbError(reply, err);
-    }
+    const result = await searchCache.purge(q || undefined);
+    await auditOf(req, 'cache.purge', q ? `cache:${q.slice(0, 100)}` : 'cache:all', result);
+    return result;
   });
 }
