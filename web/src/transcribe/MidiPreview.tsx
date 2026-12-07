@@ -8,6 +8,7 @@ import { loadPiano } from './piano';
 import { PianoKeyboard } from './PianoKeyboard';
 import { PianoRoll } from './PianoRoll';
 import { Player } from './player';
+import { PracticeBar, PracticeResult, usePractice } from './PracticePanel';
 import { estimateKey, placeBars } from './analysis';
 import { detectTempo } from './tempo';
 import { assumedTiming, type Timing } from './timing';
@@ -214,7 +215,24 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [notes]);
 
+  /** 跟彈練習：開著時播放位置由練習的時鐘推進，不經過 Player */
+  const practice = usePractice({
+    notes,
+    duration,
+    position,
+    setPosition,
+    stopPlayback: () => {
+      const p = playerRef.current;
+      if (p?.playing) {
+        p.stop();
+        setPlaying(false);
+      }
+    },
+  });
+  const running = playing || practice.running;
+
   async function togglePlay() {
+    if (practice.on) return practice.toggleRun();
     const p = player();
     if (p.playing) {
       p.stop();
@@ -229,6 +247,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
 
   function seek(sec: number) {
     setPosition(sec);
+    if (practice.on) return practice.seek(sec);
     const p = player();
     if (p.playing) void p.play(notes, duration, original, sec);
     else p.stop(sec);
@@ -237,7 +256,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   function beginScrub(e?: ReactPointerEvent<HTMLInputElement>) {
     // 手指 / 游標拖出細細的進度條外再放開，也要收得到 pointerup
     if (e) e.currentTarget.setPointerCapture(e.pointerId);
-    if (scrubRef.current) return;
+    if (scrubRef.current || practice.on) return; // 練習時拖動直接跳（seek），不必先停播放
     const p = player();
     scrubRef.current = { resume: p.playing };
     if (p.playing) {
@@ -276,8 +295,8 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   return (
     <div className={scoreOpen ? 'preview score-open' : 'preview'}>
       <div className="player-bar">
-        <button className="play" onClick={togglePlay} aria-label={playing ? '暫停' : '播放'}>
-          {playing ? '⏸' : '▶'}
+        <button className="play" onClick={togglePlay} aria-label={running ? '暫停' : '播放'}>
+          {running ? '⏸' : '▶'}
         </button>
         <span className="time">
           {fmtTime(position)} / {fmtTime(duration)}
@@ -334,6 +353,11 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
             </label>
           ))}
         </span>
+        {hub.inputId !== null && !practice.on && (
+          <button className="btn practice-btn" onClick={practice.start} title="播放會停在下一組音，等你在琴上彈對才繼續">
+            🎯 跟彈練習
+          </button>
+        )}
         <button className="btn score-btn" onClick={() => setScoreOpen(true)}>
           🎼 全譜
         </button>
@@ -345,6 +369,9 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           </span>
         )}
       </div>
+
+      {practice.on && <PracticeBar state={practice} inputConnected={hub.inputId !== null} />}
+      {practice.practice?.finished && <PracticeResult stats={practice.practice.stats(performance.now())} onRestart={practice.restart} />}
 
       {views.has('staff') && (
         <Suspense fallback={<div className="roll staff staff-loading muted small">載入五線譜…</div>}>
@@ -358,7 +385,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           />
         </Suspense>
       )}
-      {views.has('roll') && <PianoRoll notes={notes} duration={duration} position={bgPosition} follow={playing} onSeek={seek} />}
+      {views.has('roll') && <PianoRoll notes={notes} duration={duration} position={bgPosition} follow={running} onSeek={seek} />}
       {scoreOpen && (
         <Suspense fallback={<div className="score-overlay"><div className="score-busy muted">載入樂譜…</div></div>}>
           <FullScore
@@ -367,7 +394,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
             title={title}
             duration={duration}
             position={position}
-            playing={playing}
+            playing={running}
             onTogglePlay={togglePlayRef}
             onSeek={seek}
             onClose={closeScore}
@@ -381,6 +408,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         position={bgPosition}
         onKey={onKey}
         live={live}
+        wrong={practice.wrong}
         above={views.has('fall') ? <Waterfall notes={notes} position={bgPosition} pxPerSec={fallPxPerSec} live={live} /> : undefined}
       />
     </div>

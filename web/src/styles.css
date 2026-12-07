@@ -702,3 +702,15 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 @keyframes rec-blink { to { visibility: hidden; } }
 .out-mode { display: inline-flex; align-items: center; gap: 6px; }
 .out-mode .midi-select { min-width: 0; }
+/* 跟彈練習 */
+.practice-btn { margin-left: auto; }
+.practice-btn + .score-btn { margin-left: 0; }
+.practice-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--accent); background: var(--accent-soft); font-size: 14px; }
+.practice-title { font-size: 14px; }
+.practice-hint { font-weight: 600; color: var(--accent-text); }
+.practice-actions { display: inline-flex; gap: 8px; margin-left: auto; }
+.practice-result { margin-bottom: 10px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--ok-border); background: var(--ok-bg); }
+.practice-result-title { font-weight: 700; margin-bottom: 8px; color: var(--ok-text); }
+.practice-result dl { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0 0 12px; }
+.practice-result dt { font-size: 12px; color: var(--muted, inherit); opacity: 0.8; }
+.practice-result dd { margin: 0; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
