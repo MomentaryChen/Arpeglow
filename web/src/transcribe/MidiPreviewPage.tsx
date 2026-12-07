@@ -25,7 +25,6 @@ function recordingName(d = new Date()): string {
 }
 
 const NO_NOTES: ParsedMidi['notes'] = [];
-const noop = () => {};
 
 /** MIDI 試聽：上傳自己的 MIDI 檔，用鋼琴音色播放，邊聽邊看鍵盤。檔案只在瀏覽器裡讀取，不會上傳 */
 export default function MidiPreviewPage() {
@@ -136,18 +135,17 @@ export default function MidiPreviewPage() {
 
       <MidiDevicePanel />
 
-      {hub.inputId && (
-        <section className="tx-card" aria-label="彈奏與錄音">
-          <MidiRecorder onDone={recorded} onRecordingChange={setRecording} replaces={midi !== null} />
-          {/* 錄音中一律顯示即時鍵盤：已載入曲子時，下方預覽的鍵盤可能不在畫面內 */}
-          {(!midi || recording) && (
-            <>
-              <p className="muted small">在琴上彈，下面的鍵盤會跟著亮。載入 MIDI 檔之後，也會疊在瀑布和鍵盤上。</p>
-              <PianoKeyboard notes={NO_NOTES} position={0} onKey={noop} live={hub.sounding} />
-            </>
-          )}
-        </section>
-      )}
+      {/* 沒接琴（或瀏覽器不支援 Web MIDI）也能用滑鼠點螢幕上的鍵盤彈、錄音 */}
+      <section className="tx-card" aria-label="彈奏與錄音">
+        <MidiRecorder onDone={recorded} onRecordingChange={setRecording} replaces={midi !== null} />
+        {/* 錄音中一律顯示即時鍵盤：已載入曲子時，下方預覽的鍵盤可能不在畫面內 */}
+        {(!midi || recording) && (
+          <>
+            <p className="muted small">在琴上彈，或用滑鼠按住下面的琴鍵（可以按著滑過去），鍵盤會跟著亮。載入 MIDI 檔之後，也會疊在瀑布和鍵盤上。</p>
+            <PianoKeyboard notes={NO_NOTES} position={0} live={hub.sounding} />
+          </>
+        )}
+      </section>
 
       {midi && (
         <section className="tx-card">

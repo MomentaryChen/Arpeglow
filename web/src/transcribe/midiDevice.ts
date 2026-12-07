@@ -186,7 +186,10 @@ export interface HubSnapshot {
   pedal: boolean;
 }
 
-export type InputListener = (e: MidiEvent, timeStamp: number) => void;
+/** device = 實體琴（或開發用的模擬琴）；screen = 用滑鼠 / 觸控點螢幕上的鍵盤 */
+export type InputSource = 'device' | 'screen';
+
+export type InputListener = (e: MidiEvent, timeStamp: number, source: InputSource) => void;
 
 const portInfo = (p: PortLike): PortInfo => ({ id: p.id, name: p.name || p.manufacturer || p.id });
 
@@ -303,11 +306,11 @@ export class MidiHub {
   }
 
   /** 處理一則輸入訊息（測試也直接呼叫） */
-  handle(data: ArrayLike<number> | null, timeStamp: number) {
+  handle(data: ArrayLike<number> | null, timeStamp: number, source: InputSource = 'device') {
     const e = parseMidiMessage(data);
     if (!e) return;
     const changed = this.keys.apply(e);
-    for (const fn of this.inputListeners) fn(e, timeStamp);
+    for (const fn of this.inputListeners) fn(e, timeStamp, source);
     if (changed) this.emit({ sounding: this.keys.sounding(), pedal: this.keys.pedal });
   }
 }

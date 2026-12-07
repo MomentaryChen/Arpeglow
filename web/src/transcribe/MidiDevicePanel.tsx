@@ -24,7 +24,8 @@ function useLiveMonitor(enabled: boolean) {
       () => {}, // 載入失敗就用簡易音色
     );
     const keys = new KeyState();
-    const offInput = hub.onInput((e) => {
+    const offInput = hub.onInput((e, _t, source) => {
+      if (source === 'screen') return; // 螢幕鍵盤自己會發聲（screenPiano.ts）
       const { on, off } = liveTransitions(keys, e);
       if (on) player.liveOn(on.pitch, on.velocity);
       for (const p of off) player.liveOff(p);

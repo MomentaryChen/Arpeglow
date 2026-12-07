@@ -1,5 +1,6 @@
 import { memo, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import type { Note } from './engine';
+import { pressScreenKey, releaseAllScreenKeys, releaseScreenKey } from './screenPiano';
 
 const LOW = 21; // A0
 const HIGH = 108; // C8
@@ -47,8 +48,6 @@ export function activePitches(notes: Note[], position: number): Set<number> {
 interface Props {
   notes: Note[];
   position: number;
-  /** 點琴鍵試音 */
-  onKey: (pitch: number) => void;
   /** 放在鍵盤正上方、和鍵盤一起左右捲動的內容（瀑布） */
   above?: ReactNode;
   /** 實體琴上正在按（或被延音踏板延住）的鍵 */
@@ -66,12 +65,26 @@ function useStableSet(set: Set<number>): Set<number> {
 }
 
 /** 88 鍵鍵盤：播放時亮起正在按的鍵 */
-export function PianoKeyboard({ notes, position, onKey, above, live = EMPTY, wrong = EMPTY }: Props) {
+export function PianoKeyboard({ notes, position, above, live = EMPTY, wrong = EMPTY }: Props) {
   // 只有亮起的鍵改變時才重畫 88 個鍵
   const activeSet = useStableSet(activePitches(notes, position));
   const liveSet = useStableSet(live);
   const wrongSet = useStableSet(wrong);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  // 在鍵盤外放開滑鼠、切走視窗、離開頁面：放開所有用滑鼠按著的鍵，不會卡音
+  useEffect(() => {
+    const up = () => releaseAllScreenKeys();
+    addEventListener('pointerup', up);
+    addEventListener('pointercancel', up);
+    addEventListener('blur', up);
+    return () => {
+      removeEventListener('pointerup', up);
+      removeEventListener('pointercancel', up);
+      removeEventListener('blur', up);
+      up();
+    };
+  }, []);
 
   // 螢幕比鍵盤窄（手機）時會左右捲動：一開始置中在中央 C，播放時亮起的鍵跑出畫面就捲過去
   useEffect(() => {
@@ -93,7 +106,7 @@ export function PianoKeyboard({ notes, position, onKey, above, live = EMPTY, wro
   return (
     <div className={`kbd-scroll${above ? ' with-fall' : ''}`} ref={scrollRef}>
       {above}
-      <Keys active={activeSet} live={liveSet} wrong={wrongSet} onKey={onKey} />
+      <Keys active={activeSet} live={liveSet} wrong={wrongSet} />
     </div>
   );
 }
@@ -108,13 +121,12 @@ interface KeysProps {
   active: Set<number>;
   live: Set<number>;
   wrong: Set<number>;
-  onKey: (pitch: number) => void;
 }
 
-const Keys = memo(function Keys({ active, live, wrong, onKey }: KeysProps) {
+const Keys = memo(function Keys({ active, live, wrong }: KeysProps) {
   const w = 100 / WHITE_COUNT;
   return (
-    <div className="kbd" role="group" aria-label="鋼琴鍵盤，點琴鍵可以試音">
+    <div className="kbd" role="group" aria-label="鋼琴鍵盤，可以用滑鼠或觸控按住琴鍵彈奏">
       {KEYS.map((k) => (
         <button
           key={k.pitch}
@@ -122,9 +134,17 @@ const Keys = memo(function Keys({ active, live, wrong, onKey }: KeysProps) {
           className={`${k.black ? 'kbd-black' : 'kbd-white'}${active.has(k.pitch) ? ' on' : ''}${live.has(k.pitch) ? ' live' : ''}${wrong.has(k.pitch) ? ' wrong' : ''}`}
           style={k.black ? { left: `${(k.slot + 1) * w - w * 0.3}%`, width: `${w * 0.6}%` } : { left: `${k.slot * w}%`, width: `${w}%` }}
           onPointerDown={(e) => {
+            if (e.button !== 0) return;
             e.preventDefault();
-            onKey(k.pitch);
+            // 觸控會自動捕捉指標，放掉才能滑到隔壁的鍵（刮奏）
+            if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+            pressScreenKey(k.pitch);
           }}
+          onPointerEnter={(e) => {
+            if (e.buttons & 1) pressScreenKey(k.pitch); // 按著滑過來
+          }}
+          onPointerLeave={() => releaseScreenKey(k.pitch)}
+          onPointerUp={() => releaseScreenKey(k.pitch)}
           tabIndex={-1}
           aria-label={`MIDI ${k.pitch}`}
         >
