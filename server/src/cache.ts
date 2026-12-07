@@ -1,4 +1,4 @@
-/** 記憶體 TTL 快取，超過上限時淘汰最舊的項目 */
+/** 記憶體 TTL 快取（LRU），超過上限時淘汰最久沒被用到的項目 */
 export class TtlCache<T> {
   private store = new Map<string, { value: T; expiresAt: number }>();
 
@@ -11,6 +11,9 @@ export class TtlCache<T> {
       this.store.delete(key);
       return undefined;
     }
+    // Map 依插入順序排列：命中時移到最後（最新），熱門 key 才不會先被淘汰
+    this.store.delete(key);
+    this.store.set(key, hit);
     return hit.value;
   }
 
