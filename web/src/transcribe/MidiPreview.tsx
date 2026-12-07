@@ -2,6 +2,8 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import { getAudioContext } from './audio';
 import type { Note } from './engine';
 import { useMidiHub } from './MidiDevicePanel';
+import { midiHub } from './midiDevice';
+import type { MidiSink } from './midiOut';
 import { loadPiano } from './piano';
 import { PianoKeyboard } from './PianoKeyboard';
 import { PianoRoll } from './PianoRoll';
@@ -51,6 +53,23 @@ const VIEWS: { id: View; label: string }[] = [
   { id: 'roll', label: '卷簾' },
 ];
 const VIEW_KEY = 'yt2midi.previewViews';
+
+/** 接了 MIDI 輸出裝置時，播放用哪個音色：內建鋼琴、接上的琴，或兩個一起 */
+type OutMode = 'internal' | 'external' | 'both';
+const OUT_MODE_KEY = 'yt2midi.midiOutMode';
+const OUT_MODES: { id: OutMode; label: string }[] = [
+  { id: 'external', label: '接上的琴' },
+  { id: 'internal', label: '內建鋼琴音色' },
+  { id: 'both', label: '兩個一起' },
+];
+
+function loadOutMode(): OutMode {
+  try {
+    const v = localStorage.getItem(OUT_MODE_KEY);
+    if (OUT_MODES.some((m) => m.id === v)) return v as OutMode;
+  } catch {}
+  return 'external';
+}
 const DEFAULT_VIEWS: View[] = ['fall'];
 
 /** 檢視開關記在 localStorage：換一首曲子（元件重新掛載）或下次再來都維持 */
@@ -106,8 +125,13 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     return keyGuess !== null ? { ...t, fifths: keyGuess } : t;
   }, [timing, bpm, estimated, bars, keyGuess]);
   const playerRef = useRef<Player | null>(null);
+  const hub = useMidiHub();
   /** 實體琴（Web MIDI 輸入）正在按的鍵 */
-  const live = useMidiHub().sounding;
+  const live = hub.sounding;
+  const [outMode, setOutMode] = useState<OutMode>(loadOutMode);
+  const toPiano = hub.outputId !== null && outMode !== 'internal';
+  /** 內建音色要不要出聲：只送到琴時關掉 */
+  const synthOn = mixSynth && !(hub.outputId !== null && outMode === 'external');
   /** 拖進度條時：先停住、只移動畫面，放開才從新位置接著播（每次 seek 都要重排全部音符） */
   const scrubRef = useRef<{ resume: boolean } | null>(null);
 
@@ -155,7 +179,20 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => playerRef.current?.setMix(mixSynth, mixOrig), [mixSynth, mixOrig]);
+  useEffect(() => player().setMix(synthOn, mixOrig), [synthOn, mixOrig]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 播放到實體琴：換裝置、拔掉或關掉時，Player 會先讓舊裝置全部停下
+  useEffect(() => {
+    player().setMidiOut(toPiano ? (midiHub().getOutput() as MidiSink | null) : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [toPiano, hub.outputId]);
+
+  function changeOutMode(m: OutMode) {
+    setOutMode(m);
+    try {
+      localStorage.setItem(OUT_MODE_KEY, m);
+    } catch {}
+  }
 
   // 播放中用 rAF 更新播放線
   useEffect(() => {
@@ -184,7 +221,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
       setPlaying(false);
       setPosition(p.position);
     } else {
-      p.setMix(mixSynth, mixOrig);
+      p.setMix(synthOn, mixOrig);
       await p.play(notes, duration, original, position >= duration - 0.1 ? 0 : position);
       setPlaying(true);
     }
@@ -221,7 +258,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     scrubRef.current = null;
     if (s.resume) {
       const p = player();
-      p.setMix(mixSynth, mixOrig);
+      p.setMix(synthOn, mixOrig);
       const from = p.position >= duration - 0.1 ? 0 : p.position; // 拖到結尾就從頭播，和播放鍵一致
       if (from === 0) setPosition(0);
       void p.play(notes, duration, original, from).then(() => setPlaying(true));
@@ -272,6 +309,18 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
             </span>
             <span className="muted small">兩個都勾可以疊在一起比對</span>
           </>
+        )}
+        {hub.outputId !== null && (
+          <label className="out-mode small">
+            播放音色
+            <select className="midi-select" value={outMode} onChange={(e) => changeOutMode(e.target.value as OutMode)}>
+              {OUT_MODES.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
         {piano === 'loading' && <span className="muted small">鋼琴音色載入中，先用簡易音色…</span>}
         {piano === 'failed' && <span className="muted small">鋼琴音色載入失敗，改用簡易音色</span>}

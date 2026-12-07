@@ -1,8 +1,12 @@
 import type { Note } from './engine';
+import { MidiOutScheduler, type MidiSink } from './midiOut';
 import { nearestSample, type PianoSamples } from './piano';
 
 const LOOKAHEAD_SEC = 0.4;
 const TICK_MS = 100;
+/** 送到 MIDI 輸出裝置：更短的預排（送出去就收不回來），見 midiOut.ts */
+const MIDI_TICK_MS = 25;
+const MIDI_LOOKAHEAD_SEC = 0.1;
 /** 放開琴鍵後的衰減時間常數（秒） */
 const RELEASE_TAU = 0.12;
 /** 實體琴按住不放時，內建音色最多響幾秒（取樣本身只有 5 秒） */
@@ -31,6 +35,12 @@ export class Player {
   private piano: PianoSamples | null = null;
   /** 實體琴彈的音（用內建音色發聲時）：放開琴鍵才停 */
   private live = new Map<number, { g: GainNode; node: AudioScheduledSourceNode }>();
+  /** 播放時也把音符送到這個 MIDI 輸出（實體琴）；null = 不送 */
+  private midiSink: MidiSink | null = null;
+  private midiOut: MidiOutScheduler | null = null;
+  private midiTimer: number | null = null;
+  /** 內建音色有沒有開（只送到實體琴時，點琴鍵試音也只讓實體琴發聲） */
+  private synthOn = true;
   playing = false;
   onEnded: (() => void) | null = null;
 
@@ -49,7 +59,55 @@ export class Player {
     this.piano = piano;
   }
 
+  /**
+   * 播放時也送到 MIDI 輸出裝置。換裝置或關掉時，舊裝置先全部停下；播放中換上新裝置，從目前位置接著送。
+   */
+  setMidiOut(sink: MidiSink | null) {
+    if (sink === this.midiSink) return;
+    this.stopMidi();
+    this.midiSink = sink;
+    if (sink && this.playing) this.startMidi(this.position);
+  }
+
+  private startMidi(from: number) {
+    if (!this.midiSink) return;
+    this.midiOut = new MidiOutScheduler(this.midiSink);
+    this.midiOut.start(this.notes, from);
+    this.pumpMidi();
+    this.midiTimer = window.setInterval(() => this.pumpMidi(), MIDI_TICK_MS);
+  }
+
+  private pumpMidi() {
+    const m = this.midiOut;
+    if (!m || !this.playing) return;
+    // 歌曲時間 → ctx 時間 → performance.now() 的毫秒（MIDIOutput.send 的 timestamp）
+    const nowCtx = this.ctx.currentTime;
+    const nowPerf = performance.now();
+    m.pump(this.position + MIDI_LOOKAHEAD_SEC, (t) => nowPerf + (this.startCtx + (t - this.startSong) - nowCtx) * 1000);
+  }
+
+  private stopMidi() {
+    if (this.midiTimer !== null) clearInterval(this.midiTimer);
+    this.midiTimer = null;
+    this.midiOut?.panic(performance.now());
+    this.midiOut = null;
+  }
+
+  /** 點琴鍵試音時也讓實體琴發聲 */
+  private midiTap(pitch: number, velocity: number, held: number) {
+    const s = this.midiSink;
+    if (!s) return;
+    try {
+      const now = performance.now();
+      s.send([0x90, pitch, Math.max(1, Math.round(velocity * 127))], now);
+      s.send([0x80, pitch, 0], now + held * 1000);
+    } catch {
+      /* 裝置剛被拔掉 */
+    }
+  }
+
   setMix(synth: boolean, original: boolean) {
+    this.synthOn = synth;
     const t = this.ctx.currentTime;
     this.synthBus.gain.setTargetAtTime(synth ? 0.8 : 0, t, 0.02);
     this.origBus.gain.setTargetAtTime(original ? 0.8 : 0, t, 0.02);
@@ -87,6 +145,7 @@ export class Player {
     this.playing = true;
     this.schedule();
     this.timer = window.setInterval(() => this.schedule(), TICK_MS);
+    this.startMidi(this.startSong);
   }
 
   /** 停止播放；at 指定停下後的位置，不給就停在目前位置 */
@@ -94,6 +153,7 @@ export class Player {
     const pos = at ?? this.position;
     if (this.timer !== null) clearInterval(this.timer);
     this.timer = null;
+    this.stopMidi();
     const src = this.origSrc;
     this.origSrc = null;
     try {
@@ -115,6 +175,8 @@ export class Player {
 
   /** 點琴鍵試音：馬上發一個音，不受「轉譜結果」開關影響，也不會被 stop() 切掉 */
   async noteOn(pitch: number, velocity = 0.7, held = 0.6) {
+    this.midiTap(pitch, velocity, held);
+    if (this.midiSink && !this.synthOn) return;
     if (this.ctx.state === 'suspended') await this.ctx.resume();
     this.voice(this.ctx.currentTime + 0.01, pitch, velocity, held, 0, this.master, false);
   }
