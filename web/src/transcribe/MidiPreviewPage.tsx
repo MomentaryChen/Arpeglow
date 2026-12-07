@@ -1,14 +1,27 @@
+import { Midi } from '@tonejs/midi';
 import { useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { Link } from '../router';
 import { MidiDevicePanel, useMidiHub } from './MidiDevicePanel';
 import { PianoKeyboard } from './PianoKeyboard';
 import { MAX_MIDI_BYTES, parseMidiFile, type ParsedMidi } from './midiFile';
 import { fmtTime, MidiPreview } from './MidiPreview';
+import { MidiRecorder } from './MidiRecorder';
+import { applySustain, encodeRecording, type Recording } from './recording';
+import { detectTempo } from './tempo';
+import { assumedTiming } from './timing';
 
 interface Loaded extends ParsedMidi {
   name: string;
   /** 每次載入都換一個，讓試聽元件重新掛載、從頭開始 */
   id: number;
+  /** 自己錄的彈奏（可以下載 .mid） */
+  recording?: { rec: Recording; bpm: number };
+}
+
+/** 錄音的檔名：yt2MIDI-錄音-20261207-1530 */
+function recordingName(d = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `yt2MIDI-錄音-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
 }
 
 const NO_NOTES: ParsedMidi['notes'] = [];
@@ -31,6 +44,36 @@ export default function MidiPreviewPage() {
     } catch (e) {
       setError((e as Error).message);
     }
+  }
+
+  function recorded(rec: Recording) {
+    // 速度只影響 MIDI 檔裡的拍子格線（樂譜軟體的小節線），偵測不到可信的速度就用 120
+    const t = detectTempo(rec.notes);
+    const bpm = t?.reliable ? Math.round(t.bpm) : 120;
+    setError(null);
+    setMidi({
+      // 站內播放不會播踏板（CC64），預覽用踏板延長後的音長；下載的檔案保留原本的音長加 CC64
+      notes: applySustain(rec.notes, rec.pedal),
+      duration: rec.duration,
+      tracks: 1,
+      drumNotes: 0,
+      timing: assumedTiming(bpm),
+      name: `${recordingName()}.mid`,
+      id: ++seq.current,
+      recording: { rec, bpm },
+    });
+  }
+
+  function downloadRecording() {
+    if (!midi?.recording) return;
+    const base = midi.name.replace(/\.midi?$/i, '');
+    const bytes = encodeRecording(midi.recording.rec, base, midi.recording.bpm, Midi);
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'audio/midi' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${base}.mid`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   function pick(e: ChangeEvent<HTMLInputElement>) {
@@ -92,10 +135,15 @@ export default function MidiPreviewPage() {
 
       <MidiDevicePanel />
 
-      {!midi && hub.inputId && (
-        <section className="tx-card" aria-label="即時鍵盤">
-          <p className="muted small">在琴上彈，下面的鍵盤會跟著亮。載入 MIDI 檔之後，也會疊在瀑布和鍵盤上。</p>
-          <PianoKeyboard notes={NO_NOTES} position={0} onKey={noop} live={hub.sounding} />
+      {hub.inputId && (
+        <section className="tx-card" aria-label="彈奏與錄音">
+          <MidiRecorder onDone={recorded} replaces={midi !== null} />
+          {!midi && (
+            <>
+              <p className="muted small">在琴上彈，下面的鍵盤會跟著亮。載入 MIDI 檔之後，也會疊在瀑布和鍵盤上。</p>
+              <PianoKeyboard notes={NO_NOTES} position={0} onKey={noop} live={hub.sounding} />
+            </>
+          )}
         </section>
       )}
 
@@ -107,9 +155,16 @@ export default function MidiPreviewPage() {
                 {midi.notes.length.toLocaleString()} 個音符 · {fmtTime(midi.duration)}
               </div>
               <div className="muted small">
-                {midi.tracks} 軌{midi.drumNotes > 0 && `，略過鼓組 ${midi.drumNotes.toLocaleString()} 個音`}
+                {midi.recording
+                  ? `你的錄音 · 速度 ${midi.recording.bpm} BPM（只用在 MIDI 檔的拍子格線）`
+                  : `${midi.tracks} 軌${midi.drumNotes > 0 ? `，略過鼓組 ${midi.drumNotes.toLocaleString()} 個音` : ''}`}
               </div>
             </div>
+            {midi.recording && (
+              <button className="btn primary" onClick={downloadRecording}>
+                ⬇ 下載 .mid
+              </button>
+            )}
           </div>
           <MidiPreview key={midi.id} notes={midi.notes} duration={midi.duration} timing={midi.timing} title={midi.name.replace(/\.midi?$/i, '')} />
         </section>

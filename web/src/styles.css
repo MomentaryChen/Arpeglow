@@ -693,3 +693,10 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 .kbd-white.wrong { background: #f87171; }
 .kbd-black.wrong { background: #dc2626; box-shadow: none; }
 .midi-monitor { display: flex; align-items: center; gap: 6px; margin-top: 10px; cursor: pointer; }
+/* 錄音 */
+.midi-rec { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.midi-rec + p { margin: 12px 0 0; }
+.rec-btn.on { border-color: #dc2626; color: #dc2626; }
+.rec-status { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.rec-dot { width: 10px; height: 10px; border-radius: 50%; background: #dc2626; animation: rec-blink 1s steps(2, start) infinite; }
+@keyframes rec-blink { to { visibility: hidden; } }

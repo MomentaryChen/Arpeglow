@@ -26,9 +26,16 @@ export interface PlannedNote {
   velocity: number;
 }
 
+/** 控制變化（例如延音踏板 CC64），value 0–127 */
+export interface PlannedCC {
+  number: number;
+  ticks: number;
+  value: number;
+}
+
 export interface MidiPlan {
   bpm: number;
-  tracks: { name: string; channel: number; notes: PlannedNote[] }[];
+  tracks: { name: string; channel: number; notes: PlannedNote[]; cc?: PlannedCC[] }[];
 }
 
 /**
@@ -83,6 +90,8 @@ export function encodeMidi(plan: MidiPlan, name: string, MidiClass: typeof Midi)
     track.channel = t.channel;
     track.instrument.number = 0; // Acoustic Grand Piano
     for (const n of t.notes) track.addNote(n);
+    // @tonejs/midi 的 CC value 是 0–1（寫檔時乘回 127）；addCC 會改動傳入的物件，每次給新的
+    for (const c of t.cc ?? []) track.addCC({ number: c.number, ticks: c.ticks, value: c.value / 127 });
   }
   return new Uint8Array(midi.toArray());
 }
