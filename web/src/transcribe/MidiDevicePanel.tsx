@@ -51,9 +51,10 @@ export function MidiDevicePanel() {
   const hub = midiHub();
   const [monitor, setMonitor] = useState(() => {
     try {
-      return localStorage.getItem(MONITOR_KEY) === '1';
+      // 預設開啟：沒有喇叭的控制器也立刻聽得到；只有使用者自己關掉（存成 '0'）才不發聲
+      return localStorage.getItem(MONITOR_KEY) !== '0';
     } catch {
-      return false;
+      return true;
     }
   });
   useLiveMonitor(monitor && s.status === 'ready' && s.inputId !== null);
@@ -85,7 +86,10 @@ export function MidiDevicePanel() {
       body = (
         <>
           <div className="midi-connect">
-            <button className="btn primary" onClick={() => void connectMidi()} disabled={s.status === 'requesting'}>
+            <button className="btn primary" onClick={() => {
+                void getAudioContext().resume(); // 預設會用電腦音色發聲：趁這次點擊解除瀏覽器的自動播放限制
+                void connectMidi();
+              }} disabled={s.status === 'requesting'}>
               {s.status === 'requesting' ? '等待瀏覽器授權…' : s.status === 'denied' ? '再試一次' : '連接鋼琴 / 電子琴'}
             </button>
             <span className="muted small">先用 USB 或藍牙 MIDI 把琴接上電腦，再按這裡。</span>
@@ -133,7 +137,7 @@ export function MidiDevicePanel() {
           </div>
           {s.inputId && (
             <label className="midi-monitor small">
-              <input type="checkbox" checked={monitor} onChange={(e) => toggleMonitor(e.target.checked)} /> 用電腦的鋼琴音色發聲（琴本身沒有聲音時打開；數位鋼琴本身會發聲，通常不需要）
+              <input type="checkbox" checked={monitor} onChange={(e) => toggleMonitor(e.target.checked)} /> 用電腦的鋼琴音色發聲（數位鋼琴本身會發聲時可以關掉，避免聽到兩次）
             </label>
           )}
           {s.inputs.length === 0 && s.outputs.length === 0 && (
