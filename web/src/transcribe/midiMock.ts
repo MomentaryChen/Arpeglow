@@ -66,7 +66,11 @@ export function requestMockMidiAccess(): Promise<AccessLike> {
   });
   addEventListener('keyup', (e) => {
     const k = e.key.toLowerCase();
-    if (k === ' ') mock.send([0xb0, 64, 0]);
+    if (k === ' ') {
+      // 按鈕是在放開空白鍵時觸發的：這裡也要擋，焦點在按鈕上時踩踏板才不會按到它
+      if (!typing(e)) e.preventDefault();
+      mock.send([0xb0, 64, 0]);
+    }
     else if (down.has(k)) {
       mock.send([0x90, down.get(k)!, 0]);
       down.delete(k);

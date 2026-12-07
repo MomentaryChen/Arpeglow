@@ -32,6 +32,7 @@ export default function MidiPreviewPage() {
   const [midi, setMidi] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [recording, setRecording] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const seq = useRef(0);
   const hub = useMidiHub();
@@ -137,8 +138,9 @@ export default function MidiPreviewPage() {
 
       {hub.inputId && (
         <section className="tx-card" aria-label="彈奏與錄音">
-          <MidiRecorder onDone={recorded} replaces={midi !== null} />
-          {!midi && (
+          <MidiRecorder onDone={recorded} onRecordingChange={setRecording} replaces={midi !== null} />
+          {/* 錄音中一律顯示即時鍵盤：已載入曲子時，下方預覽的鍵盤可能不在畫面內 */}
+          {(!midi || recording) && (
             <>
               <p className="muted small">在琴上彈，下面的鍵盤會跟著亮。載入 MIDI 檔之後，也會疊在瀑布和鍵盤上。</p>
               <PianoKeyboard notes={NO_NOTES} position={0} onKey={noop} live={hub.sounding} />

@@ -696,10 +696,19 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 /* 錄音 */
 .midi-rec { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .midi-rec + p { margin: 12px 0 0; }
-.rec-btn.on { border-color: #dc2626; color: #dc2626; }
-.rec-status { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
-.rec-dot { width: 10px; height: 10px; border-radius: 50%; background: #dc2626; animation: rec-blink 1s steps(2, start) infinite; }
+.rec-btn.on, .rec-btn.on:hover { border-color: var(--danger-solid); background: var(--danger-solid); color: #fff; }
+/* 錄音中：整塊加紅框與淡紅底，一眼看得出正在錄 */
+.midi-rec.is-recording { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--danger-border); background: var(--danger-bg); }
+.rec-status { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; font-variant-numeric: tabular-nums; color: var(--danger-text); }
+.rec-clock { font-size: 18px; font-weight: 700; }
+.rec-wait { font-weight: 600; animation: rec-breathe 1.6s ease-in-out infinite; }
+.rec-count { display: inline-block; font-weight: 600; animation: rec-pop 0.25s ease-out; }
+.rec-hint { flex-basis: 100%; }
+.rec-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--danger-solid); animation: rec-blink 1s steps(2, start) infinite; }
 @keyframes rec-blink { to { visibility: hidden; } }
+@keyframes rec-breathe { 50% { opacity: 0.45; } }
+@keyframes rec-pop { from { transform: scale(1.35); } to { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .rec-wait, .rec-count, .rec-dot { animation: none; } }
 .out-mode { display: inline-flex; align-items: center; gap: 6px; }
 .out-mode .midi-select { min-width: 0; }
 /* 跟彈練習 */
