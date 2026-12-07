@@ -55,7 +55,8 @@ npm run dev        # 同時啟動 server (http://localhost:8787) 與 web (http:/
 |---|---|
 | `npm run db:up` / `npm run db:down` | 啟動或停止本機開發用的 PostgreSQL |
 | `npm run db:psql` | 進入資料庫的 psql |
-| `npm test -w server` | 執行後端測試 |
+| `npm test` | 執行全部測試（後端與前端），不需要 YouTube API key 或資料庫 |
+| `npm test -w server` / `npm test -w web` | 只執行後端或前端測試 |
 
 ## 正式部署（Docker Compose）
 
