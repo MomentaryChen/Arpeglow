@@ -55,7 +55,8 @@ Open http://localhost:5173 during development. Vite proxies `/api` to the backen
 |---|---|
 | `npm run db:up` / `npm run db:down` | Start or stop the local development PostgreSQL |
 | `npm run db:psql` | Open psql on the database |
-| `npm test -w server` | Run backend tests |
+| `npm test` | Run all tests (backend and frontend); needs no YouTube API key or database |
+| `npm test -w server` / `npm test -w web` | Run backend or frontend tests only |
 
 ## Production deployment (Docker Compose)
 
@@ -78,6 +79,7 @@ docker compose logs -f app
 - The site is served at `http://<host>:${APP_PORT}`, default 8787.
 - Database data lives in the named volume `yt2-midi_pgdata`. `docker compose down` keeps it; only `-v` deletes it.
 - For HTTPS, put a reverse proxy such as Caddy or Nginx in front.
+- **Run exactly one `app` instance** (don't add `replicas` or `docker compose up --scale app=N`). See the single-instance note under [Abuse protection and quota safeguards](#abuse-protection-and-quota-safeguards).
 
 You can also run it without Docker:
 
@@ -213,17 +215,22 @@ Search results are cached in two layers, **with no separate cache server needed*
 
 | Layer | Location | Default TTL | Setting |
 |---|---|---|---|
-| L1 | Process memory (up to 500 entries) | 5 minutes | `MEMORY_CACHE_TTL_MINUTES` |
-| L2 | PostgreSQL `search_cache` table | 24 hours | `CACHE_TTL_MINUTES` (max 30 days, per YouTube policy) |
+| L1 | Process memory (up to 500 entries, least recently used evicted first) | 5 minutes | `MEMORY_CACHE_TTL_MINUTES` |
+| L2 | PostgreSQL `search_cache` table | 24 hours fresh, kept up to 30 days | `CACHE_TTL_MINUTES` (max 30 days, per YouTube policy) |
+
+The cache key is the query **as actually sent to YouTube**: the backend appends ` midi` when the keyword has neither "midi" nor "synthesia", so 「卡農」 and 「卡農 midi」 share one entry and cost quota only once.
 
 Lookup order:
-1. Check L1; on a miss check L2, and an L2 hit backfills L1.
-2. Only if both miss is YouTube called. The result is written to both L1 and L2.
+1. Check L1; on a miss check L2, and a fresh L2 hit backfills L1.
+2. If L2 only has an entry that is past its fresh TTL but younger than 30 days, it is returned immediately (**stale-while-revalidate**) and refreshed in the background.
+   The background refresh counts toward the site-wide daily YouTube budget but not toward the user's per-IP new-search limit; if the budget is used up, the stale entry keeps being served. A successful refresh is written to L1, L2 and the `videos` table. Each refresh is logged as a `search` event (`cached = false`, no visitor) so the quota count survives a restart; after a failed refresh the same keyword is not retried for 5 minutes.
+3. Only if there is no usable entry is YouTube called. The result is written to both L1 and L2.
 
 Other behavior:
 - **Coalescing identical concurrent queries**: identical queries arriving at the same time hit YouTube only once.
 - **Falls back to YouTube when the database is down**: reading L2 times out after 1.5 seconds, then L2 is skipped and search still works.
-- **Automatic cleanup**: expired cache entries are deleted hourly.
+- **Automatic cleanup**: entries older than 30 days (and entries from older cache-key versions) are deleted hourly.
+- **Hit counting**: L1 hits are counted in memory and added to `search_cache.hit_count` once a minute, so the console's hit total includes them.
 - **Size**: one entry is about 20–25 KB of JSON, compressed automatically by Postgres. Under the default quota there are at most about 100 new entries per day, so the table stays a few MB.
 
 The search API's `cacheSource` field tells where the result came from:
@@ -232,6 +239,7 @@ The search API's `cacheSource` field tells where the result came from:
 |---|---|---|
 | `memory` | L1 hit | No |
 | `database` | L2 hit | No |
+| `stale` | Past the fresh TTL but under 30 days old; refreshed in the background | No (the background refresh uses site-wide quota) |
 | `shared` | Joined an identical in-flight query | No |
 | `null` | Actually called YouTube | Yes |
 
@@ -280,12 +288,14 @@ Under the YouTube API Services Developer Policies, data obtained from the API ma
 
 Details:
 - **Only real YouTube calls count**: cache hits and coalesced requests don't.
+- **Failed calls count only if they reached YouTube**: a YouTube API error (`QUOTA_EXCEEDED`, `API_KEY_INVALID`, `YOUTUBE_<reason>`) counts, because YouTube may still charge quota for it. `YOUTUBE_UNREACHABLE` (network error or timeout) and `INTERNAL` are refunded. The in-memory counter and the startup read-back use the same rule (`countsAgainstQuota` / `QUOTA_COUNTED_SQL` in `server/src/limits.ts`).
 - **When the site-wide budget runs out**: songs someone already searched still work; new songs get `DAILY_BUDGET_EXHAUSTED` (503) with how long until it resets.
 - **When YouTube reports the quota exhausted**: no further attempts until midnight Pacific Time.
 - **Survives restarts**: today's usage is read back from the database at startup.
 - **When a limit is exceeded**: returns 429 (or 503) with a `Retry-After` header and a message; the frontend shows the wait time.
 
-> ⚠️ Rate-limit and daily-budget counters live in **a single process's memory**. With multiple instances, each counts separately, so the effective limit becomes the setting × the number of instances.
+> ⚠️ **Single instance only (for now)**: rate-limit and daily-budget counters, the L1 search cache and in-flight request coalescing all live in **a single process's memory**. With multiple instances, each counts separately, so the effective limits and the daily budget become the setting × the number of instances.
+> Horizontal scaling would first require moving these counters to shared storage such as PostgreSQL or Redis.
 > The site-wide daily budget is read back from the database at startup, so restarts don't reset it.
 >
 > ⚠️ **Always set `TRUST_PROXY` behind a reverse proxy**. With Nginx, Caddy or Cloudflare in front and no setting, everyone looks like the same IP and gets rate-limited together.
