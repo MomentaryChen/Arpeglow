@@ -1,11 +1,16 @@
-import { test } from 'node:test';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import Fastify from 'fastify';
+import Fastify, { type FastifyBaseLogger } from 'fastify';
 import { RateLimiter } from '../limits.js';
 import { YouTubeError } from '../youtube.js';
 import { errorHandler } from '../errors.js';
 import { ajvOptions, allowEmptyJsonBody } from '../http.js';
 import type { RouteDeps } from './deps.js';
+import type { Db } from '../db.js';
+import { SearchCache } from '../searchCache.js';
+import { CATALOG_MORE_TOKEN } from '../catalog.js';
 import { registerSearchRoutes } from './search.js';
 import { registerLinkCheckRoutes } from './linkCheck.js';
 import { registerPublicRoutes } from './public.js';
@@ -20,7 +25,9 @@ const V = '123e4567-e89b-12d3-a456-426614174000';
 
 type Calls = Record<string, unknown[][]>;
 
-async function build(opts: { reportLimit?: number; fail?: Partial<Record<string, unknown>> } = {}) {
+async function build(
+  opts: { reportLimit?: number; fail?: Partial<Record<string, unknown>>; deps?: Record<string, unknown> } = {},
+) {
   const calls: Calls = {};
   const fail = opts.fail ?? {};
   const stub =
@@ -74,6 +81,7 @@ async function build(opts: { reportLimit?: number; fail?: Partial<Record<string,
     youtubeApiKey: undefined,
     eventsRetentionDays: 400,
     cacheTtlMinutes: 1440,
+    ...opts.deps,
   } as unknown as RouteDeps;
 
   const app = Fastify({ ajv: ajvOptions });
@@ -295,4 +303,130 @@ test('管理 API 的手寫驗證與 schema 驗證', async () => {
   ]);
   const del = await app.inject({ method: 'DELETE', url: '/api/admin/featured/abcdefghijk' });
   assert.deepEqual([del.statusCode, JSON.parse(del.body)], [404, { error: 'NOT_FOUND' }]);
+});
+
+// ---------- /api/search：站內目錄（cacheSource: 'catalog'） ----------
+
+describe('GET /api/search 站內目錄', () => {
+  let server: http.Server;
+  let ytRequests = 0;
+  const prevBase = process.env.YOUTUBE_API_BASE;
+  const ytVideo = (id: string) => ({
+    id,
+    snippet: { title: `Canon ${id}`, description: '', channelId: 'UC1', thumbnails: {} },
+    contentDetails: { duration: 'PT3M' },
+    statistics: {},
+    status: {},
+  });
+
+  before(async () => {
+    // 假的 YouTube：search 回 2 部、videos 回對應的資料
+    server = http.createServer((req, res) => {
+      ytRequests++;
+      const url = new URL(req.url ?? '/', 'http://x');
+      const body = url.pathname.endsWith('/search')
+        ? { nextPageToken: 'YTNEXT', items: [{ id: { videoId: 'ytvideo0001' } }, { id: { videoId: 'ytvideo0002' } }] }
+        : { items: (url.searchParams.get('id') ?? '').split(',').map(ytVideo) };
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify(body));
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    process.env.YOUTUBE_API_BASE = `http://127.0.0.1:${(server.address() as AddressInfo).port}/youtube/v3`;
+  });
+  after(async () => {
+    if (prevBase === undefined) delete process.env.YOUTUBE_API_BASE;
+    else process.env.YOUTUBE_API_BASE = prevBase;
+    await new Promise((r) => server.close(r));
+  });
+
+  const catalogVideo = (id: string) => ({ id, title: `卡農 ${id}`, channelId: 'UC1', links: [], hasMidiLink: true });
+
+  async function searchApp(catalogResult: unknown) {
+    ytRequests = 0;
+    const searches: Record<string, unknown>[] = [];
+    const saved: unknown[][] = [];
+    const catalogQueries: string[] = [];
+    let spent = 0;
+    const noDb = { enabled: false, read: async () => null, write() {} } as unknown as Db;
+    const silent = { info() {}, warn() {}, error() {} } as unknown as FastifyBaseLogger;
+    const { app } = await build({
+      deps: {
+        youtubeApiKey: 'KEY',
+        searchCache: new SearchCache(noDb, silent, { memoryTtlMinutes: 5, dbTtlMinutes: 60 }),
+        analytics: { recordSearch: (e: Record<string, unknown>) => searches.push(e) },
+        catalog: {
+          // 模擬 Catalog.search：先套用路由傳入的封鎖清單
+          search: async (q: string, filter: (x: any[]) => any[]) => {
+            catalogQueries.push(q);
+            const r = typeof catalogResult === 'function' ? catalogResult() : catalogResult;
+            return r && { ...(r as object), items: filter((r as { items: any[] }).items) };
+          },
+          saveVideos: (items: unknown[]) => saved.push(items),
+        },
+        blocklist: {
+          ensureLoaded: async () => true,
+          apply: (xs: { id: string }[]) => xs.filter((v) => v.id !== 'blockedvid1'),
+        },
+        quota: { assertAvailable() {}, spend: () => (spent++, '2026-12-07'), refund() {}, markExhausted() {} },
+      },
+    });
+    const get = async (url: string) => {
+      const res = await app.inject({ method: 'GET', url });
+      return JSON.parse(res.body);
+    };
+    return { get, searches, saved, catalogQueries, spent: () => spent };
+  }
+
+  test('目錄足夠：cacheSource = catalog，不打 YouTube、不扣額度、不寫 videos，封鎖清單照樣套用', async () => {
+    const t = await searchApp({
+      query: '卡農 midi',
+      items: [catalogVideo('catalogvid1'), catalogVideo('blockedvid1')],
+      nextPageToken: CATALOG_MORE_TOKEN,
+    });
+    const body = await t.get('/api/search?q=' + encodeURIComponent('卡農'));
+    assert.equal(body.cacheSource, 'catalog');
+    assert.equal(body.cached, true);
+    assert.equal(body.nextPageToken, CATALOG_MORE_TOKEN);
+    assert.deepEqual(body.items.map((v: { id: string }) => v.id), ['catalogvid1']);
+    assert.equal(ytRequests, 0);
+    assert.equal(t.spent(), 0);
+    assert.equal(t.saved.length, 0, '目錄資料不寫回 videos（不能重設 30 天期限）');
+    assert.equal(t.searches.length, 1);
+    assert.equal(t.searches[0].cached, true, 'cached = true：不算進 YouTube 配額（QUOTA_COUNTED_SQL）');
+    assert.equal(t.searches[0].page, 1);
+  });
+
+  test('目錄不夠（null）：照常打 YouTube，cacheSource = null，寫入 videos', async () => {
+    const t = await searchApp(null);
+    const body = await t.get('/api/search?q=canon');
+    assert.equal(body.cacheSource, null);
+    assert.equal(body.nextPageToken, 'YTNEXT');
+    assert.equal(ytRequests, 2);
+    assert.equal(t.spent(), 1);
+    assert.equal(t.saved.length, 1);
+    assert.equal(t.searches[0].cached, false);
+  });
+
+  test('目錄查詢失敗：退回 YouTube，搜尋不失敗', async () => {
+    const t = await searchApp(() => {
+      throw new Error('DATABASE_DOWN');
+    });
+    const body = await t.get('/api/search?q=canon');
+    assert.equal(body.cacheSource, null);
+    assert.equal(body.items.length, 2);
+  });
+
+  test('站內結果的「載入更多」：改問 YouTube 第一頁，不再查目錄', async () => {
+    const t = await searchApp({ query: 'canon midi', items: [catalogVideo('catalogvid1')], nextPageToken: CATALOG_MORE_TOKEN });
+    const body = await t.get(`/api/search?q=canon&pageToken=${encodeURIComponent(CATALOG_MORE_TOKEN)}&page=2`);
+    assert.equal(body.cacheSource, null);
+    assert.equal(body.nextPageToken, 'YTNEXT');
+    assert.deepEqual(t.catalogQueries, []);
+    assert.equal(ytRequests, 2);
+    assert.equal(t.searches[0].page, 2);
+    // 再搜一次同一首歌：第一頁已在快取，不查目錄
+    const again = await t.get('/api/search?q=canon');
+    assert.equal(again.cacheSource, 'memory');
+    assert.deepEqual(t.catalogQueries, []);
+  });
 });
