@@ -313,6 +313,9 @@ export function IntroPage({ config }: { config: SiteConfig }) {
           <li>
             <strong>不提供</strong>：任何擔保，也不授權使用專案名稱或商標。
           </li>
+          <li>
+            <strong>歡迎</strong>：在產品或網站中使用時註明「基於 {name}」並附上 {ext(REPO_URL, 'GitHub')} 連結。這是請求，不是授權要求。
+          </li>
           <li>v1.1.0 以前（含）的版本採 MIT 授權，那些版本仍可依 MIT 使用。</li>
           <li>授權只涵蓋程式碼，不包含站上列出的 YouTube 影片與 MIDI 檔，它們的權利屬於各自的作者。</li>
         </ul>

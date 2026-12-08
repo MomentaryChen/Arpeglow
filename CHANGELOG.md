@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The README license section (English and 中文) now states that personal and commercial use is permitted, spells out the LICENSE / NOTICE obligations when distributing, and asks (without requiring) users to credit yt2MIDI. The intro page's license summary adds the same credit request.
+
 ## [1.5.0] - 2026-12-07
 
 Connect a MIDI piano to light up, record, play along and preview through it (or play with the mouse and computer keyboard), Audio to MIDI detects tempo and exports two-hand MIDI, the score finds bars, meter, key and hand split on its own, and search serves first pages from the site's catalog with 50 results per page to save YouTube quota.
