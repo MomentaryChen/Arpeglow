@@ -17,6 +17,13 @@ import { fmtTime as fmt, MidiPreview } from './MidiPreview';
 import { Link } from '../router';
 import { MAX_SONGS, notifySongsChanged, songLibrary } from './songLibrary';
 
+/** 我的曲子在 MIDI 試聽的「開啟檔案」分頁：先把記住的分頁設成它（key 同 MidiPreviewPage.tsx 的 TAB_KEY） */
+function showMySongsTab() {
+  try {
+    localStorage.setItem('yt2midi.midiTab', 'file');
+  } catch {}
+}
+
 type SaveState = { kind: 'idle' | 'saving' | 'saved' } | { kind: 'error'; message: string };
 
 type Stage =
@@ -305,7 +312,11 @@ export default function TranscribePage() {
               )}
               {save.kind === 'saved' && (
                 <div className="muted small">
-                  到 <Link to="/midi">MIDI 試聽</Link> 的「我的曲子」開啟練習
+                  到{' '}
+                  <Link to="/midi" onClick={showMySongsTab}>
+                    MIDI 試聽
+                  </Link>{' '}
+                  的「我的曲子」開啟練習
                 </div>
               )}
               {save.kind === 'error' && <div className="muted small">⚠ {save.message}</div>}

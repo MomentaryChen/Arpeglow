@@ -44,12 +44,10 @@ interface Props {
   currentKey: string | null;
   onOpen: (key: string) => void;
   onDelete: (song: SongMeta) => void;
-  /** 存檔失敗、滿了等訊息 */
-  notice?: string | null;
 }
 
 /** 我的曲子：存在這個瀏覽器裡的曲子，點了直接載入 */
-export function MySongs({ songs, currentKey, onOpen, onDelete, notice }: Props) {
+export function MySongs({ songs, currentKey, onOpen, onDelete }: Props) {
   return (
     <aside className="my-songs" aria-labelledby="my-songs-title">
       <div className="my-songs-head">
@@ -80,7 +78,6 @@ export function MySongs({ songs, currentKey, onOpen, onDelete, notice }: Props) 
           ))}
         </ul>
       )}
-      {notice && <p className="my-songs-notice small">⚠️ {notice}</p>}
       <p className="muted small my-songs-note">只存在這個瀏覽器，不會上傳；清除瀏覽器資料或換瀏覽器就看不到。</p>
     </aside>
   );

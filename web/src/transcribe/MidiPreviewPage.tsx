@@ -198,7 +198,7 @@ export default function MidiPreviewPage() {
       <div className="tx-head">
         <h1>MIDI 試聽</h1>
         <p>開啟 MIDI 檔，或接上鋼琴（也可以用電腦鍵盤、滑鼠）彈奏並錄下來，用鋼琴音色播放，同時用瀑布或五線譜看曲子。</p>
-        <span className="privacy-pill">🔒 檔案只在你的瀏覽器裡讀取，不會上傳到伺服器</span>
+        <span className="privacy-pill">🔒 檔案只在你的瀏覽器裡讀取與儲存，不會上傳到伺服器</span>
         <p className="cross">
           想把錄音轉成 MIDI？請用 <Link to="/transcribe">音檔轉 MIDI</Link>。
         </p>
@@ -223,15 +223,25 @@ export default function MidiPreviewPage() {
               </button>
             ))}
           </div>
-          {/* 接琴狀態：兩個分頁都看得到，點了切到「彈奏 / 錄音」 */}
-          {hub.status !== 'unsupported' && hub.status !== 'insecure' && (
-            <button className={`midi-status-chip${inputName ? ' on' : ''}`} onClick={() => setTab('play')} title="連接鋼琴的設定在「彈奏 / 錄音」">
-              <span className={`midi-dot${inputName ? ' on' : ''}`} aria-hidden />
-              {inputName ? `已連接：${inputName}` : '未接琴'}
-            </button>
-          )}
+          <div className="midi-chips">
+            {/* 我的曲子在「開啟檔案」分頁：在「彈奏 / 錄音」時用這個切過去 */}
+            {libraryAvailable && tab === 'play' && (
+              <button className="midi-status-chip" onClick={() => setTab('file')} title="我的曲子在「開啟檔案」分頁">
+                🎼 我的曲子 {songs.length}
+              </button>
+            )}
+            {/* 接琴狀態：兩個分頁都看得到，點了切到「彈奏 / 錄音」 */}
+            {hub.status !== 'unsupported' && hub.status !== 'insecure' && (
+              <button className={`midi-status-chip${inputName ? ' on' : ''}`} onClick={() => setTab('play')} title="連接鋼琴的設定在「彈奏 / 錄音」">
+                <span className={`midi-dot${inputName ? ' on' : ''}`} aria-hidden />
+                {inputName ? `已連接：${inputName}` : '未接琴'}
+              </button>
+            )}
+          </div>
         </div>
 
+        {/* 存檔滿了、失敗等訊息放在分頁外面：在「彈奏 / 錄音」錄完存檔時也看得到 */}
+        {libNotice && <p className="my-songs-notice small">⚠️ {libNotice}</p>}
         {/* 兩個分頁都保持掛載、只切換顯示：切走時接琴的發聲與進行中的錄音不會中斷 */}
         <div id="midi-panel-file" role="tabpanel" aria-labelledby="midi-tab-file" hidden={tab !== 'file'}>
           <div className={libraryAvailable ? 'midi-file-body with-songs' : 'midi-file-body'}>
@@ -264,7 +274,7 @@ export default function MidiPreviewPage() {
               )}
             </div>
             {libraryAvailable && (
-              <MySongs songs={songs} currentKey={midi?.songKey ?? null} onOpen={(k) => void openSong(k)} onDelete={(s) => void deleteSong(s)} notice={libNotice} />
+              <MySongs songs={songs} currentKey={midi?.songKey ?? null} onOpen={(k) => void openSong(k)} onDelete={(s) => void deleteSong(s)} />
             )}
           </div>
           {error && <div className="error">⚠️ {error}</div>}

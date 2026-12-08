@@ -165,6 +165,7 @@ The top of the page has two tabs, "📂 開啟檔案" (Open a file) and "🎹 �
 - Recordings also keep their raw data, so a reopened recording still previews with the sustain pedal applied and can be downloaded as .mid again.
 - Up to 200 songs; when full, new ones aren't saved and a notice says so.
 - Stored only in this browser and **never uploaded to the server**; clearing browser data, switching browsers or using a private window hides them. If IndexedDB is unsupported or can't be opened, the list is hidden and everything else works as before.
+- Browsers may clear site data on their own: when storage runs low, and **Safari** deletes the site's IndexedDB and other storage if you don't interact with the site during 7 days of Safari use. Keep your own copy of songs that matter.
 
 | Feature | Details |
 |---|---|
