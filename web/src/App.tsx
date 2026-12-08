@@ -507,7 +507,7 @@ function PublicApp() {
             <Link to="/midi">MIDI 試聽</Link>
             <Link to="/intro">功能介紹</Link>
             <Link to="/about">關於本站</Link>
-            <Link to="/intro#open-source">開放原始碼</Link>
+            <Link to="/intro#open-source">原始碼公開</Link>
             <Link to="/terms">服務條款</Link>
             <Link to="/privacy">隱私權政策</Link>
             <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">

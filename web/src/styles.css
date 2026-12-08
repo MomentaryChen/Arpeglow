@@ -849,7 +849,7 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 @media (max-width: 900px) { .intro-features { grid-template-columns: 1fr; } }
 @media (max-width: 600px) { .intro-hero h1 { font-size: 26px; } .intro-actions .btn.lg { flex: 1 1 100%; } }
 
-/* 開放原始碼段落 */
+/* 原始碼公開段落 */
 .os-code { margin: 8px 0; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); overflow-x: auto; font-size: 13px; line-height: 1.6; }
 .os-table-wrap { overflow-x: auto; }
 .os-table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.5; }

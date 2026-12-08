@@ -30,7 +30,7 @@ const TOC: [id: string, label: string][] = [
   ['preview', 'MIDI 試聽'],
   ['privacy', '隱私與安全'],
   ['faq', '常見問題'],
-  ['open-source', '開放原始碼'],
+  ['open-source', '原始碼公開'],
 ];
 
 function ext(href: string, children: ReactNode) {
@@ -62,7 +62,7 @@ export function GitHubIcon({ size = 16 }: { size?: number }) {
   );
 }
 
-/** 網站介紹：功能、操作方式、隱私、常見問題與開放原始碼 */
+/** 網站介紹：功能、操作方式、隱私、常見問題與原始碼公開 */
 export function IntroPage({ config }: { config: SiteConfig }) {
   const name = config.siteName;
 
@@ -83,7 +83,7 @@ export function IntroPage({ config }: { config: SiteConfig }) {
         <h1>認識 {name}</h1>
         <p className="lead">
           {name} 陪你<strong>從找曲子到彈出來</strong>：先用 yt2MIDI <strong>從 YouTube 找創作者分享的 MIDI</strong>，
-          找不到就<strong>把音檔用 AI 轉成 MIDI</strong>，再<strong>在瀏覽器試聽、跟著練習</strong>。免費、不用註冊，而且是開放原始碼。
+          找不到就<strong>把音檔用 AI 轉成 MIDI</strong>，再<strong>在瀏覽器試聽、跟著練習</strong>。免費、不用註冊，而且原始碼公開。
         </p>
         <div className="intro-actions">
           <Link to="/" className="btn primary lg">
@@ -294,24 +294,32 @@ export function IntroPage({ config }: { config: SiteConfig }) {
 
       <section id="open-source">
         <h2>
-          <GitHubIcon size={18} /> 開放原始碼
+          <GitHubIcon size={18} /> 原始碼公開
         </h2>
         <p>
-          {name} 的前端、後端、音檔轉 MIDI 與管理後台程式碼全部公開在 {ext(REPO_URL, 'GitHub')}，以{' '}
-          {ext(`${REPO_URL}/blob/main/LICENSE`, 'Apache License 2.0')} 授權。歡迎閱讀、自己架一個，或一起把它變得更好。
+          {name} 的前端、後端、音檔轉 MIDI 與管理後台程式碼全部公開在 {ext(REPO_URL, 'GitHub')}。從 v3.0.0 起以{' '}
+          {ext(`${REPO_URL}/blob/main/LICENSE`, 'Functional Source License 1.1（FSL-1.1-ALv2）')}{' '}
+          授權：原始碼公開，但不是 OSI 認可的開源授權。歡迎閱讀、自己架一個，或一起把它變得更好。
         </p>
 
         <h3>授權重點</h3>
         <p className="muted small">以下是白話摘要，實際權利義務以 LICENSE 全文為準。</p>
         <ul>
           <li>
-            <strong>可以</strong>：個人或商業使用、修改、散布。
+            <strong>可以</strong>：使用、複製、修改、散布，包括內部使用、非商業的教育與研究、自己架來自己用。
           </li>
           <li>
-            <strong>需要</strong>：散布時附上 LICENSE 與 {ext(`${REPO_URL}/blob/main/NOTICE`, 'NOTICE')}，並在修改過的檔案註明有變更。
+            <strong>不可以</strong>：競爭用途，也就是把它放進商業產品或服務提供給他人，用來取代 {name} 或提供實質相同的功能。
           </li>
           <li>
-            <strong>附帶</strong>：貢獻者授予的專利使用權；若你對本專案提起專利訴訟，這項授權就會終止。
+            <strong>兩年後</strong>：每個版本發布滿兩年，也可以改依 Apache License 2.0 使用，屆時就沒有競爭用途的限制。
+          </li>
+          <li>
+            <strong>需要</strong>：散布時附上 LICENSE（或其連結），並保留著作權聲明；授權沿革見{' '}
+            {ext(`${REPO_URL}/blob/main/NOTICE`, 'NOTICE')}。
+          </li>
+          <li>
+            <strong>附帶</strong>：在允許的用途內，一併取得作者的專利使用權；若你主張本專案侵害專利，這項授權就會終止。
           </li>
           <li>
             <strong>不提供</strong>：任何擔保，也不授權使用專案名稱或商標。
@@ -319,7 +327,7 @@ export function IntroPage({ config }: { config: SiteConfig }) {
           <li>
             <strong>歡迎</strong>：在產品或網站中使用時註明「基於 Arpeglow（原 yt2MIDI）」並附上 {ext(REPO_URL, 'GitHub')} 連結。這是請求，不是授權要求。
           </li>
-          <li>v1.1.0 以前（含）的版本採 MIT 授權，那些版本仍可依 MIT 使用。</li>
+          <li>改用 FSL 之前公開的版本（到 v2.0.0 為止）仍可依 Apache-2.0 使用；v1.1.0 以前（含）的版本也仍可依 MIT 使用。</li>
           <li>授權只涵蓋程式碼，不包含站上列出的 YouTube 影片與 MIDI 檔，它們的權利屬於各自的作者。</li>
         </ul>
 
