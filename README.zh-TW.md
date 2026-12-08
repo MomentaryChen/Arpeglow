@@ -625,6 +625,8 @@ GROUP BY 1 ORDER BY 2 DESC;
 
 本專案程式碼以 [Apache License 2.0](LICENSE) 釋出，著作權聲明見 [NOTICE](NOTICE)。
 
+- 允許個人與商業使用、修改及散佈。散佈本專案或修改後的版本時，須附上 `LICENSE` 與 `NOTICE` 的內容，並在修改過的檔案註明變更。
+- 如果你在產品或網站中使用了本專案，歡迎註明「基於 yt2MIDI」並附上本專案連結。這是請求，不是授權要求。
 - Apache-2.0 適用於 v1.1.0 之後的版本。先前已以 MIT 釋出的程式碼（v1.0.0、v1.1.0，以及改用 Apache-2.0 之前 `main` 上的 commit）仍可依 MIT 使用。
 - 第三方套件依各自授權使用；其中 `@spotify/basic-pitch` 與 `@tensorflow/tfjs` 採 Apache-2.0，散佈打包後的前端時請保留其授權聲明。
 - 使用 YouTube Data API 仍須遵守 [YouTube API 服務條款](https://developers.google.com/youtube/terms/api-services-terms-of-service)。
