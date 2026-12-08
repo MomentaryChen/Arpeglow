@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-08
+
+Keep the MIDI files you open and your recordings in "my songs", track play-along practice scores with history, trends and a practice log page, and enjoy a glowing waterfall with sparks plus a dark look for the staff and full score.
+
 ### Added
 
 - **My songs** (MIDI preview): MIDI files you open and your recordings are saved in the browser (IndexedDB) and listed next to the drop zone, so you can click one to play or practise along without picking the file again. Audio to MIDI adds a "Save to my songs" button that stores the same MIDI file as the download. Songs are de-duplicated by content, sorted by last opened, can be deleted one by one, and are capped at 200. Nothing is uploaded; if IndexedDB is unavailable the list is hidden. The privacy policy now lists this storage.
@@ -171,6 +175,7 @@ First release: search YouTube for creator-shared MIDI files, plus an in-browser 
 - Transcription defaults tuned from accuracy tests (onset threshold 0.7, melodia trick off), which removes most octave/12th harmonic false positives.
 - Admin UI aligned with backend error codes; setup mode no longer sticks after first-admin setup.
 
+[2.0.0]: https://github.com/MomentaryChen/yt2MIDI/releases/tag/v2.0.0
 [1.5.0]: https://github.com/MomentaryChen/yt2MIDI/releases/tag/v1.5.0
 [1.4.0]: https://github.com/MomentaryChen/yt2MIDI/releases/tag/v1.4.0
 [1.3.0]: https://github.com/MomentaryChen/yt2MIDI/releases/tag/v1.3.0
