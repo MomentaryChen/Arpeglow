@@ -15,6 +15,7 @@ import { getAudioContext } from './audio';
 import { detectTempo, estimatePhase, TEMPO_MIN_CONFIDENCE } from './tempo';
 import { fmtTime as fmt, MidiPreview } from './MidiPreview';
 import { Link } from '../router';
+import { fileSongKey } from './songKey';
 
 type Stage =
   | { kind: 'idle' }
@@ -30,6 +31,8 @@ const STEPS = ['選擇音檔', 'AI 轉譜', '試聽與下載'];
  */
 export default function TranscribePage() {
   const [file, setFile] = useState<File | null>(null);
+  /** 跟彈練習記分數用：音檔內容的雜湊值（調轉譜參數不會變，紀錄不會被拆開） */
+  const [songKey, setSongKey] = useState<string | null>(null);
   const [stage, setStage] = useState<Stage>({ kind: 'idle' });
   const [backend, setBackend] = useState<string | null>(null);
   const [audio, setAudio] = useState<DecodedAudio | null>(null);
@@ -44,6 +47,8 @@ export default function TranscribePage() {
 
   const abortRef = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  /** 雜湊算好時確認還是同一個檔案 */
+  const fileRef = useRef<File | null>(null);
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
@@ -71,6 +76,11 @@ export default function TranscribePage() {
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     setFile(f);
+    fileRef.current = f;
+    setSongKey(null);
+    fileSongKey(f)
+      .then((k) => setSongKey((cur) => (fileRef.current === f ? k : cur)))
+      .catch(() => {});
     setRaw(null);
     setAudio(null);
     setUserBpm(null);
@@ -106,6 +116,7 @@ export default function TranscribePage() {
     abortRef.current?.abort();
     setStage({ kind: 'idle' });
     setFile(null);
+    fileRef.current = null;
     setAudio(null);
   }
 
@@ -277,6 +288,7 @@ export default function TranscribePage() {
             bpm={bpm}
             onBpm={changeBpm}
             bpmEstimated={userBpm === null && autoBpm !== null}
+            songKey={songKey}
           />
 
           <details className="params">

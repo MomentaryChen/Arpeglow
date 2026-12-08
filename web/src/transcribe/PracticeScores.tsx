@@ -1,0 +1,517 @@
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { Link } from '../router';
+import { PRACTICE_PLAYER_KEY } from '../api';
+import {
+  addPlayer,
+  agreeForPractice,
+  currentPlayerId,
+  deletePlayer,
+  HAND_LABEL,
+  listPlayers,
+  listSessions,
+  playerName,
+  practiceConsented,
+  saveSessionOnce,
+  savePlayer,
+  setCurrentPlayerId,
+  type Hand,
+  type Player,
+  type SessionRecord,
+} from '../practiceApi';
+import type { PracticeStats } from './practice';
+
+/**
+ * 跟彈練習的分數紀錄：練習人切換、練完自動存到伺服器、這首曲子的歷史與趨勢。
+ * 同意隱私權政策之前不存（不產生訪客 ID），改顯示一個「同意並記錄」的按鈕。
+ */
+
+const pct = (x: number | null) => (x === null ? '—' : `${Math.round(x * 100)}%`);
+export function fmtMs(ms: number) {
+  const s = Math.round(ms / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+const fmtDate = (iso: string) =>
+  new Date(iso).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+
+export const MAX_NICKNAME = 30;
+
+// ---------- 練習人 ----------
+
+export function usePlayers() {
+  /** null = 還在確認 */
+  const [consented, setConsented] = useState<boolean | null>(null);
+  const [players, setPlayers] = useState<Player[]>([]);
+  const [current, setCurrent] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    const ok = await practiceConsented();
+    setConsented(ok);
+    if (!ok) return;
+    setCurrent(currentPlayerId());
+    try {
+      setPlayers(await listPlayers());
+      setError(null);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  /** 伺服器上的練習人；目前選的還沒存過分數（伺服器還沒有）時補一個沒有暱稱的 */
+  const list = useMemo<Pick<Player, 'id' | 'nickname'>[]>(() => {
+    if (!current || players.some((p) => p.id === current)) return players;
+    return [...players, { id: current, nickname: null }];
+  }, [players, current]);
+
+  async function run(fn: () => Promise<unknown>) {
+    try {
+      await fn();
+      await refresh();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  return {
+    consented,
+    list,
+    current,
+    error,
+    refresh,
+    currentPlayer: list.find((p) => p.id === current) ?? null,
+    async agree() {
+      await agreeForPractice();
+      await refresh();
+    },
+    select(id: string) {
+      setCurrentPlayerId(id);
+      setCurrent(id);
+    },
+    add: (nickname: string | null) => run(() => addPlayer(nickname)),
+    rename: (id: string, nickname: string | null) => run(() => savePlayer(id, nickname)),
+    async remove(id: string) {
+      await run(async () => {
+        // 還沒存過分數的練習人伺服器上沒有，404 不算錯
+        await deletePlayer(id).catch((e) => {
+          if (e?.code !== 'PLAYER_NOT_FOUND') throw e;
+        });
+        if (id === current) {
+          const next = players.find((p) => p.id !== id);
+          if (next) setCurrentPlayerId(next.id);
+          else {
+            try {
+              localStorage.removeItem(PRACTICE_PLAYER_KEY);
+            } catch {}
+          }
+        }
+      });
+    },
+  };
+}
+
+export type PlayersState = ReturnType<typeof usePlayers>;
+
+/** 練習人選單：切換、新增、改暱稱 */
+export function PlayerPicker({ players, compact }: { players: PlayersState; compact?: boolean }) {
+  const [editing, setEditing] = useState<'add' | 'rename' | null>(null);
+  const [name, setName] = useState('');
+  const selectId = useId();
+  if (players.consented !== true || !players.current) return null;
+
+  function submit() {
+    const n = name.trim() || null;
+    if (editing === 'add') void players.add(n);
+    else if (editing === 'rename' && players.current) void players.rename(players.current, n);
+    setEditing(null);
+  }
+
+  if (editing) {
+    return (
+      <form
+        className="player-picker"
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        <input
+          autoFocus
+          value={name}
+          maxLength={MAX_NICKNAME}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="暱稱（可留空）"
+          aria-label="練習人暱稱"
+          onKeyDown={(e) => e.key === 'Escape' && setEditing(null)}
+        />
+        <button className="btn small" type="submit">
+          {editing === 'add' ? '新增' : '儲存'}
+        </button>
+        <button className="btn small" type="button" onClick={() => setEditing(null)}>
+          取消
+        </button>
+      </form>
+    );
+  }
+
+  return (
+    <span className="player-picker">
+      <label htmlFor={selectId} className={compact ? 'sr-only' : 'muted small'}>
+        練習人
+      </label>
+      <select
+        id={selectId}
+        value={players.current}
+        onChange={(e) => {
+          if (e.target.value === '__add') {
+            setName('');
+            setEditing('add');
+          } else players.select(e.target.value);
+        }}
+      >
+        {players.list.map((p) => (
+          <option key={p.id} value={p.id}>
+            {playerName(p)}
+          </option>
+        ))}
+        <option value="__add">＋ 新增練習人…</option>
+      </select>
+      <button
+        className="btn small"
+        type="button"
+        title="設定這個練習人的暱稱"
+        onClick={() => {
+          setName(players.currentPlayer?.nickname ?? '');
+          setEditing('rename');
+        }}
+      >
+        改暱稱
+      </button>
+    </span>
+  );
+}
+
+// ---------- 存分數 ----------
+
+type SaveState = { kind: 'idle' } | { kind: 'saving' } | { kind: 'saved' } | { kind: 'error'; message: string };
+
+/**
+ * 練完的這一次存到伺服器（每個 sessionId 只存一次）；存好後顯示這首曲子的歷史。
+ * songKey 還在算（大檔案）時先等。
+ */
+export function PracticeRecord({
+  players,
+  sessionId,
+  songKey,
+  songTitle,
+  hand,
+  stats,
+}: {
+  players: PlayersState;
+  sessionId: string;
+  songKey: string | null | undefined;
+  songTitle?: string;
+  hand: Hand;
+  stats: PracticeStats;
+}) {
+  const [save, setSave] = useState<SaveState>({ kind: 'idle' });
+  const [retry, setRetry] = useState(0);
+  const playerId = players.current;
+  const canSave = players.consented === true && !!playerId && !!songKey && stats.steps > 0;
+
+  useEffect(() => {
+    if (!canSave) return;
+    let alive = true;
+    setSave({ kind: 'saving' });
+    saveSessionOnce({
+      id: sessionId,
+      playerId: playerId!,
+      songKey: songKey!,
+      songTitle: songTitle || undefined,
+      hand,
+      startStep: stats.startStep,
+      steps: stats.steps,
+      totalSteps: stats.totalSteps,
+      cleanSteps: stats.cleanSteps,
+      correct: stats.correct,
+      wrong: stats.wrong,
+      elapsedMs: Math.round(stats.elapsedMs),
+    })
+      .then(() => {
+        if (!alive) return;
+        setSave({ kind: 'saved' });
+        void players.refresh();
+      })
+      .catch((e) => alive && setSave({ kind: 'error', message: (e as Error).message }));
+    return () => {
+      alive = false;
+    };
+    // stats 在練完之後不會再變；同一個 sessionId 只存一次
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionId, canSave, retry]);
+
+  if (players.consented === false) {
+    return (
+      <div className="practice-record">
+        <span className="muted small">
+          想記錄每次的分數、看進步嗎？分數會存在伺服器上（不需要登入），請先同意
+          <Link to="/privacy">隱私權政策</Link>。
+        </span>
+        <button className="btn small" onClick={() => void players.agree()}>
+          同意並記錄
+        </button>
+      </div>
+    );
+  }
+  if (players.consented === null) return null;
+
+  return (
+    <div className="practice-record">
+      <div className="practice-record-status small">
+        {stats.steps === 0 ? (
+          <span className="muted">這次沒有彈到任何一組，不記錄。</span>
+        ) : !songKey ? (
+          <span className="muted">準備記錄…</span>
+        ) : save.kind === 'saving' ? (
+          <span className="muted">記錄中…</span>
+        ) : save.kind === 'saved' ? (
+          <span>
+            ✓ 已記錄到「{playerName(players.currentPlayer)}」
+            {stats.startStep > 0 || stats.startStep + stats.steps < stats.totalSteps ? (
+              <span className="muted">（只彈了一段，不列入最佳成績與趨勢）</span>
+            ) : null}
+          </span>
+        ) : save.kind === 'error' ? (
+          <span className="error-text">
+            記錄失敗：{save.message}{' '}
+            <button className="btn small" onClick={() => setRetry((x) => x + 1)}>
+              重試
+            </button>
+          </span>
+        ) : null}
+        <Link to="/practice" className="practice-record-all">
+          所有練習紀錄 →
+        </Link>
+      </div>
+      {songKey && playerId && save.kind === 'saved' && (
+        <SongHistory playerId={playerId} songKey={songKey} initialHand={hand} highlight={sessionId} />
+      )}
+    </div>
+  );
+}
+
+// ---------- 一首曲子的歷史 ----------
+
+const HANDS: Hand[] = ['both', 'right', 'left'];
+const RECENT = 10;
+
+/** 一個練習人一首曲子的紀錄：最佳成績、正確率趨勢（只算從頭彈到尾的）、最近幾次 */
+export function SongHistory({
+  playerId,
+  songKey,
+  initialHand,
+  highlight,
+}: {
+  playerId: string;
+  songKey: string;
+  initialHand?: Hand;
+  highlight?: string;
+}) {
+  const [rows, setRows] = useState<SessionRecord[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [hand, setHand] = useState<Hand | null>(initialHand ?? null);
+
+  useEffect(() => {
+    let alive = true;
+    setRows(null);
+    listSessions(playerId, songKey)
+      .then((r) => {
+        if (!alive) return;
+        setRows(r);
+        setError(null);
+      })
+      .catch((e) => alive && setError((e as Error).message));
+    return () => {
+      alive = false;
+    };
+  }, [playerId, songKey, highlight]);
+
+  if (error) return <div className="error-text small">讀取紀錄失敗：{error}</div>;
+  if (!rows) return <div className="muted small">讀取紀錄…</div>;
+  if (!rows.length) return <div className="muted small">還沒有紀錄。</div>;
+
+  // 沒指定手：用練最多次的那一手
+  const counts = HANDS.map((h) => rows.filter((r) => r.hand === h).length);
+  const h = hand ?? HANDS[counts.indexOf(Math.max(...counts))];
+  const mine = rows.filter((r) => r.hand === h);
+  const full = mine.filter((r) => r.full);
+  const best = full.reduce<SessionRecord | null>(
+    (b, r) => (!b || (r.accuracy ?? 0) > (b.accuracy ?? 0) || (r.accuracy === b.accuracy && r.elapsedMs < b.elapsedMs) ? r : b),
+    null,
+  );
+  const fastest = full.reduce<SessionRecord | null>((b, r) => (!b || r.elapsedMs < b.elapsedMs ? r : b), null);
+  const recent = mine.slice(-RECENT).reverse();
+
+  return (
+    <div className="song-history">
+      <div className="song-history-head">
+        <span className="toggle-group" role="radiogroup" aria-label="看哪隻手的紀錄">
+          {HANDS.map((x, i) => (
+            <label key={x}>
+              <input type="radio" checked={h === x} onChange={() => setHand(x)} disabled={!counts[i]} /> {HAND_LABEL[x]}
+              <span className="muted small">（{counts[i]}）</span>
+            </label>
+          ))}
+        </span>
+      </div>
+      {mine.length === 0 ? (
+        <div className="muted small">{HAND_LABEL[h]}還沒有紀錄。</div>
+      ) : (
+        <>
+          <dl className="song-history-best">
+            <div>
+              <dt>最佳正確率</dt>
+              <dd>{best ? pct(best.accuracy) : '—'}</dd>
+            </div>
+            <div>
+              <dt>最快彈完</dt>
+              <dd>{fastest ? fmtMs(fastest.elapsedMs) : '—'}</dd>
+            </div>
+            <div>
+              <dt>完整彈完</dt>
+              <dd>{full.length} 次</dd>
+            </div>
+            <div>
+              <dt>練習次數</dt>
+              <dd>{mine.length} 次</dd>
+            </div>
+          </dl>
+          {full.length >= 2 ? (
+            <AccuracyTrend runs={full} highlight={highlight} />
+          ) : (
+            <p className="muted small">從頭到尾完整彈完兩次以上，就會畫出正確率的進步趨勢。</p>
+          )}
+          <table className="song-history-table">
+            <caption className="sr-only">最近 {recent.length} 次練習</caption>
+            <thead>
+              <tr>
+                <th scope="col">時間</th>
+                <th scope="col">正確率</th>
+                <th scope="col">一次彈對</th>
+                <th scope="col">錯音</th>
+                <th scope="col">用時</th>
+                <th scope="col">範圍</th>
+              </tr>
+            </thead>
+            <tbody>
+              {recent.map((r) => (
+                <tr key={r.id} className={r.id === highlight ? 'now' : undefined}>
+                  <td>{fmtDate(r.createdAt)}</td>
+                  <td>
+                    {pct(r.accuracy)}
+                    {best && r.id === best.id && <span title="最佳成績"> 🏆</span>}
+                  </td>
+                  <td>
+                    {r.cleanSteps} / {r.steps}
+                  </td>
+                  <td>{r.wrong}</td>
+                  <td>{fmtMs(r.elapsedMs)}</td>
+                  <td className="muted">{r.full ? '整首' : `第 ${r.startStep + 1}–${r.startStep + r.steps} 組`}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ---------- 趨勢圖 ----------
+
+const W = 560;
+const H = 170;
+const PAD = { l: 40, r: 44, t: 14, b: 26 };
+
+/** 完整彈完的每一次：x = 第幾次，y = 正確率。一條線，不需要圖例；每個點滑過去有提示 */
+export function AccuracyTrend({ runs, highlight }: { runs: SessionRecord[]; highlight?: string }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const pts = runs.map((r, i) => ({
+    r,
+    x: PAD.l + (runs.length === 1 ? 0 : (i / (runs.length - 1)) * (W - PAD.l - PAD.r)),
+    y: PAD.t + (1 - (r.accuracy ?? 0)) * (H - PAD.t - PAD.b),
+  }));
+  const path = pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join('');
+  const last = pts[pts.length - 1];
+  const step = pts.length > 1 ? pts[1].x - pts[0].x : W;
+  const hp = hover === null ? null : pts[hover];
+
+  return (
+    <figure className="trend">
+      <figcaption className="small muted">正確率趨勢（完整彈完的 {runs.length} 次）</figcaption>
+      <div className="trend-plot">
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`正確率從 ${pct(runs[0].accuracy)} 到 ${pct(last.r.accuracy)}`}>
+          {[0, 0.5, 1].map((v) => {
+            const y = PAD.t + (1 - v) * (H - PAD.t - PAD.b);
+            return (
+              <g key={v}>
+                <line x1={PAD.l} x2={W - PAD.r} y1={y} y2={y} className="trend-grid" />
+                <text x={PAD.l - 6} y={y + 4} textAnchor="end" className="trend-axis">
+                  {v * 100}%
+                </text>
+              </g>
+            );
+          })}
+          <text x={PAD.l} y={H - 6} className="trend-axis">
+            第 1 次
+          </text>
+          <text x={W - PAD.r} y={H - 6} textAnchor="end" className="trend-axis">
+            第 {runs.length} 次
+          </text>
+          {hp && <line x1={hp.x} x2={hp.x} y1={PAD.t} y2={H - PAD.b} className="trend-cross" />}
+          <path d={path} className="trend-line" />
+          {pts.map((p, i) => (
+            <circle
+              key={p.r.id}
+              cx={p.x}
+              cy={p.y}
+              r={hover === i || p.r.id === highlight ? 5.5 : 4}
+              className={`trend-dot${p.r.id === highlight ? ' now' : ''}`}
+            />
+          ))}
+          {/* 最後一次直接標數字 */}
+          <text x={last.x + 8} y={last.y + 4} className="trend-label">
+            {pct(last.r.accuracy)}
+          </text>
+          {/* 比點大的感應區 */}
+          {pts.map((p, i) => (
+            <rect
+              key={`hit-${p.r.id}`}
+              x={p.x - Math.max(step, 16) / 2}
+              y={0}
+              width={Math.max(step, 16)}
+              height={H}
+              fill="transparent"
+              onPointerEnter={() => setHover(i)}
+              onPointerLeave={() => setHover((x) => (x === i ? null : x))}
+            />
+          ))}
+        </svg>
+        {hp && (
+          <div
+            className="trend-tip small"
+            style={{ left: `${(hp.x / W) * 100}%`, top: `${(hp.y / H) * 100}%` }}
+            role="status"
+          >
+            <strong>{pct(hp.r.accuracy)}</strong> · 第 {hover! + 1} 次
+            <br />
+            {fmtDate(hp.r.createdAt)} · 用時 {fmtMs(hp.r.elapsedMs)}
+          </div>
+        )}
+      </div>
+    </figure>
+  );
+}

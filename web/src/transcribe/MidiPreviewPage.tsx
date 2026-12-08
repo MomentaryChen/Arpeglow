@@ -7,6 +7,7 @@ import { MAX_MIDI_BYTES, parseMidiFile, type ParsedMidi } from './midiFile';
 import { fmtTime, MidiPreview } from './MidiPreview';
 import { MidiRecorder } from './MidiRecorder';
 import { applySustain, encodeRecording, type Recording } from './recording';
+import { fileSongKey, notesSongKey } from './songKey';
 import { detectTempo } from './tempo';
 import { assumedTiming } from './timing';
 
@@ -16,6 +17,8 @@ interface Loaded extends ParsedMidi {
   id: number;
   /** 自己錄的彈奏（可以下載 .mid） */
   recording?: { rec: Recording; bpm: number };
+  /** 跟彈練習記分數用的曲子識別碼（songKey.ts）；null = 還在算 */
+  songKey: string | null;
 }
 
 /** 錄音的檔名：yt2MIDI-錄音-20261207-1530 */
@@ -73,7 +76,12 @@ export default function MidiPreviewPage() {
     setError(null);
     try {
       const parsed = await parseMidiFile(f);
-      setMidi({ ...parsed, name: f.name, id: ++seq.current });
+      const id = ++seq.current;
+      setMidi({ ...parsed, name: f.name, id, songKey: null });
+      // 雜湊值用檔案內容算（不擋住開檔）；這段期間換了別的曲子就不要蓋掉
+      fileSongKey(f)
+        .then((songKey) => setMidi((m) => (m && m.id === id ? { ...m, songKey } : m)))
+        .catch(() => {});
     } catch (e) {
       setError((e as Error).message);
     }
@@ -94,6 +102,7 @@ export default function MidiPreviewPage() {
       name: `${recordingName()}.mid`,
       id: ++seq.current,
       recording: { rec, bpm },
+      songKey: notesSongKey(rec.notes),
     });
   }
 
@@ -228,7 +237,7 @@ export default function MidiPreviewPage() {
               </button>
             )}
           </div>
-          <MidiPreview key={midi.id} notes={midi.notes} duration={midi.duration} timing={midi.timing} title={midi.name.replace(/\.midi?$/i, '')} />
+          <MidiPreview key={midi.id} notes={midi.notes} duration={midi.duration} timing={midi.timing} title={midi.name.replace(/\.midi?$/i, '')} songKey={midi.songKey} />
         </section>
       )}
 

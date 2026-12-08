@@ -10,6 +10,7 @@ import { SearchBox } from './components/SearchBox';
 import { AboutPage, PrivacyPage, TermsPage } from './components/Legal';
 import { GitHubIcon, IntroPage, REPO_URL } from './components/Intro';
 import { BrandMark } from './components/BrandMark';
+import { PracticeLogPage } from './components/PracticeLogPage';
 import { Link, navigate, usePath } from './router';
 import { MOBILE_QUERY, useMediaQuery } from './useMediaQuery';
 import { decodeHtml } from './format';
@@ -272,6 +273,8 @@ function PublicApp() {
       <Suspense fallback={<div className="empty">載入 MIDI 試聽…</div>}>
         <MidiPreviewPage />
       </Suspense>
+    ) : path === '/practice' ? (
+      <PracticeLogPage />
     ) : null);
   const isHome = !standalone && !query;
 
@@ -308,6 +311,9 @@ function PublicApp() {
             </Link>
             <Link to="/midi" className={path === '/midi' ? 'active' : ''}>
               MIDI 試聽
+            </Link>
+            <Link to="/practice" className={path === '/practice' ? 'active' : ''}>
+              練習紀錄
             </Link>
             <Link to="/intro" className={`nav-about${path === '/intro' ? ' active' : ''}`}>
               介紹

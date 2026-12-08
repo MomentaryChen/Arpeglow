@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Practice scores**: each finished play-along run is saved to the server (after the privacy-policy consent, no login) and the result card shows that song's history: best accuracy, fastest full run, an accuracy trend over full runs and the last 10 runs. Several people can share one browser as separate players with optional nicknames. New **練習紀錄** page (`/practice`) lists every song per player. Songs are recognised by a hash of the source file (MIDI file, audio file or recorded notes), so changing transcription settings keeps one history. Partial runs are recorded but not counted for bests or trends. Data is tied to the anonymous visitor ID, deleted with "delete my data", and removed 365 days after a player's last practice. New migration `003_practice.sql`, endpoints under `/api/practice/*` and the `RATE_LIMIT_PRACTICE_PER_MIN` setting (default 60).
+
 ### Changed
 
 - The README license section (English and 中文) now states that personal and commercial use is permitted, spells out the LICENSE / NOTICE obligations when distributing, and asks (without requiring) users to credit yt2MIDI. The intro page's license summary adds the same credit request.

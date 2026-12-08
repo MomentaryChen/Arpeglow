@@ -47,6 +47,10 @@ export function buildSteps(notes: Note[], hand: Hand, window = CHORD_WINDOW_SEC)
 }
 
 export interface PracticeStats {
+  /** 從第幾組開始練（0 = 從頭） */
+  startStep: number;
+  /** 這首曲子（這隻手）總共幾組 */
+  totalSteps: number;
   /** 這次練習經過的組數（從開始練的位置算起） */
   steps: number;
   /** 一次就彈對（期間沒有錯音）的組數 */
@@ -144,6 +148,8 @@ export class Practice {
   stats(nowMs: number): PracticeStats {
     const total = this.correct + this.wrongCount;
     return {
+      startStep: this.first,
+      totalSteps: this.steps.length,
       steps: this.idx - this.first,
       cleanSteps: this.cleanSteps,
       correct: this.correct,
