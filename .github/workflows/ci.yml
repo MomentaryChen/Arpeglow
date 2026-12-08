@@ -23,7 +23,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      # 不裝 mobile（Expo / React Native）的相依套件；mobile 的型別檢查在 mobile.yml，它的單元測試不需要那些套件
+      - run: npm ci --workspace packages/midi-core --workspace server --workspace web --include-workspace-root
       - run: npm run build
       # 測試不需要 YOUTUBE_API_KEY 或資料庫（YouTube API 由測試內的本機假伺服器代替）
       - run: npm test

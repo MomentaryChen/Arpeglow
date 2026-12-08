@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Mobile app skeleton** (`mobile/`, `@arpeglow/mobile` 0.1.0, Expo SDK 58 / React Native 0.88, iPad landscape-first, also phones and Android): open a MIDI file (or a built-in demo song) parsed by midi-core, a Skia waterfall with the web app's glow and sparks over a multi-touch on-screen keyboard, play / pause / seek / speed with the same piano samples through react-native-audio-api, and play-along practice (midi-core `practice`) fed through midi-core's `MidiHub` — for now from the on-screen keyboard and a fake MIDI device, ready for the native MIDI module. Runs as an Expo development build (verified on the Android emulator; iOS not built yet). The server Docker image and the main CI job now install only the midi-core, server and web workspaces, and a separate `Mobile` workflow typechecks and tests the app.
+
 ### Changed
 
 - **License changed to FSL-1.1-ALv2** (Functional Source License 1.1, ALv2 Future License) from v3.0.0 on: the code stays public on GitHub and may be used, modified and redistributed for any purpose except a Competing Use (a commercial product or service that substitutes for Arpeglow), and each version also becomes available under Apache-2.0 two years after its release. Code published before the switch (up to and including v2.0.0) remains available under Apache-2.0, and v1.0.0 / v1.1.0 under MIT. `LICENSE`, `NOTICE`, the `license` field of every `package.json`, both READMEs, and the intro, about and footer pages ("開放原始碼" is now "原始碼公開") are updated.
