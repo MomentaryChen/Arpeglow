@@ -58,8 +58,8 @@ POST /api/admin/auth/totp {challengeId, code, rememberDevice}
 - **challenge**：存在記憶體（Map），5 分鐘過期，最多嘗試 5 次，用完即刪。綁定 user id 與是否為 setup。重啟後失效，重新登入即可。
 - **TOTP**：RFC 6238，SHA1、30 秒、6 位數，允許前後各 1 個時間窗（±30 秒）。
   **同一個時間窗的 code 不能重複使用**：成功後把 step 寫進 `admin_users.totp_last_step`，之後只接受更大的 step。
-- **otpauthUri**：`otpauth://totp/yt2MIDI:<username>?secret=<BASE32>&issuer=yt2MIDI&algorithm=SHA1&digits=6&period=30`
-  （issuer 用 settings 的 siteName）。
+- **otpauthUri**：`otpauth://totp/Arpeglow:<username>?secret=<BASE32>&issuer=Arpeglow&algorithm=SHA1&digits=6&period=30`
+  （issuer 用 settings 的 siteName，預設 `Arpeglow`）。
 
 ### 信任裝置（3 個月內免 TOTP）
 
@@ -120,7 +120,7 @@ POST /api/admin/auth/totp {challengeId, code, rememberDevice}
 ## 救援用 CLI（選用，不是建立管理者的必要步驟）
 
 `server/src/cli.ts` → `node server/dist/cli.js <command>`，在 VM 上用
-`sudo docker exec -it yt2-midi-app-1 node server/dist/cli.js ...` 執行。讀 `DATABASE_URL`。
+`sudo docker exec -it yt2-midi-app-1 node server/dist/cli.js ...` 執行（container 名稱刻意保留舊的 `yt2-midi` 前綴，改名 Arpeglow 不影響既有部署）。讀 `DATABASE_URL`。
 只在忘記密碼、遺失 TOTP 裝置、所有管理者都被鎖定時使用。
 
 | 指令 | 說明 |

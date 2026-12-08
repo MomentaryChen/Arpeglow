@@ -8,7 +8,7 @@ export type PracticeRouteDeps = Pick<RouteDeps, 'practice' | 'limits'>;
 
 const UUID = '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$';
 const uuidSchema = { type: 'string', pattern: UUID } as const;
-/** 曲子雜湊值：前端算的 32 位十六進位（見 web/src/transcribe/songKey.ts） */
+/** 曲子雜湊值：前端算的 32 位十六進位（見 packages/midi-core/src/songKey.ts） */
 const songKeySchema = { type: 'string', pattern: '^[0-9a-f]{16,64}$' } as const;
 const count = (max: number) => ({ type: 'integer', minimum: 0, maximum: max }) as const;
 
