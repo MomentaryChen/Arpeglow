@@ -337,6 +337,15 @@ export class MIDIAccess {
       port.onstatechange?.(e);
       this.onstatechange?.(e);
     }
+    // A device unplugged and plugged back before JS saw the first notification (app frozen in the
+    // background, notifications coalesced) looks unchanged here, but native has dropped its open port.
+    // Re-assert every open port; both natives treat opening an open port as a no-op.
+    const reassert = (port: MIDIPort, open: (id: string) => Promise<void>) => {
+      if (port.connection !== 'open' || port.state !== 'connected' || changed.includes(port)) return;
+      open(port.id).catch((err) => this.ctx.warn(`expo-midi: could not reopen ${port.id}`, err));
+    };
+    for (const p of this.inputs.values()) reassert(p, (id) => this.ctx.native.openInput(id));
+    for (const p of this.outputs.values()) reassert(p, (id) => this.ctx.native.openOutput(id));
   }
 
   /** Stop listening to native events and close every port. The object is unusable afterwards. */

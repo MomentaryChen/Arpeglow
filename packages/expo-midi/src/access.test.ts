@@ -128,6 +128,24 @@ test('hot-plug: statechange, stable port objects, reopen on reconnect', async ()
   assert.equal(events.length, 3);
 });
 
+test('a replug JS never saw (unchanged port list) re-opens open ports natively', async () => {
+  const { native, access } = setup();
+  access.inputs.get('in-1')!.onmidimessage = () => {};
+  access.outputs.get('out-1')!.send([0x90, 60, 1]);
+  await flush();
+  native.calls = [];
+  native.emit('onPortsChanged'); // same list: removed and re-added before JS ran
+  await flush();
+  assert.deepEqual(native.calls.sort(), ['openInput in-1', 'openOutput out-1']);
+  // closed ports are left alone
+  access.inputs.get('in-1')!.onmidimessage = null;
+  await flush();
+  native.calls = [];
+  native.emit('onPortsChanged');
+  await flush();
+  assert.deepEqual(native.calls, ['openOutput out-1']);
+});
+
 test('native may report a port as disconnected explicitly', () => {
   const { native, access } = setup();
   native.ports = [{ ...piano, state: 'disconnected' }, pianoOut];

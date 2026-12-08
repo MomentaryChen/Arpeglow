@@ -60,7 +60,9 @@ Web MIDI behaviour that `MidiHub` relies on is kept:
   `usb|Yamaha|P-125|P-125|:in:0`. Two identical devices without a serial number get `#2`, `#3`… in plug order.
 - **Inputs open lazily.** Setting `onmidimessage` opens the port, and clearing it closes the port. A port
   nobody listens to never sends anything over the bridge. An open input that is unplugged is reopened when it
-  comes back.
+  comes back. Every port-list change also re-asserts open ports natively, so a replug that happened while JS
+  was frozen (the list looks unchanged) still recovers. In that case no `statechange` fires, so `MidiHub` does
+  not reset keys held at the moment of unplugging.
 - **Outputs open on first `send()`.** On Android, opening is asynchronous; messages sent meanwhile are queued
   and sent in order. `send()` on a disconnected output throws, as in Web MIDI. Opening took about 230 ms on
   the emulator, so the first notes of a song would be late. When the user picks an output (`hub.getSnapshot()
@@ -109,8 +111,9 @@ and whenever the app returns to the foreground, because sleep can move one clock
 - Input: `timeStamp = nativeTimestamp + offset`, which is when the bytes reached the host.
 - Output: `send(data, t)` with `t` in the future is scheduled at `t − offset` on the native clock. A missing
   or past `t` means "now". iOS schedules through CoreMIDI (`MIDISendEventList` with a host time); Android
-  schedules on a dedicated audio-priority thread (`ScheduledThreadPoolExecutor`, ~1 ms precision), because
-  the framework doesn't delay messages for USB devices.
+  schedules on a dedicated audio-priority thread (`ScheduledThreadPoolExecutor`; 1.3–3.5 ms late on a heavily
+  loaded emulator). Android doesn't document whether a future `MidiInputPort` timestamp is honoured by every
+  driver, and holding messages ourselves makes `clear()` reliable.
 
 ## Setup
 
@@ -135,9 +138,11 @@ and whenever the app returns to the foreground, because sleep can move one clock
 2. Rebuild the native app (`npx expo prebuild --clean`, then `npx expo run:ios` / `run:android`, or EAS
    Build).
 
-Metro must be able to read TypeScript from this package (`main` is `src/index.ts`, as in midi-core). In the
-npm workspace that works out of the box with Expo's Metro config. Point `watchFolders` at the repo root if
-the app lives in a workspace.
+Metro must be able to read TypeScript from this package (`main` is `src/index.ts`, as in midi-core); Expo's
+Metro config transpiles it. Only an `npm pack` install into an app was tried. In the workspace the package
+is a symlink, and Metro resolves its `expo` / `react-native` imports upward from `packages/expo-midi`. That
+works when they are hoisted to the root `node_modules`. Otherwise add the app's `node_modules` to
+`resolver.nodeModulesPaths`, and the repo root to `watchFolders`.
 
 ## Bluetooth MIDI
 
