@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { ApiError, getConfig, giveConsent, hasConsent, searchVideos, track, trackPageView } from './api';
+import { ApiError, CONSENT_EVENT, getConfig, giveConsent, hasConsent, searchVideos, track, trackPageView } from './api';
 import { isLicenseClear, isRelevant, SORT_OPTIONS, sortVideos, type SortKey } from './sort';
 import type { SiteConfig, VideoResult } from './types';
 import { VideoCard, VideoCardSkeleton } from './components/VideoCard';
@@ -130,6 +130,13 @@ function PublicApp() {
         setConsented(hasConsent(c.consentVersion));
       });
   }, []);
+
+  // 在跟彈練習或練習紀錄頁同意的，也要更新這裡
+  useEffect(() => {
+    const on = () => config && setConsented(hasConsent(config.consentVersion));
+    addEventListener(CONSENT_EVENT, on);
+    return () => removeEventListener(CONSENT_EVENT, on);
+  }, [config]);
 
   // 同意之後才開始記錄使用紀錄
   useEffect(() => {

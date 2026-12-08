@@ -142,7 +142,10 @@ export function giveConsent(version: string): void {
   } catch {
     (window as any).__yt2midiConsent = version;
   }
+  // 在別的頁面（例如跟彈練習）同意的，讓 App 的狀態跟著更新
+  dispatchEvent(new Event(CONSENT_EVENT));
 }
+export const CONSENT_EVENT = 'yt2midi:consent';
 
 export type TrackEvent =
   | { type: 'page_view' }

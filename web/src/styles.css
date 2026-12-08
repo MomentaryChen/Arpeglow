@@ -765,24 +765,26 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 .song-history-table th, .song-history-table td, .practice-log-table th, .practice-log-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
 .song-history-table th, .practice-log-table th { font-weight: 600; color: var(--muted); font-size: 12px; }
 .song-history-table tr.now td { background: var(--accent-soft); }
-.trend { margin: 0; }
-.trend-plot { position: relative; max-width: 620px; }
+.trend { margin: 0; min-width: 0; }
+.trend-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px 20px; }
+.trend-plot { position: relative; }
 .trend-plot svg { display: block; width: 100%; height: auto; overflow: visible; }
 .trend-grid { stroke: var(--border); stroke-width: 1; }
 .trend-axis { fill: var(--muted); font-size: 11px; }
 .trend-label { fill: var(--text); font-size: 12px; font-weight: 700; }
 .trend-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.trend-tip.left { transform: translate(calc(-100% + 12px), calc(-100% - 12px)); }
 .trend-dot { fill: var(--accent); stroke: var(--panel); stroke-width: 2; }
 .trend-dot.now { fill: var(--accent-text); }
 .trend-cross { stroke: var(--border-strong); stroke-width: 1; stroke-dasharray: 3 3; }
-.trend-tip { position: absolute; transform: translate(-50%, calc(-100% - 12px)); pointer-events: none; white-space: nowrap; padding: 6px 10px; border-radius: 8px; background: var(--panel); border: 1px solid var(--border-strong); box-shadow: var(--shadow-lg); color: var(--text); line-height: 1.5; z-index: 2; }
-.practice-log { max-width: 920px; margin: 12px auto; display: flex; flex-direction: column; gap: 14px; }
+.trend-tip { position: absolute; transform: translate(-12px, calc(-100% - 12px)); pointer-events: none; white-space: nowrap; padding: 6px 10px; border-radius: 8px; background: var(--panel); border: 1px solid var(--border-strong); box-shadow: var(--shadow-lg); color: var(--text); line-height: 1.5; z-index: 2; }
+.practice-log { max-width: 920px; min-width: 0; margin: 12px auto; display: flex; flex-direction: column; gap: 14px; }
 .practice-log h1 { margin: 0; font-size: 26px; }
 .practice-log p { margin: 0; line-height: 1.7; }
 .practice-log-players { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); }
 .practice-log-actions { display: flex; gap: 8px; }
-.practice-log-table tr.detail > td { background: var(--surface-2); padding: 12px; }
+.practice-log-table tr.practice-log-detail > td { background: var(--surface-2); padding: 12px; }
 .song-toggle { background: none; border: 0; padding: 0; color: var(--text); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
 .song-toggle:hover { color: var(--accent-text); }
 @media (max-width: 640px) {

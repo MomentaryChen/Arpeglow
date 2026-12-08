@@ -160,6 +160,7 @@ export function PlayerPicker({ players, compact }: { players: PlayersState; comp
 
   return (
     <span className="player-picker">
+      {players.error && <span className="error-text small">⚠️ {players.error}</span>}
       <label htmlFor={selectId} className={compact ? 'sr-only' : 'muted small'}>
         練習人
       </label>
@@ -220,6 +221,8 @@ export function PracticeRecord({
 }) {
   const [save, setSave] = useState<SaveState>({ kind: 'idle' });
   const [retry, setRetry] = useState(0);
+  /** 存的時候的練習人：存完之後切換練習人，這一次的紀錄仍屬於原本那個人 */
+  const [savedFor, setSavedFor] = useState<string | null>(null);
   const playerId = players.current;
   const canSave = players.consented === true && !!playerId && !!songKey && stats.steps > 0;
 
@@ -227,6 +230,7 @@ export function PracticeRecord({
     if (!canSave) return;
     let alive = true;
     setSave({ kind: 'saving' });
+    setSavedFor(playerId);
     saveSessionOnce({
       id: sessionId,
       playerId: playerId!,
@@ -280,7 +284,7 @@ export function PracticeRecord({
           <span className="muted">記錄中…</span>
         ) : save.kind === 'saved' ? (
           <span>
-            ✓ 已記錄到「{playerName(players.currentPlayer)}」
+            ✓ 已記錄到「{playerName(players.list.find((p) => p.id === savedFor))}」
             {stats.startStep > 0 || stats.startStep + stats.steps < stats.totalSteps ? (
               <span className="muted">（只彈了一段，不列入最佳成績與趨勢）</span>
             ) : null}
@@ -297,8 +301,8 @@ export function PracticeRecord({
           所有練習紀錄 →
         </Link>
       </div>
-      {songKey && playerId && save.kind === 'saved' && (
-        <SongHistory playerId={playerId} songKey={songKey} initialHand={hand} highlight={sessionId} />
+      {songKey && savedFor && save.kind === 'saved' && (
+        <SongHistory playerId={savedFor} songKey={songKey} initialHand={hand} highlight={sessionId} />
       )}
     </div>
   );
@@ -391,9 +395,26 @@ export function SongHistory({
             </div>
           </dl>
           {full.length >= 2 ? (
-            <AccuracyTrend runs={full} highlight={highlight} />
+            <div className="trend-pair">
+              <TrendChart
+                runs={full}
+                highlight={highlight}
+                title="正確率"
+                value={(r) => r.accuracy ?? 0}
+                format={(v) => pct(v)}
+                domain={[0, 1]}
+                ticks={[0, 0.5, 1]}
+              />
+              <TrendChart
+                runs={full}
+                highlight={highlight}
+                title="用時（越低越快）"
+                value={(r) => r.elapsedMs / 1000}
+                format={(v) => fmtMs(v * 1000)}
+              />
+            </div>
           ) : (
-            <p className="muted small">從頭到尾完整彈完兩次以上，就會畫出正確率的進步趨勢。</p>
+            <p className="muted small">從頭到尾完整彈完兩次以上，就會畫出正確率與用時的進步趨勢。</p>
           )}
           <table className="song-history-table">
             <caption className="sr-only">最近 {recent.length} 次練習</caption>
@@ -433,17 +454,47 @@ export function SongHistory({
 
 // ---------- 趨勢圖 ----------
 
-const W = 560;
-const H = 170;
-const PAD = { l: 40, r: 44, t: 14, b: 26 };
+const W = 360;
+const H = 160;
+const PAD = { l: 42, r: 46, t: 12, b: 24 };
 
-/** 完整彈完的每一次：x = 第幾次，y = 正確率。一條線，不需要圖例；每個點滑過去有提示 */
-export function AccuracyTrend({ runs, highlight }: { runs: SessionRecord[]; highlight?: string }) {
+/** 用時的刻度：取整到好讀的秒數 */
+function niceMax(v: number) {
+  const steps = [10, 15, 30, 60, 90, 120, 180, 300, 600, 900, 1200, 1800, 3600];
+  return steps.find((s) => s >= v) ?? Math.ceil(v / 3600) * 3600;
+}
+
+/**
+ * 完整彈完的每一次：x = 第幾次，y = 一個量（正確率或用時，各畫一張，不用雙軸）。
+ * 一條線，不需要圖例；最後一次直接標數字，每個點滑過去有提示。
+ */
+export function TrendChart({
+  runs,
+  highlight,
+  title,
+  value,
+  format,
+  domain,
+  ticks,
+}: {
+  runs: SessionRecord[];
+  highlight?: string;
+  title: string;
+  value: (r: SessionRecord) => number;
+  format: (v: number) => string;
+  domain?: [number, number];
+  ticks?: number[];
+}) {
   const [hover, setHover] = useState<number | null>(null);
+  const vals = runs.map(value);
+  const [lo, hi] = domain ?? [0, niceMax(Math.max(...vals, 1))];
+  const tk = ticks ?? [lo, (lo + hi) / 2, hi];
+  const yOf = (v: number) => PAD.t + (1 - (v - lo) / (hi - lo || 1)) * (H - PAD.t - PAD.b);
   const pts = runs.map((r, i) => ({
     r,
+    v: vals[i],
     x: PAD.l + (runs.length === 1 ? 0 : (i / (runs.length - 1)) * (W - PAD.l - PAD.r)),
-    y: PAD.t + (1 - (r.accuracy ?? 0)) * (H - PAD.t - PAD.b),
+    y: yOf(vals[i]),
   }));
   const path = pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join('');
   const last = pts[pts.length - 1];
@@ -452,20 +503,17 @@ export function AccuracyTrend({ runs, highlight }: { runs: SessionRecord[]; high
 
   return (
     <figure className="trend">
-      <figcaption className="small muted">正確率趨勢（完整彈完的 {runs.length} 次）</figcaption>
+      <figcaption className="small muted">{title}</figcaption>
       <div className="trend-plot">
-        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`正確率從 ${pct(runs[0].accuracy)} 到 ${pct(last.r.accuracy)}`}>
-          {[0, 0.5, 1].map((v) => {
-            const y = PAD.t + (1 - v) * (H - PAD.t - PAD.b);
-            return (
-              <g key={v}>
-                <line x1={PAD.l} x2={W - PAD.r} y1={y} y2={y} className="trend-grid" />
-                <text x={PAD.l - 6} y={y + 4} textAnchor="end" className="trend-axis">
-                  {v * 100}%
-                </text>
-              </g>
-            );
-          })}
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${title}：從 ${format(vals[0])} 到 ${format(last.v)}，共 ${runs.length} 次`}>
+          {tk.map((v) => (
+            <g key={v}>
+              <line x1={PAD.l} x2={W - PAD.r} y1={yOf(v)} y2={yOf(v)} className="trend-grid" />
+              <text x={PAD.l - 6} y={yOf(v) + 4} textAnchor="end" className="trend-axis">
+                {format(v)}
+              </text>
+            </g>
+          ))}
           <text x={PAD.l} y={H - 6} className="trend-axis">
             第 1 次
           </text>
@@ -483,17 +531,16 @@ export function AccuracyTrend({ runs, highlight }: { runs: SessionRecord[]; high
               className={`trend-dot${p.r.id === highlight ? ' now' : ''}`}
             />
           ))}
-          {/* 最後一次直接標數字 */}
           <text x={last.x + 8} y={last.y + 4} className="trend-label">
-            {pct(last.r.accuracy)}
+            {format(last.v)}
           </text>
           {/* 比點大的感應區 */}
           {pts.map((p, i) => (
             <rect
               key={`hit-${p.r.id}`}
-              x={p.x - Math.max(step, 16) / 2}
+              x={Math.max(0, p.x - Math.max(step, 16) / 2)}
               y={0}
-              width={Math.max(step, 16)}
+              width={Math.min(W, p.x + Math.max(step, 16) / 2) - Math.max(0, p.x - Math.max(step, 16) / 2)}
               height={H}
               fill="transparent"
               onPointerEnter={() => setHover(i)}
@@ -503,13 +550,13 @@ export function AccuracyTrend({ runs, highlight }: { runs: SessionRecord[]; high
         </svg>
         {hp && (
           <div
-            className="trend-tip small"
+            className={`trend-tip small${hp.x > W / 2 ? ' left' : ''}`}
             style={{ left: `${(hp.x / W) * 100}%`, top: `${(hp.y / H) * 100}%` }}
             role="status"
           >
-            <strong>{pct(hp.r.accuracy)}</strong> · 第 {hover! + 1} 次
+            <strong>{format(hp.v)}</strong> · 第 {hover! + 1} 次
             <br />
-            {fmtDate(hp.r.createdAt)} · 用時 {fmtMs(hp.r.elapsedMs)}
+            {fmtDate(hp.r.createdAt)} · 正確率 {pct(hp.r.accuracy)} · 用時 {fmtMs(hp.r.elapsedMs)}
           </div>
         )}
       </div>

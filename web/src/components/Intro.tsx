@@ -236,7 +236,7 @@ export function IntroPage({ config }: { config: SiteConfig }) {
         <h2>🔒 隱私與安全</h2>
         <ul>
           <li>
-            <strong>你的檔案不會上傳：</strong>音檔轉 MIDI 和 MIDI 試聽都在你的瀏覽器裡完成，伺服器看不到你的檔案。
+            <strong>你的檔案不會上傳：</strong>音檔轉 MIDI 和 MIDI 試聽都在你的瀏覽器裡完成，伺服器看不到你的檔案。跟彈練習的分數（正確率等統計）在你同意隱私權政策後才會存到伺服器，用來顯示進步，不包含檔案或琴鍵資料。
           </li>
           <li>
             <strong>本站不存放音樂：</strong>本站只是搜尋與導連工具，不託管、不儲存任何 MIDI 或音樂檔案，下載一律從作者提供的來源。

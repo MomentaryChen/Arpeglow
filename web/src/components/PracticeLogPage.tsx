@@ -155,7 +155,7 @@ export function PracticeLogPage() {
                   <td>{fmtDay(s.lastAt)}</td>
                 </tr>,
                 isOpen && current && (
-                  <tr key={`${s.songKey}-detail`} className="detail">
+                  <tr key={`${s.songKey}-detail`} className="practice-log-detail">
                     <td colSpan={5}>
                       <SongHistory playerId={current} songKey={s.songKey} />
                     </td>
