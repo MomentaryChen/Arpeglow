@@ -6,6 +6,7 @@ FROM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY packages/midi-core/package.json packages/midi-core/
+COPY packages/expo-midi/package.json packages/expo-midi/
 COPY server/package.json server/
 COPY web/package.json web/
 # lockfile 也列了 mobile（Expo / React Native app），npm ci 需要它的 package.json；
@@ -15,7 +16,8 @@ RUN npm ci --workspace packages/midi-core --workspace server --workspace web
 COPY packages packages
 COPY server server
 COPY web web
-RUN npm run build
+# 只建置 image 會用到的 workspace（expo-midi、mobile 是 App 用的）
+RUN npm run build -w packages/midi-core && npm run build -w server && npm run build -w web
 
 # ---------- runtime ----------
 FROM node:22-alpine
@@ -26,6 +28,7 @@ ENV NODE_ENV=production \
 COPY package.json package-lock.json ./
 # lockfile 列了所有 workspace，npm ci 需要每個 workspace 的 package.json
 COPY packages/midi-core/package.json packages/midi-core/
+COPY packages/expo-midi/package.json packages/expo-midi/
 COPY server/package.json server/
 COPY web/package.json web/
 COPY mobile/package.json mobile/

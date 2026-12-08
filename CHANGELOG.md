@@ -9,12 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Mobile app skeleton** (`mobile/`, `@arpeglow/mobile` 0.1.0, Expo SDK 58 / React Native 0.88, iPad landscape-first, also phones and Android): open a MIDI file (or a built-in demo song) parsed by midi-core, a Skia waterfall with the web app's glow and sparks over a multi-touch on-screen keyboard, play / pause / seek / speed with the same piano samples through react-native-audio-api, and play-along practice (midi-core `practice`) fed through midi-core's `MidiHub` — for now from the on-screen keyboard and a fake MIDI device, ready for the native MIDI module. Runs as an Expo development build (not yet run on a device or emulator: the Android native build still fails on Windows from a deep folder because of path length; iOS not built). The server Docker image and the main CI job now install only the midi-core, server and web workspaces, and a separate `Mobile` workflow typechecks and tests the app.
+- New npm workspace package **`packages/expo-midi`** (`@arpeglow/expo-midi`, an Expo SDK 58 native module) for the coming React Native app: `requestMIDIAccess()` with the same shape as Web MIDI (live input / output port maps with stable ids, hot-plug `onstatechange`, `onmidimessage` with timestamps on the `performance.now()` clock, timestamped `send()` and `clear()`), so midi-core's `MidiHub` works unchanged on iOS (CoreMIDI, plus Apple's Bluetooth MIDI pairing screen) and Android (`android.media.midi`, USB and virtual devices; Bluetooth not yet). No change to the web app or server.
+
+## [3.0.0] - 2026-12-08
+
+yt2MIDI is now **Arpeglow** (琶光) — from finding a song to playing it — with a new logo, yt2MIDI kept as the name of the YouTube search feature, a new source-available license (FSL-1.1-ALv2), and the shared MIDI logic moved into its own package for the coming mobile app.
 
 ### Changed
 
-- **License changed to FSL-1.1-ALv2** (Functional Source License 1.1, ALv2 Future License) from v3.0.0 on: the code stays public on GitHub and may be used, modified and redistributed for any purpose except a Competing Use (a commercial product or service that substitutes for Arpeglow), and each version also becomes available under Apache-2.0 two years after its release. Code published before the switch (up to and including v2.0.0) remains available under Apache-2.0, and v1.0.0 / v1.1.0 under MIT. `LICENSE`, `NOTICE`, the `license` field of every `package.json`, both READMEs, and the intro, about and footer pages ("開放原始碼" is now "原始碼公開") are updated.
 - **Rebrand to Arpeglow** (琶光): the site is now called Arpeglow, "from finding a song to playing it", with a new logo (an arpeggio of glowing notes rising out of piano keys) for the favicon, header and apple-touch icon. yt2MIDI stays as the name of the YouTube search feature (「yt2MIDI 找曲子」). The home page, intro and about pages describe all three steps (find, transcribe, preview and practise), the page title and description are updated and Open Graph tags are added, the default `SITE_NAME` / site name setting is now `Arpeglow`, recordings are saved as `Arpeglow-錄音-….mid`, and the intro page asks for credit as "Arpeglow (formerly yt2MIDI)" and links to the renamed GitHub repository.
+- **License changed to FSL-1.1-ALv2** (Functional Source License 1.1, ALv2 Future License) from v3.0.0 on: the code stays public on GitHub and may be used, modified and redistributed for any purpose except a Competing Use (a commercial product or service that substitutes for Arpeglow), and each version also becomes available under Apache-2.0 two years after its release. Code published before the switch (up to and including v2.0.0) remains available under Apache-2.0, and v1.0.0 / v1.1.0 under MIT. `LICENSE`, `NOTICE`, the `license` field of every `package.json`, both READMEs, and the intro, about and footer pages ("開放原始碼" is now "原始碼公開") are updated.
 - The DOM-free MIDI and practice logic (practice, score, timing, tempo, recording, MIDI export / file parsing / output scheduling, song keys, the MIDI message parser and device hub, and the "my songs" library logic) moved from `web/src/transcribe/` into a new npm workspace package, `packages/midi-core` (`@arpeglow/midi-core`), so a future mobile app can share it. The browser parts (Web MIDI access, IndexedDB storage) stay in `web`. No behaviour change.
+- Both READMEs, `docs/admin-design.md` and `infra/.env.example` (`SITE_NAME=Arpeglow`) now use the Arpeglow name, describe the three steps and the new project structure (`packages/midi-core`), and point at the files that moved to `packages/midi-core/src/`. Internal names (Compose project, volume, image, database) keep the `yt2-midi` prefix on purpose.
 
 ## [2.0.0] - 2026-12-08
 
@@ -185,6 +191,7 @@ First release: search YouTube for creator-shared MIDI files, plus an in-browser 
 - Transcription defaults tuned from accuracy tests (onset threshold 0.7, melodia trick off), which removes most octave/12th harmonic false positives.
 - Admin UI aligned with backend error codes; setup mode no longer sticks after first-admin setup.
 
+[3.0.0]: https://github.com/MomentaryChen/Arpeglow/releases/tag/v3.0.0
 [2.0.0]: https://github.com/MomentaryChen/yt2MIDI/releases/tag/v2.0.0
 [1.5.0]: https://github.com/MomentaryChen/yt2MIDI/releases/tag/v1.5.0
 [1.4.0]: https://github.com/MomentaryChen/yt2MIDI/releases/tag/v1.4.0

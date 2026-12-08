@@ -4,14 +4,15 @@
   "license": "FSL-1.1-ALv2",
   "workspaces": [
     "packages/midi-core",
+    "packages/expo-midi",
     "server",
     "web",
     "mobile"
   ],
   "scripts": {
     "dev": "concurrently -n server,web -c blue,green \"npm run dev -w server\" \"npm run dev -w web\"",
-    "build": "npm run build -w packages/midi-core && npm run build -w server && npm run build -w web",
-    "test": "npm test -w packages/midi-core && npm test -w server && npm test -w web && npm test -w mobile",
+    "build": "npm run build -w packages/midi-core && npm run build -w packages/expo-midi && npm run build -w server && npm run build -w web",
+    "test": "npm test -w packages/midi-core && npm test -w packages/expo-midi && npm test -w server && npm test -w web && npm test -w mobile",
     "start": "npm run start -w server",
     "db:up": "docker compose -f infra/docker-compose.dev.yml up -d",
     "db:down": "docker compose -f infra/docker-compose.dev.yml down",
@@ -21,5 +22,5 @@
   "devDependencies": {
     "concurrently": "^9.1.0"
   },
-  "version": "2.0.0"
+  "version": "3.0.0"
 }
