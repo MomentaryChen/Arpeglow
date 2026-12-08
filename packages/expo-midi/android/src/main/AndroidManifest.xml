@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- USB / virtual MIDI (android.media.midi). Not required, so the app still installs on devices
+       without MIDI; requestMIDIAccess() then rejects with NotSupportedError. -->
+  <uses-feature android:name="android.software.midi" android:required="false" />
+</manifest>

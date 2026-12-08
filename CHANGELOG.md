@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- New npm workspace package **`packages/expo-midi`** (`@arpeglow/expo-midi`, an Expo SDK 58 native module) for the coming React Native app: `requestMIDIAccess()` with the same shape as Web MIDI (live input / output port maps with stable ids, hot-plug `onstatechange`, `onmidimessage` with timestamps on the `performance.now()` clock, timestamped `send()` and `clear()`), so midi-core's `MidiHub` works unchanged on iOS (CoreMIDI, plus Apple's Bluetooth MIDI pairing screen) and Android (`android.media.midi`, USB and virtual devices; Bluetooth not yet). No change to the web app or server.
+
 ### Changed
 
 - **License changed to FSL-1.1-ALv2** (Functional Source License 1.1, ALv2 Future License) from v3.0.0 on: the code stays public on GitHub and may be used, modified and redistributed for any purpose except a Competing Use (a commercial product or service that substitutes for Arpeglow), and each version also becomes available under Apache-2.0 two years after its release. Code published before the switch (up to and including v2.0.0) remains available under Apache-2.0, and v1.0.0 / v1.1.0 under MIT. `LICENSE`, `NOTICE`, the `license` field of every `package.json`, both READMEs, and the intro, about and footer pages ("開放原始碼" is now "原始碼公開") are updated.
