@@ -694,6 +694,23 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 .midi-status-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); font-size: 12px; cursor: pointer; }
 .midi-status-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .midi-status-chip.on { color: var(--text); }
+/* 我的曲子：在「開啟檔案」分頁、拖曳區旁邊；窄螢幕排到下方 */
+.midi-file-body.with-songs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 320px); gap: 14px; align-items: stretch; }
+.midi-file-body.with-songs .dropzone { display: flex; align-items: center; justify-content: center; }
+@media (max-width: 760px) { .midi-file-body.with-songs { grid-template-columns: 1fr; } }
+.my-songs { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg); }
+.my-songs-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.my-songs p { margin: 0; line-height: 1.6; }
+.my-songs ul { list-style: none; margin: 0; padding: 0; max-height: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.my-songs li { display: flex; align-items: stretch; gap: 2px; border-radius: 10px; }
+.my-songs li:hover, .my-songs li.active { background: var(--accent-soft); }
+.my-song { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 7px 8px; border: 0; background: none; color: var(--text); text-align: left; cursor: pointer; border-radius: 10px; font: inherit; }
+.my-song-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; }
+.my-songs li.active .my-song-name { color: var(--accent-text); }
+.my-song-del { flex: none; width: 32px; border: 0; background: none; color: var(--muted); cursor: pointer; border-radius: 8px; font-size: 13px; }
+.my-song-del:hover { color: var(--text); background: var(--surface-2); }
+.my-songs-notice { color: var(--text); }
+.my-songs-note { margin-top: auto !important; padding-top: 4px; }
 .midi-device.embedded { padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
 /* 連接鋼琴（Web MIDI） */
 .midi-device-title { margin: 0 0 10px; font-size: 16px; }

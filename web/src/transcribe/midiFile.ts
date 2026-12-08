@@ -19,12 +19,19 @@ export interface ParsedMidi {
   timing: Timing;
 }
 
-/** 讀取使用者上傳的 MIDI：合併所有軌，略過鼓組（第 10 聲道），全部在瀏覽器裡處理 */
-export async function parseMidiFile(file: File): Promise<ParsedMidi> {
+/** 讀取使用者上傳的 MIDI，同時回傳原始內容（存進「我的曲子」用）。全部在瀏覽器裡處理 */
+export async function readMidiFile(file: File): Promise<{ parsed: ParsedMidi; bytes: Uint8Array }> {
   if (file.size > MAX_MIDI_BYTES) throw new Error(`檔案太大（上限 ${MAX_MIDI_BYTES / 1024 / 1024} MB）`);
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  return { parsed: parseMidiBytes(bytes), bytes };
+}
+
+/** 解析 MIDI 內容：合併所有軌，略過鼓組（第 10 聲道）。開檔與從「我的曲子」開啟共用 */
+export function parseMidiBytes(bytes: Uint8Array): ParsedMidi {
+  if (bytes.length > MAX_MIDI_BYTES) throw new Error(`檔案太大（上限 ${MAX_MIDI_BYTES / 1024 / 1024} MB）`);
   let midi: Midi;
   try {
-    midi = new Midi(await file.arrayBuffer());
+    midi = new Midi(bytes);
   } catch {
     throw new Error('無法讀取這個檔案，請確認是標準 MIDI 檔（.mid / .midi）');
   }

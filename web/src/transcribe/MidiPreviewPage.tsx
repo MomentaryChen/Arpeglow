@@ -3,10 +3,12 @@ import { useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent 
 import { Link } from '../router';
 import { MidiDevicePanel, useMidiHub } from './MidiDevicePanel';
 import { PianoKeyboard } from './PianoKeyboard';
-import { MAX_MIDI_BYTES, parseMidiFile, type ParsedMidi } from './midiFile';
+import { MAX_MIDI_BYTES, parseMidiBytes, readMidiFile, type ParsedMidi } from './midiFile';
 import { fmtTime, MidiPreview } from './MidiPreview';
 import { MidiRecorder } from './MidiRecorder';
+import { MySongs, useSongList } from './MySongs';
 import { applySustain, encodeRecording, type Recording } from './recording';
+import { MAX_SONGS, notifySongsChanged, songLibrary, type SaveInput, type SongMeta } from './songLibrary';
 import { detectTempo } from './tempo';
 import { assumedTiming } from './timing';
 
@@ -16,12 +18,27 @@ interface Loaded extends ParsedMidi {
   id: number;
   /** 自己錄的彈奏（可以下載 .mid） */
   recording?: { rec: Recording; bpm: number };
+  /** 在「我的曲子」裡的 key（存好之後才有） */
+  songKey?: string;
 }
 
 /** 錄音的檔名：yt2MIDI-錄音-20261207-1530 */
 function recordingName(d = new Date()): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return `yt2MIDI-錄音-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
+}
+
+/** 錄音轉成預覽用的曲子：站內播放不會播踏板（CC64），預覽用踏板延長後的音長；下載的檔案保留原本的音長加 CC64 */
+function fromRecording(rec: Recording, bpm: number, name: string): Omit<Loaded, 'id'> {
+  return {
+    notes: applySustain(rec.notes, rec.pedal),
+    duration: rec.duration,
+    tracks: 1,
+    drumNotes: 0,
+    timing: assumedTiming(bpm),
+    name,
+    recording: { rec, bpm },
+  };
 }
 
 const NO_NOTES: ParsedMidi['notes'] = [];
@@ -51,6 +68,8 @@ export default function MidiPreviewPage() {
   const inputRef = useRef<HTMLInputElement>(null);
   const seq = useRef(0);
   const hub = useMidiHub();
+  const { songs, available: libraryAvailable } = useSongList();
+  const [libNotice, setLibNotice] = useState<string | null>(null);
   const inputName = hub.inputs.find((p) => p.id === hub.inputId)?.name ?? null;
 
   function setTab(t: Tab) {
@@ -69,11 +88,32 @@ export default function MidiPreviewPage() {
     document.getElementById(`midi-tab-${next}`)?.focus();
   }
 
+  /** 存進「我的曲子」：在背景做，失敗也不影響已經載入的預覽 */
+  async function remember(id: number, input: SaveInput) {
+    try {
+      const lib = await songLibrary();
+      if (!lib) return;
+      const r = await lib.save(input);
+      if (r.status === 'full') {
+        setLibNotice(`我的曲子已經存滿 ${MAX_SONGS} 首，這首沒有存進去；刪掉一些舊的再開一次就會存。`);
+        return;
+      }
+      setLibNotice(null);
+      setMidi((m) => (m && m.id === id ? { ...m, songKey: r.meta.key } : m));
+      notifySongsChanged();
+    } catch (e) {
+      console.warn('[songs] save failed', e);
+      setLibNotice('這首沒有存進我的曲子（瀏覽器的儲存空間可能不足）。');
+    }
+  }
+
   async function open(f: File) {
     setError(null);
     try {
-      const parsed = await parseMidiFile(f);
-      setMidi({ ...parsed, name: f.name, id: ++seq.current });
+      const { parsed, bytes } = await readMidiFile(f);
+      const id = ++seq.current;
+      setMidi({ ...parsed, name: f.name, id });
+      void remember(id, { name: f.name, source: 'file', bytes, noteCount: parsed.notes.length, duration: parsed.duration });
     } catch (e) {
       setError((e as Error).message);
     }
@@ -84,17 +124,48 @@ export default function MidiPreviewPage() {
     const t = detectTempo(rec.notes);
     const bpm = t?.reliable ? Math.round(t.bpm) : 120;
     setError(null);
-    setMidi({
-      // 站內播放不會播踏板（CC64），預覽用踏板延長後的音長；下載的檔案保留原本的音長加 CC64
-      notes: applySustain(rec.notes, rec.pedal),
-      duration: rec.duration,
-      tracks: 1,
-      drumNotes: 0,
-      timing: assumedTiming(bpm),
-      name: `${recordingName()}.mid`,
-      id: ++seq.current,
-      recording: { rec, bpm },
-    });
+    const name = `${recordingName()}.mid`;
+    const id = ++seq.current;
+    const loaded = { ...fromRecording(rec, bpm, name), id };
+    setMidi(loaded);
+    const bytes = encodeRecording(rec, name.replace(/\.mid$/, ''), bpm, Midi);
+    void remember(id, { name, source: 'recording', bytes, noteCount: loaded.notes.length, duration: loaded.duration, recording: { rec, bpm } });
+  }
+
+  /** 從「我的曲子」開啟 */
+  async function openSong(key: string) {
+    setError(null);
+    try {
+      const lib = await songLibrary();
+      const got = lib && (await lib.open(key));
+      if (!got) {
+        setLibNotice('找不到這首曲子，可能已經在別的分頁刪除了。');
+        notifySongsChanged();
+        return;
+      }
+      const { meta, data } = got;
+      const base = data.recording ? fromRecording(data.recording.rec, data.recording.bpm, meta.name) : { ...parseMidiBytes(data.bytes), name: meta.name };
+      setMidi({ ...base, id: ++seq.current, songKey: key });
+      setLibNotice(null);
+      notifySongsChanged();
+    } catch (e) {
+      console.warn('[songs] open failed', e);
+      setLibNotice(`無法開啟這首曲子：${(e as Error).message}`);
+    }
+  }
+
+  async function deleteSong(song: SongMeta) {
+    if (!window.confirm(`從我的曲子刪除「${song.name}」？`)) return;
+    try {
+      const lib = await songLibrary();
+      await lib?.remove(song.key);
+      // 正在預覽的曲子不關掉，只是不再標示為已存
+      setMidi((m) => (m && m.songKey === song.key ? { ...m, songKey: undefined } : m));
+      notifySongsChanged();
+    } catch (e) {
+      console.warn('[songs] delete failed', e);
+      setLibNotice('刪除失敗，請重新整理頁面再試一次。');
+    }
   }
 
   function downloadRecording() {
@@ -163,32 +234,37 @@ export default function MidiPreviewPage() {
 
         {/* 兩個分頁都保持掛載、只切換顯示：切走時接琴的發聲與進行中的錄音不會中斷 */}
         <div id="midi-panel-file" role="tabpanel" aria-labelledby="midi-tab-file" hidden={tab !== 'file'}>
-          <div
-            className={`dropzone${dragging ? ' over' : ''}${midi && !midi.recording ? ' has-file' : ''}`}
-            onDragOver={(e) => (e.preventDefault(), setDragging(true))}
-            onDragLeave={() => setDragging(false)}
-            onDrop={drop}
-            onClick={() => inputRef.current?.click()}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && inputRef.current?.click()}
-          >
-            <input ref={inputRef} type="file" accept=".mid,.midi,audio/midi,audio/x-midi" hidden onChange={pick} />
-            {midi && !midi.recording ? (
-              <div>
-                <div className="main">🎹 {midi.name}</div>
-                <div className="muted small">點這裡或拖曳換一個檔案</div>
-              </div>
-            ) : (
-              <div>
-                <div className="big" aria-hidden>
-                  🎹
+          <div className={libraryAvailable ? 'midi-file-body with-songs' : 'midi-file-body'}>
+            <div
+              className={`dropzone${dragging ? ' over' : ''}${midi && !midi.recording ? ' has-file' : ''}`}
+              onDragOver={(e) => (e.preventDefault(), setDragging(true))}
+              onDragLeave={() => setDragging(false)}
+              onDrop={drop}
+              onClick={() => inputRef.current?.click()}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && inputRef.current?.click()}
+            >
+              <input ref={inputRef} type="file" accept=".mid,.midi,audio/midi,audio/x-midi" hidden onChange={pick} />
+              {midi && !midi.recording ? (
+                <div>
+                  <div className="main">🎹 {midi.name}</div>
+                  <div className="muted small">點這裡或拖曳換一個檔案</div>
                 </div>
-                <div className="main">
-                  拖曳 MIDI 檔到這裡，或<u>點此選擇檔案</u>
+              ) : (
+                <div>
+                  <div className="big" aria-hidden>
+                    🎹
+                  </div>
+                  <div className="main">
+                    拖曳 MIDI 檔到這裡，或<u>點此選擇檔案</u>
+                  </div>
+                  <div className="muted small">.mid / .midi，最大 {MAX_MIDI_BYTES / 1024 / 1024} MB</div>
                 </div>
-                <div className="muted small">.mid / .midi，最大 {MAX_MIDI_BYTES / 1024 / 1024} MB</div>
-              </div>
+              )}
+            </div>
+            {libraryAvailable && (
+              <MySongs songs={songs} currentKey={midi?.songKey ?? null} onOpen={(k) => void openSong(k)} onDelete={(s) => void deleteSong(s)} notice={libNotice} />
             )}
           </div>
           {error && <div className="error">⚠️ {error}</div>}
