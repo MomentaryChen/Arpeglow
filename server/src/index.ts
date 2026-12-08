@@ -18,6 +18,8 @@ import type { RouteDeps } from './routes/deps.js';
 import { registerSearchRoutes } from './routes/search.js';
 import { registerLinkCheckRoutes } from './routes/linkCheck.js';
 import { registerPublicRoutes } from './routes/public.js';
+import { registerPracticeRoutes } from './routes/practice.js';
+import { PracticeStore } from './practice.js';
 import { registerAdminCatalogRoutes } from './routes/adminCatalog.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -88,6 +90,8 @@ const limits = {
   linkExpand: new RateLimiter(envInt('RATE_LIMIT_LINK_EXPAND_PER_MIN', 15), 60_000),
   /** 每個 IP 每小時的檢舉次數 */
   report: new RateLimiter(envInt('RATE_LIMIT_REPORT_PER_HOUR', 5), 3_600_000),
+  /** 每個 IP 每分鐘的跟彈練習分數 API 次數（存分數、讀紀錄） */
+  practice: new RateLimiter(envInt('RATE_LIMIT_PRACTICE_PER_MIN', 60), 60_000),
 };
 /** 全站每日（太平洋時間）YouTube 搜尋上限。預設配額 10,000 units / 每次約 101 units ≈ 99 次，留緩衝 */
 const quota = new QuotaGuard(settings.getInt('dailyYoutubeSearchBudget'));
@@ -108,6 +112,7 @@ const analytics = new Analytics(db, EVENTS_RETENTION_DAYS);
 const catalog = new Catalog(db, app.log, YOUTUBE_API_KEY);
 const blocklist = new Blocklist(db, app.log);
 const reports = new Reports(db, blocklist, app.log);
+const practice = new PracticeStore(db);
 const searchCache = new SearchCache(db, app.log, {
   memoryTtlMinutes: Number(process.env.MEMORY_CACHE_TTL_MINUTES ?? 5),
   dbTtlMinutes: CACHE_TTL_MINUTES,
@@ -123,6 +128,7 @@ const routeDeps: RouteDeps = {
   blocklist,
   reports,
   searchCache,
+  practice,
   quota,
   limits,
   youtubeApiKey: YOUTUBE_API_KEY,
@@ -134,6 +140,7 @@ const routeDeps: RouteDeps = {
 registerSearchRoutes(app, routeDeps);
 registerLinkCheckRoutes(app, routeDeps);
 registerPublicRoutes(app, routeDeps);
+registerPracticeRoutes(app, routeDeps);
 
 // ---------- 管理 API：只接受 session（帳密 + TOTP）；修改類另外檢查 Origin / Content-Type。ADMIN_TOKEN 只當初始化金鑰 ----------
 registerAdmin(app, {
@@ -193,6 +200,7 @@ void db.init().then(async (ok) => {
 catalog.startMaintenance();
 blocklist.startSync();
 analytics.startRetention();
+practice.startRetention();
 searchCache.startCleanup();
 app.listen({ port: PORT, host: HOST }).catch((err) => {
   app.log.error(err);

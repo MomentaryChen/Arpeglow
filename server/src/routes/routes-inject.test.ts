@@ -15,6 +15,7 @@ import { registerSearchRoutes } from './search.js';
 import { registerLinkCheckRoutes } from './linkCheck.js';
 import { registerPublicRoutes } from './public.js';
 import { registerAdminCatalogRoutes } from './adminCatalog.js';
+import { registerPracticeRoutes } from './practice.js';
 
 /**
  * 路由層級回歸測試：用 app.inject 打拆分後的路由，確認狀態碼、錯誤代碼、訊息與拆分前相同。
@@ -26,7 +27,7 @@ const V = '123e4567-e89b-12d3-a456-426614174000';
 type Calls = Record<string, unknown[][]>;
 
 async function build(
-  opts: { reportLimit?: number; fail?: Partial<Record<string, unknown>>; deps?: Record<string, unknown> } = {},
+  opts: { reportLimit?: number; practiceLimit?: number; fail?: Partial<Record<string, unknown>>; deps?: Record<string, unknown> } = {},
 ) {
   const calls: Calls = {};
   const fail = opts.fail ?? {};
@@ -69,6 +70,15 @@ async function build(
       resolve: stub('reports.resolve', null),
     },
     searchCache: { stats: stub('searchCache.stats', {}), purge: stub('searchCache.purge', { deleted: 0 }) },
+    practice: {
+      deleteVisitor: stub('practice.deleteVisitor', 0),
+      listPlayers: stub('practice.listPlayers', []),
+      savePlayer: stub('practice.savePlayer', (_v: unknown, id: unknown, nickname: unknown) => ({ id, nickname })),
+      deletePlayer: stub('practice.deletePlayer', true),
+      saveSession: stub('practice.saveSession', { created: true }),
+      listSessions: stub('practice.listSessions', []),
+      summary: stub('practice.summary', []),
+    },
     quota: { status: () => ({}) },
     limits: {
       search: new RateLimiter(1000, 60_000),
@@ -77,6 +87,7 @@ async function build(
       linkCheck: new RateLimiter(1000, 60_000),
       linkExpand: new RateLimiter(1000, 60_000),
       report: new RateLimiter(opts.reportLimit ?? 1000, 3_600_000),
+      practice: new RateLimiter(opts.practiceLimit ?? 1000, 60_000),
     },
     youtubeApiKey: undefined,
     eventsRetentionDays: 400,
@@ -95,6 +106,7 @@ async function build(
   registerSearchRoutes(app, deps);
   registerLinkCheckRoutes(app, deps);
   registerPublicRoutes(app, deps);
+  registerPracticeRoutes(app, deps);
   registerAdminCatalogRoutes(app, deps);
   await app.ready();
   return { app, calls };
@@ -179,7 +191,7 @@ test('POST /api/privacy/delete：INVALID_VISITOR_ID 不帶 message；資料庫�
     assert.deepEqual([r.status, r.body], [400, { error: 'INVALID_VISITOR_ID' }], JSON.stringify(body));
   }
   const ok = await post(app, '/api/privacy/delete', { visitorId: V.toUpperCase() });
-  assert.deepEqual([ok.status, ok.body], [200, { ok: true, searches: 0, events: 0 }]);
+  assert.deepEqual([ok.status, ok.body], [200, { ok: true, searches: 0, events: 0, practicePlayers: 0 }]);
 
   const { app: noDb } = await build({ fail: { 'analytics.deleteVisitor': new Error('DATABASE_DISABLED') } });
   const r = await post(noDb, '/api/privacy/delete', { visitorId: V });
@@ -428,5 +440,106 @@ describe('GET /api/search 站內目錄', () => {
     const again = await t.get('/api/search?q=canon');
     assert.equal(again.cacheSource, 'memory');
     assert.deepEqual(t.catalogQueries, []);
+  });
+});
+
+describe('跟彈練習分數 API', () => {
+  const P = '223e4567-e89b-12d3-a456-426614174001';
+  const S = '323e4567-e89b-12d3-a456-426614174002';
+  const KEY = '0123456789abcdef0123456789abcdef';
+  const session = {
+    id: S,
+    playerId: P,
+    songKey: KEY,
+    songTitle: 'Canon',
+    hand: 'both',
+    startStep: 0,
+    steps: 10,
+    totalSteps: 10,
+    cleanSteps: 8,
+    correct: 14,
+    wrong: 2,
+    elapsedMs: 30_000,
+  };
+  type App = Awaited<ReturnType<typeof build>>['app'];
+  const send = async (app: App, method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, body?: unknown, visitor: string | null = V) => {
+    const headers: Record<string, string> = body === undefined ? {} : { ...json };
+    if (visitor) headers['x-visitor-id'] = visitor;
+    const res = await app.inject({ method, url, headers, payload: body === undefined ? undefined : JSON.stringify(body) });
+    return { status: res.statusCode, body: res.body ? JSON.parse(res.body) : undefined };
+  };
+
+  test('沒帶或帶錯 X-Visitor-Id 一律 400', async () => {
+    const { app, calls } = await build();
+    for (const v of [null, 'x', '123']) {
+      assert.deepEqual((await send(app, 'GET', '/api/practice/summary', undefined, v)).body, { error: 'INVALID_VISITOR_ID' });
+      assert.equal((await send(app, 'POST', '/api/practice/sessions', session, v)).status, 400);
+    }
+    assert.equal(calls['practice.saveSession'], undefined);
+  });
+
+  test('存分數：訪客 ID 與 UUID 轉小寫；重送回 200', async () => {
+    const { app, calls } = await build();
+    const r = await send(app, 'POST', '/api/practice/sessions', { ...session, id: S.toUpperCase() }, V.toUpperCase());
+    assert.deepEqual([r.status, r.body], [201, { ok: true, created: true }]);
+    assert.equal(calls['practice.saveSession'][0][0], V);
+    assert.equal((calls['practice.saveSession'][0][1] as { id: string }).id, S);
+
+    const { app: dup } = await build({ deps: { practice: { saveSession: async () => ({ created: false }) } } });
+    assert.equal((await send(dup, 'POST', '/api/practice/sessions', session)).status, 200);
+  });
+
+  test('存分數：欄位格式與數字關係不對回 400', async () => {
+    const { app, calls } = await build();
+    const bad: unknown[] = [
+      { ...session, steps: 0 },
+      { ...session, hand: 'feet' },
+      { ...session, songKey: 'XYZ' },
+      { ...session, correct: 1.5 },
+      { ...session, correct: '14' },
+      { ...session, elapsedMs: -1 },
+      { ...session, startStep: 5 }, // 5 + 10 > 10
+      { ...session, cleanSteps: 11 },
+      { ...session, correct: 9 },
+      { ...session, id: undefined },
+    ];
+    for (const b of bad) {
+      const r = await send(app, 'POST', '/api/practice/sessions', b);
+      assert.deepEqual([r.status, r.body.error], [400, 'INVALID_PRACTICE'], JSON.stringify(b));
+    }
+    assert.equal(calls['practice.saveSession'], undefined);
+  });
+
+  test('別人的練習人回 404', async () => {
+    const { app } = await build({
+      deps: { practice: { saveSession: async () => null, listSessions: async () => null, deletePlayer: async () => false, savePlayer: async () => null } },
+    });
+    assert.equal((await send(app, 'POST', '/api/practice/sessions', session)).status, 404);
+    assert.equal((await send(app, 'GET', `/api/practice/sessions?playerId=${P}&songKey=${KEY}`)).status, 404);
+    assert.equal((await send(app, 'DELETE', `/api/practice/players/${P}`)).status, 404);
+    assert.equal((await send(app, 'PUT', `/api/practice/players/${P}`, { nickname: 'x' })).status, 404);
+  });
+
+  test('暱稱：去空白、空字串變成沒有暱稱', async () => {
+    const { app, calls } = await build();
+    const r = await send(app, 'PUT', `/api/practice/players/${P}`, { nickname: '  小明\u0007  ' });
+    assert.deepEqual(r.body, { id: P, nickname: '小明' });
+    await send(app, 'PUT', `/api/practice/players/${P}`, { nickname: '   ' });
+    assert.equal(calls['practice.savePlayer'][1][2], null);
+    assert.equal((await send(app, 'PUT', `/api/practice/players/${P}`, { nickname: 5 })).status, 400);
+  });
+
+  test('讀紀錄、總覽', async () => {
+    const { app, calls } = await build();
+    assert.deepEqual((await send(app, 'GET', `/api/practice/sessions?playerId=${P}&songKey=${KEY}`)).body, { sessions: [] });
+    assert.deepEqual(calls['practice.listSessions'][0], [V, P, KEY]);
+    assert.equal((await send(app, 'GET', `/api/practice/sessions?playerId=${P}`)).status, 400);
+    assert.deepEqual((await send(app, 'GET', '/api/practice/summary')).body, { players: [], songs: [] });
+  });
+
+  test('限流', async () => {
+    const { app } = await build({ practiceLimit: 1 });
+    assert.equal((await send(app, 'GET', '/api/practice/summary')).status, 200);
+    assert.equal((await send(app, 'GET', '/api/practice/summary')).body.error, 'RATE_LIMITED');
   });
 });

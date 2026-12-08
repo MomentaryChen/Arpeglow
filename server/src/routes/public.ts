@@ -5,7 +5,7 @@ import { AppError, fieldErrors } from '../errors.js';
 import type { RouteDeps } from './deps.js';
 import { orderedRequired, videoIdSchema, visitorIdSchema } from './schemas.js';
 
-export type PublicRouteDeps = Pick<RouteDeps, 'analytics' | 'reports' | 'limits'>;
+export type PublicRouteDeps = Pick<RouteDeps, 'analytics' | 'reports' | 'limits' | 'practice'>;
 
 /**
  * 公開的使用者動作：檢舉、刪除自己的紀錄、前端事件。
@@ -13,7 +13,7 @@ export type PublicRouteDeps = Pick<RouteDeps, 'analytics' | 'reports' | 'limits'
  * 必填欄位用 JSON Schema 驗證，schemaErrorFormatter 轉回原本的錯誤代碼與訊息（前端依賴這些代碼）。
  */
 export function registerPublicRoutes(app: FastifyInstance, deps: PublicRouteDeps) {
-  const { analytics, reports, limits } = deps;
+  const { analytics, reports, limits, practice } = deps;
 
   // ---------- 檢舉 ----------
   app.post<{ Body: { visitorId?: unknown; videoId: string; url?: unknown; reason: ReportReason; message?: unknown; contact?: unknown } }>(
@@ -65,8 +65,11 @@ export function registerPublicRoutes(app: FastifyInstance, deps: PublicRouteDeps
     },
     async (req) => {
       const { visitorId } = req.body;
-      const result = await analytics.deleteVisitor(visitorId.toLowerCase());
-      return { ok: true, ...result };
+      const id = visitorId.toLowerCase();
+      const result = await analytics.deleteVisitor(id);
+      // 跟彈練習的分數也一起刪（練習人與暱稱）
+      const practicePlayers = await practice.deleteVisitor(id);
+      return { ok: true, ...result, practicePlayers };
     },
   );
 
