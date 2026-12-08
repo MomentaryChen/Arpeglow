@@ -16,9 +16,11 @@ async function failed(res: Response): Promise<never> {
 }
 
 const VISITOR_KEY = 'yt2midi.visitorId';
+/** 跟彈練習目前選的練習人（practiceApi.ts） */
+export const PRACTICE_PLAYER_KEY = 'yt2midi.practicePlayer';
 
 /** 產生 UUID v4。crypto.randomUUID 只在 HTTPS / localhost 可用，所以備援用 getRandomValues */
-function uuid(): string {
+export function uuid(): string {
   if (typeof crypto.randomUUID === 'function' && window.isSecureContext) return crypto.randomUUID();
   const b = crypto.getRandomValues(new Uint8Array(16));
   b[6] = (b[6] & 0x0f) | 0x40;
@@ -107,7 +109,7 @@ export async function submitReport(r: {
 }
 
 /** 刪除伺服器上這個瀏覽器的使用紀錄，並移除本機的匿名 ID（下次記錄時才會產生新的） */
-export async function deleteMyData(): Promise<{ events: number }> {
+export async function deleteMyData(): Promise<{ events: number; practicePlayers?: number }> {
   const visitorId = peekVisitorId();
   if (!visitorId) return { events: 0 };
   const res = await fetch('/api/privacy/delete', {
@@ -118,6 +120,8 @@ export async function deleteMyData(): Promise<{ events: number }> {
   if (!res.ok) return failed(res);
   try {
     localStorage.removeItem(VISITOR_KEY);
+    // 跟彈練習：伺服器上的練習人已一起刪除，本機記住的「目前練習人」也拿掉
+    localStorage.removeItem(PRACTICE_PLAYER_KEY);
   } catch {}
   delete (window as any).__yt2midiVid;
   return res.json();
@@ -138,7 +142,10 @@ export function giveConsent(version: string): void {
   } catch {
     (window as any).__yt2midiConsent = version;
   }
+  // 在別的頁面（例如跟彈練習）同意的，讓 App 的狀態跟著更新
+  dispatchEvent(new Event(CONSENT_EVENT));
 }
+export const CONSENT_EVENT = 'yt2midi:consent';
 
 export type TrackEvent =
   | { type: 'page_view' }

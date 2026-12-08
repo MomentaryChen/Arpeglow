@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { ApiError, getConfig, giveConsent, hasConsent, searchVideos, track, trackPageView } from './api';
+import { ApiError, CONSENT_EVENT, getConfig, giveConsent, hasConsent, searchVideos, track, trackPageView } from './api';
 import { isLicenseClear, isRelevant, SORT_OPTIONS, sortVideos, type SortKey } from './sort';
 import type { SiteConfig, VideoResult } from './types';
 import { VideoCard, VideoCardSkeleton } from './components/VideoCard';
@@ -10,6 +10,7 @@ import { SearchBox } from './components/SearchBox';
 import { AboutPage, PrivacyPage, TermsPage } from './components/Legal';
 import { GitHubIcon, IntroPage, REPO_URL } from './components/Intro';
 import { BrandMark } from './components/BrandMark';
+import { PracticeLogPage } from './components/PracticeLogPage';
 import { Link, navigate, usePath } from './router';
 import { MOBILE_QUERY, useMediaQuery } from './useMediaQuery';
 import { decodeHtml } from './format';
@@ -129,6 +130,13 @@ function PublicApp() {
         setConsented(hasConsent(c.consentVersion));
       });
   }, []);
+
+  // 在跟彈練習或練習紀錄頁同意的，也要更新這裡
+  useEffect(() => {
+    const on = () => config && setConsented(hasConsent(config.consentVersion));
+    addEventListener(CONSENT_EVENT, on);
+    return () => removeEventListener(CONSENT_EVENT, on);
+  }, [config]);
 
   // 同意之後才開始記錄使用紀錄
   useEffect(() => {
@@ -272,6 +280,8 @@ function PublicApp() {
       <Suspense fallback={<div className="empty">載入 MIDI 試聽…</div>}>
         <MidiPreviewPage />
       </Suspense>
+    ) : path === '/practice' ? (
+      <PracticeLogPage />
     ) : null);
   const isHome = !standalone && !query;
 
@@ -308,6 +318,9 @@ function PublicApp() {
             </Link>
             <Link to="/midi" className={path === '/midi' ? 'active' : ''}>
               MIDI 試聽
+            </Link>
+            <Link to="/practice" className={path === '/practice' ? 'active' : ''}>
+              練習紀錄
             </Link>
             <Link to="/intro" className={`nav-about${path === '/intro' ? ' active' : ''}`}>
               介紹

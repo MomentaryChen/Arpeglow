@@ -15,6 +15,17 @@ import { getAudioContext } from './audio';
 import { detectTempo, estimatePhase, TEMPO_MIN_CONFIDENCE } from './tempo';
 import { fmtTime as fmt, MidiPreview } from './MidiPreview';
 import { Link } from '../router';
+import { fileSongKey } from './songKey';
+import { MAX_SONGS, notifySongsChanged, songLibrary } from './songLibrary';
+
+/** 我的曲子在 MIDI 試聽的「開啟檔案」分頁：先把記住的分頁設成它（key 同 MidiPreviewPage.tsx 的 TAB_KEY） */
+function showMySongsTab() {
+  try {
+    localStorage.setItem('yt2midi.midiTab', 'file');
+  } catch {}
+}
+
+type SaveState = { kind: 'idle' | 'saving' | 'saved' } | { kind: 'error'; message: string };
 
 type Stage =
   | { kind: 'idle' }
@@ -30,6 +41,8 @@ const STEPS = ['選擇音檔', 'AI 轉譜', '試聽與下載'];
  */
 export default function TranscribePage() {
   const [file, setFile] = useState<File | null>(null);
+  /** 跟彈練習記分數用：音檔內容的雜湊值（調轉譜參數不會變，紀錄不會被拆開） */
+  const [practiceKey, setPracticeKey] = useState<string | null>(null);
   const [stage, setStage] = useState<Stage>({ kind: 'idle' });
   const [backend, setBackend] = useState<string | null>(null);
   const [audio, setAudio] = useState<DecodedAudio | null>(null);
@@ -41,11 +54,24 @@ export default function TranscribePage() {
   const [userBpm, setUserBpm] = useState<number | null>(null);
   /** 匯出時對齊到十六分音符格線（預設關：速度估錯時量化會把節奏弄壞，未量化的檔案聽起來仍然正確） */
   const [quantize, setQuantize] = useState(false);
+  /** 存到「我的曲子」的狀態；轉譜結果或匯出設定改了就重來 */
+  const [save, setSave] = useState<SaveState>({ kind: 'idle' });
+  /** 不支援 IndexedDB 時不顯示存檔按鈕 */
+  const [canSave, setCanSave] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  /** 雜湊算好時確認還是同一個檔案 */
+  const fileRef = useRef<File | null>(null);
 
   useEffect(() => () => abortRef.current?.abort(), []);
+  useEffect(() => {
+    let alive = true;
+    void songLibrary().then((lib) => alive && setCanSave(!!lib));
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   // 滑桿拖曳時不要每一格都重算，停手 250 ms 後再套用
   useEffect(() => {
@@ -71,6 +97,11 @@ export default function TranscribePage() {
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     setFile(f);
+    fileRef.current = f;
+    setPracticeKey(null);
+    fileSongKey(f)
+      .then((k) => setPracticeKey((cur) => (fileRef.current === f ? k : cur)))
+      .catch(() => {});
     setRaw(null);
     setAudio(null);
     setUserBpm(null);
@@ -106,6 +137,7 @@ export default function TranscribePage() {
     abortRef.current?.abort();
     setStage({ kind: 'idle' });
     setFile(null);
+    fileRef.current = null;
     setAudio(null);
   }
 
@@ -122,10 +154,37 @@ export default function TranscribePage() {
     if (f) void start(f);
   }
 
+  useEffect(() => setSave({ kind: 'idle' }), [notes, bpm, quantize]);
+
+  const baseName = () => file?.name.replace(/\.[^.]+$/, '') || 'transcription';
+  /** 下載與存到我的曲子用同一份檔案 */
+  const midiBlob = (base: string) => toMidiFile(notes, base, { bpm, phase: estimatePhase(notes, bpm), quantize });
+
+  async function saveToLibrary() {
+    if (!file || notes.length === 0) return;
+    setSave({ kind: 'saving' });
+    try {
+      const lib = await songLibrary();
+      if (!lib) throw new Error('這個瀏覽器無法儲存');
+      const base = baseName();
+      const bytes = new Uint8Array(await midiBlob(base).arrayBuffer());
+      const r = await lib.save({ name: `${base}.mid`, source: 'transcription', bytes, noteCount: notes.length, duration: audio?.duration ?? 0 });
+      if (r.status === 'full') {
+        setSave({ kind: 'error', message: `我的曲子已經存滿 ${MAX_SONGS} 首，請先到 MIDI 試聽刪掉一些` });
+        return;
+      }
+      notifySongsChanged();
+      setSave({ kind: 'saved' });
+    } catch (e) {
+      console.warn('[songs] save failed', e);
+      setSave({ kind: 'error', message: '沒有存成功（瀏覽器的儲存空間可能不足）' });
+    }
+  }
+
   function download() {
     if (!file) return;
-    const base = file.name.replace(/\.[^.]+$/, '') || 'transcription';
-    const url = URL.createObjectURL(toMidiFile(notes, base, { bpm, phase: estimatePhase(notes, bpm), quantize }));
+    const base = baseName();
+    const url = URL.createObjectURL(midiBlob(base));
     const a = document.createElement('a');
     a.href = url;
     a.download = `${base}.mid`;
@@ -257,6 +316,21 @@ export default function TranscribePage() {
               <button className="btn primary lg" onClick={download} disabled={notes.length === 0}>
                 ⬇ 下載 MIDI
               </button>
+              {canSave && (
+                <button className="btn" onClick={() => void saveToLibrary()} disabled={notes.length === 0 || save.kind === 'saving' || save.kind === 'saved'} title="存在這個瀏覽器裡，之後在 MIDI 試聽的「我的曲子」直接點開彈奏、練習">
+                  {save.kind === 'saved' ? '✓ 已存到我的曲子' : save.kind === 'saving' ? '儲存中…' : '🎼 存到我的曲子'}
+                </button>
+              )}
+              {save.kind === 'saved' && (
+                <div className="muted small">
+                  到{' '}
+                  <Link to="/midi" onClick={showMySongsTab}>
+                    MIDI 試聽
+                  </Link>{' '}
+                  的「我的曲子」開啟練習
+                </div>
+              )}
+              {save.kind === 'error' && <div className="muted small">⚠ {save.message}</div>}
               <label className="check small" title="把每個音的開始與結束對齊到十六分音符（以上面的速度為準）。速度不對時節奏會被弄亂">
                 <input type="checkbox" checked={quantize} onChange={(e) => setQuantize(e.target.checked)} />
                 對齊節拍（量化）
@@ -277,6 +351,7 @@ export default function TranscribePage() {
             bpm={bpm}
             onBpm={changeBpm}
             bpmEstimated={userBpm === null && autoBpm !== null}
+            practiceKey={practiceKey}
           />
 
           <details className="params">

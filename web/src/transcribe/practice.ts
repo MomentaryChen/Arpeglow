@@ -12,7 +12,7 @@
 import type { Note } from './engine';
 
 export type Hand = 'both' | 'right' | 'left';
-/** 和 Waterfall.tsx 的 SPLIT 相同：60 以上右手 */
+/** 60 以上右手；Waterfall.tsx 的左右手顏色也用這個 */
 export const HAND_SPLIT = 60;
 /** 開始時間相差這麼多以內的音算同一組 */
 export const CHORD_WINDOW_SEC = 0.05;
@@ -47,6 +47,10 @@ export function buildSteps(notes: Note[], hand: Hand, window = CHORD_WINDOW_SEC)
 }
 
 export interface PracticeStats {
+  /** 從第幾組開始練（0 = 從頭） */
+  startStep: number;
+  /** 這首曲子（這隻手）總共幾組 */
+  totalSteps: number;
   /** 這次練習經過的組數（從開始練的位置算起） */
   steps: number;
   /** 一次就彈對（期間沒有錯音）的組數 */
@@ -144,6 +148,8 @@ export class Practice {
   stats(nowMs: number): PracticeStats {
     const total = this.correct + this.wrongCount;
     return {
+      startStep: this.first,
+      totalSteps: this.steps.length,
       steps: this.idx - this.first,
       cleanSteps: this.cleanSteps,
       correct: this.correct,

@@ -57,7 +57,7 @@ describe('Practice', () => {
     assert.equal(p.press(67, 300), 'step');
     assert.equal(p.press(62, 1300), 'step');
     assert.equal(p.finished, true);
-    assert.deepEqual(p.stats(5000), { steps: 2, cleanSteps: 1, correct: 4, wrong: 1, accuracy: 0.8, elapsedMs: 1300 });
+    assert.deepEqual(p.stats(5000), { startStep: 0, totalSteps: 2, steps: 2, cleanSteps: 1, correct: 4, wrong: 1, accuracy: 0.8, elapsedMs: 1300 });
   });
 
   test('只練右手：按到左手音域的鍵不算錯', () => {
@@ -89,7 +89,7 @@ describe('Practice', () => {
     p.press(50, 0);
     p.seek(0.5);
     assert.equal(p.idx, 1);
-    assert.deepEqual(p.stats(0), { steps: 0, cleanSteps: 0, correct: 0, wrong: 0, accuracy: null, elapsedMs: 0 });
+    assert.deepEqual(p.stats(0), { startStep: 1, totalSteps: p.steps.length, steps: 0, cleanSteps: 0, correct: 0, wrong: 0, accuracy: null, elapsedMs: 0 });
     p.seek(99);
     assert.equal(p.finished, true);
   });

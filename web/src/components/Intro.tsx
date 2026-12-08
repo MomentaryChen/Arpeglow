@@ -239,6 +239,9 @@ export function IntroPage({ config }: { config: SiteConfig }) {
             <strong>你的檔案不會上傳：</strong>音檔轉 MIDI 和 MIDI 試聽都在你的瀏覽器裡完成，伺服器看不到你的檔案。
           </li>
           <li>
+            <strong>練習分數不記名儲存：</strong>跟彈練習的分數（正確率、用時等）要你同意<Link to="/privacy">隱私權政策</Link>後才會存到伺服器。不需要帳號，也不收集姓名或 email，只用瀏覽器裡的一組隨機 ID 區分，本站不知道你是誰。暱稱可以留空，請不要填真實姓名。檔案本身和琴鍵資料不會上傳。換瀏覽器或清除瀏覽器資料就看不到紀錄，也可以在隱私權政策頁隨時刪除。
+          </li>
+          <li>
             <strong>本站不存放音樂：</strong>本站只是搜尋與導連工具，不託管、不儲存任何 MIDI 或音樂檔案，下載一律從作者提供的來源。
           </li>
           <li>
@@ -312,6 +315,9 @@ export function IntroPage({ config }: { config: SiteConfig }) {
           </li>
           <li>
             <strong>不提供</strong>：任何擔保，也不授權使用專案名稱或商標。
+          </li>
+          <li>
+            <strong>歡迎</strong>：在產品或網站中使用時註明「基於 {name}」並附上 {ext(REPO_URL, 'GitHub')} 連結。這是請求，不是授權要求。
           </li>
           <li>v1.1.0 以前（含）的版本採 MIT 授權，那些版本仍可依 MIT 使用。</li>
           <li>授權只涵蓋程式碼，不包含站上列出的 YouTube 影片與 MIDI 檔，它們的權利屬於各自的作者。</li>
