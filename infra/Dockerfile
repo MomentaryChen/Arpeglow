@@ -9,11 +9,15 @@ COPY packages/midi-core/package.json packages/midi-core/
 COPY packages/expo-midi/package.json packages/expo-midi/
 COPY server/package.json server/
 COPY web/package.json web/
-RUN npm ci
+# lockfile 也列了 mobile（Expo / React Native app），npm ci 需要它的 package.json；
+# 但只安裝 image 用得到的 workspace，不裝 React Native、Expo 那一大串
+COPY mobile/package.json mobile/
+RUN npm ci --workspace packages/midi-core --workspace server --workspace web
 COPY packages packages
 COPY server server
 COPY web web
-RUN npm run build
+# 只建置 image 會用到的 workspace（expo-midi、mobile 是 App 用的）
+RUN npm run build -w packages/midi-core && npm run build -w server && npm run build -w web
 
 # ---------- runtime ----------
 FROM node:22-alpine
@@ -27,6 +31,7 @@ COPY packages/midi-core/package.json packages/midi-core/
 COPY packages/expo-midi/package.json packages/expo-midi/
 COPY server/package.json server/
 COPY web/package.json web/
+COPY mobile/package.json mobile/
 # 只安裝後端的 production 相依套件（前端已經 build 成靜態檔）
 RUN npm ci --omit=dev --workspace server && npm cache clean --force
 # server/dist 與 web/dist 必須在同一層，後端會用 ../../web/dist 找前端

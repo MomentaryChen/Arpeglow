@@ -7,3 +7,6 @@
 infra/
 .git
 *.log
+# mobile app（Expo）：image 只需要它的 package.json（npm ci 讀 lockfile 用），不送原始碼與 prebuild 產生的 android/ ios/
+mobile/*
+!mobile/package.json

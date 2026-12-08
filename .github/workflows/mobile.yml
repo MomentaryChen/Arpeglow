@@ -1,0 +1,39 @@
+name: Mobile
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - 'mobile/**'
+      - 'packages/midi-core/**'
+      - 'package-lock.json'
+      - '.github/workflows/mobile.yml'
+  pull_request:
+    paths:
+      - 'mobile/**'
+      - 'packages/midi-core/**'
+      - 'package-lock.json'
+      - '.github/workflows/mobile.yml'
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  typecheck-test:
+    name: Mobile typecheck & test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      # mobile + midi-core only (no server / web toolchains); native builds are not run in CI
+      - run: npm ci --workspace mobile --workspace packages/midi-core
+      - run: npm run typecheck -w mobile
+      - run: npm test -w mobile
