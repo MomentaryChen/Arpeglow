@@ -76,7 +76,7 @@ export function Hero({
                 🎹
               </div>
               <h2>試聽與練習</h2>
-              <p>用鋼琴音色播放 MIDI，看瀑布或五線譜；接上 MIDI 鋼琴（或用電腦鍵盤）跟著彈，記下每次的正確率。</p>
+              <p>用鋼琴音色播放 MIDI，看瀑布或五線譜；接上 MIDI 鋼琴（電腦上的 Chrome 或 Firefox）或用電腦鍵盤跟著彈，記下每次的正確率。</p>
               <Link to="/midi" className="btn">
                 試聽 MIDI →
               </Link>

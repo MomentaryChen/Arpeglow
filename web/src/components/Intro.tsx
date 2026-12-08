@@ -133,7 +133,7 @@ export function IntroPage({ config }: { config: SiteConfig }) {
               🎹
             </div>
             <h3>MIDI 試聽</h3>
-            <p>手上有 MIDI 檔？用鋼琴音色播放，同時用瀑布、五線譜或卷簾看曲子，鍵盤會亮起正在按的鍵；也可以接上 MIDI 鋼琴跟著彈、記錄練習分數。</p>
+            <p>手上有 MIDI 檔？用鋼琴音色播放，同時用瀑布、五線譜或卷簾看曲子，鍵盤會亮起正在按的鍵；也可以接上 MIDI 鋼琴跟著彈、記錄練習分數（連接鋼琴要用電腦上的 Chrome 或 Firefox，Safari 與 iPhone／iPad 不支援）。</p>
             <Link to="/midi" className="btn">
               試聽 MIDI →
             </Link>
