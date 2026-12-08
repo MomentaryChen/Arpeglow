@@ -388,6 +388,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
             position={bgPosition}
             onSeek={seek}
             onBpm={timing && !timing.assumed ? undefined : setBpm}
+            practice={practice.practice}
           />
         </Suspense>
       )}
@@ -414,7 +415,19 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         position={bgPosition}
         live={live}
         wrong={practice.wrong}
-        above={views.has('fall') ? <Waterfall notes={notes} position={bgPosition} pxPerSec={fallPxPerSec} live={live} /> : undefined}
+        above={
+          views.has('fall') ? (
+            <Waterfall
+              notes={notes}
+              position={bgPosition}
+              pxPerSec={fallPxPerSec}
+              live={live}
+              practice={practice.practice}
+              waiting={practice.waiting}
+              paused={scoreOpen}
+            />
+          ) : undefined
+        }
       />
     </div>
   );
