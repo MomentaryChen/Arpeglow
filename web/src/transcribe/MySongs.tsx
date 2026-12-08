@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { fmtTime } from './MidiPreview';
-import { onSongsChanged, songLibrary, type SongMeta, type SongSource } from './songLibrary';
+import type { SongMeta, SongSource } from '@arpeglow/midi-core/songLibrary';
+import { onSongsChanged, songLibrary } from './songStore';
 
 const SOURCE: Record<SongSource, { icon: string; label: string }> = {
   file: { icon: '📄', label: 'MIDI 檔' },

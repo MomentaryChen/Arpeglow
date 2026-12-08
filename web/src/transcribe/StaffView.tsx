@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Accidental, Beam, Dot, ModifierContext, Renderer, Stave, StaveNote, StaveTie, TickContext, Voice } from 'vexflow/bravura';
 import type { Note } from './engine';
-import type { Practice, Step } from './practice';
-import { buildScore, DURATIONS, vexKey, type Measure, type ScoreEvent } from './score';
-import { beatToSec, keySpec, type Timing } from './timing';
+import type { Practice, Step } from '@arpeglow/midi-core/practice';
+import { buildScore, DURATIONS, vexKey, type Measure, type ScoreEvent } from '@arpeglow/midi-core/score';
+import { beatToSec, keySpec, type Timing } from '@arpeglow/midi-core/timing';
 import { useTheme } from '../theme';
 
 /** VexFlow 的線距是 10，整張譜放大這麼多倍畫 */

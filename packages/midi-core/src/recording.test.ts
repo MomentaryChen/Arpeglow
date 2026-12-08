@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { createRequire } from 'node:module';
 import type { Midi as MidiType } from '@tonejs/midi';
-import type { Note } from './engine.ts';
+import type { Note } from './note.ts';
 import { parseMidiMessage } from './midiDevice.ts';
 import { applySustain, encodeRecording, Recorder } from './recording.ts';
 

@@ -10,6 +10,7 @@
     "test": "node --import tsx --test \"src/**/*.test.ts\""
   },
   "dependencies": {
+    "@arpeglow/midi-core": "*",
     "@spotify/basic-pitch": "^1.0.1",
     "@tensorflow/tfjs-backend-cpu": "^3.21.0",
     "@tensorflow/tfjs-backend-webgl": "^3.21.0",

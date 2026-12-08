@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import type { Note } from './engine.ts';
+import type { Note } from './note.ts';
 import { buildSteps, Practice } from './practice.ts';
 
 const n = (pitch: number, start: number, duration = 0.4): Note => ({ pitch, start, duration, velocity: 0.7 });

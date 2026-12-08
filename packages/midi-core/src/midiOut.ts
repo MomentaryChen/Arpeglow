@@ -9,7 +9,7 @@
  *   最後放開踏板（CC64 = 0）和 all notes off（CC123）。不少數位鋼琴不理會 CC123，所以不能只靠它。
  * - 從音符中間開始播（拖到一半）時，那些音不重新起音，和內建音色的行為一致。
  */
-import type { Note } from './engine';
+import type { Note } from './note';
 import { panicMessages } from './midiDevice';
 
 export interface MidiSink {

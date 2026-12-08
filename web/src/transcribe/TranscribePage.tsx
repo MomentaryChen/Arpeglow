@@ -12,11 +12,12 @@ import {
   type RawOutput,
 } from './engine';
 import { getAudioContext } from './audio';
-import { detectTempo, estimatePhase, TEMPO_MIN_CONFIDENCE } from './tempo';
+import { detectTempo, estimatePhase, TEMPO_MIN_CONFIDENCE } from '@arpeglow/midi-core/tempo';
 import { fmtTime as fmt, MidiPreview } from './MidiPreview';
 import { Link } from '../router';
-import { fileSongKey } from './songKey';
-import { MAX_SONGS, notifySongsChanged, songLibrary } from './songLibrary';
+import { fileSongKey } from '@arpeglow/midi-core/songKey';
+import { MAX_SONGS } from '@arpeglow/midi-core/songLibrary';
+import { notifySongsChanged, songLibrary } from './songStore';
 
 /** 我的曲子在 MIDI 試聽的「開啟檔案」分頁：先把記住的分頁設成它（key 同 MidiPreviewPage.tsx 的 TAB_KEY） */
 function showMySongsTab() {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import type { Note } from './engine.ts';
+import type { Note } from './note.ts';
 import { MidiOutScheduler, type MidiSink } from './midiOut.ts';
 
 const n = (pitch: number, start: number, duration: number, velocity = 0.5): Note => ({ pitch, start, duration, velocity });
