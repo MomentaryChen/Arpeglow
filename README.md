@@ -160,6 +160,13 @@ On the MIDI preview page (`/midi`) you can connect a digital piano, keyboard or 
 
 The top of the page has two tabs, "📂 開啟檔案" (Open a file) and "🎹 彈奏 / 錄音" (Play / record), remembered as `yt2midi.midiTab` in `localStorage`. A chip in the corner shows whether a piano is connected and switches to the play tab. The opened file or the recording shows in the same preview below. Switching tabs doesn't interrupt the piano's sound or a recording in progress.
 
+**My songs** (我的曲子): MIDI files you open and your recordings are saved automatically in the browser's IndexedDB and listed next to the drop zone in the "Open a file" tab (below it on narrow screens), so next time you click one to play or practise along without picking the file again. Audio to MIDI results are saved only when you press "🎼 存到我的曲子" (Save to my songs), as the same MIDI file the download gives you; they aren't saved automatically, so adjusting the settings doesn't add a new song each time.
+- Songs are keyed by file content: opening the same file again only updates its name and last-opened time instead of adding a duplicate. The list is sorted by last opened, and each song can be deleted.
+- Recordings also keep their raw data, so a reopened recording still previews with the sustain pedal applied and can be downloaded as .mid again.
+- Up to 200 songs; when full, new ones aren't saved and a notice says so.
+- Stored only in this browser and **never uploaded to the server**; clearing browser data, switching browsers or using a private window hides them. If IndexedDB is unsupported or can't be opened, the list is hidden and everything else works as before.
+- Browsers may clear site data on their own: when storage runs low, and **Safari** deletes the site's IndexedDB and other storage if you don't interact with the site during 7 days of Safari use. Keep your own copy of songs that matter.
+
 | Feature | Details |
 |---|---|
 | Connect | Click "連接鋼琴 / 電子琴" (Connect piano). The browser asks for MIDI access only then, never on page load. Inputs and outputs are listed and follow hot-plugging. The chosen devices are remembered in `localStorage` (`yt2midi.midiInput`, `yt2midi.midiOutput`) and reconnected when they are plugged in again. With a single input and nothing chosen before, it is selected automatically |
@@ -171,7 +178,7 @@ The top of the page has two tabs, "📂 開啟檔案" (Open a file) and "🎹 �
 | Practice scores | After agreeing to the privacy policy, every finished run is saved to the server (no login) and the result shows that song's best, an accuracy trend and recent runs. Several players can share a browser, nicknames optional; the 練習紀錄 page (`/practice`) lists all songs. Kept 365 days after the last practice; deletable from the privacy page |
 | Record | "錄下我的彈奏" (Record) captures notes with velocity and the sustain pedal. The recording opens in the preview (waterfall, staff, full score) and "下載 .mid" downloads it: two tracks split like the transcription download, CC64 on both, and a tempo from `tempo.ts` (120 when it isn't reliable; it only sets the file's beat grid, note times are unchanged) |
 
-Code: `web/src/transcribe/midiDevice.ts` (message parsing, key and pedal state, device hub), `screenPiano.ts` (on-screen keyboard), `computerKeys.ts` (computer keyboard), `midiOut.ts` (output scheduling and all-notes-off), `practice.ts`, `recording.ts`, `MidiDevicePanel.tsx`, `PracticePanel.tsx`, `MidiRecorder.tsx`. The pure logic has unit tests that use a fake `MIDIAccess`.
+Code: `web/src/transcribe/midiDevice.ts` (message parsing, key and pedal state, device hub), `screenPiano.ts` (on-screen keyboard), `computerKeys.ts` (computer keyboard), `midiOut.ts` (output scheduling and all-notes-off), `practice.ts`, `recording.ts`, `MidiDevicePanel.tsx`, `PracticePanel.tsx`, `MidiRecorder.tsx`, `songLibrary.ts` (my songs), `MySongs.tsx`. The pure logic has unit tests that use a fake `MIDIAccess`.
 In `npm run dev`, open `/midi?midimock` for a fake device: send input from the console with `window.midiMock.send([0x90, 60, 100])` (`[0xb0, 64, 127]` for the sustain pedal); `window.midiMock.sent` logs what is sent to the output and `unplug()` / `plug()` simulate hot-plugging. Production builds don't include it.
 
 **Limitations**

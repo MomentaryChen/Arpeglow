@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Accidental, Beam, Dot, ModifierContext, Renderer, Stave, StaveNote, StaveTie, TickContext, Voice } from 'vexflow/bravura';
 import type { Note } from './engine';
+import type { Practice, Step } from './practice';
 import { buildScore, DURATIONS, vexKey, type Measure, type ScoreEvent } from './score';
 import { beatToSec, keySpec, type Timing } from './timing';
 import { useTheme } from '../theme';
@@ -26,9 +27,45 @@ const BAR_GAP = 13;
 /** 播放線固定在譜號區右邊、可視寬度的這個比例處（像 Simply Piano：譜往左流、游標不動） */
 const CURSOR_AT = 0.25;
 
+/**
+ * 深色主題和瀑布同一套：深色舞台、右手（高音譜）紫、左手（低音譜）藍、正在響的音發綠光；
+ * 五線和小節線調淡，音符才跳得出來。淺色主題維持白底黑字。
+ */
 const PALETTE = {
-  dark: { line: '#8b93a7', ink: '#f4f6fb', past: '#79819a', on: '#4ade80', head: '#22c55e', num: '#6b7387' },
-  light: { line: '#5e6678', ink: '#0f1115', past: '#9aa1b1', on: '#16a34a', head: '#16a34a', num: '#8a91a3' },
+  dark: {
+    bg: 'linear-gradient(to bottom, #07080d, #12162a)',
+    line: 'rgba(255,255,255,0.2)',
+    bar: 'rgba(255,255,255,0.3)',
+    ledger: 'rgba(255,255,255,0.5)',
+    ink: '#dfe3f2',
+    treble: '#c4b5ff',
+    bass: '#8fd8fb',
+    past: '#4d556b',
+    on: '#86efac',
+    glow: 'drop-shadow(0 0 5px rgba(74,222,128,0.95))',
+    head: '#4ade80',
+    cursorGlow: '0 0 12px 1px rgba(74,222,128,0.75)',
+    spark: '200,255,220',
+    blend: 'lighter' as GlobalCompositeOperation,
+    num: '#6b7387',
+  },
+  light: {
+    bg: 'var(--panel)',
+    line: '#5e6678',
+    bar: '#5e6678',
+    ledger: '#5e6678',
+    ink: '#0f1115',
+    treble: '#0f1115',
+    bass: '#0f1115',
+    past: '#9aa1b1',
+    on: '#16a34a',
+    glow: 'none',
+    head: '#16a34a',
+    cursorGlow: 'none',
+    spark: '22,163,74',
+    blend: 'source-over' as GlobalCompositeOperation,
+    num: '#8a91a3',
+  },
 };
 type Colors = (typeof PALETTE)['dark'];
 
@@ -38,7 +75,7 @@ interface Strip {
   /** 時間 0 在 SVG 裡的 x（px） */
   lead: number;
   /** 依開始時間排序的音符（秒），用來把正在響 / 已經彈過的音變色 */
-  events: { start: number; end: number; el: SVGElement | undefined }[];
+  events: { start: number; end: number; el: SVGElement | undefined; pitches: number[]; ys: number[] }[];
   /** 點譜面可以跳到的時間（秒，排序過）：每個音的開始和每小節的開頭 */
   targets: number[];
 }
@@ -71,11 +108,11 @@ function renderStrip(host: HTMLDivElement, measures: Measure[], timing: Timing, 
     bass: new Stave(0, BASS_Y, staveW, { left_bar: false, right_bar: false, fill_style: c.line }),
   };
   // 五線本身由元件底下那層 .staff-lines 畫（橫跨整個可視寬度，譜的開頭前、結尾後也有線），這裡只用 Stave 定位音高
-  for (const st of Object.values(staves)) st.setDefaultLedgerLineStyle({ strokeStyle: c.line, lineWidth: 1.4 });
+  for (const st of Object.values(staves)) st.setDefaultLedgerLineStyle({ strokeStyle: c.ledger, lineWidth: 1.4 });
 
   // 小節線：貫穿高低音譜，畫在每小節第一拍前一點。小節號放在譜表上方獨立的一列，不和高音的音符、連結線撞在一起
   ctx.save();
-  ctx.setFillStyle(c.line);
+  ctx.setFillStyle(c.bar);
   for (const m of measures) {
     if (m.index === 0) continue;
     const x = xOf(qSec(m.start)) - BAR_GAP;
@@ -97,6 +134,8 @@ function renderStrip(host: HTMLDivElement, measures: Measure[], timing: Timing, 
   for (const m of measures) {
     for (const staff of ['treble', 'bass'] as const) {
       const stave = staves[staff];
+      ctx.setFillStyle(c[staff]);
+      ctx.setStrokeStyle(c[staff]);
       const list = m[staff].map((ev) => {
         const rest = ev.pitches.length === 0;
         const d = ev.wholeRest ? { code: 'w', dots: 0 } : DURATIONS[ev.dur];
@@ -139,6 +178,8 @@ function renderStrip(host: HTMLDivElement, measures: Measure[], timing: Timing, 
   // 連結線：同一個音被拆成兩段（跨小節或拆成兩個音符值）
   for (const staff of ['treble', 'bass'] as const) {
     const list = drawn.filter((d) => d.staff === staff);
+    ctx.setFillStyle(c[staff]);
+    ctx.setStrokeStyle(c[staff]);
     for (let i = 0; i + 1 < list.length; i++) {
       const a = list[i];
       const b = list[i + 1];
@@ -153,7 +194,17 @@ function renderStrip(host: HTMLDivElement, measures: Measure[], timing: Timing, 
 
   const events = drawn
     .filter((d) => d.ev.pitches.length > 0)
-    .map((d) => ({ start: qSec(d.ev.start), end: qSec(d.ev.start + d.ev.dur), el: d.note.getSVGElement() }))
+    .map((d) => ({
+      start: qSec(d.ev.start),
+      end: qSec(d.ev.start + d.ev.dur),
+      el: d.note.getSVGElement(),
+      // 每個符頭的音高和 y（px），由低到高：碰到播放線時在符頭上放小煙火
+      pitches: [...d.ev.pitches].sort((a, b) => a - b),
+      ys: d.note
+        .getYs()
+        .map((y) => y * S)
+        .sort((a, b) => b - a),
+    }))
     .sort((a, b) => a.start - b.start);
   const targets = [...new Set([...events.map((e) => e.start), ...measures.map((m) => qSec(m.start))])]
     .filter((t) => t >= 0)
@@ -181,7 +232,7 @@ function renderClefs(host: HTMLDivElement, timing: Timing, c: Colors): number {
     st.setContext(ctx).draw();
   }
   ctx.save();
-  ctx.setFillStyle(c.line);
+  ctx.setFillStyle(c.bar);
   ctx.fillRect(4, TREBLE_TOP, 1.5, BASS_BOTTOM - TREBLE_TOP);
   ctx.restore();
   return Math.ceil(w * S);
@@ -195,14 +246,40 @@ interface Props {
   onSeek: (sec: number) => void;
   /** 拍子是假設的（轉譜結果）時，讓使用者自己設速度 */
   onBpm?: (bpm: number) => void;
+  /** 跟彈練習中：小煙火改成彈對那一組時才放（播放線先到、停著等的時候不放） */
+  practice?: Practice | null;
 }
+
+interface Spark {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  max: number;
+  size: number;
+}
+/** 符頭上往外擴的一圈光 */
+interface Ring {
+  x: number;
+  y: number;
+  age: number;
+}
+const RING_SEC = 0.32;
+const MAX_SPARKS = 240;
+const TAU = Math.PI * 2;
+/** 位置一格前進超過這麼多秒當成跳轉，不放煙火 */
+const JUMP_SEC = 0.25;
+/** 譜上的音對齊到拍子，和實際時間可以差這麼多（秒） */
+const QUANT_SLACK = 0.1;
+const reduceMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 
 /**
  * 會流動的大譜表（像 Simply Piano）：用正規的音符圖形（四分、八分、十六分音符、符槓、休止符…）畫譜，
  * 音和音之間依拍子自然地留空，不再拖一條代表長度的尾巴。
  * 播放時游標固定、譜面連續往左流；暫停時可以自己左右捲動看譜，點譜面就把那個位置拉到游標上。
  */
-export default function StaffView({ notes, timing, duration, position, onSeek, onBpm }: Props) {
+export default function StaffView({ notes, timing, duration, position, onSeek, onBpm, practice = null }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
   const clefRef = useRef<HTMLDivElement>(null);
@@ -277,6 +354,126 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
     lit.current = now;
   }, [strip, position]);
 
+  // 小煙火：音符碰到播放線（練習時是彈對）那一下，在符頭上爆開。畫在蓋在譜上的 canvas，有火花時才跑 rAF
+  const fxRef = useRef<HTMLCanvasElement>(null);
+  const fx = useRef({
+    sparks: [] as Spark[],
+    rings: [] as Ring[],
+    raf: 0,
+    last: 0,
+    prevPos: position,
+    prevPractice: null as Practice | null,
+    prevIdx: 0,
+    prevStep: null as Step | null,
+  });
+  const fxLatest = useRef({ c, viewW });
+  fxLatest.current = { c, viewW };
+
+  useEffect(() => {
+    const cv = fxRef.current;
+    if (!cv) return;
+    const dpr = devicePixelRatio || 1;
+    cv.width = Math.round(viewW * dpr);
+    cv.height = Math.round(HEIGHT * dpr);
+  }, [viewW]);
+
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(fx.current.raf);
+      fx.current.raf = 0;
+    },
+    [],
+  );
+
+  const runFx = (now: number) => {
+    const f = fx.current;
+    f.raf = 0;
+    const cv = fxRef.current;
+    if (!cv) return;
+    const { c: col, viewW: W } = fxLatest.current;
+    const dt = f.last ? Math.min(0.05, Math.max(0, (now - f.last) / 1000)) : 0;
+    f.last = now;
+    const dpr = devicePixelRatio || 1;
+    const g = cv.getContext('2d')!;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, W, HEIGHT);
+    g.globalCompositeOperation = col.blend;
+    let keep = 0;
+    for (const r of f.rings) {
+      r.age += dt;
+      if (r.age >= RING_SEC) continue;
+      f.rings[keep++] = r;
+      const t = r.age / RING_SEC;
+      const rad = 7 + 22 * t;
+      const rg = g.createRadialGradient(r.x, r.y, 0, r.x, r.y, rad);
+      rg.addColorStop(0, `rgba(${col.spark},${0.75 * (1 - t) * (1 - t)})`);
+      rg.addColorStop(1, `rgba(${col.spark},0)`);
+      g.fillStyle = rg;
+      g.fillRect(r.x - rad, r.y - rad, rad * 2, rad * 2);
+    }
+    f.rings.length = keep;
+    keep = 0;
+    g.fillStyle = `rgb(${col.spark})`;
+    for (const q of f.sparks) {
+      q.life -= dt;
+      if (q.life <= 0) continue;
+      f.sparks[keep++] = q;
+      q.vy += 150 * dt;
+      q.x += q.vx * dt;
+      q.y += q.vy * dt;
+      const a = q.life / q.max;
+      g.globalAlpha = a;
+      g.beginPath();
+      g.arc(q.x, q.y, q.size * (0.5 + 0.5 * a), 0, TAU);
+      g.fill();
+    }
+    f.sparks.length = keep;
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-over';
+    if (f.sparks.length || f.rings.length) f.raf = requestAnimationFrame(runFx);
+    else f.last = 0;
+  };
+
+  // 每次 render 比對上一次：哪些音剛碰到播放線（或剛被彈對）
+  useEffect(() => {
+    const f = fx.current;
+    const prev = f.prevPos;
+    const prevIdx = f.prevIdx;
+    const prevStep = f.prevStep;
+    const same = practice === f.prevPractice;
+    f.prevPos = position;
+    f.prevPractice = practice;
+    f.prevIdx = practice?.idx ?? 0;
+    f.prevStep = practice?.current ?? null;
+    if (!strip || reduceMotion?.matches) return;
+    const burst = (y: number) => {
+      f.rings.push({ x: origin, y, age: 0 });
+      for (let i = 0; i < 9 && f.sparks.length < MAX_SPARKS; i++) {
+        const ang = Math.random() * TAU;
+        const speed = 35 + Math.random() * 110;
+        const max = 0.3 + Math.random() * 0.45;
+        f.sparks.push({ x: origin, y, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed - 20, life: max, max, size: 0.9 + Math.random() * 1.4 });
+      }
+    };
+    if (practice) {
+      // 練習：這一組彈完（idx 前進一格）才放，只放要彈的那幾個音
+      if (!same || !prevStep || practice.idx !== prevIdx + 1) return;
+      for (const ev of strip.events) {
+        if (ev.start > prevStep.waitAt + QUANT_SLACK) break;
+        if (ev.start < prevStep.time - QUANT_SLACK) continue;
+        ev.pitches.forEach((pitch, i) => prevStep.pitches.includes(pitch) && burst(ev.ys[i]));
+      }
+    } else {
+      const d = position - prev;
+      if (d <= 0 || d >= JUMP_SEC) return;
+      for (const ev of strip.events) {
+        if (ev.start > position) break;
+        if (ev.start > prev) ev.ys.forEach(burst);
+      }
+    }
+    if ((f.sparks.length || f.rings.length) && !f.raf) f.raf = requestAnimationFrame(runFx);
+  });
+
   /** 滑鼠位置對應的跳轉目標：最靠近的音或小節開頭（不會停在兩個音中間）；在譜號區上回傳 null */
   function targetAt(clientX: number): number | null {
     const el = scrollRef.current!;
@@ -314,7 +511,7 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
   }
 
   return (
-    <div className="roll staff" style={{ ['--staff-on' as string]: c.on, ['--staff-past' as string]: c.past }}>
+    <div className="roll staff" style={{ ['--staff-on' as string]: c.on, ['--staff-past' as string]: c.past, ['--staff-bg' as string]: c.bg, ['--staff-glow' as string]: c.glow }}>
       <div className="roll-tools">
         <span className="view-title">
           五線譜 <span className="muted small hint">譜面往左流到綠線時彈奏，點譜面可以跳到該位置</span>
@@ -362,7 +559,8 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
             )}
           </div>
         </div>
-        <div className="staff-cursor" style={{ left: origin - 1, top: (TREBLE_TOP - 22) * S, height: (BASS_BOTTOM - TREBLE_TOP + 44) * S, background: c.head }} />
+        <div className="staff-cursor" style={{ left: origin - 1, top: (TREBLE_TOP - 22) * S, height: (BASS_BOTTOM - TREBLE_TOP + 44) * S, background: c.head, boxShadow: c.cursorGlow }} />
+        <canvas ref={fxRef} className="staff-fx" style={{ width: viewW, height: HEIGHT }} aria-hidden />
         <div ref={clefRef} className="staff-clefs" style={{ height: HEIGHT }} />
         {error && <div className="staff-error muted small">{error}</div>}
       </div>

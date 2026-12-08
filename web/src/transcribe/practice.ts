@@ -12,7 +12,7 @@
 import type { Note } from './engine';
 
 export type Hand = 'both' | 'right' | 'left';
-/** 和 Waterfall.tsx 的 SPLIT 相同：60 以上右手 */
+/** 60 以上右手；Waterfall.tsx 的左右手顏色也用這個 */
 export const HAND_SPLIT = 60;
 /** 開始時間相差這麼多以內的音算同一組 */
 export const CHORD_WINDOW_SEC = 0.05;

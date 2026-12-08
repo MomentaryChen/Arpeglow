@@ -160,6 +160,13 @@ rubato、無固定節拍、漂移超過約 3% 時都會這樣；慢慢漂移的�
 
 頁面上方分成「📂 開啟檔案」和「🎹 彈奏 / 錄音」兩個分頁（記在 `localStorage` 的 `yt2midi.midiTab`），右上角的標籤顯示是否已接琴，點了會切到「彈奏 / 錄音」。開啟的檔案或錄好的音都顯示在下方同一個預覽區。切換分頁時，接琴的發聲和進行中的錄音不會中斷。
 
+**我的曲子**：開過的 MIDI 檔和錄好的彈奏，會自動存在瀏覽器的 IndexedDB，列在「開啟檔案」分頁的拖曳區旁邊（窄螢幕排在下方），下次直接點開就能播放、跟彈，不用再選一次檔案。「音檔轉 MIDI」的轉譜結果按「🎼 存到我的曲子」才會存（存的是和下載相同的 MIDI 檔），不自動存，避免每調一次參數就多一首。
+- 以檔案內容當 key：同一個檔案再開一次只更新名稱和開啟時間，不會重複。清單依最近開啟排序，每首可以刪除。
+- 錄音另外保留原始資料，重新開啟時預覽仍套用延音踏板，也能再下載 .mid。
+- 最多 200 首；存滿時新的不會存，會顯示提示。
+- 只存在這個瀏覽器，**不會上傳到伺服器**；清除瀏覽器資料、換瀏覽器或用無痕模式都看不到。瀏覽器不支援或打不開 IndexedDB 時不顯示清單，其他功能照常。
+- 瀏覽器可能自行清掉網站資料：儲存空間不足時會清除；**Safari** 在使用 Safari 的 7 天內沒有開過本站（有點擊或打字），就會刪除本站的 IndexedDB 等資料。重要的曲子請另外保留檔案。
+
 | 功能 | 說明 |
 |---|---|
 | 連接 | 按「連接鋼琴 / 電子琴」才向瀏覽器要求 MIDI 權限，不會一進頁面就跳出詢問。列出輸入與輸出裝置，支援熱插拔。選的裝置記在 `localStorage`（`yt2midi.midiInput`、`yt2midi.midiOutput`），再次插上時自動接回。只有一個輸入裝置、之前也沒選過時，自動選它 |
@@ -171,7 +178,7 @@ rubato、無固定節拍、漂移超過約 3% 時都會這樣；慢慢漂移的�
 | 練習紀錄 | 同意隱私權政策後，每次練完的分數會存到伺服器（不需要登入），練完的結果下方列出這首曲子的最佳成績、正確率趨勢與最近幾次。一台電腦可以有多個練習人，暱稱選填；「練習紀錄」頁（`/practice`）看所有曲子。最後一次練習後保留 365 天，可在隱私權政策頁刪除 |
 | 錄音 | 「錄下我的彈奏」會錄下音符、力度與延音踏板。錄完在預覽裡播放、看瀑布與樂譜，「下載 .mid」下載檔案：和轉譜下載一樣分左右手兩軌，兩軌都寫 CC64，速度用 `tempo.ts` 偵測（不可信時用 120；速度只決定檔案的拍子格線，音符時間不變） |
 
-程式：`web/src/transcribe/midiDevice.ts`（訊息解析、按鍵與踏板狀態、裝置管理）、`screenPiano.ts`（螢幕鍵盤）、`computerKeys.ts`（電腦鍵盤彈奏）、`midiOut.ts`（輸出排程與全部放開）、`practice.ts`、`recording.ts`、`MidiDevicePanel.tsx`、`PracticePanel.tsx`、`MidiRecorder.tsx`。純邏輯都有單元測試，用假的 `MIDIAccess`。
+程式：`web/src/transcribe/midiDevice.ts`（訊息解析、按鍵與踏板狀態、裝置管理）、`screenPiano.ts`（螢幕鍵盤）、`computerKeys.ts`（電腦鍵盤彈奏）、`midiOut.ts`（輸出排程與全部放開）、`practice.ts`、`recording.ts`、`MidiDevicePanel.tsx`、`PracticePanel.tsx`、`MidiRecorder.tsx`、`songLibrary.ts`（我的曲子）、`MySongs.tsx`。純邏輯都有單元測試，用假的 `MIDIAccess`。
 `npm run dev` 時打開 `/midi?midimock` 可以用假的裝置：在 console 用 `window.midiMock.send([0x90, 60, 100])` 送 note on（`[0xb0, 64, 127]` 踩踏板），`window.midiMock.sent` 記錄送到輸出的訊息，`unplug()` / `plug()` 模擬拔插。正式 build 不包含它。
 
 **限制**

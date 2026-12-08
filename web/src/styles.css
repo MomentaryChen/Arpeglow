@@ -504,16 +504,18 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 .roll-scroll { overflow-x: auto; overflow-y: hidden; cursor: crosshair; }
 .roll-scroll canvas { position: sticky; left: 0; display: block; }
 /* 流動五線譜：整條譜是一張很寬的 SVG，譜號區和播放線疊在上面不動 */
-.staff-view { position: relative; }
+.staff-view { position: relative; background: var(--staff-bg, transparent); }
 .staff-svg { position: absolute; top: 0; }
 .staff-lines { position: absolute; inset: 0; pointer-events: none; }
 .staff-lines div { position: absolute; left: 0; right: 0; height: 1px; }
 .staff-view .roll-scroll { position: relative; }
 .staff-svg svg, .staff-clefs svg { display: block; pointer-events: none; }
 .staff-svg .on path, .staff-svg .on rect { fill: var(--staff-on); stroke: var(--staff-on); }
+.staff-svg .on { filter: var(--staff-glow, none); }
 .staff-svg .past path, .staff-svg .past rect { fill: var(--staff-past); stroke: var(--staff-past); }
-.staff-clefs { position: absolute; left: 0; top: 0; background: var(--panel); pointer-events: none; }
-.staff-clefs::after { content: ''; position: absolute; top: 0; bottom: 0; left: 100%; width: 18px; background: linear-gradient(to right, var(--panel), transparent); }
+.staff-clefs { position: absolute; left: 0; top: 0; background: var(--staff-bg, var(--panel)); pointer-events: none; }
+.staff-clefs::after { content: ''; position: absolute; top: 0; bottom: 0; left: 100%; width: 18px; background: var(--staff-bg, var(--panel)); -webkit-mask-image: linear-gradient(to right, #000, transparent); mask-image: linear-gradient(to right, #000, transparent); }
+.staff-fx { position: absolute; left: 0; top: 0; pointer-events: none; }
 .staff-cursor { position: absolute; width: 2px; border-radius: 1px; pointer-events: none; }
 .staff-view .roll-scroll { cursor: pointer; }
 .staff-hover { position: absolute; width: 0; border-left: 2px dashed; opacity: 0.55; pointer-events: none; }
@@ -527,8 +529,8 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 .kbd button { position: absolute; top: 0; padding: 0; border: 0; cursor: pointer; display: flex; align-items: flex-end; justify-content: center; }
 .kbd-white { height: 100%; z-index: 1; background: var(--key-white); border-right: 1px solid var(--key-white-edge) !important; border-radius: 0 0 4px 4px; }
 .kbd-black { height: 60%; z-index: 2; background: var(--key-black); border-radius: 0 0 3px 3px; box-shadow: inset 0 -3px 0 var(--key-black-edge); }
-.kbd-white.on { background: var(--key-on-white); }
-.kbd-black.on { background: var(--key-on-black); box-shadow: none; }
+.kbd-white.on { background: linear-gradient(to bottom, #d9fbe5, var(--key-on-white) 42%); box-shadow: inset 0 0 10px rgba(255, 255, 255, 0.55); }
+.kbd-black.on { background: linear-gradient(to bottom, #6ee7a0, var(--key-on-black) 55%); box-shadow: 0 0 10px rgba(74, 222, 128, 0.7); }
 .kbd span { font-size: 9px; color: var(--key-label); margin-bottom: 4px; pointer-events: none; }
 /* 電腦鍵盤對應的鍵帽字：固定在同一高度，不會被 C4 之類的字推上去 */
 .kbd-hint { position: absolute; left: 50%; transform: translateX(-50%); pointer-events: none; font: 700 10px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: 2px 0; width: 82%; max-width: 16px; text-align: center; border-radius: 3px; }
@@ -672,6 +674,12 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 .score-paper svg { display: block; pointer-events: none; }
 .score-paper .on path, .score-paper .on rect { fill: #16a34a; stroke: #16a34a; }
 .score-cursor { position: absolute; left: 0; top: 0; width: 14px; border-radius: 4px; background: rgba(106, 70, 245, 0.18); border: 1px solid rgba(106, 70, 245, 0.45); pointer-events: none; transition: transform 0.06s linear; will-change: transform; }
+/* 深色主題：深色的紙，墨色由 FullScore.tsx 畫（和五線譜檢視同一套顏色） */
+:root[data-theme='dark'] .score-paper { background: linear-gradient(to bottom, #0b0d15, #12162a); color: #dfe3f2; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 2px 18px rgba(0, 0, 0, 0.5); }
+:root[data-theme='dark'] .score-paper .on path, :root[data-theme='dark'] .score-paper .on rect { fill: #86efac; stroke: #86efac; }
+:root[data-theme='dark'] .score-paper .on { filter: drop-shadow(0 0 5px rgba(74, 222, 128, 0.95)); }
+:root[data-theme='dark'] .score-cursor { background: rgba(74, 222, 128, 0.14); border-color: rgba(74, 222, 128, 0.55); box-shadow: 0 0 12px rgba(74, 222, 128, 0.35); }
+:root[data-theme='dark'] .score-hover { border-color: rgba(134, 239, 172, 0.6); }
 .score-busy { padding: 40px; text-align: center; }
 /* 透明點擊層蓋在譜面上：瀏覽器判斷滑鼠指到什麼時到這層就停（播放時每格都會判斷一次） */
 .score-hit, .staff-hit { position: absolute; inset: 0; }
@@ -694,6 +702,24 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 .midi-status-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); font-size: 12px; cursor: pointer; }
 .midi-status-chip:hover { border-color: var(--border-strong); color: var(--text); }
 .midi-status-chip.on { color: var(--text); }
+/* 我的曲子：在「開啟檔案」分頁、拖曳區旁邊；窄螢幕排到下方 */
+.midi-file-body.with-songs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 320px); gap: 14px; align-items: stretch; }
+.midi-file-body.with-songs .dropzone { display: flex; align-items: center; justify-content: center; }
+@media (max-width: 760px) { .midi-file-body.with-songs { grid-template-columns: 1fr; } }
+.my-songs { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg); }
+.my-songs-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.my-songs p { margin: 0; line-height: 1.6; }
+.my-songs ul { list-style: none; margin: 0; padding: 0; max-height: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.my-songs li { display: flex; align-items: stretch; gap: 2px; border-radius: 10px; }
+.my-songs li:hover, .my-songs li.active { background: var(--accent-soft); }
+.my-song { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 7px 8px; border: 0; background: none; color: var(--text); text-align: left; cursor: pointer; border-radius: 10px; font: inherit; }
+.my-song-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; }
+.my-songs li.active .my-song-name { color: var(--accent-text); }
+.my-song-del { flex: none; width: 32px; border: 0; background: none; color: var(--muted); cursor: pointer; border-radius: 8px; font-size: 13px; }
+.my-song-del:hover { color: var(--text); background: var(--surface-2); }
+.my-songs-notice { margin: 0 0 12px; color: var(--text); }
+.midi-chips { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.my-songs-note { margin-top: auto !important; padding-top: 4px; }
 .midi-device.embedded { padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
 /* 連接鋼琴（Web MIDI） */
 .midi-device-title { margin: 0 0 10px; font-size: 16px; }

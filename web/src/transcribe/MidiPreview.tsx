@@ -41,7 +41,7 @@ interface Props {
    * 曲子來源的雜湊值（songKey.ts）：跟彈練習的分數靠它歸在一起。
    * undefined = 不記錄分數；null = 還在算（大檔案），算好再存。
    */
-  songKey?: string | null;
+  practiceKey?: string | null;
 }
 
 type PianoState = 'loading' | 'ready' | 'failed';
@@ -91,7 +91,7 @@ function loadViews(): Set<View> {
  * MIDI 試聽：播放列 + 可各自開關的檢視（五線譜、瀑布、卷簾）+ 88 鍵鍵盤。轉譜結果和使用者上傳的 MIDI 共用。
  * 換一首曲子請用 key 讓元件重新掛載；notes 在播放中改變（例如調轉譜參數）會從目前位置接著播。
  */
-export function MidiPreview({ notes, duration, original = null, timing, title, bpm: bpmProp, onBpm, bpmEstimated = false, songKey }: Props) {
+export function MidiPreview({ notes, duration, original = null, timing, title, bpm: bpmProp, onBpm, bpmEstimated = false, practiceKey }: Props) {
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(0);
   const [mixSynth, setMixSynth] = useState(true);
@@ -383,7 +383,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
 
       {practice.on && <PracticeBar state={practice} inputConnected={hub.inputId !== null} />}
       {practice.practice?.finished && (
-        <PracticeResult state={practice} stats={practice.practice.stats(performance.now())} songKey={songKey} songTitle={title} />
+        <PracticeResult state={practice} stats={practice.practice.stats(performance.now())} songKey={practiceKey} songTitle={title} />
       )}
 
       {views.has('staff') && (
@@ -395,6 +395,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
             position={bgPosition}
             onSeek={seek}
             onBpm={timing && !timing.assumed ? undefined : setBpm}
+            practice={practice.practice}
           />
         </Suspense>
       )}
@@ -421,7 +422,19 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         position={bgPosition}
         live={live}
         wrong={practice.wrong}
-        above={views.has('fall') ? <Waterfall notes={notes} position={bgPosition} pxPerSec={fallPxPerSec} live={live} /> : undefined}
+        above={
+          views.has('fall') ? (
+            <Waterfall
+              notes={notes}
+              position={bgPosition}
+              pxPerSec={fallPxPerSec}
+              live={live}
+              practice={practice.practice}
+              waiting={practice.waiting}
+              paused={scoreOpen}
+            />
+          ) : undefined
+        }
       />
     </div>
   );
