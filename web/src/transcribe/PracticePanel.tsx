@@ -1,8 +1,8 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import type { Note } from './engine';
-import { midiHub } from './midiDevice';
+import { midiHub } from './midiAccess';
 import { uuid } from '../api';
-import { buildSteps, Practice, type Hand, type PracticeStats } from './practice';
+import { buildSteps, Practice, type Hand, type PracticeStats } from '@arpeglow/midi-core/practice';
 import { fmtMs, PlayerPicker, PracticeRecord, usePlayers } from './PracticeScores';
 
 const HAND_KEY = 'yt2midi.practiceHand';

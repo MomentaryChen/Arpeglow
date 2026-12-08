@@ -6,7 +6,7 @@
  * - 輸出「模擬音源」：送出的訊息記在 window.midiMock.sent，並印在 console（window.midiMock.log = false 可關掉）。
  * - window.midiMock.unplug() / plug()：模擬熱插拔。
  */
-import type { AccessLike, InputLike, OutputLike } from './midiDevice';
+import type { AccessLike, InputLike, OutputLike } from '@arpeglow/midi-core/midiDevice';
 
 export function requestMockMidiAccess(): Promise<AccessLike> {
   const input: InputLike = { id: 'mock-in', name: '模擬鋼琴（開發用）', state: 'connected', type: 'input', onmidimessage: null };

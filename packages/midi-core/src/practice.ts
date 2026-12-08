@@ -9,7 +9,7 @@
  * - 按到這一組沒有的鍵算一次錯音，那個鍵標紅直到放開；錯音不會清掉已經彈對的音。
  * - 正確率 = 彈對的按鍵數 ÷（彈對的按鍵數 + 錯音數）。
  */
-import type { Note } from './engine';
+import type { Note } from './note';
 
 export type Hand = 'both' | 'right' | 'left';
 /** 60 以上右手；Waterfall.tsx 的左右手顏色也用這個 */

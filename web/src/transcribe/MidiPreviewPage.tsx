@@ -3,15 +3,16 @@ import { useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent 
 import { Link } from '../router';
 import { MidiDevicePanel, useMidiHub } from './MidiDevicePanel';
 import { PianoKeyboard } from './PianoKeyboard';
-import { MAX_MIDI_BYTES, parseMidiBytes, readMidiFile, type ParsedMidi } from './midiFile';
+import { MAX_MIDI_BYTES, parseMidiBytes, readMidiFile, type ParsedMidi } from '@arpeglow/midi-core/midiFile';
 import { fmtTime, MidiPreview } from './MidiPreview';
 import { MidiRecorder } from './MidiRecorder';
 import { MySongs, useSongList } from './MySongs';
-import { applySustain, encodeRecording, type Recording } from './recording';
-import { hashBytes, notesSongKey } from './songKey';
-import { MAX_SONGS, notifySongsChanged, songLibrary, type SaveInput, type SongMeta } from './songLibrary';
-import { detectTempo } from './tempo';
-import { assumedTiming } from './timing';
+import { applySustain, encodeRecording, type Recording } from '@arpeglow/midi-core/recording';
+import { hashBytes, notesSongKey } from '@arpeglow/midi-core/songKey';
+import { MAX_SONGS, type SaveInput, type SongMeta } from '@arpeglow/midi-core/songLibrary';
+import { notifySongsChanged, songLibrary } from './songStore';
+import { detectTempo } from '@arpeglow/midi-core/tempo';
+import { assumedTiming } from '@arpeglow/midi-core/timing';
 
 interface Loaded extends ParsedMidi {
   name: string;

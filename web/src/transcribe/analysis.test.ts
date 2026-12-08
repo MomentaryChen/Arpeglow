@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { estimateKey, placeBars } from './analysis.ts';
-import { detectTempo } from './tempo.ts';
+import { detectTempo } from '@arpeglow/midi-core/tempo';
 import type { Note } from './engine.ts';
 
 /** 可重現的亂數（mulberry32） */

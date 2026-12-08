@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Accidental, Beam, Dot, Formatter, Renderer, Stave, StaveConnector, StaveNote, StaveTie, Voice } from 'vexflow/bravura';
 import type { Note } from './engine';
 import { fmtTime } from './MidiPreview';
-import { buildScore, DURATIONS, Q_PER_BEAT, staffStep, vexKey, type Measure, type ScoreEvent } from './score';
-import { beatToSec, keySpec, secToBeat, type Timing } from './timing';
+import { buildScore, DURATIONS, Q_PER_BEAT, staffStep, vexKey, type Measure, type ScoreEvent } from '@arpeglow/midi-core/score';
+import { beatToSec, keySpec, secToBeat, type Timing } from '@arpeglow/midi-core/timing';
 import { useTheme } from '../theme';
 
 /**

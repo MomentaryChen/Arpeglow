@@ -1,5 +1,5 @@
 import type { Note } from './engine';
-import { MidiOutScheduler, type MidiSink } from './midiOut';
+import { MidiOutScheduler, type MidiSink } from '@arpeglow/midi-core/midiOut';
 import { nearestSample, type PianoSamples } from './piano';
 
 const LOOKAHEAD_SEC = 0.4;

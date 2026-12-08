@@ -7,7 +7,7 @@
  * - 站內預覽不會播放 CC64，所以預覽用 applySustain 把踏板延住的部分算進音長。
  */
 import type { Midi } from '@tonejs/midi';
-import type { Note } from './engine';
+import type { Note } from './note';
 import type { MidiEvent } from './midiDevice';
 import { encodeMidi, planMidi, PPQ } from './midiExport';
 import { assumedTiming, secToBeat } from './timing';

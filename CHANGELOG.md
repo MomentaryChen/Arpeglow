@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The DOM-free MIDI and practice logic (practice, score, timing, tempo, recording, MIDI export / file parsing / output scheduling, song keys, the MIDI message parser and device hub, and the "my songs" library logic) moved from `web/src/transcribe/` into a new npm workspace package, `packages/midi-core` (`@arpeglow/midi-core`), so a future mobile app can share it. The browser parts (Web MIDI access, IndexedDB storage) stay in `web`. No behaviour change.
+
 ## [2.0.0] - 2026-12-08
 
 Keep the MIDI files you open and your recordings in "my songs", track play-along practice scores with history, trends and a practice log page, and enjoy a glowing waterfall with sparks plus a dark look for the staff and full score.

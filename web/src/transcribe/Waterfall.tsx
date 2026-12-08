@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Note } from './engine';
 import { keyRect } from './PianoKeyboard';
-import { HAND_SPLIT, inHand, type Practice } from './practice';
+import { HAND_SPLIT, inHand, type Practice } from '@arpeglow/midi-core/practice';
 import { useTheme } from '../theme';
 
 /** 一種狀態的顏色：base 音符本體、hi 高光、rgb 光暈、spark 火花（後兩個是 "r,g,b"，方便配不同透明度） */
