@@ -3,15 +3,16 @@ import { useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent 
 import { Link } from '../router';
 import { MidiDevicePanel, useMidiHub } from './MidiDevicePanel';
 import { PianoKeyboard } from './PianoKeyboard';
-import { MAX_MIDI_BYTES, parseMidiBytes, readMidiFile, type ParsedMidi } from './midiFile';
+import { MAX_MIDI_BYTES, parseMidiBytes, readMidiFile, type ParsedMidi } from '@arpeglow/midi-core/midiFile';
 import { fmtTime, MidiPreview } from './MidiPreview';
 import { MidiRecorder } from './MidiRecorder';
 import { MySongs, useSongList } from './MySongs';
-import { applySustain, encodeRecording, type Recording } from './recording';
-import { hashBytes, notesSongKey } from './songKey';
-import { MAX_SONGS, notifySongsChanged, songLibrary, type SaveInput, type SongMeta } from './songLibrary';
-import { detectTempo } from './tempo';
-import { assumedTiming } from './timing';
+import { applySustain, encodeRecording, type Recording } from '@arpeglow/midi-core/recording';
+import { hashBytes, notesSongKey } from '@arpeglow/midi-core/songKey';
+import { MAX_SONGS, type SaveInput, type SongMeta } from '@arpeglow/midi-core/songLibrary';
+import { notifySongsChanged, songLibrary } from './songStore';
+import { detectTempo } from '@arpeglow/midi-core/tempo';
+import { assumedTiming } from '@arpeglow/midi-core/timing';
 
 interface Loaded extends ParsedMidi {
   name: string;
@@ -28,10 +29,10 @@ interface Loaded extends ParsedMidi {
   practiceKey: string;
 }
 
-/** 錄音的檔名：yt2MIDI-錄音-20261207-1530 */
+/** 錄音的檔名：Arpeglow-錄音-20261207-1530 */
 function recordingName(d = new Date()): string {
   const p = (n: number) => String(n).padStart(2, '0');
-  return `yt2MIDI-錄音-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
+  return `Arpeglow-錄音-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
 }
 
 /** 錄音轉成預覽用的曲子：站內播放不會播踏板（CC64），預覽用踏板延長後的音長；下載的檔案保留原本的音長加 CC64 */

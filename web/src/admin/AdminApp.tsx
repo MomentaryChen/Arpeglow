@@ -29,7 +29,7 @@ function useNoIndex() {
     meta.content = 'noindex, nofollow';
     document.head.appendChild(meta);
     const prevTitle = document.title;
-    document.title = '管理後台 — yt2MIDI';
+    document.title = '管理後台 — Arpeglow';
     return () => {
       meta.remove();
       document.title = prevTitle;
@@ -143,7 +143,7 @@ function Shell({ user, onLoggedOut }: { user: AdminUser; onLoggedOut: (msg: stri
     <div className="adm-shell">
       <aside className="adm-side">
         <div className="adm-brand">
-          <BrandMark size={24} /> yt2MIDI <span>管理後台</span>
+          <BrandMark size={24} /> Arpeglow <span>管理後台</span>
         </div>
         <nav className="adm-nav" aria-label="後台分頁">
           {groups.map((g) => (

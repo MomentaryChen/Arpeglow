@@ -6,7 +6,7 @@
  * 同一個音可能同時被滑鼠和電腦鍵盤按著：分開記，兩邊都放開才停。
  */
 import { getAudioContext } from './audio';
-import { midiHub } from './midiDevice';
+import { midiHub } from './midiAccess';
 import { loadPiano } from './piano';
 import { Player } from './player';
 

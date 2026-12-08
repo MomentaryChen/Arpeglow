@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    // 刻意不放 DOM：這個套件要能在 Node 和 React Native 裡跑，用到瀏覽器 API 時型別檢查就會失敗
+    "lib": ["ES2022"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "types": []
+  },
+  "include": ["src"],
+  // 測試檔用 Node 的 test runner + tsx 執行（npm test -w packages/midi-core）
+  "exclude": ["src/**/*.test.ts"]
+}

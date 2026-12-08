@@ -208,7 +208,7 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 .chip { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel); color: var(--text); font-size: 13px; }
 .chip:hover { border-color: var(--accent); color: var(--accent-text); }
 
-.features { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 8px 0 20px; }
+.features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 8px 0 20px; }
 .feature {
   display: flex; flex-direction: column; gap: 8px; padding: 22px; border-radius: 16px;
   border: 1px solid var(--border); background: var(--panel); box-shadow: var(--shadow);
@@ -626,6 +626,7 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 
 @media (max-width: 600px) {
   .nav .nav-about { display: none; }
+  .nav .nav-feature { display: none; }
   .brand-name { display: none; }
   .stepper .step-label { display: none; }
   .stepper li.active .step-label { display: inline; }
@@ -848,7 +849,7 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 @media (max-width: 900px) { .intro-features { grid-template-columns: 1fr; } }
 @media (max-width: 600px) { .intro-hero h1 { font-size: 26px; } .intro-actions .btn.lg { flex: 1 1 100%; } }
 
-/* 開放原始碼段落 */
+/* 原始碼公開段落 */
 .os-code { margin: 8px 0; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); overflow-x: auto; font-size: 13px; line-height: 1.6; }
 .os-table-wrap { overflow-x: auto; }
 .os-table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.5; }

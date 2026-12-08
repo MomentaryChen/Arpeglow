@@ -1,20 +1,40 @@
-# yt2MIDI — Find creator-shared MIDI files on YouTube
+# Arpeglow (琶光) — from finding a song to playing it
 
-<img src="web/public/favicon.svg" width="72" alt="yt2MIDI icon" />
+<img src="web/public/favicon.svg" width="72" alt="Arpeglow icon" />
 
 **English** | [繁體中文](README.zh-TW.md)
 
 **Demo: <https://free-vm.tail0aa9e3.ts.net>**
 
-Type a song title and the site searches YouTube for MIDI videos and Synthesia piano tutorials, then lists and embeds them on the page.
-It also extracts the links creators put in each video's **full description** and flags the ones that look like MIDI downloads.
-The site itself **never downloads or re-hosts** any file.
+Arpeglow (formerly yt2MIDI) takes you from finding a song to playing it, in three steps:
+
+1. **Find it with yt2MIDI** (「yt2MIDI 找曲子」): type a song title and the site searches YouTube for MIDI videos and Synthesia piano tutorials, then lists and embeds them on the page.
+   It also extracts the links creators put in each video's **full description** and flags the ones that look like MIDI downloads.
+   The site itself **never downloads or re-hosts** any file.
+2. **Audio to MIDI** (`/transcribe`): no MIDI out there? Transcribe your own audio file to MIDI with AI, entirely in the browser.
+3. **Preview and practise** (`/midi`): play a MIDI file as a falling-notes waterfall, a scrolling staff or a full score, and play along.
+   Connect a MIDI piano or keyboard in Chrome or Firefox on the desktop (Safari and iPhone / iPad can't use Web MIDI; the on-screen and computer keyboards work everywhere), record what you play, and keep your songs in the browser.
+
+A mobile app is in development; it is not released yet.
 
 | Part | Stack |
 |---|---|
 | Frontend | React 19 + Vite + TypeScript |
 | Backend | Node.js + Fastify + TypeScript |
+| Shared logic | `@arpeglow/midi-core` (TypeScript, no DOM) |
 | Data source | YouTube Data API v3 (official API) |
+
+## Project structure
+
+npm workspaces:
+
+| Folder | Contents |
+|---|---|
+| `web/` | The React frontend: search, audio to MIDI (`web/src/transcribe/`, including the model and Web Worker), MIDI preview, practice, admin console, and the browser-only parts (Web MIDI access, IndexedDB "my songs" storage) |
+| `packages/midi-core/` | `@arpeglow/midi-core`: the DOM-free MIDI and practice logic (practice, score, timing, tempo, recording, MIDI export / parsing / output scheduling, song keys, MIDI message parsing and device hub, "my songs" logic). Pure TypeScript with no browser APIs, type-checked without the DOM library, so it can be shared by the web app and the mobile app in development. See [its README](packages/midi-core/README.md) |
+| `server/` | The Fastify backend: YouTube search, caching, usage tracking, practice scores, admin API, migrations |
+| `infra/` | Dockerfile and Docker Compose files for deployment and local PostgreSQL |
+| `docs/` | Design notes (`docs/admin-design.md`) |
 
 ## Why Node.js for the backend
 
@@ -55,8 +75,8 @@ Open http://localhost:5173 during development. Vite proxies `/api` to the backen
 |---|---|
 | `npm run db:up` / `npm run db:down` | Start or stop the local development PostgreSQL |
 | `npm run db:psql` | Open psql on the database |
-| `npm test` | Run all tests (backend and frontend); needs no YouTube API key or database |
-| `npm test -w server` / `npm test -w web` | Run backend or frontend tests only |
+| `npm test` | Run all tests (shared package, backend and frontend); needs no YouTube API key or database |
+| `npm test -w packages/midi-core` / `npm test -w server` / `npm test -w web` | Run the shared package, backend or frontend tests only |
 
 ## Production deployment (Docker Compose)
 
@@ -78,6 +98,7 @@ docker compose logs -f app
 
 - The site is served at `http://<host>:${APP_PORT}`, default 8787.
 - Database data lives in the named volume `yt2-midi_pgdata`. `docker compose down` keeps it; only `-v` deletes it.
+- Internal names keep the old `yt2-midi` / `yt2midi` prefix on purpose (Compose project `yt2-midi`, volume `yt2-midi_pgdata`, image `yt2-midi-app`, container `yt2-midi-app-1`, database user and name `yt2midi`), so existing deployments and data keep working after the rename to Arpeglow.
 - For HTTPS, put a reverse proxy such as Caddy or Nginx in front.
 - **Run exactly one `app` instance** (don't add `replicas` or `docker compose up --scale app=N`). See the single-instance note under [Abuse protection and quota safeguards](#abuse-protection-and-quota-safeguards).
 
@@ -100,7 +121,7 @@ Users upload their own audio and it is transcribed to MIDI by AI **in the browse
 | Model | [Spotify Basic Pitch](https://github.com/spotify/basic-pitch-ts) (Apache-2.0), run with TensorFlow.js, on the GPU when WebGL is available |
 | Threading | Model loading and inference run in a Web Worker (`transcribe.worker.ts`, WebGL via `OffscreenCanvas`), so the progress bar and Cancel button stay responsive. Audio decoding stays on the main thread (Web Audio isn't available in workers) and the resampled audio is transferred, not copied. If the worker can only get the CPU backend but the page can use WebGL, it falls back to the main thread; the backend actually used is shown on the page |
 | Model files | `web/public/models/basic-pitch/` (about 900 KB, copied from the `@spotify/basic-pitch` package; update them when upgrading the package) |
-| Code | `web/src/transcribe/`: `engine.ts` (decode, resample to 22050 Hz, worker client, notes), `inference.ts` (tfjs model loading and inference), `activations.ts` (model output buffer), `postprocess.ts` (notes, harmonic filter), `tempo.ts` (tempo detection), `midiExport.ts` (MIDI file), `transcribe.worker.ts`, `player.ts` (preview playback), `PianoRoll.tsx` |
+| Code | `web/src/transcribe/`: `engine.ts` (decode, resample to 22050 Hz, worker client, notes), `inference.ts` (tfjs model loading and inference), `activations.ts` (model output buffer), `postprocess.ts` (notes, harmonic filter), `transcribe.worker.ts`, `player.ts` (preview playback), `PianoRoll.tsx`. `packages/midi-core/src/`: `tempo.ts` (tempo detection), `midiExport.ts` (MIDI file) |
 | Loading | The page is code-split with `React.lazy` (about 6 KB gzipped). TensorFlow.js is downloaded only when transcription starts, inside the worker (about 150 KB brotli). `@tensorflow/tfjs` is aliased to `tfjs-lite.ts` (core + converter + WebGL/CPU backends, without layers/data) in `vite.config.ts` |
 | Limits | Audio up to 10 minutes; pitch bends (contours) are not kept, to save memory |
 
@@ -178,7 +199,7 @@ The top of the page has two tabs, "📂 開啟檔案" (Open a file) and "🎹 �
 | Practice scores | After agreeing to the privacy policy, every finished run is saved to the server (no login) and the result shows that song's best, an accuracy trend and recent runs. Several players can share a browser, nicknames optional; the 練習紀錄 page (`/practice`) lists all songs. Kept 365 days after the last practice; deletable from the privacy page |
 | Record | "錄下我的彈奏" (Record) captures notes with velocity and the sustain pedal. The recording opens in the preview (waterfall, staff, full score) and "下載 .mid" downloads it: two tracks split like the transcription download, CC64 on both, and a tempo from `tempo.ts` (120 when it isn't reliable; it only sets the file's beat grid, note times are unchanged) |
 
-Code: `web/src/transcribe/midiDevice.ts` (message parsing, key and pedal state, device hub), `screenPiano.ts` (on-screen keyboard), `computerKeys.ts` (computer keyboard), `midiOut.ts` (output scheduling and all-notes-off), `practice.ts`, `recording.ts`, `MidiDevicePanel.tsx`, `PracticePanel.tsx`, `MidiRecorder.tsx`, `songLibrary.ts` (my songs), `MySongs.tsx`. The pure logic has unit tests that use a fake `MIDIAccess`.
+Code: in `packages/midi-core/src/`, `midiDevice.ts` (message parsing, key and pedal state, device hub), `midiOut.ts` (output scheduling and all-notes-off), `practice.ts`, `recording.ts`, `songLibrary.ts` (my songs); in `web/src/transcribe/`, `midiAccess.ts` (Web MIDI access), `songStore.ts` (IndexedDB storage), `screenPiano.ts` (on-screen keyboard), `computerKeys.ts` (computer keyboard), `MidiDevicePanel.tsx`, `PracticePanel.tsx`, `MidiRecorder.tsx`, `MySongs.tsx`. The pure logic has unit tests that use a fake `MIDIAccess`.
 In `npm run dev`, open `/midi?midimock` for a fake device: send input from the console with `window.midiMock.send([0x90, 60, 100])` (`[0xb0, 64, 127]` for the sustain pedal); `window.midiMock.sent` logs what is sent to the output and `unplug()` / `plug()` simulate hot-plugging. Production builds don't include it.
 
 **Limitations**
@@ -631,11 +652,14 @@ To support a new site, add its domain to `MIDI_HOSTS` or `DOWNLOAD_HOSTS`.
 
 ## License
 
-This project's code is released under the [Apache License 2.0](LICENSE); see [NOTICE](NOTICE) for the copyright notice.
+From v3.0.0 on, this project's code is **source-available** under the [Functional Source License, Version 1.1, ALv2 Future License (FSL-1.1-ALv2)](LICENSE); see [NOTICE](NOTICE) for the copyright notice and licensing history. It is not an OSI-approved open-source license.
 
-- Personal and commercial use, modification and distribution are permitted. When you distribute this project or a modified version, include `LICENSE` and the contents of `NOTICE`, and mark the files you changed.
-- If you use this project in a product or website, a credit such as "Based on yt2MIDI" with a link to this repository is appreciated. This is a request, not a license requirement.
-- Apache-2.0 applies to versions after v1.1.0. Code previously released under MIT (v1.0.0, v1.1.0, and commits on `main` before the switch to Apache-2.0) remains available under MIT.
+- You may use, copy, modify and redistribute the code for any purpose **except a Competing Use**: offering it to others in a commercial product or service that substitutes for Arpeglow or offers substantially the same functionality.
+- Internal use, non-commercial education and research, and self-hosting for your own use are all permitted.
+- Each version also becomes available under the **Apache License 2.0 two years after it is released**.
+- When you redistribute the code or a modified version, include `LICENSE` (or a link to it) and keep the copyright notices.
+- Code published before the switch (up to and including v2.0.0) remains available under Apache-2.0; v1.0.0 and v1.1.0 also remain available under MIT.
+- If you use this project, a credit such as "Based on Arpeglow (formerly yt2MIDI)" with a link to this repository is appreciated. This is a request, not a license requirement.
 - Third-party packages are used under their own licenses; `@spotify/basic-pitch` and `@tensorflow/tfjs` are Apache-2.0, so keep their license notices when distributing the bundled frontend.
 - Use of the YouTube Data API is still subject to the [YouTube API Services Terms of Service](https://developers.google.com/youtube/terms/api-services-terms-of-service).
 - This license covers only this project's code, not the videos or MIDI files listed on the site.

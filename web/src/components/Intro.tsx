@@ -3,7 +3,7 @@ import { Link } from '../router';
 import type { SiteConfig } from '../types';
 
 /** 原始碼位置（與 NOTICE 一致） */
-export const REPO_URL = 'https://github.com/MomentaryChen/yt2MIDI';
+export const REPO_URL = 'https://github.com/MomentaryChen/Arpeglow';
 
 /** 執行時用到的第三方元件；更新依賴時請一併確認授權 */
 const THIRD_PARTY: { name: string; url: string; use: string; license: string }[] = [
@@ -25,12 +25,12 @@ const THIRD_PARTY: { name: string; url: string; use: string; license: string }[]
 
 const TOC: [id: string, label: string][] = [
   ['features', '功能總覽'],
-  ['search', '找 MIDI'],
+  ['search', 'yt2MIDI 找曲子'],
   ['transcribe', '音檔轉 MIDI'],
   ['preview', 'MIDI 試聽'],
   ['privacy', '隱私與安全'],
   ['faq', '常見問題'],
-  ['open-source', '開放原始碼'],
+  ['open-source', '原始碼公開'],
 ];
 
 function ext(href: string, children: ReactNode) {
@@ -62,7 +62,7 @@ export function GitHubIcon({ size = 16 }: { size?: number }) {
   );
 }
 
-/** 網站介紹：功能、操作方式、隱私、常見問題與開放原始碼 */
+/** 網站介紹：功能、操作方式、隱私、常見問題與原始碼公開 */
 export function IntroPage({ config }: { config: SiteConfig }) {
   const name = config.siteName;
 
@@ -82,12 +82,12 @@ export function IntroPage({ config }: { config: SiteConfig }) {
       <header className="intro-hero">
         <h1>認識 {name}</h1>
         <p className="lead">
-          {name} 幫你<strong>從 YouTube 找到創作者分享的 MIDI</strong>，也能<strong>把音檔用 AI 轉成 MIDI</strong>、
-          <strong>直接在瀏覽器試聽 MIDI</strong>。免費、不用註冊，而且是開放原始碼。
+          {name} 陪你<strong>從找曲子到彈出來</strong>：先用 yt2MIDI <strong>從 YouTube 找創作者分享的 MIDI</strong>，
+          找不到就<strong>把音檔用 AI 轉成 MIDI</strong>，再<strong>在瀏覽器試聽、跟著練習</strong>。免費、不用註冊，而且原始碼公開。
         </p>
         <div className="intro-actions">
           <Link to="/" className="btn primary lg">
-            🔍 開始找 MIDI
+            🔍 用 yt2MIDI 找曲子
           </Link>
           <Link to="/transcribe" className="btn lg">
             🎙 音檔轉 MIDI
@@ -112,7 +112,7 @@ export function IntroPage({ config }: { config: SiteConfig }) {
             <div className="feature-icon" aria-hidden>
               🔍
             </div>
-            <h3>找 MIDI</h3>
+            <h3>yt2MIDI 找曲子</h3>
             <p>輸入歌名，搜尋 YouTube 上的 Synthesia、鋼琴教學影片，自動整理影片說明裡作者附上的 MIDI 與下載連結，並標出授權資訊。</p>
             <Link to="/" className="btn">
               去搜尋 →
@@ -133,7 +133,7 @@ export function IntroPage({ config }: { config: SiteConfig }) {
               🎹
             </div>
             <h3>MIDI 試聽</h3>
-            <p>手上有 MIDI 檔？用鋼琴音色播放，同時用瀑布、五線譜或卷簾看曲子，鍵盤會亮起正在按的鍵，練琴前先聽一遍。</p>
+            <p>手上有 MIDI 檔？用鋼琴音色播放，同時用瀑布、五線譜或卷簾看曲子，鍵盤會亮起正在按的鍵；也可以接上 MIDI 鋼琴跟著彈、記錄練習分數（連接鋼琴要用電腦上的 Chrome 或 Firefox，Safari 與 iPhone／iPad 不支援）。</p>
             <Link to="/midi" className="btn">
               試聽 MIDI →
             </Link>
@@ -142,7 +142,7 @@ export function IntroPage({ config }: { config: SiteConfig }) {
       </section>
 
       <section id="search">
-        <h2>🔍 找 MIDI：怎麼用</h2>
+        <h2>🔍 yt2MIDI 找曲子：怎麼用</h2>
         <Steps
           items={[
             [
@@ -242,7 +242,7 @@ export function IntroPage({ config }: { config: SiteConfig }) {
             <strong>練習分數不記名儲存：</strong>跟彈練習的分數（正確率、用時等）要你同意<Link to="/privacy">隱私權政策</Link>後才會存到伺服器。不需要帳號，也不收集姓名或 email，只用瀏覽器裡的一組隨機 ID 區分，本站不知道你是誰。暱稱可以留空，請不要填真實姓名。檔案本身和琴鍵資料不會上傳。換瀏覽器或清除瀏覽器資料就看不到紀錄，也可以在隱私權政策頁隨時刪除。
           </li>
           <li>
-            <strong>本站不存放音樂：</strong>本站只是搜尋與導連工具，不託管、不儲存任何 MIDI 或音樂檔案，下載一律從作者提供的來源。
+            <strong>本站不存放音樂：</strong>yt2MIDI 找曲子只是搜尋與導連工具，不託管、不儲存任何 MIDI 或音樂檔案，下載一律從作者提供的來源。
           </li>
           <li>
             <strong>使用紀錄：</strong>同意後會在瀏覽器存一組匿名 ID，記錄搜尋與點擊做統計，可以隨時刪除。詳見
@@ -294,32 +294,40 @@ export function IntroPage({ config }: { config: SiteConfig }) {
 
       <section id="open-source">
         <h2>
-          <GitHubIcon size={18} /> 開放原始碼
+          <GitHubIcon size={18} /> 原始碼公開
         </h2>
         <p>
-          {name} 的前端、後端、音檔轉 MIDI 與管理後台程式碼全部公開在 {ext(REPO_URL, 'GitHub')}，以{' '}
-          {ext(`${REPO_URL}/blob/main/LICENSE`, 'Apache License 2.0')} 授權。歡迎閱讀、自己架一個，或一起把它變得更好。
+          {name} 的前端、後端、音檔轉 MIDI 與管理後台程式碼全部公開在 {ext(REPO_URL, 'GitHub')}。從 v3.0.0 起以{' '}
+          {ext(`${REPO_URL}/blob/main/LICENSE`, 'Functional Source License 1.1（FSL-1.1-ALv2）')}{' '}
+          授權：原始碼公開，但不是 OSI 認可的開源授權。歡迎閱讀、自己架一個，或一起把它變得更好。
         </p>
 
         <h3>授權重點</h3>
         <p className="muted small">以下是白話摘要，實際權利義務以 LICENSE 全文為準。</p>
         <ul>
           <li>
-            <strong>可以</strong>：個人或商業使用、修改、散布。
+            <strong>可以</strong>：使用、複製、修改、散布，包括內部使用、非商業的教育與研究、自己架來自己用。
           </li>
           <li>
-            <strong>需要</strong>：散布時附上 LICENSE 與 {ext(`${REPO_URL}/blob/main/NOTICE`, 'NOTICE')}，並在修改過的檔案註明有變更。
+            <strong>不可以</strong>：競爭用途，也就是把它放進商業產品或服務提供給他人，用來取代 {name} 或提供實質相同的功能。
           </li>
           <li>
-            <strong>附帶</strong>：貢獻者授予的專利使用權；若你對本專案提起專利訴訟，這項授權就會終止。
+            <strong>兩年後</strong>：每個版本發布滿兩年，也可以改依 Apache License 2.0 使用，屆時就沒有競爭用途的限制。
+          </li>
+          <li>
+            <strong>需要</strong>：散布時附上 LICENSE（或其連結），並保留著作權聲明；授權沿革見{' '}
+            {ext(`${REPO_URL}/blob/main/NOTICE`, 'NOTICE')}。
+          </li>
+          <li>
+            <strong>附帶</strong>：在允許的用途內，一併取得作者的專利使用權；若你主張本專案侵害專利，這項授權就會終止。
           </li>
           <li>
             <strong>不提供</strong>：任何擔保，也不授權使用專案名稱或商標。
           </li>
           <li>
-            <strong>歡迎</strong>：在產品或網站中使用時註明「基於 {name}」並附上 {ext(REPO_URL, 'GitHub')} 連結。這是請求，不是授權要求。
+            <strong>歡迎</strong>：在產品或網站中使用時註明「基於 Arpeglow（原 yt2MIDI）」並附上 {ext(REPO_URL, 'GitHub')} 連結。這是請求，不是授權要求。
           </li>
-          <li>v1.1.0 以前（含）的版本採 MIT 授權，那些版本仍可依 MIT 使用。</li>
+          <li>改用 FSL 之前公開的版本（到 v2.0.0 為止）仍可依 Apache-2.0 使用；v1.1.0 以前（含）的版本也仍可依 MIT 使用。</li>
           <li>授權只涵蓋程式碼，不包含站上列出的 YouTube 影片與 MIDI 檔，它們的權利屬於各自的作者。</li>
         </ul>
 
@@ -335,7 +343,7 @@ export function IntroPage({ config }: { config: SiteConfig }) {
         <p>需要 Node.js 22 與一組 YouTube Data API 金鑰；資料庫可用 Docker 啟動。</p>
         <pre className="os-code">
           <code>{`git clone ${REPO_URL}.git
-cd yt2MIDI
+cd Arpeglow
 npm install
 npm run db:up   # 本機 PostgreSQL（選用）
 npm run dev     # http://localhost:5173`}</code>

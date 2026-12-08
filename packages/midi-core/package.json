@@ -1,0 +1,22 @@
+{
+  "name": "@arpeglow/midi-core",
+  "version": "3.0.0",
+  "private": true,
+  "license": "FSL-1.1-ALv2",
+  "description": "DOM-free MIDI and practice logic shared by the web app and the future mobile app",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node --import tsx --test \"src/**/*.test.ts\""
+  },
+  "dependencies": {
+    "@tonejs/midi": "^2.0.28"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15",
+    "typescript": "^5.7.0"
+  }
+}

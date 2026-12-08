@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import type { Note } from './engine.ts';
+import type { Note } from './note.ts';
 import { buildScore, quantizeNote, splitHands, staffStep, vexKey } from './score.ts';
 import { assumedTiming } from './timing.ts';
 

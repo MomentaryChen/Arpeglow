@@ -46,8 +46,9 @@ export function AboutPage({ config }: { config: SiteConfig }) {
   return (
     <Page title={`關於 ${config.siteName}`} config={config}>
       <p>
-        {config.siteName} 是一個<strong>搜尋與導連工具</strong>：輸入歌名後，透過 YouTube API 服務搜尋 YouTube
-        上的 MIDI、鋼琴教學影片，並從影片說明中擷取作者附上的連結，方便你找到原始來源。
+        {config.siteName} 陪你從找曲子到彈出來。其中「yt2MIDI 找曲子」是一個<strong>搜尋與導連工具</strong>：輸入歌名後，透過 YouTube API 服務搜尋 YouTube
+        上的 MIDI、鋼琴教學影片，並從影片說明中擷取作者附上的連結，方便你找到原始來源。找不到 MIDI 時，可以用音檔轉 MIDI
+        在瀏覽器裡自己轉一份，再試聽、跟著練習。
       </p>
       <p>
         想知道有哪些功能、該怎麼操作，請看<Link to="/intro">功能介紹</Link>。
@@ -59,8 +60,9 @@ export function AboutPage({ config }: { config: SiteConfig }) {
         但這些連結散落在一部部影片的說明裡，要一個個點開、往下捲才找得到，還不知道哪些真的能下載、能不能自由使用。
       </p>
       <p>
-        所以我做了 {config.siteName}：把「找 MIDI」這件事變簡單，同時把功勞和流量留給原本的創作者。
+        所以我做了 yt2MIDI：把「找 MIDI」這件事變簡單，同時把功勞和流量留給原本的創作者。
         本站只幫你找到連結，檔案永遠從作者提供的來源下載，希望能讓更多人開始彈自己喜歡的歌。
+        後來又加上音檔轉 MIDI 和練琴，網站改名為 {config.siteName}，yt2MIDI 留下來當找曲子功能的名字。
       </p>
       <h2 id="contact">聯絡我</h2>
       <p>有建議、想合作、發現 bug，或只是想打聲招呼，都歡迎跟我聯絡：</p>
@@ -116,10 +118,10 @@ export function AboutPage({ config }: { config: SiteConfig }) {
         每部影片與每個連結旁都有「檢舉」按鈕；權利人也可以寫信到 <Contact config={config} />
         。處理方式見 <Link to="/terms">服務條款</Link>的「檢舉與下架」。
       </p>
-      <h2>開放原始碼</h2>
+      <h2>原始碼公開</h2>
       <p>
-        {config.siteName} 的程式碼以 Apache-2.0 授權公開在 GitHub，歡迎查看、自架或參與貢獻。授權重點、技術架構與使用到的第三方元件見
-        <Link to="/intro#open-source">介紹頁的「開放原始碼」</Link>。
+        {config.siteName} 的程式碼公開在 GitHub，從 v3.0.0 起採 FSL-1.1-ALv2 授權（原始碼公開，發布滿兩年的版本可改依 Apache-2.0 使用），歡迎查看、自架或參與貢獻。授權重點、技術架構與使用到的第三方元件見
+        <Link to="/intro#open-source">介紹頁的「原始碼公開」</Link>。
       </p>
       <h2>版本</h2>
       <p>

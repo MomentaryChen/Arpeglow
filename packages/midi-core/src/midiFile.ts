@@ -1,5 +1,5 @@
 import { Midi } from '@tonejs/midi';
-import type { Note } from './engine';
+import type { Note } from './note';
 import { timingFromMidi, type Timing } from './timing';
 
 /** 一般鋼琴 MIDI 都在幾十 KB 以內，5 MB 已經很寬鬆 */
@@ -20,7 +20,8 @@ export interface ParsedMidi {
 }
 
 /** 讀取使用者上傳的 MIDI，同時回傳原始內容（存進「我的曲子」用）。全部在瀏覽器裡處理 */
-export async function readMidiFile(file: File): Promise<{ parsed: ParsedMidi; bytes: Uint8Array }> {
+// 參數只要求 File 用到的兩個成員，這個套件不依賴 DOM（瀏覽器的 File / Blob 直接傳進來即可）
+export async function readMidiFile(file: { size: number; arrayBuffer(): Promise<ArrayBuffer> }): Promise<{ parsed: ParsedMidi; bytes: Uint8Array }> {
   if (file.size > MAX_MIDI_BYTES) throw new Error(`檔案太大（上限 ${MAX_MIDI_BYTES / 1024 / 1024} MB）`);
   const bytes = new Uint8Array(await file.arrayBuffer());
   return { parsed: parseMidiBytes(bytes), bytes };

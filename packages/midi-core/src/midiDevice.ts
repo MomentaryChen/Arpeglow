@@ -5,7 +5,8 @@
  * - 純邏輯（可在 Node 測試）：parseMidiMessage（訊息解析）、KeyState（按鍵與延音踏板狀態）、
  *   panicMessages（全部放開）、MidiHub（裝置清單、熱插拔、選擇裝置並記住），MidiHub 透過注入的
  *   MIDIAccess 形狀物件與 storage 運作，測試時用假的。
- * - 瀏覽器：connectMidi() 只在使用者按下按鈕時呼叫 navigator.requestMIDIAccess（第一次會跳出權限詢問）。
+ * - 瀏覽器：connectMidi() 只在使用者按下按鈕時呼叫 navigator.requestMIDIAccess（第一次會跳出權限詢問），
+ *   在 web/src/transcribe/midiAccess.ts，不在這個套件裡。
  *
  * MIDI 訊息全部在瀏覽器裡處理，不會送到伺服器。
  */
@@ -195,7 +196,7 @@ const portInfo = (p: PortLike): PortInfo => ({ id: p.id, name: p.name || p.manuf
 
 /**
  * 管理 MIDI 連線：裝置清單（含熱插拔）、目前選的輸入 / 輸出（記在 storage）、輸入的按鍵狀態。
- * 一個頁面共用一個（見 midiHub()），換頁時連線不會斷。
+ * 一個頁面共用一個（見 web 的 midiAccess.ts 的 midiHub()），換頁時連線不會斷。
  */
 export class MidiHub {
   private access: AccessLike | null = null;
@@ -312,60 +313,5 @@ export class MidiHub {
     const changed = this.keys.apply(e);
     for (const fn of this.inputListeners) fn(e, timeStamp, source);
     if (changed) this.emit({ sounding: this.keys.sounding(), pedal: this.keys.pedal });
-  }
-}
-
-// ---------- 瀏覽器 ----------
-
-/** 開發模式且網址帶 ?midimock：用 midiMock.ts 的假裝置（正式 build 時 import.meta.env.DEV 是 false，整段會被拿掉） */
-function mockEnabled(): boolean {
-  return import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('midimock');
-}
-
-function initialStatus(): HubStatus {
-  if (mockEnabled()) return 'idle';
-  if (typeof navigator === 'undefined' || typeof navigator.requestMIDIAccess !== 'function') {
-    // 不是安全環境時有些瀏覽器根本不提供這個函式，要先判斷
-    if (typeof window !== 'undefined' && window.isSecureContext === false) return 'insecure';
-    return 'unsupported';
-  }
-  if (typeof window !== 'undefined' && window.isSecureContext === false) return 'insecure';
-  return 'idle';
-}
-
-let shared: MidiHub | null = null;
-
-/** 全站共用的 MidiHub */
-export function midiHub(): MidiHub {
-  if (!shared) {
-    let storage: StorageLike | null = null;
-    try {
-      storage = typeof localStorage !== 'undefined' ? localStorage : null;
-    } catch {
-      /* 隱私模式等情況拿不到 localStorage */
-    }
-    shared = new MidiHub(storage, initialStatus());
-  }
-  return shared;
-}
-
-/** 要求 MIDI 權限並連線。只在使用者按下按鈕時呼叫（第一次會跳出瀏覽器的權限詢問） */
-export async function connectMidi(hub = midiHub()): Promise<void> {
-  const s = hub.getSnapshot().status;
-  if (s === 'unsupported' || s === 'insecure' || s === 'ready' || s === 'requesting') return;
-  hub.setStatus('requesting');
-  try {
-    const access = import.meta.env.DEV && mockEnabled()
-      ? await (await import('./midiMock')).requestMockMidiAccess()
-      : ((await navigator.requestMIDIAccess({ sysex: false })) as unknown as AccessLike);
-    hub.attach(access);
-  } catch (e) {
-    const name = (e as DOMException)?.name;
-    hub.setStatus(
-      'denied',
-      name === 'SecurityError' || name === 'NotAllowedError'
-        ? '沒有取得 MIDI 存取權限。請在瀏覽器的網站設定裡允許 MIDI 裝置，再重新整理頁面。'
-        : `無法連接 MIDI 裝置：${(e as Error)?.message ?? e}`,
-    );
   }
 }

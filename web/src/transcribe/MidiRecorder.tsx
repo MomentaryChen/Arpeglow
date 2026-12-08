@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { midiHub } from './midiDevice';
+import { midiHub } from './midiAccess';
 import { fmtTime } from './MidiPreview';
-import { Recorder, type Recording } from './recording';
+import { Recorder, type Recording } from '@arpeglow/midi-core/recording';
 
 interface Props {
   /** 錄完（至少一個音）時呼叫 */

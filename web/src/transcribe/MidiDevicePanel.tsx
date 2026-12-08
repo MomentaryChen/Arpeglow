@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { getAudioContext } from './audio';
-import { connectMidi, KeyState, liveTransitions, midiHub, type HubSnapshot } from './midiDevice';
+import { KeyState, liveTransitions, type HubSnapshot } from '@arpeglow/midi-core/midiDevice';
+import { connectMidi, midiHub } from './midiAccess';
 import { loadPiano } from './piano';
 import { Player } from './player';
 

@@ -1,7 +1,7 @@
 {
   "name": "yt2-midi-web",
   "private": true,
-  "license": "Apache-2.0",
+  "license": "FSL-1.1-ALv2",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,6 +10,7 @@
     "test": "node --import tsx --test \"src/**/*.test.ts\""
   },
   "dependencies": {
+    "@arpeglow/midi-core": "*",
     "@spotify/basic-pitch": "^1.0.1",
     "@tensorflow/tfjs-backend-cpu": "^3.21.0",
     "@tensorflow/tfjs-backend-webgl": "^3.21.0",
@@ -30,5 +31,5 @@
     "typescript": "^5.7.0",
     "vite": "^7.0.0"
   },
-  "version": "2.0.0"
+  "version": "3.0.0"
 }

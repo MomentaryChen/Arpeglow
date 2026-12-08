@@ -1,0 +1,38 @@
+# @arpeglow/midi-core
+
+DOM-free MIDI and practice logic, shared by the web app (`web/`) and the future mobile (Expo / React Native) app.
+
+## What belongs here
+
+- Pure TypeScript that runs unchanged in a browser, in Node (the tests) and in React Native.
+- No DOM or browser APIs: no `window`, `document`, `navigator`, `localStorage`, `indexedDB`, `File` / `Blob`, `performance.now()`, `requestAnimationFrame`, Web Audio or Web MIDI. Pass such things in (an injected store, clock or MIDI access object, or a structural type such as `{ arrayBuffer(): Promise<ArrayBuffer> }`) and keep the browser implementation in `web/`.
+- No React, no UI, no transcription model code.
+
+`tsconfig.json` type-checks the package without the DOM library (`npm run build -w packages/midi-core`, part of the root `npm run build`), so a browser API used by mistake fails the build.
+
+## Modules
+
+Imported per module, e.g. `import { Practice } from '@arpeglow/midi-core/practice'`. The package exports its TypeScript source (`./src/*.ts`); the consuming bundler (Vite, Metro) compiles it.
+
+| Module | Contents |
+| --- | --- |
+| `note` | The `Note` type |
+| `timing` | Tempo, meter and key (`Timing`), seconds ↔ beats |
+| `score` | Quantising and hand splitting for the staff and full score |
+| `tempo` | Tempo and beat-phase detection from note onsets |
+| `practice` | Play-along practice state and stats |
+| `recording` | Recording what you play, sustain pedal, recording → MIDI file |
+| `midiExport` | Writing MIDI files (tempo, two hands, optional quantising) |
+| `midiFile` | Parsing MIDI files into notes |
+| `midiOut` | Scheduling notes to a MIDI output, all notes off |
+| `midiDevice` | MIDI message parsing, key / pedal state, `MidiHub` (device list and selection over an injected MIDI access and storage) |
+| `songKey` | Song hashes used to group practice scores |
+| `songLibrary` | "My songs" logic (`SongLibrary`) over a `SongStore`, plus an in-memory store |
+
+Browser-only counterparts stay in `web/src/transcribe/`: `midiAccess.ts` (Web MIDI access, the shared `midiHub()`), `songStore.ts` (IndexedDB store, the shared `songLibrary()`).
+
+## Tests
+
+```sh
+npm test -w packages/midi-core
+```

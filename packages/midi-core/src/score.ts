@@ -1,4 +1,4 @@
-import type { Note } from './engine';
+import type { Note } from './note';
 import { secToBeat, type Timing } from './timing';
 
 /**

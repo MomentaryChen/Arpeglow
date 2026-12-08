@@ -3,7 +3,7 @@
  * 由呼叫端把 Midi 類別傳進來：engine.ts 的 toMidiFile 傳 import 進來的那個，測試用 require 取得。
  */
 import type { Midi } from '@tonejs/midi';
-import type { Note } from './engine';
+import type { Note } from './note';
 import { quantizeNote, Q_PER_BEAT, splitHands } from './score';
 import { assumedTiming, gridTiming, secToBeat } from './timing';
 

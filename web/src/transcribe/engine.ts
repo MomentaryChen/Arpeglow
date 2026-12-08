@@ -2,9 +2,12 @@
 // 主執行緒退回方案才動態 import ./inference，TranscribePage 的 chunk 因此不含 tfjs
 import { DEFAULT_HARMONIC_PARAMS, frameToTime, suppressHarmonics, toFrameNotes, type Activations } from './postprocess';
 import { Midi } from '@tonejs/midi';
-import { encodeMidi, planMidi, type MidiExportOptions } from './midiExport';
+import { encodeMidi, planMidi, type MidiExportOptions } from '@arpeglow/midi-core/midiExport';
+import type { Note } from '@arpeglow/midi-core/note';
 
-export type { MidiExportOptions } from './midiExport';
+export type { MidiExportOptions } from '@arpeglow/midi-core/midiExport';
+// Note 定義在 @arpeglow/midi-core（與未來的 App 共用）；這裡轉出，既有的 import 不用改
+export type { Note } from '@arpeglow/midi-core/note';
 
 /** Basic Pitch 模型要求的取樣率（單聲道） */
 export const MODEL_SAMPLE_RATE = 22050;
@@ -12,15 +15,6 @@ export const MODEL_SAMPLE_RATE = 22050;
 export const FRAMES_PER_SECOND = Math.floor(MODEL_SAMPLE_RATE / 256);
 /** 太長的音檔會吃光記憶體（尤其手機），原型先限制長度 */
 export const MAX_DURATION_SEC = 10 * 60;
-
-export interface Note {
-  /** MIDI 音高，21 = A0、108 = C8 */
-  pitch: number;
-  start: number;
-  duration: number;
-  /** 0–1 */
-  velocity: number;
-}
 
 /** 模型的原始輸出。後處理參數改變時只要重跑 toNotes，不用重跑模型 */
 export type RawOutput = Activations;

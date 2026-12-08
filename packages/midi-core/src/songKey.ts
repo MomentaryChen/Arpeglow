@@ -1,4 +1,4 @@
-import type { Note } from './engine';
+import type { Note } from './note';
 
 /**
  * 曲子的識別碼：同一首曲子的練習分數靠它歸在一起（存在伺服器的 practice_sessions.song_key）。
@@ -34,7 +34,8 @@ export function hashBytes(bytes: Uint8Array): string {
   return [h1, h2, h3, h4].map((h) => (h >>> 0).toString(16).padStart(8, '0')).join('');
 }
 
-export async function fileSongKey(file: Blob): Promise<string> {
+/** 檔案內容（瀏覽器的 File / Blob 直接傳進來即可；這個套件不依賴 DOM） */
+export async function fileSongKey(file: { arrayBuffer(): Promise<ArrayBuffer> }): Promise<string> {
   return hashBytes(new Uint8Array(await file.arrayBuffer()));
 }
 

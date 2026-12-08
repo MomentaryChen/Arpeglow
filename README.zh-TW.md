@@ -1,20 +1,40 @@
-# yt2MIDI — 從 YouTube 找創作者分享的 MIDI
+# Arpeglow（琶光）— 從找曲子到彈出來
 
-<img src="web/public/favicon.svg" width="72" alt="yt2MIDI icon" />
+<img src="web/public/favicon.svg" width="72" alt="Arpeglow icon" />
 
 [English](README.md) | **繁體中文**
 
 **Demo：<https://free-vm.tail0aa9e3.ts.net>**
 
-輸入歌名後，網站會搜尋 YouTube 上的 MIDI 影片、Synthesia 鋼琴教學影片，在頁面上列出並嵌入播放。
-它也會從每部影片的**完整說明**中擷取作者附上的連結，並標示哪些可能是 MIDI 下載連結。
-網站本身**不下載也不轉存**任何檔案。
+Arpeglow（原名 yt2MIDI）帶你從找曲子到彈出來，分三步：
+
+1. **用 yt2MIDI 找曲子**（「yt2MIDI 找曲子」）：輸入歌名後，網站會搜尋 YouTube 上的 MIDI 影片、Synthesia 鋼琴教學影片，在頁面上列出並嵌入播放。
+   它也會從每部影片的**完整說明**中擷取作者附上的連結，並標示哪些可能是 MIDI 下載連結。
+   網站本身**不下載也不轉存**任何檔案。
+2. **音檔轉 MIDI**（`/transcribe`）：找不到 MIDI？把自己的音檔用 AI 轉成 MIDI，全部在瀏覽器內完成。
+3. **試聽與練習**（`/midi`）：用落下的瀑布、捲動的五線譜或完整樂譜播放 MIDI，並跟著彈。
+   在桌機的 Chrome 或 Firefox 可以連接 MIDI 鋼琴或電子琴（Safari 和 iPhone / iPad 不支援 Web MIDI；螢幕鍵盤與電腦鍵盤在哪裡都能用），也能錄下自己的彈奏，曲子存在瀏覽器裡。
+
+手機 App 開發中，尚未發布。
 
 | 部分 | 技術 |
 |---|---|
 | 前端 | React 19 + Vite + TypeScript |
 | 後端 | Node.js + Fastify + TypeScript |
+| 共用邏輯 | `@arpeglow/midi-core`（TypeScript，不依賴 DOM） |
 | 資料來源 | YouTube Data API v3（官方 API） |
+
+## 專案結構
+
+npm workspaces：
+
+| 資料夾 | 內容 |
+|---|---|
+| `web/` | React 前端：搜尋、音檔轉 MIDI（`web/src/transcribe/`，含模型與 Web Worker）、MIDI 預覽、練習、管理後台，以及只能在瀏覽器跑的部分（Web MIDI 存取、IndexedDB「我的曲子」儲存） |
+| `packages/midi-core/` | `@arpeglow/midi-core`：不依賴 DOM 的 MIDI 與練習邏輯（跟彈練習、樂譜、時間與速度、錄音、MIDI 匯出／解析／輸出排程、曲子雜湊、MIDI 訊息解析與裝置管理、「我的曲子」邏輯）。純 TypeScript、不用任何瀏覽器 API，型別檢查時不載入 DOM 函式庫，所以網頁版和開發中的手機 App 可以共用。詳見[它的 README](packages/midi-core/README.md) |
+| `server/` | Fastify 後端：YouTube 搜尋、快取、使用紀錄、練習紀錄、管理 API、migration |
+| `infra/` | 部署與本機 PostgreSQL 用的 Dockerfile 與 Docker Compose 檔 |
+| `docs/` | 設計文件（`docs/admin-design.md`） |
 
 ## 為什麼後端選 Node.js
 
@@ -55,8 +75,8 @@ npm run dev        # 同時啟動 server (http://localhost:8787) 與 web (http:/
 |---|---|
 | `npm run db:up` / `npm run db:down` | 啟動或停止本機開發用的 PostgreSQL |
 | `npm run db:psql` | 進入資料庫的 psql |
-| `npm test` | 執行全部測試（後端與前端），不需要 YouTube API key 或資料庫 |
-| `npm test -w server` / `npm test -w web` | 只執行後端或前端測試 |
+| `npm test` | 執行全部測試（共用套件、後端與前端），不需要 YouTube API key 或資料庫 |
+| `npm test -w packages/midi-core` / `npm test -w server` / `npm test -w web` | 只執行共用套件、後端或前端測試 |
 
 ## 正式部署（Docker Compose）
 
@@ -78,6 +98,7 @@ docker compose logs -f app
 
 - 網站會開在 `http://<主機>:${APP_PORT}`，預設 8787。
 - 資料庫資料存在 named volume `yt2-midi_pgdata`，`docker compose down` 不會刪掉它，加上 `-v` 才會刪。
+- 內部名稱刻意保留舊的 `yt2-midi` / `yt2midi` 前綴（Compose 專案 `yt2-midi`、volume `yt2-midi_pgdata`、image `yt2-midi-app`、container `yt2-midi-app-1`、資料庫使用者與名稱 `yt2midi`），改名為 Arpeglow 後既有的部署與資料照常運作。
 - 若要 HTTPS，建議在前面加一層 Caddy 或 Nginx 做反向代理。
 - **只能跑一個 `app` instance**（不要加 `replicas` 或 `docker compose up --scale app=N`），原因見[防刷與配額保護](#防刷與配額保護)的單一 instance 說明。
 
@@ -100,7 +121,7 @@ npm start          # 由 Fastify 同時提供 API 與前端靜態檔
 | 模型 | [Spotify Basic Pitch](https://github.com/spotify/basic-pitch-ts)（Apache-2.0），透過 TensorFlow.js 執行，有 WebGL 時用 GPU |
 | 執行緒 | 模型載入與推論在 Web Worker（`transcribe.worker.ts`，WebGL 透過 `OffscreenCanvas`）裡跑，進度條與取消鈕不會卡住。音檔解碼留在主執行緒（worker 沒有 Web Audio），重新取樣後的音訊以 transfer 交給 worker，不複製。worker 只能用 CPU 而頁面能用 WebGL 時，改在主執行緒跑；頁面上會顯示實際使用的後端 |
 | 模型檔 | `web/public/models/basic-pitch/`（約 900 KB，從 `@spotify/basic-pitch` 套件複製；升級套件時要一起更新） |
-| 程式 | `web/src/transcribe/`：`engine.ts`（解碼、重新取樣成 22050 Hz、worker 介面、音符）、`inference.ts`（tfjs 載入模型與推論）、`activations.ts`（模型輸出緩衝）、`postprocess.ts`（音符、泛音抑制）、`tempo.ts`（速度偵測）、`midiExport.ts`（MIDI 檔）、`transcribe.worker.ts`、`player.ts`（試聽）、`PianoRoll.tsx` |
+| 程式 | `web/src/transcribe/`：`engine.ts`（解碼、重新取樣成 22050 Hz、worker 介面、音符）、`inference.ts`（tfjs 載入模型與推論）、`activations.ts`（模型輸出緩衝）、`postprocess.ts`（音符、泛音抑制）、`transcribe.worker.ts`、`player.ts`（試聽）、`PianoRoll.tsx`。`packages/midi-core/src/`：`tempo.ts`（速度偵測）、`midiExport.ts`（MIDI 檔） |
 | 載入 | 頁面以 `React.lazy` 分包（gzip 約 6 KB）；TensorFlow.js 在開始轉譜時才由 worker 下載（brotli 約 150 KB）。`vite.config.ts` 把 `@tensorflow/tfjs` alias 到 `tfjs-lite.ts`（core + converter + WebGL/CPU 後端，不含 layers/data） |
 | 限制 | 音檔最長 10 分鐘；不保留音高彎曲（contours），以節省記憶體 |
 
@@ -178,7 +199,7 @@ rubato、無固定節拍、漂移超過約 3% 時都會這樣；慢慢漂移的�
 | 練習紀錄 | 同意隱私權政策後，每次練完的分數會存到伺服器（不需要登入），練完的結果下方列出這首曲子的最佳成績、正確率趨勢與最近幾次。一台電腦可以有多個練習人，暱稱選填；「練習紀錄」頁（`/practice`）看所有曲子。最後一次練習後保留 365 天，可在隱私權政策頁刪除 |
 | 錄音 | 「錄下我的彈奏」會錄下音符、力度與延音踏板。錄完在預覽裡播放、看瀑布與樂譜，「下載 .mid」下載檔案：和轉譜下載一樣分左右手兩軌，兩軌都寫 CC64，速度用 `tempo.ts` 偵測（不可信時用 120；速度只決定檔案的拍子格線，音符時間不變） |
 
-程式：`web/src/transcribe/midiDevice.ts`（訊息解析、按鍵與踏板狀態、裝置管理）、`screenPiano.ts`（螢幕鍵盤）、`computerKeys.ts`（電腦鍵盤彈奏）、`midiOut.ts`（輸出排程與全部放開）、`practice.ts`、`recording.ts`、`MidiDevicePanel.tsx`、`PracticePanel.tsx`、`MidiRecorder.tsx`、`songLibrary.ts`（我的曲子）、`MySongs.tsx`。純邏輯都有單元測試，用假的 `MIDIAccess`。
+程式：`packages/midi-core/src/` 裡的 `midiDevice.ts`（訊息解析、按鍵與踏板狀態、裝置管理）、`midiOut.ts`（輸出排程與全部放開）、`practice.ts`、`recording.ts`、`songLibrary.ts`（我的曲子）；`web/src/transcribe/` 裡的 `midiAccess.ts`（Web MIDI 存取）、`songStore.ts`（IndexedDB 儲存）、`screenPiano.ts`（螢幕鍵盤）、`computerKeys.ts`（電腦鍵盤彈奏）、`MidiDevicePanel.tsx`、`PracticePanel.tsx`、`MidiRecorder.tsx`、`MySongs.tsx`。純邏輯都有單元測試，用假的 `MIDIAccess`。
 `npm run dev` 時打開 `/midi?midimock` 可以用假的裝置：在 console 用 `window.midiMock.send([0x90, 60, 100])` 送 note on（`[0xb0, 64, 127]` 踩踏板），`window.midiMock.sent` 記錄送到輸出的訊息，`unplug()` / `plug()` 模擬拔插。正式 build 不包含它。
 
 **限制**
@@ -631,11 +652,14 @@ GROUP BY 1 ORDER BY 2 DESC;
 
 ## 授權條款
 
-本專案程式碼以 [Apache License 2.0](LICENSE) 釋出，著作權聲明見 [NOTICE](NOTICE)。
+從 v3.0.0 起，本專案程式碼以 [Functional Source License 1.1（ALv2 未來授權，FSL-1.1-ALv2）](LICENSE) **公開原始碼**，著作權聲明與授權沿革見 [NOTICE](NOTICE)。這是「原始碼公開」授權，不是 OSI 認可的開源授權。
 
-- 允許個人與商業使用、修改及散佈。散佈本專案或修改後的版本時，須附上 `LICENSE` 與 `NOTICE` 的內容，並在修改過的檔案註明變更。
-- 如果你在產品或網站中使用了本專案，歡迎註明「基於 yt2MIDI」並附上本專案連結。這是請求，不是授權要求。
-- Apache-2.0 適用於 v1.1.0 之後的版本。先前已以 MIT 釋出的程式碼（v1.0.0、v1.1.0，以及改用 Apache-2.0 之前 `main` 上的 commit）仍可依 MIT 使用。
+- 可以為任何目的使用、複製、修改及散佈，**唯一的例外是「競爭用途」**：把它放進商業產品或服務提供給他人，用來取代 Arpeglow，或提供實質相同的功能。
+- 內部使用、非商業的教育與研究、自己架來自己用，都可以。
+- 每個版本在**發布滿兩年後，也可以改依 Apache License 2.0 使用**。
+- 散佈本專案或修改後的版本時，須附上 `LICENSE`（或其連結），並保留著作權聲明。
+- 改用 FSL 之前已公開的程式碼（到 v2.0.0 為止）仍可依 Apache-2.0 使用；v1.0.0、v1.1.0 也仍可依 MIT 使用。
+- 如果你使用了本專案，歡迎註明「基於 Arpeglow（原 yt2MIDI）」並附上本專案連結。這是請求，不是授權要求。
 - 第三方套件依各自授權使用；其中 `@spotify/basic-pitch` 與 `@tensorflow/tfjs` 採 Apache-2.0，散佈打包後的前端時請保留其授權聲明。
 - 使用 YouTube Data API 仍須遵守 [YouTube API 服務條款](https://developers.google.com/youtube/terms/api-services-terms-of-service)。
 - 本授權只涵蓋本專案程式碼，不涵蓋網站列出的影片或 MIDI 檔案。

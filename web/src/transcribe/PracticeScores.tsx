@@ -18,7 +18,7 @@ import {
   type Player,
   type SessionRecord,
 } from '../practiceApi';
-import type { PracticeStats } from './practice';
+import type { PracticeStats } from '@arpeglow/midi-core/practice';
 
 /**
  * 跟彈練習的分數紀錄：練習人切換、練完自動存到伺服器、這首曲子的歷史與趨勢。

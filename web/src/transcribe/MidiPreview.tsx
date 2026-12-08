@@ -2,16 +2,16 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import { getAudioContext } from './audio';
 import type { Note } from './engine';
 import { useMidiHub } from './MidiDevicePanel';
-import { midiHub } from './midiDevice';
-import type { MidiSink } from './midiOut';
+import { midiHub } from './midiAccess';
+import type { MidiSink } from '@arpeglow/midi-core/midiOut';
 import { loadPiano } from './piano';
 import { PianoKeyboard } from './PianoKeyboard';
 import { PianoRoll } from './PianoRoll';
 import { Player } from './player';
 import { PracticeBar, PracticeResult, usePractice } from './PracticePanel';
 import { estimateKey, placeBars } from './analysis';
-import { detectTempo } from './tempo';
-import { assumedTiming, type Timing } from './timing';
+import { detectTempo } from '@arpeglow/midi-core/tempo';
+import { assumedTiming, type Timing } from '@arpeglow/midi-core/timing';
 import { Waterfall } from './Waterfall';
 
 export function fmtTime(sec: number) {
