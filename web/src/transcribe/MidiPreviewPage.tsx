@@ -29,10 +29,10 @@ interface Loaded extends ParsedMidi {
   practiceKey: string;
 }
 
-/** 錄音的檔名：yt2MIDI-錄音-20261207-1530 */
+/** 錄音的檔名：Arpeglow-錄音-20261207-1530 */
 function recordingName(d = new Date()): string {
   const p = (n: number) => String(n).padStart(2, '0');
-  return `yt2MIDI-錄音-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
+  return `Arpeglow-錄音-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
 }
 
 /** 錄音轉成預覽用的曲子：站內播放不會播踏板（CC64），預覽用踏板延長後的音長；下載的檔案保留原本的音長加 CC64 */

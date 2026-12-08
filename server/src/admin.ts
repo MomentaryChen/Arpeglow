@@ -225,7 +225,7 @@ export function registerAdmin(app: FastifyInstance, o: AdminOptions) {
     if (!user.totp_enabled) {
       const secret = generateTotpSecret();
       const challengeId = challenges.create({ userId: user.id, username: user.username, setup: true, secret, passwordChangedAt: user.password_changed_at.getTime() });
-      const issuer = String(settings.get('siteName') ?? 'yt2MIDI');
+      const issuer = String(settings.get('siteName') ?? 'Arpeglow');
       return { step: 'totp_setup', challengeId, secret, otpauthUri: otpauthUri(issuer, user.username, secret) };
     }
     const challengeId = challenges.create({ userId: user.id, username: user.username, setup: false, passwordChangedAt: user.password_changed_at.getTime() });
@@ -334,7 +334,7 @@ export function registerAdmin(app: FastifyInstance, o: AdminOptions) {
         secret,
         passwordChangedAt: user.password_changed_at.getTime(),
       });
-      const issuer = String(settings.get('siteName') ?? 'yt2MIDI');
+      const issuer = String(settings.get('siteName') ?? 'Arpeglow');
       return { step: 'totp_setup', challengeId, secret, otpauthUri: otpauthUri(issuer, user.username, secret) };
     },
   );

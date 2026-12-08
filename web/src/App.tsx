@@ -31,7 +31,7 @@ const FILTERS: { key: Filter; label: string; test: (v: VideoResult) => boolean }
 
 /** 設定載入失敗時的預設值：營運者資訊一律顯示「未設定」 */
 const FALLBACK_CONFIG: SiteConfig = {
-  siteName: 'yt2MIDI',
+  siteName: 'Arpeglow',
   operatorName: null,
   contactEmail: null,
   contactGithub: null,
@@ -144,7 +144,7 @@ function PublicApp() {
   }, [consented]);
 
   useEffect(() => {
-    document.title = config ? `${config.siteName} — 從 YouTube 找 MIDI` : document.title;
+    document.title = config ? `${config.siteName} — 找 MIDI、轉譜、練琴` : document.title;
   }, [config]);
 
   function select(v: VideoResult) {
@@ -311,7 +311,8 @@ function PublicApp() {
               className={!standalone ? 'active' : ''}
               onClick={(e) => (e.preventDefault(), goHome())}
             >
-              找 MIDI
+              {/* 手機上只顯示「找曲子」，五個選單才放得下 */}
+              <span className="nav-feature">yt2MIDI </span>找曲子
             </a>
             <Link to="/transcribe" className={path === '/transcribe' ? 'active' : ''}>
               音檔轉 MIDI
