@@ -769,6 +769,55 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 .practice-result dt { font-size: 12px; color: var(--muted, inherit); opacity: 0.8; }
 .practice-result dd { margin: 0; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
+/* 跟彈練習的分數紀錄 */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.btn.small { padding: 4px 10px; font-size: 13px; }
+.btn.danger { color: var(--danger-text); border-color: var(--danger-border); }
+.btn.danger:hover { background: var(--danger-bg); color: var(--danger-text); }
+.error-text { color: var(--danger-text); }
+.player-picker { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.player-picker select, .player-picker input { padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-size: 13px; }
+.player-picker input { width: 12em; }
+.practice-record { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--ok-border); display: flex; flex-direction: column; gap: 10px; }
+.practice-record > .muted { line-height: 1.6; }
+.practice-record-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.practice-record-all { margin-left: auto; }
+.song-history { display: flex; flex-direction: column; gap: 10px; }
+.song-history-head { display: flex; flex-wrap: wrap; gap: 8px; }
+.practice-result .song-history-best, .song-history-best { display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 0; }
+.song-history-best dt { font-size: 12px; color: var(--muted); }
+.song-history-best dd { margin: 0; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.song-history-table, .practice-log-table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.song-history-table th, .song-history-table td, .practice-log-table th, .practice-log-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.song-history-table th, .practice-log-table th { font-weight: 600; color: var(--muted); font-size: 12px; }
+.song-history-table tr.now td { background: var(--accent-soft); }
+.trend { margin: 0; min-width: 0; }
+.trend-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px 20px; }
+.trend-plot { position: relative; }
+.trend-plot svg { display: block; width: 100%; height: auto; overflow: visible; }
+.trend-grid { stroke: var(--border); stroke-width: 1; }
+.trend-axis { fill: var(--muted); font-size: 11px; }
+.trend-label { fill: var(--text); font-size: 12px; font-weight: 700; }
+.trend-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.trend-tip.left { transform: translate(calc(-100% + 12px), calc(-100% - 12px)); }
+.trend-dot { fill: var(--accent); stroke: var(--panel); stroke-width: 2; }
+.trend-dot.now { fill: var(--accent-text); }
+.trend-cross { stroke: var(--border-strong); stroke-width: 1; stroke-dasharray: 3 3; }
+.trend-tip { position: absolute; transform: translate(-12px, calc(-100% - 12px)); pointer-events: none; white-space: nowrap; padding: 6px 10px; border-radius: 8px; background: var(--panel); border: 1px solid var(--border-strong); box-shadow: var(--shadow-lg); color: var(--text); line-height: 1.5; z-index: 2; }
+.practice-log { max-width: 920px; min-width: 0; margin: 12px auto; display: flex; flex-direction: column; gap: 14px; }
+.practice-log h1 { margin: 0; font-size: 26px; }
+.practice-log p { margin: 0; line-height: 1.7; }
+.practice-log-players { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); }
+.practice-log-actions { display: flex; gap: 8px; }
+.practice-log-table tr.practice-log-detail > td { background: var(--surface-2); padding: 12px; }
+.song-toggle { background: none; border: 0; padding: 0; color: var(--text); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.song-toggle:hover { color: var(--accent-text); }
+@media (max-width: 640px) {
+  .song-history-table th:nth-child(3), .song-history-table td:nth-child(3), .song-history-table th:nth-child(6), .song-history-table td:nth-child(6) { display: none; }
+  .practice-log-table th:nth-child(3), .practice-log-table td:nth-child(3) { display: none; }
+}
+
 /* ---------- 介紹頁（/intro） ---------- */
 .more-intro { margin: -20px 0 32px; font-size: 14px; }
 .intro { max-width: 920px; margin: 12px auto; line-height: 1.8; }

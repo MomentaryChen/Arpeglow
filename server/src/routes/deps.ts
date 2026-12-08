@@ -6,6 +6,7 @@ import type { Catalog } from '../catalog.js';
 import type { Blocklist, Reports } from '../moderation.js';
 import type { SearchCache } from '../searchCache.js';
 import type { QuotaGuard, RateLimiter } from '../limits.js';
+import type { PracticeStore } from '../practice.js';
 
 /**
  * 路由共用的服務：由 index.ts 建立後明確傳入各個 registerXxxRoutes，不使用全域變數。
@@ -20,9 +21,10 @@ export interface RouteDeps {
   blocklist: Blocklist;
   reports: Reports;
   searchCache: SearchCache;
+  practice: PracticeStore;
   quota: QuotaGuard;
   /** 各端點的限流器（全站 /api 限流在 index.ts 的 onRequest hook，不在這裡） */
-  limits: Record<'search' | 'youtubeHour' | 'youtubeDay' | 'linkCheck' | 'linkExpand' | 'report', RateLimiter>;
+  limits: Record<'search' | 'youtubeHour' | 'youtubeDay' | 'linkCheck' | 'linkExpand' | 'report' | 'practice', RateLimiter>;
   /** env YOUTUBE_API_KEY；未設定時為 undefined */
   youtubeApiKey: string | undefined;
   /** 啟動時讀一次的設定（重啟後生效） */

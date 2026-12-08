@@ -192,10 +192,12 @@ export function PrivacyPage({ config }: { config: SiteConfig }) {
   const [vid, setVid] = useState(() => peekVisitorId());
 
   async function onDelete() {
-    if (!confirm('確定要刪除這個瀏覽器在本站的所有使用紀錄嗎？')) return;
+    if (!confirm('確定要刪除這個瀏覽器在本站的所有使用紀錄（包括跟彈練習的分數）嗎？')) return;
     try {
       const r = await deleteMyData();
-      setDeleted(`已刪除 ${r.events} 筆紀錄，並已移除這個瀏覽器的匿名 ID。`);
+      setDeleted(
+        `已刪除 ${r.events} 筆紀錄${r.practicePlayers ? `、${r.practicePlayers} 個練習人的分數` : ''}，並已移除這個瀏覽器的匿名 ID。`,
+      );
       setVid(peekVisitorId());
     } catch {
       setDeleted('刪除失敗，請稍後再試，或寫信與我們聯絡。');
@@ -219,7 +221,10 @@ export function PrivacyPage({ config }: { config: SiteConfig }) {
           <strong>匿名訪客 ID</strong>：你第一次搜尋時，本站會先請你同意本政策；同意之後才在你的瀏覽器產生一組隨機 ID，用來計算使用人數。同意之前本站不產生這個 ID，也不記錄任何使用紀錄。它不包含你的姓名、帳號或任何可直接識別你的資料。
         </li>
         <li>
-          <strong>使用紀錄</strong>（同意之後才記錄）：進站、搜尋關鍵字、點開了哪部影片、點了哪個連結，以及瀏覽器版本資訊（User-Agent）。你在「音檔轉 MIDI」與「MIDI 試聽」裡的操作不會被記錄，你選的檔案也不會上傳。在「MIDI 試聽」連接 MIDI 鋼琴時，琴鍵與踏板資料（包括錄下的彈奏）只在你的瀏覽器裡處理，不會上傳到伺服器。
+          <strong>使用紀錄</strong>（同意之後才記錄）：進站、搜尋關鍵字、點開了哪部影片、點了哪個連結，以及瀏覽器版本資訊（User-Agent）。你在「音檔轉 MIDI」與「MIDI 試聽」裡的操作不會被記錄（下面的跟彈練習分數除外），你選的檔案也不會上傳。在「MIDI 試聽」連接 MIDI 鋼琴時，琴鍵與踏板資料（包括錄下的彈奏）只在你的瀏覽器裡處理，不會上傳到伺服器。
+        </li>
+        <li>
+          <strong>跟彈練習分數</strong>（同意之後才記錄）：使用「跟彈練習」練完一次時，本站會把這次的分數存到伺服器，讓你之後看到每首曲子的歷史與進步：練習人（一組隨機 ID，以及你自願填寫的暱稱）、曲名（檔名）、曲子的識別碼（由檔案內容算出的雜湊值，無法從它還原檔案）、練的是哪隻手、彈了哪一段、正確率等統計與練習時間。這些資料與匿名訪客 ID 綁在一起，只有使用同一個瀏覽器的你看得到，本站不提供排行榜，也不公開暱稱。檔案本身與琴鍵資料仍然不會上傳。
         </li>
         <li>
           <strong>檢舉資料</strong>：你在檢舉表單中自願填寫的說明與聯絡方式，只用於處理該次檢舉。
@@ -234,7 +239,7 @@ export function PrivacyPage({ config }: { config: SiteConfig }) {
       <h2>3. 儲存在你裝置上的資料</h2>
       <ul>
         <li>
-          本站在瀏覽器的 localStorage 儲存：匿名訪客 ID 與你同意本政策的紀錄（同意之後才儲存）；以及你選擇的顯示主題（深色 / 淺色），只在你按下主題切換按鈕時儲存，用來記住你的偏好，不會傳送到伺服器；連接 MIDI 鋼琴時選擇的裝置也以同樣方式儲存。在「MIDI 試聽」開過的 MIDI 檔、錄下的彈奏，以及你在「音檔轉 MIDI」按下「存到我的曲子」的轉譜結果，會存在瀏覽器的 IndexedDB（「我的曲子」），方便下次直接開啟；這些檔案只在你的裝置上，不會上傳到伺服器，可以在清單上逐首刪除，或清除瀏覽器的網站資料一次刪除。本站對一般訪客不使用
+          本站在瀏覽器的 localStorage 儲存：匿名訪客 ID、你同意本政策的紀錄，以及跟彈練習目前選的練習人（都在同意之後才儲存）；以及你選擇的顯示主題（深色 / 淺色），只在你按下主題切換按鈕時儲存，用來記住你的偏好，不會傳送到伺服器；連接 MIDI 鋼琴時選擇的裝置也以同樣方式儲存。在「MIDI 試聽」開過的 MIDI 檔、錄下的彈奏，以及你在「音檔轉 MIDI」按下「存到我的曲子」的轉譜結果，會存在瀏覽器的 IndexedDB（「我的曲子」），方便下次直接開啟；這些檔案只在你的裝置上，不會上傳到伺服器，可以在清單上逐首刪除，或清除瀏覽器的網站資料一次刪除。本站對一般訪客不使用
           cookie；只有管理者登入後台時，會使用維持登入狀態所需的 cookie。
         </li>
         <li>
@@ -256,6 +261,7 @@ export function PrivacyPage({ config }: { config: SiteConfig }) {
       <h2>6. 保存期限</h2>
       <ul>
         <li>使用紀錄保存 {config.eventsRetentionDays} 天後自動刪除。</li>
+        <li>跟彈練習分數：一個練習人最後一次練習後 365 天沒有再練，就連同他的所有分數自動刪除。</li>
         <li>
           從 YouTube 取得的資料（搜尋結果、影片資訊）最多保存 30 天，期間會更新或刪除；搜尋結果快取保存{' '}
           {config.searchCacheHours} 小時。使用紀錄中的影片 ID 與連結也會在 30 天後清除，只保留事件種類與時間。
@@ -270,7 +276,7 @@ export function PrivacyPage({ config }: { config: SiteConfig }) {
             你在本站的匿名訪客 ID：<code>{vid}</code>
           </p>
           <p>
-            <button onClick={onDelete}>刪除我的使用紀錄</button> 會立即刪除伺服器上與這個 ID 相關的所有使用紀錄。你也可以寫信到{' '}
+            <button onClick={onDelete}>刪除我的使用紀錄</button> 會立即刪除伺服器上與這個 ID 相關的所有使用紀錄，包括跟彈練習的練習人、暱稱與分數。你也可以寫信到{' '}
             <Contact config={config} /> 並附上上述 ID，我們會在 7 天內刪除。
           </p>
         </>

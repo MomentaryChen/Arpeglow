@@ -8,6 +8,7 @@ import { fmtTime, MidiPreview } from './MidiPreview';
 import { MidiRecorder } from './MidiRecorder';
 import { MySongs, useSongList } from './MySongs';
 import { applySustain, encodeRecording, type Recording } from './recording';
+import { hashBytes, notesSongKey } from './songKey';
 import { MAX_SONGS, notifySongsChanged, songLibrary, type SaveInput, type SongMeta } from './songLibrary';
 import { detectTempo } from './tempo';
 import { assumedTiming } from './timing';
@@ -20,6 +21,11 @@ interface Loaded extends ParsedMidi {
   recording?: { rec: Recording; bpm: number };
   /** 在「我的曲子」裡的 key（存好之後才有） */
   songKey?: string;
+  /**
+   * 跟彈練習記分數用的曲子識別碼（songKey.ts 的 practice key，和上面「我的曲子」的 key 不同）：
+   * MIDI 檔用檔案內容、錄音用錄到的音算，直接開檔或從「我的曲子」開都一樣，紀錄才不會分開。
+   */
+  practiceKey: string;
 }
 
 /** 錄音的檔名：yt2MIDI-錄音-20261207-1530 */
@@ -38,6 +44,7 @@ function fromRecording(rec: Recording, bpm: number, name: string): Omit<Loaded, 
     timing: assumedTiming(bpm),
     name,
     recording: { rec, bpm },
+    practiceKey: notesSongKey(rec.notes),
   };
 }
 
@@ -112,7 +119,7 @@ export default function MidiPreviewPage() {
     try {
       const { parsed, bytes } = await readMidiFile(f);
       const id = ++seq.current;
-      setMidi({ ...parsed, name: f.name, id });
+      setMidi({ ...parsed, name: f.name, id, practiceKey: hashBytes(bytes) });
       void remember(id, { name: f.name, source: 'file', bytes, noteCount: parsed.notes.length, duration: parsed.duration });
     } catch (e) {
       setError((e as Error).message);
@@ -144,7 +151,7 @@ export default function MidiPreviewPage() {
         return;
       }
       const { meta, data } = got;
-      const base = data.recording ? fromRecording(data.recording.rec, data.recording.bpm, meta.name) : { ...parseMidiBytes(data.bytes), name: meta.name };
+      const base = data.recording ? fromRecording(data.recording.rec, data.recording.bpm, meta.name) : { ...parseMidiBytes(data.bytes), name: meta.name, practiceKey: hashBytes(data.bytes) };
       setMidi({ ...base, id: ++seq.current, songKey: key });
       setLibNotice(null);
       notifySongsChanged();
@@ -314,7 +321,7 @@ export default function MidiPreviewPage() {
               </button>
             )}
           </div>
-          <MidiPreview key={midi.id} notes={midi.notes} duration={midi.duration} timing={midi.timing} title={midi.name.replace(/\.midi?$/i, '')} />
+          <MidiPreview key={midi.id} notes={midi.notes} duration={midi.duration} timing={midi.timing} title={midi.name.replace(/\.midi?$/i, '')} practiceKey={midi.practiceKey} />
         </section>
       )}
 

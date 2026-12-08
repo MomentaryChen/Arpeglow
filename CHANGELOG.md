@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **My songs** (MIDI preview): MIDI files you open and your recordings are saved in the browser (IndexedDB) and listed next to the drop zone, so you can click one to play or practise along without picking the file again. Audio to MIDI adds a "Save to my songs" button that stores the same MIDI file as the download. Songs are de-duplicated by content, sorted by last opened, can be deleted one by one, and are capped at 200. Nothing is uploaded; if IndexedDB is unavailable the list is hidden. The privacy policy now lists this storage.
+- **Practice scores**: each finished play-along run is saved to the server (after the privacy-policy consent, no login) and the result card shows that song's history: best accuracy, fastest full run, an accuracy trend over full runs and the last 10 runs. Several people can share one browser as separate players with optional nicknames. New **練習紀錄** page (`/practice`) lists every song per player. Songs are recognised by a hash of the source file (MIDI file, audio file or recorded notes), so changing transcription settings keeps one history. Partial runs are recorded but not counted for bests or trends. Data is tied to the anonymous visitor ID, deleted with "delete my data", and removed 365 days after a player's last practice. New migration `003_practice.sql`, endpoints under `/api/practice/*` and the `RATE_LIMIT_PRACTICE_PER_MIN` setting (default 60).
 
 ### Changed
 

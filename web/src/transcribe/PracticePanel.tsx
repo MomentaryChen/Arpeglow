@@ -1,7 +1,9 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import type { Note } from './engine';
 import { midiHub } from './midiDevice';
+import { uuid } from '../api';
 import { buildSteps, Practice, type Hand, type PracticeStats } from './practice';
+import { fmtMs, PlayerPicker, PracticeRecord, usePlayers } from './PracticeScores';
 
 const HAND_KEY = 'yt2midi.practiceHand';
 const HANDS: { id: Hand; label: string }[] = [
@@ -39,6 +41,9 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
   const [running, setRunning] = useState(false);
   const [hand, setHand] = useState<Hand>(loadHand);
   const ref = useRef<Practice | null>(null);
+  /** 每次開始（含重新開始、換手、拖動進度）一個新的 id：練完存分數時用來去重 */
+  const sessionRef = useRef('');
+  const players = usePlayers(on);
   const [, bump] = useReducer((x: number) => x + 1, 0);
   const posRef = useRef(position);
   posRef.current = position;
@@ -52,6 +57,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
     const p = new Practice(buildSteps(notes, h), h);
     p.seek(start);
     ref.current = p;
+    sessionRef.current = uuid();
     posRef.current = start;
     setPosition(start);
     setRunning(true);
@@ -94,6 +100,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
     const p = ref.current;
     if (!p) return;
     p.seek(sec);
+    sessionRef.current = uuid();
     posRef.current = sec;
     bump();
   }
@@ -166,6 +173,8 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
     seek,
     chooseHand,
     practice: p,
+    sessionId: sessionRef.current,
+    players,
     wrong: p?.wrong ?? NO_WRONG,
     waiting: !!(p && p.current && running && position >= p.current.waitAt - 1e-6),
   };
@@ -174,10 +183,6 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
 export type PracticeState = ReturnType<typeof usePractice>;
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
-function fmtMs(ms: number) {
-  const s = Math.round(ms / 1000);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-}
 
 /** 練習中的控制列：選手、進度、目前要彈的音、重新開始、結束 */
 export function PracticeBar({ state, inputConnected }: { state: PracticeState; inputConnected: boolean }) {
@@ -194,6 +199,7 @@ export function PracticeBar({ state, inputConnected }: { state: PracticeState; i
           </label>
         ))}
       </span>
+      <PlayerPicker players={state.players} />
       <span className="muted small">
         {Math.min(p.idx + 1, p.steps.length)} / {p.steps.length} 組
       </span>
@@ -215,8 +221,18 @@ export function PracticeBar({ state, inputConnected }: { state: PracticeState; i
   );
 }
 
-/** 練完的統計 */
-export function PracticeResult({ stats, onRestart }: { stats: PracticeStats; onRestart: () => void }) {
+/** 練完的統計；songKey 有給就存到伺服器並顯示這首曲子的歷史 */
+export function PracticeResult({
+  state,
+  stats,
+  songKey,
+  songTitle,
+}: {
+  state: PracticeState;
+  stats: PracticeStats;
+  songKey?: string | null;
+  songTitle?: string;
+}) {
   return (
     <div className="practice-result" role="status">
       <div className="practice-result-title">練習完成</div>
@@ -244,9 +260,19 @@ export function PracticeResult({ stats, onRestart }: { stats: PracticeStats; onR
           <dd>{fmtMs(stats.elapsedMs)}</dd>
         </div>
       </dl>
-      <button className="btn primary" onClick={onRestart}>
+      <button className="btn primary" onClick={state.restart}>
         再練一次
       </button>
+      {songKey !== undefined && (
+        <PracticeRecord
+          players={state.players}
+          sessionId={state.sessionId}
+          songKey={songKey}
+          songTitle={songTitle}
+          hand={state.hand}
+          stats={stats}
+        />
+      )}
     </div>
   );
 }

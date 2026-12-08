@@ -1,0 +1,172 @@
+import { useEffect, useState } from 'react';
+import { getSummary, playerName, type Player, type SongSummary } from '../practiceApi';
+import { Link } from '../router';
+import { MAX_NICKNAME, SongHistory, usePlayers } from '../transcribe/PracticeScores';
+
+const pct = (x: number | null) => (x === null ? '—' : `${Math.round(x * 100)}%`);
+const fmtDay = (iso: string) => new Date(iso).toLocaleDateString('zh-TW', { year: 'numeric', month: 'numeric', day: 'numeric' });
+
+/** /practice：這台電腦所有練習人、所有曲子的跟彈練習紀錄 */
+export function PracticeLogPage() {
+  const players = usePlayers();
+  const [data, setData] = useState<{ players: Player[]; songs: SongSummary[] } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
+
+  useEffect(() => {
+    if (players.consented !== true) return;
+    let alive = true;
+    getSummary()
+      .then((d) => alive && (setData(d), setError(null)))
+      .catch((e) => alive && setError((e as Error).message));
+    return () => {
+      alive = false;
+    };
+    // players.list 變了（新增、改名、刪除）就重新讀
+  }, [players.consented, players.list]);
+
+  useEffect(() => {
+    document.title = '練習紀錄 — yt2MIDI';
+  }, []);
+
+  if (players.consented === null) return <div className="empty">載入中…</div>;
+  if (players.consented === false) {
+    return (
+      <section className="practice-log">
+        <h1>練習紀錄</h1>
+        <p>
+          在 <Link to="/midi">MIDI 試聽</Link> 或 <Link to="/transcribe">音檔轉 MIDI</Link> 按「🎯 跟彈練習」，練完會記下分數，這裡可以看每首曲子的進步。
+        </p>
+        <p className="muted">分數存在伺服器上，不需要登入，只用這個瀏覽器的匿名 ID 區分。要記錄分數請先同意<Link to="/privacy">隱私權政策</Link>。</p>
+        <button className="btn primary" onClick={() => void players.agree()}>
+          同意並開始記錄
+        </button>
+      </section>
+    );
+  }
+
+  const current = players.current;
+  const songs = (data?.songs ?? []).filter((s) => s.playerId === current);
+
+  return (
+    <section className="practice-log">
+      <h1>練習紀錄</h1>
+      <p className="muted small">
+        紀錄存在伺服器上，以這個瀏覽器的匿名 ID 區分，換瀏覽器或清除瀏覽器資料就看不到；最後一次練習後保留 365 天。
+        可以在<Link to="/privacy">隱私權政策</Link>頁面刪除。
+      </p>
+
+      <div className="practice-log-players" role="tablist" aria-label="練習人">
+        {players.list.map((p) => (
+          <button
+            key={p.id}
+            role="tab"
+            aria-selected={p.id === current}
+            className={`chip${p.id === current ? ' active' : ''}`}
+            onClick={() => {
+              players.select(p.id);
+              setOpen(null);
+            }}
+          >
+            {playerName(p)}
+          </button>
+        ))}
+        <button className="chip" onClick={() => setRenaming({ id: '', name: '' })}>
+          ＋ 新增練習人
+        </button>
+      </div>
+
+      {renaming ? (
+        <form
+          className="player-picker"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const n = renaming.name.trim() || null;
+            void (renaming.id ? players.rename(renaming.id, n) : players.add(n));
+            setRenaming(null);
+          }}
+        >
+          <input
+            autoFocus
+            value={renaming.name}
+            maxLength={MAX_NICKNAME}
+            placeholder="暱稱（可留空，勿填真實姓名）"
+            aria-label="練習人暱稱"
+            onChange={(e) => setRenaming({ ...renaming, name: e.target.value })}
+          />
+          <button className="btn small" type="submit">
+            {renaming.id ? '儲存' : '新增'}
+          </button>
+          <button className="btn small" type="button" onClick={() => setRenaming(null)}>
+            取消
+          </button>
+        </form>
+      ) : (
+        current && (
+          <div className="practice-log-actions">
+            <button className="btn small" onClick={() => setRenaming({ id: current, name: players.currentPlayer?.nickname ?? '' })}>
+              改暱稱
+            </button>
+            <button
+              className="btn small danger"
+              onClick={() => {
+                if (confirm(`刪除「${playerName(players.currentPlayer)}」和他的所有練習紀錄？刪除後無法復原。`)) void players.remove(current);
+              }}
+            >
+              刪除這個練習人
+            </button>
+          </div>
+        )
+      )}
+
+      {(error || players.error) && <div className="error">⚠️ {error ?? players.error}</div>}
+
+      {!data ? (
+        <div className="muted">讀取中…</div>
+      ) : songs.length === 0 ? (
+        <p className="muted">
+          「{playerName(players.currentPlayer)}」還沒有紀錄。到 <Link to="/midi">MIDI 試聽</Link> 開一首曲子，按「🎯 跟彈練習」。
+        </p>
+      ) : (
+        <table className="practice-log-table">
+          <thead>
+            <tr>
+              <th scope="col">曲子</th>
+              <th scope="col">練習次數</th>
+              <th scope="col">完整彈完</th>
+              <th scope="col">最佳正確率</th>
+              <th scope="col">最後練習</th>
+            </tr>
+          </thead>
+          <tbody>
+            {songs.map((s) => {
+              const isOpen = open === s.songKey;
+              return [
+                <tr key={s.songKey} className={isOpen ? 'open' : undefined}>
+                  <td>
+                    <button className="song-toggle" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : s.songKey)}>
+                      {isOpen ? '▾' : '▸'} {s.songTitle ?? '（沒有曲名）'}
+                    </button>
+                  </td>
+                  <td>{s.sessions}</td>
+                  <td>{s.fullRuns}</td>
+                  <td>{pct(s.bestAccuracy)}</td>
+                  <td>{fmtDay(s.lastAt)}</td>
+                </tr>,
+                isOpen && current && (
+                  <tr key={`${s.songKey}-detail`} className="practice-log-detail">
+                    <td colSpan={5}>
+                      <SongHistory playerId={current} songKey={s.songKey} />
+                    </td>
+                  </tr>
+                ),
+              ];
+            })}
+          </tbody>
+        </table>
+      )}
+      <p className="muted small">同一首曲子以檔案內容辨認：同一個 MIDI 檔或音檔，改了檔名也算同一首；檔案內容不同就算另一首。</p>
+    </section>
+  );
+}
