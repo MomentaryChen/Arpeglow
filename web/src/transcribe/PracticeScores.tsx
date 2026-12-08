@@ -37,7 +37,8 @@ export const MAX_NICKNAME = 30;
 
 // ---------- 練習人 ----------
 
-export function usePlayers() {
+/** enabled = false 時不連伺服器（例如還沒開始跟彈練習） */
+export function usePlayers(enabled = true) {
   /** null = 還在確認 */
   const [consented, setConsented] = useState<boolean | null>(null);
   const [players, setPlayers] = useState<Player[]>([]);
@@ -58,8 +59,8 @@ export function usePlayers() {
   }, []);
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    if (enabled) void refresh();
+  }, [enabled, refresh]);
 
   /** 伺服器上的練習人；目前選的還沒存過分數（伺服器還沒有）時補一個沒有暱稱的 */
   const list = useMemo<Pick<Player, 'id' | 'nickname'>[]>(() => {

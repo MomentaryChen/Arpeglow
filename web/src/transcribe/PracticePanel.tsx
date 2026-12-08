@@ -43,7 +43,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
   const ref = useRef<Practice | null>(null);
   /** 每次開始（含重新開始、換手、拖動進度）一個新的 id：練完存分數時用來去重 */
   const sessionRef = useRef('');
-  const players = usePlayers();
+  const players = usePlayers(on);
   const [, bump] = useReducer((x: number) => x + 1, 0);
   const posRef = useRef(position);
   posRef.current = position;
