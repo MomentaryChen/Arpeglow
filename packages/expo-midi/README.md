@@ -62,7 +62,9 @@ Web MIDI behaviour that `MidiHub` relies on is kept:
   nobody listens to never sends anything over the bridge. An open input that is unplugged is reopened when it
   comes back.
 - **Outputs open on first `send()`.** On Android, opening is asynchronous; messages sent meanwhile are queued
-  and sent in order. `send()` on a disconnected output throws, as in Web MIDI.
+  and sent in order. `send()` on a disconnected output throws, as in Web MIDI. Opening took about 230 ms on
+  the emulator, so the first notes of a song would be late. When the user picks an output (`hub.getSnapshot()
+  .outputId` changes), call `access.outputs.get(id)?.open()` to open it ahead of time.
 - `output.clear()` drops messages scheduled but not yet sent (`MidiOutScheduler.panic()` calls it).
 
 ### Messages
@@ -175,10 +177,16 @@ Verified:
 - The TS layer (parser, clock sync, port map / hot-plug, output queueing / scheduling / clear, and an
   end-to-end run through midi-core's `MidiHub` against a fake native bridge) is covered by unit tests.
 - Android: the Kotlin module compiles in an Expo SDK 58 app (`assembleRelease`, x86_64) and runs on the
-  Android emulator (API 36). `requestMIDIAccess()` resolves and lists ports. Through a virtual loopback
-  `MidiDeviceService` in the test app, these all work: open, receive, send (immediate and timestamp
-  scheduled), `clear()` cancelling a scheduled message, running status expansion, real-time byte dropping and
-  clock conversion. Results are in the PR description.
+  Android emulator (Android 16, API 36). `requestMIDIAccess()` resolves and lists ports. A virtual loopback
+  `MidiDeviceService` in the test app was used to check the rest:
+  - opening ports, receiving, and sending;
+  - running status `[0x90,60,100,64,100]` arriving as two messages;
+  - a 0xF8 byte in the data being dropped;
+  - a note scheduled 250 ms ahead arriving 1.3–3.5 ms after its time, on a heavily loaded emulator;
+  - a scheduled note cancelled by `clear()` never arriving;
+  - the measured clock offset being about 0 ms with a 0.03–0.05 ms round trip (on RN 0.88 Android,
+    `performance.now()` is effectively `System.nanoTime()`);
+  - native receipt to JS handler taking 2–30 ms on the loaded emulator.
 
 Not verified (no macOS / Xcode / devices here):
 
@@ -191,5 +199,6 @@ Not verified (no macOS / Xcode / devices here):
 - iOS behaviour: hot-plug notifications, UniqueID stability, timestamps, the pairing screen and the config
   plugin output.
 - Real USB MIDI devices on Android (the emulator has none), multi-port devices, and identical devices
-  without serial numbers.
+  without serial numbers. Hot-plug on a device: the device callback path compiles, but only the TS side of
+  hot-plug is tested, because the emulator can't unplug a virtual device without killing the app that hosts it.
 - Bluetooth MIDI on either platform.

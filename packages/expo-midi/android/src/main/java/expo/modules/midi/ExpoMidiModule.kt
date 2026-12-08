@@ -186,7 +186,8 @@ class ExpoMidiModule : Module() {
       val task = Runnable {
         if (gen.get() == myGen) {
           try {
-            port.send(bytes, 0, bytes.size)
+            // stamp with the actual send time (a virtual device or the receiving end may use it)
+            port.send(bytes, 0, bytes.size, System.nanoTime())
           } catch (_: Exception) {
             // port closed or device gone; the device callback updates the port list
           }
