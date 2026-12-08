@@ -91,7 +91,7 @@ export function PracticeLogPage() {
             autoFocus
             value={renaming.name}
             maxLength={MAX_NICKNAME}
-            placeholder="暱稱（可留空）"
+            placeholder="暱稱（可留空，勿填真實姓名）"
             aria-label="練習人暱稱"
             onChange={(e) => setRenaming({ ...renaming, name: e.target.value })}
           />

@@ -144,7 +144,7 @@ export function PlayerPicker({ players, compact }: { players: PlayersState; comp
           value={name}
           maxLength={MAX_NICKNAME}
           onChange={(e) => setName(e.target.value)}
-          placeholder="暱稱（可留空）"
+          placeholder="暱稱（可留空，勿填真實姓名）"
           aria-label="練習人暱稱"
           onKeyDown={(e) => e.key === 'Escape' && setEditing(null)}
         />
