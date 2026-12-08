@@ -39,7 +39,8 @@ export function keyboardHeightFor(height: number) {
 
 export function Stage({ engine, range, secondsVisible = 3 }: Props) {
   const [size, setSize] = useState({ w: 0, h: 0 });
-  const picture = useSharedValue<SkPicture>(emptyPicture());
+  const [initial] = useState(emptyPicture);
+  const picture = useSharedValue<SkPicture>(initial);
   const kh = keyboardHeightFor(size.h);
   const fallH = Math.max(0, size.h - kh);
   const pxPerSec = Math.max(40, fallH / secondsVisible);

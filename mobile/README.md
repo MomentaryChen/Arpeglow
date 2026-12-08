@@ -55,6 +55,24 @@ npx expo start --dev-client      # Metro; then open the app on the emulator
 adb reverse tcp:8081 tcp:8081    # if the app can't reach Metro
 ```
 
+**Windows and long paths**: with the repository in a deep folder, the native builds of react-native-worklets and
+react-native-audio-api fail with `ninja: error: mkdir(CMakeFiles/...): No such file or directory` (the SDK's CMake 3.22
+ninja is not long-path aware, even with `LongPathsEnabled`). `subst` does not help (Node resolves the drive back, and
+React Native codegen then fails with "different roots"). **Clone to a short path** (e.g. `C:\src\arpeglow`), or
+install a newer CMake (3.31+, whose ninja is long-path aware) from the SDK manager. Moving the CMake staging
+directories to a short folder (below, in the generated `android/settings.gradle`) fixes react-native-worklets, but
+react-native-audio-api's object paths were still too long from `D:\projects\worktree\yt2-midi--feat-mobile-app`:
+
+```groovy
+gradle.beforeProject { p ->
+  ['com.android.library', 'com.android.application'].each { id ->
+    p.plugins.withId(id) {
+      p.android.externalNativeBuild.cmake.buildStagingDirectory = new File("C:/tmp/cx/${p.name}")
+    }
+  }
+}
+```
+
 ### iOS / iPadOS
 
 Needs either a Mac with Xcode (`npx expo run:ios`) or an EAS build (`eas build --profile development -p ios`).
@@ -138,10 +156,10 @@ Also mocked / not yet done:
 
 ## Known gaps
 
-- Not verified on iOS (no Mac / EAS); not profiled on a real mid-range device (only the Android emulator).
+- **Not yet run on any device or emulator.** The JS bundle exports and the unit tests pass, but the Android debug build from this repo's Windows worktree failed in the native (CMake) step on path length (see above); iOS needs a Mac or EAS. The waterfall rendering, touch, audio and 60 fps target are therefore unverified on hardware.
 - No "my songs" library, practice score history or server sync (the web app has them).
 - No staff / full-score view, no original-audio playback.
-- The emulator was run headless with `-no-audio`, so sound output was not heard during verification.
+- Not profiled on a real mid-range device.
 
 ## Credits
 
