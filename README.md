@@ -631,11 +631,14 @@ To support a new site, add its domain to `MIDI_HOSTS` or `DOWNLOAD_HOSTS`.
 
 ## License
 
-This project's code is released under the [Apache License 2.0](LICENSE); see [NOTICE](NOTICE) for the copyright notice.
+From v3.0.0 on, this project's code is **source-available** under the [Functional Source License, Version 1.1, ALv2 Future License (FSL-1.1-ALv2)](LICENSE); see [NOTICE](NOTICE) for the copyright notice and licensing history. It is not an OSI-approved open-source license.
 
-- Personal and commercial use, modification and distribution are permitted. When you distribute this project or a modified version, include `LICENSE` and the contents of `NOTICE`, and mark the files you changed.
-- If you use this project in a product or website, a credit such as "Based on yt2MIDI" with a link to this repository is appreciated. This is a request, not a license requirement.
-- Apache-2.0 applies to versions after v1.1.0. Code previously released under MIT (v1.0.0, v1.1.0, and commits on `main` before the switch to Apache-2.0) remains available under MIT.
+- You may use, copy, modify and redistribute the code for any purpose **except a Competing Use**: offering it to others in a commercial product or service that substitutes for Arpeglow or offers substantially the same functionality.
+- Internal use, non-commercial education and research, and self-hosting for your own use are all permitted.
+- Each version also becomes available under the **Apache License 2.0 two years after it is released**.
+- When you redistribute the code or a modified version, include `LICENSE` (or a link to it) and keep the copyright notices.
+- Code published before the switch (up to and including v2.0.0) remains available under Apache-2.0; v1.0.0 and v1.1.0 also remain available under MIT.
+- If you use this project, a credit such as "Based on Arpeglow (formerly yt2MIDI)" with a link to this repository is appreciated. This is a request, not a license requirement.
 - Third-party packages are used under their own licenses; `@spotify/basic-pitch` and `@tensorflow/tfjs` are Apache-2.0, so keep their license notices when distributing the bundled frontend.
 - Use of the YouTube Data API is still subject to the [YouTube API Services Terms of Service](https://developers.google.com/youtube/terms/api-services-terms-of-service).
 - This license covers only this project's code, not the videos or MIDI files listed on the site.

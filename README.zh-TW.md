@@ -631,11 +631,14 @@ GROUP BY 1 ORDER BY 2 DESC;
 
 ## 授權條款
 
-本專案程式碼以 [Apache License 2.0](LICENSE) 釋出，著作權聲明見 [NOTICE](NOTICE)。
+從 v3.0.0 起，本專案程式碼以 [Functional Source License 1.1（ALv2 未來授權，FSL-1.1-ALv2）](LICENSE) **公開原始碼**，著作權聲明與授權沿革見 [NOTICE](NOTICE)。這是「原始碼公開」授權，不是 OSI 認可的開源授權。
 
-- 允許個人與商業使用、修改及散佈。散佈本專案或修改後的版本時，須附上 `LICENSE` 與 `NOTICE` 的內容，並在修改過的檔案註明變更。
-- 如果你在產品或網站中使用了本專案，歡迎註明「基於 yt2MIDI」並附上本專案連結。這是請求，不是授權要求。
-- Apache-2.0 適用於 v1.1.0 之後的版本。先前已以 MIT 釋出的程式碼（v1.0.0、v1.1.0，以及改用 Apache-2.0 之前 `main` 上的 commit）仍可依 MIT 使用。
+- 可以為任何目的使用、複製、修改及散佈，**唯一的例外是「競爭用途」**：把它放進商業產品或服務提供給他人，用來取代 Arpeglow，或提供實質相同的功能。
+- 內部使用、非商業的教育與研究、自己架來自己用，都可以。
+- 每個版本在**發布滿兩年後，也可以改依 Apache License 2.0 使用**。
+- 散佈本專案或修改後的版本時，須附上 `LICENSE`（或其連結），並保留著作權聲明。
+- 改用 FSL 之前已公開的程式碼（到 v2.0.0 為止）仍可依 Apache-2.0 使用；v1.0.0、v1.1.0 也仍可依 MIT 使用。
+- 如果你使用了本專案，歡迎註明「基於 Arpeglow（原 yt2MIDI）」並附上本專案連結。這是請求，不是授權要求。
 - 第三方套件依各自授權使用；其中 `@spotify/basic-pitch` 與 `@tensorflow/tfjs` 採 Apache-2.0，散佈打包後的前端時請保留其授權聲明。
 - 使用 YouTube Data API 仍須遵守 [YouTube API 服務條款](https://developers.google.com/youtube/terms/api-services-terms-of-service)。
 - 本授權只涵蓋本專案程式碼，不涵蓋網站列出的影片或 MIDI 檔案。
