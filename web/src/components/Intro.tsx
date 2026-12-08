@@ -3,7 +3,7 @@ import { Link } from '../router';
 import type { SiteConfig } from '../types';
 
 /** 原始碼位置（與 NOTICE 一致） */
-export const REPO_URL = 'https://github.com/MomentaryChen/yt2MIDI';
+export const REPO_URL = 'https://github.com/MomentaryChen/Arpeglow';
 
 /** 執行時用到的第三方元件；更新依賴時請一併確認授權 */
 const THIRD_PARTY: { name: string; url: string; use: string; license: string }[] = [
@@ -25,7 +25,7 @@ const THIRD_PARTY: { name: string; url: string; use: string; license: string }[]
 
 const TOC: [id: string, label: string][] = [
   ['features', '功能總覽'],
-  ['search', '找 MIDI'],
+  ['search', 'yt2MIDI 找曲子'],
   ['transcribe', '音檔轉 MIDI'],
   ['preview', 'MIDI 試聽'],
   ['privacy', '隱私與安全'],
@@ -82,12 +82,12 @@ export function IntroPage({ config }: { config: SiteConfig }) {
       <header className="intro-hero">
         <h1>認識 {name}</h1>
         <p className="lead">
-          {name} 幫你<strong>從 YouTube 找到創作者分享的 MIDI</strong>，也能<strong>把音檔用 AI 轉成 MIDI</strong>、
-          <strong>直接在瀏覽器試聽 MIDI</strong>。免費、不用註冊，而且是開放原始碼。
+          {name} 陪你<strong>從找曲子到彈出來</strong>：先用 yt2MIDI <strong>從 YouTube 找創作者分享的 MIDI</strong>，
+          找不到就<strong>把音檔用 AI 轉成 MIDI</strong>，再<strong>在瀏覽器試聽、跟著練習</strong>。免費、不用註冊，而且是開放原始碼。
         </p>
         <div className="intro-actions">
           <Link to="/" className="btn primary lg">
-            🔍 開始找 MIDI
+            🔍 用 yt2MIDI 找曲子
           </Link>
           <Link to="/transcribe" className="btn lg">
             🎙 音檔轉 MIDI
@@ -112,7 +112,7 @@ export function IntroPage({ config }: { config: SiteConfig }) {
             <div className="feature-icon" aria-hidden>
               🔍
             </div>
-            <h3>找 MIDI</h3>
+            <h3>yt2MIDI 找曲子</h3>
             <p>輸入歌名，搜尋 YouTube 上的 Synthesia、鋼琴教學影片，自動整理影片說明裡作者附上的 MIDI 與下載連結，並標出授權資訊。</p>
             <Link to="/" className="btn">
               去搜尋 →
@@ -133,7 +133,7 @@ export function IntroPage({ config }: { config: SiteConfig }) {
               🎹
             </div>
             <h3>MIDI 試聽</h3>
-            <p>手上有 MIDI 檔？用鋼琴音色播放，同時用瀑布、五線譜或卷簾看曲子，鍵盤會亮起正在按的鍵，練琴前先聽一遍。</p>
+            <p>手上有 MIDI 檔？用鋼琴音色播放，同時用瀑布、五線譜或卷簾看曲子，鍵盤會亮起正在按的鍵；也可以接上 MIDI 鋼琴跟著彈、記錄練習分數。</p>
             <Link to="/midi" className="btn">
               試聽 MIDI →
             </Link>
@@ -142,7 +142,7 @@ export function IntroPage({ config }: { config: SiteConfig }) {
       </section>
 
       <section id="search">
-        <h2>🔍 找 MIDI：怎麼用</h2>
+        <h2>🔍 yt2MIDI 找曲子：怎麼用</h2>
         <Steps
           items={[
             [
@@ -242,7 +242,7 @@ export function IntroPage({ config }: { config: SiteConfig }) {
             <strong>練習分數不記名儲存：</strong>跟彈練習的分數（正確率、用時等）要你同意<Link to="/privacy">隱私權政策</Link>後才會存到伺服器。不需要帳號，也不收集姓名或 email，只用瀏覽器裡的一組隨機 ID 區分，本站不知道你是誰。暱稱可以留空，請不要填真實姓名。檔案本身和琴鍵資料不會上傳。換瀏覽器或清除瀏覽器資料就看不到紀錄，也可以在隱私權政策頁隨時刪除。
           </li>
           <li>
-            <strong>本站不存放音樂：</strong>本站只是搜尋與導連工具，不託管、不儲存任何 MIDI 或音樂檔案，下載一律從作者提供的來源。
+            <strong>本站不存放音樂：</strong>yt2MIDI 找曲子只是搜尋與導連工具，不託管、不儲存任何 MIDI 或音樂檔案，下載一律從作者提供的來源。
           </li>
           <li>
             <strong>使用紀錄：</strong>同意後會在瀏覽器存一組匿名 ID，記錄搜尋與點擊做統計，可以隨時刪除。詳見
@@ -317,7 +317,7 @@ export function IntroPage({ config }: { config: SiteConfig }) {
             <strong>不提供</strong>：任何擔保，也不授權使用專案名稱或商標。
           </li>
           <li>
-            <strong>歡迎</strong>：在產品或網站中使用時註明「基於 {name}」並附上 {ext(REPO_URL, 'GitHub')} 連結。這是請求，不是授權要求。
+            <strong>歡迎</strong>：在產品或網站中使用時註明「基於 Arpeglow（原 yt2MIDI）」並附上 {ext(REPO_URL, 'GitHub')} 連結。這是請求，不是授權要求。
           </li>
           <li>v1.1.0 以前（含）的版本採 MIT 授權，那些版本仍可依 MIT 使用。</li>
           <li>授權只涵蓋程式碼，不包含站上列出的 YouTube 影片與 MIDI 檔，它們的權利屬於各自的作者。</li>
@@ -335,7 +335,7 @@ export function IntroPage({ config }: { config: SiteConfig }) {
         <p>需要 Node.js 22 與一組 YouTube Data API 金鑰；資料庫可用 Docker 啟動。</p>
         <pre className="os-code">
           <code>{`git clone ${REPO_URL}.git
-cd yt2MIDI
+cd Arpeglow
 npm install
 npm run db:up   # 本機 PostgreSQL（選用）
 npm run dev     # http://localhost:5173`}</code>

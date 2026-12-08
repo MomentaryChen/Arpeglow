@@ -27,7 +27,7 @@ export function PracticeLogPage() {
   }, [players.consented, players.list]);
 
   useEffect(() => {
-    document.title = '練習紀錄 — yt2MIDI';
+    document.title = '練習紀錄 — Arpeglow';
   }, []);
 
   if (players.consented === null) return <div className="empty">載入中…</div>;

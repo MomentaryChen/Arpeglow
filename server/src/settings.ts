@@ -24,7 +24,7 @@ type Def = {
 };
 
 export const SETTING_DEFS: Def[] = [
-  { key: 'siteName', env: 'SITE_NAME', label: '網站名稱', description: '顯示在頁面標題、法律頁面與 TOTP 驗證器裡的名稱', type: 'string', live: true, def: 'yt2MIDI', maxLen: 40 },
+  { key: 'siteName', env: 'SITE_NAME', label: '網站名稱', description: '顯示在頁面標題、法律頁面與 TOTP 驗證器裡的名稱', type: 'string', live: true, def: 'Arpeglow', maxLen: 40 },
   { key: 'operatorName', env: 'OPERATOR_NAME', label: '營運者名稱', description: '法律頁面上的營運者（個人或公司）', type: 'string', live: true, def: null, maxLen: 100 },
   { key: 'contactEmail', env: 'CONTACT_EMAIL', label: '聯絡信箱', description: '聯絡與下架通知信箱（公開顯示在法律頁面）', type: 'email', live: true, def: null },
   { key: 'governingLaw', env: 'GOVERNING_LAW', label: '準據法', description: '例如：中華民國法律', type: 'string', live: true, def: null, maxLen: 100 },

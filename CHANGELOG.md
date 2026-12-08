@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Rebrand to Arpeglow** (琶光): the site is now called Arpeglow, "from finding a song to playing it", with a new logo (an arpeggio of glowing notes rising out of piano keys) for the favicon, header and apple-touch icon. yt2MIDI stays as the name of the YouTube search feature (「yt2MIDI 找曲子」). The home page, intro and about pages describe all three steps (find, transcribe, preview and practise), the page title and description are updated and Open Graph tags are added, the default `SITE_NAME` / site name setting is now `Arpeglow`, recordings are saved as `Arpeglow-錄音-….mid`, and the intro page asks for credit as "Arpeglow (formerly yt2MIDI)" and links to the renamed GitHub repository.
 - The DOM-free MIDI and practice logic (practice, score, timing, tempo, recording, MIDI export / file parsing / output scheduling, song keys, the MIDI message parser and device hub, and the "my songs" library logic) moved from `web/src/transcribe/` into a new npm workspace package, `packages/midi-core` (`@arpeglow/midi-core`), so a future mobile app can share it. The browser parts (Web MIDI access, IndexedDB storage) stay in `web`. No behaviour change.
 
 ## [2.0.0] - 2026-12-08
