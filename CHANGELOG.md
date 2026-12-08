@@ -4,6 +4,12 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- New npm workspace package **`packages/expo-midi`** (`@arpeglow/expo-midi`, an Expo SDK 58 native module) for the coming React Native app: `requestMIDIAccess()` with the same shape as Web MIDI (live input / output port maps with stable ids, hot-plug `onstatechange`, `onmidimessage` with timestamps on the `performance.now()` clock, timestamped `send()` and `clear()`), so midi-core's `MidiHub` works unchanged on iOS (CoreMIDI, plus Apple's Bluetooth MIDI pairing screen) and Android (`android.media.midi`, USB and virtual devices; Bluetooth not yet). No change to the web app or server.
+
 ## [3.0.0] - 2026-12-08
 
 yt2MIDI is now **Arpeglow** (琶光) — from finding a song to playing it — with a new logo, yt2MIDI kept as the name of the YouTube search feature, a new source-available license (FSL-1.1-ALv2), and the shared MIDI logic moved into its own package for the coming mobile app.

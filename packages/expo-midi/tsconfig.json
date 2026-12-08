@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    // No DOM and no Node types: this code runs in React Native (Hermes)
+    "lib": ["ES2022"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "types": []
+  },
+  // types/ declares just enough of `expo` / `react-native` to type-check without installing them
+  "include": ["src", "types", "check"],
+  // Tests run with Node's test runner + tsx (npm test -w packages/expo-midi)
+  "exclude": ["src/**/*.test.ts"]
+}

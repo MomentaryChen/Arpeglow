@@ -6,6 +6,7 @@ FROM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY packages/midi-core/package.json packages/midi-core/
+COPY packages/expo-midi/package.json packages/expo-midi/
 COPY server/package.json server/
 COPY web/package.json web/
 RUN npm ci
@@ -23,6 +24,7 @@ ENV NODE_ENV=production \
 COPY package.json package-lock.json ./
 # lockfile 列了所有 workspace，npm ci 需要每個 workspace 的 package.json
 COPY packages/midi-core/package.json packages/midi-core/
+COPY packages/expo-midi/package.json packages/expo-midi/
 COPY server/package.json server/
 COPY web/package.json web/
 # 只安裝後端的 production 相依套件（前端已經 build 成靜態檔）
