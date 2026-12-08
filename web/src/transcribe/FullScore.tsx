@@ -4,6 +4,14 @@ import type { Note } from './engine';
 import { fmtTime } from './MidiPreview';
 import { buildScore, DURATIONS, Q_PER_BEAT, staffStep, vexKey, type Measure, type ScoreEvent } from './score';
 import { beatToSec, keySpec, secToBeat, type Timing } from './timing';
+import { useTheme } from '../theme';
+
+/**
+ * 深色主題的墨色，和五線譜檢視同一套：高音譜（右手）紫、低音譜（左手）藍、譜線調淡。紙的底色在 CSS。
+ * 淺色主題不傳，照 VexFlow 預設的白紙黑字畫。
+ */
+const DARK_INK = { ink: '#dfe3f2', line: 'rgba(255,255,255,0.28)', ledger: 'rgba(255,255,255,0.55)', treble: '#c4b5ff', bass: '#8fd8fb' };
+type Ink = typeof DARK_INK;
 
 /* 版面（px）。VexFlow 的 Stave 第一條線在 y + 40，線距 10（一級 = 5） */
 const PAD_X = 28;
@@ -30,6 +38,8 @@ interface Built {
   tv: Voice;
   bv: Voice;
   beams: Beam[];
+  /** beams 的前幾個是高音譜的（其餘是低音譜） */
+  trebleBeams: number;
   drawn: { ev: ScoreEvent; note: StaveNote; staff: 'treble' | 'bass' }[];
 }
 
@@ -37,6 +47,7 @@ interface Built {
 function buildMeasure(m: Measure, fifths: number): Built {
   const drawn: Built['drawn'] = [];
   const beams: Beam[] = [];
+  let trebleBeams = 0;
   const voices = (['treble', 'bass'] as const).map((staff) => {
     const notes = m[staff].map((ev) => {
       const rest = ev.pitches.length === 0;
@@ -59,9 +70,10 @@ function buildMeasure(m: Measure, fifths: number): Built {
     // 預設的符槓可以很斜（跟著音高大幅上下），放平一點比較好讀
     for (const b of bs) Object.assign(b.render_options, { max_slope: 0.1, min_slope: -0.1 });
     beams.push(...bs);
+    if (staff === 'treble') trebleBeams = beams.length;
     return voice;
   });
-  return { tv: voices[0], bv: voices[1], beams, drawn };
+  return { tv: voices[0], bv: voices[1], beams, trebleBeams, drawn };
 }
 
 /** 一個小節排版後在頁面上的位置，用來對播放游標、點譜跳轉 */
@@ -87,7 +99,7 @@ interface Layout {
 }
 
 /** 排版並把整份譜畫進 host（清掉原本的內容） */
-function render(host: HTMLDivElement, measures: Measure[], timing: Timing, width: number, title?: string): Layout {
+function render(host: HTMLDivElement, measures: Measure[], timing: Timing, width: number, title?: string, ink?: Ink): Layout {
   host.innerHTML = '';
   const key = keySpec(timing.fifths);
   const avail = width - PAD_X * 2;
@@ -159,6 +171,14 @@ function render(host: HTMLDivElement, measures: Measure[], timing: Timing, width
   const renderer = new Renderer(host, Renderer.Backends.SVG);
   renderer.resize(width, height);
   const ctx = renderer.getContext();
+  /** 接下來畫的東西用什麼顏色（淺色主題不動，用預設的黑） */
+  const pen = (color: string | undefined) => {
+    if (!color) return;
+    ctx.setFillStyle(color);
+    ctx.setStrokeStyle(color);
+  };
+  const staveOpts = ink ? { fill_style: ink.line } : undefined;
+  pen(ink?.ink);
   if (title) {
     ctx.save();
     ctx.setFont('Georgia, "Times New Roman", serif', 20);
@@ -191,8 +211,10 @@ function render(host: HTMLDivElement, measures: Measure[], timing: Timing, width
       const first = i === sys.from;
       let w = minW[i] * scale + (m.showMeter && !first ? meterW : 0);
       if (first) w += prefixW(m.showMeter);
-      const ts = new Stave(x, y, w);
-      const bs = new Stave(x, y + BASS_OFFSET, w);
+      const ts = new Stave(x, y, w, staveOpts);
+      const bs = new Stave(x, y + BASS_OFFSET, w, staveOpts);
+      if (ink) for (const st of [ts, bs]) st.setDefaultLedgerLineStyle({ strokeStyle: ink.ledger, lineWidth: 1.4 });
+      pen(ink?.ink);
       if (first) {
         ts.addClef('treble').addKeySignature(key);
         bs.addClef('bass').addKeySignature(key);
@@ -216,9 +238,12 @@ function render(host: HTMLDivElement, measures: Measure[], timing: Timing, width
       bs.setNoteStartX(startX);
       const b = buildMeasure(m, timing.fifths);
       new Formatter().joinVoices([b.tv]).joinVoices([b.bv]).format([b.tv, b.bv], ts.getNoteEndX() - startX - Stave.defaultPadding);
+      pen(ink?.treble);
       b.tv.draw(ctx, ts);
+      b.beams.slice(0, b.trebleBeams).forEach((beam) => beam.setContext(ctx).draw());
+      pen(ink?.bass);
       b.bv.draw(ctx, bs);
-      b.beams.forEach((beam) => beam.setContext(ctx).draw());
+      b.beams.slice(b.trebleBeams).forEach((beam) => beam.setContext(ctx).draw());
 
       const byQ = new Map<number, number>();
       for (const d of b.drawn) {
@@ -239,6 +264,7 @@ function render(host: HTMLDivElement, measures: Measure[], timing: Timing, width
   // 連結線：同一個音被拆成兩段（跨小節或拆成兩個音符值）
   for (const staff of ['treble', 'bass'] as const) {
     const list = allDrawn.filter((d) => d.staff === staff);
+    pen(ink?.[staff]);
     for (let i = 0; i + 1 < list.length; i++) {
       const a = list[i];
       const c = list[i + 1];
@@ -302,6 +328,7 @@ export default function FullScore({ notes, timing, title, duration, position, pl
   /** 滑鼠所在位置會跳到的音，點之前先用虛線框標出來 */
   const [hover, setHover] = useState<{ q: number; x: number; system: number } | null>(null);
   const lastSystem = useRef(-1);
+  const theme = useTheme();
 
   const measures = useMemo(() => buildScore(notes, timing), [notes, timing]);
 
@@ -333,7 +360,7 @@ export default function FullScore({ notes, timing, title, duration, position, pl
       try {
         lit.current.clear();
         lastSystem.current = -1;
-        setLayout(render(host, measures, timing, logicalW, title));
+        setLayout(render(host, measures, timing, logicalW, title, theme === 'dark' ? DARK_INK : undefined));
         setError(null);
       } catch (e) {
         console.error(e);
@@ -341,7 +368,7 @@ export default function FullScore({ notes, timing, title, duration, position, pl
       }
     }, 30);
     return () => clearTimeout(id);
-  }, [measures, timing, logicalW, ready, title]);
+  }, [measures, timing, logicalW, ready, title, theme]);
 
   // Esc 關閉、空白鍵播放 / 暫停；開著時背後的頁面不要捲
   useEffect(() => {
