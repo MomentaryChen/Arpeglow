@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **My songs** (MIDI preview): MIDI files you open and your recordings are saved in the browser (IndexedDB) and listed next to the drop zone, so you can click one to play or practise along without picking the file again. Audio to MIDI adds a "Save to my songs" button that stores the same MIDI file as the download. Songs are de-duplicated by content, sorted by last opened, can be deleted one by one, and are capped at 200. Nothing is uploaded; if IndexedDB is unavailable the list is hidden. The privacy policy now lists this storage.
+
 ### Changed
 
 - The README license section (English and 中文) now states that personal and commercial use is permitted, spells out the LICENSE / NOTICE obligations when distributing, and asks (without requiring) users to credit yt2MIDI. The intro page's license summary adds the same credit request.
