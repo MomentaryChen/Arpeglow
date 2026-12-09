@@ -228,7 +228,7 @@ export type PracticeState = ReturnType<typeof usePractice>;
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
-/** 練習中的控制列：選手、進度、目前要彈的音、重新開始、結束。tools 是跟彈時要留在這列的速度與節拍器 */
+/** 練習中的控制列：選手、進度、目前要彈的音、重新開始、結束。tools 是跟彈時要留在這列的節拍器 */
 export function PracticeBar({ state, inputConnected, tools }: { state: PracticeState; inputConnected: boolean; tools?: ReactNode }) {
   const p = state.practice;
   if (!p) return null;
