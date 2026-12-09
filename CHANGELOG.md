@@ -4,6 +4,32 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.2.0] - 2026-12-09
+
+Playback, practice and the score picked up the tools people use while learning a piece. The mobile app stays at 0.1.0 and is not part of this site release.
+
+### Added
+
+- **Slower playback, A–B loop, metronome, transpose and volume** (MIDI preview): speed is 0.5×, 0.75×, 1× or 1.25×. Slowing down stretches the song clock, so the piano samples stay at their original pitch. An A–B loop (at least 0.2 seconds) repeats in preview and in play-along; a practice loop starts the attempt again from A. A metronome follows the score's first tempo and meter, with an accent on the downbeat, and play-along can count in one bar first (off by default). Transpose shifts what you hear, practise and download by up to an octave without changing the key signature, and a volume slider sets the master gain. Speed, volume, transpose, metronome and count-in are remembered in this browser. The original audio plays only at 1×.
+- **Pin songs** in 「我的曲子」. Pinned songs stay at the top, and a local backup still uses format version 1: the pin is kept when it is present, and older backups still import.
+- **Play-along follows the score's hand split.** The notes you must play, and the ones the waterfall dims, follow the same left/right split as the two staves, including left-hand chords that cross middle C. Waterfall colours are unchanged. Notes that belong only to the other hand are ignored; a pitch the hand you are practising uses, or a pitch that is not in the piece, still counts as wrong.
+- **Missed notes.** A finished play-along run records which notes you missed (up to 400). The result card and the practice log can show them. Partial runs are still saved but do not count toward bests.
+- **Local backup of 「我的曲子」.** Export every saved song and recording to a JSON file and import it on another browser. Nothing is uploaded.
+- **MusicXML and print** from the full score.
+- **Edit ghost notes** on the Audio to MIDI piano roll before you download or save.
+- **Sustain pedal** in an imported MIDI file is honoured while you preview it.
+- **Intro demos.** The introduction page plays three short clips (practice, search, transcribe) loaded from this repository, so updating a clip does not require a new site image.
+
+### Changed
+
+- **Playback controls sit on two rows.** Play, time, the seek bar and volume are on the first row; the A–B range is drawn on the seek bar. Speed, loop and practice tools are grouped on the second row. While play-along is on, speed and the metronome move up onto the practice bar.
+- The README links the live demo and the introduction page.
+
+### Fixed
+
+- **Search matches traditional and simplified Han titles**, so a query in one form still finds a title written in the other.
+- Intro demo videos stay paused until you press play.
+
 ## [3.1.0] - 2026-12-09
 
 The website now opens on piano practice, and the repository includes a mobile app skeleton plus a native MIDI module. The mobile app stays at 0.1.0 and is not part of this site release.
