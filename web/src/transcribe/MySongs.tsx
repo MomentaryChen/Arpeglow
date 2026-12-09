@@ -15,19 +15,29 @@ function fmtDate(ms: number) {
   return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
-/** 曲庫清單（重新整理用 onSongsChanged）；不支援 IndexedDB 時 available = false */
+/**
+ * 曲庫清單（重新整理用 onSongsChanged）；不支援 IndexedDB 時 available = false。
+ * available 離開 null 的那一次渲染，songs 已經是這次 list() 的結果（同一個批次），
+ * 呼叫端可以據此決定要開最近一首還是示範曲。
+ */
 export function useSongList() {
   const [songs, setSongs] = useState<SongMeta[]>([]);
   const [available, setAvailable] = useState<boolean | null>(null);
 
   const refresh = useCallback(async () => {
     const lib = await songLibrary();
-    setAvailable(!!lib);
-    if (!lib) return;
+    if (!lib) {
+      setSongs([]);
+      setAvailable(false);
+      return;
+    }
     try {
-      setSongs(await lib.list());
+      const list = await lib.list();
+      setSongs(list);
+      setAvailable(true);
     } catch (e) {
       console.warn('[songs] list failed', e);
+      setAvailable(true);
     }
   }, []);
 

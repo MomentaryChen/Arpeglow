@@ -171,7 +171,7 @@ export default function TranscribePage() {
       const bytes = new Uint8Array(await midiBlob(base).arrayBuffer());
       const r = await lib.save({ name: `${base}.mid`, source: 'transcription', bytes, noteCount: notes.length, duration: audio?.duration ?? 0 });
       if (r.status === 'full') {
-        setSave({ kind: 'error', message: `我的曲子已經存滿 ${MAX_SONGS} 首，請先到 MIDI 試聽刪掉一些` });
+        setSave({ kind: 'error', message: `我的曲子已經存滿 ${MAX_SONGS} 首，請先到練習頁的「我的曲子」刪掉一些` });
         return;
       }
       notifySongsChanged();
@@ -208,7 +208,7 @@ export default function TranscribePage() {
         </p>
         <span className="privacy-pill">🔒 轉譜在你的電腦上完成，檔案不會上傳到伺服器</span>
         <p className="cross">
-          已經有 MIDI 檔？到 <Link to="/midi">MIDI 試聽</Link> 直接聽。
+          已經有 MIDI 檔？到 <Link to="/midi">練習</Link> 直接聽。
         </p>
       </div>
 
@@ -318,7 +318,7 @@ export default function TranscribePage() {
                 ⬇ 下載 MIDI
               </button>
               {canSave && (
-                <button className="btn" onClick={() => void saveToLibrary()} disabled={notes.length === 0 || save.kind === 'saving' || save.kind === 'saved'} title="存在這個瀏覽器裡，之後在 MIDI 試聽的「我的曲子」直接點開彈奏、練習">
+                <button className="btn" onClick={() => void saveToLibrary()} disabled={notes.length === 0 || save.kind === 'saving' || save.kind === 'saved'} title="存在這個瀏覽器裡，之後在練習頁的「我的曲子」直接點開彈奏、練習">
                   {save.kind === 'saved' ? '✓ 已存到我的曲子' : save.kind === 'saving' ? '儲存中…' : '🎼 存到我的曲子'}
                 </button>
               )}
@@ -326,7 +326,7 @@ export default function TranscribePage() {
                 <div className="muted small">
                   到{' '}
                   <Link to="/midi" onClick={showMySongsTab}>
-                    MIDI 試聽
+                    練習
                   </Link>{' '}
                   的「我的曲子」開啟練習
                 </div>

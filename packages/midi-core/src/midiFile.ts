@@ -1,6 +1,18 @@
-import { Midi } from '@tonejs/midi';
+import type { Midi as MidiType } from '@tonejs/midi';
+import * as ToneMidi from '@tonejs/midi';
 import type { Note } from './note';
 import { timingFromMidi, type Timing } from './timing';
+
+/**
+ * @tonejs/midi 的 main 是 UMD bundle。Vite / Metro 的 namespace 上有具名的 Midi；
+ * Node ESM 只給 default（Midi 在 default 裡面）。兩種都接，這個檔案才能同時給瀏覽器、App 與 Node 測試用。
+ */
+const Midi: typeof MidiType = (() => {
+  const ns = ToneMidi as unknown as { Midi?: typeof MidiType; default?: { Midi?: typeof MidiType } };
+  const ctor = ns.Midi ?? ns.default?.Midi;
+  if (!ctor) throw new Error('無法載入 MIDI 解析器');
+  return ctor;
+})();
 
 /** 一般鋼琴 MIDI 都在幾十 KB 以內，5 MB 已經很寬鬆 */
 export const MAX_MIDI_BYTES = 5 * 1024 * 1024;
@@ -30,7 +42,7 @@ export async function readMidiFile(file: { size: number; arrayBuffer(): Promise<
 /** 解析 MIDI 內容：合併所有軌，略過鼓組（第 10 聲道）。開檔與從「我的曲子」開啟共用 */
 export function parseMidiBytes(bytes: Uint8Array): ParsedMidi {
   if (bytes.length > MAX_MIDI_BYTES) throw new Error(`檔案太大（上限 ${MAX_MIDI_BYTES / 1024 / 1024} MB）`);
-  let midi: Midi;
+  let midi: MidiType;
   try {
     midi = new Midi(bytes);
   } catch {

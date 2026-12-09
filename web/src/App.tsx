@@ -83,6 +83,7 @@ function PublicApp() {
   const [page, setPage] = useState(1);
   const abortRef = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const navMoreRef = useRef<HTMLDetailsElement>(null);
 
   // 點影片才開啟面板（桌面：置中視窗；手機：全螢幕），返回鍵 / ESC 可關閉
   const isMobile = useMediaQuery(MOBILE_QUERY);
@@ -105,8 +106,11 @@ function PublicApp() {
     addEventListener('popstate', onPop);
     return () => removeEventListener('popstate', onPop);
   }, []);
-  // 換頁時關閉面板
+  // 換頁時關閉面板，也收起「取得曲子」
   useEffect(() => setSheetOpen(false), [path]);
+  useEffect(() => {
+    if (navMoreRef.current) navMoreRef.current.open = false;
+  }, [path, query]);
   useEffect(() => {
     if (!sheetOpen) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeSheet();
@@ -144,7 +148,7 @@ function PublicApp() {
   }, [consented]);
 
   useEffect(() => {
-    document.title = config ? `${config.siteName} — 找 MIDI、轉譜、練琴` : document.title;
+    document.title = config ? `${config.siteName} — 練琴、找 MIDI、轉譜` : document.title;
   }, [config]);
 
   function select(v: VideoResult) {
@@ -269,7 +273,7 @@ function PublicApp() {
     ) : path === '/privacy' ? (
       <PrivacyPage config={cfg} />
     ) : null;
-  // 轉譜頁和 MIDI 試聽不使用 YouTube API、也不記錄使用紀錄，不需要先同意
+  // 轉譜頁和練習頁不使用 YouTube API、也不記錄使用紀錄，不需要先同意
   const standalone =
     legal ??
     (path === '/transcribe' ? (
@@ -277,12 +281,14 @@ function PublicApp() {
         <TranscribePage />
       </Suspense>
     ) : path === '/midi' ? (
-      <Suspense fallback={<div className="empty">載入 MIDI 試聽…</div>}>
+      <Suspense fallback={<div className="empty">載入練習…</div>}>
         <MidiPreviewPage />
       </Suspense>
     ) : path === '/practice' ? (
       <PracticeLogPage />
     ) : null);
+  // 首頁空閒時是練習的正門，不把「取得曲子」標成使用中；有搜尋結果才算在找曲子
+  const findingSong = !standalone && !!query;
   const isHome = !standalone && !query;
 
   const searchBox = (size: 'md' | 'lg') => (
@@ -292,7 +298,7 @@ function PublicApp() {
       onChange={setInput}
       onSubmit={search}
       loading={loading && page === 1}
-      autoFocus={size === 'lg'}
+      autoFocus={false}
       inputRef={inputRef}
     />
   );
@@ -306,23 +312,31 @@ function PublicApp() {
             <span className="brand-name">{cfg.siteName}</span>
           </a>
           <nav className="nav" aria-label="主要功能">
-            <a
-              href="/"
-              className={!standalone ? 'active' : ''}
-              onClick={(e) => (e.preventDefault(), goHome())}
-            >
-              {/* 手機上只顯示「找曲子」，五個選單才放得下 */}
-              <span className="nav-feature">yt2MIDI </span>找曲子
-            </a>
-            <Link to="/transcribe" className={path === '/transcribe' ? 'active' : ''}>
-              音檔轉 MIDI
-            </Link>
             <Link to="/midi" className={path === '/midi' ? 'active' : ''}>
-              MIDI 試聽
+              練習
             </Link>
             <Link to="/practice" className={path === '/practice' ? 'active' : ''}>
               練習紀錄
             </Link>
+            <details ref={navMoreRef} className="nav-more">
+              <summary className={path === '/transcribe' || findingSong ? 'active' : ''}>取得曲子</summary>
+              <div className="nav-menu">
+                <a
+                  href="/"
+                  className={findingSong ? 'active' : ''}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    if (navMoreRef.current) navMoreRef.current.open = false;
+                    goHome();
+                  }}
+                >
+                  找曲子
+                </a>
+                <Link to="/transcribe" className={path === '/transcribe' ? 'active' : ''}>
+                  音檔轉 MIDI
+                </Link>
+              </div>
+            </details>
             <Link to="/intro" className={`nav-about${path === '/intro' ? ' active' : ''}`}>
               介紹
             </Link>
@@ -503,8 +517,8 @@ function PublicApp() {
             YouTube 提供。
           </p>
           <nav>
+            <Link to="/midi">練習</Link>
             <Link to="/transcribe">音檔轉 MIDI</Link>
-            <Link to="/midi">MIDI 試聽</Link>
             <Link to="/intro">功能介紹</Link>
             <Link to="/about">關於本站</Link>
             <Link to="/intro#open-source">原始碼公開</Link>

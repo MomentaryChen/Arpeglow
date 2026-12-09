@@ -27,7 +27,7 @@ const TOC: [id: string, label: string][] = [
   ['features', '功能總覽'],
   ['search', 'yt2MIDI 找曲子'],
   ['transcribe', '音檔轉 MIDI'],
-  ['preview', 'MIDI 試聽'],
+  ['preview', '練習'],
   ['privacy', '隱私與安全'],
   ['faq', '常見問題'],
   ['open-source', '原始碼公開'],
@@ -82,12 +82,15 @@ export function IntroPage({ config }: { config: SiteConfig }) {
       <header className="intro-hero">
         <h1>認識 {name}</h1>
         <p className="lead">
-          {name} 陪你<strong>從找曲子到彈出來</strong>：先用 yt2MIDI <strong>從 YouTube 找創作者分享的 MIDI</strong>，
-          找不到就<strong>把音檔用 AI 轉成 MIDI</strong>，再<strong>在瀏覽器試聽、跟著練習</strong>。免費、不用註冊，而且原始碼公開。
+          {name} 陪你<strong>打開琴，跟著彈</strong>：看著瀑布音符，用螢幕鍵盤、電腦鍵盤或 MIDI 琴練習。沒有檔案也能先練示範曲「歡樂頌」。
+          想換一首，再用 yt2MIDI <strong>找 MIDI</strong>，或<strong>把音檔轉成 MIDI</strong>。免費、不用註冊，而且原始碼公開。
         </p>
         <div className="intro-actions">
-          <Link to="/" className="btn primary lg">
-            🔍 用 yt2MIDI 找曲子
+          <Link to="/midi" className="btn primary lg">
+            🎹 開始練習
+          </Link>
+          <Link to="/" className="btn lg">
+            🔍 找曲子
           </Link>
           <Link to="/transcribe" className="btn lg">
             🎙 音檔轉 MIDI
@@ -110,6 +113,19 @@ export function IntroPage({ config }: { config: SiteConfig }) {
         <div className="intro-features">
           <div className="feature">
             <div className="feature-icon" aria-hidden>
+              🎹
+            </div>
+            <h3>練習</h3>
+            <p>
+              看著瀑布、五線譜或卷簾跟著彈，鍵盤會亮起正在按的鍵。沒有檔案也能先練內建示範曲「歡樂頌」，不必上傳；也可以開啟 MIDI
+              檔或接上 MIDI 鋼琴跟著彈、記錄練習分數（連接鋼琴要用電腦上的 Chrome 或 Firefox，Safari 與 iPhone／iPad 不支援）。
+            </p>
+            <Link to="/midi" className="btn">
+              開始練習 →
+            </Link>
+          </div>
+          <div className="feature">
+            <div className="feature-icon" aria-hidden>
               🔍
             </div>
             <h3>yt2MIDI 找曲子</h3>
@@ -126,16 +142,6 @@ export function IntroPage({ config }: { config: SiteConfig }) {
             <p>上傳一段錄音，AI 在你的瀏覽器裡把它轉成音符。可以邊聽邊和原音比對、看五線譜，調好再下載 MIDI。</p>
             <Link to="/transcribe" className="btn">
               開始轉譜 →
-            </Link>
-          </div>
-          <div className="feature">
-            <div className="feature-icon" aria-hidden>
-              🎹
-            </div>
-            <h3>MIDI 試聽</h3>
-            <p>手上有 MIDI 檔？用鋼琴音色播放，同時用瀑布、五線譜或卷簾看曲子，鍵盤會亮起正在按的鍵；也可以接上 MIDI 鋼琴跟著彈、記錄練習分數（連接鋼琴要用電腦上的 Chrome 或 Firefox，Safari 與 iPhone／iPad 不支援）。</p>
-            <Link to="/midi" className="btn">
-              試聽 MIDI →
             </Link>
           </div>
         </div>
@@ -217,10 +223,15 @@ export function IntroPage({ config }: { config: SiteConfig }) {
       </section>
 
       <section id="preview">
-        <h2>🎹 MIDI 試聽：怎麼用</h2>
+        <h2>🎹 練習：怎麼用</h2>
         <Steps
           items={[
-            ['選擇 MIDI 檔', <>到<Link to="/midi">MIDI 試聽</Link>，拖曳或選擇 .mid / .midi 檔，檔案只在瀏覽器裡讀取。</>],
+            [
+              '開始練習',
+              <>
+                到<Link to="/midi">練習</Link>，沒有檔案就先練內建示範曲「歡樂頌」，也可以開啟 .mid / .midi 檔或「我的曲子」。檔案只在瀏覽器裡讀取。
+              </>,
+            ],
             ['播放', <>用真實鋼琴取樣的音色播放（音色還在載入時先用簡易音色），可以拖曳進度條跳到任何位置；鼓組音軌會自動略過。</>],
             [
               '看譜練習',
