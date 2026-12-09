@@ -14,7 +14,7 @@ import { detectTempo } from '@arpeglow/midi-core/tempo';
 import { assumedTiming, type Timing } from '@arpeglow/midi-core/timing';
 import { loopAroundMiss, loopRange, PLAYBACK_RATES, stepNoteEnd, transposeNotes, type PlaybackRate } from '@arpeglow/midi-core/playback'; // pragma: allowlist secret
 import { Waterfall } from './Waterfall';
-import { loadCountIn, loadListenHand, loadMetronome, loadRate, loadTranspose, loadVolume, saveCountIn, saveListenHand, saveMetronome, saveRate, saveTranspose, saveVolume, type ListenHand } from './transportPrefs';
+import { clampStageZoom, loadCountIn, loadListenHand, loadMetronome, loadRate, loadStageZoom, loadTranspose, loadVolume, saveCountIn, saveListenHand, saveMetronome, saveRate, saveStageZoom, saveTranspose, saveVolume, type ListenHand } from './transportPrefs';
 import { notesForHand } from './listenHand';
 
 export function fmtTime(sec: number) {
@@ -110,6 +110,9 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   const [metro, setMetro] = useState(loadMetronome);
   const [countInOn, setCountInOn] = useState(loadCountIn);
   const [listenHand, setListenHand] = useState<ListenHand>(loadListenHand);
+  const [stageZoom, setStageZoom] = useState(loadStageZoom);
+  const [full, setFull] = useState(false);
+  const stageRef = useRef<HTMLDivElement>(null);
   const [markA, setMarkA] = useState<number | null>(null);
   const [markB, setMarkB] = useState<number | null>(null);
   const [piano, setPiano] = useState<PianoState>('loading');
@@ -323,6 +326,44 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   }, [volume, rate, metro, practice.on, practice.running, scoreTiming]);
   const running = playing || practice.running;
 
+  useEffect(() => {
+    const onChange = () => setFull(document.fullscreenElement === stageRef.current);
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
+  useEffect(() => {
+    if (!full || document.fullscreenElement) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFull(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [full]);
+
+  function changeZoom(next: number) {
+    const z = clampStageZoom(next);
+    setStageZoom(z);
+    saveStageZoom(z);
+  }
+
+  async function toggleFull() {
+    const el = stageRef.current;
+    if (!el) return;
+    if (document.fullscreenElement === el) {
+      await document.exitFullscreen();
+      return;
+    }
+    if (full) {
+      setFull(false);
+      return;
+    }
+    try {
+      await el.requestFullscreen();
+    } catch {
+      setFull(true);
+    }
+  }
+
   async function togglePlay() {
     if (practice.on) return practice.toggleRun();
     const p = player();
@@ -438,7 +479,11 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   );
 
   return (
-    <div className={scoreOpen ? 'preview score-open' : 'preview'}>
+    <div
+      ref={stageRef}
+      className={`preview${scoreOpen ? ' score-open' : ''}${full ? ' stage-full' : ''}`}
+      style={{ ['--stage-zoom' as string]: String(stageZoom) }}
+    >
       <div className="player-bar">
         <div className="player-main">
         <button className="play" onClick={togglePlay} aria-label={running ? '暫停' : '播放'}>
@@ -614,6 +659,17 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         <button className="btn score-btn" onClick={() => setScoreOpen(true)}>
           🎼 全譜
         </button>
+        <span className="stage-zoom" title="放大譜面和鍵盤。滿版時整頁都是練習">
+          <button type="button" onClick={() => changeZoom(stageZoom / 1.25)} disabled={stageZoom <= 1} aria-label="縮小">
+            －
+          </button>
+          <button type="button" className={full ? 'on' : ''} aria-pressed={full} onClick={() => void toggleFull()}>
+            {full ? '離開滿版' : '滿版'}
+          </button>
+          <button type="button" onClick={() => changeZoom(stageZoom * 1.25)} disabled={stageZoom >= 2} aria-label="放大">
+            ＋
+          </button>
+        </span>
         {views.has('fall') && (
           <span className="roll-zoom" title="瀑布落下的速度">
             <span className="muted small">瀑布</span>
@@ -623,6 +679,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         )}
       </div>
 
+      <div className="stage-fit">
       {practice.on && (
         <PracticeBar
           state={practice}
@@ -661,22 +718,6 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         </Suspense>
       )}
       {views.has('roll') && <PianoRoll notes={heard} duration={duration} position={bgPosition} follow={running} onSeek={seek} />}
-      {scoreOpen && (
-        <Suspense fallback={<div className="score-overlay"><div className="score-busy muted">載入樂譜…</div></div>}>
-          <FullScore
-            notes={heard}
-            timing={scoreTiming}
-            title={title}
-            duration={duration}
-            position={position}
-            playing={running}
-            onTogglePlay={togglePlayRef}
-            onSeek={seek}
-            onClose={closeScore}
-            onBpm={timing && !timing.assumed ? undefined : setBpm}
-          />
-        </Suspense>
-      )}
 
       <PianoKeyboard
         notes={heard}
@@ -698,6 +739,23 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           ) : undefined
         }
       />
+      </div>
+      {scoreOpen && (
+        <Suspense fallback={<div className="score-overlay"><div className="score-busy muted">載入樂譜…</div></div>}>
+          <FullScore
+            notes={heard}
+            timing={scoreTiming}
+            title={title}
+            duration={duration}
+            position={position}
+            playing={running}
+            onTogglePlay={togglePlayRef}
+            onSeek={seek}
+            onClose={closeScore}
+            onBpm={timing && !timing.assumed ? undefined : setBpm}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

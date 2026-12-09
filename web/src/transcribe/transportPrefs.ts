@@ -9,9 +9,21 @@ const VOLUME_KEY = 'yt2midi.volume';
 const METRO_KEY = 'yt2midi.metronome';
 const COUNT_IN_KEY = 'yt2midi.countIn';
 const LISTEN_HAND_KEY = 'yt2midi.listenHand';
+const STAGE_ZOOM_KEY = 'yt2midi.stageZoom';
 
 /** 試聽要聽哪隻手。沒記過是雙手 */
 export type ListenHand = 'both' | 'right' | 'left';
+
+/** 譜面和鍵盤的縮放。1 是原本大小，滿版練習時可以放大 */
+export const STAGE_ZOOMS = [1, 1.25, 1.5, 2] as const;
+export type StageZoom = (typeof STAGE_ZOOMS)[number];
+
+export function clampStageZoom(n: number): StageZoom {
+  if (!Number.isFinite(n)) return 1;
+  let best: StageZoom = 1;
+  for (const z of STAGE_ZOOMS) if (Math.abs(z - n) < Math.abs(best - n)) best = z;
+  return best;
+}
 
 function read(key: string): string | null {
   try {
@@ -86,4 +98,14 @@ export function loadListenHand(): ListenHand {
 
 export function saveListenHand(hand: ListenHand) {
   write(LISTEN_HAND_KEY, hand);
+}
+
+export function loadStageZoom(): StageZoom {
+  const raw = read(STAGE_ZOOM_KEY);
+  if (raw === null || raw === '') return 1;
+  return clampStageZoom(Number(raw));
+}
+
+export function saveStageZoom(zoom: number) {
+  write(STAGE_ZOOM_KEY, String(clampStageZoom(zoom)));
 }
