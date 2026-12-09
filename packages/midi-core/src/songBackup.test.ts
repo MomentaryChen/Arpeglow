@@ -170,6 +170,37 @@ describe('曲子備份', () => {
     assert.deepEqual((await room.lib.list()).map((s) => s.name).sort(), ['a.mid', 'b.mid']);
   });
 
+  test('釘選跟著備份走，舊備份沒有這個欄位也能匯入', async () => {
+    const first = setup();
+    const saved = await first.lib.save(input(bytes(4, 5), 'pin.mid'));
+    assert.equal(saved.status, 'added');
+    if (saved.status !== 'added') return;
+    await first.lib.setPinned(saved.meta.key, true, 42);
+    const backup = await exportSongBackup(first.lib, new Date('2026-06-01T00:00:00.000Z'));
+    assert.equal(backup.songs[0].pinned, true);
+    assert.equal(backup.songs[0].pinnedAt, 42);
+
+    const second = setup();
+    await importSongBackup(second.lib, backup);
+    const pinned = (await second.lib.list())[0];
+    assert.equal(pinned.name, 'pin.mid');
+    assert.equal(pinned.pinned, true);
+    assert.equal(pinned.pinnedAt, 42);
+
+    const plain = {
+      ...backup,
+      songs: backup.songs.map((song) => {
+        const next = { ...song };
+        delete next.pinned;
+        delete next.pinnedAt;
+        return next;
+      }),
+    };
+    const third = setup();
+    await importSongBackup(third.lib, plain);
+    assert.equal((await third.lib.list())[0].pinned, undefined);
+  });
+
   test('不是這個格式的 JSON 以繁體中文拒絕，而且不會寫入', async () => {
     const { lib, store } = setup();
     await lib.save(input(bytes(1), 'keep.mid'));

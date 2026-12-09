@@ -15,6 +15,8 @@ import {
 import { getAudioContext } from './audio';
 import { detectTempo, estimatePhase, TEMPO_MIN_CONFIDENCE } from '@arpeglow/midi-core/tempo';
 import { fmtTime as fmt, MidiPreview } from './MidiPreview';
+import { transposeNotes } from '@arpeglow/midi-core/playback'; // pragma: allowlist secret
+import { loadTranspose } from './transportPrefs';
 import { Link } from '../router';
 import { fileSongKey } from '@arpeglow/midi-core/songKey';
 import { MAX_SONGS } from '@arpeglow/midi-core/songLibrary';
@@ -261,7 +263,11 @@ export default function TranscribePage() {
 
   const baseName = () => file?.name.replace(/\.[^.]+$/, '') || 'transcription';
   /** 下載與存到我的曲子用同一份檔案 */
-  const midiBlob = (base: string) => toMidiFile(notes, base, { bpm, phase: estimatePhase(notes, bpm), quantize });
+  const midiBlob = (base: string) => {
+    const semi = loadTranspose();
+    const src = semi ? transposeNotes(notes, semi) : notes;
+    return toMidiFile(src, base, { bpm, phase: estimatePhase(src, bpm), quantize });
+  };
 
   async function saveToLibrary() {
     if (!file || notes.length === 0) return;
