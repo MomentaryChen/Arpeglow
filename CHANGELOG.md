@@ -4,7 +4,9 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [3.1.0] - 2026-12-09
+
+The website now opens on piano practice, and the repository includes a mobile app skeleton plus a native MIDI module. The mobile app stays at 0.1.0 and is not part of this site release.
 
 ### Changed
 
