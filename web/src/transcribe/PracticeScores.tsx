@@ -244,7 +244,6 @@ export function PracticeRecord({
       correct: stats.correct,
       wrong: stats.wrong,
       elapsedMs: Math.round(stats.elapsedMs),
-      misses: stats.misses.slice(0, 400),
     })
       .then(() => {
         if (!alive) return;
@@ -313,28 +312,6 @@ export function PracticeRecord({
 
 const HANDS: Hand[] = ['both', 'right', 'left'];
 const RECENT = 10;
-const NOTE_NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
-/** 跟 PracticePanel 的音名相同：60 → C4 */
-export const practiceNoteName = (p: number) => `${NOTE_NAMES[p % 12]}${Math.floor(p / 12) - 1}`;
-
-/** 這首曲子已載入的練習裡，按錯次數最多的音（同分較低的音在前） */
-export function topMissedNotes(
-  sessions: { misses?: number[] | null }[],
-  limit = 5,
-): { pitch: number; name: string; count: number }[] {
-  const counts = new Map<number, number>();
-  for (const s of sessions) {
-    if (!Array.isArray(s.misses)) continue;
-    for (const p of s.misses) {
-      if (typeof p !== 'number' || !Number.isInteger(p)) continue;
-      counts.set(p, (counts.get(p) ?? 0) + 1);
-    }
-  }
-  return [...counts.entries()]
-    .sort((a, b) => b[1] - a[1] || a[0] - b[0])
-    .slice(0, limit)
-    .map(([pitch, count]) => ({ pitch, name: practiceNoteName(pitch), count }));
-}
 
 /** 一個練習人一首曲子的紀錄：最佳成績、正確率趨勢（只算從頭彈到尾的）、最近幾次 */
 export function SongHistory({
@@ -370,8 +347,6 @@ export function SongHistory({
   if (error) return <div className="error-text small">讀取紀錄失敗：{error}</div>;
   if (!rows) return <div className="muted small">讀取紀錄…</div>;
   if (!rows.length) return <div className="muted small">還沒有紀錄。</div>;
-
-  const missed = topMissedNotes(rows);
 
   // 沒指定手：用練最多次的那一手
   const counts = HANDS.map((h) => rows.filter((r) => r.hand === h).length);
@@ -472,19 +447,6 @@ export function SongHistory({
             </tbody>
           </table>
         </>
-      )}
-      {missed.length > 0 && (
-        <div className="song-history-misses">
-          <span className="muted small">常錯的音</span>
-          <ol>
-            {missed.map((m) => (
-              <li key={m.pitch}>
-                {m.name}
-                <span className="muted"> × {m.count}</span>
-              </li>
-            ))}
-          </ol>
-        </div>
       )}
     </div>
   );

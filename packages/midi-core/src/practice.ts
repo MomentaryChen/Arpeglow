@@ -61,8 +61,6 @@ export interface PracticeStats {
   accuracy: number | null;
   /** 從第一次按鍵到彈完最後一組（毫秒）；還沒按鍵時是 0 */
   elapsedMs: number;
-  /** 按錯的音（MIDI 音高），依按下的順序，最多 400 個 */
-  misses: number[];
 }
 
 export type PressResult = 'hit' | 'step' | 'wrong' | 'ignored';
@@ -80,8 +78,6 @@ export class Practice {
   private cleanSteps = 0;
   private startMs: number | null = null;
   private endMs: number | null = null;
-  /** 這次練習按錯的音高（seek 歸零） */
-  private missPitches: number[] = [];
 
   constructor(
     readonly steps: Step[],
@@ -109,7 +105,6 @@ export class Practice {
     this.stepHadWrong = false;
     this.startMs = null;
     this.endMs = null;
-    this.missPitches = [];
   }
 
   /**
@@ -124,7 +119,6 @@ export class Practice {
       this.wrong.add(pitch);
       this.wrongCount++;
       this.stepHadWrong = true;
-      this.missPitches.push(pitch);
       return 'wrong';
     }
     if (this.hit.has(pitch)) return 'ignored';
@@ -162,7 +156,6 @@ export class Practice {
       wrong: this.wrongCount,
       accuracy: total ? this.correct / total : null,
       elapsedMs: this.startMs === null ? 0 : (this.endMs ?? nowMs) - this.startMs,
-      misses: this.missPitches.slice(0, 400),
     };
   }
 }

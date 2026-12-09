@@ -3,7 +3,7 @@ import type { Db } from './db.js';
 import { AppError } from './errors.js';
 
 /**
- * 跟彈練習的分數紀錄（server/migrations/003_practice.sql、004_practice_misses.sql）
+ * 跟彈練習的分數紀錄（server/migrations/003_practice.sql）
  *
  * - 不需要登入：擁有者是匿名訪客 ID（前端放在 X-Visitor-Id header）。訪客 ID 就是唯一的憑證，
  *   所以每個讀寫都要比對 visitor_id，不是自己的一律當作不存在（404），不透露別人的資料是否存在
@@ -20,8 +20,6 @@ export const MAX_PLAYERS = 20;
 export const MAX_SESSIONS_PER_SONG = 500;
 export const MAX_NICKNAME_LEN = 30;
 export const MAX_TITLE_LEN = 200;
-/** 一次練習最多記幾個錯音 */
-export const MAX_MISSES = 400;
 /** 最後一次練習後保留幾天 */
 export const RETENTION_DAYS = 365;
 
@@ -46,8 +44,6 @@ export interface SessionInput {
   correct: number;
   wrong: number;
   elapsedMs: number;
-  /** 按錯的音高（MIDI）。沒帶當空陣列 */
-  misses?: number[];
 }
 
 export interface SessionRow {
@@ -62,8 +58,6 @@ export interface SessionRow {
   /** 0–1；沒有按鍵時 null（不會發生：steps > 0 至少彈對一個音） */
   accuracy: number | null;
   elapsedMs: number;
-  /** 按錯的音高（MIDI），依按下順序 */
-  misses: number[];
   /** 從頭彈到尾（只有完整的一次才拿來比最佳成績、畫趨勢） */
   full: boolean;
   createdAt: string;
@@ -101,35 +95,6 @@ export function sessionProblem(s: SessionInput): string | null {
   if (s.cleanSteps > s.steps) return '一次彈對的組數超過彈完的組數';
   if (s.correct < s.steps) return '彈對的音少於彈完的組數';
   return null;
-}
-
-function isMissPitch(x: unknown): x is number {
-  return typeof x === 'number' && Number.isInteger(x) && x >= 0 && x <= 127;
-}
-
-/**
- * 建立練習紀錄時的錯音。
- * 沒帶欄位 → []；不是陣列、或超過 400 個 → 錯誤訊息；不是 0–127 整數的元素丟掉。
- */
-export function cleanMisses(v: unknown): number[] | string {
-  if (v === undefined) return [];
-  if (!Array.isArray(v)) return '錯音必須是陣列';
-  if (v.length > MAX_MISSES) return `錯音最多 ${MAX_MISSES} 個`;
-  return v.filter(isMissPitch);
-}
-
-/** 從資料庫讀回的錯音。壞掉的值當成沒有，不讓整筆紀錄讀取失敗 */
-export function storedMisses(v: unknown): number[] {
-  let raw = v;
-  if (typeof raw === 'string') {
-    try {
-      raw = JSON.parse(raw);
-    } catch {
-      return [];
-    }
-  }
-  if (!Array.isArray(raw)) return [];
-  return raw.filter(isMissPitch).slice(0, MAX_MISSES);
 }
 
 const ISO = (d: Date | string) => (d instanceof Date ? d.toISOString() : d);
@@ -184,12 +149,10 @@ export class PracticeStore {
   async saveSession(visitorId: string, s: SessionInput): Promise<{ created: boolean } | null> {
     return this.db.tx(async (c) => {
       if (!(await ensurePlayer(c, visitorId, s.playerId, null))) return null;
-      const misses = cleanMisses(s.misses);
-      if (typeof misses === 'string') throw new AppError(400, 'INVALID_PRACTICE', misses);
       const r = await c.query(
         `INSERT INTO practice_sessions
-           (id, player_id, song_key, song_title, hand, start_step, steps, total_steps, clean_steps, correct, wrong, elapsed_ms, misses)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb)
+           (id, player_id, song_key, song_title, hand, start_step, steps, total_steps, clean_steps, correct, wrong, elapsed_ms)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
          ON CONFLICT (id) DO NOTHING`,
         [
           s.id,
@@ -204,7 +167,6 @@ export class PracticeStore {
           s.correct,
           s.wrong,
           s.elapsedMs,
-          JSON.stringify(misses),
         ],
       );
       const created = (r.rowCount ?? 0) > 0;
@@ -227,7 +189,7 @@ export class PracticeStore {
       const own = await p.query(`SELECT 1 FROM practice_players WHERE id = $1 AND visitor_id = $2`, [playerId, visitorId]);
       if (!own.rowCount) return null;
       const r = await p.query(
-        `SELECT id, hand, start_step, steps, total_steps, clean_steps, correct, wrong, elapsed_ms, misses, created_at
+        `SELECT id, hand, start_step, steps, total_steps, clean_steps, correct, wrong, elapsed_ms, created_at
            FROM practice_sessions
           WHERE player_id = $1 AND song_key = $2
           ORDER BY created_at, id`,
@@ -244,7 +206,6 @@ export class PracticeStore {
         wrong: x.wrong,
         accuracy: x.correct + x.wrong ? x.correct / (x.correct + x.wrong) : null,
         elapsedMs: x.elapsed_ms,
-        misses: storedMisses(x.misses),
         full: x.start_step === 0 && x.steps === x.total_steps,
         createdAt: ISO(x.created_at),
       }));

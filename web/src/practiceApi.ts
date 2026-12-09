@@ -27,8 +27,6 @@ export interface SessionRecord {
   wrong: number;
   accuracy: number | null;
   elapsedMs: number;
-  /** 按錯的音高（MIDI），依按下順序 */
-  misses: number[];
   /** 從頭彈到尾 */
   full: boolean;
   createdAt: string;
@@ -57,8 +55,6 @@ export interface NewSession {
   correct: number;
   wrong: number;
   elapsedMs: number;
-  /** 按錯的音高；沒帶時伺服器當空陣列 */
-  misses?: number[];
 }
 
 export const HAND_LABEL: Record<Hand, string> = { both: '雙手', right: '右手', left: '左手' };
