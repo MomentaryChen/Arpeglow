@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
+import { foldHan, HAN_FOLD_COUNT } from './hanFold.js';
 import { normalizeText, queryTerms, scoreRelevance } from './relevance.js';
 import { sortRecommended, type VideoResult } from './youtube.js';
 
@@ -26,6 +27,17 @@ describe('queryTerms', () => {
   test('全形字轉半形', () => {
     assert.equal(normalizeText('ＭＩＤＩ　Ｔｅｓｔ！'), 'midi test');
     assert.deepEqual(queryTerms('Ｌｅｍｏｎ'), ['lemon']);
+  });
+  test('漢字折成簡體；同形字與假名不動', () => {
+    assert.ok(HAN_FOLD_COUNT >= 400);
+    const pairs = '氣气愛爱樂乐東东門门開开關关雲云風风鳥鸟龍龙國国對对這这還还發发後后裏里紅红藍蓝綠绿黃黄書书車车見见來来時时間间長长頭头體体雙双聲声';
+    for (let i = 0; i < [...pairs].length; i += 2) {
+      const chars = [...pairs];
+      assert.equal(foldHan(chars[i]!), chars[i + 1]);
+    }
+    assert.equal(foldHan('雨花面心歌'), '雨花面心歌');
+    assert.equal(foldHan('にけるピアノ'), 'にけるピアノ');
+    assert.equal(foldHan(foldHan('告白氣球')), '告白气球');
   });
 });
 
@@ -60,8 +72,19 @@ describe('scoreRelevance', () => {
     assert.equal(scoreRelevance(queryTerms('all of me'), 'Allegro in C major', 'smell of rain').relevant, false);
     assert.equal(scoreRelevance(queryTerms('all of me'), 'John Legend - All of Me', '').relevant, true);
   });
-  test('已知限制：繁體查詢對不上簡體標題', () => {
-    assert.equal(scoreRelevance(queryTerms('告白氣球'), '周杰伦 告白气球 钢琴', '').relevant, false);
+  test('繁體查詢對上簡體標題，簡體查詢也對上繁體標題', () => {
+    const trad = scoreRelevance(queryTerms('告白氣球'), '周杰伦 告白气球 钢琴', '');
+    assert.deepEqual(trad, { relevance: 1, relevant: true });
+    const simp = scoreRelevance(queryTerms('告白气球'), '周杰倫 告白氣球 鋼琴', '');
+    assert.deepEqual(simp, { relevance: 1, relevant: true });
+    assert.equal(
+      scoreRelevance(queryTerms('告白氣球'), 'Synthesia #12', '今天弹的是周杰伦的告白气球').relevant,
+      true,
+    );
+  });
+  test('無關的中文標題仍然不相關', () => {
+    assert.equal(scoreRelevance(queryTerms('告白氣球'), '夜に駆ける', '').relevant, false);
+    assert.equal(scoreRelevance(queryTerms('告白氣球'), '周杰倫 晴天', '').relevant, false);
   });
   test('查詢只有通用字時一律相關', () => {
     assert.deepEqual(scoreRelevance(queryTerms('piano midi'), 'anything', ''), { relevance: 1, relevant: true });
