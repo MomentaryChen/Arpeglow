@@ -57,7 +57,7 @@ describe('Practice', () => {
     assert.equal(p.press(67, 300), 'step');
     assert.equal(p.press(62, 1300), 'step');
     assert.equal(p.finished, true);
-    assert.deepEqual(p.stats(5000), { startStep: 0, totalSteps: 2, steps: 2, cleanSteps: 1, correct: 4, wrong: 1, accuracy: 0.8, elapsedMs: 1300 });
+    assert.deepEqual(p.stats(5000), { startStep: 0, totalSteps: 2, steps: 2, cleanSteps: 1, correct: 4, wrong: 1, accuracy: 0.8, elapsedMs: 1300, misses: [61] });
   });
 
   test('只練右手：按到左手音域的鍵不算錯', () => {
@@ -84,12 +84,29 @@ describe('Practice', () => {
     assert.equal(p.advance(0.9, 0.5), 1);
   });
 
+  test('錯音記在 stats().misses，seek 會清掉', () => {
+    const p = new Practice(buildSteps(song, 'right'), 'right');
+    assert.equal(p.press(48, 0), 'ignored');
+    assert.equal(p.press(61, 10), 'wrong');
+    assert.equal(p.press(60, 20), 'hit');
+    assert.equal(p.press(61, 30), 'wrong');
+    assert.deepEqual(p.stats(40).misses, [61, 61]);
+    for (let i = 0; i < 400; i++) assert.equal(p.press(63, 40 + i), 'wrong');
+    const misses = p.stats(500).misses;
+    assert.equal(misses.length, 400);
+    assert.equal(misses[0], 61);
+    assert.equal(misses[1], 61);
+    assert.equal(misses[2], 63);
+    p.seek(0);
+    assert.deepEqual(p.stats(600).misses, []);
+  });
+
   test('seek：從中間開始練，統計歸零', () => {
     const p = new Practice(buildSteps(song, 'both'), 'both');
     p.press(50, 0);
     p.seek(0.5);
     assert.equal(p.idx, 1);
-    assert.deepEqual(p.stats(0), { startStep: 1, totalSteps: p.steps.length, steps: 0, cleanSteps: 0, correct: 0, wrong: 0, accuracy: null, elapsedMs: 0 });
+    assert.deepEqual(p.stats(0), { startStep: 1, totalSteps: p.steps.length, steps: 0, cleanSteps: 0, correct: 0, wrong: 0, accuracy: null, elapsedMs: 0, misses: [] });
     p.seek(99);
     assert.equal(p.finished, true);
   });

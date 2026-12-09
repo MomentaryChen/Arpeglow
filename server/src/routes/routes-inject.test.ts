@@ -489,6 +489,32 @@ describe('跟彈練習分數 API', () => {
     assert.equal((await send(dup, 'POST', '/api/practice/sessions', session)).status, 200);
   });
 
+  test('錯音：沒帶當空陣列，不合法的音高丟掉，400 個整數可以存', async () => {
+    const full = Array.from({ length: 400 }, (_, i) => i % 128);
+    const { app, calls } = await build();
+    const mixed = await send(app, 'POST', '/api/practice/sessions', { ...session, misses: [60, 1.5, -1, 128, 'x', null, 61, 0, 127] });
+    assert.deepEqual([mixed.status, mixed.body], [201, { ok: true, created: true }]);
+    assert.deepEqual((calls['practice.saveSession'][0][1] as { misses: number[] }).misses, [60, 61, 0, 127]);
+
+    const capped = await send(app, 'POST', '/api/practice/sessions', { ...session, misses: full });
+    assert.equal(capped.status, 201);
+    assert.deepEqual((calls['practice.saveSession'][1][1] as { misses: number[] }).misses, full);
+
+    const { app: plain, calls: plainCalls } = await build();
+    assert.equal((await send(plain, 'POST', '/api/practice/sessions', session)).status, 201);
+    assert.deepEqual((plainCalls['practice.saveSession'][0][1] as { misses: number[] }).misses, []);
+  });
+
+  test('錯音：不是陣列或超過 400 個回 400', async () => {
+    const { app, calls } = await build();
+    const bad = ['nope', 60, { 0: 60 }, null, Array.from({ length: 401 }, () => 60)];
+    for (const misses of bad) {
+      const r = await send(app, 'POST', '/api/practice/sessions', { ...session, misses });
+      assert.deepEqual([r.status, r.body.error], [400, 'INVALID_PRACTICE'], JSON.stringify(misses));
+    }
+    assert.equal(calls['practice.saveSession'], undefined);
+  });
+
   test('存分數：欄位格式與數字關係不對回 400', async () => {
     const { app, calls } = await build();
     const bad: unknown[] = [
