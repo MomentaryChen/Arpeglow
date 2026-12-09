@@ -1,4 +1,5 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { demoMediaUrl } from '../demoMedia';
 import { Link } from '../router';
 import type { SiteConfig } from '../types';
 
@@ -38,6 +39,63 @@ function ext(href: string, children: ReactNode) {
     <a href={href} target="_blank" rel="noreferrer">
       {children}
     </a>
+  );
+}
+
+/**
+ * GitHub raw 把 mp4 回成 application/octet-stream，而且帶 nosniff，瀏覽器不會當影片播。
+ * 檔案不大，整份抓下來改成 video/mp4 的 Blob 再播。海報圖是 jpg，raw 會給正確的圖片類型，可以直接當 poster。
+ */
+function DemoClip({ file, label }: { file: string; label: string }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const src = demoMediaUrl(REPO_URL, `${file}.mp4`);
+  const poster = demoMediaUrl(REPO_URL, `${file}.jpg`);
+
+  useEffect(() => {
+    const video = ref.current;
+    if (!video) return;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const ac = new AbortController();
+    let objectUrl = '';
+    let alive = true;
+    (async () => {
+      try {
+        const res = await fetch(src, { signal: ac.signal, referrerPolicy: 'no-referrer' });
+        if (!res.ok) throw new Error(String(res.status));
+        const buf = await res.arrayBuffer();
+        if (!alive) return;
+        objectUrl = URL.createObjectURL(new Blob([buf], { type: 'video/mp4' }));
+        video.src = objectUrl;
+        setState('ready');
+        if (!reduced) {
+          try {
+            await video.play();
+          } catch {
+            // 瀏覽器擋下自動播放時，控制列仍可手動播
+          }
+        }
+      } catch (e) {
+        if ((e as Error).name === 'AbortError') return;
+        if (alive) setState('failed');
+      }
+    })();
+    return () => {
+      alive = false;
+      ac.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [src]);
+
+  return (
+    <figure className="intro-demo">
+      <video ref={ref} poster={poster} controls muted loop playsInline preload="none" aria-label={label} />
+      {state === 'failed' && (
+        <p className="intro-demo-status muted small">
+          示範影片暫時載入不到，可以到 {ext(src, 'GitHub')} 觀看。
+        </p>
+      )}
+    </figure>
   );
 }
 
@@ -149,6 +207,7 @@ export function IntroPage({ config }: { config: SiteConfig }) {
 
       <section id="search">
         <h2>🔍 yt2MIDI 找曲子：怎麼用</h2>
+        <DemoClip file="search" label="搜尋歌名，篩出有 MIDI 連結的影片，並把下載連結整理在旁邊" />
         <Steps
           items={[
             [
@@ -187,6 +246,7 @@ export function IntroPage({ config }: { config: SiteConfig }) {
 
       <section id="transcribe">
         <h2>🎙 音檔轉 MIDI：怎麼用</h2>
+        <DemoClip file="transcribe" label="把音檔拖進轉譜頁，轉完後瀑布與原音可以疊在一起聽" />
         <Steps
           items={[
             [
@@ -224,6 +284,7 @@ export function IntroPage({ config }: { config: SiteConfig }) {
 
       <section id="preview">
         <h2>🎹 練習：怎麼用</h2>
+        <DemoClip file="practice" label="示範曲歡樂頌的瀑布往下掉，鍵盤跟著亮，再打開五線譜" />
         <Steps
           items={[
             [
