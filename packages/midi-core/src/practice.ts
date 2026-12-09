@@ -2,14 +2,16 @@
  * 跟彈練習：播放會停在下一組要彈的音，等使用者在實體琴上彈對（和弦要整組彈對）才繼續。純邏輯，可在 Node 測試。
  *
  * 規則：
- * - 同時開始（50 ms 內）的音為一組。左右手沿用瀑布的分法：中央 C（60）以上右手，以下左手。
- *   只練一隻手時，另一隻手的音不用彈，按到另一隻手音域的鍵也不算錯。
+ * - 同時開始（50 ms 內）的音為一組。左右手跟樂譜一樣（score.ts 的 splitHands：看兩手的音域，不是固定切在中央 C）。
+ *   只練一隻手時，另一隻手的音不用彈。只出現在另一隻手的音高按了不算錯（可以順便彈伴奏）；
+ *   這隻手有用到的音、兩手都有的音，或曲子裡沒有的音，不在這一組裡就算錯。
  * - 一組裡的每個音都要在這一組輪到之後「按下」過才算彈對；不必同時按住，順序不限。
  *   前一組就按著沒放的鍵不算（同音連彈要重新按）。
  * - 按到這一組沒有的鍵算一次錯音，那個鍵標紅直到放開；錯音不會清掉已經彈對的音。
  * - 正確率 = 彈對的按鍵數 ÷（彈對的按鍵數 + 錯音數）。
  */
 import type { Note } from './note';
+import { splitHands } from './score';
 
 export type Hand = 'both' | 'right' | 'left';
 /** 60 以上右手；Waterfall.tsx 的左右手顏色也用這個 */
@@ -28,12 +30,19 @@ export interface Step {
 
 export const inHand = (pitch: number, hand: Hand) => hand === 'both' || (hand === 'right' ? pitch >= HAND_SPLIT : pitch < HAND_SPLIT);
 
+/** 右手＝高音譜、左手＝低音譜，跟 splitHands 同一批音符物件。維持呼叫端原來的順序。 */
+function notesOf(notes: Note[], hand: 'right' | 'left'): Note[] {
+  const { treble, bass } = splitHands(notes);
+  const mine = new Set(hand === 'right' ? treble : bass);
+  return notes.filter((n) => mine.has(n));
+}
+
 /** notes 依開始時間排序 */
 export function buildSteps(notes: Note[], hand: Hand, window = CHORD_WINDOW_SEC): Step[] {
   const steps: Step[] = [];
   let cur: { time: number; waitAt: number; set: Set<number> } | null = null;
-  for (const n of notes) {
-    if (!inHand(n.pitch, hand)) continue;
+  const list = hand === 'both' ? notes : notesOf(notes, hand);
+  for (const n of list) {
     if (cur && n.start - cur.time <= window) {
       cur.set.add(n.pitch);
       cur.waitAt = Math.max(cur.waitAt, n.start);
@@ -78,11 +87,45 @@ export class Practice {
   private cleanSteps = 0;
   private startMs: number | null = null;
   private endMs: number | null = null;
+  /** 只出現在另一隻手的音高。null = 沒給音符，退回中央 C 的 inHand */
+  private accompaniment: Set<number> | null = null;
+  /** 正在練的這隻手的音符（同一物件）。雙手或沒給音符時是 null */
+  private handNotes: Set<Note> | null = null;
 
   constructor(
     readonly steps: Step[],
     readonly hand: Hand,
-  ) {}
+    /** 整首的音符。有給才跟樂譜的 splitHands 判錯音；沒給就沿用中央 C */
+    notes?: Note[],
+  ) {
+    if (notes && hand !== 'both') {
+      const { treble, bass } = splitHands(notes);
+      const mine = hand === 'right' ? treble : bass;
+      const other = hand === 'right' ? bass : treble;
+      this.handNotes = new Set(mine);
+      const minePitch = new Set(mine.map((n) => n.pitch));
+      const acc = new Set<number>();
+      for (const n of other) if (!minePitch.has(n.pitch)) acc.add(n.pitch);
+      this.accompaniment = acc;
+    }
+  }
+
+  /**
+   * 這個音符是不是正在練的手要彈的。
+   * 跟 buildSteps 同一套分法、同一批物件：瀑布把另一隻手變淡用這個，顏色仍看 HAND_SPLIT。
+   */
+  plays(note: Note): boolean {
+    if (this.hand === 'both') return true;
+    if (!this.handNotes) return inHand(note.pitch, this.hand);
+    return this.handNotes.has(note);
+  }
+
+  /** 只屬於另一隻手的音：可以跟著彈伴奏，不算錯 */
+  private foreign(pitch: number): boolean {
+    if (this.hand === 'both') return false;
+    if (this.accompaniment) return this.accompaniment.has(pitch);
+    return !inHand(pitch, this.hand);
+  }
 
   get current(): Step | null {
     return this.steps[this.idx] ?? null;
@@ -109,11 +152,11 @@ export class Practice {
 
   /**
    * 使用者按下一個鍵。
-   * @returns hit：彈對這一組的一個音；step：這一組彈完了（idx 已前進）；wrong：錯音；ignored：不算（另一隻手、重複按、已經練完）
+   * @returns hit：彈對這一組的一個音；step：這一組彈完了（idx 已前進）；wrong：錯音；ignored：不算（只屬於另一隻手、重複按、已經練完）
    */
   press(pitch: number, nowMs: number): PressResult {
     const step = this.current;
-    if (!step || !inHand(pitch, this.hand)) return 'ignored';
+    if (!step || this.foreign(pitch)) return 'ignored';
     this.startMs ??= nowMs;
     if (!step.pitches.includes(pitch)) {
       this.wrong.add(pitch);

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { getAudioContext } from './audio';
 import type { Note } from './engine';
 import { useMidiHub } from './MidiDevicePanel';
@@ -12,6 +12,7 @@ import { PracticeBar, PracticeResult, usePractice } from './PracticePanel';
 import { estimateKey, placeBars } from './analysis';
 import { detectTempo } from '@arpeglow/midi-core/tempo';
 import { assumedTiming, type Timing } from '@arpeglow/midi-core/timing';
+import { activeLoop, clampPlaybackRate, LOOP_MIN_GAP_SEC, PLAYBACK_RATES, type PlaybackRate } from '@arpeglow/midi-core/playback'; // pragma: allowlist secret
 import { Waterfall } from './Waterfall';
 
 export function fmtTime(sec: number) {
@@ -73,6 +74,16 @@ const OUT_MODES: { id: OutMode; label: string }[] = [
   { id: 'internal', label: '內建鋼琴音色' },
   { id: 'both', label: '兩個一起' },
 ];
+
+const RATE_KEY = 'yt2midi.playbackRate';
+
+function loadRate(): PlaybackRate {
+  try {
+    return clampPlaybackRate(Number(localStorage.getItem(RATE_KEY)));
+  } catch {
+    return 1;
+  }
+}
 
 function loadOutMode(): OutMode {
   try {
@@ -140,6 +151,17 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   /** 實體琴（Web MIDI 輸入）正在按的鍵 */
   const live = hub.sounding;
   const [outMode, setOutMode] = useState<OutMode>(loadOutMode);
+  const [rate, setRate] = useState<PlaybackRate>(loadRate);
+  /** A、B 只記在這次打開的曲子裡，不寫進 localStorage */
+  const [loopA, setLoopA] = useState<number | null>(null);
+  const [loopB, setLoopB] = useState<number | null>(null);
+  const rateName = useId();
+  const rateRef = useRef(rate);
+  const loopARef = useRef(loopA);
+  const loopBRef = useRef(loopB);
+  rateRef.current = rate;
+  loopARef.current = loopA;
+  loopBRef.current = loopB;
   // 轉譜頁取消勾選「轉譜結果」（只聽原音）時，琴也不發聲
   const toPiano = hub.outputId !== null && outMode !== 'internal' && mixSynth;
   /** 內建音色要不要出聲：只送到琴時關掉 */
@@ -161,11 +183,14 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
 
   function player() {
     if (!playerRef.current) {
-      playerRef.current = new Player(getAudioContext());
-      playerRef.current.onEnded = () => {
+      const created = new Player(getAudioContext());
+      created.setRate(rateRef.current);
+      created.setLoop(loopARef.current, loopBRef.current);
+      created.onEnded = () => {
         setPlaying(false);
-        setPosition(playerRef.current!.position);
+        setPosition(created.position);
       };
+      playerRef.current = created;
     }
     return playerRef.current;
   }
@@ -193,6 +218,16 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
 
   useEffect(() => player().setMix(synthOn, mixOrig), [synthOn, mixOrig]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    player().setRate(rate);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rate]);
+
+  useEffect(() => {
+    player().setLoop(loopA, loopB);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loopA, loopB]);
+
   // 播放到實體琴：換裝置、拔掉或關掉時，Player 會先讓舊裝置全部停下
   useEffect(() => {
     player().setMidiOut(toPiano ? (midiHub().getOutput() as MidiSink | null) : null);
@@ -206,6 +241,13 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     return () => removeEventListener('pagehide', onHide);
   }, []);
 
+  function changeRate(r: PlaybackRate) {
+    setRate(r);
+    try {
+      localStorage.setItem(RATE_KEY, String(r));
+    } catch {}
+  }
+
   function changeOutMode(m: OutMode) {
     setOutMode(m);
     try {
@@ -218,7 +260,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     if (!playing) return;
     let id = 0;
     const loop = () => {
-      setPosition(player().position);
+      setPosition(player().poll());
       id = requestAnimationFrame(loop);
     };
     id = requestAnimationFrame(loop);
@@ -233,12 +275,16 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [notes]);
 
+  /** 有設 A 也有設 B、而且隔得夠開，才循環。練習跟試聽共用這一段 */
+  const span = activeLoop(loopA, loopB);
   /** 跟彈練習：開著時播放位置由練習的時鐘推進，不經過 Player */
   const practice = usePractice({
     notes,
     duration,
     position,
     setPosition,
+    rate,
+    loop: span,
     stopPlayback: () => {
       const p = playerRef.current;
       if (p?.playing) {
@@ -343,6 +389,28 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           onPointerCancel={endScrub}
           onBlur={endScrub}
         />
+        <span className="transport">
+          <span className="muted small">速度</span>
+          <span className="toggle-group" role="radiogroup" aria-label="速度">
+            {PLAYBACK_RATES.map((r) => (
+              <label key={r}>
+                <input type="radio" name={rateName} checked={rate === r} onChange={() => changeRate(r)} /> ×{r}
+              </label>
+            ))}
+          </span>
+        </span>
+        <span className="transport" role="group" aria-label="循環">
+          <button className="btn small" aria-pressed={loopA !== null} onClick={() => setLoopA(position)}>
+            設 A{loopA !== null ? ` ${fmtTime(loopA)}` : ''}
+          </button>
+          <button className="btn small" aria-pressed={loopB !== null} onClick={() => setLoopB(position)}>
+            設 B{loopB !== null ? ` ${fmtTime(loopB)}` : ''}
+          </button>
+          <button className="btn small" onClick={() => { setLoopA(null); setLoopB(null); }} disabled={loopA === null && loopB === null}>
+            清除循環
+          </button>
+          {loopA !== null && loopB !== null && !span && <span className="muted small">A、B 至少要隔 {LOOP_MIN_GAP_SEC} 秒</span>}
+        </span>
         {original && (
           <>
             <span className="toggle-group" role="group" aria-label="播放內容">
@@ -398,7 +466,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
       </div>
 
       {practice.on && <PracticeBar state={practice} inputConnected={hub.inputId !== null} />}
-      {practice.practice?.finished && (
+      {practice.practice?.finished && !span && (
         <PracticeResult state={practice} stats={practice.practice.stats(performance.now())} songKey={practiceKey} songTitle={title} />
       )}
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Note } from './engine';
 import { keyRect } from './PianoKeyboard';
-import { HAND_SPLIT, inHand, type Practice } from '@arpeglow/midi-core/practice';
+import { HAND_SPLIT, type Practice } from '@arpeglow/midi-core/practice'; // pragma: allowlist secret
 import { useTheme } from '../theme';
 
 /** 一種狀態的顏色：base 音符本體、hi 高光、rgb 光暈、spark 火花（後兩個是 "r,g,b"，方便配不同透明度） */
@@ -289,8 +289,8 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
         let tone = hand;
         let kind: Kind = 'plain';
         let alpha = 0.6 + 0.4 * n.velocity;
-        if (p && !inHand(n.pitch, p.hand)) {
-          alpha = 0.26; // 這隻手不用彈
+        if (p && !p.plays(n)) {
+          alpha = 0.26; // 這隻手不用彈（跟樂譜的左右手同一批音符，顏色仍看中央 C）
         } else if (p && step && n.start >= step.time - 1e-6 && n.start <= step.waitAt + 1e-6) {
           // 現在這一組：彈對的變綠，還沒彈的到了琴鍵就閃
           if (p.hit.has(n.pitch)) {

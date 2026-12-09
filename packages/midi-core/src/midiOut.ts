@@ -11,6 +11,7 @@
  */
 import type { Note } from './note';
 import { panicMessages } from './midiDevice';
+import { songToWall } from './playback';
 
 export interface MidiSink {
   send(data: number[], timestamp?: number): void;
@@ -28,6 +29,8 @@ interface OutEvent {
 export class MidiOutScheduler {
   private events: OutEvent[] = [];
   private idx = 0;
+  /** start() 的 from：變速時 timestamp 以這個歌曲時間為準，跟內建音色的 startCtx 對齊 */
+  private origin = 0;
   /** 送了 note on、還沒送 note off 的音 → note on 的 timestamp（ms） */
   private sounding = new Map<number, number>();
 
@@ -38,6 +41,7 @@ export class MidiOutScheduler {
 
   /** 準備從 from 秒開始播；notes 依開始時間排序 */
   start(notes: Note[], from: number) {
+    this.origin = from;
     const ev: OutEvent[] = [];
     for (const n of notes) {
       if (n.start < from) continue; // 已經開始的音不重新起音（也就不需要 note off）
@@ -52,12 +56,16 @@ export class MidiOutScheduler {
 
   /**
    * 送出歌曲時間 < until 的事件。
-   * @param stamp 歌曲時間 → MIDIOutput.send 的 timestamp（performance.now() 的毫秒）
+   * @param stamp 原速（速度 = 1）時，歌曲時間 → MIDIOutput.send 的 timestamp（performance.now() 的毫秒）。
+   *   必須是線性的：歌曲多 1 秒，timestamp 就多 1000。速度不是 1 時，以 start() 的 from 為準，
+   *   把離 from 的時間差除以速度（songToWall），跟內建音色同一套，實體琴才不會走音。
+   * @param rate 播放速度，見 playback.ts。省略或不是檔位裡的值都當 1。
    */
-  pump(until: number, stamp: (songSec: number) => number) {
+  pump(until: number, stamp: (songSec: number) => number, rate = 1) {
+    const originTs = stamp(this.origin);
     while (this.idx < this.events.length && this.events[this.idx].t < until) {
       const e = this.events[this.idx++];
-      const ts = stamp(e.t);
+      const ts = originTs + songToWall(stamp(e.t) - originTs, rate);
       if (e.velocity > 0) {
         this.send([0x90 | this.channel, e.pitch, e.velocity], ts);
         this.sounding.set(e.pitch, ts);

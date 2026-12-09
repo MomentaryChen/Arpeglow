@@ -1,5 +1,6 @@
 import type { Note } from './engine';
 import { MidiOutScheduler, type MidiSink } from '@arpeglow/midi-core/midiOut';
+import { activeLoop, clampPlaybackRate, scaleDt, songToWall } from '@arpeglow/midi-core/playback'; // pragma: allowlist secret
 import { nearestSample, type PianoSamples } from './piano';
 
 const LOOKAHEAD_SEC = 0.4;
@@ -15,7 +16,8 @@ const LIVE_MAX_SEC = 30;
 /**
  * 試聽用播放器：用鋼琴取樣播 MIDI 音符，也可以同時播原音做比對（只有轉譜結果才有原音）。
  * 取樣還沒載好或載入失敗時，改用簡易合成音。
- * 音符分批排程（每 100 ms 排接下來 0.4 秒），避免一次建立上千個節點。
+ * 音符分批排程（每 100 ms 排接下來 0.4 秒的牆鐘），避免一次建立上千個節點。
+ * 播放速度只拉長或縮短歌曲時間，不改音高：取樣的 playbackRate 只做音高校正。
  * notes 必須依開始時間排序。
  */
 export class Player {
@@ -41,6 +43,15 @@ export class Player {
   private midiTimer: number | null = null;
   /** 內建音色有沒有開（只送到實體琴時，點琴鍵試音也只讓實體琴發聲） */
   private synthOn = true;
+  /** 上次 play() 的原音，變速或循環重排時還要它 */
+  private original: AudioBuffer | null = null;
+  /** 播放速度。1 = 原速。只影響歌曲時間，不影響音高 */
+  private rate = 1;
+  /** 有效的 A–B 循環；沒有就是 null */
+  private loopA: number | null = null;
+  private loopB: number | null = null;
+  /** play() 進行中又進來（循環跳回 A）時，不要再跳一次 */
+  private reentry = false;
   playing = false;
   onEnded: (() => void) | null = null;
 
@@ -83,7 +94,10 @@ export class Player {
     // 歌曲時間 → ctx 時間 → performance.now() 的毫秒（MIDIOutput.send 的 timestamp）
     const nowCtx = this.ctx.currentTime;
     const nowPerf = performance.now();
-    m.pump(this.position + MIDI_LOOKAHEAD_SEC, (t) => nowPerf + (this.startCtx + (t - this.startSong) - nowCtx) * 1000);
+    // stamp 是原速的對應（1 秒歌曲 = 1 秒牆鐘）；速度由 MidiOutScheduler 再除，跟下面 schedule 同一套
+    let until = this.position + scaleDt(MIDI_LOOKAHEAD_SEC, this.rate);
+    if (this.loopB !== null) until = Math.min(until, this.loopB);
+    m.pump(until, (t) => nowPerf + (this.startCtx + (t - this.startSong) - nowCtx) * 1000, this.rate);
   }
 
   private stopMidi() {
@@ -106,6 +120,38 @@ export class Player {
     }
   }
 
+  /** 播放速度。播到一半改的話，從目前位置用新速度接著排 */
+  setRate(rate: number) {
+    const next = clampPlaybackRate(rate);
+    if (next === this.rate) return;
+    const was = this.playing;
+    const pos = this.position;
+    if (was) this.stop(pos);
+    this.rate = next;
+    if (was) void this.play(this.notes, this.duration, this.original, pos);
+  }
+
+  /**
+   * A、B 都有而且 B 比 A 晚超過 0.2 秒才循環（activeLoop）。
+   * 播到 B 就跳回 A。正在播的時候改了終點，已排出去的音要重排，才不會繼續響過 B。
+   */
+  setLoop(a: number | null, b: number | null) {
+    const span = activeLoop(a, b);
+    const nextA = span?.a ?? null;
+    const nextB = span?.b ?? null;
+    const prevB = this.loopB;
+    if (nextA === this.loopA && nextB === this.loopB) return;
+    this.loopA = nextA;
+    this.loopB = nextB;
+    if (!this.playing) return;
+    const pos = this.position;
+    if (nextB !== null && pos >= nextB) {
+      void this.play(this.notes, this.duration, this.original, nextA ?? 0);
+      return;
+    }
+    if (prevB !== nextB) void this.play(this.notes, this.duration, this.original, pos);
+  }
+
   setMix(synth: boolean, original: boolean) {
     this.synthOn = synth;
     const t = this.ctx.currentTime;
@@ -113,10 +159,34 @@ export class Player {
     this.origBus.gain.setTargetAtTime(original ? 0.8 : 0, t, 0.02);
   }
 
-  /** 目前播放到歌曲的第幾秒 */
+  /** 目前播放到歌曲的第幾秒。速度 0.5 時，牆鐘走 2 秒歌曲才走 1 秒 */
   get position(): number {
     if (!this.playing) return this.startSong;
-    return Math.min(this.duration, this.startSong + (this.ctx.currentTime - this.startCtx));
+    const song = this.startSong + scaleDt(Math.max(0, this.ctx.currentTime - this.startCtx), this.rate);
+    return Math.min(this.duration, song);
+  }
+
+  /**
+   * 播放中每格呼叫：走到 B 就跳回 A，並回傳現在的歌曲時間。
+   * 練習模式不走這裡（練習自己的時鐘在管位置）。
+   */
+  poll(): number {
+    if (this.playing && this.loopB !== null && this.position >= this.loopB) {
+      const dest = this.loopA ?? 0;
+      this.jumpToLoop();
+      return dest;
+    }
+    return this.position;
+  }
+
+  private jumpToLoop() {
+    if (this.reentry || this.loopA === null) return;
+    this.reentry = true;
+    try {
+      void this.play(this.notes, this.duration, this.original, this.loopA);
+    } finally {
+      this.reentry = false;
+    }
   }
 
   /**
@@ -125,11 +195,17 @@ export class Player {
    * @param original 原音；沒有就只播 MIDI
    */
   async play(notes: Note[], duration: number, original: AudioBuffer | null, from: number) {
+    this.notes = notes;
+    this.duration = duration;
+    this.original = original;
     this.stop();
     if (this.ctx.state === 'suspended') await this.ctx.resume();
     this.notes = notes;
     this.duration = duration;
-    this.startSong = Math.max(0, Math.min(from, duration));
+    let start = Math.max(0, Math.min(from, duration));
+    // 拖到 B 之後（或變速時人已經在 B 後面）直接從 A 排，避免 schedule 裡再跳一次、計時器排兩份
+    if (this.loopA !== null && this.loopB !== null && start >= this.loopB) start = Math.min(this.loopA, duration);
+    this.startSong = start;
     this.startCtx = this.ctx.currentTime + 0.05;
     // 從中間開始播：跳過已經結束的音符（後面零星已結束的音符在 schedule 裡略過）
     this.nextIdx = notes.findIndex((n) => n.start + n.duration > this.startSong);
@@ -139,6 +215,7 @@ export class Player {
       const src = this.ctx.createBufferSource();
       src.buffer = original;
       src.connect(this.origBus);
+      // 原音維持原速。playbackRate 會連音高一起變，所以變速只作用在 MIDI 音符的排程上。
       src.start(this.startCtx, this.startSong);
       this.origSrc = src;
     }
@@ -214,18 +291,25 @@ export class Player {
 
   private schedule() {
     const pos = this.position;
+    if (this.loopB !== null && pos >= this.loopB) {
+      this.jumpToLoop();
+      return;
+    }
     if (pos >= this.duration) {
       this.stop(this.duration);
       this.onEnded?.();
       return;
     }
-    const horizon = pos + LOOKAHEAD_SEC;
+    // 預排的是牆鐘上的 0.4 秒，換算成歌曲時間要乘上速度；循環的終點不再往後排
+    let horizon = pos + scaleDt(LOOKAHEAD_SEC, this.rate);
+    if (this.loopB !== null) horizon = Math.min(horizon, this.loopB);
     while (this.nextIdx < this.notes.length && this.notes[this.nextIdx].start < horizon) {
       const n = this.notes[this.nextIdx++];
       const offset = Math.max(0, this.startSong - n.start); // >0：從中間開始播時，這個音已經按下一段時間
       if (offset >= n.duration) continue; // 已經結束的音不補發，否則每次跳轉都會冒出一堆音頭
-      const when = this.startCtx + Math.max(0, n.start - this.startSong);
-      this.voice(when, n.pitch, n.velocity, n.duration - offset, offset, this.synthBus, true);
+      const when = this.startCtx + songToWall(Math.max(0, n.start - this.startSong), this.rate);
+      // 按住的長度跟著速度拉長；取樣本身仍以音高的速率播，不變調
+      this.voice(when, n.pitch, n.velocity, songToWall(n.duration - offset, this.rate), offset, this.synthBus, true);
     }
   }
 
@@ -248,6 +332,7 @@ export class Player {
     let node: AudioScheduledSourceNode;
     if (this.piano) {
       const s = nearestSample(this.piano, pitch);
+      // 取樣音高校正，不是播放速度。變速在 schedule() 裡把歌曲時間換成牆鐘。
       const rate = 2 ** ((pitch - s.pitch) / 12);
       const at = s.offset + offset * rate;
       if (at >= s.buffer.duration) return null; // 取樣已經衰減完了

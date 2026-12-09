@@ -3,6 +3,7 @@ import type { Note } from './engine';
 import { midiHub } from './midiAccess';
 import { uuid } from '../api';
 import { buildSteps, Practice, type Hand, type PracticeStats } from '@arpeglow/midi-core/practice';
+import { scaleDt, type LoopSpan } from '@arpeglow/midi-core/playback'; // pragma: allowlist secret
 import { fmtMs, PlayerPicker, PracticeRecord, usePlayers } from './PracticeScores';
 
 const HAND_KEY = 'yt2midi.practiceHand';
@@ -30,13 +31,17 @@ interface Options {
   setPosition: (sec: number) => void;
   /** 開始練習前停掉一般播放 */
   stopPlayback: () => void;
+  /** 跟試聽同一組速度。練習的時鐘乘上它，0.5 就是一半速度 */
+  rate: number;
+  /** 有效的 A–B；沒有循環是 null。走到 B 就跳回 A，不另外開一條時鐘 */
+  loop: LoopSpan | null;
 }
 
 /**
  * 跟彈練習的狀態與時鐘：播放位置由這裡推進（不經過 Player，不發聲），停在下一組音等使用者在琴上彈對。
  * 輸入來自 midiHub 的 MIDI 輸入裝置。
  */
-export function usePractice({ notes, duration, position, setPosition, stopPlayback }: Options) {
+export function usePractice({ notes, duration, position, setPosition, stopPlayback, rate, loop }: Options) {
   const [on, setOn] = useState(false);
   const [running, setRunning] = useState(false);
   const [hand, setHand] = useState<Hand>(loadHand);
@@ -50,13 +55,13 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
   /** 上一輪 effect 看到的 notes。參照沒變就不要重開（StrictMode 會讓 effect 再跑一次） */
   const seenNotes = useRef(notes);
   // 事件處理用：永遠是最新的值
-  const latest = useRef({ notes, duration, setPosition });
-  latest.current = { notes, duration, setPosition };
+  const latest = useRef({ notes, duration, setPosition, rate, loop });
+  latest.current = { notes, duration, setPosition, rate, loop };
 
   function begin(h: Hand, from: number) {
     stopPlayback();
     const start = from >= duration - 0.1 ? 0 : from;
-    const p = new Practice(buildSteps(notes, h), h);
+    const p = new Practice(buildSteps(notes, h), h, notes);
     p.seek(start);
     ref.current = p;
     sessionRef.current = uuid();
@@ -117,17 +122,24 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [notes]);
 
-  // 時鐘：往前走，但停在目前這一組等使用者彈
+  // 時鐘：往前走，但停在目前這一組等使用者彈。速度跟試聽同一套（0.5 就是一半速度）。
+  // 設了 A–B 時，走到 B 就跳回 A。練習自己管位置，不跟 Player 的循環搶。
   useEffect(() => {
     if (!on || !running) return;
     let id = 0;
     let last = performance.now();
-    const loop = (now: number) => {
+    const tick = (now: number) => {
       const p = ref.current;
       if (!p) return;
-      const dt = Math.max(0, (now - last) / 1000);
+      const dt = scaleDt(Math.max(0, (now - last) / 1000), latest.current.rate);
       last = now;
       let pos = p.advance(posRef.current, dt);
+      const span = latest.current.loop;
+      if (span && pos >= span.b) {
+        p.seek(span.a);
+        sessionRef.current = uuid();
+        pos = span.a;
+      }
       const end = latest.current.duration;
       if (pos >= end) {
         pos = end;
@@ -137,9 +149,9 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
         posRef.current = pos;
         latest.current.setPosition(pos);
       }
-      if (pos < end) id = requestAnimationFrame(loop);
+      if (pos < end) id = requestAnimationFrame(tick);
     };
-    id = requestAnimationFrame(loop);
+    id = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(id);
   }, [on, running]);
 

@@ -95,6 +95,28 @@ describe('MidiOutScheduler', () => {
     assert.equal(s.cleared, 1);
   });
 
+  test('速度 0.5：以 start 的時間為準，timestamp 的間隔變兩倍', () => {
+    const s = sink();
+    const m = new MidiOutScheduler(s);
+    m.start([n(60, 1, 0.5, 1), n(64, 2, 0.5)], 1);
+    m.pump(1.2, stamp, 0.5);
+    // 歌曲 1 秒 = stamp(1) = 2000。note off 在歌曲 1.5，離起點 0.5 秒，牆鐘 1 秒 → 3000
+    assert.deepEqual(s.sent, [{ data: [0x90, 60, 127], ts: 2000 }]);
+    m.pump(1.6, stamp, 0.5);
+    assert.deepEqual(s.sent[1], { data: [0x80, 60, 0], ts: 3000 });
+    assert.equal(s.sent.length, 2, '歌曲 2 秒離起點 1 秒，牆鐘要 2 秒，until 1.6 還沒到');
+    m.pump(2.1, stamp, 0.5);
+    assert.deepEqual(s.sent[2], { data: [0x90, 64, 64], ts: 4000 });
+  });
+
+  test('不是檔位裡的速度當原速，不會除以 0', () => {
+    const s = sink();
+    const m = new MidiOutScheduler(s);
+    m.start([n(60, 0, 0.5, 1)], 0);
+    m.pump(0.1, stamp, 0);
+    assert.deepEqual(s.sent, [{ data: [0x90, 60, 127], ts: 1000 }]);
+  });
+
   test('裝置拔掉時 send 丟錯不會中斷', () => {
     const m = new MidiOutScheduler({
       send() {
