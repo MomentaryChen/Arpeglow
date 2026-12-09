@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 import type { Note } from './engine';
 import { midiHub } from './midiAccess';
 import { uuid } from '../api';
@@ -228,8 +228,8 @@ export type PracticeState = ReturnType<typeof usePractice>;
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
-/** 練習中的控制列：選手、進度、目前要彈的音、重新開始、結束 */
-export function PracticeBar({ state, inputConnected }: { state: PracticeState; inputConnected: boolean }) {
+/** 練習中的控制列：選手、進度、目前要彈的音、重新開始、結束。tools 是跟彈時要留在這列的速度與節拍器 */
+export function PracticeBar({ state, inputConnected, tools }: { state: PracticeState; inputConnected: boolean; tools?: ReactNode }) {
   const p = state.practice;
   if (!p) return null;
   const cur = p.current;
@@ -253,6 +253,7 @@ export function PracticeBar({ state, inputConnected }: { state: PracticeState; i
           {!inputConnected && <span className="muted">（沒接琴時用滑鼠點下方鍵盤）</span>}
         </span>
       )}
+      {tools}
       <span className="practice-actions">
         <button className="btn" onClick={state.restart}>
           重新開始
