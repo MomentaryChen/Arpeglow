@@ -388,30 +388,98 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     saveTranspose(s);
   }
 
+  function chooseRate(next: PlaybackRate) {
+    setRate(next);
+    saveRate(next);
+  }
+
+  const speedGroup = (
+    <span className="toggle-group" role="group" aria-label="播放速度">
+      {PLAYBACK_RATES.map((r) => (
+        <label key={r}>
+          <input type="radio" name="playback-rate" checked={rate === r} onChange={() => chooseRate(r)} />
+          {r === 1 ? '原速' : `×${r}`}
+        </label>
+      ))}
+    </span>
+  );
+
+  const metroToggle = (
+    <label className="small">
+      <input
+        type="checkbox"
+        checked={metro}
+        onChange={(e) => {
+          player().unlock();
+          setMetro(e.target.checked);
+          saveMetronome(e.target.checked);
+        }}
+      />{' '}
+      節拍器
+    </label>
+  );
+
   return (
     <div className={scoreOpen ? 'preview score-open' : 'preview'}>
       <div className="player-bar">
+        <div className="player-main">
         <button className="play" onClick={togglePlay} aria-label={running ? '暫停' : '播放'}>
           {running ? '⏸' : '▶'}
         </button>
         <span className="time">
           {fmtTime(position)} / {fmtTime(duration)}
         </span>
-        <input
-          className="seekbar"
-          type="range"
-          min={0}
-          max={duration || 0}
-          step={0.05}
-          value={Math.min(position, duration)}
-          aria-label="播放位置"
-          style={{ ['--pct' as string]: `${duration ? (Math.min(position, duration) / duration) * 100 : 0}%` }}
-          onPointerDown={beginScrub}
-          onChange={(e) => scrubTo(Number(e.target.value))}
-          onPointerUp={endScrub}
-          onPointerCancel={endScrub}
-          onBlur={endScrub}
-        />
+        <div className="seek-wrap">
+          {duration > 0 && markA !== null && (
+            <span className="seek-mark" style={{ left: `${(markA / duration) * 100}%` }}>
+              A
+            </span>
+          )}
+          {duration > 0 && markB !== null && (
+            <span className="seek-mark seek-mark-b" style={{ left: `${(markB / duration) * 100}%` }}>
+              B
+            </span>
+          )}
+          {loop && duration > 0 && (
+            <span
+              className="seek-loop"
+              style={{ left: `${(loop.a / duration) * 100}%`, width: `${((loop.b - loop.a) / duration) * 100}%` }}
+            />
+          )}
+          <input
+            className="seekbar"
+            type="range"
+            min={0}
+            max={duration || 0}
+            step={0.05}
+            value={Math.min(position, duration)}
+            aria-label="播放位置"
+            style={{ ['--pct' as string]: `${duration ? (Math.min(position, duration) / duration) * 100 : 0}%` }}
+            onPointerDown={beginScrub}
+            onChange={(e) => scrubTo(Number(e.target.value))}
+            onPointerUp={endScrub}
+            onPointerCancel={endScrub}
+            onBlur={endScrub}
+          />
+        </div>
+        <label className="vol small">
+          音量
+          <input
+            className="vol-slider"
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={volume}
+            aria-label="音量"
+            style={{ ['--pct' as string]: `${volume * 100}%` }}
+            onChange={(e) => {
+              const v = Number(e.target.value);
+              setVolume(v);
+              saveVolume(v);
+            }}
+          />
+        </label>
         {original && (
           <>
             <span className="toggle-group" role="group" aria-label="播放內容">
@@ -439,90 +507,56 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         )}
         {piano === 'loading' && <span className="muted small">鋼琴音色載入中，先用簡易音色…</span>}
         {piano === 'failed' && <span className="muted small">鋼琴音色載入失敗，改用簡易音色</span>}
+        </div>
         <div className="transport-tools">
-          <span className="toggle-group" role="group" aria-label="播放速度">
-            {PLAYBACK_RATES.map((r) => (
-              <label key={r}>
-                <input
-                  type="radio"
-                  name="playback-rate"
-                  checked={rate === r}
-                  onChange={() => {
-                    setRate(r);
-                    saveRate(r);
-                  }}
-                />
-                {r === 1 ? '原速' : `×${r}`}
-              </label>
-            ))}
-          </span>
-          <span className="loop-marks">
-            <button type="button" className={markA !== null ? 'on' : ''} onClick={() => setMarkA(position)}>
-              設 A{markA !== null ? ` ${fmtTime(markA)}` : ''}
-            </button>
-            <button type="button" className={markB !== null ? 'on' : ''} onClick={() => setMarkB(position)}>
-              設 B{markB !== null ? ` ${fmtTime(markB)}` : ''}
-            </button>
-            <button type="button" onClick={() => { setMarkA(null); setMarkB(null); }} disabled={markA === null && markB === null}>
-              清除循環
-            </button>
-          </span>
-          {loop && (
-            <span className="muted small">
-              循環 {fmtTime(loop.a)}–{fmtTime(loop.b)}
+          {!practice.on && (
+            <span className="tool-group">
+              <span className="tool-label">速度</span>
+              {speedGroup}
+              {rate !== 1 && original && <span className="muted small">變速時不播原音</span>}
             </span>
           )}
-          <label className="small">
-            <input
-              type="checkbox"
-              checked={metro}
-              onChange={(e) => {
-                player().unlock();
-                setMetro(e.target.checked);
-                saveMetronome(e.target.checked);
-              }}
-            />{' '}
-            節拍器
-          </label>
-          <label className="small" title="開始跟彈前先響一個小節">
-            <input
-              type="checkbox"
-              checked={countInOn}
-              onChange={(e) => {
-                player().unlock();
-                setCountInOn(e.target.checked);
-                saveCountIn(e.target.checked);
-              }}
-            />{' '}
-            預備拍
-          </label>
-          <span className="semi-step" title="只改音高，調號維持原樣">
-            <button type="button" onClick={() => chooseSemi(semitones - 1)} disabled={semitones <= -12} aria-label="降一個半音">
-              ♭
-            </button>
-            <span>{semitones === 0 ? '原調' : semitones > 0 ? `+${semitones}` : String(semitones)}</span>
-            <button type="button" onClick={() => chooseSemi(semitones + 1)} disabled={semitones >= 12} aria-label="升一個半音">
-              ♯
-            </button>
+          <span className="tool-group">
+            <span className="tool-label">循環</span>
+            <span className="loop-marks">
+              <button type="button" className={markA !== null ? 'on' : ''} onClick={() => setMarkA(position)} aria-label={markA !== null ? `A ${fmtTime(markA)}` : '設 A'}>
+                A{markA !== null ? ` ${fmtTime(markA)}` : ''}
+              </button>
+              <button type="button" className={markB !== null ? 'on' : ''} onClick={() => setMarkB(position)} aria-label={markB !== null ? `B ${fmtTime(markB)}` : '設 B'}>
+                B{markB !== null ? ` ${fmtTime(markB)}` : ''}
+              </button>
+              <button type="button" onClick={() => { setMarkA(null); setMarkB(null); }} disabled={markA === null && markB === null}>
+                清除
+              </button>
+            </span>
           </span>
-          <label className="vol small">
-            音量
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.05}
-              value={volume}
-              aria-label="音量"
-              onChange={(e) => {
-                const v = Number(e.target.value);
-                setVolume(v);
-                saveVolume(v);
-              }}
-            />
-          </label>
-          {rate !== 1 && original && <span className="muted small">變速時不播原音，音高才不會跟著變</span>}
-          {semitones !== 0 && <span className="muted small">移調只改音高</span>}
+          <span className="tool-group">
+            <span className="tool-label">練習</span>
+            {!practice.on && metroToggle}
+            <label className="small" title="開始跟彈前先響一個小節">
+              <input
+                type="checkbox"
+                checked={countInOn}
+                onChange={(e) => {
+                  player().unlock();
+                  setCountInOn(e.target.checked);
+                  saveCountIn(e.target.checked);
+                }}
+              />{' '}
+              預備拍
+            </label>
+            <span className="semi-step" title="只改音高，調號維持原樣">
+              <span className="tool-label">移調</span>
+              <button type="button" onClick={() => chooseSemi(semitones - 1)} disabled={semitones <= -12} aria-label="降一個半音">
+                −
+              </button>
+              <span className="semi-value">{semitones === 0 ? '0' : semitones > 0 ? `+${semitones}` : String(semitones)}</span>
+              <button type="button" onClick={() => chooseSemi(semitones + 1)} disabled={semitones >= 12} aria-label="升一個半音">
+                ＋
+              </button>
+            </span>
+            {semitones !== 0 && <span className="muted small">只改音高</span>}
+          </span>
         </div>
       </div>
 
@@ -559,7 +593,19 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         )}
       </div>
 
-      {practice.on && <PracticeBar state={practice} inputConnected={hub.inputId !== null} />}
+      {practice.on && (
+        <PracticeBar
+          state={practice}
+          inputConnected={hub.inputId !== null}
+          tools={
+            <>
+              <span className="tool-label">速度</span>
+              {speedGroup}
+              {metroToggle}
+            </>
+          }
+        />
+      )}
       {practice.practice?.finished && (
         <PracticeResult state={practice} stats={practice.practice.stats(performance.now())} songKey={practiceKey} songTitle={title} />
       )}
