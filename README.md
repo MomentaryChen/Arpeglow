@@ -34,7 +34,7 @@ npm workspaces:
 | `packages/midi-core/` | `@arpeglow/midi-core`: the DOM-free MIDI and practice logic (practice, score, timing, tempo, recording, MIDI export / parsing / output scheduling, song keys, MIDI message parsing and device hub, "my songs" logic). Pure TypeScript with no browser APIs, type-checked without the DOM library, so it can be shared by the web app and the mobile app in development. See [its README](packages/midi-core/README.md) |
 | `server/` | The Fastify backend: YouTube search, caching, usage tracking, practice scores, admin API, migrations |
 | `infra/` | Dockerfile and Docker Compose files for deployment and local PostgreSQL |
-| `docs/` | Design notes (`docs/admin-design.md`) |
+| `docs/` | Design notes (`docs/admin-design.md`, `docs/mobile-version.md`) |
 
 ## Why Node.js for the backend
 

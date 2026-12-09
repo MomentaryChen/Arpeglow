@@ -87,6 +87,23 @@ Needs either a Mac with Xcode (`npx expo run:ios`) or an EAS build (`eas build -
 | `npm test -w mobile` | unit tests (node:test + tsx, no device; part of the root `npm test`) |
 | `npm run check:single-react -w mobile` | exports an Android bundle with source maps and checks it has exactly one `react` and one `react-native` |
 
+### Release APK
+
+The app version is not the site version. Both `package.json` `version` and `app.json` `expo.version` stay on their own `X.Y.Z` (now `0.1.0`). The rules are in [`docs/mobile-version.md`](../docs/mobile-version.md).
+
+Pushing a `mobile-vX.Y.Z` tag runs `.github/workflows/android-release.yml`: it checks the tag against those two fields, prebuilds, signs an arm64 APK, and attaches `mobile-X.Y.Z-arm64.apk` to the GitHub Release for that tag. A site tag `vX.Y.Z` does not build an APK. The workflow has to be in the tagged commit.
+
+The keystore is not in the repo. Add it under **Settings → Secrets and variables → Actions**, using one name from each row (the first match wins):
+
+| | |
+|---|---|
+| Keystore file, base64 | `ANDROID_KEYSTORE_BASE64`, `KEYSTORE_BASE64`, or `RELEASE_KEYSTORE_BASE64` |
+| Key alias | `ANDROID_KEY_ALIAS`, `KEY_ALIAS`, or `RELEASE_KEY_ALIAS` |
+| Keystore password | `ANDROID_KEYSTORE_PASSWORD`, `KEYSTORE_PASSWORD`, or `RELEASE_KEYSTORE_PASSWORD` |
+| Key password | `ANDROID_KEY_PASSWORD`, `KEY_PASSWORD`, or `RELEASE_KEY_PASSWORD` (omit if it is the same as the keystore password) |
+
+Encode the file with `base64 -w 0 my-upload-key.keystore` (PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("my-upload-key.keystore"))`). **Actions → Android release → Run workflow** builds the same APK and uploads it as an artifact, without publishing a Release. That button appears after the workflow file is on `main`.
+
 ## Architecture
 
 ```
@@ -127,6 +144,7 @@ src/
 - **Monorepo / CI**: the server Docker image and the main CI job install only `packages/midi-core`, `server` and `web`
   (`npm ci --workspace …`), so Expo / React Native never enter the image or slow the web build.
   `.github/workflows/mobile.yml` runs the mobile typecheck and tests when `mobile/` or `packages/midi-core/` change.
+  `.github/workflows/android-release.yml` builds the signed release APK when a `mobile-vX.Y.Z` tag is pushed ([`docs/mobile-version.md`](../docs/mobile-version.md)).
 
 ## MIDI: what is mocked and where the native module plugs in
 

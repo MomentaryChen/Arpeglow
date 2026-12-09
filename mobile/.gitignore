@@ -4,6 +4,7 @@
 .expo/
 dist/
 *.jks
+*.keystore
 *.p8
 *.p12
 *.key
