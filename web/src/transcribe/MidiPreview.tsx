@@ -12,7 +12,9 @@ import { PracticeBar, PracticeResult, usePractice } from './PracticePanel';
 import { estimateKey, placeBars } from './analysis';
 import { detectTempo } from '@arpeglow/midi-core/tempo';
 import { assumedTiming, type Timing } from '@arpeglow/midi-core/timing';
+import { loopRange, PLAYBACK_RATES, transposeNotes, type PlaybackRate } from '@arpeglow/midi-core/playback'; // pragma: allowlist secret
 import { Waterfall } from './Waterfall';
+import { loadCountIn, loadMetronome, loadRate, loadTranspose, loadVolume, saveCountIn, saveMetronome, saveRate, saveTranspose, saveVolume } from './transportPrefs';
 
 export function fmtTime(sec: number) {
   const s = Math.floor(sec);
@@ -101,6 +103,13 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   const [position, setPosition] = useState(0);
   const [mixSynth, setMixSynth] = useState(true);
   const [mixOrig, setMixOrig] = useState(false);
+  const [rate, setRate] = useState<PlaybackRate>(loadRate);
+  const [semitones, setSemitones] = useState(loadTranspose);
+  const [volume, setVolume] = useState(loadVolume);
+  const [metro, setMetro] = useState(loadMetronome);
+  const [countInOn, setCountInOn] = useState(loadCountIn);
+  const [markA, setMarkA] = useState<number | null>(null);
+  const [markB, setMarkB] = useState<number | null>(null);
   const [piano, setPiano] = useState<PianoState>('loading');
   const [views, setViews] = useState<Set<View>>(loadViews);
   const [fallPxPerSec, setFallPxPerSec] = useState(120);
@@ -119,13 +128,26 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   }, [bpmProp, untimed, needScore, notes]);
   const bpm = bpmProp ?? ownBpm ?? autoBpm ?? 120;
   const estimated = bpmProp !== undefined ? bpmEstimated : ownBpm === null && autoBpm !== null;
+  const heard = useMemo(() => transposeNotes(notes, semitones), [notes, semitones]);
+  const loop = loopRange(markA, markB);
+  const rateRef = useRef(rate);
+  rateRef.current = rate;
+  const loopRef = useRef(loop);
+  loopRef.current = loop;
+  const heardRef = useRef(heard);
+  heardRef.current = heard;
+  const durationRef = useRef(duration);
+  durationRef.current = duration;
+  const originalRef = useRef(original);
+  originalRef.current = original;
+  const countInRef = useRef<(() => Promise<void>) | null>(null);
   // 全譜是蓋住整個畫面的，開著時底下的五線譜、瀑布、卷簾、鍵盤看不到，不要每格跟著重畫
   // （長曲子的五線譜每格捲動、瀑布每格重畫，會把全譜播放拖到掉格）。關掉全譜時再跳到目前位置
   const shownAt = useRef(0);
   if (!scoreOpen) shownAt.current = position;
   const bgPosition = scoreOpen ? shownAt.current : position;
-  const bars = useMemo(() => (needScore && untimed ? placeBars(notes, bpm) : null), [needScore, untimed, notes, bpm]);
-  const keyGuess = useMemo(() => (needScore && (!timing || timing.keyAssumed) ? estimateKey(notes) : null), [needScore, notes, timing]);
+  const bars = useMemo(() => (needScore && untimed ? placeBars(heard, bpm) : null), [needScore, untimed, heard, bpm]);
+  const keyGuess = useMemo(() => (needScore && (!timing || timing.keyAssumed) ? estimateKey(heard) : null), [needScore, heard, timing]);
   const scoreTiming = useMemo(() => {
     let t: Timing;
     if (timing && !timing.assumed) t = timing;
@@ -163,8 +185,15 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     if (!playerRef.current) {
       playerRef.current = new Player(getAudioContext());
       playerRef.current.onEnded = () => {
+        const range = loopRef.current;
+        const p = playerRef.current;
+        if (range && p) {
+          void p.play(heardRef.current, durationRef.current, originalRef.current, range.a);
+          setPosition(range.a);
+          return;
+        }
         setPlaying(false);
-        setPosition(playerRef.current!.position);
+        setPosition(p ? p.position : 0);
       };
     }
     return playerRef.current;
@@ -218,7 +247,14 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     if (!playing) return;
     let id = 0;
     const loop = () => {
-      setPosition(player().position);
+      const p = player();
+      let pos = p.position;
+      const range = loopRef.current;
+      if (range && pos >= range.b - 0.03) {
+        pos = range.a;
+        void p.play(heardRef.current, durationRef.current, originalRef.current, range.a);
+      }
+      setPosition(pos);
       id = requestAnimationFrame(loop);
     };
     id = requestAnimationFrame(loop);
@@ -226,16 +262,20 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playing]);
 
-  // notes 改了，正在播的排程就過時了：從目前位置重播
+  useEffect(() => {
+    setMarkA(null);
+    setMarkB(null);
+  }, [notes]);
+
+  // notes 改了，正在播的排程就過時了：從目前位置重播（移調也走這裡）
   useEffect(() => {
     const p = playerRef.current;
-    if (p?.playing) void p.play(notes, duration, original, p.position);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [notes]);
+    if (p?.playing) void p.play(heard, duration, original, p.position);
+  }, [heard, duration, original]);
 
   /** 跟彈練習：開著時播放位置由練習的時鐘推進，不經過 Player */
   const practice = usePractice({
-    notes,
+    notes: heard,
     duration,
     position,
     setPosition,
@@ -246,7 +286,30 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         setPlaying(false);
       }
     },
+    rateRef,
+    loopRef,
+    countInRef,
   });
+  countInRef.current = countInOn
+    ? () => {
+        const beats = scoreTiming.meters[0]?.num ?? 4;
+        const tempo = scoreTiming.tempos[0]?.bpm ?? 120;
+        return player().countIn(beats, tempo);
+      }
+    : null;
+
+  useEffect(() => {
+    const p = player();
+    p.setVolume(volume);
+    p.setRate(rate);
+    const tempo = scoreTiming.tempos[0];
+    const beats = scoreTiming.meters[0]?.num ?? 4;
+    const bpmNow = tempo?.bpm ?? 120;
+    const origin = tempo?.sec ?? 0;
+    p.setMetronome(metro && !practice.on ? { bpm: bpmNow, beatsPerBar: beats, origin } : null);
+    if (metro && practice.running) p.startPulse(bpmNow, beats);
+    else p.stopPulse();
+  }, [volume, rate, metro, practice.on, practice.running, scoreTiming]);
   // 練習頁：曲子掛上就開始跟彈，每個掛載只一次。必須排在 usePractice 後面——
   // 同一個元件的 effect 依註冊順序跑，usePractice 在 notes 換了且已有練習時會重開；
   // 若 start 排在前面，這一輪會先建好練習再被重開一次。父元件的 effect 更晚，不要在那邊再 start。
@@ -269,7 +332,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
       setPosition(p.position);
     } else {
       p.setMix(synthOn, mixOrig);
-      await p.play(notes, duration, original, position >= duration - 0.1 ? 0 : position);
+      await p.play(heard, duration, original, position >= duration - 0.1 ? 0 : position);
       setPlaying(true);
     }
   }
@@ -278,7 +341,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     setPosition(sec);
     if (practice.on) return practice.seek(sec);
     const p = player();
-    if (p.playing) void p.play(notes, duration, original, sec);
+    if (p.playing) void p.play(heard, duration, original, sec);
     else p.stop(sec);
   }
 
@@ -309,7 +372,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
       p.setMix(synthOn, mixOrig);
       const from = p.position >= duration - 0.1 ? 0 : p.position; // 拖到結尾就從頭播，和播放鍵一致
       if (from === 0) setPosition(0);
-      void p.play(notes, duration, original, from).then(() => setPlaying(true));
+      void p.play(heard, duration, original, from).then(() => setPlaying(true));
     }
   }
 
@@ -318,6 +381,12 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   toggleRef.current = togglePlay;
   const togglePlayRef = useCallback(() => void toggleRef.current(), []);
   const closeScore = useCallback(() => setScoreOpen(false), []);
+
+  function chooseSemi(next: number) {
+    const s = Math.max(-12, Math.min(12, Math.round(next)));
+    setSemitones(s);
+    saveTranspose(s);
+  }
 
   return (
     <div className={scoreOpen ? 'preview score-open' : 'preview'}>
@@ -370,6 +439,91 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         )}
         {piano === 'loading' && <span className="muted small">鋼琴音色載入中，先用簡易音色…</span>}
         {piano === 'failed' && <span className="muted small">鋼琴音色載入失敗，改用簡易音色</span>}
+        <div className="transport-tools">
+          <span className="toggle-group" role="group" aria-label="播放速度">
+            {PLAYBACK_RATES.map((r) => (
+              <label key={r}>
+                <input
+                  type="radio"
+                  name="playback-rate"
+                  checked={rate === r}
+                  onChange={() => {
+                    setRate(r);
+                    saveRate(r);
+                  }}
+                />
+                {r === 1 ? '原速' : `×${r}`}
+              </label>
+            ))}
+          </span>
+          <span className="loop-marks">
+            <button type="button" className={markA !== null ? 'on' : ''} onClick={() => setMarkA(position)}>
+              設 A{markA !== null ? ` ${fmtTime(markA)}` : ''}
+            </button>
+            <button type="button" className={markB !== null ? 'on' : ''} onClick={() => setMarkB(position)}>
+              設 B{markB !== null ? ` ${fmtTime(markB)}` : ''}
+            </button>
+            <button type="button" onClick={() => { setMarkA(null); setMarkB(null); }} disabled={markA === null && markB === null}>
+              清除循環
+            </button>
+          </span>
+          {loop && (
+            <span className="muted small">
+              循環 {fmtTime(loop.a)}–{fmtTime(loop.b)}
+            </span>
+          )}
+          <label className="small">
+            <input
+              type="checkbox"
+              checked={metro}
+              onChange={(e) => {
+                player().unlock();
+                setMetro(e.target.checked);
+                saveMetronome(e.target.checked);
+              }}
+            />{' '}
+            節拍器
+          </label>
+          <label className="small" title="開始跟彈前先響一個小節">
+            <input
+              type="checkbox"
+              checked={countInOn}
+              onChange={(e) => {
+                player().unlock();
+                setCountInOn(e.target.checked);
+                saveCountIn(e.target.checked);
+              }}
+            />{' '}
+            預備拍
+          </label>
+          <span className="semi-step" title="只改音高，調號維持原樣">
+            <button type="button" onClick={() => chooseSemi(semitones - 1)} disabled={semitones <= -12} aria-label="降一個半音">
+              ♭
+            </button>
+            <span>{semitones === 0 ? '原調' : semitones > 0 ? `+${semitones}` : String(semitones)}</span>
+            <button type="button" onClick={() => chooseSemi(semitones + 1)} disabled={semitones >= 12} aria-label="升一個半音">
+              ♯
+            </button>
+          </span>
+          <label className="vol small">
+            音量
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={volume}
+              aria-label="音量"
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                setVolume(v);
+                saveVolume(v);
+              }}
+            />
+          </label>
+          {rate !== 1 && original && <span className="muted small">變速時不播原音，音高才不會跟著變</span>}
+          {semitones !== 0 && <span className="muted small">移調只改音高</span>}
+        </div>
       </div>
 
       <div className="view-bar">
@@ -381,10 +535,18 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           ))}
         </span>
         {!practice.on && (
-          <button className="btn practice-btn" onClick={practice.start} title="播放會停在下一組音，等你在琴上（或用滑鼠點下方鍵盤）彈對才繼續">
-            🎯 跟彈練習
+          <button
+            className="btn practice-btn"
+            onClick={() => {
+              player().unlock();
+              practice.start();
+            }}
+            title={practice.counting ? '取消這次預備拍' : '播放會停在下一組音，等你在琴上（或用滑鼠點下方鍵盤）彈對才繼續'}
+          >
+            {practice.counting ? '取消預備拍' : '🎯 跟彈練習'}
           </button>
         )}
+        {practice.counting && <span className="muted small">預備拍…</span>}
         <button className="btn score-btn" onClick={() => setScoreOpen(true)}>
           🎼 全譜
         </button>
@@ -405,7 +567,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
       {views.has('staff') && (
         <Suspense fallback={<div className="roll staff staff-loading muted small">載入五線譜…</div>}>
           <StaffView
-            notes={notes}
+            notes={heard}
             timing={scoreTiming}
             duration={duration}
             position={bgPosition}
@@ -415,11 +577,11 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           />
         </Suspense>
       )}
-      {views.has('roll') && <PianoRoll notes={notes} duration={duration} position={bgPosition} follow={running} onSeek={seek} />}
+      {views.has('roll') && <PianoRoll notes={heard} duration={duration} position={bgPosition} follow={running} onSeek={seek} />}
       {scoreOpen && (
         <Suspense fallback={<div className="score-overlay"><div className="score-busy muted">載入樂譜…</div></div>}>
           <FullScore
-            notes={notes}
+            notes={heard}
             timing={scoreTiming}
             title={title}
             duration={duration}
@@ -434,14 +596,14 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
       )}
 
       <PianoKeyboard
-        notes={notes}
+        notes={heard}
         position={bgPosition}
         live={live}
         wrong={practice.wrong}
         above={
           views.has('fall') ? (
             <Waterfall
-              notes={notes}
+              notes={heard}
               position={bgPosition}
               pxPerSec={fallPxPerSec}
               live={live}

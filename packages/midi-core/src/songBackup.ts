@@ -33,6 +33,9 @@ export interface SongBackupSong {
   duration: number;
   /** 自己的錄音才有；形狀與 IndexedDB 的 songData.recording 相同 */
   recording?: NonNullable<SongData['recording']>;
+  /** 有釘選才寫；舊備份沒有這個欄位 */
+  pinned?: boolean;
+  pinnedAt?: number;
 }
 
 export interface SongBackup {
@@ -181,6 +184,8 @@ function readSong(v: unknown): SongBackupSong {
   };
   const recording = readRecording(v.recording);
   if (recording) song.recording = recording;
+  if (v.pinned === true) song.pinned = true;
+  if (isFiniteNumber(v.pinnedAt)) song.pinnedAt = v.pinnedAt;
   return song;
 }
 
@@ -198,6 +203,10 @@ export async function exportSongBackup(lib: SongLibrary, now: Date = new Date())
       duration: row.meta.duration,
     };
     if (row.data.recording) song.recording = copyRecording(row.data.recording);
+    if (row.meta.pinned) {
+      song.pinned = true;
+      if (row.meta.pinnedAt !== undefined) song.pinnedAt = row.meta.pinnedAt;
+    }
     songs.push(song);
   }
   return { format: SONG_BACKUP_FORMAT, version: SONG_BACKUP_VERSION, exportedAt: now.toISOString(), songs };
@@ -257,7 +266,9 @@ export async function importSongBackup(lib: SongLibrary, backup: SongBackup): Pr
     else {
       skippedFull++;
       full = true;
+      continue;
     }
+    if (song.pinned) await lib.setPinned(result.meta.key, true, song.pinnedAt);
   }
   return { imported, skippedDuplicate, skippedFull };
 }

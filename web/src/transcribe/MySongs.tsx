@@ -73,10 +73,11 @@ interface Props {
   currentKey: string | null;
   onOpen: (key: string) => void;
   onDelete: (song: SongMeta) => void;
+  onPin: (song: SongMeta) => void;
 }
 
 /** 我的曲子：存在這個瀏覽器裡的曲子，點了直接載入。備份檔在裝置上下載與讀取，不會上傳 */
-export function MySongs({ songs, currentKey, onOpen, onDelete }: Props) {
+export function MySongs({ songs, currentKey, onOpen, onDelete, onPin }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<string | null>(null);
@@ -160,7 +161,7 @@ export function MySongs({ songs, currentKey, onOpen, onDelete }: Props) {
       ) : (
         <ul>
           {songs.map((s) => (
-            <li key={s.key} className={s.key === currentKey ? 'active' : ''}>
+            <li key={s.key} className={[s.key === currentKey ? 'active' : '', s.pinned ? 'pinned' : ''].filter(Boolean).join(' ')}>
               <button className="my-song" onClick={() => onOpen(s.key)} aria-current={s.key === currentKey || undefined} title={`開啟 ${s.name}`}>
                 <span className="my-song-name">
                   <span aria-label={SOURCE[s.source].label} title={SOURCE[s.source].label}>
@@ -171,6 +172,15 @@ export function MySongs({ songs, currentKey, onOpen, onDelete }: Props) {
                 <span className="muted small">
                   {s.noteCount.toLocaleString()} 音 · {fmtTime(s.duration)} · {fmtDate(s.openedAt)}
                 </span>
+              </button>
+              <button
+                className={s.pinned ? 'my-song-pin on' : 'my-song-pin'}
+                onClick={() => onPin(s)}
+                aria-pressed={!!s.pinned}
+                aria-label={s.pinned ? `取消釘選 ${s.name}` : `釘選 ${s.name}`}
+                title={s.pinned ? '取消釘選' : '釘選'}
+              >
+                {s.pinned ? '📌' : '📍'}
               </button>
               <button className="my-song-del" onClick={() => onDelete(s)} aria-label={`刪除 ${s.name}`} title="從我的曲子刪除">
                 ✕
