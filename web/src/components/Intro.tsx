@@ -55,7 +55,6 @@ function DemoClip({ file, label }: { file: string; label: string }) {
   useEffect(() => {
     const video = ref.current;
     if (!video) return;
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const ac = new AbortController();
     let objectUrl = '';
     let alive = true;
@@ -68,13 +67,6 @@ function DemoClip({ file, label }: { file: string; label: string }) {
         objectUrl = URL.createObjectURL(new Blob([buf], { type: 'video/mp4' }));
         video.src = objectUrl;
         setState('ready');
-        if (!reduced) {
-          try {
-            await video.play();
-          } catch {
-            // 瀏覽器擋下自動播放時，控制列仍可手動播
-          }
-        }
       } catch (e) {
         if ((e as Error).name === 'AbortError') return;
         if (alive) setState('failed');
