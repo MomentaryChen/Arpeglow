@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Accidental, Beam, Dot, Formatter, Renderer, Stave, StaveConnector, StaveNote, StaveTie, Voice } from 'vexflow/bravura';
 import type { Note } from './engine';
 import { fmtTime } from './MidiPreview';
-import { buildScore, DURATIONS, Q_PER_BEAT, staffStep, vexKey, type Measure, type ScoreEvent } from '@arpeglow/midi-core/score';
+import { buildScore, DURATIONS, Q_PER_BEAT, vexKey, type Measure, type ScoreEvent } from '@arpeglow/midi-core/score'; // pragma: allowlist secret
 import { beatToSec, keySpec, secToBeat, type Timing } from '@arpeglow/midi-core/timing';
 import { useTheme } from '../theme';
 import { musicXmlFilename, scoreToMusicXml } from './scoreExport';
+import { extentOfMeasures, FULL_SCORE_STAVE_GAP } from './staffLayout';
 
 /**
  * 深色主題的墨色，和五線譜檢視同一套：高音譜（右手）紫、低音譜（左手）藍、譜線調淡。紙的底色在 CSS。
@@ -20,17 +21,8 @@ const TOP = 16;
 /** 曲名佔的高度 */
 const TITLE_H = 58;
 const LINE_TOP = 40; // Stave y → 第一條線
-/** 高音譜下緣到低音譜上緣的最小距離 */
-const MIN_GAP = 60;
 /** 相鄰兩行大譜表之間（上一行最低的東西 → 下一行最高的東西）至少留這麼多 */
 const SYSTEM_SPACE = 34;
-/* 譜線的位置（staffStep：C4 = 28） */
-const TREBLE_TOP_STEP = 38; // F5
-const TREBLE_BOTTOM_STEP = 30; // E4
-const BASS_TOP_STEP = 26; // A3
-const BASS_BOTTOM_STEP = 18; // G2
-/** 符桿長度（級） */
-const STEM = 7;
 
 const MIN_LOGICAL_W = 520;
 const ZOOMS = [0.7, 0.85, 1, 1.15, 1.3, 1.5, 1.75];
@@ -133,39 +125,17 @@ function render(host: HTMLDivElement, measures: Measure[], timing: Timing, width
     i = j;
   }
 
-  // 每一行依實際的音域留空間：加線多的行（很高或很低的音）不要和上下行擠在一起，音域窄的行也不要空太多
-  const extents = systems.map((sys) => {
-    // 單位：級，相對於各自譜表的上 / 下緣；符頭在中線以上符桿朝下，以下朝上
-    let above = 0;
-    let trebleBelow = 0;
-    let bassAbove = 0;
-    let below = 0;
-    for (const m of measures.slice(sys.from, sys.to)) {
-      for (const ev of m.treble)
-        for (const p of ev.pitches) {
-          const st = staffStep(p, timing.fifths);
-          const stemUp = st < 34;
-          above = Math.max(above, (stemUp ? st + STEM : st) - TREBLE_TOP_STEP);
-          trebleBelow = Math.max(trebleBelow, TREBLE_BOTTOM_STEP - (stemUp ? st : st - STEM));
-        }
-      for (const ev of m.bass)
-        for (const p of ev.pitches) {
-          const st = staffStep(p, timing.fifths);
-          const stemUp = st < 22;
-          bassAbove = Math.max(bassAbove, (stemUp ? st + STEM : st) - BASS_TOP_STEP);
-          below = Math.max(below, BASS_BOTTOM_STEP - (stemUp ? st : st - STEM));
-        }
-    }
-    const gap = Math.max(MIN_GAP, (Math.max(0, trebleBelow) + Math.max(0, bassAbove)) * 5 + 24);
-    return { above: Math.max(0, above) * 5 + 8, gap, below: Math.max(0, below) * 5 + 8 };
-  });
+  // 每一行依實際的音域留空間：加線多的行（很高或很低的音）不要和上下行擠在一起，音域窄的行也不要空太多。
+  // gap 是兩行 Stave 的距離（和捲動譜同一套算法，最小距離用全譜原本的 100）
+  const extents = systems.map((sys) => extentOfMeasures(measures.slice(sys.from, sys.to), timing.fifths, FULL_SCORE_STAVE_GAP));
   const lineTops: number[] = [];
   let cursorY = TOP + (title ? TITLE_H : 0);
   extents.forEach((e, si) => {
     // 第一行上方還有速度記號，其他行有小節號
     const top = Math.max(e.above, si === 0 ? 40 : 22);
     lineTops.push(cursorY + top);
-    cursorY += top + 80 + e.gap + e.below + SYSTEM_SPACE;
+    // 高音譜第一條線到低音譜最後一條線 = gap + 40
+    cursorY += top + e.gap + 40 + e.below + SYSTEM_SPACE;
   });
   const height = cursorY - SYSTEM_SPACE + 16;
 
@@ -198,7 +168,7 @@ function render(host: HTMLDivElement, measures: Measure[], timing: Timing, width
 
   systems.forEach((sys, si) => {
     const y = lineTops[si] - LINE_TOP;
-    const BASS_OFFSET = 40 + extents[si].gap;
+    const BASS_OFFSET = extents[si].gap;
     systemY.push(lineTops[si]);
     systemSpan.push(BASS_OFFSET + 40);
     const natural = minW.slice(sys.from, sys.to).reduce((a, b) => a + b, 0);

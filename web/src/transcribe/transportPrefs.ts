@@ -8,7 +8,11 @@ const TRANSPOSE_KEY = 'yt2midi.transpose';
 const VOLUME_KEY = 'yt2midi.volume';
 const METRO_KEY = 'yt2midi.metronome';
 const COUNT_IN_KEY = 'yt2midi.countIn';
+const LISTEN_HAND_KEY = 'yt2midi.listenHand';
 const STAGE_ZOOM_KEY = 'yt2midi.stageZoom';
+
+/** 試聽要聽哪隻手。沒記過是雙手 */
+export type ListenHand = 'both' | 'right' | 'left';
 
 /** 譜面和鍵盤的縮放。1 是原本大小，滿版練習時可以放大 */
 export const STAGE_ZOOMS = [1, 1.25, 1.5, 2] as const;
@@ -83,6 +87,17 @@ export function loadCountIn(): boolean {
 
 export function saveCountIn(on: boolean) {
   write(COUNT_IN_KEY, on ? '1' : '0');
+}
+
+/** 沒有這個 key、或記了別的值，都是雙手 */
+export function loadListenHand(): ListenHand {
+  const raw = read(LISTEN_HAND_KEY);
+  if (raw === 'right' || raw === 'left') return raw;
+  return 'both';
+}
+
+export function saveListenHand(hand: ListenHand) {
+  write(LISTEN_HAND_KEY, hand);
 }
 
 export function loadStageZoom(): StageZoom {
