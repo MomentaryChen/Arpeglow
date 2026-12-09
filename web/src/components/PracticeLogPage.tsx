@@ -36,7 +36,7 @@ export function PracticeLogPage() {
       <section className="practice-log">
         <h1>練習紀錄</h1>
         <p>
-          在 <Link to="/midi">MIDI 試聽</Link> 或 <Link to="/transcribe">音檔轉 MIDI</Link> 按「🎯 跟彈練習」，練完會記下分數，這裡可以看每首曲子的進步。
+          在 <Link to="/midi">練習</Link> 或 <Link to="/transcribe">音檔轉 MIDI</Link> 按「🎯 跟彈練習」，練完會記下分數，這裡可以看每首曲子的進步。
         </p>
         <p className="muted">分數存在伺服器上，不需要登入，只用這個瀏覽器的匿名 ID 區分。要記錄分數請先同意<Link to="/privacy">隱私權政策</Link>。</p>
         <button className="btn primary" onClick={() => void players.agree()}>
@@ -126,7 +126,7 @@ export function PracticeLogPage() {
         <div className="muted">讀取中…</div>
       ) : songs.length === 0 ? (
         <p className="muted">
-          「{playerName(players.currentPlayer)}」還沒有紀錄。到 <Link to="/midi">MIDI 試聽</Link> 開一首曲子，按「🎯 跟彈練習」。
+          「{playerName(players.currentPlayer)}」還沒有紀錄。到 <Link to="/midi">練習</Link> 開一首曲子，按「🎯 跟彈練習」。
         </p>
       ) : (
         <table className="practice-log-table">

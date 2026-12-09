@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Practice is the front door of the website.** The home page leads with 「開始練習」, the top nav puts 練習 first, and 「找曲子」 and 「音檔轉 MIDI」 sit under 「取得曲子」. Opening `/midi` loads the most recently practised song, or the built-in public-domain demo (Ode to Joy) when this browser has none, and starts play-along. The demo song now lives in `@[REDACTED]/midi-core` so the web app and the mobile app share it. It is not written into 「我的曲子」.
+
 ### Added
 
 - **Mobile app skeleton** (`mobile/`, `@arpeglow/mobile` 0.1.0, Expo SDK 58 / React Native 0.88, iPad landscape-first, also phones and Android): open a MIDI file (or a built-in demo song) parsed by midi-core, a Skia waterfall with the web app's glow and sparks over a multi-touch on-screen keyboard, play / pause / seek / speed with the same piano samples through react-native-audio-api, and play-along practice (midi-core `practice`) fed through midi-core's `MidiHub` — for now from the on-screen keyboard and a fake MIDI device, ready for the native MIDI module. Runs as an Expo development build (not yet run on a device or emulator: the Android native build still fails on Windows from a deep folder because of path length; iOS not built). The server Docker image and the main CI job now install only the midi-core, server and web workspaces, and a separate `Mobile` workflow typechecks and tests the app.

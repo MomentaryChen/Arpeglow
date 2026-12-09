@@ -47,6 +47,8 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
   const [, bump] = useReducer((x: number) => x + 1, 0);
   const posRef = useRef(position);
   posRef.current = position;
+  /** 上一輪 effect 看到的 notes。參照沒變就不要重開（StrictMode 會讓 effect 再跑一次） */
+  const seenNotes = useRef(notes);
   // 事件處理用：永遠是最新的值
   const latest = useRef({ notes, duration, setPosition });
   latest.current = { notes, duration, setPosition };
@@ -105,8 +107,12 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
     bump();
   }
 
-  // 曲子換了（例如調轉譜參數）：從目前位置重新開始
+  // 曲子換了（例如調轉譜參數）：從目前位置重新開始。
+  // notes 參照沒變就跳過：練習頁載入後會在後面的 effect 呼叫 start()，
+  // 若這裡再 begin 一次，剛開始的練習會被清掉重來（子元件 effect 先於父元件，同一輪只能開始一次）。
   useEffect(() => {
+    if (seenNotes.current === notes) return;
+    seenNotes.current = notes;
     if (ref.current) begin(ref.current.hand, posRef.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [notes]);

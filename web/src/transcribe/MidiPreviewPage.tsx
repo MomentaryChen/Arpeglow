@@ -1,5 +1,5 @@
 import { Midi } from '@tonejs/midi';
-import { useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from 'react';
 import { Link } from '../router';
 import { MidiDevicePanel, useMidiHub } from './MidiDevicePanel';
 import { PianoKeyboard } from './PianoKeyboard';
@@ -13,6 +13,7 @@ import { MAX_SONGS, type SaveInput, type SongMeta } from '@arpeglow/midi-core/so
 import { notifySongsChanged, songLibrary } from './songStore';
 import { detectTempo } from '@arpeglow/midi-core/tempo';
 import { assumedTiming } from '@arpeglow/midi-core/timing';
+import { DEMO_NAME, demoMidiBytes } from '@arpeglow/midi-core/demoSong'; // pragma: allowlist secret
 
 interface Loaded extends ParsedMidi {
   name: string;
@@ -66,7 +67,7 @@ function loadTab(): Tab {
   }
 }
 
-/** MIDI 試聽：上傳自己的 MIDI 檔，用鋼琴音色播放，邊聽邊看鍵盤。檔案只在瀏覽器裡讀取，不會上傳 */
+/** 練習頁：進來就開最近練的一首（沒有就用示範曲），看著瀑布跟著彈。檔案只在瀏覽器裡，不會上傳 */
 export default function MidiPreviewPage() {
   const [midi, setMidi] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -79,6 +80,17 @@ export default function MidiPreviewPage() {
   const { songs, available: libraryAvailable } = useSongList();
   const [libNotice, setLibNotice] = useState<string | null>(null);
   const inputName = hub.inputs.find((p) => p.id === hub.inputId)?.name ?? null;
+  /** 使用者已經自己選了曲子（開檔、拖曳、錄音、從清單開啟）：開場載入不要蓋掉 */
+  const userChose = useRef(false);
+  const bootOnce = useRef(false);
+  const sourceRef = useRef<HTMLDetailsElement>(null);
+  /** 開場載入結束才拿掉「正在準備」 */
+  const [bootDone, setBootDone] = useState(false);
+
+  function claim() {
+    userChose.current = true;
+    setBootDone(true);
+  }
 
   function setTab(t: Tab) {
     setTabState(t);
@@ -116,6 +128,7 @@ export default function MidiPreviewPage() {
   }
 
   async function open(f: File) {
+    claim();
     setError(null);
     try {
       const { parsed, bytes } = await readMidiFile(f);
@@ -128,6 +141,7 @@ export default function MidiPreviewPage() {
   }
 
   function recorded(rec: Recording) {
+    claim();
     // 速度只影響 MIDI 檔裡的拍子格線（樂譜軟體的小節線），偵測不到可信的速度就用 120
     const t = detectTempo(rec.notes);
     const bpm = t?.reliable ? Math.round(t.bpm) : 120;
@@ -140,27 +154,82 @@ export default function MidiPreviewPage() {
     void remember(id, { name, source: 'recording', bytes, noteCount: loaded.notes.length, duration: loaded.duration, recording: { rec, bpm } });
   }
 
-  /** 從「我的曲子」開啟 */
-  async function openSong(key: string) {
-    setError(null);
+  /**
+   * 從「我的曲子」開啟。
+   * boot：開場自動開最近一首。途中使用者自己選了就停手，失敗時不顯示錯誤（改載入示範曲）。
+   */
+  async function openSong(key: string, boot = false): Promise<boolean> {
+    if (!boot) claim();
+    if (!boot) setError(null);
     try {
       const lib = await songLibrary();
+      if (boot && userChose.current) return false;
       const got = lib && (await lib.open(key));
+      if (boot && userChose.current) return false;
       if (!got) {
-        setLibNotice('找不到這首曲子，可能已經在別的分頁刪除了。');
-        notifySongsChanged();
-        return;
+        if (boot) console.warn('[practice] recent song missing');
+        else {
+          setLibNotice('找不到這首曲子，可能已經在別的分頁刪除了。');
+          notifySongsChanged();
+        }
+        return false;
       }
       const { meta, data } = got;
       const base = data.recording ? fromRecording(data.recording.rec, data.recording.bpm, meta.name) : { ...parseMidiBytes(data.bytes), name: meta.name, practiceKey: hashBytes(data.bytes) };
+      if (boot && userChose.current) return false;
       setMidi({ ...base, id: ++seq.current, songKey: key });
       setLibNotice(null);
       notifySongsChanged();
+      return true;
     } catch (e) {
       console.warn('[songs] open failed', e);
-      setLibNotice(`無法開啟這首曲子：${(e as Error).message}`);
+      if (!boot) setLibNotice(`無法開啟這首曲子：${(e as Error).message}`);
+      return false;
     }
   }
+
+  /** 內建示範曲。不呼叫 remember()：不寫進「我的曲子」 */
+  function loadDemo() {
+    if (userChose.current) return;
+    try {
+      const bytes = demoMidiBytes(Midi);
+      const parsed = parseMidiBytes(bytes);
+      if (userChose.current) return;
+      setError(null);
+      setMidi({ ...parsed, name: DEMO_NAME, id: ++seq.current, practiceKey: hashBytes(bytes) });
+    } catch (e) {
+      console.warn('[practice] demo failed', e);
+      setError('示範曲載入失敗，請改開自己的 MIDI 檔。');
+    }
+  }
+
+  // 曲庫就緒後只自動開一次：有存過就開最近一首（songs[0]，list 已依 openedAt 由新到舊），否則示範曲。
+  // 使用者在這之前或載入途中選了檔案、錄音或清單裡的曲子，userChose 會讓這次放棄，不蓋掉。
+  useEffect(() => {
+    if (libraryAvailable === null || bootOnce.current) return;
+    bootOnce.current = true;
+    const recent = libraryAvailable ? songs[0] : undefined;
+    void (async () => {
+      try {
+        if (userChose.current) return;
+        const ok = recent ? await openSong(recent.key, true) : false;
+        if (userChose.current) return;
+        if (!ok) loadDemo();
+      } finally {
+        setBootDone(true);
+      }
+    })();
+    // 只在曲庫第一次就緒時跑；openSong / loadDemo 用當下那次渲染
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [libraryAvailable, songs]);
+
+  // 有曲子就收合來源；還沒有（開場失敗，或選的檔打不開）就打開，方便選檔。
+  // 不把 open 交給 React 控制，使用者打開之後不會被下一次無關的渲染蓋回去。
+  useEffect(() => {
+    const el = sourceRef.current;
+    if (!el || !bootDone) return;
+    el.open = midi == null;
+  }, [bootDone, midi?.id]);
 
   async function deleteSong(song: SongMeta) {
     if (!window.confirm(`從我的曲子刪除「${song.name}」？`)) return;
@@ -204,15 +273,56 @@ export default function MidiPreviewPage() {
   return (
     <div className="transcribe">
       <div className="tx-head">
-        <h1>MIDI 試聽</h1>
-        <p>開啟 MIDI 檔，或接上鋼琴（也可以用電腦鍵盤、滑鼠）彈奏並錄下來，用鋼琴音色播放，同時用瀑布或五線譜看曲子。</p>
+        <h1>練習</h1>
+        <p>看著瀑布跟著彈。會先開你最近練的一首；這個瀏覽器還沒有存過曲子時，先練示範曲「歡樂頌」。檔案只在這個瀏覽器裡，不會上傳。</p>
         <span className="privacy-pill">🔒 檔案只在你的瀏覽器裡讀取與儲存，不會上傳到伺服器</span>
         <p className="cross">
-          想把錄音轉成 MIDI？請用 <Link to="/transcribe">音檔轉 MIDI</Link>。
+          找曲子在<Link to="/">首頁</Link>。想把錄音轉成 MIDI？請用 <Link to="/transcribe">音檔轉 MIDI</Link>。
         </p>
       </div>
 
-      <section className="tx-card midi-source">
+      {!midi && !bootDone && (
+        <p className="muted small" role="status">
+          正在準備練習曲…
+        </p>
+      )}
+
+      {midi && (
+        <section className="tx-card">
+          <div className="midi-info">
+            <div>
+              <div className="count">{midi.name.replace(/\.midi?$/i, '')}</div>
+              <div className="muted small">
+                {midi.notes.length.toLocaleString()} 個音符 · {fmtTime(midi.duration)}
+                {midi.recording
+                  ? ` · 你的錄音 · 速度 ${midi.recording.bpm} BPM（只用在 MIDI 檔的拍子格線）`
+                  : ` · ${midi.tracks} 軌${midi.drumNotes > 0 ? `，略過鼓組 ${midi.drumNotes.toLocaleString()} 個音` : ''}`}
+              </div>
+            </div>
+            {midi.recording && (
+              <button className="btn primary" onClick={downloadRecording}>
+                ⬇ 下載 .mid
+              </button>
+            )}
+          </div>
+          <MidiPreview
+            key={midi.id}
+            notes={midi.notes}
+            duration={midi.duration}
+            timing={midi.timing}
+            title={midi.name.replace(/\.midi?$/i, '')}
+            practiceKey={midi.practiceKey}
+            startPractice
+          />
+        </section>
+      )}
+
+      {/* 存檔滿了、失敗等訊息放在收合區外面：收起來時也看得到 */}
+      {libNotice && <p className="my-songs-notice small">⚠️ {libNotice}</p>}
+
+      {/* 分頁一直掛在這個 details 裡，只靠 closed / hidden 藏起來，不卸載：錄音與 MIDI 連線不會被拆掉 */}
+      <details ref={sourceRef} className="tx-card params midi-source">
+        <summary>換一首曲子或自己彈</summary>
         <div className="midi-tabs">
           <div className="seg" role="tablist" aria-label="怎麼取得曲子" onKeyDown={tabKey}>
             {TABS.map((t) => (
@@ -248,8 +358,6 @@ export default function MidiPreviewPage() {
           </div>
         </div>
 
-        {/* 存檔滿了、失敗等訊息放在分頁外面：在「彈奏 / 錄音」錄完存檔時也看得到 */}
-        {libNotice && <p className="my-songs-notice small">⚠️ {libNotice}</p>}
         {/* 兩個分頁都保持掛載、只切換顯示：切走時接琴的發聲與進行中的錄音不會中斷 */}
         <div id="midi-panel-file" role="tabpanel" aria-labelledby="midi-tab-file" hidden={tab !== 'file'}>
           <div className={libraryAvailable ? 'midi-file-body with-songs' : 'midi-file-body'}>
@@ -291,7 +399,14 @@ export default function MidiPreviewPage() {
         <div id="midi-panel-play" role="tabpanel" aria-labelledby="midi-tab-play" hidden={tab !== 'play'} className="midi-play-panel">
           <MidiDevicePanel embedded />
           <div className="midi-play-rec">
-            <MidiRecorder onDone={recorded} onRecordingChange={setRecording} replaces={midi !== null} />
+            <MidiRecorder
+              onDone={recorded}
+              onRecordingChange={(on) => {
+                setRecording(on);
+                if (on) claim();
+              }}
+              replaces={midi !== null}
+            />
             {/* 還沒有曲子、或錄音中：在這裡顯示即時鍵盤（有曲子時下方預覽也有鍵盤） */}
             {(!midi || recording) && (
               <>
@@ -301,30 +416,7 @@ export default function MidiPreviewPage() {
             )}
           </div>
         </div>
-      </section>
-
-      {midi && (
-        <section className="tx-card">
-          <div className="midi-info">
-            <div>
-              <div className="count">
-                {midi.notes.length.toLocaleString()} 個音符 · {fmtTime(midi.duration)}
-              </div>
-              <div className="muted small">
-                {midi.recording
-                  ? `你的錄音 · 速度 ${midi.recording.bpm} BPM（只用在 MIDI 檔的拍子格線）`
-                  : `${midi.tracks} 軌${midi.drumNotes > 0 ? `，略過鼓組 ${midi.drumNotes.toLocaleString()} 個音` : ''}`}
-              </div>
-            </div>
-            {midi.recording && (
-              <button className="btn primary" onClick={downloadRecording}>
-                ⬇ 下載 .mid
-              </button>
-            )}
-          </div>
-          <MidiPreview key={midi.id} notes={midi.notes} duration={midi.duration} timing={midi.timing} title={midi.name.replace(/\.midi?$/i, '')} practiceKey={midi.practiceKey} />
-        </section>
-      )}
+      </details>
 
       <p className="muted small credits">
         所有樂器都用鋼琴音色播放；延音踏板目前不會播放，音會照 MIDI 記錄的長度結束。鋼琴音色：Salamander Grand Piano（Alexander
