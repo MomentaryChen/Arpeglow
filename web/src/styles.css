@@ -724,6 +724,66 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 .score-canvas { position: relative; transform-origin: 0 0; }
 .score-zoom button { width: 36px; height: 36px; font-size: 16px; }
 .score-zoom button:disabled { opacity: 0.4; }
+.score-actions { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+
+/* 列印：只留譜紙。工具列、頂欄、頁尾和其他檢視都不進列印／另存 PDF */
+@media print {
+  html:has(.score-paper),
+  body:has(.score-paper) {
+    overflow: visible !important;
+    height: auto !important;
+    background: #fff !important;
+  }
+  body:has(.score-paper) * { visibility: hidden; }
+  body:has(.score-paper) .score-paper,
+  body:has(.score-paper) .score-paper * { visibility: visible; }
+  body:has(.score-paper) :not(:has(.score-paper)):not(.score-paper):not(.score-paper *) { display: none !important; }
+  body:has(.score-paper) :has(.score-paper) {
+    display: block !important;
+    position: static !important;
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    box-shadow: none !important;
+    border: 0 !important;
+    transform: none !important;
+    float: none !important;
+  }
+  body:has(.score-paper) .score-cursor,
+  body:has(.score-paper) .score-hover,
+  body:has(.score-paper) .score-hit,
+  body:has(.score-paper) .score-busy { display: none !important; }
+  body:has(.score-paper) .score-paper {
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+    color: #000 !important;
+    cursor: default !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  body:has(.score-paper) .score-canvas {
+    transform: none !important;
+    width: 100% !important;
+  }
+  body:has(.score-paper) .score-canvas svg {
+    width: 100% !important;
+    height: auto !important;
+  }
+  /* 深色主題的墨是淺色，印出來改成白紙黑字 */
+  body:has(.score-paper) .score-paper svg * { fill: #000 !important; stroke: #000 !important; }
+  body:has(.score-paper) .score-paper svg [fill='none'] { fill: none !important; }
+}
 
 /* MIDI 試聽：開啟檔案 / 彈奏・錄音 分頁 */
 .midi-tabs { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
