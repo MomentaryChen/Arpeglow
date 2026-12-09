@@ -74,3 +74,46 @@ export function transposeNotes(notes: Note[], semitones: number): Note[] {
   if (semi === 0) return notes;
   return notes.map((n) => ({ ...n, pitch: clampMidiPitch(Math.round(n.pitch + semi)) }));
 }
+
+/** 錯音循環從這一組的 waitAt 往前這麼多秒開始，讓人聽得到前一個音怎麼接過來 */
+export const MISS_LOOP_LEAD_SEC = 0.5;
+
+/**
+ * 剛彈錯的那一拍要循環的範圍（歌曲秒）。
+ * 起點在 waitAt 前面一點（曲子開頭則從 0）。
+ * 有下一組時，停在下一組開始和這個音結束比較早的那個：長音不要把後面的拍子也圈進去。
+ * 沒有下一組就停在這個音結束。長度至少 MIN_LOOP_SEC，而且不超出曲子。
+ */
+export function loopAroundMiss(waitAt: number, nextStepAt: number | null, noteEnd: number, duration: number): { a: number; b: number } {
+  const dur = Number.isFinite(duration) ? Math.max(0, duration) : 0;
+  const at = Number.isFinite(waitAt) ? Math.max(0, waitAt) : 0;
+  let a = Math.max(0, at - MISS_LOOP_LEAD_SEC);
+  const sounded = Math.max(at, Number.isFinite(noteEnd) ? noteEnd : at);
+  const next = nextStepAt != null && Number.isFinite(nextStepAt) && nextStepAt > at ? nextStepAt : null;
+  let b = next == null ? sounded : Math.min(next, sounded);
+  if (b < a + MIN_LOOP_SEC) b = a + MIN_LOOP_SEC;
+  if (dur > 0 && b > dur) {
+    b = dur;
+    if (b - a < MIN_LOOP_SEC) a = Math.max(0, b - MIN_LOOP_SEC);
+  }
+  if (dur >= MIN_LOOP_SEC && b - a < MIN_LOOP_SEC) {
+    b = Math.min(dur, a + MIN_LOOP_SEC);
+    if (b - a < MIN_LOOP_SEC) a = Math.max(0, b - MIN_LOOP_SEC);
+  }
+  return { a, b };
+}
+
+/** 這一組裡這些音最晚結束的時間。notes 不必排序。沒有對到的音就回 waitAt。 */
+export function stepNoteEnd(
+  notes: readonly Pick<Note, 'pitch' | 'start' | 'duration'>[],
+  step: { time: number; waitAt: number; pitches: readonly number[] },
+): number {
+  const want = new Set(step.pitches);
+  let end = step.waitAt;
+  for (const n of notes) {
+    if (n.start < step.time - 1e-3 || n.start > step.waitAt + 1e-3) continue;
+    if (!want.has(n.pitch)) continue;
+    end = Math.max(end, n.start + n.duration);
+  }
+  return end;
+}

@@ -108,6 +108,33 @@ describe('Practice', () => {
     assert.equal(misses[2], 63);
     p.seek(0);
     assert.deepEqual(p.stats(600).misses, []);
+    assert.deepEqual(p.missSpots(), []);
+  });
+
+  test('錯音的時間記在 missSpots，不放進 stats', () => {
+    const steps = buildSteps(song, 'right');
+    const p = new Practice(steps, 'right');
+    assert.equal(p.press(61, 10), 'wrong');
+    assert.deepEqual(p.missSpots(), [{ pitch: 61, at: steps[0].waitAt }]);
+    assert.deepEqual(p.stats(10), {
+      startStep: 0,
+      totalSteps: steps.length,
+      steps: 0,
+      cleanSteps: 0,
+      correct: 0,
+      wrong: 1,
+      accuracy: 0,
+      elapsedMs: 0,
+      misses: [61],
+    });
+    for (let i = 0; i < 401; i++) p.press(63, 20 + i);
+    assert.equal(p.missSpots().length, 400);
+    assert.equal(p.stats(500).misses.length, 400);
+    assert.equal(p.missSpots()[0].pitch, 61);
+    assert.equal(p.missSpots()[0].at, steps[0].waitAt);
+    p.seek(1);
+    assert.deepEqual(p.missSpots(), []);
+    assert.deepEqual(p.stats(600).misses, []);
   });
 
   test('seek：從中間開始練，統計歸零', () => {

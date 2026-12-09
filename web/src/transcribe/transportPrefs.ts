@@ -8,6 +8,10 @@ const TRANSPOSE_KEY = 'yt2midi.transpose';
 const VOLUME_KEY = 'yt2midi.volume';
 const METRO_KEY = 'yt2midi.metronome';
 const COUNT_IN_KEY = 'yt2midi.countIn';
+const LISTEN_HAND_KEY = 'yt2midi.listenHand';
+
+/** 試聽要聽哪隻手。沒記過是雙手 */
+export type ListenHand = 'both' | 'right' | 'left';
 
 function read(key: string): string | null {
   try {
@@ -71,4 +75,15 @@ export function loadCountIn(): boolean {
 
 export function saveCountIn(on: boolean) {
   write(COUNT_IN_KEY, on ? '1' : '0');
+}
+
+/** 沒有這個 key、或記了別的值，都是雙手 */
+export function loadListenHand(): ListenHand {
+  const raw = read(LISTEN_HAND_KEY);
+  if (raw === 'right' || raw === 'left') return raw;
+  return 'both';
+}
+
+export function saveListenHand(hand: ListenHand) {
+  write(LISTEN_HAND_KEY, hand);
 }

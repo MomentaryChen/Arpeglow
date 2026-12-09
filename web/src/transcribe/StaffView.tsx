@@ -5,23 +5,10 @@ import type { Practice, Step } from '@arpeglow/midi-core/practice';
 import { buildScore, DURATIONS, vexKey, type Measure, type ScoreEvent } from '@arpeglow/midi-core/score';
 import { beatToSec, keySpec, type Timing } from '@arpeglow/midi-core/timing';
 import { useTheme } from '../theme';
+import { extentOfMeasures, stripGeometry, STRIP_SCALE as S, type StripGeometry } from './staffLayout';
 
-/** VexFlow 的線距是 10，整張譜放大這麼多倍畫 */
-const S = 1.15;
-/** 高音譜 / 低音譜 Stave 的 y（VexFlow 單位）。Stave 的第一條線在 y + 40 */
-const TREBLE_Y = 0;
-const BASS_Y = 90;
-const LINE_TOP = 40;
-const TREBLE_TOP = TREBLE_Y + LINE_TOP;
-const BASS_BOTTOM = BASS_Y + LINE_TOP + 40;
-/** 整條譜的高度（px） */
-const HEIGHT = Math.round((BASS_BOTTOM + 70) * S);
-/** 十條譜線的 y（px） */
-const STAFF_LINE_YS = [TREBLE_TOP, BASS_Y + LINE_TOP].flatMap((top) => [0, 1, 2, 3, 4].map((i) => Math.round((top + i * 10) * S)));
 /** 時間 0（或第一小節開頭，如果比較早）前面留的空間（px），放第一個音的升降記號 */
 const LEAD = 30;
-/** 小節號那一列的 y（VexFlow 單位）：在譜表上方、和音符分開 */
-const NUMBER_Y = 11;
 /** 小節線畫在下一小節第一拍前面這麼多（VexFlow 單位），不要和拍點上的音疊在一起 */
 const BAR_GAP = 13;
 /** 播放線固定在譜號區右邊、可視寬度的這個比例處（像 Simply Piano：譜往左流、游標不動） */
@@ -84,7 +71,7 @@ interface Strip {
  * 把整首曲子畫成一條長長的大譜表（SVG）：正規的音符圖形（符頭、符桿、符尾、符槓、休止符、連結線、升降記號），
  * 水平位置依拍子的時間排，所以譜面往左流時每個音剛好在彈的那一刻碰到播放線。
  */
-function renderStrip(host: HTMLDivElement, measures: Measure[], timing: Timing, pxPerSec: number, duration: number, c: Colors): Strip {
+function renderStrip(host: HTMLDivElement, measures: Measure[], timing: Timing, pxPerSec: number, duration: number, c: Colors, layout: StripGeometry): Strip {
   host.innerHTML = '';
   const qSec = (q: number) => beatToSec(timing, q / 4);
   // 猜出來的第一小節可能從負的時間開始（第一個音前面有弱起的休止），前面多留這段
@@ -96,7 +83,7 @@ function renderStrip(host: HTMLDivElement, measures: Measure[], timing: Timing, 
   const width = Math.ceil(lead + endSec * pxPerSec + 40);
 
   const renderer = new Renderer(host, Renderer.Backends.SVG);
-  renderer.resize(width, HEIGHT);
+  renderer.resize(width, layout.height);
   const ctx = renderer.getContext();
   ctx.scale(S, S);
   ctx.setFillStyle(c.ink);
@@ -104,8 +91,8 @@ function renderStrip(host: HTMLDivElement, measures: Measure[], timing: Timing, 
 
   const staveW = width / S;
   const staves = {
-    treble: new Stave(0, TREBLE_Y, staveW, { left_bar: false, right_bar: false, fill_style: c.line }),
-    bass: new Stave(0, BASS_Y, staveW, { left_bar: false, right_bar: false, fill_style: c.line }),
+    treble: new Stave(0, layout.trebleY, staveW, { left_bar: false, right_bar: false, fill_style: c.line }),
+    bass: new Stave(0, layout.bassY, staveW, { left_bar: false, right_bar: false, fill_style: c.line }),
   };
   // 五線本身由元件底下那層 .staff-lines 畫（橫跨整個可視寬度，譜的開頭前、結尾後也有線），這裡只用 Stave 定位音高
   for (const st of Object.values(staves)) st.setDefaultLedgerLineStyle({ strokeStyle: c.ledger, lineWidth: 1.4 });
@@ -116,15 +103,15 @@ function renderStrip(host: HTMLDivElement, measures: Measure[], timing: Timing, 
   for (const m of measures) {
     if (m.index === 0) continue;
     const x = xOf(qSec(m.start)) - BAR_GAP;
-    ctx.fillRect(x, TREBLE_TOP, 1, BASS_BOTTOM - TREBLE_TOP);
+    ctx.fillRect(x, layout.trebleTop, 1, layout.bassBottom - layout.trebleTop);
   }
   ctx.setFillStyle(c.num);
   ctx.setFont('system-ui, sans-serif', 8.5);
-  for (const m of measures) if (m.index > 0) ctx.fillText(String(m.index + 1), xOf(qSec(m.start)) - BAR_GAP + 2, NUMBER_Y);
+  for (const m of measures) if (m.index > 0) ctx.fillText(String(m.index + 1), xOf(qSec(m.start)) - BAR_GAP + 2, layout.numberY);
   if (last) {
     const x = xOf(qSec(last.start + last.length)) - BAR_GAP;
-    ctx.fillRect(x - 4, TREBLE_TOP, 1, BASS_BOTTOM - TREBLE_TOP);
-    ctx.fillRect(x, TREBLE_TOP, 3, BASS_BOTTOM - TREBLE_TOP);
+    ctx.fillRect(x - 4, layout.trebleTop, 1, layout.bassBottom - layout.trebleTop);
+    ctx.fillRect(x, layout.trebleTop, 3, layout.bassBottom - layout.trebleTop);
   }
   ctx.restore();
 
@@ -213,27 +200,27 @@ function renderStrip(host: HTMLDivElement, measures: Measure[], timing: Timing, 
 }
 
 /** 左側固定的譜號區：大譜表連接線 + 高低音譜號 + 調號 + 拍號。回傳寬度（px） */
-function renderClefs(host: HTMLDivElement, timing: Timing, c: Colors): number {
+function renderClefs(host: HTMLDivElement, timing: Timing, c: Colors, layout: StripGeometry): number {
   host.innerHTML = '';
   const key = keySpec(timing.fifths);
   const meter = timing.meters[0];
   const make = (y: number, clef: string) =>
     new Stave(4, y, 400, { right_bar: false, fill_style: c.line }).addClef(clef).addKeySignature(key).addTimeSignature(`${meter.num}/${meter.den}`);
-  const w = Math.ceil(Math.max(make(TREBLE_Y, 'treble').getNoteStartX(), make(BASS_Y, 'bass').getNoteStartX()) + 8);
+  const w = Math.ceil(Math.max(make(layout.trebleY, 'treble').getNoteStartX(), make(layout.bassY, 'bass').getNoteStartX()) + 8);
   const renderer = new Renderer(host, Renderer.Backends.SVG);
-  renderer.resize(Math.ceil(w * S), HEIGHT);
+  renderer.resize(Math.ceil(w * S), layout.height);
   const ctx = renderer.getContext();
   ctx.scale(S, S);
   ctx.setFillStyle(c.ink);
   ctx.setStrokeStyle(c.ink);
-  for (const [y, clef] of [[TREBLE_Y, 'treble'], [BASS_Y, 'bass']] as const) {
+  for (const [y, clef] of [[layout.trebleY, 'treble'], [layout.bassY, 'bass']] as const) {
     const st = make(y, clef);
     st.setWidth(w - 4);
     st.setContext(ctx).draw();
   }
   ctx.save();
   ctx.setFillStyle(c.bar);
-  ctx.fillRect(4, TREBLE_TOP, 1.5, BASS_BOTTOM - TREBLE_TOP);
+  ctx.fillRect(4, layout.trebleTop, 1.5, layout.bassBottom - layout.trebleTop);
   ctx.restore();
   return Math.ceil(w * S);
 }
@@ -295,6 +282,8 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
   const c = PALETTE[theme];
 
   const measures = useMemo(() => buildScore(notes, timing), [notes, timing]);
+  // 整首用同一個高度：捲動譜是一條連續的大譜表，取全曲最高、最低、兩行中間加線的最大值
+  const layout = useMemo(() => stripGeometry(extentOfMeasures(measures, timing.fifths)), [measures, timing.fifths]);
 
   /** 時間 0 在捲動內容中的 x。前面留出游標左邊那段空白，從頭播放時游標就已經在固定位置 */
   const origin = clefW + Math.max(22, (viewW - clefW) * CURSOR_AT);
@@ -309,8 +298,8 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
   }, []);
 
   useEffect(() => {
-    if (clefRef.current) setClefW(renderClefs(clefRef.current, timing, c));
-  }, [timing, c]);
+    if (clefRef.current) setClefW(renderClefs(clefRef.current, timing, c, layout));
+  }, [timing, c, layout]);
 
   // 排版整條譜（不便宜：縮放、換主題、換曲子才重排）
   useEffect(() => {
@@ -319,7 +308,7 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
     const id = window.setTimeout(() => {
       try {
         lit.current.clear();
-        setStrip(renderStrip(host, measures, timing, pxPerSec, duration, c));
+        setStrip(renderStrip(host, measures, timing, pxPerSec, duration, c, layout));
         setError(null);
       } catch (e) {
         console.error(e);
@@ -327,7 +316,7 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
       }
     }, 0);
     return () => clearTimeout(id);
-  }, [measures, timing, pxPerSec, duration, c]);
+  }, [measures, timing, pxPerSec, duration, c, layout]);
 
   // 位置一變（播放、拖進度條、點譜面）譜面就對齊到游標，游標本身不動。
   // 點譜面跳轉時用平滑捲動：直接瞬移的話，剛點的音會從滑鼠底下消失，看不出跳去哪
@@ -366,16 +355,16 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
     prevIdx: 0,
     prevStep: null as Step | null,
   });
-  const fxLatest = useRef({ c, viewW });
-  fxLatest.current = { c, viewW };
+  const fxLatest = useRef({ c, viewW, height: layout.height });
+  fxLatest.current = { c, viewW, height: layout.height };
 
   useEffect(() => {
     const cv = fxRef.current;
     if (!cv) return;
     const dpr = devicePixelRatio || 1;
     cv.width = Math.round(viewW * dpr);
-    cv.height = Math.round(HEIGHT * dpr);
-  }, [viewW]);
+    cv.height = Math.round(layout.height * dpr);
+  }, [viewW, layout.height]);
 
   useEffect(
     () => () => {
@@ -390,13 +379,13 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
     f.raf = 0;
     const cv = fxRef.current;
     if (!cv) return;
-    const { c: col, viewW: W } = fxLatest.current;
+    const { c: col, viewW: W, height: H } = fxLatest.current;
     const dt = f.last ? Math.min(0.05, Math.max(0, (now - f.last) / 1000)) : 0;
     f.last = now;
     const dpr = devicePixelRatio || 1;
     const g = cv.getContext('2d')!;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.clearRect(0, 0, W, HEIGHT);
+    g.clearRect(0, 0, W, H);
     g.globalCompositeOperation = col.blend;
     let keep = 0;
     for (const r of f.rings) {
@@ -537,8 +526,8 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
       </div>
       <div className="staff-view">
         <div className="staff-lines" aria-hidden>
-          {STAFF_LINE_YS.map((y) => (
-            <div key={y} style={{ top: y, background: c.line }} />
+          {layout.staffLineYs.map((y, i) => (
+            <div key={i} style={{ top: y, background: c.line }} />
           ))}
         </div>
         <div
@@ -548,20 +537,20 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
           onMouseMove={(e) => setHover(targetAt(e.clientX))}
           onMouseLeave={() => setHover(null)}
         >
-          <div style={{ width: contentW, height: HEIGHT, position: 'relative' }}>
+          <div style={{ width: contentW, height: layout.height, position: 'relative' }}>
             <div ref={stripRef} className="staff-svg" style={{ left: origin - (strip?.lead ?? LEAD) }} />
             <div className="staff-hit" aria-hidden />
             {hover !== null && Math.abs(hover - position) > 1e-3 && (
               <div
                 className="staff-hover"
-                style={{ left: origin + hover * pxPerSec - 1, top: (TREBLE_TOP - 22) * S, height: (BASS_BOTTOM - TREBLE_TOP + 44) * S, borderColor: c.head }}
+                style={{ left: origin + hover * pxPerSec - 1, top: layout.cursorTop, height: layout.cursorHeight, borderColor: c.head }}
               />
             )}
           </div>
         </div>
-        <div className="staff-cursor" style={{ left: origin - 1, top: (TREBLE_TOP - 22) * S, height: (BASS_BOTTOM - TREBLE_TOP + 44) * S, background: c.head, boxShadow: c.cursorGlow }} />
-        <canvas ref={fxRef} className="staff-fx" style={{ width: viewW, height: HEIGHT }} aria-hidden />
-        <div ref={clefRef} className="staff-clefs" style={{ height: HEIGHT }} />
+        <div className="staff-cursor" style={{ left: origin - 1, top: layout.cursorTop, height: layout.cursorHeight, background: c.head, boxShadow: c.cursorGlow }} />
+        <canvas ref={fxRef} className="staff-fx" style={{ width: viewW, height: layout.height }} aria-hidden />
+        <div ref={clefRef} className="staff-clefs" style={{ height: layout.height }} />
         {error && <div className="staff-error muted small">{error}</div>}
       </div>
     </div>

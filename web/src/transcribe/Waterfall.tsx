@@ -62,6 +62,8 @@ interface Props {
   waiting?: boolean;
   /** 被全譜蓋住看不到：不畫、也不跑動畫 */
   paused?: boolean;
+  /** 試聽時關掉的那隻手（跟樂譜 splitHands 的同一批物件）。練習中不看這個 */
+  quiet?: Set<Note> | null;
 }
 
 const NO_LIVE = new Set<number>();
@@ -123,15 +125,15 @@ const reduceMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-red
  * 平常 props（播放位置）變了才畫；有火花、閃光或練習正在等使用者彈時，自己用 rAF 接著畫，
  * 所以停著等的時候畫面還是會動。都沒有東西在動就停下來。
  */
-export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice = null, waiting = false, paused = false }: Props) {
+export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice = null, waiting = false, paused = false, quiet = null }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ w: 720, h: 320 });
   const theme = useTheme();
 
   // 每一格都讀最新的值（Practice 的 hit / wrong 是原地修改的，不能當 effect 的依賴）
-  const latest = useRef({ notes, position, pxPerSec, live, practice, waiting, paused, size, theme });
-  latest.current = { notes, position, pxPerSec, live, practice, waiting, paused, size, theme };
+  const latest = useRef({ notes, position, pxPerSec, live, practice, waiting, paused, quiet, size, theme });
+  latest.current = { notes, position, pxPerSec, live, practice, waiting, paused, quiet, size, theme };
   const fx = useRef<Fx>({
     particles: [],
     flashes: [],
@@ -291,6 +293,8 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
         let alpha = 0.6 + 0.4 * n.velocity;
         if (p && !p.plays(n)) {
           alpha = 0.26; // 這隻手不用彈（跟樂譜的左右手同一批音符，顏色仍看中央 C）
+        } else if (!p && s.quiet?.has(n)) {
+          alpha = 0.26; // 試聽只開一隻手：另一隻手變淡，檔案本身不變
         } else if (p && step && n.start >= step.time - 1e-6 && n.start <= step.waitAt + 1e-6) {
           // 現在這一組：彈對的變綠，還沒彈的到了琴鍵就閃
           if (p.hit.has(n.pitch)) {
