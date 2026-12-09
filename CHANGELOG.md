@@ -4,6 +4,25 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.3.0] - 2026-12-09
+
+The practice page can fill the screen, switch songs from the player, and keep a wide-range staff on the page. The mobile app stays at 0.1.0 and is not part of this site release.
+
+### Added
+
+- **Stage zoom and fullscreen practice.** The score and keyboard grow in steps (100%, 125%, 150%, 200%). 「滿版」 fills the screen so the keys are tall enough to play. The size is remembered in this browser.
+- **Listen to one hand.** While previewing, 雙手 / 右手 / 左手 uses the same split as the staves, after transpose. The other hand is silent and drawn faintly on the waterfall. The file, the download and the key signature stay unchanged. The choice is remembered, and the control hides during play-along.
+- **Jump back to a missed note.** A finished play-along lists the time and name of notes you missed. Clicking one sets the existing A–B loop around that note (from half a second before it, at least 0.2 seconds long) and seeks there. If practice is still on, that seek starts the attempt again.
+
+### Changed
+
+- **Change songs from the player.** The song list sits above the score, and 「換一首」 is next to the title, so switching pieces does not mean scrolling past the keyboard.
+- **Speed sits with the zoom buttons.** Playback speed is a stepper (0.5×, 0.75×, 原速, 1.25×) in the same control as the stage size and 「滿版」, above the score. Pitch does not change. The original audio still plays only at 原速.
+
+### Fixed
+
+- **Wide-range scrolling staff.** The staff strip is as tall as the piece needs. High ledger lines and stems shift the treble staff down, notes between the staves move the bass staff down, and notes below the bass staff grow the strip. A normal range keeps the previous spacing.
+
 ## [3.2.1] - 2026-12-09
 
 The practice page opens ready to listen. The mobile app stays at 0.1.0 and is not part of this site release.

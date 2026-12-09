@@ -13,6 +13,22 @@ const HANDS: { id: Hand; label: string }[] = [
 ];
 const NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 const noteName = (p: number) => `${NAMES[p % 12]}${Math.floor(p / 12) - 1}`;
+const fmtSpot = (sec: number) => {
+  const s = Math.max(0, Math.floor(sec));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+
+/** 同一組（同一個 waitAt）的錯音合成一列 */
+function groupSpots(spots: { pitch: number; at: number }[]): { at: number; pitches: number[] }[] {
+  const out: { at: number; pitches: number[] }[] = [];
+  for (const s of spots) {
+    const last = out[out.length - 1];
+    if (last && Math.abs(last.at - s.at) < 1e-6) {
+      if (!last.pitches.includes(s.pitch)) last.pitches.push(s.pitch);
+    } else out.push({ at: s.at, pitches: [s.pitch] });
+  }
+  return out;
+}
 const NO_WRONG = new Set<number>();
 
 function loadHand(): Hand {
@@ -228,7 +244,7 @@ export type PracticeState = ReturnType<typeof usePractice>;
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
-/** 練習中的控制列：選手、進度、目前要彈的音、重新開始、結束。tools 是跟彈時要留在這列的速度與節拍器 */
+/** 練習中的控制列：選手、進度、目前要彈的音、重新開始、結束。tools 是跟彈時要留在這列的節拍器 */
 export function PracticeBar({ state, inputConnected, tools }: { state: PracticeState; inputConnected: boolean; tools?: ReactNode }) {
   const p = state.practice;
   if (!p) return null;
@@ -272,12 +288,19 @@ export function PracticeResult({
   stats,
   songKey,
   songTitle,
+  spots,
+  onSpot,
 }: {
   state: PracticeState;
   stats: PracticeStats;
   songKey?: string | null;
   songTitle?: string;
+  /** 這一輪按錯的時間點（記憶體，不含在上傳的 misses 裡） */
+  spots: { pitch: number; at: number }[];
+  /** 把 A–B 設在那一拍並跳過去 */
+  onSpot: (at: number) => void;
 }) {
+  const groups = groupSpots(spots);
   return (
     <div className="practice-result" role="status">
       <div className="practice-result-title">練習完成</div>
@@ -305,6 +328,20 @@ export function PracticeResult({
           <dd>{fmtMs(stats.elapsedMs)}</dd>
         </div>
       </dl>
+      {groups.length > 0 && (
+        <div className="practice-misses">
+          <p>這次彈錯的地方（點一下就從那裡循環，可以按播放聽，或開始跟彈）</p>
+          <ul>
+            {groups.map((g) => (
+              <li key={g.at}>
+                <button type="button" onClick={() => onSpot(g.at)}>
+                  {fmtSpot(g.at)} {g.pitches.map(noteName).join(' ')}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <button className="btn primary" onClick={state.restart}>
         再練一次
       </button>

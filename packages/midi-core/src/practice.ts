@@ -70,8 +70,15 @@ export interface PracticeStats {
   accuracy: number | null;
   /** 從第一次按鍵到彈完最後一組（毫秒）；還沒按鍵時是 0 */
   elapsedMs: number;
-  /** 按錯的音（MIDI 音高），依按下的順序，最多 400 個 */
+  /** 按錯的音（MIDI 音高），依按下的順序，最多 400 個。不含時間，歷史紀錄仍是音高計數 */
   misses: number[];
+}
+
+/** 這次練習按錯的一個音，和它發生在哪一組。只留在記憶體，不進 stats，也不上傳 */
+export interface MissSpot {
+  pitch: number;
+  /** 那一組的 waitAt（歌曲秒） */
+  at: number;
 }
 
 export type PressResult = 'hit' | 'step' | 'wrong' | 'ignored';
@@ -91,6 +98,8 @@ export class Practice {
   private endMs: number | null = null;
   /** 這次練習按錯的音高（seek 歸零） */
   private missPitches: number[] = [];
+  /** 和 missPitches 同一個順序，多記這一組的 waitAt。seek 歸零 */
+  private missSpotList: MissSpot[] = [];
   /** 只出現在另一隻手的音高。null = 沒給音符，退回中央 C 的 inHand */
   private accompaniment: Set<number> | null = null;
   /** 正在練的這隻手的音符（同一物件）。雙手或沒給音符時是 null */
@@ -153,6 +162,7 @@ export class Practice {
     this.startMs = null;
     this.endMs = null;
     this.missPitches = [];
+    this.missSpotList = [];
   }
 
   /**
@@ -168,6 +178,7 @@ export class Practice {
       this.wrongCount++;
       this.stepHadWrong = true;
       this.missPitches.push(pitch);
+      this.missSpotList.push({ pitch, at: step.waitAt });
       return 'wrong';
     }
     if (this.hit.has(pitch)) return 'ignored';
@@ -207,5 +218,13 @@ export class Practice {
       elapsedMs: this.startMs === null ? 0 : (this.endMs ?? nowMs) - this.startMs,
       misses: this.missPitches.slice(0, 400),
     };
+  }
+
+  /**
+   * 這次練習按錯的時間點，順序和 stats().misses 的前 400 個相同。
+   * 只給剛結束的這一輪用，不放進 stats，伺服器的 misses 欄位仍是音高。
+   */
+  missSpots(): MissSpot[] {
+    return this.missSpotList.slice(0, 400);
   }
 }

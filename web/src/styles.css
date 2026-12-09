@@ -592,6 +592,13 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 @media (hover: none) and (pointer: coarse) { .kbd-hint, .kbd-legend { display: none; } }
 .midi-info { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; font-size: 14px; }
 .midi-info .count { font-size: 18px; font-weight: 700; }
+.midi-info-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.midi-info-actions .rec-dot { margin-left: 6px; }
+/* 換曲面板跟在曲名下面、播放器上面。有曲子時用曲名旁的按鈕開關，summary 只留給讀屏 */
+.song-stage > .midi-source > summary::-webkit-details-marker { display: none; }
+.song-stage > .midi-source > summary::marker { content: ''; }
+.song-stage > .midi-source > summary:not(.sr-only) { cursor: pointer; font-weight: 600; }
+.song-stage > .midi-source[open] { margin-bottom: 16px; }
 .tx-head + .tx-card { margin-top: 22px; }
 .tx-head .cross { margin-top: 10px; font-size: 14px; color: var(--muted); }
 .params { margin-top: 14px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); }
@@ -697,6 +704,21 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 .seekbar::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--midi); border: 2px solid var(--panel); }
 .vol-slider::-moz-range-track { height: 6px; background: transparent; border: 0; }
 .view-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.stage-controls { display: inline-flex; align-items: center; flex: none; gap: 2px; padding: 3px; border-radius: 10px; background: var(--surface-2); white-space: nowrap; }
+.stage-step { display: inline-flex; align-items: center; flex: none; gap: 2px; }
+.stage-step .tool-label { padding: 0 2px 0 6px; white-space: nowrap; }
+.stage-step-gap { width: 1px; align-self: stretch; margin: 4px 2px; background: var(--border); }
+.stage-controls button { height: 28px; min-width: 28px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: var(--text); white-space: nowrap; flex: none; }
+.stage-controls button:hover:not(:disabled) { background: var(--panel); }
+.stage-controls button:disabled { opacity: 0.35; }
+.stage-controls button.on { background: var(--accent); color: var(--on-accent); }
+.stage-controls .step-value { min-width: 3.4em; text-align: center; font-variant-numeric: tabular-nums; font-size: 13px; }
+.stage-fit { zoom: var(--stage-zoom, 1); }
+.preview.stage-full { position: fixed; inset: 0; z-index: 80; overflow: auto; background: var(--bg); padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
+.preview:fullscreen { background: var(--bg); overflow: auto; padding: 12px 16px 16px; width: 100%; height: 100%; }
+.preview.stage-full .kbd, .preview:fullscreen .kbd { height: 168px; }
+.preview.stage-full .fall, .preview:fullscreen .fall { height: min(46vh, 520px); }
+body:has(.preview.stage-full) { overflow: hidden; }
 .view-bar .roll-zoom { display: inline-flex; align-items: center; gap: 2px; }
 .view-title { font-size: 13px; font-weight: 600; }
 .view-title .muted { font-weight: 400; margin-left: 6px; }
@@ -886,6 +908,10 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 .practice-result dl { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0 0 12px; }
 .practice-result dt { font-size: 12px; color: var(--muted, inherit); opacity: 0.8; }
 .practice-result dd { margin: 0; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.practice-misses { margin: 2px 0 12px; }
+.practice-misses p { margin: 0 0 6px; font-size: 13px; }
+.practice-misses ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.practice-misses button { font: inherit; font-size: 13px; font-variant-numeric: tabular-nums; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel); color: inherit; cursor: pointer; }
 
 /* 跟彈練習的分數紀錄 */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
