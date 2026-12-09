@@ -4,7 +4,7 @@
 
 **English** | [繁體中文](README.zh-TW.md)
 
-**Demo: <https://free-vm.tail0aa9e3.ts.net>**
+**Demo: <https://free-vm.tail0aa9e3.ts.net>** · [Introduction](https://free-vm.tail0aa9e3.ts.net/intro)
 
 Arpeglow (formerly yt2MIDI) takes you from finding a song to playing it, in three steps:
 
