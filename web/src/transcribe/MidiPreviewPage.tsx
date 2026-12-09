@@ -36,10 +36,14 @@ function recordingName(d = new Date()): string {
   return `Arpeglow-錄音-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
 }
 
-/** 錄音轉成預覽用的曲子：站內播放不會播踏板（CC64），預覽用踏板延長後的音長；下載的檔案保留原本的音長加 CC64 */
+/**
+ * 錄音轉成預覽用的曲子：站內播放不會播踏板（CC64），預覽用踏板延長後的音長（只在這裡套用一次）；
+ * 下載的檔案保留原本的音長加 CC64。重新開啟錄音走這條路，不把存下來的檔案再丟給 parseMidiBytes。
+ */
 function fromRecording(rec: Recording, bpm: number, name: string): Omit<Loaded, 'id'> {
   return {
     notes: applySustain(rec.notes, rec.pedal),
+    pedal: rec.pedal,
     duration: rec.duration,
     tracks: 1,
     drumNotes: 0,
