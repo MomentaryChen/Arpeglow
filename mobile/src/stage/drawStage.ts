@@ -10,7 +10,7 @@
  */
 import { BlendMode, PaintStyle, Skia, TileMode, type SkCanvas, type SkFont, type SkPaint } from '@shopify/react-native-skia';
 import type { Note } from '@arpeglow/midi-core/note';
-import { HAND_SPLIT, inHand, type Practice } from '@arpeglow/midi-core/practice';
+import { HAND_SPLIT, type Practice } from '@arpeglow/midi-core/practice'; // pragma: allowlist secret
 import { BLACK_HEIGHT, highPitch, inRange, isBlack, keyRect, lowPitch, type KeyRange } from '../keyboard/layout';
 
 interface Tone {
@@ -233,7 +233,8 @@ export function drawStage(cv: SkCanvas, s: StageFrame, fx: Fx, P: Paints) {
       let tone: Tone = hand;
       let kind: 'plain' | 'lit' | 'target' = 'plain';
       let alpha = 0.6 + 0.4 * n.velocity;
-      if (p && !inHand(n.pitch, p.hand)) {
+      // colours stay on middle C; dimming follows the score's hand split
+      if (p && !p.plays(n)) {
         alpha = 0.26;
       } else if (p && step && n.start >= step.time - 1e-6 && n.start <= step.waitAt + 1e-6) {
         if (p.hit.has(n.pitch)) {

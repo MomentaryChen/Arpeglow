@@ -65,7 +65,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
     const cur = latest.current;
     cur.stopPlayback();
     const start = from >= cur.duration - 0.1 ? 0 : from;
-    const p = new Practice(buildSteps(cur.notes, h), h);
+    const p = new Practice(buildSteps(cur.notes, h), h, cur.notes);
     p.seek(start);
     ref.current = p;
     sessionRef.current = uuid();
