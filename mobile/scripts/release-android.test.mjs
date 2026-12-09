@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { applyReleaseSigning, applyVersion, changelogSection, versionCodeOf } from './release-android.mjs';
+import { applyReleaseSigning, applyVersion, assertSameMobileVersion, mobileTagVersion, versionCodeOf } from './release-android.mjs';
 
 const GRADLE = `    signingConfigs {
         debug {
@@ -49,8 +49,13 @@ test('applyReleaseSigning points release at the upload key and leaves debug alon
   assert.equal(applyReleaseSigning(signed), signed);
 });
 
-test('changelogSection returns one release and nothing for a missing version', () => {
-  const md = '## [Unreleased]\n\n- soon\n\n## [3.0.0] - 2026-12-08\n\nHello\n\n## [2.0.0] - 2026-12-01\n\nOlder\n';
-  assert.equal(changelogSection(md, '3.0.0'), '## [3.0.0] - 2026-12-08\n\nHello\n');
-  assert.equal(changelogSection(md, '9.9.9'), '');
+test('mobile tags stay off the site tag namespace', () => {
+  assert.equal(mobileTagVersion('mobile-v0.2.0'), '0.2.0');
+  assert.throws(() => mobileTagVersion('v0.2.0'), /mobile-vX\.Y\.Z/);
+  assert.throws(() => mobileTagVersion('mobile-v1.2'), /mobile-vX\.Y\.Z/);
+});
+
+test('package.json and app.json must carry the same mobile version', () => {
+  assert.equal(assertSameMobileVersion('0.1.0', '0.1.0'), '0.1.0');
+  assert.throws(() => assertSameMobileVersion('0.1.0', '3.0.0'), /same/);
 });

@@ -89,7 +89,9 @@ Needs either a Mac with Xcode (`npx expo run:ios`) or an EAS build (`eas build -
 
 ### Release APK
 
-Pushing a `vX.Y.Z` tag runs `.github/workflows/android-release.yml`: it prebuilds the Android project, signs a release APK (arm64-v8a only) and attaches `mobile-X.Y.Z-arm64.apk` to that GitHub Release. The release notes are the matching `CHANGELOG.md` section. The workflow has to be in the tagged commit, so it starts working once this file is on the branch you tag (today that is `develop`, and `main` after the next release merge).
+The app version is not the site version. Both `package.json` `version` and `app.json` `expo.version` stay on their own `X.Y.Z` (now `0.1.0`). The rules are in [`docs/mobile-version.md`](../docs/mobile-version.md).
+
+Pushing a `mobile-vX.Y.Z` tag runs `.github/workflows/android-release.yml`: it checks the tag against those two fields, prebuilds, signs an arm64 APK, and attaches `mobile-X.Y.Z-arm64.apk` to the GitHub Release for that tag. A site tag `vX.Y.Z` does not build an APK. The workflow has to be in the tagged commit.
 
 The keystore is not in the repo. Add it under **Settings → Secrets and variables → Actions**, using one name from each row (the first match wins):
 
@@ -142,7 +144,7 @@ src/
 - **Monorepo / CI**: the server Docker image and the main CI job install only `packages/midi-core`, `server` and `web`
   (`npm ci --workspace …`), so Expo / React Native never enter the image or slow the web build.
   `.github/workflows/mobile.yml` runs the mobile typecheck and tests when `mobile/` or `packages/midi-core/` change.
-  `.github/workflows/android-release.yml` builds the signed release APK when a version tag is pushed.
+  `.github/workflows/android-release.yml` builds the signed release APK when a `mobile-vX.Y.Z` tag is pushed ([`docs/mobile-version.md`](../docs/mobile-version.md)).
 
 ## MIDI: what is mocked and where the native module plugs in
 

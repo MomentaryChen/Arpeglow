@@ -1,19 +1,15 @@
 name: Android release
 
-# A version tag (vX.Y.Z) builds a signed arm64 APK and attaches it to the
-# GitHub Release for that tag. workflow_dispatch builds the same APK and
-# uploads it as an Actions artifact, without publishing a Release.
+# A mobile tag (mobile-vX.Y.Z) builds a signed arm64 APK and attaches it to
+# that GitHub Release. The version comes from the mobile manifests, not the
+# site tag (vX.Y.Z). See docs/mobile-version.md.
+# workflow_dispatch builds the manifest version as an artifact and does not
+# publish a Release.
 on:
   push:
     tags:
-      - 'v*.*.*'
+      - 'mobile-v*.*.*'
   workflow_dispatch:
-    inputs:
-      version:
-        description: 'Version written into the APK (X.Y.Z). Does not publish a Release.'
-        required: false
-        default: '0.1.0'
-        type: string
 
 concurrency:
   group: android-release-${{ github.ref }}
@@ -51,13 +47,12 @@ jobs:
         env:
           CI: '1'
           EXPO_NO_TELEMETRY: '1'
-          INPUT_VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
           if [ "$GITHUB_REF_TYPE" = tag ]; then
-            VERSION="${GITHUB_REF_NAME#v}"
+            VERSION="$(node scripts/release-android.mjs check-tag "$GITHUB_REF_NAME")"
           else
-            VERSION="$INPUT_VERSION"
+            VERSION="$(node scripts/release-android.mjs version-from-manifests)"
           fi
           node scripts/release-android.mjs version "$VERSION"
           npx expo prebuild -p android --no-install
@@ -95,7 +90,11 @@ jobs:
           grep -q '^org.gradle.workers.max=' android/gradle.properties || echo 'org.gradle.workers.max=2' >> android/gradle.properties
           sed -i 's/^org.gradle.parallel=.*/org.gradle.parallel=false/' android/gradle.properties
           sed -i 's/^reactNativeArchitectures=.*/reactNativeArchitectures=arm64-v8a/' android/gradle.properties
-          if [ "$GITHUB_REF_TYPE" = tag ]; then VERSION="${GITHUB_REF_NAME#v}"; else VERSION="${{ inputs.version }}"; fi
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            VERSION="$(node scripts/release-android.mjs check-tag "$GITHUB_REF_NAME")"
+          else
+            VERSION="$(node scripts/release-android.mjs version-from-manifests)"
+          fi
           chmod +x android/gradlew
           (cd android && ./gradlew :app:assembleRelease --no-daemon --console=plain)
           mv android/app/build/outputs/apk/release/app-release.apk \
@@ -104,10 +103,8 @@ jobs:
         if: github.ref_type == 'tag'
         run: |
           set -euo pipefail
-          VERSION="${GITHUB_REF_NAME#v}"
-          if ! node mobile/scripts/release-android.mjs notes "$VERSION" CHANGELOG.md > release-notes.md; then
-            printf 'Android arm64 release APK %s\n' "$VERSION" > release-notes.md
-          fi
+          VERSION="${GITHUB_REF_NAME#mobile-v}"
+          printf 'Mobile %s\n\nAndroid arm64 release APK. Version rules: docs/mobile-version.md\n' "$VERSION" > release-notes.md
       - name: Publish GitHub Release
         if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2

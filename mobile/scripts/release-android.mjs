@@ -64,18 +64,33 @@ export function applyReleaseSigning(src) {
   return withConfig.replace(releaseRe, '$1signingConfigs.release');
 }
 
-/** Keep a Changelog section for `version`, without the following release. */
-export function changelogSection(markdown, version) {
-  const lines = markdown.split(/\r?\n/);
-  const start = lines.findIndex((line) => line.startsWith(`## [${version}]`));
-  if (start < 0) return '';
-  let end = lines.findIndex((line, i) => i > start && line.startsWith('## ['));
-  if (end < 0) end = lines.length;
-  return `${lines.slice(start, end).join('\n').trim()}\n`;
+/** `mobile-vX.Y.Z` → `X.Y.Z`. Site tags (`vX.Y.Z`) are rejected. */
+export function mobileTagVersion(refName) {
+  const match = /^mobile-v(\d+\.\d+\.\d+)$/.exec(refName);
+  if (!match) throw new Error(`mobile release tag must be mobile-vX.Y.Z, got ${JSON.stringify(refName)}`);
+  versionCodeOf(match[1]);
+  return match[1];
+}
+
+/** package.json and app.json must carry the same mobile X.Y.Z. */
+export function assertSameMobileVersion(pkgVersion, expoVersion) {
+  if (typeof pkgVersion !== 'string' || pkgVersion !== expoVersion) {
+    throw new Error(
+      `mobile/package.json version ${JSON.stringify(pkgVersion)} and app.json expo.version ${JSON.stringify(expoVersion)} must be the same X.Y.Z`,
+    );
+  }
+  versionCodeOf(pkgVersion);
+  return pkgVersion;
+}
+
+function manifestsVersion(pkgPath, appPath) {
+  const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
+  const app = JSON.parse(readFileSync(appPath, 'utf8'));
+  return assertSameMobileVersion(pkg.version, app.expo?.version);
 }
 
 function main() {
-  const [cmd, a, b] = process.argv.slice(2);
+  const [cmd, a, b, c] = process.argv.slice(2);
   if (cmd === 'version') {
     const path = b ?? 'app.json';
     const app = JSON.parse(readFileSync(path, 'utf8'));
@@ -88,13 +103,20 @@ function main() {
     console.log(`signing config updated: ${a}`);
     return;
   }
-  if (cmd === 'notes') {
-    const notes = changelogSection(readFileSync(b ?? 'CHANGELOG.md', 'utf8'), a);
-    process.stdout.write(notes);
-    if (!notes) process.exitCode = 2;
+  if (cmd === 'check-tag') {
+    const version = mobileTagVersion(a);
+    const manifest = manifestsVersion(b ?? 'package.json', c ?? 'app.json');
+    if (version !== manifest) {
+      throw new Error(`tag ${a} is ${version} but mobile manifests are ${manifest}`);
+    }
+    console.log(version);
     return;
   }
-  console.error('usage: release-android.mjs version <X.Y.Z> [app.json] | signing <build.gradle> | notes <X.Y.Z> [CHANGELOG.md]');
+  if (cmd === 'version-from-manifests') {
+    console.log(manifestsVersion(a ?? 'package.json', b ?? 'app.json'));
+    return;
+  }
+  console.error('usage: release-android.mjs version <X.Y.Z> [app.json] | signing <build.gradle> | check-tag <mobile-vX.Y.Z> [package.json] [app.json] | version-from-manifests [package.json] [app.json]');
   process.exitCode = 2;
 }
 
