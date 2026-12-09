@@ -704,10 +704,15 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 .seekbar::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--midi); border: 2px solid var(--panel); }
 .vol-slider::-moz-range-track { height: 6px; background: transparent; border: 0; }
 .view-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
-.stage-zoom { display: inline-flex; align-items: center; gap: 4px; }
-.stage-zoom button { height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: var(--text); }
-.stage-zoom button:disabled { opacity: 0.4; }
-.stage-zoom button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.stage-controls { display: inline-flex; align-items: center; flex: none; gap: 2px; padding: 3px; border-radius: 10px; background: var(--surface-2); white-space: nowrap; }
+.stage-step { display: inline-flex; align-items: center; flex: none; gap: 2px; }
+.stage-step .tool-label { padding: 0 2px 0 6px; white-space: nowrap; }
+.stage-step-gap { width: 1px; align-self: stretch; margin: 4px 2px; background: var(--border); }
+.stage-controls button { height: 28px; min-width: 28px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: var(--text); white-space: nowrap; flex: none; }
+.stage-controls button:hover:not(:disabled) { background: var(--panel); }
+.stage-controls button:disabled { opacity: 0.35; }
+.stage-controls button.on { background: var(--accent); color: var(--on-accent); }
+.stage-controls .step-value { min-width: 3.4em; text-align: center; font-variant-numeric: tabular-nums; font-size: 13px; }
 .stage-fit { zoom: var(--stage-zoom, 1); }
 .preview.stage-full { position: fixed; inset: 0; z-index: 80; overflow: auto; background: var(--bg); padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
 .preview:fullscreen { background: var(--bg); overflow: auto; padding: 12px 16px 16px; width: 100%; height: 100%; }

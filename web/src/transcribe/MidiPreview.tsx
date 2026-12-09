@@ -14,7 +14,7 @@ import { detectTempo } from '@arpeglow/midi-core/tempo';
 import { assumedTiming, type Timing } from '@arpeglow/midi-core/timing';
 import { loopAroundMiss, loopRange, PLAYBACK_RATES, stepNoteEnd, transposeNotes, type PlaybackRate } from '@arpeglow/midi-core/playback'; // pragma: allowlist secret
 import { Waterfall } from './Waterfall';
-import { clampStageZoom, loadCountIn, loadListenHand, loadMetronome, loadRate, loadStageZoom, loadTranspose, loadVolume, saveCountIn, saveListenHand, saveMetronome, saveRate, saveStageZoom, saveTranspose, saveVolume, type ListenHand } from './transportPrefs';
+import { STAGE_ZOOMS, clampStageZoom, loadCountIn, loadListenHand, loadMetronome, loadRate, loadStageZoom, loadTranspose, loadVolume, saveCountIn, saveListenHand, saveMetronome, saveRate, saveStageZoom, saveTranspose, saveVolume, type ListenHand } from './transportPrefs';
 import { notesForHand } from './listenHand';
 
 export function fmtTime(sec: number) {
@@ -452,16 +452,18 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     seek(range.a);
   }
 
-  const speedGroup = (
-    <span className="toggle-group" role="group" aria-label="播放速度">
-      {PLAYBACK_RATES.map((r) => (
-        <label key={r}>
-          <input type="radio" name="playback-rate" checked={rate === r} onChange={() => chooseRate(r)} />
-          {r === 1 ? '原速' : `×${r}`}
-        </label>
-      ))}
-    </span>
-  );
+  function stepRate(dir: -1 | 1) {
+    const next = PLAYBACK_RATES[PLAYBACK_RATES.indexOf(rate) + dir];
+    if (next !== undefined) chooseRate(next);
+  }
+
+  function stepZoom(dir: -1 | 1) {
+    const next = STAGE_ZOOMS[STAGE_ZOOMS.indexOf(stageZoom) + dir];
+    if (next !== undefined) changeZoom(next);
+  }
+
+  const rateIdx = PLAYBACK_RATES.indexOf(rate);
+  const zoomIdx = STAGE_ZOOMS.indexOf(stageZoom);
 
   const metroToggle = (
     <label className="small">
@@ -574,13 +576,6 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         <div className="transport-tools">
           {!practice.on && (
             <span className="tool-group">
-              <span className="tool-label">速度</span>
-              {speedGroup}
-              {rate !== 1 && original && <span className="muted small">變速時不播原音</span>}
-            </span>
-          )}
-          {!practice.on && (
-            <span className="tool-group">
               <span className="tool-label">手</span>
               <span className="toggle-group" role="radiogroup" aria-label="試聽哪隻手">
                 {LISTEN_HANDS.map((h) => (
@@ -659,17 +654,33 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         <button className="btn score-btn" onClick={() => setScoreOpen(true)}>
           🎼 全譜
         </button>
-        <span className="stage-zoom" title="放大譜面和鍵盤。滿版時整頁都是練習">
-          <button type="button" onClick={() => changeZoom(stageZoom / 1.25)} disabled={stageZoom <= 1} aria-label="縮小">
-            －
-          </button>
+        <span className="stage-controls" title="速度只改快慢，音高不變。畫面放大譜面和鍵盤">
+          <span className="stage-step" role="group" aria-label="播放速度">
+            <span className="tool-label">速度</span>
+            <button type="button" onClick={() => stepRate(-1)} disabled={rateIdx <= 0} aria-label="放慢">
+              －
+            </button>
+            <span className="step-value">{rate === 1 ? '原速' : `×${rate}`}</span>
+            <button type="button" onClick={() => stepRate(1)} disabled={rateIdx >= PLAYBACK_RATES.length - 1} aria-label="加快">
+              ＋
+            </button>
+          </span>
+          <span className="stage-step-gap" aria-hidden="true" />
+          <span className="stage-step" role="group" aria-label="譜面大小">
+            <span className="tool-label">畫面</span>
+            <button type="button" onClick={() => stepZoom(-1)} disabled={zoomIdx <= 0} aria-label="縮小">
+              －
+            </button>
+            <span className="step-value">{stageZoom === 1 ? '原大' : `${Math.round(stageZoom * 100)}%`}</span>
+            <button type="button" onClick={() => stepZoom(1)} disabled={zoomIdx >= STAGE_ZOOMS.length - 1} aria-label="放大">
+              ＋
+            </button>
+          </span>
           <button type="button" className={full ? 'on' : ''} aria-pressed={full} onClick={() => void toggleFull()}>
             {full ? '離開滿版' : '滿版'}
           </button>
-          <button type="button" onClick={() => changeZoom(stageZoom * 1.25)} disabled={stageZoom >= 2} aria-label="放大">
-            ＋
-          </button>
         </span>
+        {rate !== 1 && original && <span className="muted small">變速不播原音</span>}
         {views.has('fall') && (
           <span className="roll-zoom" title="瀑布落下的速度">
             <span className="muted small">瀑布</span>
@@ -684,13 +695,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         <PracticeBar
           state={practice}
           inputConnected={hub.inputId !== null}
-          tools={
-            <>
-              <span className="tool-label">速度</span>
-              {speedGroup}
-              {metroToggle}
-            </>
-          }
+          tools={metroToggle}
         />
       )}
       {practice.practice?.finished && (
