@@ -8,6 +8,7 @@ import {
   toMidiFile,
   toNotes,
   type DecodedAudio,
+  type Note,
   type NoteParams,
   type RawOutput,
 } from './engine';
@@ -18,6 +19,36 @@ import { Link } from '../router';
 import { fileSongKey } from '@arpeglow/midi-core/songKey';
 import { MAX_SONGS } from '@arpeglow/midi-core/songLibrary';
 import { notifySongsChanged, songLibrary } from './songStore';
+import { applyDelete, applyPitch, currentNotes, editIsDirty, restoreEdit, type NoteEditState } from './noteEdit';
+import { NoteEditContext, type NoteEditActions } from './noteEditContext';
+
+/**
+ * MidiPreview 的檢視開關存在這裡，而且只在掛載時讀一次。
+ * 「編輯」要把預設關掉的卷簾打開，所以先寫進這份設定，必要時重掛試聽元件。
+ */
+const PREVIEW_VIEWS_KEY = 'yt2midi.previewViews';
+
+function ensureRollInSavedViews(): boolean {
+  let views: string[] | null = null;
+  try {
+    const raw = localStorage.getItem(PREVIEW_VIEWS_KEY);
+    if (raw != null) {
+      const parsed = JSON.parse(raw) as unknown;
+      if (Array.isArray(parsed)) views = parsed.filter((x): x is string => typeof x === 'string');
+    }
+  } catch {
+    return false;
+  }
+  const next = views ?? ['fall'];
+  if (next.includes('roll')) return false;
+  next.push('roll');
+  try {
+    localStorage.setItem(PREVIEW_VIEWS_KEY, JSON.stringify(next));
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /** 我的曲子在 MIDI 試聽的「開啟檔案」分頁：先把記住的分頁設成它（key 同 MidiPreviewPage.tsx 的 TAB_KEY） */
 function showMySongsTab() {
@@ -80,7 +111,18 @@ export default function TranscribePage() {
     return () => clearTimeout(t);
   }, [params]);
 
-  const notes = useMemo(() => (raw ? toNotes(raw, appliedParams) : []), [raw, appliedParams]);
+  /** 這次轉譜的結果。調整門檻會換成新陣列，編輯基準跟著重置。 */
+  const transcribed = useMemo(() => (raw ? toNotes(raw, appliedParams) : []), [raw, appliedParams]);
+  const [editState, setEditState] = useState<NoteEditState<Note> | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [selection, setSelection] = useState<{ source: Note[]; index: number } | null>(null);
+  /** 卷簾原本沒開時，寫入檢視設定後用這個重掛試聽，MidiPreview 才會讀到「卷簾」 */
+  const [rollMount, setRollMount] = useState(0);
+  if (editState && editState.source !== transcribed) setEditState(null);
+  if (selection && selection.source !== transcribed) setSelection(null);
+  const notes = currentNotes(transcribed, editState);
+  const dirty = editIsDirty(transcribed, editState);
+  const selected = selection && selection.index >= 0 && selection.index < notes.length ? selection.index : null;
   const tempo = useMemo(() => detectTempo(notes), [notes]);
   const autoBpm = tempo?.reliable ? tempo.bpm : null;
   /** 樂譜顯示與 MIDI 匯出共用同一個速度 */
@@ -106,6 +148,9 @@ export default function TranscribePage() {
     setRaw(null);
     setAudio(null);
     setUserBpm(null);
+    setEditState(null);
+    setSelection(null);
+    setEditing(false);
     try {
       setStage({ kind: 'working', label: '載入模型…', progress: null });
       const { backend } = await loadModel();
@@ -156,6 +201,63 @@ export default function TranscribePage() {
   }
 
   useEffect(() => setSave({ kind: 'idle' }), [notes, bpm, quantize]);
+
+  // 編輯中按 Delete / Backspace 刪掉選取的音。輸入框（速度等）裡不攔截。
+  useEffect(() => {
+    if (!editing) return;
+    function onKey(e: KeyboardEvent) {
+      if ((e.key !== 'Delete' && e.key !== 'Backspace') || e.repeat) return;
+      const el = e.target;
+      if (el instanceof HTMLElement && el.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (selected == null) return;
+      e.preventDefault();
+      const index = selected;
+      setEditState((cur) => applyDelete(transcribed, cur, index));
+      setSelection(null);
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [editing, selected, transcribed]);
+
+  function toggleEditing() {
+    if (!editing) {
+      if (ensureRollInSavedViews()) setRollMount((n) => n + 1);
+      setEditing(true);
+      return;
+    }
+    setEditing(false);
+  }
+
+  function selectNote(index: number | null) {
+    setSelection(index == null ? null : { source: transcribed, index });
+  }
+
+  function setPitch(index: number, pitch: number) {
+    setEditState((cur) => applyPitch(transcribed, cur, index, pitch));
+  }
+
+  function removeSelected() {
+    if (selected == null) return;
+    const index = selected;
+    setEditState((cur) => applyDelete(transcribed, cur, index));
+    setSelection(null);
+  }
+
+  function restoreNotes() {
+    setEditState((cur) => restoreEdit(transcribed, cur));
+    setSelection(null);
+  }
+
+  const noteEdit: NoteEditActions = {
+    editing,
+    dirty,
+    selected,
+    toggleEditing,
+    select: selectNote,
+    setPitch,
+    removeSelected,
+    restore: restoreNotes,
+  };
 
   const baseName = () => file?.name.replace(/\.[^.]+$/, '') || 'transcription';
   /** 下載與存到我的曲子用同一份檔案 */
@@ -287,9 +389,13 @@ export default function TranscribePage() {
           <div className="result-bar">
             <div>
               <div className="count">
-                {notes.length > 0 ? `✓ 轉出 ${notes.length.toLocaleString()} 個音符` : '沒有偵測到音符'}
+                {notes.length > 0
+                  ? `✓ ${dirty ? '' : '轉出 '}${notes.length.toLocaleString()} 個音符${dirty ? '（已修改）' : ''}`
+                  : transcribed.length === 0
+                    ? '沒有偵測到音符'
+                    : '音符都刪掉了，可以按「還原」'}
               </div>
-              {notes.length === 0 && (
+              {transcribed.length === 0 && (
                 <div className="muted small">可以打開下方「進階設定」調低門檻，或換一個樂器聲比較清楚的音檔。</div>
               )}
               {stage.kind === 'done' && (
@@ -343,17 +449,37 @@ export default function TranscribePage() {
             </div>
           </div>
 
-          <MidiPreview
-            key={file?.name + String(audio.duration)}
-            notes={notes}
-            duration={audio.duration}
-            original={audio.original}
-            title={file?.name.replace(/\.[^.]+$/, '')}
-            bpm={bpm}
-            onBpm={changeBpm}
-            bpmEstimated={userBpm === null && autoBpm !== null}
-            practiceKey={practiceKey}
-          />
+          <NoteEditContext.Provider value={noteEdit}>
+            <div className="note-edit-bar">
+              <button
+                type="button"
+                className={`btn${editing ? ' primary' : ''}`}
+                aria-pressed={editing}
+                onClick={toggleEditing}
+                title="打開鋼琴卷簾，點一個音可以改音高或刪除"
+              >
+                編輯
+              </button>
+              <button type="button" className="btn" onClick={removeSelected} disabled={!editing || selected == null}>
+                刪除
+              </button>
+              <button type="button" className="btn" onClick={restoreNotes} disabled={!dirty}>
+                還原
+              </button>
+              <span className="muted small">點一個音可以改音高或刪除，再下載或存進我的曲子</span>
+            </div>
+            <MidiPreview
+              key={`${file?.name ?? ''}:${audio.duration}:${rollMount}`}
+              notes={notes}
+              duration={audio.duration}
+              original={audio.original}
+              title={file?.name.replace(/\.[^.]+$/, '')}
+              bpm={bpm}
+              onBpm={changeBpm}
+              bpmEstimated={userBpm === null && autoBpm !== null}
+              practiceKey={practiceKey}
+            />
+          </NoteEditContext.Provider>
 
           <details className="params">
             <summary>
