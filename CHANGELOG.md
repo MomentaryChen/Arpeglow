@@ -4,6 +4,14 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.2.1] - 2026-12-09
+
+The practice page opens ready to listen. The mobile app stays at 0.1.0 and is not part of this site release.
+
+### Changed
+
+- **Listen first.** Opening a song on the practice page no longer starts play-along. The song loads paused at the beginning, so you can press play and hear it, then press 「跟彈練習」 when you want to play along. The most recently opened song, or the built-in Ode to Joy when this browser has none, still loads on its own.
+
 ## [3.2.0] - 2026-12-09
 
 Playback, practice and the score picked up the tools people use while learning a piece. The mobile app stays at 0.1.0 and is not part of this site release.
