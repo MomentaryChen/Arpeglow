@@ -74,6 +74,22 @@ describe('pickCatalogResults', () => {
     assert.equal(pickCatalogResults('piano midi', many(30, 'piano midi')), null);
   });
 
+  test('繁體查詢對上簡體標題；無關歌名仍然進不了站內結果', () => {
+    const matched = pickCatalogResults('告白氣球', many(CATALOG_MIN_MIDI, '周杰伦 告白气球'));
+    assert.ok(matched);
+    assert.ok(matched.items.every((v) => v.relevance === 1));
+    const reversed = pickCatalogResults('告白气球', many(CATALOG_MIN_MIDI, '周杰倫 告白氣球'));
+    assert.ok(reversed);
+    assert.equal(pickCatalogResults('告白氣球', many(CATALOG_MIN_MIDI, '夜に駆ける')), null);
+  });
+
+  test('繁簡對上之後，封鎖清單仍在門檻之前', () => {
+    const items = many(CATALOG_MIN_MIDI, '周杰伦 告白气球');
+    assert.ok(pickCatalogResults('告白氣球', items));
+    const blockOne = (xs: VideoResult[]) => xs.filter((v) => v.id !== items[0].id);
+    assert.equal(pickCatalogResults('告白氣球', items, blockOne), null);
+  });
+
   test('最多回傳一頁，依推薦順序', () => {
     const items = [...many(PAGE_SIZE + 10, 'canon'), video('best', 'Canon', { likeCount: 999, trustedSource: true })];
     const r = pickCatalogResults('canon', items);
@@ -118,9 +134,48 @@ describe('Catalog.search', () => {
     const r = await new Catalog(db, log).search('卡農 100%');
     assert.ok(sql);
     assert.match(sql.text, /v\.updated_at >= now\(\) - make_interval\(days => 30\)/);
-    assert.deepEqual(sql.values[0], ['%卡農%', '%100%']);
+    assert.match(sql.text, /LIMIT \$2/);
+    // 農／农 都要進預篩，簡體標題才不會在算相關度之前被丟掉
+    assert.deepEqual(sql.values[0], ['%卡農%', '%卡农%', '%100%']);
     assert.ok(r);
     assert.equal(r.items.length, CATALOG_MIN_MIDI);
     assert.equal(r.items[0].likeCount, 5);
+  });
+
+  test('繁體關鍵詞同時預篩簡體標題，30 天與筆數上限仍在', async () => {
+    let sql: { text: string; values: unknown[] } | undefined;
+    const rows = Array.from({ length: CATALOG_MIN_MIDI }, (_, i) => ({
+      id: `id${i}`,
+      title: `周杰伦 告白气球 #${i}`,
+      has_midi_link: true,
+      links: [],
+      like_count: '5',
+      view_count: null,
+      published_at: null,
+    }));
+    const db = {
+      enabled: true,
+      read: async (fn: (p: unknown) => Promise<unknown>) =>
+        fn({
+          query: async (q: { text: string; values: unknown[] }) => {
+            sql = q;
+            return { rows };
+          },
+        }),
+    } as unknown as Db;
+    const r = await new Catalog(db, log).search('告白氣球');
+    assert.ok(sql);
+    assert.match(sql.text, /v\.updated_at >= now\(\) - make_interval\(days => 30\)/);
+    assert.match(sql.text, /lower\(v\.title\) LIKE ANY\(\$1::text\[\]\)/);
+    assert.match(sql.text, /LIMIT \$2/);
+    const patterns = sql.values[0] as string[];
+    assert.ok(patterns.includes('%氣球%'));
+    assert.ok(patterns.includes('%气球%'));
+    assert.ok(patterns.includes('%白氣%'));
+    assert.ok(patterns.includes('%白气%'));
+    assert.ok(r);
+    assert.equal(r.items.length, CATALOG_MIN_MIDI);
+    const blocked = await new Catalog(db, log).search('告白氣球', (xs) => xs.filter((v) => v.id !== 'id0'));
+    assert.equal(blocked, null);
   });
 });
