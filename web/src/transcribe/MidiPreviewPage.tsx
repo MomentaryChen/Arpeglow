@@ -73,7 +73,7 @@ function loadTab(): Tab {
   }
 }
 
-/** 練習頁：進來就開最近練的一首（沒有就用示範曲），看著瀑布跟著彈。檔案只在瀏覽器裡，不會上傳 */
+/** 練習頁：進來就開最近開過的一首（沒有就用示範曲），先聽，要跟彈再按。檔案只在瀏覽器裡，不會上傳 */
 export default function MidiPreviewPage() {
   const [midi, setMidi] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -293,7 +293,7 @@ export default function MidiPreviewPage() {
     <div className="transcribe">
       <div className="tx-head">
         <h1>練習</h1>
-        <p>看著瀑布跟著彈。會先開你最近練的一首；這個瀏覽器還沒有存過曲子時，先練示範曲「歡樂頌」。檔案只在這個瀏覽器裡，不會上傳。</p>
+        <p>先聽一遍，再按「跟彈練習」。會先開你最近開過的一首；這個瀏覽器還沒有存過曲子時，先放示範曲「歡樂頌」。檔案只在這個瀏覽器裡，不會上傳。</p>
         <span className="privacy-pill">🔒 檔案只在你的瀏覽器裡讀取與儲存，不會上傳到伺服器</span>
         <p className="cross">
           找曲子在<Link to="/">首頁</Link>。想把錄音轉成 MIDI？請用 <Link to="/transcribe">音檔轉 MIDI</Link>。
@@ -302,7 +302,7 @@ export default function MidiPreviewPage() {
 
       {!midi && !bootDone && (
         <p className="muted small" role="status">
-          正在準備練習曲…
+          正在準備曲子…
         </p>
       )}
 
@@ -331,7 +331,6 @@ export default function MidiPreviewPage() {
             timing={midi.timing}
             title={midi.name.replace(/\.midi?$/i, '')}
             practiceKey={midi.practiceKey}
-            startPractice
           />
         </section>
       )}
