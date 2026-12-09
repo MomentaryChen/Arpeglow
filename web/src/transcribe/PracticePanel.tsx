@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 import type { Note } from './engine';
 import { midiHub } from './midiAccess';
 import { uuid } from '../api';
@@ -30,16 +30,24 @@ interface Options {
   setPosition: (sec: number) => void;
   /** 開始練習前停掉一般播放 */
   stopPlayback: () => void;
+  /** 練習時鐘乘上這個速度。音高不變，只是走得比較慢或快 */
+  rateRef: { current: number };
+  /** 有效的 A–B。播到 B 就回到 A，這一輪的統計清掉重來 */
+  loopRef: { current: { a: number; b: number } | null };
+  /** 有勾預備拍時，開始練習前先響一個小節 */
+  countInRef: { current: (() => Promise<void>) | null };
 }
 
 /**
  * 跟彈練習的狀態與時鐘：播放位置由這裡推進（不經過 Player，不發聲），停在下一組音等使用者在琴上彈對。
  * 輸入來自 midiHub 的 MIDI 輸入裝置。
  */
-export function usePractice({ notes, duration, position, setPosition, stopPlayback }: Options) {
+export function usePractice({ notes, duration, position, setPosition, stopPlayback, rateRef, loopRef, countInRef }: Options) {
   const [on, setOn] = useState(false);
   const [running, setRunning] = useState(false);
+  const [counting, setCounting] = useState(false);
   const [hand, setHand] = useState<Hand>(loadHand);
+  const countToken = useRef(0);
   const ref = useRef<Practice | null>(null);
   /** 每次開始（含重新開始、換手、拖動進度）一個新的 id：練完存分數時用來去重 */
   const sessionRef = useRef('');
@@ -50,28 +58,51 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
   /** 上一輪 effect 看到的 notes。參照沒變就不要重開（StrictMode 會讓 effect 再跑一次） */
   const seenNotes = useRef(notes);
   // 事件處理用：永遠是最新的值
-  const latest = useRef({ notes, duration, setPosition });
-  latest.current = { notes, duration, setPosition };
+  const latest = useRef({ notes, duration, setPosition, stopPlayback });
+  latest.current = { notes, duration, setPosition, stopPlayback };
 
   function begin(h: Hand, from: number) {
-    stopPlayback();
-    const start = from >= duration - 0.1 ? 0 : from;
-    const p = new Practice(buildSteps(notes, h), h);
+    const cur = latest.current;
+    cur.stopPlayback();
+    const start = from >= cur.duration - 0.1 ? 0 : from;
+    const p = new Practice(buildSteps(cur.notes, h), h, cur.notes);
     p.seek(start);
     ref.current = p;
     sessionRef.current = uuid();
     posRef.current = start;
-    setPosition(start);
+    cur.setPosition(start);
     setRunning(true);
     bump();
   }
 
   function start() {
-    setOn(true);
-    begin(hand, position);
+    if (counting) {
+      countToken.current++;
+      setCounting(false);
+      return;
+    }
+    const token = ++countToken.current;
+    const from = posRef.current;
+    const h = hand;
+    stopPlayback();
+    const count = countInRef.current;
+    if (!count) {
+      setOn(true);
+      begin(h, from);
+      return;
+    }
+    setCounting(true);
+    void count().finally(() => {
+      if (token !== countToken.current) return;
+      setCounting(false);
+      setOn(true);
+      begin(h, from);
+    });
   }
 
   function stop() {
+    countToken.current++;
+    setCounting(false);
     setOn(false);
     setRunning(false);
     ref.current = null;
@@ -125,11 +156,17 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
     const loop = (now: number) => {
       const p = ref.current;
       if (!p) return;
-      const dt = Math.max(0, (now - last) / 1000);
+      const dt = Math.max(0, (now - last) / 1000) * Math.max(0.25, rateRef.current);
       last = now;
       let pos = p.advance(posRef.current, dt);
       const end = latest.current.duration;
-      if (pos >= end) {
+      const range = loopRef.current;
+      // 回到 A 會清掉這一輪的統計；沒練完的循環不存分數
+      if (range && pos >= range.b - 1e-3) {
+        p.seek(range.a);
+        sessionRef.current = uuid();
+        pos = range.a;
+      } else if (pos >= end) {
         pos = end;
         setRunning(false);
       }
@@ -171,6 +208,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
   return {
     on,
     running,
+    counting,
     hand,
     start,
     stop,
@@ -190,8 +228,8 @@ export type PracticeState = ReturnType<typeof usePractice>;
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
-/** 練習中的控制列：選手、進度、目前要彈的音、重新開始、結束 */
-export function PracticeBar({ state, inputConnected }: { state: PracticeState; inputConnected: boolean }) {
+/** 練習中的控制列：選手、進度、目前要彈的音、重新開始、結束。tools 是跟彈時要留在這列的速度與節拍器 */
+export function PracticeBar({ state, inputConnected, tools }: { state: PracticeState; inputConnected: boolean; tools?: ReactNode }) {
   const p = state.practice;
   if (!p) return null;
   const cur = p.current;
@@ -215,6 +253,7 @@ export function PracticeBar({ state, inputConnected }: { state: PracticeState; i
           {!inputConnected && <span className="muted">（沒接琴時用滑鼠點下方鍵盤）</span>}
         </span>
       )}
+      {tools}
       <span className="practice-actions">
         <button className="btn" onClick={state.restart}>
           重新開始

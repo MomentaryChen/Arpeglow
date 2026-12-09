@@ -5,6 +5,7 @@ import { fmtTime } from './MidiPreview';
 import { buildScore, DURATIONS, Q_PER_BEAT, staffStep, vexKey, type Measure, type ScoreEvent } from '@arpeglow/midi-core/score';
 import { beatToSec, keySpec, secToBeat, type Timing } from '@arpeglow/midi-core/timing';
 import { useTheme } from '../theme';
+import { musicXmlFilename, scoreToMusicXml } from './scoreExport';
 
 /**
  * 深色主題的墨色，和五線譜檢視同一套：高音譜（右手）紫、低音譜（左手）藍、譜線調淡。紙的底色在 CSS。
@@ -463,6 +464,16 @@ export default function FullScore({ notes, timing, title, duration, position, pl
     onSeek(Math.max(0, Math.min(duration, beatToSec(timing, t.q / Q_PER_BEAT))));
   }
 
+  function downloadMusicXml() {
+    const xml = scoreToMusicXml(notes, timing, title);
+    const url = URL.createObjectURL(new Blob([xml], { type: 'application/vnd.recordare.musicxml+xml' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = musicXmlFilename(title);
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   const meter = timing.meters[0];
   return (
     <div className="score-overlay" role="dialog" aria-modal="true" aria-label="全譜">
@@ -499,6 +510,14 @@ export default function FullScore({ notes, timing, title, duration, position, pl
           </button>
           <button onClick={() => setZi((v) => Math.min(ZOOMS.length - 1, v + 1))} disabled={zi === ZOOMS.length - 1} aria-label="放大樂譜">
             ＋
+          </button>
+        </span>
+        <span className="score-actions">
+          <button type="button" className="btn small" onClick={downloadMusicXml}>
+            下載 MusicXML
+          </button>
+          <button type="button" className="btn small" onClick={() => window.print()}>
+            列印
           </button>
         </span>
         <button className="score-close" onClick={onClose} aria-label="關閉全譜">

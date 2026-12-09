@@ -1,11 +1,24 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import type { Note } from './engine';
 import { useTheme } from '../theme';
+import { clampPitch } from './noteEdit';
+import { useNoteEdit } from './noteEditContext';
 
 const HEIGHT = 320;
 const KEYS_W = 36; // 左側音名欄寬
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const BLACK = new Set([1, 3, 6, 8, 10]);
+
+function pitchLabel(pitch: number): string {
+  const name = NAMES[((pitch % 12) + 12) % 12];
+  return `${name}${Math.floor(pitch / 12) - 1}`;
+}
+
+/** 拖曳中的音高（還沒寫回音符列表，避免每移動一點就重算整頁） */
+interface DragPitch {
+  index: number;
+  pitch: number;
+}
 
 /** canvas 不吃 CSS 變數，深淺色各準備一組 */
 const PALETTE = {
@@ -33,18 +46,41 @@ export function PianoRoll({ notes, duration, position, follow, onSeek }: Props) 
   const [pxPerSec, setPxPerSec] = useState(80);
   const [scrollX, setScrollX] = useState(0);
   const [viewW, setViewW] = useState(800);
+  const [dragPitch, setDragPitch] = useState<DragPitch | null>(null);
   const theme = useTheme();
+  const edit = useNoteEdit();
+  const editing = edit?.editing ?? false;
+  const selected = editing && edit && edit.selected != null && edit.selected < notes.length ? edit.selected : null;
+  /** 拖曳過程的幾何與待寫回的音高。notes 被換掉（例如重算門檻）時放棄，避免改到別的音 */
+  const dragRef = useRef<{ index: number; startY: number; startPitch: number; rowH: number; pending: number; moved: boolean } | null>(null);
+  const suppressClick = useRef(false);
+  const editRef = useRef(edit);
+  editRef.current = edit;
+  const liveDrag = dragPitch && dragPitch.index < notes.length ? dragPitch : null;
 
-  // 音域：依音符決定，上下各留一點空間
-  let lo = 127;
-  let hi = 0;
+  // 音域：依音符決定，上下各留一點空間。88 鍵以內的曲子跟以前一樣；
+  // 編輯把音高拉到 0–127 的邊界外時，把視窗拉開，那個音才點得到。
+  let minPitch = 127;
+  let maxPitch = 0;
   for (const n of notes) {
-    if (n.pitch < lo) lo = n.pitch;
-    if (n.pitch > hi) hi = n.pitch;
+    if (n.pitch < minPitch) minPitch = n.pitch;
+    if (n.pitch > maxPitch) maxPitch = n.pitch;
   }
-  if (lo > hi) [lo, hi] = [48, 84];
-  lo = Math.max(21, lo - 2);
-  hi = Math.min(108, hi + 2);
+  if (liveDrag) {
+    if (liveDrag.pitch < minPitch) minPitch = liveDrag.pitch;
+    if (liveDrag.pitch > maxPitch) maxPitch = liveDrag.pitch;
+  }
+  let lo: number;
+  let hi: number;
+  if (minPitch > maxPitch) {
+    lo = 48;
+    hi = 84;
+  } else {
+    lo = Math.max(21, minPitch - 2);
+    hi = Math.min(108, maxPitch + 2);
+    if (minPitch < lo) lo = Math.max(0, minPitch - 2);
+    if (maxPitch > hi) hi = Math.min(127, maxPitch + 2);
+  }
   const rowH = HEIGHT / (hi - lo + 1);
   const contentW = Math.max(viewW, KEYS_W + duration * pxPerSec + 40);
 
@@ -107,14 +143,31 @@ export function PianoRoll({ notes, duration, position, follow, onSeek }: Props) 
       }
     }
     // 音符：亮度代表力度；正在響的音用綠色，和下方鍵盤亮起的鍵對得上
-    for (const n of notes) {
+    // 拖曳時先畫預覽音高，放開才寫回（水平位置不變）
+    for (let i = 0; i < notes.length; i++) {
+      const n = notes[i];
       if (n.start > t1) break; // notes 已依開始時間排序
       if (n.start + n.duration < t0) continue;
+      const pitch = liveDrag?.index === i ? liveDrag.pitch : n.pitch;
       const x = xOf(n.start);
       const w = Math.max(2, n.duration * pxPerSec);
       const sounding = n.start <= position && n.start + n.duration > position;
       g.fillStyle = sounding ? c.sounding : c.note(n.velocity);
-      g.fillRect(x, yOf(n.pitch) + 0.5, w, Math.max(1, rowH - 1));
+      g.fillRect(x, yOf(pitch) + 0.5, w, Math.max(1, rowH - 1));
+    }
+    if (selected != null) {
+      const n = notes[selected];
+      const pitch = liveDrag?.index === selected ? liveDrag.pitch : n.pitch;
+      const visEnd = n.start + Math.max(n.duration, 2 / pxPerSec);
+      if (n.start <= t1 && visEnd >= t0) {
+        const x = xOf(n.start);
+        const w = Math.max(2, n.duration * pxPerSec);
+        const y = yOf(pitch) + 0.5;
+        const h = Math.max(1, rowH - 1);
+        g.lineWidth = 2;
+        g.strokeStyle = theme === 'dark' ? '#fbbf24' : '#b45309';
+        g.strokeRect(x + 1, y + 1, Math.max(0, w - 2), Math.max(0, h - 2));
+      }
     }
     // 播放線
     const px = xOf(position);
@@ -129,13 +182,93 @@ export function PianoRoll({ notes, duration, position, follow, onSeek }: Props) 
     for (let p = lo; p <= hi; p++) {
       if (p % 12 === 0 && rowH * 12 >= 14) g.fillText(`${NAMES[0]}${p / 12 - 1}`, 4, yOf(p) + rowH - 1);
     }
-  }, [notes, lo, hi, rowH, pxPerSec, scrollX, viewW, position, theme]);
+  }, [notes, lo, hi, rowH, pxPerSec, scrollX, viewW, position, theme, selected, liveDrag]);
+
+  // 音符列表被換掉（調整門檻會整份重算）時，進行中的拖曳對不上索引，直接放棄
+  useEffect(() => {
+    dragRef.current = null;
+    setDragPitch(null);
+  }, [notes]);
 
   function seekAt(clientX: number) {
     const el = scrollRef.current!;
     const x = clientX - el.getBoundingClientRect().left;
     if (x < KEYS_W) return;
     onSeek(Math.max(0, Math.min(duration, (scrollX + x - KEYS_W) / pxPerSec)));
+  }
+
+  /** 把游標換成時間與音高列。點在音名欄上則不算。 */
+  function pointAt(clientX: number, clientY: number): { t: number; pitch: number } | null {
+    const cv = canvasRef.current;
+    if (!cv || rowH <= 0) return null;
+    const r = cv.getBoundingClientRect();
+    const x = clientX - r.left;
+    const y = clientY - r.top;
+    if (x < KEYS_W || y < 0 || y >= HEIGHT) return null;
+    return { t: (scrollX + x - KEYS_W) / pxPerSec, pitch: hi - Math.floor(y / rowH) };
+  }
+
+  /** 點到的音符。重疊時取後畫的那個（在上面）。用畫面上的音高，拖曳中的音也點得到。 */
+  function noteAt(clientX: number, clientY: number): number | null {
+    const pt = pointAt(clientX, clientY);
+    if (!pt) return null;
+    const minDur = 2 / pxPerSec;
+    let found: number | null = null;
+    for (let i = 0; i < notes.length; i++) {
+      const n = notes[i];
+      if (n.start > pt.t) break;
+      const end = n.start + Math.max(n.duration, minDur);
+      if (pt.t < n.start || pt.t > end) continue;
+      const pitch = liveDrag?.index === i ? liveDrag.pitch : n.pitch;
+      if (pitch !== pt.pitch) continue;
+      found = i;
+    }
+    return found;
+  }
+
+  function onPointerDown(e: ReactPointerEvent<HTMLDivElement>) {
+    if (!editing || !edit || e.button !== 0) return;
+    const index = noteAt(e.clientX, e.clientY);
+    if (index == null) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragRef.current = {
+      index,
+      startY: e.clientY,
+      startPitch: liveDrag?.index === index ? liveDrag.pitch : notes[index].pitch,
+      rowH,
+      pending: liveDrag?.index === index ? liveDrag.pitch : notes[index].pitch,
+      moved: false,
+    };
+    edit.select(index);
+  }
+
+  function onPointerMove(e: ReactPointerEvent<HTMLDivElement>) {
+    const d = dragRef.current;
+    if (!d || !editing) return;
+    const dy = d.startY - e.clientY;
+    if (!d.moved && Math.abs(dy) < 3) return;
+    d.moved = true;
+    const pitch = clampPitch(d.startPitch + Math.round(dy / d.rowH));
+    if (pitch === d.pending) return;
+    d.pending = pitch;
+    setDragPitch({ index: d.index, pitch });
+  }
+
+  function endDrag() {
+    const d = dragRef.current;
+    if (!d) return;
+    dragRef.current = null;
+    if (d.moved) {
+      // click 會接在 pointerup 後面；若 preventDefault 沒擋掉，不要把放開的位置當成跳轉。
+      // 沒有 click 時，下一個任務清掉旗標，避免下一次點擊被吃掉。
+      suppressClick.current = true;
+      setTimeout(() => {
+        suppressClick.current = false;
+      }, 0);
+      editRef.current?.setPitch(d.index, d.pending);
+    }
+    setDragPitch(null);
   }
 
   function zoom(factor: number) {
@@ -146,22 +279,63 @@ export function PianoRoll({ notes, duration, position, follow, onSeek }: Props) 
     requestAnimationFrame(() => (el.scrollLeft = center * next - el.clientWidth / 2));
   }
 
+  function onRollClick(e: ReactMouseEvent<HTMLDivElement>) {
+    if (suppressClick.current) {
+      suppressClick.current = false;
+      return;
+    }
+    if (editing && edit) {
+      const index = noteAt(e.clientX, e.clientY);
+      if (index != null) {
+        edit.select(index);
+        return;
+      }
+      edit.select(null);
+    }
+    seekAt(e.clientX);
+  }
+
+  const shownPitch = selected != null ? (liveDrag?.index === selected ? liveDrag.pitch : notes[selected].pitch) : null;
+
   return (
     <div className="roll">
       <div className="roll-tools">
         <span className="view-title">
-          鋼琴卷簾 <span className="muted small">點卷簾可以跳到該位置</span>
+          鋼琴卷簾{' '}
+          <span className="muted small">
+            {editing ? '點一個音可以改音高或刪除，再下載或存進我的曲子' : '點卷簾可以跳到該位置'}
+          </span>
+          {shownPitch != null && <span className="muted small">已選 {pitchLabel(shownPitch)}</span>}
         </span>
-        <span className="roll-zoom">
-          <button onClick={() => zoom(1 / 1.5)} aria-label="縮小">－</button>
-          <button onClick={() => zoom(1.5)} aria-label="放大">＋</button>
+        <span className="roll-actions">
+          {edit && (
+            <span className="roll-edit">
+              <button type="button" className={editing ? 'on' : ''} aria-pressed={editing} onClick={edit.toggleEditing}>
+                編輯
+              </button>
+              <button type="button" onClick={edit.removeSelected} disabled={!editing || selected == null}>
+                刪除
+              </button>
+              <button type="button" onClick={edit.restore} disabled={!edit.dirty}>
+                還原
+              </button>
+            </span>
+          )}
+          <span className="roll-zoom">
+            <button onClick={() => zoom(1 / 1.5)} aria-label="縮小">－</button>
+            <button onClick={() => zoom(1.5)} aria-label="放大">＋</button>
+          </span>
         </span>
       </div>
       <div
-        className="roll-scroll"
+        className={`roll-scroll${editing ? ' is-editing' : ''}${liveDrag ? ' is-dragging' : ''}`}
         ref={scrollRef}
         onScroll={(e) => setScrollX(e.currentTarget.scrollLeft)}
-        onClick={(e) => seekAt(e.clientX)}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onClick={onRollClick}
       >
         <div style={{ width: contentW, height: HEIGHT }}>
           <canvas ref={canvasRef} style={{ width: viewW, height: HEIGHT }} />

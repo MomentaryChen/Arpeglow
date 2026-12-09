@@ -7,6 +7,8 @@ import { MAX_MIDI_BYTES, parseMidiBytes, readMidiFile, type ParsedMidi } from '@
 import { fmtTime, MidiPreview } from './MidiPreview';
 import { MidiRecorder } from './MidiRecorder';
 import { MySongs, useSongList } from './MySongs';
+import { transposeNotes } from '@arpeglow/midi-core/playback'; // pragma: allowlist secret
+import { loadTranspose } from './transportPrefs';
 import { applySustain, encodeRecording, type Recording } from '@arpeglow/midi-core/recording';
 import { hashBytes, notesSongKey } from '@arpeglow/midi-core/songKey';
 import { MAX_SONGS, type SaveInput, type SongMeta } from '@arpeglow/midi-core/songLibrary';
@@ -36,10 +38,14 @@ function recordingName(d = new Date()): string {
   return `Arpeglow-錄音-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
 }
 
-/** 錄音轉成預覽用的曲子：站內播放不會播踏板（CC64），預覽用踏板延長後的音長；下載的檔案保留原本的音長加 CC64 */
+/**
+ * 錄音轉成預覽用的曲子：站內播放不會播踏板（CC64），預覽用踏板延長後的音長（只在這裡套用一次）；
+ * 下載的檔案保留原本的音長加 CC64。重新開啟錄音走這條路，不把存下來的檔案再丟給 parseMidiBytes。
+ */
 function fromRecording(rec: Recording, bpm: number, name: string): Omit<Loaded, 'id'> {
   return {
     notes: applySustain(rec.notes, rec.pedal),
+    pedal: rec.pedal,
     duration: rec.duration,
     tracks: 1,
     drumNotes: 0,
@@ -231,6 +237,17 @@ export default function MidiPreviewPage() {
     el.open = midi == null;
   }, [bootDone, midi?.id]);
 
+  async function pinSong(song: SongMeta) {
+    try {
+      const lib = await songLibrary();
+      await lib?.togglePin(song.key);
+      notifySongsChanged();
+    } catch (e) {
+      console.warn('[songs] pin failed', e);
+      setLibNotice('釘選失敗，請重新整理頁面再試一次。');
+    }
+  }
+
   async function deleteSong(song: SongMeta) {
     if (!window.confirm(`從我的曲子刪除「${song.name}」？`)) return;
     try {
@@ -248,7 +265,9 @@ export default function MidiPreviewPage() {
   function downloadRecording() {
     if (!midi?.recording) return;
     const base = midi.name.replace(/\.midi?$/i, '');
-    const bytes = encodeRecording(midi.recording.rec, base, midi.recording.bpm, Midi);
+    const semi = loadTranspose();
+    const rec = semi ? { ...midi.recording.rec, notes: transposeNotes(midi.recording.rec.notes, semi) } : midi.recording.rec;
+    const bytes = encodeRecording(rec, base, midi.recording.bpm, Midi);
     const url = URL.createObjectURL(new Blob([bytes], { type: 'audio/midi' }));
     const a = document.createElement('a');
     a.href = url;
@@ -390,7 +409,7 @@ export default function MidiPreviewPage() {
               )}
             </div>
             {libraryAvailable && (
-              <MySongs songs={songs} currentKey={midi?.songKey ?? null} onOpen={(k) => void openSong(k)} onDelete={(s) => void deleteSong(s)} />
+              <MySongs songs={songs} currentKey={midi?.songKey ?? null} onOpen={(k) => void openSong(k)} onDelete={(s) => void deleteSong(s)} onPin={(s) => void pinSong(s)} />
             )}
           </div>
           {error && <div className="error">⚠️ {error}</div>}

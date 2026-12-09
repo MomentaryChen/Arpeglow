@@ -3,3 +3,7 @@
 
 # 鋼琴取樣
 *.mp3 binary
+
+# 介紹頁示範短片（頁面從 GitHub raw 讀，不進網站映像檔）
+docs/demo/*.mp4 binary
+docs/demo/*.jpg binary

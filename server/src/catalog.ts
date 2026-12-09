@@ -2,6 +2,7 @@ import type pg from 'pg';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Db } from './db.js';
 import { buildQuery, fetchVideosByIds, PAGE_SIZE, sortRecommended, type SearchResponse, type VideoResult } from './youtube.js';
+import { hanScriptVariants } from './hanFold.js';
 import { queryTerms, scoreRelevance } from './relevance.js';
 
 /**
@@ -58,7 +59,7 @@ export const CATALOG_MORE_TOKEN = 'catalog:youtube';
 /**
  * 站內搜尋只比對標題（videos 表沒有存影片說明），背後也沒有 YouTube 的排序，
  * 所以相關門檻比一般搜尋（0.5）嚴：至少 3/4 的關鍵詞要出現在標題裡。
- * 例：「告白氣球」拆成 告白/白氣/氣球，三個都要對上；「canon in d」要 canon 與 in 都在標題。
+ * 例：「告白氣球」拆成 告白/白氣/氣球，折成簡體後三個都要對上（「告白气球」也算）；「canon in d」要 canon 與 in 都在標題。
  */
 export const CATALOG_RELEVANCE = 0.75;
 
@@ -73,6 +74,24 @@ export const CATALOG_MIN_MIDI = 8;
 const CATALOG_CANDIDATES = 400;
 
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
+
+/**
+ * 預篩用的 LIKE 樣式。繁簡不同形的詞同時帶上原字與折合後的各種寫法，
+ * 這樣「告白氣球」才查得到標題「告白气球」（反過來也行）。仍是有限個樣式，配上 30 天與 LIMIT。
+ */
+function likePatterns(terms: string[]): string[] {
+  const seen = new Set<string>();
+  const patterns: string[] = [];
+  for (const term of terms) {
+    for (const variant of hanScriptVariants(term)) {
+      const pattern = `%${escapeLike(variant)}%`;
+      if (seen.has(pattern)) continue;
+      seen.add(pattern);
+      patterns.push(pattern);
+    }
+  }
+  return patterns;
+}
 
 /**
  * 從候選影片挑出站內搜尋結果；不夠門檻回傳 null（改問 YouTube）。
@@ -173,8 +192,10 @@ export class Catalog {
    * - YouTube API 政策：只用 30 天內從 YouTube 更新過的資料（updated_at），精選影片也一樣
    * - 這裡回傳的資料不會再寫回 videos 或 search_cache，30 天的期限不會被重設
    * - 資料庫停用、掛掉或查詢逾時都回 null，由呼叫端改問 YouTube
-   * - SQL 只用 LIKE 預篩（任一關鍵詞出現在標題），對上越多關鍵詞的排越前面（「let it go」的 %it% 會命中很多標題，
-   *   不能讓它們把真正的結果擠出候選上限），相關度在程式裡用 relevance.ts 判斷；
+   * - SQL 只用 LIKE 預篩（任一關鍵詞出現在標題）。漢字會同時比對原字與繁簡折合後的寫法，
+   *   避免「告白氣球」在進 relevance 之前就被簡體標題濾掉；對上越多關鍵詞的排越前面
+   *   （「let it go」的 %it% 會命中很多標題，不能讓它們把真正的結果擠出候選上限），
+   *   相關度在程式裡用 relevance.ts 判斷；
    *   有 pg_trgm 索引時（migration 002）3 個字以上的關鍵詞可以走索引，沒有時就是掃表，videos 只留 30 天，資料量不大
    */
   async search(
@@ -192,7 +213,7 @@ export class Catalog {
                 ORDER BY (SELECT count(*) FROM unnest($1::text[]) AS t(p) WHERE lower(v.title) LIKE t.p) DESC,
                          v.has_midi_link DESC, v.like_count DESC NULLS LAST
                 LIMIT $2`,
-        values: [terms.map((t) => `%${escapeLike(t)}%`), CATALOG_CANDIDATES],
+        values: [likePatterns(terms), CATALOG_CANDIDATES],
         query_timeout: 1500,
       } as any);
       return r.rows.map(rowToVideo);
