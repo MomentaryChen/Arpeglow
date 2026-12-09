@@ -117,11 +117,18 @@ export class SongLibrary {
 
   /** 從清單開啟：讀出內容並更新開啟時間；找不到（例如在別的分頁刪了）回 null */
   async open(key: string): Promise<{ meta: SongMeta; data: SongData } | null> {
+    const row = await this.read(key);
+    if (!row) return null;
+    const touched = { ...row.meta, openedAt: this.now() };
+    await this.store.put(touched);
+    return { meta: touched, data: row.data };
+  }
+
+  /** 讀出內容，不改開啟時間（匯出備份用；點開清單請用 open） */
+  async read(key: string): Promise<{ meta: SongMeta; data: SongData } | null> {
     const [meta, data] = await Promise.all([this.store.getMeta(key), this.store.getData(key)]);
     if (!meta || !data) return null;
-    const touched = { ...meta, openedAt: this.now() };
-    await this.store.put(touched);
-    return { meta: touched, data };
+    return { meta, data };
   }
 
   remove(key: string): Promise<void> {
