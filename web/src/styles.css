@@ -592,6 +592,13 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 @media (hover: none) and (pointer: coarse) { .kbd-hint, .kbd-legend { display: none; } }
 .midi-info { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; font-size: 14px; }
 .midi-info .count { font-size: 18px; font-weight: 700; }
+.midi-info-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.midi-info-actions .rec-dot { margin-left: 6px; }
+/* 換曲面板跟在曲名下面、播放器上面。有曲子時用曲名旁的按鈕開關，summary 只留給讀屏 */
+.song-stage > .midi-source > summary::-webkit-details-marker { display: none; }
+.song-stage > .midi-source > summary::marker { content: ''; }
+.song-stage > .midi-source > summary:not(.sr-only) { cursor: pointer; font-weight: 600; }
+.song-stage > .midi-source[open] { margin-bottom: 16px; }
 .tx-head + .tx-card { margin-top: 22px; }
 .tx-head .cross { margin-top: 10px; font-size: 14px; color: var(--muted); }
 .params { margin-top: 14px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); }

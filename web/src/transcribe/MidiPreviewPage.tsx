@@ -90,6 +90,8 @@ export default function MidiPreviewPage() {
   const userChose = useRef(false);
   const bootOnce = useRef(false);
   const sourceRef = useRef<HTMLDetailsElement>(null);
+  /** 換曲面板是否展開。跟 details 的 toggle 同步，按鈕才知道要寫「換一首」還是「收合」 */
+  const [sourceOpen, setSourceOpen] = useState(false);
   /** 開場載入結束才拿掉「正在準備」 */
   const [bootDone, setBootDone] = useState(false);
 
@@ -235,7 +237,14 @@ export default function MidiPreviewPage() {
     const el = sourceRef.current;
     if (!el || !bootDone) return;
     el.open = midi == null;
+    setSourceOpen(el.open);
   }, [bootDone, midi?.id]);
+
+  function toggleSource() {
+    const el = sourceRef.current;
+    if (!el) return;
+    el.open = !el.open;
+  }
 
   async function pinSong(song: SongMeta) {
     try {
@@ -306,8 +315,12 @@ export default function MidiPreviewPage() {
         </p>
       )}
 
-      {midi && (
-        <section className="tx-card">
+      {/* 存檔滿了、失敗等訊息放在曲子外面：收起來時也看得到 */}
+      {libNotice && <p className="my-songs-notice small">⚠️ {libNotice}</p>}
+
+      {/* 換曲面板在曲名下面、播放器上面。分頁一直掛著，只收合不卸載：錄音與 MIDI 連線不會被拆掉 */}
+      <section className="tx-card song-stage">
+        {midi && (
           <div className="midi-info">
             <div>
               <div className="count">{midi.name.replace(/\.midi?$/i, '')}</div>
@@ -318,29 +331,28 @@ export default function MidiPreviewPage() {
                   : ` · ${midi.tracks} 軌${midi.drumNotes > 0 ? `，略過鼓組 ${midi.drumNotes.toLocaleString()} 個音` : ''}`}
               </div>
             </div>
-            {midi.recording && (
-              <button className="btn primary" onClick={downloadRecording}>
-                ⬇ 下載 .mid
+            <div className="midi-info-actions">
+              <button
+                type="button"
+                className="btn"
+                aria-expanded={sourceOpen}
+                aria-controls="song-switch"
+                onClick={toggleSource}
+                title="從我的曲子選一首，或開啟 MIDI 檔、自己彈"
+              >
+                {sourceOpen ? '收合' : '換一首'}
+                {recording && <span className="rec-dot" aria-label="錄音中" />}
               </button>
-            )}
+              {midi.recording && (
+                <button className="btn primary" onClick={downloadRecording}>
+                  ⬇ 下載 .mid
+                </button>
+              )}
+            </div>
           </div>
-          <MidiPreview
-            key={midi.id}
-            notes={midi.notes}
-            duration={midi.duration}
-            timing={midi.timing}
-            title={midi.name.replace(/\.midi?$/i, '')}
-            practiceKey={midi.practiceKey}
-          />
-        </section>
-      )}
-
-      {/* 存檔滿了、失敗等訊息放在收合區外面：收起來時也看得到 */}
-      {libNotice && <p className="my-songs-notice small">⚠️ {libNotice}</p>}
-
-      {/* 分頁一直掛在這個 details 裡，只靠 closed / hidden 藏起來，不卸載：錄音與 MIDI 連線不會被拆掉 */}
-      <details ref={sourceRef} className="tx-card params midi-source">
-        <summary>換一首曲子或自己彈</summary>
+        )}
+        <details id="song-switch" ref={sourceRef} className="midi-source" onToggle={(e) => setSourceOpen(e.currentTarget.open)}>
+          <summary className={midi ? 'sr-only' : undefined}>換一首曲子或自己彈</summary>
         <div className="midi-tabs">
           <div className="seg" role="tablist" aria-label="怎麼取得曲子" onKeyDown={tabKey}>
             {TABS.map((t) => (
@@ -434,7 +446,18 @@ export default function MidiPreviewPage() {
             )}
           </div>
         </div>
-      </details>
+        </details>
+        {midi && (
+          <MidiPreview
+            key={midi.id}
+            notes={midi.notes}
+            duration={midi.duration}
+            timing={midi.timing}
+            title={midi.name.replace(/\.midi?$/i, '')}
+            practiceKey={midi.practiceKey}
+          />
+        )}
+      </section>
 
       <p className="muted small credits">
         所有樂器都用鋼琴音色播放；延音踏板目前不會播放，音會照 MIDI 記錄的長度結束。鋼琴音色：Salamander Grand Piano（Alexander
