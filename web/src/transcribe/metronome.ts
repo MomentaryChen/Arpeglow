@@ -1,0 +1,79 @@
+/**
+ * 節拍器的嘀嗒。接到播放器的音量上，變速時由呼叫端把拍距拉長，音高不變。
+ */
+
+/** 小節第一拍高一點、響一點 */
+export function scheduleClick(ctx: AudioContext, dest: AudioNode, when: number, accent: boolean) {
+  const osc = ctx.createOscillator();
+  const g = ctx.createGain();
+  osc.type = 'square';
+  osc.frequency.setValueAtTime(accent ? 1760 : 880, when);
+  const peak = accent ? 0.2 : 0.09;
+  g.gain.setValueAtTime(peak, when);
+  g.gain.exponentialRampToValueAtTime(0.001, when + 0.04);
+  osc.connect(g);
+  g.connect(dest);
+  osc.start(when);
+  osc.stop(when + 0.05);
+  osc.onended = () => {
+    g.disconnect();
+  };
+  return osc;
+}
+
+export interface BeatMark {
+  /** 歌曲時間（秒） */
+  songT: number;
+  accent: boolean;
+}
+
+/**
+ * origin 秒是第一拍。回傳歌曲時間 [from, to) 裡要響的拍。
+ * from 可以落在兩拍中間，下一拍才響。
+ */
+export function beatsInRange(from: number, to: number, bpm: number, beatsPerBar: number, origin: number): BeatMark[] {
+  if (!(bpm > 0) || !(beatsPerBar >= 1) || to <= from) return [];
+  const beat = 60 / bpm;
+  const bars = Math.max(1, Math.round(beatsPerBar));
+  const startK = Math.ceil((from - origin) / beat - 1e-6);
+  const out: BeatMark[] = [];
+  for (let k = startK; out.length < 64; k++) {
+    const songT = origin + k * beat;
+    if (songT >= to - 1e-6) break;
+    if (songT < from - 1e-6) continue;
+    const slot = ((k % bars) + bars) % bars;
+    out.push({ songT, accent: slot === 0 });
+  }
+  return out;
+}
+
+/** 練習進行中的穩定拍點（不跟著等待的播放線跳）。用音訊時鐘預排，不用畫面的計時器當拍距 */
+export class SteadyPulse {
+  private timer: number | null = null;
+  private next = 0;
+  private index = 0;
+
+  start(ctx: AudioContext, dest: AudioNode, bpm: number, beatsPerBar: number, rate: number) {
+    this.stop();
+    if (!(bpm > 0) || !(rate > 0)) return;
+    const interval = 60 / bpm / rate;
+    const bars = Math.max(1, Math.round(beatsPerBar));
+    this.next = ctx.currentTime + 0.05;
+    this.index = 0;
+    const pump = () => {
+      const horizon = ctx.currentTime + 0.3;
+      while (this.next < horizon) {
+        scheduleClick(ctx, dest, this.next, this.index % bars === 0);
+        this.next += interval;
+        this.index++;
+      }
+    };
+    pump();
+    this.timer = window.setInterval(pump, 80);
+  }
+
+  stop() {
+    if (this.timer !== null) clearInterval(this.timer);
+    this.timer = null;
+  }
+}

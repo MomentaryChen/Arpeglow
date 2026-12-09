@@ -1,5 +1,6 @@
 import type { Note } from './engine';
 import { MidiOutScheduler, type MidiSink } from '@arpeglow/midi-core/midiOut';
+import { beatsInRange, scheduleClick, SteadyPulse } from './metronome';
 import { nearestSample, type PianoSamples } from './piano';
 
 const LOOKAHEAD_SEC = 0.4;
@@ -15,7 +16,8 @@ const LIVE_MAX_SEC = 30;
 /**
  * 試聽用播放器：用鋼琴取樣播 MIDI 音符，也可以同時播原音做比對（只有轉譜結果才有原音）。
  * 取樣還沒載好或載入失敗時，改用簡易合成音。
- * 音符分批排程（每 100 ms 排接下來 0.4 秒），避免一次建立上千個節點。
+ * 音符分批排程（每 100 ms 排接下來約 0.4 秒的牆鐘），避免一次建立上千個節點。
+ * 變速只拉長歌曲時間，取樣仍用原本的音高播放。原音沒有時間伸縮，只有原速才播。
  * notes 必須依開始時間排序。
  */
 export class Player {
@@ -23,7 +25,21 @@ export class Player {
   private master: GainNode;
   private synthBus: GainNode;
   private origBus: GainNode;
+  private clickBus: GainNode;
   private timer: number | null = null;
+  /** 播放速度。1 是原速；音高不變 */
+  private rate = 1;
+  /** 主音量，1 是以前的音量 */
+  private volume = 1;
+  private original: AudioBuffer | null = null;
+  /** 試聽時跟著樂譜拍點響；練習進行中改走 pulse */
+  private metro: { bpm: number; beatsPerBar: number; origin: number } | null = null;
+  private nextClick = 0;
+  private pulse = new SteadyPulse();
+  private pulsing = false;
+  private pulseBpm = 0;
+  private pulseBeats = 0;
+  private pulseRate = 1;
   private origSrc: AudioBufferSourceNode | null = null;
   private voices = new Set<AudioScheduledSourceNode>();
   private notes: Note[] = [];
@@ -51,8 +67,103 @@ export class Player {
     this.master.connect(comp).connect(ctx.destination);
     this.synthBus = ctx.createGain();
     this.origBus = ctx.createGain();
+    this.clickBus = ctx.createGain();
     this.synthBus.connect(this.master);
     this.origBus.connect(this.master);
+    this.clickBus.connect(this.master);
+  }
+
+  /** 在使用者點擊當下解鎖音訊，節拍器與預備拍才聽得到 */
+  unlock() {
+    if (this.ctx.state === 'suspended') void this.ctx.resume();
+  }
+
+  /** 主音量 0–1。合成音、原音、節拍器一起變 */
+  setVolume(volume: number) {
+    const next = Math.min(1, Math.max(0, volume));
+    if (next === this.volume) return;
+    this.volume = next;
+    this.master.gain.setTargetAtTime(next, this.ctx.currentTime, 0.02);
+  }
+
+  /**
+   * 改變播放速度。正在播的話從目前位置重排，音高不變。
+   * 先記住位置再改速度，否則停下時會用新速度去算舊的時間對照。
+   */
+  setRate(rate: number) {
+    if (!(rate > 0) || rate === this.rate) return;
+    const pos = this.position;
+    const was = this.playing;
+    this.rate = rate;
+    this.restartPulse();
+    if (!was) {
+      this.startSong = pos;
+      return;
+    }
+    this.playing = false;
+    this.stop(pos);
+    void this.play(this.notes, this.duration, this.original, pos);
+  }
+
+  /** 試聽時的節拍器。null 關掉。origin 是第一拍的歌曲時間（秒） */
+  setMetronome(opts: { bpm: number; beatsPerBar: number; origin: number } | null) {
+    const next = opts && opts.bpm > 0 ? opts : null;
+    const same =
+      (this.metro === null) === (next === null) &&
+      this.metro?.bpm === next?.bpm &&
+      this.metro?.beatsPerBar === next?.beatsPerBar &&
+      this.metro?.origin === next?.origin;
+    if (same) return;
+    this.metro = next;
+    this.nextClick = this.position;
+  }
+
+  /** 跟彈進行中的穩定拍點，不跟著等待的播放線跳 */
+  startPulse(bpm: number, beatsPerBar: number) {
+    if (!(bpm > 0)) return;
+    if (this.pulsing && this.pulseBpm === bpm && this.pulseBeats === beatsPerBar && this.pulseRate === this.rate) return;
+    this.pulse.start(this.ctx, this.clickBus, bpm, beatsPerBar, this.rate);
+    this.pulsing = true;
+    this.pulseBpm = bpm;
+    this.pulseBeats = beatsPerBar;
+    this.pulseRate = this.rate;
+  }
+
+  stopPulse() {
+    if (!this.pulsing) return;
+    this.pulse.stop();
+    this.pulsing = false;
+  }
+
+  private restartPulse() {
+    if (!this.pulsing) return;
+    this.pulsing = false;
+    this.startPulse(this.pulseBpm, this.pulseBeats);
+  }
+
+  /** 預備拍：先響一個小節，再開始練習。速度沿用目前的播放速度 */
+  async countIn(beats: number, bpm: number): Promise<void> {
+    const n = Math.max(1, Math.round(beats));
+    if (!(bpm > 0)) return;
+    if (this.ctx.state === 'suspended') await this.ctx.resume();
+    const interval = 60 / bpm / this.rate;
+    const t0 = this.ctx.currentTime + 0.05;
+    for (let i = 0; i < n; i++) this.trackClick(t0 + i * interval, i === 0);
+    await new Promise((resolve) => window.setTimeout(resolve, (interval * n + 0.05) * 1000));
+  }
+
+  private songToCtx(songT: number) {
+    return this.startCtx + (songT - this.startSong) / this.rate;
+  }
+
+  private trackClick(when: number, accent: boolean) {
+    const osc = scheduleClick(this.ctx, this.clickBus, when, accent);
+    this.voices.add(osc);
+    const release = osc.onended;
+    osc.onended = (ev) => {
+      this.voices.delete(osc);
+      if (typeof release === 'function') release.call(osc, ev);
+    };
   }
 
   setPiano(piano: PianoSamples | null) {
@@ -83,7 +194,10 @@ export class Player {
     // 歌曲時間 → ctx 時間 → performance.now() 的毫秒（MIDIOutput.send 的 timestamp）
     const nowCtx = this.ctx.currentTime;
     const nowPerf = performance.now();
-    m.pump(this.position + MIDI_LOOKAHEAD_SEC, (t) => nowPerf + (this.startCtx + (t - this.startSong) - nowCtx) * 1000);
+    m.pump(
+      this.position + MIDI_LOOKAHEAD_SEC * this.rate,
+      (t) => nowPerf + (this.songToCtx(t) - nowCtx) * 1000,
+    );
   }
 
   private stopMidi() {
@@ -116,7 +230,7 @@ export class Player {
   /** 目前播放到歌曲的第幾秒 */
   get position(): number {
     if (!this.playing) return this.startSong;
-    return Math.min(this.duration, this.startSong + (this.ctx.currentTime - this.startCtx));
+    return Math.min(this.duration, this.startSong + (this.ctx.currentTime - this.startCtx) * this.rate);
   }
 
   /**
@@ -128,14 +242,17 @@ export class Player {
     this.stop();
     if (this.ctx.state === 'suspended') await this.ctx.resume();
     this.notes = notes;
+    this.original = original;
     this.duration = duration;
     this.startSong = Math.max(0, Math.min(from, duration));
     this.startCtx = this.ctx.currentTime + 0.05;
+    this.nextClick = this.startSong;
     // 從中間開始播：跳過已經結束的音符（後面零星已結束的音符在 schedule 裡略過）
     this.nextIdx = notes.findIndex((n) => n.start + n.duration > this.startSong);
     if (this.nextIdx < 0) this.nextIdx = notes.length;
 
-    if (original && this.startSong < original.duration) {
+    // 原音用播放速率會連音高一起變；變速時只播鋼琴，音高才跟原速一樣
+    if (original && this.rate === 1 && this.startSong < original.duration) {
       const src = this.ctx.createBufferSource();
       src.buffer = original;
       src.connect(this.origBus);
@@ -219,13 +336,21 @@ export class Player {
       this.onEnded?.();
       return;
     }
-    const horizon = pos + LOOKAHEAD_SEC;
+    const horizon = pos + LOOKAHEAD_SEC * this.rate;
     while (this.nextIdx < this.notes.length && this.notes[this.nextIdx].start < horizon) {
       const n = this.notes[this.nextIdx++];
       const offset = Math.max(0, this.startSong - n.start); // >0：從中間開始播時，這個音已經按下一段時間
       if (offset >= n.duration) continue; // 已經結束的音不補發，否則每次跳轉都會冒出一堆音頭
-      const when = this.startCtx + Math.max(0, n.start - this.startSong);
-      this.voice(when, n.pitch, n.velocity, n.duration - offset, offset, this.synthBus, true);
+      const when = this.songToCtx(Math.max(n.start, this.startSong));
+      // 牆鐘上按住更久，取樣仍用原速，音高不變
+      this.voice(when, n.pitch, n.velocity, (n.duration - offset) / this.rate, offset, this.synthBus, true);
+    }
+    const metro = this.metro;
+    if (metro) {
+      for (const beat of beatsInRange(this.nextClick, horizon, metro.bpm, metro.beatsPerBar, metro.origin)) {
+        this.trackClick(this.songToCtx(beat.songT), beat.accent);
+        this.nextClick = beat.songT + 1e-4;
+      }
     }
   }
 
@@ -285,6 +410,7 @@ export class Player {
   }
 
   dispose() {
+    this.stopPulse();
     this.stop();
     this.liveAllOff();
     this.master.disconnect();

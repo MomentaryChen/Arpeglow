@@ -99,3 +99,25 @@ test('sortSongs 開啟時間相同時依名稱', () => {
   const m = (name: string, openedAt: number) => ({ name, openedAt }) as SongMeta;
   assert.deepEqual(sortSongs([m('b', 1), m('a', 1), m('c', 2)]).map((s) => s.name), ['c', 'a', 'b']);
 });
+
+test('sortSongs 釘選的排在最前面，最近釘的優先', () => {
+  const m = (name: string, openedAt: number, pinned?: boolean, pinnedAt?: number) => ({ name, openedAt, pinned, pinnedAt }) as SongMeta;
+  assert.deepEqual(sortSongs([m('b', 5), m('a', 1, true, 1), m('c', 9, true, 2)]).map((s) => s.name), ['c', 'a', 'b']);
+});
+
+test('togglePin 切換釘選，再存同一首不會把釘選清掉', async () => {
+  const lib = new SongLibrary(new MemorySongStore(), () => 50);
+  const saved = await lib.save(input(bytes(3, 3), 'pin.mid'));
+  assert.equal(saved.status, 'added');
+  if (saved.status !== 'added') return;
+  const pinned = await lib.togglePin(saved.meta.key);
+  assert.equal(pinned?.pinned, true);
+  assert.equal(pinned?.pinnedAt, 50);
+  const again = await lib.save(input(bytes(3, 3), 'pin renamed.mid'));
+  assert.equal(again.status, 'updated');
+  if (again.status !== 'updated') return;
+  assert.equal(again.meta.pinned, true);
+  const off = await lib.togglePin(saved.meta.key);
+  assert.equal(off?.pinned, false);
+  assert.equal((await lib.list())[0].pinned, false);
+});

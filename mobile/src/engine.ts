@@ -223,7 +223,8 @@ export class Engine {
     const from = this.position;
     this.player.stop();
     const start = from >= this.duration - 0.1 ? 0 : from;
-    const p = new Practice(buildSteps(this.song.parsed.notes, hand), hand);
+    const notes = this.song.parsed.notes;
+    const p = new Practice(buildSteps(notes, hand), hand, notes);
     p.seek(start);
     this.practice = p;
     this.practicePos = start;

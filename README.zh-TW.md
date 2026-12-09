@@ -4,7 +4,7 @@
 
 [English](README.md) | **繁體中文**
 
-**Demo：<https://free-vm.tail0aa9e3.ts.net>**
+**Demo：<https://free-vm.tail0aa9e3.ts.net>** · [功能介紹](https://free-vm.tail0aa9e3.ts.net/intro)
 
 Arpeglow（原名 yt2MIDI）帶你從找曲子到彈出來，分三步：
 

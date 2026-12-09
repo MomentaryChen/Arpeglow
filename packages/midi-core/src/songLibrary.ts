@@ -24,8 +24,12 @@ export interface SongMeta {
   duration: number;
   /** 第一次存入的時間（epoch ms） */
   addedAt: number;
-  /** 最後一次開啟或存入的時間：清單依這個排序 */
+  /** 最後一次開啟或存入的時間：沒釘選的曲子依這個排序 */
   openedAt: number;
+  /** 釘在清單最前面 */
+  pinned?: boolean;
+  /** 釘選的時間（epoch ms），最近釘的排更前面 */
+  pinnedAt?: number;
 }
 
 export interface SongData {
@@ -63,8 +67,14 @@ export function songKey(bytes: Uint8Array): string {
   return `${hex(a)}${hex(b)}-${bytes.length.toString(36)}`;
 }
 
-/** 最近開過的在前 */
-export const sortSongs = (list: SongMeta[]) => [...list].sort((x, y) => y.openedAt - x.openedAt || x.name.localeCompare(y.name));
+/** 釘選的在最前面（最近釘的優先），其餘最近開過的在前 */
+export const sortSongs = (list: SongMeta[]) =>
+  [...list].sort((x, y) => {
+    const pin = Number(!!y.pinned) - Number(!!x.pinned);
+    if (pin) return pin;
+    if (x.pinned && y.pinned && (x.pinnedAt ?? 0) !== (y.pinnedAt ?? 0)) return (y.pinnedAt ?? 0) - (x.pinnedAt ?? 0);
+    return y.openedAt - x.openedAt || x.name.localeCompare(y.name);
+  });
 
 export interface SaveInput {
   name: string;
@@ -117,15 +127,39 @@ export class SongLibrary {
 
   /** 從清單開啟：讀出內容並更新開啟時間；找不到（例如在別的分頁刪了）回 null */
   async open(key: string): Promise<{ meta: SongMeta; data: SongData } | null> {
+    const row = await this.read(key);
+    if (!row) return null;
+    const touched = { ...row.meta, openedAt: this.now() };
+    await this.store.put(touched);
+    return { meta: touched, data: row.data };
+  }
+
+  /** 讀出內容，不改開啟時間（匯出備份用；點開清單請用 open） */
+  async read(key: string): Promise<{ meta: SongMeta; data: SongData } | null> {
     const [meta, data] = await Promise.all([this.store.getMeta(key), this.store.getData(key)]);
     if (!meta || !data) return null;
-    const touched = { ...meta, openedAt: this.now() };
-    await this.store.put(touched);
-    return { meta: touched, data };
+    return { meta, data };
   }
 
   remove(key: string): Promise<void> {
     return this.store.delete(key);
+  }
+
+  /** 釘選或取消。pinnedAt 不給就用現在；取消時清掉釘選時間 */
+  async setPinned(key: string, pinned: boolean, pinnedAt?: number): Promise<SongMeta | null> {
+    const meta = await this.store.getMeta(key);
+    if (!meta) return null;
+    const next: SongMeta = pinned
+      ? { ...meta, pinned: true, pinnedAt: pinnedAt ?? this.now() }
+      : { ...meta, pinned: false, pinnedAt: undefined };
+    await this.store.put(next);
+    return next;
+  }
+
+  async togglePin(key: string): Promise<SongMeta | null> {
+    const meta = await this.store.getMeta(key);
+    if (!meta) return null;
+    return this.setPinned(key, !meta.pinned);
   }
 }
 

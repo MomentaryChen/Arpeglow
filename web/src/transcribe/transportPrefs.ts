@@ -1,0 +1,74 @@
+/**
+ * 試聽列的偏好，記在這個瀏覽器。移調也給「下載 MIDI」讀，下載的音高才跟聽到的一樣。
+ */
+import { clampRate, clampSemitones, type PlaybackRate } from '@arpeglow/midi-core/playback'; // pragma: allowlist secret
+
+const RATE_KEY = 'yt2midi.playbackRate';
+const TRANSPOSE_KEY = 'yt2midi.transpose';
+const VOLUME_KEY = 'yt2midi.volume';
+const METRO_KEY = 'yt2midi.metronome';
+const COUNT_IN_KEY = 'yt2midi.countIn';
+
+function read(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function write(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* 無痕模式或配額滿了：這次還是用記憶體裡的值 */
+  }
+}
+
+export function loadRate(): PlaybackRate {
+  const raw = read(RATE_KEY);
+  if (raw === null || raw === '') return 1;
+  const n = Number(raw);
+  return Number.isFinite(n) ? clampRate(n) : 1;
+}
+
+export function saveRate(rate: PlaybackRate) {
+  write(RATE_KEY, String(rate));
+}
+
+export function loadTranspose(): number {
+  return clampSemitones(Number(read(TRANSPOSE_KEY)));
+}
+
+export function saveTranspose(semitones: number) {
+  write(TRANSPOSE_KEY, String(clampSemitones(semitones)));
+}
+
+/** 0–1，沒設過是 1（跟以前的音量一樣） */
+export function loadVolume(): number {
+  const raw = read(VOLUME_KEY);
+  if (raw === null || raw === '') return 1;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return 1;
+  return Math.min(1, Math.max(0, n));
+}
+
+export function saveVolume(volume: number) {
+  write(VOLUME_KEY, String(Math.min(1, Math.max(0, volume))));
+}
+
+export function loadMetronome(): boolean {
+  return read(METRO_KEY) === '1';
+}
+
+export function saveMetronome(on: boolean) {
+  write(METRO_KEY, on ? '1' : '0');
+}
+
+export function loadCountIn(): boolean {
+  return read(COUNT_IN_KEY) === '1';
+}
+
+export function saveCountIn(on: boolean) {
+  write(COUNT_IN_KEY, on ? '1' : '0');
+}

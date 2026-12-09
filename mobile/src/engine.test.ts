@@ -17,7 +17,7 @@ const { Midi } = createRequire(import.meta.url)('@tonejs/midi') as { Midi: typeo
 const n = (pitch: number, start: number, duration = 0.4): Note => ({ pitch, start, duration, velocity: 0.8 });
 
 function song(notes: Note[], duration = 5): Song {
-  return { name: 't', parsed: { notes, duration, tracks: 1, drumNotes: 0, timing: assumedTiming() } };
+  return { name: 't', parsed: { notes, duration, tracks: 1, drumNotes: 0, timing: assumedTiming(), pedal: [] } };
 }
 
 async function setup(notes: Note[], duration = 5) {
