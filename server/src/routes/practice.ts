@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { isVisitorId } from '../analytics.js';
 import { AppError } from '../errors.js';
-import { cleanNickname, HANDS, MAX_NICKNAME_LEN, MAX_TITLE_LEN, sessionProblem, type PracticeStore, type SessionInput } from '../practice.js';
+import { cleanMisses, cleanNickname, HANDS, MAX_MISSES, MAX_NICKNAME_LEN, MAX_TITLE_LEN, sessionProblem, type PracticeStore, type SessionInput } from '../practice.js';
 import type { RouteDeps } from './deps.js';
 
 export type PracticeRouteDeps = Pick<RouteDeps, 'practice' | 'limits'>;
@@ -69,10 +69,11 @@ export function registerPracticeRoutes(app: FastifyInstance, deps: PracticeRoute
     },
   );
 
-  app.post<{ Body: SessionInput }>(
+  app.post<{ Body: Omit<SessionInput, 'misses'> & { misses?: unknown } }>(
     '/api/practice/sessions',
     {
-      bodyLimit: 2048,
+      // 400 個音高再加上曲名，會超過原本的 2KB
+      bodyLimit: 8192,
       preValidation: limit,
       schema: {
         body: {
@@ -92,6 +93,8 @@ export function registerPracticeRoutes(app: FastifyInstance, deps: PracticeRoute
             wrong: count(10_000_000),
             // 一天以內
             elapsedMs: count(86_400_000),
+            // 元素是否為 0–127 整數由 cleanMisses 處理（不合法的丟掉，不整筆拒絕）
+            misses: { type: 'array', maxItems: MAX_MISSES },
           },
         },
       },
@@ -99,7 +102,9 @@ export function registerPracticeRoutes(app: FastifyInstance, deps: PracticeRoute
     },
     async (req, reply) => {
       const visitor = visitorOf(req);
-      const s = { ...req.body, id: req.body.id.toLowerCase(), playerId: req.body.playerId.toLowerCase() };
+      const misses = cleanMisses(req.body.misses);
+      if (typeof misses === 'string') throw INVALID(misses);
+      const s: SessionInput = { ...req.body, id: req.body.id.toLowerCase(), playerId: req.body.playerId.toLowerCase(), misses };
       const problem = sessionProblem(s);
       if (problem) throw INVALID(problem);
       const r = await store.saveSession(visitor, s);

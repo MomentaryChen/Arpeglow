@@ -809,6 +809,9 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 .practice-record-all { margin-left: auto; }
 .song-history { display: flex; flex-direction: column; gap: 10px; }
 .song-history-head { display: flex; flex-wrap: wrap; gap: 8px; }
+.song-history-misses { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+.song-history-misses ol { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; }
+.song-history-misses li { font-weight: 700; font-variant-numeric: tabular-nums; }
 .practice-result .song-history-best, .song-history-best { display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 0; }
 .song-history-best dt { font-size: 12px; color: var(--muted); }
 .song-history-best dd { margin: 0; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
