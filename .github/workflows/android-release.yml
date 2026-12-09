@@ -1,0 +1,124 @@
+name: Android release
+
+# A version tag (vX.Y.Z) builds a signed arm64 APK and attaches it to the
+# GitHub Release for that tag. workflow_dispatch builds the same APK and
+# uploads it as an Actions artifact, without publishing a Release.
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version written into the APK (X.Y.Z). Does not publish a Release.'
+        required: false
+        default: '0.1.0'
+        type: string
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    name: Signed release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      # First non-empty secret wins, so an existing keystore under any of these names is used.
+      KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 || secrets.KEYSTORE_BASE64 || secrets.RELEASE_KEYSTORE_BASE64 }}
+      UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || secrets.KEY_ALIAS || secrets.RELEASE_KEY_ALIAS }}
+      UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || secrets.KEYSTORE_PASSWORD || secrets.RELEASE_KEYSTORE_PASSWORD }}
+      UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.KEY_PASSWORD || secrets.RELEASE_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - name: Install mobile workspace
+        run: npm ci --workspace mobile --workspace packages/midi-core
+      - name: Stamp version and prebuild
+        working-directory: mobile
+        env:
+          CI: '1'
+          EXPO_NO_TELEMETRY: '1'
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="$INPUT_VERSION"
+          fi
+          node scripts/release-android.mjs version "$VERSION"
+          npx expo prebuild -p android --no-install
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('mobile/package.json', 'package-lock.json') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+      - name: Build signed release APK
+        working-directory: mobile
+        run: |
+          set -euo pipefail
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$UPLOAD_KEY_ALIAS" ] || [ -z "$UPLOAD_STORE_PASSWORD" ]; then
+            echo "Missing Android signing secrets. Add one name from each row under Settings → Secrets and variables → Actions:"
+            echo "  keystore file, base64: ANDROID_KEYSTORE_BASE64 or KEYSTORE_BASE64 or RELEASE_KEYSTORE_BASE64"
+            echo "  key alias:              ANDROID_KEY_ALIAS or KEY_ALIAS or RELEASE_KEY_ALIAS"
+            echo "  keystore password:      ANDROID_KEYSTORE_PASSWORD or KEYSTORE_PASSWORD or RELEASE_KEYSTORE_PASSWORD"
+            echo "  key password:           ANDROID_KEY_PASSWORD or KEY_PASSWORD or RELEASE_KEY_PASSWORD"
+            echo "If the key password matches the keystore password, the key-password secret can be omitted."
+            exit 1
+          fi
+          export UPLOAD_KEY_PASSWORD="${UPLOAD_KEY_PASSWORD:-$UPLOAD_STORE_PASSWORD}"
+          export UPLOAD_STORE_FILE=release.keystore
+          printf '%s' "$KEYSTORE_B64" | tr -d '\r\n ' | base64 --decode > android/app/release.keystore
+          if [ ! -s android/app/release.keystore ]; then
+            echo "Decoded keystore is empty. Store base64 of the .jks or .keystore file."
+            exit 1
+          fi
+          node scripts/release-android.mjs signing android/app/build.gradle
+          sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=768m/' android/gradle.properties
+          grep -q '^org.gradle.workers.max=' android/gradle.properties || echo 'org.gradle.workers.max=2' >> android/gradle.properties
+          sed -i 's/^org.gradle.parallel=.*/org.gradle.parallel=false/' android/gradle.properties
+          sed -i 's/^reactNativeArchitectures=.*/reactNativeArchitectures=arm64-v8a/' android/gradle.properties
+          if [ "$GITHUB_REF_TYPE" = tag ]; then VERSION="${GITHUB_REF_NAME#v}"; else VERSION="${{ inputs.version }}"; fi
+          chmod +x android/gradlew
+          (cd android && ./gradlew :app:assembleRelease --no-daemon --console=plain)
+          mv android/app/build/outputs/apk/release/app-release.apk \
+            "android/app/build/outputs/apk/release/mobile-${VERSION}-arm64.apk"
+      - name: Release notes
+        if: github.ref_type == 'tag'
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          if ! node mobile/scripts/release-android.mjs notes "$VERSION" CHANGELOG.md > release-notes.md; then
+            printf 'Android arm64 release APK %s\n' "$VERSION" > release-notes.md
+          fi
+      - name: Publish GitHub Release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          name: ${{ github.ref_name }}
+          body_path: release-notes.md
+          files: mobile/android/app/build/outputs/apk/release/mobile-*-arm64.apk
+          fail_on_unmatched_files: true
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-apk
+          path: mobile/android/app/build/outputs/apk/release/mobile-*-arm64.apk
+          if-no-files-found: error

@@ -11,7 +11,7 @@
     "ios": "expo run:ios",
     "prebuild": "expo prebuild",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "node --import tsx --test \"src/**/*.test.ts\"",
+    "test": "node --import tsx --test \"src/**/*.test.ts\" \"scripts/**/*.test.mjs\"",
     "check:single-react": "expo export -p android --source-maps --output-dir dist && node scripts/check-single-react.mjs dist"
   },
   "dependencies": {

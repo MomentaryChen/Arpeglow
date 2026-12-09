@@ -33,7 +33,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      # mobile + midi-core only (no server / web toolchains); native builds are not run in CI
+      # mobile + midi-core only (no server / web toolchains). The signed APK is built
+      # on version tags by android-release.yml, not in this job.
       - run: npm ci --workspace mobile --workspace packages/midi-core
       - run: npm run typecheck -w mobile
       - run: npm test -w mobile
