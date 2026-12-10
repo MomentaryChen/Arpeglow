@@ -180,6 +180,7 @@ test('校準延遲 → 準 / 晚了 / 早了 → 存成練習紀錄，和弦練�
 
   // 跟著拍子刷（跟校準時一樣的時間差）：準
   await page.getByTestId('cp-play').click();
+  const playedAt = Date.now();
   await expect(page.getByTestId('cp-timing')).toHaveAttribute('data-verdict', 'onTime', { timeout: 15_000 });
   await expect(page.getByTestId('cp-tally')).toContainText(/準 [2-9]/, { timeout: 10_000 });
   if (SHOTS) await shotStage(page, 'listen-on-time');
@@ -196,7 +197,8 @@ test('校準延遲 → 準 / 晚了 / 早了 → 存成練習紀錄，和弦練�
   await expect(page.getByTestId('cp-timing')).toContainText('早了');
   if (SHOTS) await shotStage(page, 'listen-early');
 
-  // 停下來、離開這一頁：練習紀錄存起來，麥克風關掉
+  // 停下來、離開這一頁：練習紀錄存起來，麥克風關掉（少於 10 秒的練習不存，所以至少練 12 秒）
+  await page.waitForTimeout(Math.max(0, 12_000 - (Date.now() - playedAt)));
   await page.getByTestId('cp-play').click();
   await page.getByRole('link', { name: '← 和弦譜' }).click();
   await expect(page.getByRole('heading', { level: 1, name: '和弦練習' })).toBeVisible();
