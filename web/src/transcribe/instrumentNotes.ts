@@ -68,10 +68,12 @@ export interface FingeredSpot extends FretSpot {
   shiftTo?: number;
   /** 小指要多伸一格 */
   stretch?: boolean;
+  /** 手指是 TAB 檔寫的（不是程式推算） */
+  fromFile?: boolean;
 }
 
 /** 指板、TAB 可能拿到有手指的位置，也可能是單獨找的（沒有手指） */
-export type SpotLike = FretSpot & Partial<Pick<FingeredSpot, 'finger' | 'position' | 'shiftTo' | 'stretch'>>;
+export type SpotLike = FretSpot & Partial<Pick<FingeredSpot, 'finger' | 'position' | 'shiftTo' | 'stretch' | 'fromFile'>>;
 
 /** 整首曲子在這把琴上的指法。TAB 捲軸、指板、「等你彈」的文字都用這一份，位置才會一致 */
 export interface Fingering {
@@ -81,6 +83,8 @@ export interface Fingering {
   unplaced: Set<Note>;
   /** 每一組：第一個音的開始時間與整組的按法，依時間排序 */
   groups: { start: number; spots: FingeredSpot[] }[];
+  /** TAB 檔的指法裡有檔案自己寫的手指（沒寫的由程式推算） */
+  fileFingers?: boolean;
 }
 
 /**

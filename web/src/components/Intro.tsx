@@ -16,6 +16,12 @@ const THIRD_PARTY: { name: string; url: string; use: string; license: string }[]
   { name: 'React', url: 'https://react.dev/', use: '前端介面', license: 'MIT' },
   { name: 'VexFlow', url: 'https://www.vexflow.com/', use: '五線譜與全譜排版', license: 'MIT' },
   { name: '@tonejs/midi', url: 'https://github.com/Tonejs/Midi', use: '讀寫 MIDI 檔', license: 'MIT' },
+  {
+    name: 'alphaTab',
+    url: 'https://github.com/CoderLine/alphaTab',
+    use: 'TAB 指彈讀取 Guitar Pro 與 MusicXML 檔（只用匯入功能，未修改原始碼）',
+    license: 'MPL-2.0',
+  },
   { name: 'node-qrcode', url: 'https://github.com/soldair/node-qrcode', use: '管理後台兩步驟驗證的 QR Code', license: 'MIT' },
   { name: 'Fastify', url: 'https://fastify.dev/', use: '後端 API 伺服器', license: 'MIT' },
   { name: 'node-postgres', url: 'https://node-postgres.com/', use: 'PostgreSQL 連線', license: 'MIT' },

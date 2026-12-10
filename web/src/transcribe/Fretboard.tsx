@@ -32,6 +32,8 @@ interface Props {
   nextSpots?: SpotLike[];
   hit?: Set<number>;
   wrong?: Set<number>;
+  /** 手指有些是 TAB 檔寫的（說明文字跟著改） */
+  fileFingers?: boolean;
 }
 
 const EMPTY = new Set<number>();
@@ -39,7 +41,7 @@ const NONE: number[] = [];
 /** 指板上有記號的品，數字加粗方便找位置 */
 const INLAYS = [3, 5, 7, 9, 12, 15];
 
-export function Fretboard({ instrument, pitches = NONE, next = NONE, spots: given, nextSpots, hit = EMPTY, wrong = EMPTY }: Props) {
+export function Fretboard({ instrument, pitches = NONE, next = NONE, spots: given, nextSpots, hit = EMPTY, wrong = EMPTY, fileFingers = false }: Props) {
   const inst = stringInstrument(instrument);
   const spots: SpotLike[] = given ?? (inst ? placeOnFretboard(pitches, instrument) : []);
   const spotAt = new Map(spots.map((s) => [`${s.string}:${s.fret}`, s]));
@@ -146,7 +148,7 @@ export function Fretboard({ instrument, pitches = NONE, next = NONE, spots: give
                     type="button"
                     className={cls}
                     aria-label={fretSpotLabel(open, fret)}
-                    title={showFinger ? `${fretSpotLabel(open, fret)}，${fingerName(finger)}（程式推算）` : undefined}
+                    title={showFinger ? `${fretSpotLabel(open, fret)}，${fingerName(finger)}（${(here ?? nextHere)?.fromFile ? '檔案寫的' : '程式推算'}）` : undefined}
                     onPointerDown={(e) => pointerDown(e, pitch)}
                     onPointerUp={pointerEnd}
                     onPointerLeave={pointerEnd}
@@ -174,7 +176,7 @@ export function Fretboard({ instrument, pitches = NONE, next = NONE, spots: give
         <span><i className="fl-mark next" /> 下一個（先把手移過去）</span>
         <span><i className="fl-mark hit" /> 彈對了</span>
         <span><i className="fl-mark wrong" /> 按錯</span>
-        {fingered && <span>圓點裡的數字＝手指：1 食指、2 中指、3 無名指、4 小指（指法由程式推算）</span>}
+        {fingered && <span>圓點裡的數字＝手指：1 食指、2 中指、3 無名指、4 小指（{fileFingers ? '照檔案寫的手指，檔案沒寫的由程式推算' : '指法由程式推算'}）</span>}
         <span className="muted">最上面是最細的弦，跟六線譜一樣。格子可以直接點</span>
       </div>
     </div>

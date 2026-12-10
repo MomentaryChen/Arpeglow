@@ -15,7 +15,7 @@ import {
 } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
 import { fmtMs, PlayerPicker, PracticeRecord, usePlayers } from './PracticeScores';
 import { fretSpotLabel } from './Fretboard';
-import { fingerSong, fretSpotsFor, initialSetup, stageNotesFor, type StringMethod } from './instrumentNotes';
+import { fingerSong, fretSpotsFor, initialSetup, stageNotesFor, type Fingering, type StringMethod } from './instrumentNotes';
 
 const HAND_KEY = 'yt2midi.practiceHand';
 const INSTRUMENT_KEY = 'yt2midi.practiceInstrument';
@@ -89,24 +89,28 @@ interface Options {
   instruments?: boolean;
   /** 原曲樂器（上傳的 MIDI 從音色猜；轉譜的曲子用轉譜時選的來源樂器）。使用者沒選過樂器時拿來當預設 */
   sourceInstrument?: InstrumentId | null;
+  /** 固定用這把琴照原譜練（TAB 指彈頁）：不顯示樂器與練法的選擇，也不動記住的樂器 */
+  fixedInstrument?: 'guitar' | 'ukulele' | null;
+  /** 外面給的指法（TAB 檔自己的弦與品）。回 null 就用程式推算的 */
+  fingeringFor?: ((notes: Note[]) => Fingering | null) | null;
 }
 
 /**
  * 跟彈練習的狀態與時鐘：播放位置由這裡推進（不經過 Player，不發聲），停在下一組音等使用者在琴上彈對。
  * 輸入來自 midiHub 的 MIDI 輸入裝置。
  */
-export function usePractice({ notes, duration, position, setPosition, stopPlayback, rateRef, loopRef, countInRef, instruments = true, sourceInstrument = null }: Options) {
+export function usePractice({ notes, duration, position, setPosition, stopPlayback, rateRef, loopRef, countInRef, instruments = true, sourceInstrument = null, fixedInstrument = null, fingeringFor = null }: Options) {
   const [on, setOn] = useState(false);
   const [running, setRunning] = useState(false);
   const [counting, setCounting] = useState(false);
   const [hand, setHand] = useState<Hand>(loadHand);
   // 換一首曲子元件會重新掛載，這裡每首曲子算一次
   const [initial] = useState(() => initialSetup({ instrument: loadInstrument(), method: loadStringMethod() }, sourceInstrument));
-  const [chosenInstrument, setInstrument] = useState<InstrumentId>(initial.instrument);
-  const instrument: InstrumentId = instruments ? chosenInstrument : 'piano';
-  const [stringMethod, setStringMethod] = useState<StringMethod>(initial.stringMethod);
+  const [chosenInstrument, setInstrument] = useState<InstrumentId>(fixedInstrument ?? initial.instrument);
+  const instrument: InstrumentId = fixedInstrument ?? (instruments ? chosenInstrument : 'piano');
+  const [stringMethod, setStringMethod] = useState<StringMethod>(fixedInstrument ? 'original' : initial.stringMethod);
   /** 樂器是看檔案自動選的（使用者還沒自己選過）：畫面上說一聲 */
-  const [suggested, setSuggested] = useState(initial.suggested);
+  const [suggested, setSuggested] = useState(!fixedInstrument && initial.suggested);
   const handRef = useRef(hand);
   const instrumentRef = useRef(instrument);
   instrumentRef.current = instrument;
@@ -303,9 +307,13 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
   const method: PracticeMethod = instrument === 'piano' ? hand : stringMethod;
   const practiceNotes = useMemo(() => stageNotesFor(notes, instrument, method), [notes, instrument, method]);
   /** 整首的指法：TAB 捲軸、指板、「等你彈」都用這一份 */
+  const given = useMemo(
+    () => (fingeringFor && (instrument === 'guitar' || instrument === 'ukulele') ? fingeringFor(practiceNotes) : null),
+    [fingeringFor, practiceNotes, instrument],
+  );
   const fingering = useMemo(
-    () => (instrument === 'guitar' || instrument === 'ukulele' ? fingerSong(practiceNotes, instrument) : null),
-    [practiceNotes, instrument],
+    () => given ?? (instrument === 'guitar' || instrument === 'ukulele' ? fingerSong(practiceNotes, instrument) : null),
+    [given, practiceNotes, instrument],
   );
   const p = ref.current;
   return {
@@ -318,6 +326,11 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
     method,
     practiceNotes,
     fingering,
+    /** 指法是外面給的（TAB 檔自己的），不是程式推算的 */
+    fileFingering: given !== null,
+    /** 檔案的指法裡有檔案自己寫的手指 */
+    fileFingers: given?.fileFingers === true,
+    fixedInstrument,
     suggested: instruments && suggested,
     /** 檔案看起來是吉他譜，但使用者之前自己選了別的樂器或練法：提示可以換成吉他照原譜 */
     sourceOffer:
@@ -350,6 +363,7 @@ export type PracticeState = ReturnType<typeof usePractice>;
 export function PracticeSetup({ state }: { state: PracticeState }) {
   const info = instrumentInfo(state.instrument);
   const piano = state.instrument === 'piano';
+  if (state.fixedInstrument) return null;
   return (
     <span className="tool-group practice-setup">
       {state.instruments && (

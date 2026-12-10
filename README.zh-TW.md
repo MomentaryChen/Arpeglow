@@ -195,7 +195,7 @@ rubato、無固定節拍、漂移超過約 3% 時都會這樣；慢慢漂移的�
 
 ## 吉他與烏克麗麗：和弦模式
 
-頂部的樂器選單（例如「鋼琴 ▾」）決定整個網站的練習方式。鋼琴使用本文件其他段落說明的音符模式；吉他與烏克麗麗使用**和弦**模式，完全不用 MIDI：導覽列、首頁、頁尾與介紹頁（`/intro`）都只顯示和弦相關功能。選擇存在 `localStorage` 的 `yt2midi.instrument`。
+頂部的樂器選單（例如「鋼琴 ▾」）決定整個網站的練習方式。鋼琴使用本文件其他段落說明的音符模式；吉他與烏克麗麗使用**和弦**模式，沒有找 MIDI、轉譜與 MIDI 練習（TAB 指彈頁仍可以開 MIDI 檔）：導覽列、首頁、頁尾與介紹頁（`/intro`）都只顯示和弦相關功能。選擇存在 `localStorage` 的 `yt2midi.instrument`。
 
 | 功能 | 狀態 |
 |---|---|
@@ -203,6 +203,7 @@ rubato、無固定節拍、漂移超過約 3% 時都會這樣；慢慢漂移的�
 | 和弦圖 | 已提供，在和弦模式的首頁（所選樂器的 C、F、G） |
 | 和弦跟彈（`/chords/play`） | 已提供。和弦譜跟著節拍往前走，提示下一個和弦的按法與刷法，用合成的吉他或烏克麗麗音色照刷法刷出目前的和弦（「和弦聲」可以關掉），可以簡化和弦或建議移調夾位置。「試聽」（`?listen=1`）不數預備拍，直接彈出和弦伴奏給你聽（只有和弦，沒有旋律）。播放設定存在 `yt2midi.chordPlay` |
 | 我的和弦譜（`/chords`、`/chords/edit`） | 已提供。貼上或自己寫和弦譜，只存在這台裝置（IndexedDB `arpeglow-chord-sheets`），不會上傳 |
+| TAB 指彈（`/tab`） | 已提供。開 Guitar Pro（`.gp`、`.gp3`–`.gp5`、`.gpx`）或 MusicXML（`.musicxml`、`.xml`、`.mxl`）檔，也可以開 MIDI 檔，用指板與往左走的 TAB 捲軸練。檔案有寫弦與品、而且是所選樂器的標準定弦時照檔案；否則由程式推算指法，並標示「指法由程式推算」。檔案用 [alphaTab](https://github.com/CoderLine/alphaTab)（MPL-2.0，只用匯入功能，開 TAB 檔時才載入）讀取；最近開過的檔案只存在這台裝置（IndexedDB `arpeglow-tab-files`） |
 
 和弦譜是純文字，取 ChordPro 的一小部分（完整語法見 `packages/midi-core/src/chordSheet.ts`）：
 
@@ -746,6 +747,6 @@ GROUP BY 1 ORDER BY 2 DESC;
 - 散佈本專案或修改後的版本時，須附上 `LICENSE`（或其連結），並保留著作權聲明。
 - 改用 FSL 之前已公開的程式碼（到 v2.0.0 為止）仍可依 Apache-2.0 使用；v1.0.0、v1.1.0 也仍可依 MIT 使用。
 - 如果你使用了本專案，歡迎註明「基於 Arpeglow（原 yt2MIDI）」並附上本專案連結。這是請求，不是授權要求。
-- 第三方套件依各自授權使用；其中 `@spotify/basic-pitch` 與 `@tensorflow/tfjs` 採 Apache-2.0，散佈打包後的前端時請保留其授權聲明。
+- 第三方套件依各自授權使用；其中 `@spotify/basic-pitch` 與 `@tensorflow/tfjs` 採 Apache-2.0，散佈打包後的前端時請保留其授權聲明。`@coderline/alphatab` 採 MPL-2.0，未經修改、以依賴套件的方式使用；原始碼可在它自己的儲存庫取得。
 - 使用 YouTube Data API 仍須遵守 [YouTube API 服務條款](https://developers.google.com/youtube/terms/api-services-terms-of-service)。
 - 本授權只涵蓋本專案程式碼，不涵蓋網站列出的影片或 MIDI 檔案。
