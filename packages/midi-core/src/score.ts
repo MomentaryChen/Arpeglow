@@ -166,8 +166,9 @@ export function quantizeNote(n: Pick<Note, 'start' | 'duration'>, timing: Timing
   return { start, end: Math.max(start + 1, end) };
 }
 
-export function buildScore(notes: Note[], timing: Timing): Measure[] {
-  const staves = splitHands(notes);
+export function buildScore(notes: Note[], timing: Timing, opts: { oneStaff?: boolean } = {}): Measure[] {
+  // oneStaff：吉他、烏克麗麗沒有左右手，全部放在 treble，bass 每小節只有整小節休止符
+  const staves = opts.oneStaff ? { treble: notes, bass: [] } : splitHands(notes);
 
   let lastQ = 0;
   const chordsOf = (list: Note[]): Chord[] => {
