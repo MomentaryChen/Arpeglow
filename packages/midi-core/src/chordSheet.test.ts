@@ -252,3 +252,34 @@ test('setBlockBeats：段落標籤下面插入；只有小節行的段落不動'
   assert.equal(beatsOf(mixed), 'C4 G2 Am2');
   assert.equal(beatsOf(setBlockBeats(mixed, 0, 1)), 'C1 G1 Am2');
 });
+
+// ───────────── 緊貼在一起的兩個和弦：共用拍數 ─────────────
+
+test('歌詞行裡剛好兩個和弦緊貼在一起：共用一個和弦的拍數，各一半', () => {
+  assert.equal(beatsOf('[G7]遠方的鐘聲響起 [C][G/B]\n[Am]可是我[D]'), 'G74 C2 G/B2 Am4 D4');
+  // 跟著分段拍數走：2 拍 → 各 1 拍；1 拍 → 各半拍
+  assert.equal(beatsOf('{beats: 2}\n[G7]響起[C][G/B]'), 'G72 C1 G/B1');
+  assert.equal(beatsOf('{beats: 1}\n[G7]響起[C][G/B]'), 'G71 C0.5 G/B0.5');
+  // 和弦接在字前面也一樣（`[C][G]字`）
+  assert.equal(beatsOf('一二[C][G]三四'), 'C2 G2');
+});
+
+test('不共用：中間有空白或字、三個以上、整行只有和弦、夾著看不懂的和弦、小節行', () => {
+  assert.equal(beatsOf('[Gsus4]原地 [G]'), 'Gsus44 G4');
+  assert.equal(beatsOf('響起 [C] [G/B]'), 'C4 G/B4');
+  assert.equal(beatsOf('響起[C][G][Am]'), 'C4 G4 Am4');
+  assert.equal(beatsOf('[C][G][Am][F]'), 'C4 G4 Am4 F4');
+  assert.equal(beatsOf('[C][G]'), 'C4 G4');
+  assert.equal(beatsOf('響起[C][Xyz][G]'), 'C4 G4');
+  assert.equal(beatsOf('響起[Xyz][C][G]'), 'C4 G4');
+  assert.equal(beatsOf('| C G |'), 'C2 G2');
+});
+
+test('半拍的事件：首尾相接，eventIndexAtBeat 找得到', () => {
+  const tl = chordTimeline(parseChordSheet('{beats: 1}\n[G7]響起[C][G/B]\n[Am]a'));
+  assert.deepEqual(tl.events.map((e) => [e.startBeat, e.beats]), [[0, 1], [1, 0.5], [1.5, 0.5], [2, 1]]);
+  assert.equal(tl.totalBeats, 3);
+  assert.equal(eventIndexAtBeat(tl.events, 1.25), 1);
+  assert.equal(eventIndexAtBeat(tl.events, 1.5), 2);
+  assert.equal(eventIndexAtBeat(tl.events, 1.99), 2);
+});

@@ -371,3 +371,9 @@ describe('和弦聲：哪幾下要刷、什麼時候', () => {
     assert.deepEqual(shapePitches([40, 45, 50, 55, 59, 64], ['x', 3, 2, 0, 1, 0]), [48, 52, 55, 60, 64]);
   });
 });
+
+test('prepareSheet：移調、簡化之後，緊貼在一起的兩個和弦還是共用一小節（簡化會拿掉低音）', () => {
+  const base = parseChordSheet('[G7]遠方的鐘聲響起 [C][G/B]\n[Am7]可是我[D]');
+  const view = prepareSheet(base, { transpose: 2, capo: 0, simplify: true });
+  assert.deepEqual(view.timeline.events.map((e) => [e.chord, e.beats]), [['A', 4], ['D', 2], ['A', 2], ['Bm', 4], ['E', 4]]);
+});
