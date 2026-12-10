@@ -1,38 +1,24 @@
 /**
  * 瀑布的效能量測與截圖（平常不跑）。
  *
- *   WATERFALL_BENCH=1 npx playwright test waterfall-perf -w web     → 印出每格的 gradient / shadowBlur 次數與畫格間隔
+ *   WATERFALL_BENCH=1 npx playwright test waterfall-perf（在 web 裡）→ 印出每格的 gradient / shadowBlur 次數與畫格間隔
  *   WATERFALL_SHOTS=資料夾 npx playwright test waterfall-perf        → 深淺色 × 一般／簡潔特效 的截圖
  *
- * 用一首很密的 MIDI（每 16 分音符一個 4–6 音的和弦，橫跨整個鍵盤），CPU 降速 4 倍模擬中低階手機。
- * 一律無視窗（headless）。
+ * 用一首很密的 MIDI（denseMidi.ts，12,800 個音）。一律無視窗（headless）。其他環境變數：
+ *   WATERFALL_THROTTLE=4      CPU 降速幾倍（預設 1）
+ *   WATERFALL_SEEK=200        從第幾秒開始播（預設 0）
+ *   WATERFALL_PHONE=1         手機尺寸：390 寬、DPR 3（WATERFALL_DPR 可改倍率）
+ *   WATERFALL_EFFECTS=full    先把「簡潔特效」設成 full / simple，量完確認沒有被自動改掉
+ *   WATERFALL_VIEW_OFF=1      關掉瀑布量對照組
+ *   E2E_PORT=5393             同時有別的 worktree 在跑 e2e 時換個埠
+ * PR 裡的數字：THROTTLE=1、SEEK=200，桌機與手機、開與關交錯各跑三次取中位數。
  */
 import { expect, test, type Page } from '@playwright/test';
-import ToneMidi from '@tonejs/midi';
-const { Midi } = ToneMidi;
+import { denseMidi } from './denseMidi';
 
 const BENCH = !!process.env.WATERFALL_BENCH;
 const SHOTS = process.env.WATERFALL_SHOTS;
-const THROTTLE = Number(process.env.WATERFALL_THROTTLE) || 4;
-
-/** 很密的曲子：140 BPM、每 16 分音符一組和弦，兩隻手都有，長音和短音混在一起 */
-function denseMidi(): Buffer {
-  const midi = new Midi();
-  const track = midi.addTrack();
-  const step = 60 / 140 / 4;
-  let seed = 7;
-  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < 16 * 4 * 40; i++) {
-    const t = i * step;
-    const count = 4 + Math.floor(rand() * 3);
-    for (let k = 0; k < count; k++) {
-      const pitch = 28 + Math.floor(rand() * 72);
-      const dur = step * (1 + Math.floor(rand() * 8));
-      track.addNote({ midi: pitch, time: t, duration: dur, velocity: 0.5 + rand() * 0.5 });
-    }
-  }
-  return Buffer.from(midi.toArray());
-}
+const THROTTLE = Number(process.env.WATERFALL_THROTTLE) || 1;
 
 /** 在頁面裡數：瀑布那張 canvas 每格叫了幾次 gradient、設了幾次 shadowBlur、drawImage 幾次；rAF 的間隔 */
 function instrument() {
@@ -91,7 +77,7 @@ async function openDense(page: Page, theme: 'dark' | 'light', effects?: 'simple'
 test.describe('瀑布效能', () => {
   test.skip(!BENCH, '設 WATERFALL_BENCH=1 才量');
   // WATERFALL_PHONE=1：手機的尺寸與像素密度（390 寬、DPR 3）；瀑布本身最少 720 寬，canvas 是 2160 px 寬
-  if (process.env.WATERFALL_PHONE) test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+  if (process.env.WATERFALL_PHONE) test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: Number(process.env.WATERFALL_DPR) || 3, isMobile: true, hasTouch: true });
   else test.use({ viewport: { width: 1280, height: 900 } });
   test.setTimeout(120_000);
 
@@ -170,5 +156,23 @@ test.describe('瀑布截圖', () => {
         await page.getByRole('button', { name: '暫停' }).click();
       });
     }
+  }
+});
+
+test.describe('瀑布截圖（跟彈）', () => {
+  test.skip(!SHOTS, '設 WATERFALL_SHOTS=資料夾 才截圖');
+  test.setTimeout(60_000);
+
+  for (const theme of ['dark', 'light'] as const) {
+    test(`跟彈等你彈：要彈的音在呼吸（${theme}）`, async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.route('**/api/**', (route) => route.fulfill({ status: 503, json: { error: 'e2e: no backend' } }));
+      await page.addInitScript((t) => localStorage.setItem('yt2midi.theme', t), theme);
+      await page.goto('/midi');
+      await expect(page.locator('.fall canvas')).toBeVisible({ timeout: 20_000 });
+      await page.getByRole('button', { name: /跟彈練習/ }).first().click();
+      await page.waitForTimeout(4000); // 預備拍、落到第一組音
+      await page.locator('.fall').screenshot({ path: `${SHOTS}/${theme}-practice-waiting.png` });
+    });
   }
 });

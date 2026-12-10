@@ -932,6 +932,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
               waiting={practice.waiting}
               paused={scoreOpen}
               quiet={quiet}
+              running={running}
               effects={fallFx}
               onAutoSimple={onFallAutoSimple}
             />

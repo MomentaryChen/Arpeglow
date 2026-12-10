@@ -64,6 +64,11 @@ export class FrameBudget {
     return this.done;
   }
 
+  /** 動畫斷了（停下來、拖進度條）：下一格不跟上一格算間隔 */
+  pause() {
+    this.last = 0;
+  }
+
   /** 傳入這一格的時間（performance.now / rAF 的時基）。剛決定要降級時回 true */
   frame(now: number): boolean {
     if (this.done) return false;
@@ -88,9 +93,14 @@ export function quantizeBlur(blur: number): number {
   return Math.max(4, Math.round(blur / 4) * 4);
 }
 
-/** 柔光 sprite 的快取 key：顏色、音符寬（量化到 1 px）、光暈大小、像素倍率 */
+/** 柔光 sprite 的快取 key：顏色、音符寬（量化到 1 px）、光暈大小、像素倍率（圓角由寬度決定） */
 export function glowKey(rgb: string, width: number, blur: number, dpr: number): string {
   return `${rgb}|${Math.round(width)}|${blur}|${dpr}`;
+}
+
+/** 柔光 sprite 的圓角：跟音符本體一樣最多 5 px，窄的音符是寬度的一半 */
+export function glowRadius(width: number): number {
+  return Math.min(5, Math.round(width) / 2);
 }
 
 /** 有上限的快取：滿了整批清掉（尺寸或主題變了，舊的本來就用不到） */

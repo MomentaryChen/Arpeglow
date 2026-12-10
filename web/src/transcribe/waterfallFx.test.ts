@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FrameBudget, SpriteCache, firstSounding, fxLevel, glowKey, quantizeBlur } from './waterfallFx';
+import { FrameBudget, SpriteCache, firstSounding, fxLevel, glowKey, glowRadius, quantizeBlur } from './waterfallFx';
 
 test('fxLevel：預設全特效，簡潔或自動降級時不放火花、不畫柔光', () => {
   const full = fxLevel('auto', false, false);
@@ -64,6 +64,23 @@ test('FrameBudget：暫停、拖進度條的長間隔不算進平均', () => {
   assert.equal(run(b, 1000, 20_000), -1);
   // 一格 120 ms 的超慢裝置還是會降級
   assert.ok(run(new FrameBudget(), 120, 5000) > 0);
+});
+
+test('FrameBudget：pause() 之後下一格不跟上一格算間隔', () => {
+  const b = new FrameBudget();
+  // 每 80 ms 一格、每格之間都斷開（停著拖進度條）：永遠不降級
+  let t = 1000;
+  for (let i = 0; i < 100; i++, t += 80) {
+    b.pause();
+    assert.equal(b.frame(t), false);
+  }
+  assert.equal(b.degraded, false);
+});
+
+test('glowRadius：最多 5 px，窄的是寬度一半', () => {
+  assert.equal(glowRadius(24), 5);
+  assert.equal(glowRadius(6), 3);
+  assert.equal(glowRadius(6.4), 3);
 });
 
 test('quantizeBlur 與 glowKey：呼吸的光暈只有幾檔，寬度量化到 1 px', () => {

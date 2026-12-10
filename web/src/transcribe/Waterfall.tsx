@@ -4,7 +4,7 @@ import { keyRect } from './PianoKeyboard';
 import { HAND_SPLIT, type Practice } from '@arpeglow/midi-core/practice'; // pragma: allowlist secret
 import { useTheme } from '../theme';
 import { FrameBudget, firstSounding, fxLevel, quantizeBlur, type FxPref } from './waterfallFx';
-import { clearGlowSprites, drawFadeUp, drawGlow, drawRadialUp } from './waterfallSprites';
+import { clearGlowSprites, drawDot, drawFadeUp, drawGlow, drawRadialUp } from './waterfallSprites';
 
 /** 一種狀態的顏色：base 音符本體、hi 高光、rgb 光暈、spark 火花（後兩個是 "r,g,b"，方便配不同透明度）；fill 是 rgb(...)，先組好不用每格拼字串 */
 interface Tone {
@@ -13,11 +13,10 @@ interface Tone {
   rgb: string;
   spark: string;
   fill: string;
-  sparkFill: string;
 }
 
 function tone(base: string, hi: string, rgb: string, spark: string): Tone {
-  return { base, hi, rgb, spark, fill: `rgb(${rgb})`, sparkFill: `rgb(${spark})` };
+  return { base, hi, rgb, spark, fill: `rgb(${rgb})` };
 }
 
 /** canvas 不吃 CSS 變數，深淺色各準備一組。深色用加色混合（越疊越亮），淺色底上加色會糊成白的，用一般混合 */
@@ -75,6 +74,8 @@ interface Props {
   paused?: boolean;
   /** 試聽時關掉的那隻手（跟樂譜 splitHands 的同一批物件）。練習中不看這個 */
   quiet?: Set<Note> | null;
+  /** 正在播放（或跟彈中）：只有這時候的畫格拿來判斷會不會太慢 */
+  running?: boolean;
   /** 特效：auto（預設，太慢時自動改簡潔）、full、simple（不放火花與閃光、不畫柔光） */
   effects?: FxPref;
   /** auto 模式下因為畫面太慢自動改成簡潔特效時呼叫一次 */
@@ -108,8 +109,7 @@ interface Particle {
   life: number;
   max: number;
   size: number;
-  /** rgb(...)，生成時從 Tone 拿現成的字串 */
-  fill: string;
+  rgb: string;
 }
 
 /** 音符碰到琴鍵那一下的閃光 */
@@ -157,7 +157,7 @@ interface Fx {
 
 type Kind = 'plain' | 'lit' | 'target';
 
-const newParticle = (): Particle => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0, max: 1, size: 1, fill: '#fff' });
+const newParticle = (): Particle => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0, max: 1, size: 1, rgb: WHITE });
 const newFlash = (): Flash => ({ cx: 0, w: 0, age: 0, rgb: WHITE });
 
 function cachedGradients(f: Fx, g: CanvasRenderingContext2D, theme: string, c: Palette, H: number) {
@@ -186,7 +186,7 @@ const reduceMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-red
  * 效能：每格不建漸層、不用 shadowBlur（手機上很慢），光都是預先畫好的 sprite 用 drawImage 貼；
  * 粒子、閃光用固定的池子；只看畫面內的音符。effects 是 auto 時，連續兩秒一格超過 20 ms 就自動改簡潔特效。
  */
-export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice = null, waiting = false, paused = false, quiet = null, effects = 'auto', onAutoSimple }: Props) {
+export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice = null, waiting = false, paused = false, quiet = null, running = false, effects = 'auto', onAutoSimple }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ w: 720, h: 320 });
@@ -195,8 +195,8 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
   const level = fxLevel(effects, autoSimple, !!reduceMotion?.matches);
 
   // 每一格都讀最新的值（Practice 的 hit / wrong 是原地修改的，不能當 effect 的依賴）
-  const latest = useRef({ notes, position, pxPerSec, live, practice, waiting, paused, quiet, size, theme, effects, autoSimple, onAutoSimple });
-  latest.current = { notes, position, pxPerSec, live, practice, waiting, paused, quiet, size, theme, effects, autoSimple, onAutoSimple };
+  const latest = useRef({ notes, position, pxPerSec, live, practice, waiting, paused, quiet, size, theme, running, effects, autoSimple, onAutoSimple });
+  latest.current = { notes, position, pxPerSec, live, practice, waiting, paused, quiet, size, theme, running, effects, autoSimple, onAutoSimple };
   const fx = useRef<Fx>({
     particles: Array.from({ length: MAX_PARTICLES }, newParticle),
     nParticles: 0,
@@ -232,8 +232,8 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
     return () => ro.disconnect();
   }, []);
 
-  const drawRef = useRef<(now: number) => void>(() => {});
-  drawRef.current = (now: number) => {
+  const drawRef = useRef<(now: number, fromRaf?: boolean) => void>(() => {});
+  drawRef.current = (now: number, fromRaf = false) => {
     const s = latest.current;
     const f = fx.current;
     const cv = canvasRef.current;
@@ -247,11 +247,15 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
     const still = !!reduceMotion?.matches;
     const lv = fxLevel(s.effects, s.autoSimple, still);
 
-    // 掉格偵測：只在 auto 模式、還沒降級時看
-    if (s.effects === 'auto' && !s.autoSimple && f.budget.frame(now)) {
-      autoSimpleSession = true;
-      setAutoSimple(true);
-      s.onAutoSimple?.();
+    // 掉格偵測：只在 auto 模式、還沒降級時看，而且只看連續動畫的畫格（播放中，或自己的 rAF 在放火花、呼吸）。
+    // 停著拖進度條、點琴鍵時畫的那幾格間隔很長，不能算成掉格
+    if (s.effects === 'auto' && !s.autoSimple) {
+      if (!(s.running || fromRaf)) f.budget.pause();
+      else if (f.budget.frame(now)) {
+        autoSimpleSession = true;
+        setAutoSimple(true);
+        s.onAutoSimple?.();
+      }
     }
 
     // 像素倍率有上限；尺寸或倍率變了才重設 canvas 大小（重設會清空，也比較慢）
@@ -292,7 +296,7 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
       q.life = max;
       q.max = max;
       q.size = 1 + Math.random() * 1.6;
-      q.fill = tone.sparkFill;
+      q.rgb = tone.spark;
     };
     const burst = (pitch: number, tone: Tone) => {
       if (!lv.flashes) return;
@@ -417,7 +421,7 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
         g.globalAlpha = alpha;
         // 亮著的和要彈的才加柔光：預先畫好的 sprite（以前是 shadowBlur，手機上很慢）
         if (kind !== 'plain' && lv.glow) {
-          drawGlow(g, tone.rgb, kind === 'target' ? quantizeBlur(8 + 16 * pulse) : 18, dpr, rad, x, y, w, h);
+          drawGlow(g, tone.rgb, kind === 'target' ? quantizeBlur(8 + 16 * pulse) : 18, dpr, x, y, w, h);
         }
         // 本體
         g.fillStyle = tone.base;
@@ -443,7 +447,8 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
           // 貼著琴鍵的那一段燒得發白
           const top = Math.max(y, H - 46);
           g.globalAlpha = alpha * c.hotA;
-          drawFadeUp(g, WHITE, x, top, w, yBottom - top);
+          // 漸層從 top 到琴鍵（H）；提早彈對、還沒落到琴鍵的音只畫到自己的下緣
+          drawFadeUp(g, WHITE, x, top, w, H - top, yBottom - top);
         } else if (kind === 'target') {
           g.globalAlpha = 0.4 + 0.6 * pulse;
           g.strokeStyle = c.outline;
@@ -528,11 +533,8 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
       q.x += q.vx * dt;
       q.y += q.vy * dt;
       const a = q.life / q.max;
-      // 火花只有幾個像素大：畫小方塊就好，比畫圓或貼圖都快得多
-      const r = q.size * (0.5 + 0.5 * a);
       g.globalAlpha = a;
-      g.fillStyle = q.fill;
-      g.fillRect(q.x - r, q.y - r, r * 2, r * 2);
+      drawDot(g, q.rgb, q.x, q.y, q.size * (0.5 + 0.5 * a));
     }
     g.globalAlpha = 1;
     g.globalCompositeOperation = 'source-over';
@@ -545,7 +547,7 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
   const tick = (now: number) => {
     const f = fx.current;
     f.raf = 0;
-    if (now - f.propT > 60) drawRef.current(now);
+    if (now - f.propT > 60) drawRef.current(now, true);
     else if (f.animating) f.raf = requestAnimationFrame(tick);
   };
 
