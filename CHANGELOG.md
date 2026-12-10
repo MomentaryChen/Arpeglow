@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-10
+
+Guitar and ukulele get their own way to practise, without MIDI. Pick the instrument you play and the whole site switches to a chords mode: tune with the tuner, find chord sheets on YouTube or paste your own, keep them on your device, and play along with large chord diagrams, the beat and a strumming pattern, or just listen to the strummed chords. Piano mode is unchanged. The terms of service now describe these tools; no re-consent is needed. The mobile app stays at 0.1.0 and is not part of this site release.
+
 ### Added
 
 - **TAB fingerstyle practice at `/tab`.** In guitar and ukulele mode, a 「TAB 指彈」 (TAB fingerstyle) card on the home page and on `/chords` opens a page where you open a Guitar Pro (`.gp`, `.gp3`–`.gp5`, `.gpx`) or MusicXML (`.musicxml`, `.xml`, `.mxl`) file, or a MIDI file (button or drag and drop), pick a track when there are several (guitar or ukulele tracks are chosen first), and practise it with the existing practice view fixed to your instrument: the fretboard, the scrolling TAB lane and the play-along. When the track is written for your instrument in standard tuning, the file's own strings and frets are used, capo included, and left-hand finger numbers are carried along for the fretboard and TAB lane; otherwise (MIDI files, other tunings such as Drop D or low-G ukulele, or after transposing) the page says why and uses the app's fingering, labelled 「指法由程式推算」 (fingering worked out by the app). Files are read with alphaTab (MPL-2.0, import only), which is downloaded only when a TAB file is opened. Recently opened files are kept on this device only, in the IndexedDB database `arpeglow-tab-files`, and a note asks people to open only files they have the right to use.
@@ -23,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **The copy follows the instrument mode.** In guitar and ukulele mode the introduction page (`/intro`) explains the chords mode instead of MIDI: chord sheets, chord diagrams, playing along with the beat and strumming, capo and simplified chords, the tuner, sheets saved on this device, a short how-to-start and the chord-sheet syntax; piano mode keeps the previous introduction. The about page and the static page title and description now cover piano, guitar and ukulele, and the privacy policy lists the chord play-along settings and the chord sheets stored on the device. The READMEs describe the chords mode.
+- **The terms of service describe the chord and practice tools; no re-consent needed.** Section 2 (「服務性質」, nature of the service) now covers searching for MIDI and for guitar and ukulele chord sheets and TABs, the practice tools that run in the browser (MIDI preview and practice, audio to MIDI, chord play-along and listen mode, the tuner, TAB practice in progress), chord sheets kept only on the device with description imports fetched on request and not stored or logged, and microphone use, which points to the privacy policy. Section 3 adds that 「免費」 / 「付費」 (free / paid) tags and sheet types are detected automatically and not guaranteed. The consent version is unchanged, so visitors are not asked to agree again.
 
 ## [3.4.0] - 2026-12-10
 
