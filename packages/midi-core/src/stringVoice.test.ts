@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { chordShape } from '@arpeglow/midi-core/chordShapes';
+import type { AudioNodeLike, BufferContextLike } from './audioTypes';
+import { chordShape } from './chordShapes';
 import {
   activeStringVoices,
   cachedStringBuffers,
@@ -81,7 +82,7 @@ class FakeCtx {
 
 const mk = () => {
   const ctx = new FakeCtx();
-  return { ctx, c: ctx as unknown as BaseAudioContext, dest: new FakeNode() as unknown as AudioNode };
+  return { ctx, c: ctx as unknown as BufferContextLike, dest: new FakeNode() as unknown as AudioNodeLike };
 };
 
 test('下刷 C：五根弦照順序排在 when 之後，間隔平均，x 的弦不彈', () => {

@@ -7,7 +7,7 @@
  * - 「時鐘拍」（raw）：從錨點用音訊時鐘推算出的拍數。預備拍是負的方向：從 runStart − countIn 開始數，
  *   數到 runStart 才進入歌曲。開了重複段落時，raw 超過段落結尾會折回段落開頭（wrapBeat）。
  */
-import { parseChord, simplifyChord, transposeChord } from '@arpeglow/midi-core/chords';
+import { parseChord, simplifyChord, transposeChord } from './chords';
 import {
   chordTimeline,
   eventIndexAtBeat,
@@ -16,9 +16,9 @@ import {
   type ChordEvent,
   type ChordSheet,
   type ChordTimeline,
-} from '@arpeglow/midi-core/chordSheet';
-import { suggestCapo } from '@arpeglow/midi-core/capo';
-import type { ShapeInstrument, StringFret } from '@arpeglow/midi-core/chordShapes';
+} from './chordSheet';
+import { suggestCapo } from './capo';
+import type { ShapeInstrument, StringFret } from './chordShapes';
 
 export const DEFAULT_TEMPO = 80;
 export const MIN_TEMPO = 30;

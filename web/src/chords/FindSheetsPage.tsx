@@ -10,7 +10,7 @@ import { LinkGate } from '../components/LinkGate';
 import { ReportDialog } from '../components/ReportDialog';
 import { SheetPreview } from './SheetPreview';
 import { sheetStore } from './sheetStore';
-import { summarize } from './sheetText';
+import { summarize } from '@arpeglow/midi-core/sheetText';
 import {
   buildImportedSheet,
   canImport,

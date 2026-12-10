@@ -5,8 +5,8 @@
  */
 import { scheduleClick } from '../transcribe/metronome';
 import { scheduleSafeClick } from './listenClick';
-import { ChordStrummer, type StrumSong } from './strummer';
-import { beatAt, clickAccent, clickBeats, phaseAt, reanchor, timeAtBeat, wrapBeat, type Anchor, type Loop, type Phase } from './playAlong';
+import { ChordStrummer, type StrumSong } from '@arpeglow/midi-core/strummer';
+import { beatAt, clickAccent, clickBeats, phaseAt, reanchor, timeAtBeat, wrapBeat, type Anchor, type Loop, type Phase } from '@arpeglow/midi-core/playAlong';
 
 /** 往前預排多久的節拍器（秒） */
 const LOOKAHEAD = 0.12;

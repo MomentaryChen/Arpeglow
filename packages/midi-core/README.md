@@ -30,8 +30,15 @@ Imported per module, e.g. `import { Practice } from '@arpeglow/midi-core/practic
 | `pitchInput` | Monophonic microphone pitch: a YIN estimate and the note on / off tracker (stability, vibrato hysteresis). No Web Audio |
 | `songKey` | Song hashes used to group practice scores |
 | `songLibrary` | "My songs" logic (`SongLibrary`) over a `SongStore`, plus an in-memory store |
+| `playAlong` | Chord play-along rules: sheet preparation, beat clock, current / next chord, strum patterns, capo choices, loops, saved settings |
+| `strummer` | `ChordStrummer`: schedules the play-along's strums ahead on the audio clock (warm all at once, or one tone at a time with `warmStep`) |
+| `stringVoice` | Plucked-string voice: renders tones into cached buffers and plays them through an injected audio context (`audioTypes`) |
+| `pluckDsp` | Karplus–Strong guitar / ukulele synthesis, pure computation |
+| `audioTypes` | The structural Web Audio types `stringVoice` and `strummer` use (the browser's `AudioContext` and react-native-audio-api both fit) |
+| `sheetText` | Chord sheet text helpers: transpose, summary, preview lines, titles, file names |
+| `chordSheetStore` | "My chord sheets": record shape, `SheetStore` over an injected `SheetBackend`, in-memory and JSON-file backends |
 
-Browser-only counterparts stay in `web/src/transcribe/`: `midiAccess.ts` (Web MIDI access, the shared `midiHub()`), `songStore.ts` (IndexedDB store, the shared `songLibrary()`).
+Browser-only counterparts stay in `web/src/transcribe/`: `midiAccess.ts` (Web MIDI access, the shared `midiHub()`), `songStore.ts` (IndexedDB store, the shared `songLibrary()`); in `web/src/chords/`, `sheetStore.ts` (IndexedDB chord sheet backend, the shared `sheetStore()`) and `playEngine.ts` (the play-along's `AudioContext` and timers). The mobile app keeps its own `playEngine.ts` and gives `JsonSheetBackend` a file from expo-file-system.
 
 ## Tests
 

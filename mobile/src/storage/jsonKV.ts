@@ -3,7 +3,7 @@
  * 打開 App 時 load() 一次，之後 getItem 是同步的；setItem 立刻改記憶體，再排隊寫回檔案。
  * 檔案讀寫失敗時照樣能用，只是這次關掉 App 就沒了（persistent = false）。
  */
-import type { TextFileLike } from '../chords/sheetStore';
+import type { TextFileLike } from '@arpeglow/midi-core/chordSheetStore';
 
 export interface KV {
   getItem(key: string): string | null;
