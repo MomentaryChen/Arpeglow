@@ -505,7 +505,7 @@ Note: **a public-domain piece doesn't mean the MIDI file is public domain**. Who
 | Page | Content |
 |---|---|
 | `/about` | About the site and disclaimer |
-| `/terms` | Terms of service: agreement to the YouTube Terms of Service, third-party link disclaimer, report and takedown process |
+| `/terms` | Terms of service: agreement to the YouTube Terms of Service, third-party link disclaimer, audio-to-MIDI user responsibility, report and takedown process |
 | `/privacy` | Privacy policy: written to the items required by YouTube API Developer Policy III.A.2, with a button to delete your own records |
 
 Related behavior:
@@ -525,6 +525,7 @@ Operator information comes from environment variables. **If unset, the pages sho
 
 > ⚠️ The legal pages are **drafts**; have a lawyer review them before launch. In particular:
 > - Safe-harbor requirements for online service providers under Taiwan's Copyright Act.
+> - Audio to MIDI: a MIDI transcribed from a copyrighted song may be a reproduction or adaptation of the musical work. Terms section 4 and the notices on `/transcribe` limit it to personal practice and put responsibility on the user. Confirm this wording, and that the tool stays clear of Article 87(1)(7) (providing a program intended for public infringement).
 > - Whether the site's categorization and ranking of YouTube data comply with YouTube Developer Policies III.C.5 (no modifying search results) and III.E.4.h (derived metrics).
 > - How link-level takedowns relate to III.I.4 (no removing links in API Data).
 > - Reports and the blocklist keep video IDs and links **indefinitely** (to keep takedowns enforced); how this relates to the 30-day rule in III.E.4.
