@@ -87,7 +87,7 @@ interface Options {
   countInRef: { current: (() => Promise<void>) | null };
   /** false：這一頁只練鋼琴（轉譜頁要跟原音對照）。記住的樂器不動，回到練習頁照舊 */
   instruments?: boolean;
-  /** 從檔案猜的原曲樂器（parseMidiBytes 的 sourceInstrument）。使用者沒選過樂器時拿來當預設 */
+  /** 原曲樂器（上傳的 MIDI 從音色猜；轉譜的曲子用轉譜時選的來源樂器）。使用者沒選過樂器時拿來當預設 */
   sourceInstrument?: InstrumentId | null;
 }
 

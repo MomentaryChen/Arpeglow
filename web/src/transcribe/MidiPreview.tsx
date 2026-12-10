@@ -48,7 +48,7 @@ interface Props {
    * undefined = 不記錄分數；null = 還在算（大檔案），算好再存。
    */
   practiceKey?: string | null;
-  /** 從 MIDI 音色猜的原曲樂器（parseMidiBytes 的 sourceInstrument）。吉他譜預設用吉他照原譜彈 */
+  /** 原曲樂器：上傳的 MIDI 從音色猜（parseMidiBytes 的 sourceInstrument），我的曲子裡的轉譜用轉譜時選的來源樂器。吉他預設用吉他照原譜彈 */
   sourceInstrument?: InstrumentId | null;
 }
 
