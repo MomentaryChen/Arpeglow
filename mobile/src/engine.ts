@@ -7,11 +7,20 @@
  *   advances by itself (no sound) but stops at the next group of notes until they are played on the
  *   piano — a MIDI device through the MidiHub, the on-screen keyboard (source 'screen'),
  *   or microphone pitch (source 'mic'; whoever produces it has already sounded it).
+ *   Guitar and ukulele rearrange the song into a melody or chords and are still judged by pitch.
  *   Port of web's PracticePanel.tsx `usePractice`, without React.
  *
  * The UI calls frame() once per display frame (it advances the practice clock) and reads `position`;
  * everything else changes rarely and is published through subscribe() / getSnapshot().
  */
+import {
+  arrangeForPractice,
+  defaultMethod,
+  isMethodFor,
+  practiceHand,
+  type InstrumentId,
+  type PracticeMethod,
+} from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
 import { KeyState, liveTransitions, type InputSource, type MidiHub } from '@arpeglow/midi-core/midiDevice'; // pragma: allowlist secret
 import type { ParsedMidi } from '@arpeglow/midi-core/midiFile';
 import { buildSteps, Practice, type Hand, type PracticeStats } from '@arpeglow/midi-core/practice';
@@ -41,6 +50,8 @@ export interface EngineSnapshot {
   running: boolean;
   speed: number;
   hand: Hand;
+  instrument: InstrumentId; // default 'piano'
+  method: PracticeMethod; // default 'both'
   /** practice: a demo player plays the expected notes through the fake MIDI device */
   demoPlayer: boolean;
   /** bumped whenever practice state changes (hits, wrong keys, step) so the waterfall can redraw */
@@ -83,7 +94,7 @@ export class Engine {
     this.fake = deps.fake ?? (() => null);
     this.player = new Player(deps.ctx, deps.timers);
     this.player.onEnded = () => this.emit({ running: false });
-    this.snap = { mode: 'listen', running: false, speed: 1, hand: 'both', demoPlayer: false, practiceVersion: 0, finished: false, stats: null };
+    this.snap = { mode: 'listen', running: false, speed: 1, hand: 'both', instrument: 'piano', method: 'both', demoPlayer: false, practiceVersion: 0, finished: false, stats: null };
     this.unsubs.push(this.hub.onInput((e, _t, source) => this.onInput(e, source)));
   }
 
@@ -220,18 +231,25 @@ export class Engine {
 
   // ---------- practice ----------
 
-  startPractice(hand: Hand = this.snap.hand) {
+  startPractice(method: PracticeMethod = this.snap.method) {
+    const instrument = this.snap.instrument;
+    if (!isMethodFor(instrument, method)) method = defaultMethod(instrument);
+    const hand = practiceHand(instrument, method);
     const from = this.position;
     this.player.stop();
     const start = from >= this.duration - 0.1 ? 0 : from;
     const notes = this.song.parsed.notes;
-    const p = new Practice(buildSteps(notes, hand), hand, notes);
+    const arranged = arrangeForPractice(notes, instrument, method);
+    const p =
+      instrument === 'piano'
+        ? new Practice(buildSteps(arranged, hand), hand, notes)
+        : new Practice(buildSteps(arranged, 'both'), 'both', arranged);
     p.seek(start);
     this.practice = p;
     this.practicePos = start;
     this.lastFrame = null;
     this.waitingSince = null;
-    this.emit({ mode: 'practice', hand, running: true });
+    this.emit({ mode: 'practice', hand, method, running: true });
     this.bump();
   }
 
@@ -244,12 +262,25 @@ export class Engine {
 
   restartPractice() {
     this.practicePos = 0;
-    this.startPractice(this.snap.hand);
+    this.startPractice(this.snap.method);
   }
 
   chooseHand(hand: Hand) {
+    if (this.snap.instrument !== 'piano') return;
     if (this.snap.mode === 'practice') this.startPractice(hand);
-    else this.emit({ hand });
+    else this.emit({ hand, method: hand });
+  }
+
+  chooseInstrument(id: InstrumentId) {
+    const method = isMethodFor(id, this.snap.method) ? this.snap.method : defaultMethod(id);
+    this.emit({ instrument: id, method, hand: practiceHand(id, method) });
+    if (this.snap.mode === 'practice') this.startPractice(method);
+  }
+
+  chooseMethod(method: PracticeMethod) {
+    if (!isMethodFor(this.snap.instrument, method)) return;
+    this.emit({ method, hand: practiceHand(this.snap.instrument, method) });
+    if (this.snap.mode === 'practice') this.startPractice(method);
   }
 
   setDemoPlayer(on: boolean) {
