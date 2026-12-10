@@ -1,4 +1,4 @@
-import type { Dashboard, LinkCheck, ReportReason, SearchResponse, SiteConfig } from './types';
+import type { Dashboard, LinkCheck, ReportReason, SearchResponse, SheetInstrumentParam, SiteConfig, VideoChords } from './types';
 
 export class ApiError extends Error {
   constructor(
@@ -55,13 +55,29 @@ export function getVisitorId(): string {
 
 export async function searchVideos(
   q: string,
-  opts: { pageToken?: string; page?: number; signal?: AbortSignal } = {},
+  opts: { pageToken?: string; page?: number; signal?: AbortSignal; instrument?: SheetInstrumentParam } = {},
 ): Promise<SearchResponse> {
   const params = new URLSearchParams({ q });
   if (opts.pageToken) params.set('pageToken', opts.pageToken);
   if (opts.page) params.set('page', String(opts.page));
+  // 和弦模式找譜：帶樂器，結果依「拿到譜的難易度」排序；鋼琴不帶
+  if (opts.instrument) params.set('instrument', opts.instrument);
   const res = await fetch(`/api/search?${params}`, {
     signal: opts.signal,
+    headers: { 'X-Visitor-Id': getVisitorId() },
+  });
+  if (!res.ok) return failed(res);
+  return res.json();
+}
+
+/** 影片說明裡的和弦原文（會用到 YouTube 配額：只在使用者按「匯入練習」時呼叫）。沒有和弦時丟 ApiError('NO_CHORDS') */
+export async function getVideoChords(
+  videoId: string,
+  instrument: SheetInstrumentParam,
+  signal?: AbortSignal,
+): Promise<VideoChords> {
+  const res = await fetch(`/api/videos/${encodeURIComponent(videoId)}/chords?${new URLSearchParams({ instrument })}`, {
+    signal,
     headers: { 'X-Visitor-Id': getVisitorId() },
   });
   if (!res.ok) return failed(res);
