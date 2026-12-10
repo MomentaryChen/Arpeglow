@@ -266,7 +266,7 @@ export function PracticeBar({ state, inputConnected, tools }: { state: PracticeS
       {cur && state.waiting && (
         <span className="practice-hint small" aria-live="polite">
           等你彈：{cur.pitches.filter((x) => !p.hit.has(x)).map(noteName).join(' ')}
-          {!inputConnected && <span className="muted">（沒接琴時用滑鼠點下方鍵盤）</span>}
+          {!inputConnected && <span className="muted">（沒接琴時可以開麥克風，或用滑鼠點下方鍵盤）</span>}
         </span>
       )}
       {tools}

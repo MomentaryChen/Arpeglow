@@ -187,8 +187,8 @@ export interface HubSnapshot {
   pedal: boolean;
 }
 
-/** device = 實體琴（或開發用的模擬琴）；screen = 用滑鼠 / 觸控點螢幕上的鍵盤 */
-export type InputSource = 'device' | 'screen';
+/** device = 實體琴（或開發用的模擬琴）；screen = 滑鼠 / 觸控 / 電腦鍵盤；mic = 麥克風單音 */
+export type InputSource = 'device' | 'screen' | 'mic';
 
 export type InputListener = (e: MidiEvent, timeStamp: number, source: InputSource) => void;
 
