@@ -275,7 +275,6 @@ export default function TabPracticePage() {
                   {problem}這一軌改用程式推算的指法{track?.tuning && !track.tuning.standard ? '，音照檔案' : ''}。
                 </p>
               )}
-              {useFile && track?.hasFingers && <p className="muted small">檔案有寫左手手指（1 食指、2 中指、3 無名指、4 小指）。</p>}
               {notes.length > 0 && (
                 <MidiPreview
                   key={`${loaded.id}:${loaded.track}:${instrument}:${useFile}`}

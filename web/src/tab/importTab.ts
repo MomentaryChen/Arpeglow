@@ -7,6 +7,7 @@
  */
 import type * as AlphaTab from '@coderline/alphatab/core';
 import type { Timing } from '@arpeglow/midi-core/timing';
+import { GUITAR, UKULELE } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
 import { classifyTuning, type StringKind, type TabNote, type TuningInfo } from './tabFingering';
 
 type AT = typeof AlphaTab;
@@ -142,7 +143,8 @@ function fingerOf(n: AtNote, pianoNumbering: boolean): number | undefined {
   const f = n.leftHandFinger as number;
   if (f < 0) return undefined;
   if (pianoNumbering) return f === 4 ? undefined : f + 1; // 鋼琴的 5 對吉他沒有意義
-  return f;
+  // 拇指不標：跟指板「空弦 0」的寫法撞在一起，而且左手拇指按弦很少見
+  return f === 0 ? undefined : f;
 }
 
 export function scoreToTab(at: AT, score: Score, settings: AlphaTab.Settings, musicXml = false): TabFile {
@@ -271,6 +273,9 @@ export function fileFingeringProblem(track: TabTrack, instrument: StringKind): s
   if (kind !== instrument) return `這一軌是${kind === 'guitar' ? '吉他' : '烏克麗麗'}譜，你目前選的是${label}。`;
   if (!standard)
     return `這一軌用的定弦是 ${track.tuning.label}，網站的指板只有${label}的標準定弦（${instrument === 'guitar' ? 'E A D G B E' : '高音 G：G C E A'}）。`;
+  const frets = instrument === 'guitar' ? GUITAR.frets : UKULELE.frets;
+  const high = Math.max(...track.notes.map((n) => n.fret ?? 0));
+  if (high > frets) return `這一軌有音按在第 ${high} 品${track.capo ? '（從琴頭算，含移調夾）' : ''}，網站的${label}指板只畫到第 ${frets} 品。`;
   return null;
 }
 

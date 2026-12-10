@@ -121,6 +121,12 @@ test('repeats play the bar twice and ties lengthen the first note', () => {
   );
 });
 
+test('frets past the drawn fretboard fall back with a reason', () => {
+  const t = parseTab(at, xml({ tuning: STANDARD, measures: [note('A', 5, 1, 17, '', 4)] })).tracks[0];
+  assert.equal(t.notes[0].fret, 17);
+  assert.match(fileFingeringProblem(t, 'guitar')!, /第 17 品.*第 15 品/);
+});
+
 test('non-standard tuning is detected and explained', () => {
   const dropD: [string, number][] = [['D', 2], ...STANDARD.slice(1)];
   const t = parseTab(at, xml({ tuning: dropD, measures: [note('D', 2, 6, 0, '', 4)] })).tracks[0];

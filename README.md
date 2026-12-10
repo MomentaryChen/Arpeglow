@@ -194,7 +194,7 @@ Even so, it leaves two major versions in `node_modules`, and the TensorFlow.js c
 
 ## Guitar and ukulele: chords mode
 
-The instrument menu in the header (for example 「鋼琴 ▾」, piano) sets the practice mode for the whole site. Piano uses the notes mode described in the rest of this README. Guitar and ukulele use the **chords** mode, which never uses MIDI: the header, home page, footer and introduction page (`/intro`) only show chord features. The choice is stored as `yt2midi.instrument` in `localStorage`.
+The instrument menu in the header (for example 「鋼琴 ▾」, piano) sets the practice mode for the whole site. Piano uses the notes mode described in the rest of this README. Guitar and ukulele use the **chords** mode, which has no MIDI search, transcription or MIDI practice (the TAB page can still open a MIDI file): the header, home page, footer and introduction page (`/intro`) only show chord features. The choice is stored as `yt2midi.instrument` in `localStorage`.
 
 | Feature | Status |
 |---|---|

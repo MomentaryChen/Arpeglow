@@ -89,7 +89,6 @@ test.describe('TAB 指彈', () => {
     await expect(page.locator('.fretboard-cell.target')).toHaveAttribute('aria-label', 'G3弦 5品');
     await expect(page.locator('.fretboard-cell.next')).toHaveAttribute('aria-label', 'G3弦 7品');
     await expect(page.locator('.tab-lane, canvas').first()).toBeVisible();
-    await expect(page.getByText('檔案有寫左手手指')).toBeVisible();
     // 跟彈練習的提示也用檔案的位置
     await page.getByRole('button', { name: '🎯 跟彈練習' }).click();
     await expect(page.locator('.practice-hint')).toContainText('G3弦 5品', { timeout: 10_000 });
