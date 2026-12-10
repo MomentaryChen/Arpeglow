@@ -18,7 +18,7 @@ const LOOKAHEAD_SEC = 0.4;
 const TICK_MS = 100;
 /** decay time constant after a key is released (s) */
 const RELEASE_TAU = 0.12;
-/** a key held on the on-screen keyboard rings at most this long (the samples are 5 s) */
+/** a key held on the on-screen keyboard rings at most this long (the samples last 4–14 s depending on the register, see web's piano.ts sampleTrim) */
 const LIVE_MAX_SEC = 30;
 export const MIN_SPEED = 0.25;
 export const MAX_SPEED = 2;

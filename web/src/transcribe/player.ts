@@ -1,7 +1,7 @@
 import type { Note } from './engine';
 import { MidiOutScheduler, type MidiSink } from '@arpeglow/midi-core/midiOut';
 import { beatsInRange, scheduleClick, SteadyPulse } from './metronome';
-import { nearestSample, type PianoSamples } from './piano';
+import { samplePlayback, type PianoSamples } from './piano';
 
 const LOOKAHEAD_SEC = 0.4;
 const TICK_MS = 100;
@@ -10,7 +10,7 @@ const MIDI_TICK_MS = 25;
 const MIDI_LOOKAHEAD_SEC = 0.1;
 /** 放開琴鍵後的衰減時間常數（秒） */
 const RELEASE_TAU = 0.12;
-/** 實體琴按住不放時，內建音色最多響幾秒（取樣本身只有 5 秒） */
+/** 實體琴按住不放時，內建音色最多響幾秒（取樣本身依音區 4～14 秒，見 piano.ts 的 sampleTrim） */
 const LIVE_MAX_SEC = 30;
 
 /**
@@ -372,10 +372,9 @@ export class Player {
     const g = this.ctx.createGain();
     let node: AudioScheduledSourceNode;
     if (this.piano) {
-      const s = nearestSample(this.piano, pitch);
-      const rate = 2 ** ((pitch - s.pitch) / 12);
-      const at = s.offset + offset * rate;
-      if (at >= s.buffer.duration) return null; // 取樣已經衰減完了
+      const p = samplePlayback(this.piano, pitch, offset);
+      if (!p) return null; // 取樣已經衰減完了
+      const { sample: s, rate, at } = p;
       const src = this.ctx.createBufferSource();
       src.buffer = s.buffer;
       src.playbackRate.value = rate;

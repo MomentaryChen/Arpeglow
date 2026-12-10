@@ -1,7 +1,8 @@
 /**
  * 鋼琴取樣：Salamander Grand Piano（CC BY 3.0），每隔小三度一個取樣，A0–C8 共 30 個。
  * 其他音高用最近的取樣變速補上，最多差 ±1 個半音，聽不太出音色變化。
- * 檔案已預先轉成單聲道、裁成 5 秒（見 public/samples/piano/LICENSE.txt），全部約 1.5 MB。
+ * 檔案已預先轉成單聲道，依音區裁成不同長度（見 sampleTrim 與 public/samples/piano/LICENSE.txt），
+ * 由 web/scripts/piano-samples.ts 產生。
  */
 const BASE_URL = '/samples/piano/';
 const NAMES: [string, number][] = [
@@ -23,7 +24,19 @@ export interface PianoSamples {
   samples: PianoSample[];
 }
 
-function sampleList(): { pitch: number; file: string }[] {
+/**
+ * 每個取樣檔留多長、尾端淡出多久（秒），依音區分級：
+ * 真的鋼琴低音弦可以響 20 秒以上，高音區幾秒內就自然衰減完。
+ * 淡出放在自然衰減已經降到峰值約 -30～-40 dB 之後，聽起來像音自己消失，而不是被切掉。
+ * 原始檔比 maxSec 短時（C6 以上）整個保留，原始檔本身尾端已經衰減完，只補一小段淡出防爆音。
+ */
+export function sampleTrim(pitch: number): { maxSec: number; fadeSec: number } {
+  if (pitch <= 45) return { maxSec: 14, fadeSec: 5 }; // A0–A2
+  if (pitch <= 81) return { maxSec: 8, fadeSec: 3 }; // C3–A5
+  return { maxSec: 8, fadeSec: 0.5 }; // C6–C8：原始檔只有 4～7 秒
+}
+
+export function sampleList(): { pitch: number; file: string }[] {
   const out: { pitch: number; file: string }[] = [];
   for (let octave = 0; octave <= 8; octave++) {
     for (const [name, semi] of NAMES) {
@@ -72,3 +85,21 @@ export function nearestSample(piano: PianoSamples, pitch: number): PianoSample {
   }
   return best;
 }
+
+/**
+ * 一個音要用哪個取樣、播放速率、從取樣的哪裡開始播。
+ * @param offset 這個音已經按下多久（秒）：從取樣的對應位置接著播，不重新起音
+ * @returns null：取樣在這個位置已經播完（音已經自然衰減完了），不用發聲
+ */
+export function samplePlayback(
+  piano: PianoSamples,
+  pitch: number,
+  offset: number,
+): { sample: PianoSample; rate: number; at: number } | null {
+  const sample = nearestSample(piano, pitch);
+  const rate = 2 ** ((pitch - sample.pitch) / 12);
+  const at = sample.offset + offset * rate;
+  if (at >= sample.buffer.duration) return null;
+  return { sample, rate, at };
+}
+
