@@ -64,6 +64,7 @@ export function registerSearchRoutes(app: FastifyInstance, deps: SearchRouteDeps
         visitorId: visitorOf(req),
         userAgent: req.headers['user-agent'],
         query: q,
+        instrument: profile.id,
         page,
         durationMs: Date.now() - started,
         ...r,
@@ -110,7 +111,7 @@ export function registerSearchRoutes(app: FastifyInstance, deps: SearchRouteDeps
           let refreshStarted = 0;
           let refreshSpentDay: string | null = null;
           const logRefresh = (r: { resultCount?: number; midiCount?: number; errorCode?: string }) =>
-            analytics.recordSearch({ query: q, page, cached: false, durationMs: Date.now() - refreshStarted, ...r });
+            analytics.recordSearch({ query: q, instrument: profile.id, page, cached: false, durationMs: Date.now() - refreshStarted, ...r });
           return {
             beforeRefresh: () => {
               quota.assertAvailable();

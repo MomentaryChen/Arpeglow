@@ -703,7 +703,7 @@ GROUP BY 1 ORDER BY 2 DESC;
 **查詢。** 輸入含中日韓文字時送出 `<q> 吉他 和弦` / `<q> 烏克麗麗 和弦`，其他輸入送出 `<q> guitar chords` /
 `<q> ukulele chords`。使用者已經打了的字（吉他、guitar、烏克麗麗、ukulele、uke、和弦、chords）不重複補。
 範本集中在 `CHORD_TEMPLATES` 一張表，實測後可以直接替換。快取 key 是 `v5:<樂器>:<查詢>|<pageToken>`，
-鋼琴的 key 沒有樂器這一段。使用紀錄跟鋼琴一樣只記使用者自己打的字。
+鋼琴的 key 沒有樂器這一段。使用紀錄跟鋼琴一樣只記使用者自己打的字，另外記下樂器（`events.instrument`，migration `005_events_instrument.sql`）：搜尋事件記這次搜尋用的樂器設定，進站事件記當時網站的樂器模式。加欄位以前的紀錄是 `NULL`，後台顯示「未記錄」。後台總覽的熱門關鍵字、沒有結果的關鍵字都會標出樂器，也可以只看某個樂器。
 
 **譜的等級（tier）**（`server/src/sheetTiers.ts`、`server/src/chordText.ts`），只看說明，不開啟連結。和弦名稱用 `@arpeglow/midi-core/chords` 的 `parseChord` 判斷，跟網頁用的是同一份：
 

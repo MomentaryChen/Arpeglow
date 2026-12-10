@@ -1,7 +1,8 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { adminApi } from '../api';
 import { ErrorBox, PageHeader, decodeHtml, Section, fmtTime, useLoad, ytThumb } from '../ui';
-import type { CacheResponse } from '../types';
+import type { CacheResponse, StatsInstrument } from '../types';
+import { getProfile } from '@arpeglow/midi-core/instrumentProfiles';
 import type { Tab } from '../nav';
 import { BarChart, RankList, Sparkline, fillDays } from '../charts';
 
@@ -40,6 +41,11 @@ const METRICS = [
 ] as const;
 type Metric = (typeof METRICS)[number][0];
 
+const INSTRUMENTS: StatsInstrument[] = ['piano', 'guitar', 'ukulele'];
+
+/** 關鍵字是用哪個樂器搜的；加這個欄位以前的紀錄沒有樂器 */
+export const instrumentLabel = (id: StatsInstrument | null) => (id ? (getProfile(id)?.label ?? id) : '未記錄');
+
 /** 某個時區的「今天」，YYYY-MM-DD */
 function dayIn(timeZone: string, offsetDays = 0) {
   const d = new Date(Date.now() + offsetDays * 86_400_000);
@@ -49,7 +55,8 @@ function dayIn(timeZone: string, offsetDays = 0) {
 export function Overview({ onGo, openReports }: { onGo: (t: Tab) => void; openReports: number | null }) {
   const [days, setDays] = useState(30);
   const [metric, setMetric] = useState<Metric>('visitors');
-  const stats = useLoad(() => adminApi.stats(days, tz), [days]);
+  const [instrument, setInstrument] = useState<StatsInstrument | null>(null);
+  const stats = useLoad(() => adminApi.stats(days, tz, instrument), [days, instrument]);
   const cache = useLoad(() => adminApi.cache(), []);
   const s = stats.data;
 
@@ -70,6 +77,19 @@ export function Overview({ onGo, openReports }: { onGo: (t: Tab) => void; openRe
           {[7, 30, 90, 365].map((d) => (
             <option key={d} value={d}>
               最近 {d} 天
+            </option>
+          ))}
+        </select>
+        <select
+          className="adm-input"
+          value={instrument ?? ''}
+          onChange={(e) => setInstrument((e.target.value || null) as StatsInstrument | null)}
+          aria-label="關鍵字的樂器"
+        >
+          <option value="">全部樂器</option>
+          {INSTRUMENTS.map((id) => (
+            <option key={id} value={id}>
+              {instrumentLabel(id)}
             </option>
           ))}
         </select>
@@ -149,16 +169,27 @@ export function Overview({ onGo, openReports }: { onGo: (t: Tab) => void; openRe
           </Section>
 
           <div className="adm-grid2">
-            <Section title="🔥 熱門關鍵字" hint="依搜尋次數" count={s.topQueries.length}>
+            {/* 同一個關鍵字用不同樂器搜，會分成不同列 */}
+            <Section title="🔥 熱門關鍵字" hint={`依搜尋次數 · ${instrument ? instrumentLabel(instrument) : '全部樂器'}`} count={s.topQueries.length}>
               <RankList
                 items={s.topQueries}
                 value={(q) => q.count}
                 label={(q) => q.query}
-                sub={(q) => `${q.visitors} 人 · 最後搜尋 ${fmtTime(q.last_searched_at)}`}
+                sub={(q) => `${instrumentLabel(q.instrument)} · ${q.visitors} 人 · 最後搜尋 ${fmtTime(q.last_searched_at)}`}
               />
             </Section>
-            <Section title="🕳️ 沒有結果的關鍵字" hint="可以考慮加入精選或檢查拼字" count={s.zeroResultQueries.length}>
-              <RankList items={s.zeroResultQueries} value={(q) => q.count} label={(q) => q.query} empty="每個關鍵字都有結果 🎉" />
+            <Section
+              title="🕳️ 沒有結果的關鍵字"
+              hint={`可以考慮加入精選或檢查拼字 · ${instrument ? instrumentLabel(instrument) : '全部樂器'}`}
+              count={s.zeroResultQueries.length}
+            >
+              <RankList
+                items={s.zeroResultQueries}
+                value={(q) => q.count}
+                label={(q) => q.query}
+                sub={(q) => instrumentLabel(q.instrument)}
+                empty="每個關鍵字都有結果 🎉"
+              />
             </Section>
           </div>
 

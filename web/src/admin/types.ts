@@ -83,9 +83,14 @@ export interface SettingsResponse {
 
 // ---------- 既有：統計 ----------
 
+/** 使用紀錄裡的樂器（events.instrument）；null = 加這個欄位以前的舊紀錄 */
+export type StatsInstrument = 'piano' | 'guitar' | 'ukulele';
+
 export interface Stats {
   timezone: string;
   days: number;
+  /** 關鍵字清單篩選的樂器；null = 全部 */
+  instrument: StatsInstrument | null;
   totals: {
     generated_at: string;
     visitors_all_time: number;
@@ -101,8 +106,8 @@ export interface Stats {
     video_selects: number;
     link_clicks: number;
   }>;
-  topQueries: Array<{ query: string; count: number; visitors: number; last_searched_at: string }>;
-  zeroResultQueries: Array<{ query: string; count: number }>;
+  topQueries: Array<{ query: string; instrument: StatsInstrument | null; count: number; visitors: number; last_searched_at: string }>;
+  zeroResultQueries: Array<{ query: string; instrument: StatsInstrument | null; count: number }>;
   topVideos: Array<{ video_id: string; title: string | null; selects: number }>;
 }
 
