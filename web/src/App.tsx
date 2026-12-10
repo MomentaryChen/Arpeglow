@@ -19,6 +19,7 @@ import { toggleTheme, useTheme } from './theme';
 // 轉譜頁會載入 TensorFlow.js（體積大），只有進到該頁才下載
 const TranscribePage = lazy(() => import('./transcribe/TranscribePage'));
 const MidiPreviewPage = lazy(() => import('./transcribe/MidiPreviewPage'));
+const TunerPage = lazy(() => import('./tuner/TunerPage'));
 
 type Filter = 'all' | 'midi' | 'links' | 'license';
 
@@ -286,6 +287,10 @@ function PublicApp() {
       </Suspense>
     ) : path === '/practice' ? (
       <PracticeLogPage />
+    ) : path === '/tuner' ? (
+      <Suspense fallback={<div className="empty">載入調音器…</div>}>
+        <TunerPage />
+      </Suspense>
     ) : null);
   // 首頁空閒時是練習的正門，不把「取得曲子」標成使用中；有搜尋結果才算在找曲子
   const findingSong = !standalone && !!query;

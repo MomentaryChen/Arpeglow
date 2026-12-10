@@ -1,0 +1,90 @@
+/* 調音器頁。顏色只用全站的主題變數，深色 / 淺色都適用 */
+.tuner { max-width: 720px; min-width: 0; margin: 12px auto; display: flex; flex-direction: column; gap: 14px; }
+.tuner h1 { margin: 0; font-size: 26px; }
+.tuner p { margin: 0; line-height: 1.7; }
+.tuner .error { margin: 0; }
+
+.tuner-tunings { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.tuner-choice {
+  min-height: 52px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel);
+  color: var(--text); display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px;
+  text-align: left; cursor: pointer; font: inherit;
+}
+.tuner-choice:hover { border-color: var(--border-strong); }
+.tuner-choice.active { border: 2px solid var(--accent); background: var(--accent-soft); padding: 7px 9px; }
+.tuner-choice-name { font-weight: 600; font-size: 14px; }
+.tuner-choice-detail { font-size: 12px; color: var(--muted); }
+
+.tuner-mic { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.tuner-mic .btn { min-height: 44px; }
+.tuner-level { flex: 1; max-width: 220px; height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+.tuner-level > span { display: block; height: 100%; background: var(--muted); transition: width 80ms linear; }
+
+.tuner-strings { display: flex; flex-wrap: wrap; gap: 8px; }
+.tuner-string {
+  min-width: 56px; min-height: 52px; padding: 4px 10px 9px; border-radius: 10px; border: 1px solid var(--border);
+  background: var(--panel); color: var(--text); display: flex; flex-direction: column; align-items: center; justify-content: center;
+  cursor: pointer; font: inherit; position: relative;
+}
+.tuner-string:hover { border-color: var(--border-strong); }
+.tuner-string-note { font-weight: 700; font-size: 16px; }
+.tuner-string-num { font-size: 11px; color: var(--muted); }
+/* 鎖定（或「自動」）：粗外框；正在聽到的弦：底下一條粗線。不只靠顏色區分 */
+.tuner-string.active { border: 2px solid var(--accent); padding: 3px 9px 8px; background: var(--accent-soft); }
+.tuner-string.detected::after {
+  content: ''; position: absolute; left: 12px; right: 12px; bottom: 3px; height: 3px; border-radius: 2px; background: var(--text);
+}
+
+.tuner-display {
+  border: 1px solid var(--border); background: var(--panel); border-radius: 14px; padding: 18px 16px 14px;
+  display: flex; flex-direction: column; align-items: center; gap: 6px; transition: border-color 120ms;
+}
+.tuner-display.is-in { border: 2px solid var(--ok-text); padding: 17px 15px 13px; }
+.tuner-display.fading .tuner-note, .tuner-display.fading .tuner-needle { opacity: 0.55; }
+
+.tuner-note { display: flex; align-items: flex-start; gap: 10px; line-height: 1; }
+.tuner-note-name { font-size: 88px; font-weight: 700; letter-spacing: -2px; font-variant-numeric: tabular-nums; }
+.tuner-note-name sub { font-size: 30px; font-weight: 600; vertical-align: baseline; margin-left: 2px; letter-spacing: 0; }
+.tuner-mark { font-size: 34px; font-weight: 700; margin-top: 8px; color: var(--muted); }
+.is-in .tuner-mark { color: var(--ok-text); }
+.is-low .tuner-mark, .is-high .tuner-mark { color: var(--dl-text); }
+.tuner-hz { min-height: 1.2em; font-variant-numeric: tabular-nums; }
+
+.tuner-meter { width: 100%; max-width: 560px; margin-top: 4px; }
+.tuner-scale { position: relative; height: 56px; border-radius: 8px; background: var(--surface-2); overflow: hidden; }
+/* 準的區間：綠色底加斜線，不看顏色也分得出來 */
+.tuner-zone {
+  position: absolute; top: 0; bottom: 0; background: var(--ok-bg);
+  background-image: repeating-linear-gradient(45deg, transparent 0 4px, var(--ok-border) 4px 6px);
+  border-left: 2px solid var(--ok-text); border-right: 2px solid var(--ok-text);
+}
+.tuner-tick { position: absolute; bottom: 0; width: 1px; height: 14px; background: var(--border-strong); transform: translateX(-0.5px); }
+.tuner-tick.center { height: 100%; width: 2px; background: var(--muted); transform: translateX(-1px); }
+.tuner-needle {
+  position: absolute; top: 4px; bottom: 4px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--dl-text);
+  transition: left 90ms linear;
+}
+/* 準了：指針變寬、變綠 */
+.is-in .tuner-needle { width: 10px; margin-left: -5px; background: var(--ok-text); }
+/* 超出 ±50：指針貼邊、變成虛線 */
+.tuner-needle.off-scale { background: repeating-linear-gradient(to bottom, var(--dl-text) 0 6px, transparent 6px 10px); }
+.tuner-scale-labels { display: flex; justify-content: space-between; margin-top: 4px; font-variant-numeric: tabular-nums; }
+
+.tuner-verdict { font-size: 24px; font-weight: 700; min-height: 1.4em; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.is-in .tuner-verdict { color: var(--ok-text); }
+.is-low .tuner-verdict, .is-high .tuner-verdict { color: var(--dl-text); }
+.tuner-hint { min-height: 1.5em; text-align: center; color: var(--muted); }
+
+@media (prefers-reduced-motion: reduce) {
+  .tuner-needle, .tuner-level > span { transition: none; }
+}
+
+@media (max-width: 600px) {
+  .tuner-tunings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tuner-note-name { font-size: 72px; }
+  .tuner-strings { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .tuner-string { min-width: 0; padding: 4px 2px 9px; }
+  .tuner-string.active { padding: 3px 1px 8px; }
+  .tuner-display { padding: 14px 10px 12px; }
+  .tuner-display.is-in { padding: 13px 9px 11px; }
+}

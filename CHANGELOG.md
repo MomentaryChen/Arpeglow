@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Tuner at `/tuner`.** Tune a guitar (standard E A D G B E), a ukulele (standard high G or low G) or any note in chromatic mode with the microphone. The string you play is picked automatically, or you can lock one; a large note name, a −50…+50 cent meter with a marked in-tune zone (±5 cents) and text such as 「偏低 12 音分」 (12 cents flat) or 「準」 (in tune) show how far off it is, with a shape and text change, not only colour. The chosen tuning is remembered in this browser, the microphone stops when you leave the page, and the audio is analysed in the browser only. Tunings are data in `@arpeglow/midi-core/tunings`, so more instruments can be added as entries. There is no link to the page in the header yet.
+
 ## [3.4.0] - 2026-12-10
 
 Practice is no longer piano only: play along on guitar or ukulele with a fretboard and a TAB lane, or use a microphone instead of a MIDI keyboard. Guitar MIDI files play as written, and scores export for the chosen instrument. The mobile app stays at 0.1.0 and is not part of this site release.
