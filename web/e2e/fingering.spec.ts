@@ -50,9 +50,10 @@ for (const width of [1280, 360]) {
     expect(box!.x + box!.width).toBeLessThanOrEqual(width);
 
     if (SHOTS) {
-      await page.evaluate(() => document.querySelector('.tab-lane')?.scrollIntoView({ block: 'start' }));
-      await page.evaluate(() => window.scrollBy(0, -140));
-      await page.screenshot({ path: `${SHOTS}/guitar-melody-${width}.png`, fullPage: width < 400 });
+      // 截圖用：頁首不要黏在上面蓋住捲軸
+      await page.addStyleTag({ content: '.topbar { position: static !important; }' });
+      await lane.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `${SHOTS}/guitar-melody-${width}.png`, fullPage: true });
       await board.screenshot({ path: `${SHOTS}/fretboard-${width}.png` });
       await lane.screenshot({ path: `${SHOTS}/tab-lane-${width}.png` });
     }
@@ -75,6 +76,7 @@ test('吉他和弦練法：TAB 預設不顯示手指，指板照樣有手指', a
   await expect(page.getByRole('group', { name: '吉他指板' }).locator('.fret-finger').first()).toHaveText(/^[1-4]$/);
   if (SHOTS) {
     await page.locator('.tab-lane').getByRole('button', { name: '顯示手指' }).click();
+    await page.addStyleTag({ content: '.topbar { position: static !important; }' });
     await page.locator('.tab-lane').scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${SHOTS}/guitar-chords-1280.png` });
   }

@@ -208,20 +208,25 @@ export function initialSetup(
 
 const SHOW_FINGERS_KEY = 'yt2midi.tabFingers';
 
-/**
- * TAB 捲軸要不要顯示手指。使用者按過「顯示手指」就照他的選擇（這個瀏覽器記住）；
- * 沒按過：旋律練法預設顯示，和弦與照原譜預設不顯示。
- */
-export function loadShowFingers(method: PracticeMethod | undefined): boolean {
+/** 使用者按過「顯示手指」的選擇；沒按過（或讀不到）是 null */
+export function storedShowFingers(): boolean | null {
   let raw: string | null = null;
   try {
     raw = localStorage.getItem(SHOW_FINGERS_KEY);
   } catch {
-    /* 沒有 localStorage（無痕、測試環境）：用預設 */
+    /* 沒有 localStorage（無痕、測試環境）：當成沒選過 */
   }
-  if (raw === '1') return true;
-  if (raw === '0') return false;
+  return raw === '1' ? true : raw === '0' ? false : null;
+}
+
+/** 沒按過「顯示手指」時：旋律練法預設顯示，和弦與照原譜預設不顯示 */
+export function defaultShowFingers(method: PracticeMethod | undefined): boolean {
   return method === undefined || method === 'melody';
+}
+
+/** TAB 捲軸要不要顯示手指：使用者按過就照他的選擇（這個瀏覽器記住），沒按過看練法 */
+export function loadShowFingers(method: PracticeMethod | undefined): boolean {
+  return storedShowFingers() ?? defaultShowFingers(method);
 }
 
 export function saveShowFingers(on: boolean) {

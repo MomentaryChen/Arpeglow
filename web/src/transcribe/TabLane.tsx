@@ -3,7 +3,7 @@ import type { Note } from './engine';
 import type { Practice } from '@arpeglow/midi-core/practice'; // pragma: allowlist secret
 import { stringInstrument, type PracticeMethod } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
 import { useTheme } from '../theme';
-import { fingerSong, loadShowFingers, saveShowFingers, type Fingering } from './instrumentNotes';
+import { defaultShowFingers, fingerSong, saveShowFingers, storedShowFingers, type Fingering } from './instrumentNotes';
 import { pitchName } from './Fretboard';
 
 /** canvas 不吃 CSS 變數，深淺色各一組（顏色跟瀑布、指板一致） */
@@ -78,8 +78,8 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
   const [size, setSize] = useState({ w: 720, h: 220 });
   const theme = useTheme();
   /** 使用者按過「顯示手指」的選擇；沒按過是 null，照練法決定 */
-  const [fingerChoice, setFingerChoice] = useState<boolean | null>(null);
-  const showFingers = fingerChoice ?? loadShowFingers(method);
+  const [fingerChoice, setFingerChoice] = useState<boolean | null>(storedShowFingers);
+  const showFingers = fingerChoice ?? defaultShowFingers(method);
   const toggleFingers = () => {
     const next = !showFingers;
     setFingerChoice(next);

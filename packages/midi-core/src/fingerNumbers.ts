@@ -189,9 +189,22 @@ export function fingerNumbers(groups: readonly (readonly Fretting[])[], instrume
   const n = groups.length;
   if (!n) return [];
   const frettedOf = groups.map((g) => g.filter((s) => s.fret > 0).map((s) => s.fret));
-  const local = frettedOf.map((fretted) => {
+  // 先對按法庫：對上的組用按法的手指
+  const matches = groups.map((spots, i) => (spots.length >= 3 && frettedOf[i].length ? matchShape(spots, instrument) : null));
+  /**
+   * 對上按法、而且沒有空弦（封閉或可移動的按法）：把位就是食指那格，不然「第 1 把位」會配上按在第 2 格的食指。
+   * 有空弦的開放按法（例如 G 320003）照一般的範圍，C → G 之間才不會多出換把位。
+   */
+  const pinned = groups.map((spots, i) => {
+    const m = matches[i];
+    if (!m || spots.some((s) => s.fret === 0)) return null;
+    const index = spots.find((s) => m.fingers[s.string] === 1);
+    return index ? index.fret : null;
+  });
+  const local = frettedOf.map((fretted, i) => {
     const row: { cost: number; stretch: boolean }[] = [];
-    for (let p = 1; p <= P; p++) row[p] = localCost(fretted, p);
+    const pin = pinned[i];
+    for (let p = 1; p <= P; p++) row[p] = pin === null ? localCost(fretted, p) : { cost: p === pin ? 0 : Infinity, stretch: false };
     // 跨距太大（不該發生）：食指放最低那格
     if (row.slice(1).every((c) => c.cost === Infinity)) row[Math.min(P, Math.min(...fretted))] = { cost: 0, stretch: true };
     return row;
@@ -240,7 +253,7 @@ export function fingerNumbers(groups: readonly (readonly Fretting[])[], instrume
     const hasFretted = frettedOf[i].length > 0;
     let fingers: number[];
     let shape: string | undefined;
-    const matched = spots.length >= 3 && hasFretted ? matchShape(spots, instrument) : null;
+    const matched = matches[i];
     if (matched) {
       fingers = spots.map((s) => (s.fret === 0 ? 0 : (matched.fingers[s.string] ?? 0)));
       shape = matched.chord;

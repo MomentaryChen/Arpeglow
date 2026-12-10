@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { fingerName, fingerNumbers, type Fretting } from './fingerNumbers.ts';
-import { fingerSequence, GUITAR, UKULELE } from './instrument.ts';
+import { fingerSequence, GUITAR } from './instrument.ts';
 import { TUNINGS } from './tunings.ts';
 
 /** 吉他弦 index：0 = 6 弦 E2、1 = A、2 = D、3 = G、4 = B、5 = 1 弦 E4 */
@@ -104,6 +104,21 @@ describe('和弦：對上按法庫就用按法庫的手指', () => {
     assert.equal(r.barre?.fret, 3);
   });
 
+  test('封閉按法的把位就是食指那格：Bm x24432 在第 2 把位', () => {
+    for (const frets of ['x24432', 'x24442', '244222']) {
+      const [r] = fingerNumbers([chord(frets)], 'guitar');
+      assert.equal(r.position, 2, frets);
+      assert.equal(r.barre?.fret, 2, frets);
+      assert.equal(r.shiftTo, 2, frets);
+    }
+  });
+
+  test('開放和弦 C → G → C：都在第 1 把位，不換把位', () => {
+    const r = fingerNumbers([chord('x32010'), chord('320003'), chord('x32010')], 'guitar');
+    assert.deepEqual(r.map((g) => g.position), [1, 1, 1]);
+    assert.ok(r.every((g) => g.shiftTo === undefined));
+  });
+
   test('和弦練法只留三個音：是按法的一部分也用那個按法的手指', () => {
     // C 和弦的 C3 E3 C4（A 弦 3、D 弦 2、B 弦 1）
     const [r] = fingerNumbers([[{ string: A, fret: 3 }, { string: D, fret: 2 }, { string: B, fret: 1 }]], 'guitar');
@@ -147,13 +162,17 @@ describe('烏克麗麗', () => {
     });
   }
 
-  test('低音 G 的調弦按法一樣，手指也一樣', () => {
+  test('低音 G：4 弦低八度可以往下彈 G3 A3 B3（0 2 4 品），手指 0 2 4', () => {
+    // fingerNumbers 不看調弦只看弦與品，所以低音 G 也照樣用；這裡用只有低音 G 才有的音確認
     const lowG = TUNINGS.find((t) => t.id === 'ukulele-low-g')!;
-    assert.equal(lowG.strings.length, UKULELE.open.length);
-    assert.equal(lowG.strings[0], UKULELE.open[0] - 12);
-    for (const frets of ['0003', '0232', '2010']) {
-      assert.deepEqual(fingerNumbers([chord(frets)], 'ukulele'), fingerNumbers([chord(frets)], 'ukulele'));
-    }
+    assert.equal(lowG.strings[0], 55);
+    const line = [55, 57, 59].map((pitch) => [{ string: 0, fret: pitch - lowG.strings[0] }]);
+    assert.deepEqual(line.map((g) => g[0].fret), [0, 2, 4]);
+    const r = fingerNumbers(line, 'ukulele');
+    assert.deepEqual(fingersOf(r), [0, 2, 4]);
+    assert.ok(r.every((g) => g.position === 1 && !g.stretch));
+    // 和弦按法也一樣（C 0003）
+    assert.deepEqual(fingerNumbers([chord('0003')], 'ukulele')[0].fingers, [0, 0, 0, 3]);
   });
 
   test('單音旋律：C 大調在第 1 把位', () => {
