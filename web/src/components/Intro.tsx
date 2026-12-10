@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { InstrumentProfile } from '@arpeglow/midi-core/instrumentProfiles';
 import { demoMediaUrl } from '../demoMedia';
+import { useInstrument } from '../instrumentMode';
 import { Link } from '../router';
 import type { SiteConfig } from '../types';
 
@@ -33,6 +35,28 @@ const TOC: [id: string, label: string][] = [
   ['faq', '常見問題'],
   ['open-source', '原始碼公開'],
 ];
+
+/** 和弦模式（吉他、烏克麗麗）的目錄 */
+const CHORD_TOC: [id: string, label: string][] = [
+  ['features', '功能總覽'],
+  ['start', '怎麼開始'],
+  ['chord-sheet', '和弦譜怎麼寫'],
+  ['privacy', '隱私與安全'],
+  ['faq', '常見問題'],
+  ['piano', '彈鋼琴？'],
+  ['open-source', '原始碼公開'],
+];
+
+/** 和弦譜範例（語法見 @arpeglow/midi-core/chordSheet） */
+const SHEET_EXAMPLE = `{title: 小星星}
+{key: C}
+{capo: 0}
+{tempo: 90}
+
+[C]一閃一閃[F]亮[C]晶晶
+[F]滿天[C]都是[G]小[C]星星
+
+| C | F C | G | C |`;
 
 function ext(href: string, children: ReactNode) {
   return (
@@ -114,6 +138,7 @@ export function GitHubIcon({ size = 16 }: { size?: number }) {
 
 /** 網站介紹：功能、操作方式、隱私、常見問題與原始碼公開 */
 export function IntroPage({ config }: { config: SiteConfig }) {
+  const { profile } = useInstrument();
   const name = config.siteName;
 
   // 從其他頁面連到 /intro#xxx 時，捲到該段落（navigate 會先捲回頂端）
@@ -126,6 +151,8 @@ export function IntroPage({ config }: { config: SiteConfig }) {
     addEventListener('popstate', toHash);
     return () => removeEventListener('popstate', toHash);
   }, []);
+
+  if (profile.mode === 'chords') return <ChordIntro name={name} profile={profile} />;
 
   return (
     <article className="intro">
@@ -364,106 +391,305 @@ export function IntroPage({ config }: { config: SiteConfig }) {
         </details>
       </section>
 
-      <section id="open-source">
-        <h2>
-          <GitHubIcon size={18} /> 原始碼公開
-        </h2>
-        <p>
-          {name} 的前端、後端、音檔轉 MIDI 與管理後台程式碼全部公開在 {ext(REPO_URL, 'GitHub')}。從 v3.0.0 起以{' '}
-          {ext(`${REPO_URL}/blob/main/LICENSE`, 'Functional Source License 1.1（FSL-1.1-ALv2）')}{' '}
-          授權：原始碼公開，但不是 OSI 認可的開源授權。歡迎閱讀、自己架一個，或一起把它變得更好。
-        </p>
+      <OpenSourceSection name={name} />
+    </article>
+  );
+}
 
-        <h3>授權重點</h3>
-        <p className="muted small">以下是白話摘要，實際權利義務以 LICENSE 全文為準。</p>
-        <ul>
-          <li>
-            <strong>可以</strong>：使用、複製、修改、散布，包括內部使用、非商業的教育與研究、自己架來自己用。
-          </li>
-          <li>
-            <strong>不可以</strong>：競爭用途，也就是把它放進商業產品或服務提供給他人，用來取代 {name} 或提供實質相同的功能。
-          </li>
-          <li>
-            <strong>兩年後</strong>：每個版本發布滿兩年，也可以改依 Apache License 2.0 使用，屆時就沒有競爭用途的限制。
-          </li>
-          <li>
-            <strong>需要</strong>：散布時附上 LICENSE（或其連結），並保留著作權聲明；授權沿革見{' '}
-            {ext(`${REPO_URL}/blob/main/NOTICE`, 'NOTICE')}。
-          </li>
-          <li>
-            <strong>附帶</strong>：在允許的用途內，一併取得作者的專利使用權；若你主張本專案侵害專利，這項授權就會終止。
-          </li>
-          <li>
-            <strong>不提供</strong>：任何擔保，也不授權使用專案名稱或商標。
-          </li>
-          <li>
-            <strong>歡迎</strong>：在產品或網站中使用時註明「基於 Arpeglow（原 yt2MIDI）」並附上 {ext(REPO_URL, 'GitHub')} 連結。這是請求，不是授權要求。
-          </li>
-          <li>改用 FSL 之前公開的版本（到 v2.0.0 為止）仍可依 Apache-2.0 使用；v1.1.0 以前（含）的版本也仍可依 MIT 使用。</li>
-          <li>授權只涵蓋程式碼，不包含站上列出的 YouTube 影片與 MIDI 檔，它們的權利屬於各自的作者。</li>
-        </ul>
 
-        <h3>技術架構</h3>
-        <ul>
-          <li>前端：React + TypeScript，以 Vite 建置。</li>
-          <li>後端：Node.js + Fastify，PostgreSQL 存放搜尋快取與使用統計，透過 YouTube Data API 搜尋影片。</li>
-          <li>音檔轉 MIDI：Spotify Basic Pitch 模型以 TensorFlow.js 在瀏覽器中執行。</li>
-          <li>部署：單一 Docker 映像檔（後端 + 前端靜態檔），搭配 Docker Compose 與 PostgreSQL。</li>
-        </ul>
+/** 原始碼公開：兩種模式共用（頁尾與關於本站都連到 /intro#open-source） */
+function OpenSourceSection({ name }: { name: string }) {
+  return (
+    <section id="open-source">
+      <h2>
+        <GitHubIcon size={18} /> 原始碼公開
+      </h2>
+      <p>
+        {name} 的前端、後端、音檔轉 MIDI 與管理後台程式碼全部公開在 {ext(REPO_URL, 'GitHub')}。從 v3.0.0 起以{' '}
+        {ext(`${REPO_URL}/blob/main/LICENSE`, 'Functional Source License 1.1（FSL-1.1-ALv2）')}{' '}
+        授權：原始碼公開，但不是 OSI 認可的開源授權。歡迎閱讀、自己架一個，或一起把它變得更好。
+      </p>
 
-        <h3>自己架一個</h3>
-        <p>需要 Node.js 22 與一組 YouTube Data API 金鑰；資料庫可用 Docker 啟動。</p>
-        <pre className="os-code">
-          <code>{`git clone ${REPO_URL}.git
+      <h3>授權重點</h3>
+      <p className="muted small">以下是白話摘要，實際權利義務以 LICENSE 全文為準。</p>
+      <ul>
+        <li>
+          <strong>可以</strong>：使用、複製、修改、散布，包括內部使用、非商業的教育與研究、自己架來自己用。
+        </li>
+        <li>
+          <strong>不可以</strong>：競爭用途，也就是把它放進商業產品或服務提供給他人，用來取代 {name} 或提供實質相同的功能。
+        </li>
+        <li>
+          <strong>兩年後</strong>：每個版本發布滿兩年，也可以改依 Apache License 2.0 使用，屆時就沒有競爭用途的限制。
+        </li>
+        <li>
+          <strong>需要</strong>：散布時附上 LICENSE（或其連結），並保留著作權聲明；授權沿革見{' '}
+          {ext(`${REPO_URL}/blob/main/NOTICE`, 'NOTICE')}。
+        </li>
+        <li>
+          <strong>附帶</strong>：在允許的用途內，一併取得作者的專利使用權；若你主張本專案侵害專利，這項授權就會終止。
+        </li>
+        <li>
+          <strong>不提供</strong>：任何擔保，也不授權使用專案名稱或商標。
+        </li>
+        <li>
+          <strong>歡迎</strong>：在產品或網站中使用時註明「基於 Arpeglow（原 yt2MIDI）」並附上 {ext(REPO_URL, 'GitHub')} 連結。這是請求，不是授權要求。
+        </li>
+        <li>改用 FSL 之前公開的版本（到 v2.0.0 為止）仍可依 Apache-2.0 使用；v1.1.0 以前（含）的版本也仍可依 MIT 使用。</li>
+        <li>授權只涵蓋程式碼，不包含站上列出的 YouTube 影片與 MIDI 檔，它們的權利屬於各自的作者。</li>
+      </ul>
+
+      <h3>技術架構</h3>
+      <ul>
+        <li>前端：React + TypeScript，以 Vite 建置。</li>
+        <li>後端：Node.js + Fastify，PostgreSQL 存放搜尋快取與使用統計，透過 YouTube Data API 搜尋影片。</li>
+        <li>音檔轉 MIDI：Spotify Basic Pitch 模型以 TensorFlow.js 在瀏覽器中執行。</li>
+        <li>部署：單一 Docker 映像檔（後端 + 前端靜態檔），搭配 Docker Compose 與 PostgreSQL。</li>
+      </ul>
+
+      <h3>自己架一個</h3>
+      <p>需要 Node.js 22 與一組 YouTube Data API 金鑰；資料庫可用 Docker 啟動。</p>
+      <pre className="os-code">
+        <code>{`git clone ${REPO_URL}.git
 cd Arpeglow
 npm install
 npm run db:up   # 本機 PostgreSQL（選用）
 npm run dev     # http://localhost:5173`}</code>
-        </pre>
-        <p>正式部署、環境變數與管理後台設定請看 {ext(`${REPO_URL}#readme`, 'README')}。</p>
+      </pre>
+      <p>正式部署、環境變數與管理後台設定請看 {ext(`${REPO_URL}#readme`, 'README')}。</p>
 
-        <h3>參與貢獻</h3>
+      <h3>參與貢獻</h3>
+      <ul>
+        <li>發現 bug 或有想法：到 {ext(`${REPO_URL}/issues`, 'GitHub Issues')} 開 issue，附上重現步驟或截圖會很有幫助。</li>
+        <li>
+          想改程式：fork 後從 <code>develop</code> 開分支，送 Pull Request 回 <code>develop</code>；送出前請先跑過{' '}
+          <code>npm test</code>。
+        </li>
+        <li>
+          安全性問題請<strong>不要</strong>公開發 issue，改用<Link to="/about">關於本站</Link>裡的聯絡方式私下告知。
+        </li>
+      </ul>
+
+      <h3>致謝與第三方元件</h3>
+      <div className="os-table-wrap">
+        <table className="os-table">
+          <thead>
+            <tr>
+              <th>專案</th>
+              <th>用途</th>
+              <th>授權</th>
+            </tr>
+          </thead>
+          <tbody>
+            {THIRD_PARTY.map((p) => (
+              <tr key={p.name}>
+                <td>{ext(p.url, p.name)}</td>
+                <td>{p.use}</td>
+                <td>
+                  <code>{p.license}</code>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="muted small">完整的依賴清單見原始碼中的 package.json；各元件依其各自的授權使用。</p>
+
+      <p>
+        目前版本：<code>v{__APP_VERSION__}</code> · {ext(`${REPO_URL}/blob/main/CHANGELOG.md`, '更新紀錄')} ·{' '}
+        {ext(`${REPO_URL}/releases`, 'Releases')}
+      </p>
+    </section>
+  );
+}
+/**
+ * 和弦模式（吉他、烏克麗麗）的介紹：和弦譜、和弦圖、跟著節拍刷、移調夾與簡化、調音器。
+ * 不講 MIDI；只有「彈鋼琴？」與「原始碼公開」兩段提到鋼琴模式的功能。
+ */
+function ChordIntro({ name, profile }: { name: string; profile: InstrumentProfile }) {
+  const label = profile.label;
+  const strings = profile.tuning?.length;
+  return (
+    <article className="intro">
+      <header className="intro-hero">
+        <h1>認識 {name}</h1>
+        <p className="lead">
+          {name} 陪你<strong>拿起{label}，跟著刷</strong>：看著和弦譜，照和弦圖按好，跟著節拍和刷法換和弦。
+          先用調音器把弦調準，從示範曲〈小星星〉開始，再貼上自己的和弦譜。免費、不用註冊，而且原始碼公開。
+        </p>
+        <div className="intro-actions">
+          <Link to="/chords" className="btn primary lg">
+            🎸 開始練習
+          </Link>
+          <Link to="/tuner" className="btn lg">
+            🎚 調音器
+          </Link>
+          <a className="btn lg" href={REPO_URL} target="_blank" rel="noreferrer">
+            <GitHubIcon /> GitHub
+          </a>
+        </div>
+        <nav className="intro-toc" aria-label="本頁目錄">
+          {CHORD_TOC.map(([id, text]) => (
+            <a key={id} href={`#${id}`} className="chip">
+              {text}
+            </a>
+          ))}
+        </nav>
+      </header>
+
+      <section id="features">
+        <h2>功能總覽</h2>
+        <div className="intro-features">
+          <div className="feature">
+            <div className="feature-icon" aria-hidden>
+              🎸
+            </div>
+            <h3>和弦跟彈</h3>
+            <p>
+              和弦譜跟著節拍往前走，換和弦之前先提示下一個和弦的按法，照著刷法刷就好。可以先練內建示範曲〈小星星〉，也可以貼上自己的和弦譜，
+              存在這台裝置上，下次打開就能接著練。
+            </p>
+            <Link to="/chords" className="btn">
+              開始練習 →
+            </Link>
+          </div>
+          <div className="feature">
+            <div className="feature-icon" aria-hidden>
+              ✋
+            </div>
+            <h3>和弦圖、移調夾與簡化</h3>
+            <p>
+              每個和弦都畫出{label}的按法：哪根弦按第幾格、哪根是空弦。和弦太難按時可以換成簡化的按法；整首太高或太低可以移調，
+              也會建議移調夾（capo）夾在第幾格，讓你用好按的和弦彈同一個調。
+            </p>
+          </div>
+          <div className="feature">
+            <div className="feature-icon green" aria-hidden>
+              🎚
+            </div>
+            <h3>調音器</h3>
+            <p>用麥克風聽每一根弦，告訴你要轉緊還是轉鬆，調準了再開始彈。也可以切換成半音階模式，調任何一個音。</p>
+            <Link to="/tuner" className="btn">
+              打開調音器 →
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      <section id="start">
+        <h2>🎸 怎麼開始</h2>
+        <Steps
+          items={[
+            [
+              '先調音',
+              <>
+                打開<Link to="/tuner">調音器</Link>，允許網站使用麥克風，彈一根空弦，照畫面提示轉緊或轉鬆，
+                {strings ? `${strings} 根弦` : '每一根弦'}都調準了再開始。
+              </>,
+            ],
+            [
+              '練示範曲',
+              <>
+                到<Link to="/chords">練習</Link>彈示範曲〈小星星〉，只用到 C、F、G 三個常用和弦。先看和弦圖按好，再跟著節拍換和弦、照刷法刷。
+                跟不上就把速度調慢。
+              </>,
+            ],
+            [
+              '貼上自己的和弦譜',
+              <>
+                把網路上或自己寫的和弦譜文字貼上（寫法見下一段），存起來之後就在清單裡，下次直接打開。和弦太難按就用簡化或移調夾。
+              </>,
+            ],
+          ]}
+        />
+      </section>
+
+      <section id="chord-sheet">
+        <h2>📝 和弦譜怎麼寫</h2>
+        <p>和弦譜是純文字，寫法以常見的 ChordPro 格式為基礎，只用到其中一小部分：</p>
+        <pre className="os-code">
+          <code>{SHEET_EXAMPLE}</code>
+        </pre>
         <ul>
-          <li>發現 bug 或有想法：到 {ext(`${REPO_URL}/issues`, 'GitHub Issues')} 開 issue，附上重現步驟或截圖會很有幫助。</li>
           <li>
-            想改程式：fork 後從 <code>develop</code> 開分支，送 Pull Request 回 <code>develop</code>；送出前請先跑過{' '}
-            <code>npm test</code>。
+            <code>[C]一閃一閃</code>：和弦寫在方括號裡，放在要換和弦的那個字前面，中文、英文歌詞都可以。
           </li>
           <li>
-            安全性問題請<strong>不要</strong>公開發 issue，改用<Link to="/about">關於本站</Link>裡的聯絡方式私下告知。
+            <code>| C | F C | G |</code>：以 <code>|</code> 開頭的是小節行，用 <code>|</code> 分小節；一小節裡寫兩個和弦就各彈半小節，
+            空的小節代表前一個和弦繼續彈。
+          </li>
+          <li>
+            <code>{'{title: 歌名}'}</code>、<code>{'{key: G}'}</code>、<code>{'{capo: 2}'}</code>、<code>{'{tempo: 90}'}</code>
+            ：一行寫一項，分別是歌名、調、移調夾夾第幾格、速度（每分鐘幾拍）。也可以寫 <code>{'{artist: 歌手}'}</code>、
+            <code>{'{time: 3/4}'}</code>。
+          </li>
+          <li>
+            <code>[副歌]</code>、<code>主歌:</code> 或 <code>{'{chorus}'}</code> 是段落標籤；<code># …</code> 或{' '}
+            <code>{'{comment: …}'}</code> 是註解，不影響和弦。
+          </li>
+          <li>看不懂的和弦不會讓整份譜壞掉，會照原樣留著，跟彈時跳過。和弦寫在歌詞上一行、用空白對齊的格式目前不支援。</li>
+        </ul>
+      </section>
+
+      <section id="privacy">
+        <h2>🔒 隱私與安全</h2>
+        <ul>
+          <li>
+            <strong>和弦譜只存在這台裝置：</strong>你存的和弦譜放在瀏覽器裡（IndexedDB），不會上傳到伺服器。可以在清單上刪除，
+            或清除瀏覽器的網站資料一次刪除；換裝置、換瀏覽器或用無痕視窗就看不到，重要的譜請自己留一份。
+          </li>
+          <li>
+            <strong>麥克風聲音不上傳：</strong>調音器只在你的瀏覽器裡即時分析音高，不會錄成檔案，也不會上傳到伺服器；離開頁面就關掉麥克風。
+          </li>
+          <li>
+            <strong>設定記在瀏覽器：</strong>你選的樂器、調音器的定弦與跟彈的設定存在這個瀏覽器裡，方便下次接著用。
+          </li>
+          <li>
+            <strong>不需要帳號：</strong>不收集姓名或 email。詳見<Link to="/privacy">隱私權政策</Link>。
           </li>
         </ul>
+      </section>
 
-        <h3>致謝與第三方元件</h3>
-        <div className="os-table-wrap">
-          <table className="os-table">
-            <thead>
-              <tr>
-                <th>專案</th>
-                <th>用途</th>
-                <th>授權</th>
-              </tr>
-            </thead>
-            <tbody>
-              {THIRD_PARTY.map((p) => (
-                <tr key={p.name}>
-                  <td>{ext(p.url, p.name)}</td>
-                  <td>{p.use}</td>
-                  <td>
-                    <code>{p.license}</code>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className="muted small">完整的依賴清單見原始碼中的 package.json；各元件依其各自的授權使用。</p>
+      <section id="faq">
+        <h2>❓ 常見問題</h2>
+        <details>
+          <summary>要付費或註冊嗎？</summary>
+          <p>不用。所有功能都免費，也不需要帳號。</p>
+        </details>
+        <details>
+          <summary>和弦譜從哪裡來？</summary>
+          <p>
+            示範曲〈小星星〉可以直接練；其他歌請貼上你手邊的和弦譜，網路上找到的或自己寫的都可以，照<a href="#chord-sheet">上面的寫法</a>
+            稍微整理就能用。
+          </p>
+        </details>
+        <details>
+          <summary>換手機或電腦，和弦譜還在嗎？</summary>
+          <p>不在。和弦譜只存在這台裝置的瀏覽器裡，不會上傳，所以換裝置、換瀏覽器或清除網站資料就看不到。重要的譜請另外留一份文字。</p>
+        </details>
+        <details>
+          <summary>F 這種封閉和弦按不出來怎麼辦？</summary>
+          <p>打開簡化，把難按的和弦換成好按的按法；或照建議夾移調夾，用比較簡單的和弦彈同一個調。</p>
+        </details>
+        <details>
+          <summary>手機可以用嗎？</summary>
+          <p>可以。調音器需要允許網站使用麥克風；周圍太吵時，把手機靠近琴再彈一次。</p>
+        </details>
+        <details>
+          <summary>吉他和烏克麗麗可以切換嗎？</summary>
+          <p>可以，在最上面的「樂器」選單切換，和弦圖與調音器會跟著換成那把琴。</p>
+        </details>
+      </section>
 
+      <section id="piano">
+        <h2>🎹 彈鋼琴？</h2>
         <p>
-          目前版本：<code>v{__APP_VERSION__}</code> · {ext(`${REPO_URL}/blob/main/CHANGELOG.md`, '更新紀錄')} ·{' '}
-          {ext(`${REPO_URL}/releases`, 'Releases')}
+          在最上面的「樂器」選單換成鋼琴，就會回到鋼琴模式：看著瀑布音符跟著彈，用 yt2MIDI 找 MIDI，或把音檔轉成 MIDI。
+          鋼琴模式的練習頁也能把 MIDI 編成吉他、烏克麗麗彈得到的版本，看著指板和 TAB 捲軸跟著彈。
         </p>
       </section>
+
+      <OpenSourceSection name={name} />
     </article>
   );
 }

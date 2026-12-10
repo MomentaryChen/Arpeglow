@@ -165,3 +165,122 @@ test.describe('調音器（假的麥克風）', () => {
     expect(await ended()).toEqual(['ended']);
   });
 });
+
+test.describe('調音器的參考音', () => {
+  /**
+   * 模擬「喇叭的聲音被麥克風收回去」：接到 ctx.destination 的節點也同時接到一個 MediaStreamDestination，
+   * 假的 getUserMedia 就回傳它。所以參考音真的會進到麥克風分析——只有暫停聆聽才擋得住。
+   */
+  async function loopbackMic(page: Page) {
+    await page.addInitScript(() => {
+      const w = window as unknown as { ctxs: AudioContext[]; loopTone(hz: number, ms: number): void };
+      w.ctxs = [];
+      const Orig = window.AudioContext;
+      window.AudioContext = class extends Orig {
+        constructor(...args: ConstructorParameters<typeof AudioContext>) {
+          super(...args);
+          w.ctxs.push(this);
+        }
+      };
+      const loops = new WeakMap<BaseAudioContext, MediaStreamAudioDestinationNode>();
+      const loopOf = (ctx: BaseAudioContext) => {
+        let d = loops.get(ctx);
+        if (!d) {
+          d = (ctx as AudioContext).createMediaStreamDestination();
+          loops.set(ctx, d);
+        }
+        return d;
+      };
+      const connect = AudioNode.prototype.connect as (this: AudioNode, ...a: unknown[]) => unknown;
+      AudioNode.prototype.connect = function (this: AudioNode, ...a: unknown[]) {
+        const r = connect.apply(this, a);
+        if (a[0] instanceof AudioDestinationNode) connect.call(this, loopOf(this.context));
+        return r;
+      } as typeof AudioNode.prototype.connect;
+      navigator.mediaDevices.getUserMedia = async () => loopOf(w.ctxs[0]).stream;
+      // 對照組：不經過參考音、直接從「喇叭」放一個音，確認回授路徑是通的
+      w.loopTone = (hz, ms) => {
+        const ctx = w.ctxs[0];
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.frequency.value = hz;
+        g.gain.value = 0.3;
+        osc.connect(g).connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + ms / 1000);
+      };
+    });
+  }
+
+  /** 記下這段期間 tuner-note 出現過的所有文字 */
+  async function recordNotes(page: Page) {
+    await page.evaluate(() => {
+      const w = window as unknown as { seenNotes: string[]; seenTimer: number };
+      w.seenNotes = [];
+      w.seenTimer = window.setInterval(() => {
+        const t = document.querySelector('[data-testid="tuner-note"]')?.textContent ?? '';
+        if (!w.seenNotes.includes(t)) w.seenNotes.push(t);
+      }, 20);
+    });
+  }
+  const seenNotes = (page: Page) =>
+    page.evaluate(() => {
+      const w = window as unknown as { seenNotes: string[]; seenTimer: number };
+      window.clearInterval(w.seenTimer);
+      return w.seenNotes;
+    });
+
+  test('吉他參考音：喇叭的聲音回到麥克風也不會被當成你的弦；播完恢復聆聽', async ({ page }) => {
+    await noBackend(page);
+    await loopbackMic(page);
+    await page.goto('/tuner');
+    await expect(page.getByTestId('tuner-ref-status')).toContainText('吉他音色');
+    await page.getByRole('button', { name: /開啟麥克風/ }).click();
+    await expect(page.getByTestId('tuner-verdict')).toHaveText('在聽…');
+
+    await recordNotes(page);
+    const ref = page.getByRole('button', { name: '聽 A2（5 弦的音）' });
+    await ref.click();
+    await expect(ref).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('tuner-ref-status')).toContainText('正在播放 A2');
+    await expect(page.getByTestId('tuner-hint')).toContainText('暫停聆聽');
+    await expect(page.getByTestId('tuner-verdict')).toHaveText('參考音播放中');
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/tuner-reference.png`, fullPage: true });
+    // 播完（約 2.4 秒 + 餘量）自己恢復
+    await expect(ref).toHaveAttribute('aria-pressed', 'false', { timeout: 6000 });
+    await expect(page.getByTestId('tuner-verdict')).toHaveText('在聽…');
+    await page.waitForTimeout(500);
+    expect(await seenNotes(page)).toEqual(['–']);
+
+    // 對照組：同一條回授路徑放 A2，麥克風聽得到——上面沒認出來是因為暫停，不是因為路徑不通
+    await page.evaluate(() => (window as unknown as { loopTone(hz: number, ms: number): void }).loopTone(110, 2000));
+    await expect(page.getByTestId('tuner-note')).toHaveText('A2', { timeout: 5000 });
+  });
+
+  test('再點一次提早停；半音階模式是 A4 的簡單音；換定弦會停掉參考音', async ({ page }) => {
+    await noBackend(page);
+    await page.goto('/tuner?micmock');
+    await page.getByRole('button', { name: /開啟麥克風/ }).click();
+    const e2 = page.getByRole('button', { name: '聽 E2（6 弦的音）' });
+    await e2.click();
+    await expect(page.getByTestId('tuner-hint')).toContainText('暫停聆聽');
+    // 暫停中合成的撥弦聲不算
+    await recordNotes(page);
+    await tone(page, 110, 1200);
+    await page.waitForTimeout(1200);
+    expect(await seenNotes(page)).toEqual(['–']);
+    await e2.click();
+    await expect(e2).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByTestId('tuner-verdict')).toHaveText('在聽…');
+    await tone(page, 110);
+    await expect(page.getByTestId('tuner-note')).toHaveText('A2');
+
+    await page.getByRole('button', { name: '聽 B3（2 弦的音）' }).click();
+    await page.getByRole('radio', { name: /半音階/ }).click();
+    await expect(page.getByTestId('tuner-ref-status')).not.toContainText('正在播放');
+    const a4 = page.getByRole('button', { name: '聽 A4（440 Hz）' });
+    await a4.click();
+    await expect(page.getByTestId('tuner-ref-status')).toContainText('正在播放 A4');
+    await expect(a4).toHaveAttribute('aria-pressed', 'false', { timeout: 5000 });
+  });
+});

@@ -1,13 +1,21 @@
 import type { InstrumentProfile } from '@arpeglow/midi-core/instrumentProfiles';
 import { Link } from '../router';
-import { ChordDiagram, STARTER_CHORDS } from './ChordDiagram';
+import { chordShape, type ChordShape } from '@arpeglow/midi-core/chordShapes';
+import { ChordDiagram } from './ChordDiagram';
+
+/** 首頁示範的三個入門和弦；吉他 F 用簡單按法（xx3211） */
+function starterShapes(instrument: 'guitar' | 'ukulele'): ChordShape[] {
+  return ['C', 'F', 'G']
+    .map((name) => chordShape(name, instrument, { easy: instrument === 'guitar' && name === 'F' }))
+    .filter((s): s is ChordShape => s !== null);
+}
 
 /**
  * 和弦模式（吉他、烏克麗麗）的首頁：取代 MIDI 的主視覺與搜尋。
  * 不呼叫任何 API，不需要先同意；不出現找 MIDI、YouTube 影片與 MIDI 相關卡片。
  */
 export function ChordHome({ profile }: { profile: InstrumentProfile }) {
-  const shapes = STARTER_CHORDS[profile.id === 'ukulele' ? 'ukulele' : 'guitar'];
+  const shapes = starterShapes(profile.id === 'ukulele' ? 'ukulele' : 'guitar');
   return (
     <>
       <section className="hero chord-hero">
@@ -17,7 +25,7 @@ export function ChordHome({ profile }: { profile: InstrumentProfile }) {
         <p className="lead">看著和弦圖按好，跟著節拍刷。先從最常用的三個和弦開始。</p>
         <div className="chord-row" aria-label={`${profile.label}入門和弦`} role="group">
           {shapes.map((s) => (
-            <ChordDiagram key={s.name} shape={s} instrumentLabel={profile.label} />
+            <ChordDiagram key={s.chord} shape={s} instrumentLabel={profile.label} />
           ))}
         </div>
         <div className="hero-actions">

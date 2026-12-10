@@ -14,6 +14,7 @@ import {
   type TuneVerdict,
 } from '@arpeglow/midi-core/tunings';
 import { pitchName } from '../transcribe/computerKeys';
+import { playReference, stopReference, type ReferenceVoice } from './referenceTone';
 import { startTuner, stopTuner, tunerMockEnabled, useTunerMic } from './tunerMic';
 import './tuner.css';
 
@@ -28,6 +29,16 @@ function loadTuning(): Tuning {
     return tuningById(DEFAULT_TUNING_ID)!;
   }
 }
+
+/** 參考音用哪種音色：吉他、烏克麗麗用合成撥弦，半音階用簡單的音 */
+function referenceVoice(id: TuningId): ReferenceVoice {
+  if (id === 'guitar-standard') return 'guitar';
+  if (id === 'ukulele-standard' || id === 'ukulele-low-g') return 'ukulele';
+  return 'tone';
+}
+
+/** 半音階模式的參考音 */
+const CHROMATIC_REFERENCE = 69;
 
 function saveTuning(id: TuningId) {
   try {
@@ -48,9 +59,27 @@ export default function TunerPage() {
   const [tuning, setTuning] = useState<Tuning>(loadTuning);
   /** 鎖定的弦；null 是自動（聽到哪根就是哪根） */
   const [locked, setLocked] = useState<number | null>(null);
+  /** 正在播的參考音（MIDI 音高）；null 是沒有在播 */
+  const [refPitch, setRefPitch] = useState<number | null>(null);
 
-  // 離開頁面就關掉麥克風
-  useEffect(() => stopTuner, []);
+  // 離開頁面就關掉麥克風、停掉參考音
+  useEffect(
+    () => () => {
+      stopReference();
+      stopTuner();
+    },
+    [],
+  );
+
+  function toggleReference(pitch: number) {
+    if (refPitch === pitch) {
+      stopReference();
+      setRefPitch(null);
+      return;
+    }
+    playReference(pitch, referenceVoice(tuning.id), () => setRefPitch(null));
+    setRefPitch(pitch);
+  }
 
   useEffect(() => {
     const prev = document.title;
@@ -61,6 +90,8 @@ export default function TunerPage() {
   }, []);
 
   function pickTuning(t: Tuning) {
+    stopReference();
+    setRefPitch(null);
     setTuning(t);
     setLocked(null);
     saveTuning(t.id);
@@ -94,6 +125,7 @@ export default function TunerPage() {
 
   let hint: string;
   if (s.status !== 'on') hint = '';
+  else if (s.paused) hint = '播放參考音時暫停聆聽，播完再撥你的弦';
   else if (hz != null) {
     if (verdict === 'in') hint = hasStrings ? '這根弦準了，換下一根' : '音準了';
     else if (hasStrings) hint = verdict === 'low' ? '把弦轉緊一點（音會變高）' : '把弦放鬆一點（音會變低）';
@@ -103,7 +135,7 @@ export default function TunerPage() {
 
   // 給螢幕閱讀器的摘要：只在弦或判斷改變時更新，不跟著每一個音分念
   const spoken =
-    s.status !== 'on'
+    s.status !== 'on' || s.paused
       ? ''
       : target != null && verdict != null
         ? `${pitchName(target)}，${verdict === 'in' ? '準' : verdict === 'low' ? '偏低' : '偏高'}`
@@ -208,6 +240,8 @@ export default function TunerPage() {
               {verdict === 'in' && <span aria-hidden> ✓</span>}
               {verdict === 'high' && <span aria-hidden> ▶</span>}
             </>
+          ) : s.status === 'on' && s.paused ? (
+            <span className="muted">參考音播放中</span>
           ) : s.status === 'on' ? (
             <span className="muted">在聽…</span>
           ) : (
@@ -253,6 +287,31 @@ export default function TunerPage() {
           {locked == null ? '自動：撥哪根弦就調哪根。點一根弦可以鎖定，差很多時也不會跳到隔壁弦。' : `已鎖定 ${stringNumber(tuning, locked)} 弦，再點一次或按「自動」解除。`}
         </p>
       )}
+
+      <div className="tuner-ref" role="group" aria-label="參考音">
+        <span className="tuner-ref-label" aria-hidden>
+          參考音
+        </span>
+        {(hasStrings ? strings.map((pitch, i) => ({ pitch, i })) : [{ pitch: CHROMATIC_REFERENCE, i: -1 }]).map(({ pitch, i }) => (
+          <button
+            key={i}
+            type="button"
+            className={`tuner-ref-btn${refPitch === pitch ? ' playing' : ''}`}
+            aria-pressed={refPitch === pitch}
+            aria-label={`聽 ${pitchName(pitch)}${i >= 0 ? `（${stringNumber(tuning, i)} 弦的音）` : '（440 Hz）'}`}
+            onClick={() => toggleReference(pitch)}
+          >
+            <span aria-hidden>{refPitch === pitch ? '■' : '▶'}</span> {pitchName(pitch)}
+          </button>
+        ))}
+      </div>
+      <p className="muted small" data-testid="tuner-ref-status">
+        {refPitch != null
+          ? `正在播放 ${pitchName(refPitch)}。這段時間調音器暫停聆聽，不會把喇叭的聲音當成你的弦。`
+          : hasStrings
+            ? `點「▶」聽那根弦該有的音（${tuning.id === 'guitar-standard' ? '吉他' : '烏克麗麗'}音色），再撥自己的弦對照。播放時調音器會暫停聆聽。`
+            : '點「▶ A4」聽 440 Hz 的 A。播放時調音器會暫停聆聽。'}
+      </p>
 
       <p className="muted small">
         判斷標準：與目標音相差 ±{IN_TUNE_CENTS} 音分以內算準（100 音分 = 半音）。以 A4 = 440 Hz 為準。安靜的地方效果最好；手機請把麥克風朝向音孔。

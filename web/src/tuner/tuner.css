@@ -87,3 +87,19 @@
   .tuner-display { padding: 14px 10px 12px; }
   .tuner-display.is-in { padding: 13px 9px 11px; }
 }
+
+/* 參考音：點一下播放目標音，播放中再點一次停 */
+.tuner-ref { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tuner-ref-label { font-size: 13px; color: var(--muted); margin-right: 2px; }
+.tuner-ref-btn {
+  min-width: 56px; min-height: 44px; padding: 4px 10px; border-radius: 10px; border: 1px solid var(--border);
+  background: var(--panel); color: var(--text); cursor: pointer; font: inherit; font-size: 14px; font-variant-numeric: tabular-nums;
+}
+.tuner-ref-btn:hover { border-color: var(--border-strong); }
+.tuner-ref-btn.playing { border: 2px solid var(--accent); padding: 3px 9px; background: var(--accent-soft); font-weight: 700; }
+@media (max-width: 600px) {
+  .tuner-ref { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .tuner-ref-label { grid-column: 1 / -1; }
+  .tuner-ref-btn { min-width: 0; padding: 4px 2px; }
+  .tuner-ref-btn.playing { padding: 3px 1px; }
+}
