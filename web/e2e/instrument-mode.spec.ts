@@ -57,7 +57,13 @@ test('選吉他：導覽列與首頁換成和弦模式，沒有任何 MIDI，重
   await expect(page.getByRole('img', { name: /吉他 C 和弦/ })).toBeVisible();
   await expect(page.getByRole('img', { name: /吉他 F 和弦/ })).toBeVisible();
   await expect(page.getByRole('img', { name: /吉他 G 和弦/ })).toBeVisible();
-  await expect(page.getByRole('link', { name: '開始練示範曲〈小星星〉' })).toHaveAttribute('href', '/chords');
+  await expect(page.getByRole('link', { name: '開始練示範曲〈小星星〉' })).toHaveAttribute('href', '/chords/play?demo=twinkle');
+  await expect(page.getByRole('link', { name: '貼上和弦譜', exact: true })).toHaveAttribute('href', '/chords/edit');
+  await expect(page.getByRole('link', { name: '貼上和弦譜 →' })).toHaveAttribute('href', '/chords/edit');
+  await expect(page.getByRole('link', { name: '開始跟彈 →' })).toHaveAttribute('href', '/chords');
+  await expect(page.getByRole('heading', { level: 2, name: '找譜' })).toBeVisible();
+  await expect(page.getByRole('link', { name: '去找譜 →' })).toHaveAttribute('href', '/chords/find');
+  await expect(page.getByText('製作中')).toHaveCount(0);
   await expect(page.getByRole('link', { name: '調音器' }).first()).toHaveAttribute('href', '/tuner');
   await expect(page.getByRole('search')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: '你彈什麼？' })).toHaveCount(0);

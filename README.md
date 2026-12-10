@@ -200,8 +200,8 @@ The instrument menu in the header (for example 「鋼琴 ▾」, piano) sets the
 |---|---|
 | Tuner (`/tuner`) | Available. Standard guitar, ukulele (high or low G) or chromatic tuning with the microphone; the audio is analysed in the browser only. The tuning is stored as `yt2midi.tuning` |
 | Chord diagrams | Available on the chords home page (C, F, G for the chosen instrument) |
-| Chord play-along | In progress. The chord sheet moves with the beat, shows the next chord shape and a strumming pattern, and can simplify chords or suggest a capo. Player settings are stored as `yt2midi.chordPlay` |
-| My chord sheets | In progress. Paste or write a chord sheet and keep it on this device only (IndexedDB `arpeglow-chord-sheets`); it is never uploaded |
+| Chord play-along (`/chords/play`) | Available. The chord sheet moves with the beat, shows the next chord shape and a strumming pattern, strums the current chord along with the pattern in a synthesised guitar or ukulele sound (「和弦聲」, chord sound, can be turned off), and can simplify chords or suggest a capo. 「試聽」 (listen, `?listen=1`) just plays the chord accompaniment without a count-in (chords only, no melody). Player settings are stored as `yt2midi.chordPlay` |
+| My chord sheets (`/chords`, `/chords/edit`) | Available. Paste or write a chord sheet and keep it on this device only (IndexedDB `arpeglow-chord-sheets`); it is never uploaded |
 
 Chord sheets are plain text, a small subset of ChordPro (full syntax in `packages/midi-core/src/chordSheet.ts`):
 

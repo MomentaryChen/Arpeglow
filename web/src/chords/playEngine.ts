@@ -1,9 +1,10 @@
 /**
- * 跟彈的拍子時鐘與節拍器。拍子由 AudioContext 的時鐘推算（不靠 setInterval 計時，不會越走越偏）；
- * 計時器只負責「往前預排一小段節拍器聲音」與畫面更新。沒有 AudioContext 時退回 performance.now()，
- * 一樣能跟彈，只是沒有節拍器聲音。換算都在 playAlong.ts（有單元測試）。
+ * 跟彈的拍子時鐘、節拍器與和弦聲。拍子由 AudioContext 的時鐘推算（不靠 setInterval 計時，不會越走越偏）；
+ * 計時器只負責「往前預排一小段節拍器與刷弦聲音」與畫面更新。沒有 AudioContext 時退回 performance.now()，
+ * 一樣能跟彈，只是沒有聲音。換算都在 playAlong.ts，刷弦的排程在 strummer.ts（都有單元測試）。
  */
 import { scheduleClick } from '../transcribe/metronome';
+import { ChordStrummer, type StrumSong } from './strummer';
 import { beatAt, clickAccent, clickBeats, phaseAt, reanchor, timeAtBeat, wrapBeat, type Anchor, type Loop, type Phase } from './playAlong';
 
 /** 往前預排多久的節拍器（秒） */
@@ -16,6 +17,8 @@ export interface EngineConfig {
   totalBeats: number;
   beatsPerBar: number;
   metronome: boolean;
+  /** 照刷法刷出目前的和弦 */
+  chordSound: boolean;
   loop: Loop | null;
 }
 
@@ -24,6 +27,8 @@ type AudioCtor = typeof AudioContext;
 export class PlayEngine {
   private ctx: AudioContext | null = null;
   private out: GainNode | null = null;
+  private strummer: ChordStrummer | null = null;
+  private song: StrumSong | null = null;
   private anchor: Anchor | null = null;
   private runStart = 0;
   private countIn = 0;
@@ -66,24 +71,36 @@ export class PlayEngine {
         this.out = this.ctx.createGain();
         this.out.gain.value = 1;
         this.out.connect(this.ctx.destination);
+        this.strummer = new ChordStrummer(this.ctx, this.out);
       } catch {
         this.ctx = null;
         this.out = null;
+        this.strummer = null;
         return;
       }
     }
     // 沒有 resume 的話 currentTime 可能停著不動
-    if (this.ctx.state !== 'running') {
+    const ctx = this.ctx;
+    if (ctx.state !== 'running') {
       try {
-        await this.ctx.resume();
+        await ctx.resume();
       } catch {}
     }
+    // 等的時候可能被別的呼叫（prime、play、dispose）關掉或換掉了：交給它們
+    if (this.ctx !== ctx) return;
     // 還是跑不起來（例如瀏覽器擋自動播放）就退回 performance.now()，至少畫面能跟彈
-    if (this.ctx.state !== 'running') {
-      this.ctx.close().catch(() => {});
-      this.ctx = null;
-      this.out = null;
+    if (ctx.state !== 'running') this.closeAudio();
+  }
+
+  /** 第一次點頁面時呼叫：先把音訊叫起來（瀏覽器要使用者點過才放聲音），並把和弦的聲音算好 */
+  async prime() {
+    if (this.disposed || this.ctx) return;
+    await this.ensureAudio();
+    if (this.disposed) {
+      this.closeAudio();
+      return;
     }
+    if (this.cfg.chordSound) this.strummer?.setSong(this.song);
   }
 
   /** 從歌曲第 start 拍開始，先數 countIn 拍預備 */
@@ -96,10 +113,13 @@ export class PlayEngine {
       if (this.disposed) this.closeAudio();
       return;
     }
+    // 先把整首會用到的音算好（同步運算），再定第一拍的時間，第一下才不會晚
+    if (this.cfg.chordSound) this.strummer?.setSong(this.song);
     this.runStart = start;
     this.countIn = countIn;
     this.anchor = { time: this.now() + START_DELAY, beat: start - countIn, bpm: this.cfg.bpm };
     this.nextClick = Math.ceil(start - countIn);
+    this.strummer?.reset(start - countIn);
     this.pump();
     this.timer = setInterval(() => this.pump(), 25);
     const frame = () => {
@@ -113,10 +133,17 @@ export class PlayEngine {
 
   /** 暫停，回傳停在歌曲第幾拍（預備拍中暫停就是 runStart） */
   pause(): number {
+    return this.halt(true);
+  }
+
+  /** choke：正在響的弦也悶掉（使用者按暫停）；彈到最後自然結束時讓最後一個和弦響完 */
+  private halt(choke: boolean): number {
     this.run++;
     const pos = this.position();
     this.stopTimers();
     this.cancelClicks();
+    if (choke) this.strummer?.stopAll();
+    else this.strummer?.cancelPending();
     this.anchor = null;
     return pos;
   }
@@ -136,12 +163,16 @@ export class PlayEngine {
       return;
     }
     this.cancelClicks();
+    this.strummer?.stopAll();
     const t = this.now();
     this.anchor = { time: t, beat, bpm: this.cfg.bpm };
     this.runStart = beat;
     this.countIn = 0;
     this.nextClick = Math.ceil(beat);
+    this.strummer?.reset(beat);
     this.tick();
+    // 跳到的那一拍馬上排，不等下一次計時器（畫面重畫慢的手機上才不會被當成太晚而跳過）
+    this.pump();
   }
 
   setBpm(bpm: number) {
@@ -152,6 +183,7 @@ export class PlayEngine {
     this.anchor = reanchor(this.anchor, t, bpm);
     this.cancelClicks();
     this.nextClick = Math.ceil(beatAt(this.anchor, t));
+    this.restrum();
   }
 
   /** 換重複段落：先把目前位置折回舊段落裡，接著從同一個位置繼續 */
@@ -165,6 +197,7 @@ export class PlayEngine {
         this.runStart = Math.min(this.runStart, pos);
         this.cancelClicks();
         this.nextClick = Math.ceil(pos);
+        this.restrum();
       }
     }
     this.cfg.loop = loop;
@@ -173,6 +206,31 @@ export class PlayEngine {
   setMetronome(on: boolean) {
     this.cfg.metronome = on;
     if (!on) this.cancelClicks();
+  }
+
+  setChordSound(on: boolean) {
+    if (on === this.cfg.chordSound) return;
+    this.cfg.chordSound = on;
+    if (!on) {
+      this.strummer?.stopAll();
+      return;
+    }
+    this.strummer?.setSong(this.song);
+    this.restrum();
+  }
+
+  /** 換了要刷的和弦（移調、移調夾、簡化、樂器）或刷法；播放中從現在接著刷新的 */
+  setStrumSong(song: StrumSong | null) {
+    this.song = song;
+    if (this.cfg.chordSound) this.strummer?.setSong(song);
+    this.restrum();
+  }
+
+  /** 取消還沒響的刷弦，從現在的時鐘拍重新排（正在響的弦不悶掉） */
+  private restrum() {
+    if (!this.strummer) return;
+    this.strummer.cancelPending();
+    if (this.anchor) this.strummer.reset(beatAt(this.anchor, this.now()));
   }
 
   setSheet(totalBeats: number, beatsPerBar: number) {
@@ -192,6 +250,8 @@ export class PlayEngine {
   }
 
   private closeAudio() {
+    this.strummer?.dispose();
+    this.strummer = null;
     this.ctx?.close().catch(() => {});
     this.ctx = null;
     this.out = null;
@@ -202,7 +262,7 @@ export class PlayEngine {
     const raw = Math.max(beatAt(this.anchor, this.now()), this.runStart - this.countIn);
     const phase = phaseAt(raw, this.runStart, this.cfg.totalBeats, this.cfg.loop);
     if (phase.kind === 'end') {
-      this.pause();
+      this.halt(false);
       this.runStart = 0;
       this.onEnd();
       return;
@@ -224,6 +284,11 @@ export class PlayEngine {
       this.scheduled.push(scheduleClick(this.ctx, this.out, when, accent));
     }
     if (this.scheduled.length > 32) this.scheduled.splice(0, this.scheduled.length - 32);
+    if (this.strummer) {
+      if (this.cfg.chordSound) this.strummer.pump(this.anchor, horizon, this.runStart, this.cfg.totalBeats, this.cfg.loop);
+      // 關著的時候游標也往前走，打開時才不會補刷一堆
+      else this.strummer.reset(to);
+    }
   }
 
   private cancelClicks() {

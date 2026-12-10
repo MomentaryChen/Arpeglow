@@ -12,6 +12,8 @@ const UNDO_MS = 8000;
 export const playHref = (id: string) => `/chords/play?id=${encodeURIComponent(id)}`;
 export const editHref = (id: string) => `/chords/edit?id=${encodeURIComponent(id)}`;
 export const DEMO_HREF = '/chords/play?demo=twinkle';
+/** 試聽：只聽和弦伴奏，不數預備拍 */
+export const listenHref = (href: string) => `${href}&listen=1`;
 
 const INSTRUMENT_LABEL = { guitar: '吉他', ukulele: '烏克麗麗' } as const;
 
@@ -85,9 +87,14 @@ export function ChordHubPage({ profile }: { profile: InstrumentProfile }) {
             ))}
           </ul>
         </div>
-        <Link to={DEMO_HREF} className="btn primary lg">
-          開始練示範曲
-        </Link>
+        <div className="chord-demo-actions">
+          <Link to={listenHref(DEMO_HREF)} className="btn lg" aria-label="試聽示範曲〈小星星〉">
+            🎧 試聽
+          </Link>
+          <Link to={DEMO_HREF} className="btn primary lg">
+            開始練示範曲
+          </Link>
+        </div>
       </section>
 
       <section className="chord-mine" aria-labelledby="chord-mine-title">
@@ -170,6 +177,9 @@ function SheetItem({ sheet, onDelete }: { sheet: ChordSheetRecord; onDelete: () 
       <div className="sheet-actions">
         <Link to={playHref(sheet.id)} className="btn primary">
           練習
+        </Link>
+        <Link to={listenHref(playHref(sheet.id))} className="btn" aria-label={`試聽〈${sheet.title}〉`}>
+          試聽
         </Link>
         <Link to={editHref(sheet.id)} className="btn" aria-label={`編輯〈${sheet.title}〉`}>
           編輯

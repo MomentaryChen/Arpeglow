@@ -243,6 +243,113 @@ test('和弦圖：封閉、起始格與手指都寫在說明裡；移調後換�
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/play-desktop-db.png` });
 });
 
+test('和弦聲開關：預設開著，關掉之後記在 yt2midi.chordPlay，重新整理還是關的', async ({ page }) => {
+  await page.goto('/chords/play?demo=twinkle');
+  const toggle = page.getByRole('button', { name: /^和弦聲/ });
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  // 開關在節拍器旁邊
+  await expect(page.locator('.cp-toggle').nth(1)).toContainText('節拍器聲音');
+  await expect(page.locator('.cp-toggle').nth(2)).toContainText('和弦聲');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('yt2midi.chordPlay') ?? '{}'));
+  expect(saved.chordSound).toBe(false);
+  expect(saved.metronome).toBe(true);
+  await page.reload();
+  await expect(page.getByRole('button', { name: /^和弦聲/ })).toHaveAttribute('aria-pressed', 'false');
+  // 關著也能照常播放、暫停
+  await page.getByTestId('cp-play').click();
+  await expect(player(page)).toHaveAttribute('data-playing', 'true');
+  await page.getByTestId('cp-play').click();
+  await expect(player(page)).toHaveAttribute('data-playing', 'false');
+});
+
+/** 數刷了幾根弦：每根弦是一個 AudioBufferSourceNode（節拍器用的是 OscillatorNode，不算在內） */
+async function countStrings(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __strings: number };
+    w.__strings = 0;
+    const orig = AudioContext.prototype.createBufferSource;
+    AudioContext.prototype.createBufferSource = function (this: AudioContext) {
+      w.__strings++;
+      return orig.call(this);
+    };
+  });
+  return () => page.evaluate(() => (window as unknown as { __strings: number }).__strings);
+}
+
+test('試聽（?listen=1）：不數預備拍、和弦聲一定開、節拍器預設關，畫面一樣跟著走；切回練習照平常設定', async ({ page }) => {
+  const strings = await countStrings(page);
+  // 平常把和弦聲關掉：試聽還是要有聲音
+  await page.addInitScript(() => localStorage.setItem('yt2midi.chordPlay', JSON.stringify({ chordSound: false, metronome: true })));
+  await page.goto('/chords/play?demo=twinkle&listen=1');
+  await expect(player(page)).toHaveAttribute('data-mode', 'listen');
+  await expect(page.getByTestId('cp-listen-note')).toHaveText('試聽中：只會彈出和弦伴奏，沒有旋律');
+  await expect(page.getByRole('radio', { name: '🎧 試聽' })).toHaveAttribute('aria-checked', 'true');
+  const chordSound = page.getByRole('button', { name: /^和弦聲/ });
+  await expect(chordSound).toHaveAttribute('aria-pressed', 'true');
+  await expect(chordSound).toBeDisabled();
+  await expect(page.getByRole('button', { name: /^節拍器聲音/ })).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('button', { name: /^預備拍/ })).toBeDisabled();
+
+  for (let i = 0; i < 8; i++) await page.getByRole('button', { name: '快一點' }).click();
+  await page.getByTestId('cp-play').click();
+  await expect(player(page)).toHaveAttribute('data-playing', 'true');
+  // 沒有預備拍：馬上就是第一個和弦
+  await expect(page.getByTestId('cp-countin')).toHaveCount(0);
+  await expect(page.getByTestId('cp-status')).toHaveText('試聽中');
+  await expect(player(page)).toHaveAttribute('data-event', '1', { timeout: 4000 });
+  await expect(page.getByTestId('cp-current')).toHaveText('G');
+  // 真的有刷弦（C 五根弦起跳）
+  expect(await strings()).toBeGreaterThanOrEqual(5);
+
+  // 切回練習：停下來，設定回到平常（和弦聲關、節拍器開），試聽本身不存
+  await page.getByRole('radio', { name: '🎸 練習' }).click();
+  await expect(player(page)).toHaveAttribute('data-mode', 'practice');
+  await expect(player(page)).toHaveAttribute('data-playing', 'false');
+  await expect(page.getByTestId('cp-listen-note')).toHaveCount(0);
+  await expect(chordSound).toHaveAttribute('aria-pressed', 'false');
+  await expect(chordSound).toBeEnabled();
+  await expect(page.getByRole('button', { name: /^節拍器聲音/ })).toHaveAttribute('aria-pressed', 'true');
+  const saved = await page.evaluate(() => localStorage.getItem('yt2midi.chordPlay') ?? '');
+  expect(saved).not.toContain('listen');
+});
+
+test('練習模式按「試聽」：直接開始聽，不數預備拍', async ({ page }) => {
+  const strings = await countStrings(page);
+  await page.goto('/chords/play?demo=twinkle');
+  await expect(player(page)).toHaveAttribute('data-mode', 'practice');
+  await expect(page.getByTestId('cp-status')).toContainText('試聽');
+  await page.getByTestId('cp-listen').click();
+  await expect(player(page)).toHaveAttribute('data-mode', 'listen');
+  await expect(player(page)).toHaveAttribute('data-playing', 'true');
+  await expect(page.getByTestId('cp-countin')).toHaveCount(0);
+  await expect(page.getByTestId('cp-listen-note')).toBeVisible();
+  await expect.poll(strings, { timeout: 3000 }).toBeGreaterThanOrEqual(5);
+  await page.keyboard.press('Space');
+  await expect(player(page)).toHaveAttribute('data-playing', 'false');
+});
+
+test('360px 試聽中：不會橫向捲動，仍看得到「試聽中」', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/chords/play?demo=twinkle&listen=1');
+  await page.getByTestId('cp-play').click();
+  await expect(player(page)).toHaveAttribute('data-playing', 'true');
+  await expect(page.getByTestId('cp-listen-note')).toBeVisible();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test('首頁：示範曲按鈕打開跟彈，貼上和弦譜打開編輯器', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: '開始練示範曲〈小星星〉' }).click();
+  await expect(page).toHaveURL(/\/chords\/play\?demo=twinkle$/);
+  await expect(page.getByRole('heading', { level: 1, name: '小星星' })).toBeVisible();
+  await page.goto('/');
+  await page.getByRole('link', { name: '貼上和弦譜', exact: true }).click();
+  await expect(page).toHaveURL(/\/chords\/edit$/);
+});
+
 test('首頁的三個和弦圖來自和弦庫（吉他 F 用簡單按法）', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('img', { name: /^吉他 C 和弦：6 弦不彈、5 弦第 3 格無名指/ })).toBeVisible();

@@ -98,6 +98,10 @@
 .cp-btn:disabled { opacity: 0.45; cursor: default; }
 .cp-btn.is-on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); }
 .cp-btn-text { font-size: 14px; font-weight: 600; }
+.cp-mode { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; }
+.cp-listen-note { margin: 0; font-size: 13px; color: var(--muted); }
+.cp-listen-note strong { color: var(--accent-text); }
+.cp-toggle:disabled { opacity: 0.6; cursor: default; }
 .cp-transport { display: grid; grid-template-columns: 1fr 1.6fr 1fr 1fr; gap: 8px; }
 .cp-transport .cp-btn { min-height: 54px; padding: 0 6px; }
 .cp-play { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-size: 20px; }
@@ -215,7 +219,8 @@ html.cp-full-open { overflow: hidden; }
 .cp-root.is-compact .cp-tempo,
 .cp-root.is-compact .cp-status,
 .cp-root.is-compact .cp-strum-pick,
-.cp-root.is-compact .cp-settings { display: none; }
+.cp-root.is-compact .cp-settings,
+.cp-root.is-compact .cp-mode .cp-switch { display: none; }
 .cp-root.is-compact .cp-layout { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
 .cp-root.is-compact .cp-main { flex: none; gap: 6px; }
 .cp-root.is-compact .cp-now, .cp-root.is-compact .cp-next { padding: 6px 8px 8px; }
