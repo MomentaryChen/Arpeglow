@@ -16,7 +16,10 @@
  *   和弦落在一個全形字的中間就放在那個字前面；超過歌詞結尾就接在最後。
  * - 下面沒有歌詞的和弦行 → 小節行 `| C | G |`（原本有 `|` 就照原本分小節，沒有就一個和弦一小節）。
  * - `Capo 2`、`capo on 1st`、`移調夾 2`、`Key: G`、`原調：A` 這類整行的說明 → `{capo: 2}`、`{key: G}`；
- *   `Capo 2 (彈 G 調)` 後面的字變成註解。
+ *   `Capo 2 (彈 G 調)` 後面的字變成註解。`拍號：3/4`、`Time: 6/8` → `{time: 3/4}`；`BPM 72`、`速度：72`、`♩=72` → `{tempo: 72}`。
+ * - 小節：和弦行裡有 `|` 就照 `|` 分（整行前後都是 `|` 的 `| Am . F . |` 也算一小節），
+ *   沒有 `|` 但有單獨的 `/`（`C G / Am F`）就照 `/` 分；都沒有就一個和弦一小節。
+ * - 和弦行裡整個包在括號裡、又不是和弦的字（`(輕刷)`）是備註，不算看不懂的字；沒有歌詞時變成註解。
  * - 和弦行裡的 `-`、`→`、`//`、`,`、`||:`、把和弦包起來的括號 `( … )` 當成分隔記號；
  *   `(x2)`、`Amx3`、`( C G ) x 2` 的重複次數變成註解。
  *   以 `|` 開頭但夾著這些記號的行也會轉換，本來就看得懂的 `| C | G |` 不動。
@@ -68,7 +71,7 @@ export function displayWidth(line: string): number {
 interface Token {
   text: string;
   col: number;
-  kind: 'chord' | 'bar' | 'repeat' | 'other';
+  kind: 'chord' | 'bar' | 'repeat' | 'other' | 'note';
 }
 
 /** 和弦行裡可以出現、但不是和弦的記號 */
@@ -136,6 +139,8 @@ function classify(raw: string, col: number): Token {
   if (BAR_RE.test(text)) return { text, col, kind: 'bar' };
   if (REPEAT_RE.test(text)) return { text, col, kind: 'repeat' };
   if (NC_RE.test(text)) return { text: 'N.C.', col, kind: 'other' };
+  // 整個包在括號裡的備註（`(輕刷)`、`（漸強）`）
+  if (/^\([^()]+\)$/.test(text)) return { text: text.slice(1, -1), col, kind: 'note' };
   return { text, col, kind: 'other' };
 }
 
@@ -184,22 +189,30 @@ const CAPO_RE = /^(?:capo|移調夾|移调夹|變調夾|变调夹|夾|夹)\s*[:�
 /** 以移調夾說明開頭、後面還有別的字（`Capo 2 (彈 G 調)`） */
 const CAPO_PREFIX_RE = /^((?:capo|移調夾|移调夹|變調夾|变调夹)\s*[:：]?\s*(?:on\s*(?:the\s*)?)?(?:第\s*)?\d{1,2}\s*(?:st|nd|rd|th)?\s*(?:格|品|fret)?)\s*[(（,，:：-]\s*(.+?)[)）]?$/i;
 const KEY_RE = /^(?:key|原調|調性|調)\s*[:：=]?\s*([A-G][#b♯♭]?m?)\s*(?:調)?$/i;
+/** 拍號（`/` 在切分之前已經換成 ∕，免得被當成分隔） */
+const TIME_RE = /^(?:time(?:\s*signature)?|拍號|拍子|节拍|拍号|節拍)\s*[:：=]?\s*(\d{1,2})\s*∕\s*(\d{1,2})\s*(?:拍)?$/i;
+const TEMPO_RE = /^(?:(?:bpm|tempo|速度|♩|♪)\s*[:：=]?\s*(\d{2,3})\s*(?:bpm)?|(\d{2,3})\s*bpm)$/i;
 
 /** 整行是移調夾／調的說明（可以兩個寫在一起，例如 `Capo 2, Key: G`）就回傳對應的指令，否則 null */
 function metaLine(line: string): string[] | null {
   const trimmed = line.trim();
   if (!trimmed) return null;
+  // 拍號的 3/4：先把數字之間的 / 換掉，才不會被下面當成分隔記號切開
   const parts = trimmed
+    .replace(/(\d)\s*\/\s*(\d)/g, '$1∕$2')
     .split(/[,，;；/、｜]|\s{2,}|　/)
     .map((p) => p.trim().replace(/[。.]$/, ''))
     .filter(Boolean);
   if (!parts.length) return null;
+  // 整行都是說明（`Capo 2, 拍號 3/4, ♩=90`）優先；不是的話才看「Capo 2 後面接備註」
+  const all = metaLineParts(parts);
+  if (all) return all;
   const prefix = CAPO_PREFIX_RE.exec(trimmed);
-  if (prefix && !metaLineParts([prefix[2]])) {
+  if (prefix) {
     const capo = metaLineParts([prefix[1]]);
     if (capo) return [...capo, `{comment: ${prefix[2].trim()}}`];
   }
-  return metaLineParts(parts);
+  return null;
 }
 
 function metaLineParts(parts: string[]): string[] | null {
@@ -207,8 +220,12 @@ function metaLineParts(parts: string[]): string[] | null {
   for (const p of parts) {
     const capo = CAPO_RE.exec(p);
     const key = KEY_RE.exec(p);
+    const time = TIME_RE.exec(p);
+    const tempo = TEMPO_RE.exec(p);
     if (capo) out.push(`{capo: ${Number(capo[1])}}`);
     else if (key && isChordName(key[1])) out.push(`{key: ${key[1]}}`);
+    else if (time && Number(time[1]) > 0 && [1, 2, 4, 8, 16].includes(Number(time[2]))) out.push(`{time: ${Number(time[1])}/${Number(time[2])}}`);
+    else if (tempo && Number(tempo[1] ?? tempo[2]) >= 30 && Number(tempo[1] ?? tempo[2]) <= 300) out.push(`{tempo: ${Number(tempo[1] ?? tempo[2])}}`);
     else return null;
   }
   return out;
@@ -239,27 +256,39 @@ function toBars(line: ChordLine): string[] {
   const bars: string[][] = [[]];
   // 只有夾在和弦之間的 | 才算分小節（開頭的 `||:`、結尾的 `|` 不算）
   const isChord = (t: Token) => t.kind === 'chord' || t.kind === 'other';
-  const hasPipes = line.tokens.some(
-    (t, i) => t.text === '|' && line.tokens.slice(0, i).some(isChord) && line.tokens.slice(i + 1).some(isChord),
-  );
+  const between = (sep: string) =>
+    line.tokens.some((t, i) => t.text === sep && line.tokens.slice(0, i).some(isChord) && line.tokens.slice(i + 1).some(isChord));
+  // 前後都是單獨的 `|`（`| Am . F . |`）：整行就是一小節，不是一個和弦一小節
+  const marks = line.tokens.filter((t) => t.kind !== 'repeat' && t.kind !== 'note');
+  const bounded =
+    marks.length > 2 && marks[0].text === '|' && marks[1].text !== '|' && marks[marks.length - 1].text === '|' && marks[marks.length - 2].text !== '|';
+  const hasPipes = between('|') || bounded;
+  // 沒有 `|` 時，單獨的 `/` 也是小節線（`C G / Am F`）；`//` 照舊只是分隔記號
+  const sep = hasPipes ? '|' : between('/') ? '/' : null;
   const repeats: string[] = [];
+  const notes: string[] = [];
   for (const t of line.tokens) {
-    if (t.text === '|') {
+    if (t.text === sep) {
       if (bars[bars.length - 1].length) bars.push([]);
       continue;
     }
+    if (t.text === '|') continue;
     if (t.kind === 'repeat') {
       repeats.push(t.text.replace(/[()]/g, ''));
       continue;
     }
+    if (t.kind === 'note') {
+      notes.push(t.text);
+      continue;
+    }
     if (t.kind === 'bar') continue;
-    if (hasPipes) bars[bars.length - 1].push(t.text);
+    if (sep) bars[bars.length - 1].push(t.text);
     else bars.push([t.text]);
   }
   const filled = bars.filter((b) => b.length);
   const out: string[] = [];
   if (filled.length) out.push('| ' + filled.map((b) => b.join(' ')).join(' | ') + ' |');
-  if (repeats.length) out.push(`{comment: ${repeats.join(' ')}}`);
+  if (repeats.length || notes.length) out.push(`{comment: ${[...repeats, ...notes].join(' ')}}`);
   return out;
 }
 
@@ -322,6 +351,8 @@ export function convertChordsOverLyrics(text: string): string {
     const next = lines[i + 1];
     const chords = cl.tokens.filter((t) => t.kind === 'chord' || t.kind === 'other');
     if (!cl.label && chords.length && isLyricLine(next)) {
+      const notes = cl.tokens.filter((t) => t.kind === 'note').map((t) => t.text);
+      if (notes.length) out.push(`{comment: ${notes.join(' ')}}`);
       out.push(mergeIntoLyrics(chords, next));
       i++;
       continue;
