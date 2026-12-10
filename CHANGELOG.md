@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Play with the microphone.** On the practice page, turn the microphone on and hum, whistle, or play one note at a time. A steady pitch becomes a key: it lights up, the built-in piano can sound it, and recording and play-along count it. Safari and iPhone / iPad can use this where Web MIDI is missing. Chords are still one note at a time.
+- **Play with the microphone.** On the practice page, turn the microphone on and hum, whistle, or play one note at a time. A steady pitch becomes a key: it lights up, the built-in piano can sound it, and recording and play-along count it. Safari and iPhone / iPad can use this where Web MIDI is missing. Chords are still one note at a time. The mobile app (still 0.1.0) has the same control on the player; a new development build is required so the microphone permission is in the native project.
 
 ## [3.3.0] - 2026-12-09
 

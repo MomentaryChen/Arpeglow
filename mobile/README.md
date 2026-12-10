@@ -24,6 +24,12 @@ built separately and plugs into one function (see [MIDI](#midi-what-is-mocked-an
 - **On-screen multi-touch keyboard**: chords, several fingers, slide between keys. Keys are sounded and fed into the
   `MidiHub` as source `'screen'`, exactly like the web app. The visible range is fitted to the song and the
   screen width (keys stay ≥ 26 px wide); ◀ ▶ shift it by an octave.
+- **Microphone, one note at a time**: 「🎤 麥克風」 listens with `react-native-audio-api` (no file is written) and
+  midi-core's `pitchInput`. A steady hum, whistle, or single note becomes a key, lights it, can sound the built-in
+  piano, and counts in play-along. Chords are still one note after another. The app version stays 0.1.0; picking
+  this up on a device needs a new `expo prebuild` so iOS gets the microphone usage text and Android gets
+  `RECORD_AUDIO`. Use headphones so the piano is not heard by the microphone again. Leaving the player or
+  backgrounding the app turns the microphone off.
 - **Play-along practice** (midi-core `practice`): playback waits at each group of notes until you play it (both
   hands, right or left), wrong keys flash red, correct ones burst green, accuracy at the end. A "示範彈奏"
   (demo player) switch lets the fake MIDI piano play the expected notes, which exercises the device input path.
@@ -116,6 +122,7 @@ src/
   audio/samples.ts        sample list / onset / nearest sample (from web's piano.ts)
   audio/pianoAssets.ts    requires the mp3s from web/public/samples/piano, decodes them
   audio/context.ts        the react-native-audio-api AudioContext
+  audio/micPitch.ts       microphone → pitchInput → MidiHub source 'mic' (native; not imported by unit tests)
   midi/hub.ts             the app's MidiHub and the MIDI access provider (the swap point)
   midi/fakeAccess.ts      fake AccessLike: virtual piano + virtual output, plug / unplug
   keyboard/layout.ts      key geometry (web's keyRect, for a visible range), hit testing, range fitting
