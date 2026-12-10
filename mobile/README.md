@@ -50,7 +50,11 @@ the amber accent, and no MIDI on any of its screens.
 - **Play-along**: the current chord with its diagram (midi-core `chordShape`), the next chord with a countdown, beat
   dots, the strumming pattern with the current stroke lit, the sheet that scrolls to the current line (tap a chord to
   jump), tempo, count-in, metronome, chord sound, capo (easiest positions starred), transpose, simplify, loop the current
-  line, 練習 / 🎧 試聽 (practise / listen), restart. The screen stays awake while playing (expo-keep-awake).
+  line, 練習 / 🎧 試聽 (practise / listen), restart. The screen stays awake while playing (expo-keep-awake). For saved
+  sheets (not the demo), the settings have 「這一段每個和弦」 (each chord in this part): 8 / 4 / 2 / 1 beats in 4/4 for
+  the part being played (parts are split by blank lines or section labels; bar-line parts follow their bar lines). It
+  rewrites that part's `{beats}` lines (midi-core `rebeatBlock` / `setBlockBeats`), saves the sheet back and jumps to
+  the start of the same line in the new timing.
 - **Sound**: the metronome and the strums use the web's synthesised plucked-string voice (Karplus–Strong, no samples),
   ported onto `react-native-audio-api`. Tones are rendered in JS, one per timer tick in the background (「和弦聲準備中」),
   because Hermes renders much slower than a browser; until all tones of the song are ready only the metronome plays.
@@ -157,24 +161,19 @@ src/
   stage/Stage.tsx         frame loop, Skia canvas, touch layer
   instrumentMode.ts       piano / guitar / ukulele choice (midi-core instrumentProfiles), persisted
   storage/                JSON settings (jsonKV), app storage singletons, expo-file-system text files (native)
-  chords/playAlong.ts     port of web/src/chords/playAlong.ts: sheet prep, beat clock, next chord, strum patterns, capo
   chords/playEngine.ts    beat clock + metronome + strums on the shared AudioContext (injectable clock / timers, tested)
-  chords/strummer.ts      port of web's strummer (+ one-tone-at-a-time warm-up)
-  chords/stringVoice.ts   port of web/src/audio/stringVoice.ts on the structural audio types
-  chords/pluckDsp.ts      port of web/src/audio/pluckDsp.ts (pure Karplus–Strong synthesis)
-  chords/sheetStore.ts    my chord sheets (web's SheetStore + a JSON-file backend)
-  chords/sheetText.ts     port of web/src/chords/sheetText.ts (summary, title, edited time)
+  chords/playSource.ts    which sheet the play-along plays (demo or a saved sheet)
   chords/SheetView.tsx    chords-over-lyrics rendering (editor preview, play-along sheet)
   chords/ChordDiagram.tsx chord diagram drawn with Views
   screens/chords/         ChordHubScreen, ChordEditorScreen, ChordPlayScreen
 ```
 
-- **Ported web logic**: the chord play-along rules, the string voice and the sheet store live in `web/src`, not in
-  midi-core, so `mobile/src/chords` carries copies (each file says where it came from) with the web's tests. Change
-  both when changing one; moving them into midi-core would remove the copies.
 - **Shared logic** comes from `@arpeglow/midi-core` (TypeScript source, resolved by Metro from the workspace):
   MIDI parsing (`midiFile`), practice rules (`practice`: steps, hand split, judging, statistics), `MidiHub` and
-  message parsing (`midiDevice`), timing / key names, MIDI encoding for the demo song.
+  message parsing (`midiDevice`), timing / key names, MIDI encoding for the demo song, and the chord mode's
+  platform-independent parts shared with the web: play-along rules (`playAlong`), strum scheduling (`strummer`),
+  the plucked-string voice (`stringVoice`, `pluckDsp`, on the structural audio types in `audioTypes`), sheet text
+  helpers (`sheetText`) and the sheet store with its JSON-file backend (`chordSheetStore`).
 - **Clock**: in listen mode the audio clock (`AudioContext.currentTime`) drives the position, so what you see is what
   you hear; in practice mode the engine advances the position per frame and holds it at the next step
   (`Practice.advance`), as on the web.
@@ -230,6 +229,6 @@ Also mocked / not yet done:
 ## Credits
 
 Piano samples: **Salamander Grand Piano V3** by Alexander Holm, licensed under
-[CC BY 3.0](http://creativecommons.org/licenses/by/3.0/) — downmixed to mono, trimmed to 5 s and re-encoded for this
+[CC BY 3.0](http://creativecommons.org/licenses/by/3.0/) — downmixed to mono, trimmed by register (14 s in the bass, up to 12 s in the middle, the whole recording at the top) and re-encoded for this
 project (see `web/public/samples/piano/LICENSE.txt`; the app bundles those same files). The credit is also shown on
 the app's home screen.

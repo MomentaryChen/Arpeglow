@@ -1,15 +1,16 @@
 /**
- * 吉他 / 烏克麗麗的音色（瀏覽器）。波形在 pluckDsp.ts 算（Karplus–Strong），這裡負責：
+ * 吉他 / 烏克麗麗的音色（瀏覽器與 App 共用，音訊型別見 audioTypes.ts）。波形在 pluckDsp.ts 算（Karplus–Strong），這裡負責：
  * - 每個（樂器、材質、音高、力度層、取樣率）算一次放進 AudioBuffer 快取，之後只是重播；
  * - 照 AudioContext 的時鐘精準排程（when 是 ctx.currentTime 的秒數）；
  * - 同一根弦再撥會先把前一個音悶掉（一根弦同時只響一個音），總聲部數有上限；
- * - 每個聲部只有 AudioBufferSourceNode → GainNode 兩個節點，播完（onended）就斷開，不留節點。
+ * - 每個聲部只有 BufferSourceLike → GainNode 兩個節點，播完（onended）就斷開，不留節點。
  *
  * 手機成本：重播 buffer 幾乎不吃 CPU；第一次用到某個音要先算（Node 量約 2–8 ms／音），
  * 所以要刷弦前可以先呼叫 warmStringVoice 把會用到的音算好。
  */
-import type { ChordShape } from '@arpeglow/midi-core/chordShapes';
-import { GUITAR, UKULELE } from '@arpeglow/midi-core/instrument';
+import type { ChordShape } from './chordShapes';
+import type { AudioNodeLike, BufferContextLike, BufferSourceLike, GainNodeLike, PcmBufferLike } from './audioTypes';
+import { GUITAR, UKULELE } from './instrument';
 import {
   defaultTimbre,
   renderChuck,
@@ -73,8 +74,8 @@ export interface PlayStrumOptions {
 }
 
 interface Voice {
-  src: AudioBufferSourceNode;
-  gain: GainNode;
+  src: BufferSourceLike;
+  gain: GainNodeLike;
   instrument: StringInstrumentId;
   stringKey: string | null;
   when: number;
@@ -85,14 +86,14 @@ interface Voice {
 }
 
 interface CtxState {
-  buffers: Map<string, AudioBuffer>;
+  buffers: Map<string, PcmBufferLike>;
   voices: Set<Voice>;
   byString: Map<string, Voice>;
 }
 
-const states = new WeakMap<BaseAudioContext, CtxState>();
+const states = new WeakMap<BufferContextLike, CtxState>();
 
-function stateOf(ctx: BaseAudioContext): CtxState {
+function stateOf(ctx: BufferContextLike): CtxState {
   let s = states.get(ctx);
   if (!s) {
     s = { buffers: new Map(), voices: new Set(), byString: new Map() };
@@ -108,7 +109,7 @@ export function openStrings(instrument: StringInstrumentId): readonly number[] {
 const midiHz = (pitch: number) => 440 * 2 ** ((pitch - 69) / 12);
 
 /** 快取：Map 的插入順序就是 LRU，用到就移到最後 */
-function cached(ctx: BaseAudioContext, key: string, make: () => Float32Array): AudioBuffer {
+function cached(ctx: BufferContextLike, key: string, make: () => Float32Array): PcmBufferLike {
   const s = stateOf(ctx);
   const hit = s.buffers.get(key);
   if (hit) {
@@ -127,14 +128,14 @@ function cached(ctx: BaseAudioContext, key: string, make: () => Float32Array): A
   return buf;
 }
 
-function pluckBuffer(ctx: BaseAudioContext, instrument: StringInstrumentId, timbre: StringTimbre, pitch: number, velocity: number): AudioBuffer {
+function pluckBuffer(ctx: BufferContextLike, instrument: StringInstrumentId, timbre: StringTimbre, pitch: number, velocity: number): PcmBufferLike {
   const layer = velocityLayer(velocity);
   return cached(ctx, `${instrument}|${timbre}|${pitch}|${layer}|${ctx.sampleRate}`, () =>
     renderPluck({ hz: midiHz(pitch), sampleRate: ctx.sampleRate, instrument, timbre, layer }),
   );
 }
 
-function chokeVoice(ctx: BaseAudioContext, v: Voice, at: number) {
+function chokeVoice(ctx: BufferContextLike, v: Voice, at: number) {
   if (v.done) return;
   const t = Math.max(at, ctx.currentTime);
   v.choked = true;
@@ -148,7 +149,7 @@ function chokeVoice(ctx: BaseAudioContext, v: Voice, at: number) {
   v.end = Math.min(v.end, t + CHOKE_TAU * 8);
 }
 
-function finish(ctx: BaseAudioContext, v: Voice) {
+function finish(ctx: BufferContextLike, v: Voice) {
   if (v.done) return;
   v.done = true;
   v.src.onended = null;
@@ -160,9 +161,9 @@ function finish(ctx: BaseAudioContext, v: Voice) {
 }
 
 function startVoice(
-  ctx: BaseAudioContext,
-  destination: AudioNode,
-  buffer: AudioBuffer,
+  ctx: BufferContextLike,
+  destination: AudioNodeLike,
+  buffer: PcmBufferLike,
   o: { instrument: StringInstrumentId; when?: number; gain: number; string?: number; duration?: number },
 ): StringVoiceHandle {
   const s = stateOf(ctx);
@@ -214,7 +215,7 @@ function startVoice(
 }
 
 /** 撥一根弦 */
-export function playString(ctx: BaseAudioContext, destination: AudioNode, o: PlayStringOptions): StringVoiceHandle {
+export function playString(ctx: BufferContextLike, destination: AudioNodeLike, o: PlayStringOptions): StringVoiceHandle {
   const velocity = clamp01(o.velocity ?? 0.8);
   const timbre = o.timbre ?? defaultTimbre(o.instrument);
   const buffer = pluckBuffer(ctx, o.instrument, timbre, o.pitch, velocity);
@@ -231,7 +232,7 @@ export function playString(ctx: BaseAudioContext, destination: AudioNode, o: Pla
  * 刷一個和弦：下刷從 index 0（吉他 6 弦、烏克麗麗 4 弦）往 1 弦，上刷由 1 弦往回；
  * 'x' 的弦跳過。回傳每根弦的聲部（照刷到的順序）。
  */
-export function playStrum(ctx: BaseAudioContext, destination: AudioNode, o: PlayStrumOptions): StringVoiceHandle[] {
+export function playStrum(ctx: BufferContextLike, destination: AudioNodeLike, o: PlayStrumOptions): StringVoiceHandle[] {
   const instrument = o.instrument ?? o.shape.instrument ?? 'guitar';
   const timbre = o.timbre ?? defaultTimbre(instrument);
   const strumMs = o.strumMs ?? (instrument === 'guitar' ? 30 : 18);
@@ -257,8 +258,8 @@ export function playStrum(ctx: BaseAudioContext, destination: AudioNode, o: Play
 
 /** 悶音刷（chuck）：把這個樂器還在響的弦悶掉，再加一聲短短的「嚓」 */
 export function playChuck(
-  ctx: BaseAudioContext,
-  destination: AudioNode,
+  ctx: BufferContextLike,
+  destination: AudioNodeLike,
   o: { instrument: StringInstrumentId; when?: number; velocity?: number },
 ): StringVoiceHandle {
   const when = Math.max(o.when ?? 0, ctx.currentTime);
@@ -271,7 +272,7 @@ export function playChuck(
 
 /** 先把會用到的音算好放進快取（例如歌曲開始前，把整首的和弦按法算一次），之後刷弦不用等 */
 export function warmStringVoice(
-  ctx: BaseAudioContext,
+  ctx: BufferContextLike,
   instrument: StringInstrumentId,
   pitches: Iterable<number>,
   o: { timbre?: StringTimbre; velocities?: readonly number[] } = {},
@@ -281,24 +282,24 @@ export function warmStringVoice(
 }
 
 /** 悶掉所有聲部（離開頁面、停止播放時） */
-export function stopAllStringVoices(ctx: BaseAudioContext, at?: number) {
+export function stopAllStringVoices(ctx: BufferContextLike, at?: number) {
   for (const v of stateOf(ctx).voices) chokeVoice(ctx, v, at ?? ctx.currentTime);
 }
 
 /** 目前還沒結束的聲部數（含正在悶掉收尾的；測試、除錯用） */
-export function activeStringVoices(ctx: BaseAudioContext): number {
+export function activeStringVoices(ctx: BufferContextLike): number {
   return stateOf(ctx).voices.size;
 }
 
 /** 正在響、沒被悶掉的聲部數 */
-export function soundingStringVoices(ctx: BaseAudioContext): number {
+export function soundingStringVoices(ctx: BufferContextLike): number {
   let n = 0;
   for (const v of stateOf(ctx).voices) if (!v.choked) n++;
   return n;
 }
 
 /** 快取裡的波形數（測試、除錯用） */
-export function cachedStringBuffers(ctx: BaseAudioContext): number {
+export function cachedStringBuffers(ctx: BufferContextLike): number {
   return stateOf(ctx).buffers.size;
 }
 

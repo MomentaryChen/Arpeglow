@@ -1,5 +1,5 @@
 import type { Segment, SheetLine } from '@arpeglow/midi-core/chordSheet';
-import { lineViews, summarize } from './sheetText';
+import { lineViews, summarize } from '@arpeglow/midi-core/sheetText';
 
 /** 和弦譜即時預覽：和弦在歌詞上方、小節行畫成格子、看不懂的和弦標出來 */
 export function SheetPreview({ text, label }: { text: string; label?: string }) {
@@ -92,6 +92,8 @@ function PreviewLine({ line }: { line: SheetLine }) {
       return <div className="pv-comment">{line.text}</div>;
     case 'directive':
       return <div className="pv-directive">{line.raw}</div>;
+    case 'beats':
+      return <div className="pv-beats">以下每個和弦 {line.beats} 拍</div>;
     case 'lyrics': {
       const hasChord = line.segments.some((s) => s.chord !== undefined);
       if (!hasChord) return <div className="pv-lyrics plain">{line.segments.map((s) => s.text).join('')}</div>;

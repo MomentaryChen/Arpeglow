@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { parseChordSheet, sheetChords } from '@arpeglow/midi-core/chordSheet';
-import { DEMO_CHORD_SONGS } from '@arpeglow/midi-core/demoChordSongs';
+import { parseChordSheet, sheetChords } from './chordSheet';
+import { DEMO_CHORD_SONGS } from './demoChordSongs';
 import {
   beatAt,
+  blockBeatChoices,
+  blockBeatsHint,
   capoChoices,
   clampTempo,
   clickAccent,
@@ -18,6 +20,7 @@ import {
   phaseAt,
   prepareSheet,
   reanchor,
+  rebeatBlock,
   shapePitches,
   soundingKey,
   strumArrows,
@@ -232,20 +235,42 @@ describe('刷法', () => {
 
 describe('設定', () => {
   test('沒有或壞掉的值用預設', () => {
-    assert.deepEqual(parseSettings(null), { countIn: true, metronome: true, chordSound: true, simplify: false, patterns: {} });
+    assert.deepEqual(parseSettings(null), {
+      countIn: true,
+      metronome: true,
+      chordSound: true,
+      simplify: false,
+      patterns: {},
+      headphones: false, tolerance: 'normal', micIntroSeen: false,
+    });
     assert.deepEqual(parseSettings('{oops'), parseSettings(null));
     assert.deepEqual(parseSettings('[1,2]'), parseSettings(null));
   });
 
   test('讀得懂的欄位保留，奇怪的刷法 key 丟掉', () => {
     const s = parseSettings(JSON.stringify({ countIn: false, metronome: 'yes', simplify: true, patterns: { '4/4': 'folk', x: 'y', '3/4': 3 } }));
-    assert.deepEqual(s, { countIn: false, metronome: true, chordSound: true, simplify: true, patterns: { '4/4': 'folk' } });
+    assert.deepEqual(s, {
+      countIn: false,
+      metronome: true,
+      chordSound: true,
+      simplify: true,
+      patterns: { '4/4': 'folk' },
+      headphones: false, tolerance: 'normal', micIntroSeen: false,
+    });
   });
 
   test('和弦聲：舊的設定（沒有這個欄位）當成開著，關掉的會記得', () => {
     assert.equal(parseSettings(JSON.stringify({ countIn: false })).chordSound, true);
     assert.equal(parseSettings(JSON.stringify({ chordSound: false })).chordSound, false);
     assert.equal(parseSettings(JSON.stringify({ chordSound: 0 })).chordSound, true);
+  });
+
+  test('聽我彈：耳機、容許範圍、看過說明；不認得的容許範圍用標準', () => {
+    const s = parseSettings(JSON.stringify({ headphones: true, tolerance: 'strict', micIntroSeen: true }));
+    assert.equal(s.headphones, true);
+    assert.equal(s.tolerance, 'strict');
+    assert.equal(s.micIntroSeen, true);
+    assert.equal(parseSettings(JSON.stringify({ tolerance: 'super' })).tolerance, 'normal');
   });
 });
 
@@ -347,5 +372,56 @@ describe('和弦聲：哪幾下要刷、什麼時候', () => {
   test('移調夾：按的格數加上去，不彈的弦不動；音高 = 空弦 + 格數', () => {
     assert.deepEqual(fretsWithCapo(['x', 3, 2, 0, 1, 0], 2), ['x', 5, 4, 2, 3, 2]);
     assert.deepEqual(shapePitches([40, 45, 50, 55, 59, 64], ['x', 3, 2, 0, 1, 0]), [48, 52, 55, 60, 64]);
+  });
+});
+
+test('prepareSheet：移調、簡化之後，緊貼在一起的兩個和弦還是共用一小節（簡化會拿掉低音）', () => {
+  const base = parseChordSheet('[G7]遠方的鐘聲響起 [C][G/B]\n[Am7]可是我[D]');
+  const view = prepareSheet(base, { transpose: 2, capo: 0, simplify: true });
+  assert.deepEqual(view.timeline.events.map((e) => [e.chord, e.beats]), [['A', 4], ['D', 2], ['A', 2], ['Bm', 4], ['E', 4]]);
+});
+
+describe('這一段每個和弦幾拍', () => {
+  test('選項：4/4 是 8、4、2、1 拍；3/4 沒有半小節', () => {
+    assert.deepEqual(blockBeatChoices(4, 4), [8, 4, 2, 1]);
+    assert.deepEqual(blockBeatChoices(3, 3), [6, 3, 1]);
+  });
+  test('目前的值不在選項裡也列出來；只有小節線（null）就不加', () => {
+    assert.deepEqual(blockBeatChoices(4, 3), [8, 4, 3, 2, 1]);
+    assert.deepEqual(blockBeatChoices(4, null), [8, 4, 2, 1]);
+  });
+  test('選項說明', () => {
+    assert.equal(blockBeatsHint(4, 4), '（一小節）');
+    assert.equal(blockBeatsHint(8, 4), '（兩小節）');
+    assert.equal(blockBeatsHint(2, 4), '（半小節）');
+    assert.equal(blockBeatsHint(1, 4), '');
+    assert.equal(blockBeatsHint(1, 3), '');
+  });
+
+  const text = '[Verse]\n[C]一 [G]二\n[Am]三 [F]四\n\n[Chorus]\n[C]五 [G]六\n\n| C G | Am F |';
+  test('改第一段：跳回同一行的開頭', () => {
+    const r = rebeatBlock(text, 2, 2);
+    assert.ok(r);
+    assert.equal(r.text, '[Verse]\n{beats: 2}\n[C]一 [G]二\n[Am]三 [F]四\n\n[Chorus]\n{beats: 4}\n[C]五 [G]六\n\n| C G | Am F |');
+    // 第二行在新的時間軸從第 4 拍開始：前一行兩個和弦各 2 拍
+    assert.equal(r.seekBeat, 4);
+  });
+  test('插入 {beats} 行：行號往後移；拿掉：往前移，都跳回同一行的開頭', () => {
+    const two = rebeatBlock(text, 5, 2);
+    assert.ok(two);
+    // 副歌的歌詞行從第 5 行變第 6 行（上面多了 {beats: 2}）
+    const lines = parseChordSheet(two.text).lines;
+    assert.equal(lines[5].kind, 'beats');
+    assert.equal(lines[6].kind, 'lyrics');
+    assert.equal(two.seekBeat, 16);
+    // 改回 4 拍，那行 {beats} 拿掉，副歌回到第 5 行
+    const back = rebeatBlock(two.text, 6, 4);
+    assert.ok(back);
+    assert.equal(back.text, text);
+    assert.equal(back.seekBeat, 16);
+  });
+  test('拍數一樣、或那一段只有小節線：null', () => {
+    assert.equal(rebeatBlock(text, 1, 4), null);
+    assert.equal(rebeatBlock(text, 7, 2), null);
   });
 });

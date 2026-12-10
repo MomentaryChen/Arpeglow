@@ -6,9 +6,10 @@
  * 手機成本：每一下最多六根弦，每根弦只有兩個節點，同一根弦再撥會先悶掉前一個音，
  * 所以同時響的聲部大約就是一個和弦的弦數。開始前先把整首會用到的音算好（warm）。
  */
-import type { ChordEvent } from '@arpeglow/midi-core/chordSheet';
-import type { StringFret } from '@arpeglow/midi-core/chordShapes';
-import { openStrings, playStrum, stopAllStringVoices, warmStringVoice, type StringInstrumentId, type StringVoiceHandle } from '../audio/stringVoice';
+import type { ChordEvent } from './chordSheet';
+import type { StringFret } from './chordShapes';
+import type { AudioNodeLike, BufferContextLike, GainNodeLike } from './audioTypes';
+import { openStrings, playStrum, stopAllStringVoices, warmStringVoice, type StringInstrumentId, type StringVoiceHandle } from './stringVoice';
 import { currentEventIndex, shapePitches, strumHits, timeAtBeat, type Anchor, type Loop, type StrumPattern } from './playAlong';
 
 /**
@@ -31,16 +32,18 @@ export interface StrumSong {
 }
 
 export class ChordStrummer {
-  private readonly bus: GainNode;
+  private readonly bus: GainNodeLike;
   private song: StrumSong | null = null;
   /** 下一次從哪個時鐘拍開始問（半開區間的左端） */
   private cursor = 0;
   /** 已經排下去、可能還沒開始響的聲部 */
   private pending: StringVoiceHandle[] = [];
+  /** 還沒算好的音高（App 分次算） */
+  private toWarm: number[] = [];
 
   constructor(
-    private readonly ctx: BaseAudioContext,
-    destination: AudioNode,
+    private readonly ctx: BufferContextLike,
+    destination: AudioNodeLike,
     gain = STRUM_GAIN,
   ) {
     this.bus = ctx.createGain();
@@ -48,20 +51,44 @@ export class ChordStrummer {
     this.bus.connect(destination);
   }
 
-  /** 換歌、換樂器、換按法或刷法；順便把會用到的音先算好 */
-  setSong(song: StrumSong | null) {
+  /**
+   * 換歌、換樂器、換按法或刷法；順便把會用到的音先算好。
+   * App：手機的 JS 算一個音比瀏覽器慢很多，所以可以 warm: false，之後用 warmStep() 一次算一個，不卡畫面。
+   */
+  setSong(song: StrumSong | null, opts: { warm?: boolean } = {}) {
     this.song = song;
-    this.warm();
+    this.toWarm = this.songPitches();
+    if (opts.warm ?? true) this.warm();
+  }
+
+  private songPitches(): number[] {
+    const s = this.song;
+    if (!s) return [];
+    const open = openStrings(s.instrument);
+    const pitches = new Set<number>();
+    for (const f of s.frets) if (f) for (const p of shapePitches(open, f)) pitches.add(p);
+    return [...pitches];
   }
 
   /** 把這首會用到的音全部算好放進快取（已經算過的不會再算） */
   warm() {
     const s = this.song;
     if (!s) return;
-    const open = openStrings(s.instrument);
-    const pitches = new Set<number>();
-    for (const f of s.frets) if (f) for (const p of shapePitches(open, f)) pitches.add(p);
-    warmStringVoice(this.ctx, s.instrument, pitches, { velocities: [STRUM_VELOCITY] });
+    warmStringVoice(this.ctx, s.instrument, this.toWarm, { velocities: [STRUM_VELOCITY] });
+    this.toWarm = [];
+  }
+
+  /** 算一個還沒算的音（已經在快取的很快就過）；全部好了回傳 true */
+  warmStep(): boolean {
+    const s = this.song;
+    const p = this.toWarm.shift();
+    if (s && p !== undefined) warmStringVoice(this.ctx, s.instrument, [p], { velocities: [STRUM_VELOCITY] });
+    return this.toWarm.length === 0;
+  }
+
+  /** 還有幾個音沒算 */
+  get warming(): number {
+    return this.toWarm.length;
   }
 
   /** 下一次從時鐘拍 raw 開始排（播放、跳拍、換速度之後） */

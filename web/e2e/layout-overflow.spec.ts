@@ -1,0 +1,70 @@
+/**
+ * 版面回歸測試。一律無視窗。
+ * 1. 手機不會整頁橫向捲動：首頁 .hero::before 的光暈往左右各伸出 20px，手機上 .container 內距只有 14px，
+ *    以前整頁會比畫面寬 6px（360px 寬：366；Pixel 7 的 412px：418）。要用手機模擬（isMobile）才重現得出來，
+ *    桌機視窗縮窄不會。
+ * 2. 「我的和弦譜」清單的譜名是 16px 粗體，而影片詳細面板（.sheet-bar）同 class 的標題維持 14px、600。
+ */
+import { devices, expect, test, type Page } from '@playwright/test';
+
+const PAGES = ['/', '/midi', '/chords', '/tuner', '/intro'];
+
+async function noBackend(page: Page) {
+  await page.route('**/api/**', (route) => route.fulfill({ status: 503, json: { error: 'e2e: no backend' } }));
+}
+
+/** 整頁比畫面寬多少 px（> 0 就是可以橫向捲動） */
+const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+for (const width of [360, 412]) {
+  test.describe(`手機 ${width}px 寬`, () => {
+    // 只取手機模擬的設定；defaultBrowserType 不能寫在 describe 裡
+    const { defaultBrowserType: _browser, ...pixel7 } = devices['Pixel 7'];
+    test.use({ ...pixel7, viewport: { width, height: 800 } });
+
+    for (const instrument of ['piano', 'guitar']) {
+      test(`${instrument} 模式：各頁不會橫向捲動`, async ({ page }) => {
+        await noBackend(page);
+        await page.addInitScript((inst) => localStorage.setItem('yt2midi.instrument', inst), instrument);
+        for (const path of PAGES) {
+          await page.goto(path);
+          await expect(page.locator('main')).toBeVisible();
+          await page.waitForLoadState('networkidle');
+          expect(await overflow(page), `${path} 比畫面寬`).toBeLessThanOrEqual(0);
+        }
+      });
+    }
+  });
+}
+
+test('我的和弦譜：譜名 16px 粗體，影片詳細面板的標題不受影響', async ({ page }) => {
+  await noBackend(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: '吉他' }).click();
+  await page.goto('/chords/edit');
+  await page.getByRole('textbox', { name: '歌名' }).fill('晚風小站');
+  await page.getByRole('textbox', { name: '和弦譜' }).fill('[C]晚風吹過[G]小小的窗');
+  await page.getByRole('button', { name: '儲存', exact: true }).click();
+  await expect(page.getByText('已儲存在這台裝置上')).toBeVisible();
+  await page.getByRole('link', { name: '和弦練習' }).click();
+
+  const title = page.getByTestId('sheet-item').locator('.sheet-title');
+  await expect(title).toHaveText('晚風小站');
+  await expect(title).toHaveCSS('font-size', '16px');
+  await expect(title).toHaveCSS('font-weight', '700');
+  const textColor = await page.evaluate(() => getComputedStyle(document.body).color);
+  await expect(title).toHaveCSS('color', textColor);
+
+  // 和弦頁的樣式（chordLibrary.css）已載入；同一頁放一個影片詳細面板標題的結構，確認它仍是 styles.css 的 14px、600
+  const panelTitle = await page.evaluate(() => {
+    const bar = document.createElement('div');
+    bar.className = 'sheet-bar';
+    bar.innerHTML = '<span class="sheet-title">影片標題</span>';
+    document.body.append(bar);
+    const cs = getComputedStyle(bar.firstElementChild!);
+    const out = { size: cs.fontSize, weight: cs.fontWeight };
+    bar.remove();
+    return out;
+  });
+  expect(panelTitle).toEqual({ size: '14px', weight: '600' });
+});

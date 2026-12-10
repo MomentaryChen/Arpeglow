@@ -1,16 +1,23 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+  type LazyExoticComponent,
+  type ReactNode,
+} from 'react';
 import { ApiError, CONSENT_EVENT, getConfig, giveConsent, hasConsent, searchVideos, track, trackPageView } from './api';
 import { isLicenseClear, isRelevant, SORT_OPTIONS, sortVideos, type SortKey } from './sort';
 import type { SiteConfig, VideoResult } from './types';
 import { VideoCard, VideoCardSkeleton } from './components/VideoCard';
-import { Detail } from './components/Detail';
 import { DashboardView } from './components/DashboardView';
 import { Hero } from './components/Home';
 import { SearchBox } from './components/SearchBox';
-import { AboutPage, PrivacyPage, TermsPage } from './components/Legal';
-import { GitHubIcon, IntroPage, REPO_URL } from './components/Intro';
+import { GitHubIcon, REPO_URL } from './components/GitHubIcon';
 import { BrandMark } from './components/BrandMark';
-import { PracticeLogPage } from './components/PracticeLogPage';
 import { Link, navigate, usePath } from './router';
 import { MOBILE_QUERY, useMediaQuery } from './useMediaQuery';
 import { decodeHtml } from './format';
@@ -20,17 +27,43 @@ import { getProfile, type ProfileId } from '@arpeglow/midi-core/instrumentProfil
 import { InstrumentMenu } from './components/InstrumentMenu';
 import { InstrumentPicker } from './components/InstrumentPicker';
 import { ModeGate } from './components/ModeGate';
-import { ChordHome } from './components/ChordHome';
-import { ChordHubPage } from './chords/ChordHubPage';
-import { ChordEditorPage } from './chords/ChordEditorPage';
-import { FindSheetsPage } from './chords/FindSheetsPage';
 
+/** lazy() 再加上 preload()：滑鼠移到連結上就先開始下載，點下去時多半已經載好 */
+type PreloadPage<T extends ComponentType<any>> = LazyExoticComponent<T> & { preload: () => void };
+function lazyPage<T extends ComponentType<any>>(load: () => Promise<{ default: T }>): PreloadPage<T> {
+  const Page = lazy(load) as PreloadPage<T>;
+  Page.preload = () => void load().catch(() => {});
+  return Page;
+}
+
+// 首頁（鋼琴模式）第一畫面用不到的頁面都另外打包，進到該頁才下載，首頁的入口 JS 才小。
 // 轉譜頁會載入 TensorFlow.js（體積大），只有進到該頁才下載
-const TranscribePage = lazy(() => import('./transcribe/TranscribePage'));
-const MidiPreviewPage = lazy(() => import('./transcribe/MidiPreviewPage'));
-const TunerPage = lazy(() => import('./tuner/TunerPage'));
-const ChordPlayPage = lazy(() => import('./chords/ChordPlayPage'));
-const TabPracticePage = lazy(() => import('./tab/TabPracticePage'));
+const TranscribePage = lazyPage(() => import('./transcribe/TranscribePage'));
+const MidiPreviewPage = lazyPage(() => import('./transcribe/MidiPreviewPage'));
+const PracticeLogPage = lazyPage(() => import('./components/PracticeLogPage').then((m) => ({ default: m.PracticeLogPage })));
+const IntroPage = lazyPage(() => import('./components/Intro').then((m) => ({ default: m.IntroPage })));
+// 關於、條款、隱私權在同一個檔案，三頁共用一個 chunk
+const AboutPage = lazyPage(() => import('./components/Legal').then((m) => ({ default: m.AboutPage })));
+const TermsPage = lazyPage(() => import('./components/Legal').then((m) => ({ default: m.TermsPage })));
+const PrivacyPage = lazyPage(() => import('./components/Legal').then((m) => ({ default: m.PrivacyPage })));
+// 影片詳細資訊：點了影片才需要
+const Detail = lazyPage(() => import('./components/Detail').then((m) => ({ default: m.Detail })));
+// 和弦模式（吉他 / 烏克麗麗）的頁面：鋼琴模式的使用者不會下載
+const ChordHome = lazyPage(() => import('./components/ChordHome').then((m) => ({ default: m.ChordHome })));
+const ChordHubPage = lazyPage(() => import('./chords/ChordHubPage').then((m) => ({ default: m.ChordHubPage })));
+const ChordEditorPage = lazyPage(() => import('./chords/ChordEditorPage').then((m) => ({ default: m.ChordEditorPage })));
+const FindSheetsPage = lazyPage(() => import('./chords/FindSheetsPage').then((m) => ({ default: m.FindSheetsPage })));
+const ChordPlayPage = lazyPage(() => import('./chords/ChordPlayPage'));
+const TunerPage = lazyPage(() => import('./tuner/TunerPage'));
+const TabPracticePage = lazyPage(() => import('./tab/TabPracticePage'));
+
+/** 頂端選單的連結：滑鼠移上去或用鍵盤移到時先下載該頁 */
+const preloadOn = (page: { preload: () => void }) => ({ onPointerEnter: page.preload, onFocus: page.preload });
+
+/** 等待另外打包的頁面下載時顯示的文字（與既有的「載入轉譜工具…」一致） */
+function Loading({ label, children }: { label: string; children: ReactNode }) {
+  return <Suspense fallback={<div className="empty">{label}</div>}>{children}</Suspense>;
+}
 
 /** 只屬於鋼琴（MIDI）模式的頁面；換到別的練習模式時離開這些頁面 */
 const NOTES_ONLY_PATHS = ['/midi', '/practice', '/transcribe'];
@@ -297,45 +330,61 @@ function PublicApp() {
   const cfg = config ?? FALLBACK_CONFIG;
   const legal =
     path === '/about' ? (
-      <AboutPage config={cfg} />
+      <Loading label="載入中…">
+        <AboutPage config={cfg} />
+      </Loading>
     ) : path === '/intro' ? (
-      <IntroPage config={cfg} />
+      <Loading label="載入介紹…">
+        <IntroPage config={cfg} />
+      </Loading>
     ) : path === '/terms' ? (
-      <TermsPage config={cfg} />
+      <Loading label="載入服務條款…">
+        <TermsPage config={cfg} />
+      </Loading>
     ) : path === '/privacy' ? (
-      <PrivacyPage config={cfg} />
+      <Loading label="載入隱私權政策…">
+        <PrivacyPage config={cfg} />
+      </Loading>
     ) : null;
   // 轉譜頁和練習頁不使用 YouTube API、也不記錄使用紀錄，不需要先同意
   const standalone =
     legal ??
     (path === '/transcribe' ? (
-      <Suspense fallback={<div className="empty">載入轉譜工具…</div>}>
+      <Loading label="載入轉譜工具…">
         <TranscribePage />
-      </Suspense>
+      </Loading>
     ) : path === '/midi' ? (
-      <Suspense fallback={<div className="empty">載入練習…</div>}>
+      <Loading label="載入練習…">
         <MidiPreviewPage />
-      </Suspense>
+      </Loading>
     ) : path === '/practice' ? (
-      <PracticeLogPage />
+      <Loading label="載入練習紀錄…">
+        <PracticeLogPage />
+      </Loading>
     ) : path === '/chords/play' ? (
-      <Suspense fallback={<div className="empty">載入和弦跟彈…</div>}>
+      <Loading label="載入和弦跟彈…">
         <ChordPlayPage />
-      </Suspense>
+      </Loading>
     ) : path === '/chords' ? (
-      <ChordHubPage profile={profile} />
+      <Loading label="載入和弦練習…">
+        <ChordHubPage profile={profile} />
+      </Loading>
     ) : path === '/chords/edit' ? (
-      <ChordEditorPage profile={profile} />
+      <Loading label="載入和弦譜編輯…">
+        <ChordEditorPage profile={profile} />
+      </Loading>
     ) : path === '/chords/find' ? (
-      <FindSheetsPage profile={profile} />
+      <Loading label="載入找譜…">
+        <FindSheetsPage profile={profile} />
+      </Loading>
     ) : path === '/tab' ? (
-      <Suspense fallback={<div className="empty">載入 TAB 指彈…</div>}>
+      <Loading label="載入 TAB 指彈…">
         <TabPracticePage />
-      </Suspense>
+      </Loading>
     ) : path === '/tuner' ? (
-      <Suspense fallback={<div className="empty">載入調音器…</div>}>
+      <Loading label="載入調音器…">
         <TunerPage />
-      </Suspense>
+      </Loading>
     ) : null);
   // 首頁空閒時是練習的正門，不把「取得曲子」標成使用中；有搜尋結果才算在找曲子
   const findingSong = !standalone && !!query;
@@ -363,25 +412,25 @@ function PublicApp() {
           </a>
           {chordMode ? (
             <nav className="nav" aria-label="主要功能">
-              <Link to="/chords" className={underAny(path, ['/chords']) && path !== '/chords/find' ? 'active' : ''}>
+              <Link to="/chords" className={underAny(path, ['/chords']) && path !== '/chords/find' ? 'active' : ''} {...preloadOn(ChordHubPage)}>
                 練習
               </Link>
-              <Link to="/chords/find" className={path === '/chords/find' ? 'active' : ''}>
+              <Link to="/chords/find" className={path === '/chords/find' ? 'active' : ''} {...preloadOn(FindSheetsPage)}>
                 找譜
               </Link>
-              <Link to="/tuner" className={path === '/tuner' ? 'active' : ''}>
+              <Link to="/tuner" className={path === '/tuner' ? 'active' : ''} {...preloadOn(TunerPage)}>
                 調音器
               </Link>
-              <Link to="/intro" className={`nav-about${path === '/intro' ? ' active' : ''}`}>
+              <Link to="/intro" className={`nav-about${path === '/intro' ? ' active' : ''}`} {...preloadOn(IntroPage)}>
                 介紹
               </Link>
             </nav>
           ) : (
             <nav className="nav" aria-label="主要功能">
-              <Link to="/midi" className={path === '/midi' ? 'active' : ''}>
+              <Link to="/midi" className={path === '/midi' ? 'active' : ''} {...preloadOn(MidiPreviewPage)}>
                 練習
               </Link>
-              <Link to="/practice" className={path === '/practice' ? 'active' : ''}>
+              <Link to="/practice" className={path === '/practice' ? 'active' : ''} {...preloadOn(PracticeLogPage)}>
                 練習紀錄
               </Link>
               <details ref={navMoreRef} className="nav-more">
@@ -398,12 +447,12 @@ function PublicApp() {
                   >
                     找曲子
                   </a>
-                  <Link to="/transcribe" className={path === '/transcribe' ? 'active' : ''}>
+                  <Link to="/transcribe" className={path === '/transcribe' ? 'active' : ''} {...preloadOn(TranscribePage)}>
                     音檔轉 MIDI
                   </Link>
                 </div>
               </details>
-              <Link to="/intro" className={`nav-about${path === '/intro' ? ' active' : ''}`}>
+              <Link to="/intro" className={`nav-about${path === '/intro' ? ' active' : ''}`} {...preloadOn(IntroPage)}>
                 介紹
               </Link>
             </nav>
@@ -427,7 +476,9 @@ function PublicApp() {
 
         {standalone ??
           (isHome && chordMode ? (
-            <ChordHome profile={profile} />
+            <Loading label="載入中…">
+              <ChordHome profile={profile} />
+            </Loading>
           ) : isHome ? (
             <>
               {/* 設定載入前還不知道是否已同意：先只顯示搜尋區，避免老使用者看到新手介紹又縮回去 */}
@@ -583,7 +634,9 @@ function PublicApp() {
               )}
             </div>
             <div className="sheet-body">
-              <Detail video={selected} />
+              <Loading label="載入中…">
+                <Detail video={selected} />
+              </Loading>
             </div>
           </div>
         </div>

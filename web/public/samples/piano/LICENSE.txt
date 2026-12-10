@@ -5,7 +5,12 @@ License: Creative Commons Attribution 3.0 (CC BY 3.0)
 
 Source: the mp3 set hosted by Tone.js
         https://github.com/Tonejs/audio/tree/master/salamander
+        (files taken at commit efd8296360f9526e379bfbe5c1698ff54d6a1d34)
 
-Changes made for this site: each file was downmixed to mono, trimmed to the
-first 5 seconds with a 1.5 second fade-out, and re-encoded as 80 kbps mp3.
+Changes made for this site: each file was downmixed to mono, trimmed by
+register with a fade-out at the end, and re-encoded as 48 kbps mp3:
+  A0-A2: first 14 seconds, 5 second fade-out
+  C3-A5: first 12 seconds (or the whole file if shorter), 4 second fade-out
+  C6-C8: whole file (about 4-7 seconds), 0.5 second fade-out
 One velocity layer, sampled every minor third from A0 to C8.
+The files are produced by web/scripts/piano-samples.ts.

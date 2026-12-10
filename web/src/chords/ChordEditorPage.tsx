@@ -3,10 +3,11 @@ import type { InstrumentProfile } from '@arpeglow/midi-core/instrumentProfiles';
 import { parseChordSheet, sheetChords } from '@arpeglow/midi-core/chordSheet';
 import { convertChordsOverLyrics, looksLikeChordsOverLyrics } from '@arpeglow/midi-core/chordsOverLyrics';
 import { Link, navigate } from '../router';
-import { sheetStore, type SheetInstrument, type SheetStore } from './sheetStore';
+import type { SheetInstrument, SheetStore } from '@arpeglow/midi-core/chordSheetStore';
+import { sheetStore } from './sheetStore';
 import { SheetPreview } from './SheetPreview';
 import { editHref, playHref } from './ChordHubPage';
-import { exportFileName, IMPORT_ACCEPT, sheetTitle, titleFromFileName, transposeText } from './sheetText';
+import { exportFileName, IMPORT_ACCEPT, sheetTitle, titleFromFileName, transposeText } from '@arpeglow/midi-core/sheetText';
 import './chordLibrary.css';
 
 const LEAVE_PROMPT = '還沒儲存的修改會不見，確定要離開嗎？';
@@ -234,7 +235,7 @@ export function ChordEditorPage({ profile }: { profile: InstrumentProfile }) {
           {activeOffer && (
             <div className="convert-offer" role="status" data-testid="convert-offer">
               <p>
-                <strong>這份譜的和弦寫在歌詞上一行。</strong>
+                <strong>這份譜的和弦是網路上常見的寫法（寫在歌詞上一行，或沒有加方括號）。</strong>
                 要轉換成和弦譜格式嗎？右邊預覽顯示的是轉換後的樣子。
               </p>
               <div className="editor-actions">
@@ -294,6 +295,12 @@ export function ChordEditorPage({ profile }: { profile: InstrumentProfile }) {
               </dt>
               <dd>和弦放在方括號裡，寫在它開始的那個字前面。</dd>
               <dt>
+                <code>鐘聲響起[C][G/B]</code>
+              </dt>
+              <dd>
+                兩個和弦緊貼在一起（中間沒有字也沒有空白）＝同一小節，各彈一半；要各彈一整個就在中間加空白：<code>[C] [G/B]</code>。
+              </dd>
+              <dt>
                 <code>| C | F G | C |</code>
               </dt>
               <dd>小節行：以 | 開頭，| 分小節；一小節兩個和弦就各彈一半，空小節＝延續前一個和弦。</dd>
@@ -303,6 +310,13 @@ export function ChordEditorPage({ profile }: { profile: InstrumentProfile }) {
               </dt>
               <dd>歌名、調、移調夾、速度（每分鐘幾拍）、拍號，放在任一行都可以。</dd>
               <dt>
+                <code>{'{beats: 2}'}</code>
+              </dt>
+              <dd>
+                歌詞行每個和弦幾拍（沒寫就是一小節）。寫在第一個和弦之前是整首的預設；寫在中間就從那一行起改，例如主歌前寫{' '}
+                <code>{'{beats: 2}'}</code>、副歌前寫 <code>{'{beats: 4}'}</code>。小節行照小節線，不受影響。
+              </dd>
+              <dt>
                 <code>主歌:</code> <code>副歌：</code> <code>[Chorus]</code> <code>{'{verse}'}</code>
               </dt>
               <dd>段落標籤，單獨一行。</dd>
@@ -311,7 +325,12 @@ export function ChordEditorPage({ profile }: { profile: InstrumentProfile }) {
               </dt>
               <dd>註解，不影響和弦。</dd>
             </dl>
-            <p>從網路上複製、和弦寫在歌詞上一行的譜，貼上後可以一鍵轉換。</p>
+            <p>
+              從網路上複製的譜，和弦寫在歌詞上一行（也可以是小寫的 <code>am em</code>、全形的 <code>Ａｍ</code>），
+              或直接寫在歌詞中間、沒有方括號（<code>C 晚風吹過 G 小小的窗</code>，至少兩行），貼上後可以一鍵轉換；
+              <code>【主歌】</code>、<code>Verse 1</code> 這種段落名稱、<code>Capo 2</code>、<code>拍號：3/4</code>、
+              <code>BPM 72</code> 這種說明也會一起轉。
+            </p>
           </details>
         </div>
 

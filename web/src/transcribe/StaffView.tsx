@@ -485,11 +485,11 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
     };
     if (practice) {
       // 練習：這一組彈完（idx 前進一格）才放，只放要彈的那幾個音
-      if (!same || !prevStep || practice.idx !== prevIdx + 1) return;
+      if (!same || !prevStep || practice.idx !== prevIdx + 1 || !practice.advancedByPlaying) return;
       for (const ev of strip.events) {
         if (ev.start > prevStep.waitAt + QUANT_SLACK) break;
         if (ev.start < prevStep.time - QUANT_SLACK) continue;
-        ev.pitches.forEach((pitch, i) => prevStep.pitches.includes(pitch) && burst(ev.ys[i]));
+        ev.pitches.forEach((pitch, i) => practice.playedIn(prevIdx).includes(pitch) && burst(ev.ys[i]));
       }
     } else {
       const d = position - prev;
@@ -539,7 +539,8 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
   }
 
   return (
-    <div className="roll staff" style={{ ['--staff-on' as string]: c.on, ['--staff-past' as string]: c.past, ['--staff-bg' as string]: c.bg, ['--staff-glow' as string]: c.glow }}>
+    // data-fifths：畫出來的調號（升記號數，負數是降記號），e2e 拿來對照琴鍵上的音名
+    <div className="roll staff" data-fifths={timing.fifths} style={{ ['--staff-on' as string]: c.on, ['--staff-past' as string]: c.past, ['--staff-bg' as string]: c.bg, ['--staff-glow' as string]: c.glow }}>
       <div className="roll-tools">
         <span className="view-title">
           五線譜 <span className="muted small hint">譜面往左流到綠線時彈奏，點譜面可以跳到該位置</span>

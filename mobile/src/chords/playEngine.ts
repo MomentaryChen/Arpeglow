@@ -9,8 +9,8 @@
  * - 時鐘、計時器、畫面更新都可以注入，單元測試不用真的等。
  */
 import type { AudioContextLike, BufferContextLike, GainNodeLike, OscillatorLike } from '../audio/types';
-import { ChordStrummer, type StrumSong } from './strummer';
-import { beatAt, clickAccent, clickBeats, phaseAt, reanchor, timeAtBeat, wrapBeat, type Anchor, type Loop, type Phase } from './playAlong';
+import { ChordStrummer, type StrumSong } from '@arpeglow/midi-core/strummer';
+import { beatAt, clickAccent, clickBeats, phaseAt, reanchor, timeAtBeat, wrapBeat, type Anchor, type Loop, type Phase } from '@arpeglow/midi-core/playAlong';
 
 /** 往前預排多久的節拍器（秒）；手機的計時器比較不準，比網頁多留一點 */
 const LOOKAHEAD = 0.2;
@@ -18,6 +18,8 @@ const LOOKAHEAD = 0.2;
 const START_DELAY = 0.12;
 /** 計時器間隔（毫秒） */
 const PUMP_MS = 25;
+/** 背景算音的計時器間隔（毫秒） */
+const WARM_MS = 30;
 
 export type ChordAudioContext = AudioContextLike & BufferContextLike;
 
@@ -76,6 +78,10 @@ export class PlayEngine {
   private scheduled: OscillatorLike[] = [];
   private timer: unknown = null;
   private warmTimer: unknown = null;
+  /** 背景算音：下一個音最早什麼時候算（now0 的秒數） */
+  private warmAt = 0;
+  /** 背景算音：目前看過最慢的一個音花了幾秒 */
+  private warmCost = 0;
   private frame: unknown = null;
   private cfg: EngineConfig;
   /** 每次播放、暫停、關掉都加一；play() 等音訊啟動回來時，發現變了就放棄 */
@@ -311,9 +317,20 @@ export class PlayEngine {
   /** 背景一次算一個音；播放中 pump 也會順手算 */
   private startWarm() {
     if (this.warmTimer !== null || !this.strummer || !this.strummer.warming) return;
+    this.warmAt = 0;
     this.warmTimer = this.setI(() => {
-      if (!this.strummer || this.strummer.warmStep()) this.stopWarm();
-    }, 30);
+      const t0 = this.now0();
+      if (t0 < this.warmAt) return;
+      // 算一個音會卡住 JS（手機上 0.1–0.5 秒，比 LOOKAHEAD 長）：播放中先把這段時間的節拍器排好，嘀嗒才不會晚到
+      this.pump(LOOKAHEAD + this.warmCost * 1.5);
+      const done = !this.strummer || this.strummer.warmStep();
+      const t1 = this.now0();
+      const cost = Math.max(0, t1 - t0);
+      this.warmCost = Math.max(this.warmCost, cost);
+      // 算完休息跟這個音一樣久：中間讓觸控（例如按播放）與畫面有機會跑，不要一個接一個算到全部算完
+      this.warmAt = t1 + cost;
+      if (done) this.stopWarm();
+    }, WARM_MS);
   }
 
   private stopWarm() {
@@ -334,11 +351,12 @@ export class PlayEngine {
     this.onFrame(phase);
   }
 
-  private pump() {
+  /** lookahead：節拍器往前排多久（秒）；背景算音之前會排得比平常遠 */
+  private pump(lookahead = LOOKAHEAD) {
     if (!this.anchor) return;
     // 沒有音訊時沒有東西要排，但畫面的時鐘還是要走（由 frame 負責）
     if (!this.ctx || !this.out) return;
-    const horizon = this.ctx.currentTime + LOOKAHEAD;
+    const horizon = this.ctx.currentTime + lookahead;
     const to = beatAt(this.anchor, horizon);
     for (const k of clickBeats(this.nextClick, to)) {
       this.nextClick = k + 1;
@@ -351,9 +369,11 @@ export class PlayEngine {
     }
     if (this.scheduled.length > 32) this.scheduled.splice(0, this.scheduled.length - 32);
     if (this.strummer) {
+      // 刷弦照平常的距離排（節拍器多排的那一段不算），算好之後馬上接著刷
+      const strumHorizon = this.ctx.currentTime + LOOKAHEAD;
       // 和弦聲還在背景準備時先不刷（不在這裡同步算音，免得卡住節拍器）；關著的時候游標也往前走，打開時才不會補刷一堆
-      if (this.cfg.chordSound && this.strummer.warming === 0) this.strummer.pump(this.anchor, horizon, this.runStart, this.cfg.totalBeats, this.cfg.loop);
-      else this.strummer.reset(to);
+      if (this.cfg.chordSound && this.strummer.warming === 0) this.strummer.pump(this.anchor, strumHorizon, this.runStart, this.cfg.totalBeats, this.cfg.loop);
+      else this.strummer.reset(beatAt(this.anchor, strumHorizon));
     }
   }
 

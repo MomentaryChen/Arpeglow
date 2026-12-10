@@ -14,11 +14,15 @@ import { fretSpotsFor, nextGroupSpots, nextPitches, soundingGroup, soundingNotes
 import { instrumentInfo, type InstrumentId } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
 import { TabLane } from './TabLane';
 import { estimateKey, placeBars } from './analysis';
+import { displayFifths, pitchClassLabels, spellingForKey } from '@arpeglow/midi-core/noteNames'; // pragma: allowlist secret
 import { detectTempo } from '@arpeglow/midi-core/tempo';
 import { assumedTiming, type Timing } from '@arpeglow/midi-core/timing';
 import { loopAroundMiss, loopRange, PLAYBACK_RATES, stepNoteEnd, transposeNotes, type PlaybackRate } from '@arpeglow/midi-core/playback'; // pragma: allowlist secret
-import { Waterfall } from './Waterfall';
-import { FALL_BASE_PX, FALL_SPEEDS, STAGE_ZOOMS, clampStageZoom, loadFallSpeed, saveFallSpeed, loadCountIn, loadListenHand, loadMetronome, loadRate, loadStageZoom, loadTranspose, loadVolume, saveCountIn, saveListenHand, saveMetronome, saveRate, saveStageZoom, saveTranspose, saveVolume, type ListenHand } from './transportPrefs';
+import { Waterfall, waterfallAutoSimple } from './Waterfall';
+import { FALL_BASE_PX, FALL_SPEEDS, STAGE_ZOOMS, clampStageZoom, loadFallSpeed, saveFallSpeed, loadFallEffects, saveFallEffects, loadNoteNames, saveNoteNames, type NoteNames, loadCountIn, loadListenHand, loadMetronome, loadRate, loadStageZoom, loadTranspose, loadVolume, saveCountIn, saveListenHand, saveMetronome, saveRate, saveStageZoom, saveTranspose, saveVolume, type ListenHand } from './transportPrefs';
+
+/** 節奏模式的預備拍提早這麼多秒交給練習的時鐘：預備拍後第一下嘀嗒要在它響之前排好 */
+const COUNT_IN_HANDOFF_SEC = 0.3;
 
 export function fmtTime(sec: number) {
   const s = Math.floor(sec);
@@ -88,6 +92,13 @@ function loadOutMode(): OutMode {
   } catch {}
   return 'external';
 }
+/** 音名開關：[值, 按鈕上的字, 給螢幕閱讀器的名字] */
+const NOTE_NAME_OPTIONS: [NoteNames, string, string][] = [
+  ['off', '關', '不標音名'],
+  ['letter', 'C D E', '字母（C D E）'],
+  ['solfege', 'Do Re Mi', '唱名（Do Re Mi）'],
+];
+
 const DEFAULT_VIEWS: View[] = ['fall'];
 /** 檢視開關記在 localStorage：換一首曲子（元件重新掛載）或下次再來都維持 */
 function loadViews(): Set<View> {
@@ -144,6 +155,12 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   const [views, setViews] = useState<Set<View>>(loadViews);
   const [fallSpeed, setFallSpeed] = useState(loadFallSpeed);
   const fallPxPerSec = FALL_BASE_PX * fallSpeed;
+  // 瀑布特效：使用者的選擇記在 localStorage；畫面太慢自動改簡潔只記在這次開網頁
+  const [fallFx, setFallFx] = useState(loadFallEffects);
+  const [fallAutoSimple, setFallAutoSimple] = useState(waterfallAutoSimple);
+  const onFallAutoSimple = useCallback(() => setFallAutoSimple(true), []);
+  const fallSimple = fallFx === 'simple' || (fallFx === 'auto' && fallAutoSimple);
+  const [noteNames, setNoteNames] = useState<NoteNames>(loadNoteNames);
   const [scoreOpen, setScoreOpen] = useState(false);
   /** 沒有由呼叫端控制速度時（上傳 MIDI 的頁面），使用者自己設的速度；null = 用偵測的 */
   const [ownBpm, setOwnBpm] = useState<number | null>(null);
@@ -169,7 +186,19 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   durationRef.current = duration;
   const originalRef = useRef(original);
   originalRef.current = original;
-  const countInRef = useRef<(() => Promise<void>) | null>(null);
+  const countInRef = useRef<(() => Promise<number | void>) | null>(null);
+  /** 節拍器開著：節奏模式聽得到拍子，按鍵才扣延遲校準 */
+  const metroRef = useRef(metro);
+  metroRef.current = metro;
+  const hub = useMidiHub();
+  const [outMode, setOutMode] = useState<OutMode>(loadOutMode);
+  // 轉譜頁取消勾選「轉譜結果」（只聽原音）時，琴也不發聲
+  const toPiano = hub.outputId !== null && outMode !== 'internal' && mixSynth;
+  /** 內建音色要不要出聲：只送到琴時關掉 */
+  const synthOn = mixSynth && !(hub.outputId !== null && outMode === 'external');
+  /** 節奏模式的伴奏從喇叭出聲：也是聲音參考，按鍵要扣延遲 */
+  const synthOnRef = useRef(synthOn);
+  synthOnRef.current = synthOn;
   const playerRef = useRef<Player | null>(null);
   /** 跟彈練習：開著時播放位置由練習的時鐘推進，不經過 Player。樂器也在這裡選 */
   const practice = usePractice({
@@ -187,6 +216,8 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     rateRef,
     loopRef,
     countInRef,
+    audibleRef: metroRef,
+    synthAudibleRef: synthOnRef,
     // 轉譜頁要跟原音對照，維持鋼琴
     instruments: original === null && !fixedInstrument,
     sourceInstrument,
@@ -215,24 +246,35 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   if (!scoreOpen) shownAt.current = position;
   const bgPosition = scoreOpen ? shownAt.current : position;
   const bars = useMemo(() => (needScore && untimed ? placeBars(heard, bpm) : null), [needScore, untimed, heard, bpm]);
-  const keyGuess = useMemo(() => (needScore && (!timing || timing.keyAssumed) ? estimateKey(heard) : null), [needScore, heard, timing]);
+  // 曲子的調號（移調後）：五線譜、總譜、MusicXML 匯出的調號與臨時記號，和鍵盤、瀑布音名的升降寫法都用這一個，
+  // 規則在 noteNames.ts 的 displayFifths：檔案寫了調號就照檔案再跟著移調，沒寫就從移調後的音猜。
+  // 只有要畫譜或標音名時才猜（estimateKey 要掃過全部音符）
+  const fileFifths = timing && !timing.keyAssumed ? timing.fifths : null;
+  const wantKey = needScore || noteNames !== 'off';
+  const songFifths = useMemo(
+    () => displayFifths(fileFifths, semitones, () => (wantKey ? estimateKey(heard) : 0)),
+    [fileFifths, semitones, wantKey, heard],
+  );
   const scoreTiming = useMemo(() => {
     let t: Timing;
     if (timing && !timing.assumed) t = timing;
     else {
       t = assumedTiming(bpm, estimated, bars?.origin ?? 0, bars?.num ?? 4);
-      if (timing && !timing.keyAssumed) t = { ...t, fifths: timing.fifths, keyAssumed: false };
+      if (fileFifths !== null) t = { ...t, keyAssumed: false };
     }
-    return keyGuess !== null ? { ...t, fifths: keyGuess } : t;
-  }, [timing, bpm, estimated, bars, keyGuess]);
-  const hub = useMidiHub();
+    return { ...t, fifths: songFifths };
+  }, [timing, bpm, estimated, bars, fileFifths, songFifths]);
+  // 鍵盤、瀑布上的音名。音高是移調後的（stageNotes），標的就是實際要按的鍵。
+  // 黑鍵的升降記號跟著曲子的調：檔案寫了調號就照檔案（再跟著移調），沒寫就從移調後的音猜（analysis.ts）；
+  // 降記號調（F、B♭、E♭…）寫成 D♭ E♭…，其他（含猜不出來）寫成 C♯ D♯…
+  const nameSpelling = spellingForKey(songFifths);
+  const nameLabels = useMemo(
+    () => (noteNames === 'off' ? null : pitchClassLabels({ style: noteNames, spelling: nameSpelling })),
+    [noteNames, nameSpelling],
+  );
+  const keyNames = useMemo(() => (nameLabels && noteNames !== 'off' ? { labels: nameLabels, style: noteNames } : null), [nameLabels, noteNames]);
   /** 實體琴（Web MIDI 輸入）正在按的鍵 */
   const live = hub.sounding;
-  const [outMode, setOutMode] = useState<OutMode>(loadOutMode);
-  // 轉譜頁取消勾選「轉譜結果」（只聽原音）時，琴也不發聲
-  const toPiano = hub.outputId !== null && outMode !== 'internal' && mixSynth;
-  /** 內建音色要不要出聲：只送到琴時關掉 */
-  const synthOn = mixSynth && !(hub.outputId !== null && outMode === 'external');
   /** 拖進度條時：先停住、只移動畫面，放開才從新位置接著播（每次 seek 都要重排全部音符） */
   const scrubRef = useRef<{ resume: boolean } | null>(null);
 
@@ -252,6 +294,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     if (!playerRef.current) {
       playerRef.current = new Player(getAudioContext());
       playerRef.current.onEnded = () => {
+        // 節奏模式的伴奏（following）不會走到這裡：播完由練習的時鐘收尾
         const range = loopRef.current;
         const p = playerRef.current;
         if (range && p) {
@@ -337,14 +380,16 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   // notes 改了，正在播的排程就過時了：從目前位置重播（移調也走這裡）
   useEffect(() => {
     const p = playerRef.current;
-    if (p?.playing) void p.play(sounding, duration, original, p.position);
+    // 節奏模式的伴奏另外管（下面），這裡不要把它換成試聽的音
+    if (p?.playing && !p.following) void p.play(sounding, duration, original, p.position);
   }, [sounding, duration, original]);
 
   countInRef.current = countInOn
     ? () => {
         const beats = scoreTiming.meters[0]?.num ?? 4;
         const tempo = scoreTiming.tempos[0]?.bpm ?? 120;
-        return player().countIn(beats, tempo);
+        // 節奏模式：提早回傳，接手的節拍器才來得及排預備拍後的第一下（見 Player.countIn）
+        return player().countIn(beats, tempo, practice.mode === 'rhythm' ? COUNT_IN_HANDOFF_SEC : 0);
       }
     : null;
 
@@ -357,9 +402,25 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     const bpmNow = tempo?.bpm ?? 120;
     const origin = tempo?.sec ?? 0;
     p.setMetronome(metro && !practice.on ? { bpm: bpmNow, beatsPerBar: beats, origin } : null);
-    if (metro && practice.running) p.startPulse(bpmNow, beats);
+    // 節奏模式：嘀嗒對齊樂譜的拍子（練習時鐘的對照）；等待模式照舊從開始時數
+    const anchor = practice.pulseAnchor;
+    // 節奏模式的對照是用舊速度對的（剛改速度、練習的時鐘還沒重新對好）：先停，等新的對照
+    if (metro && practice.running && !(anchor && anchor.rate !== rate)) p.startPulse(bpmNow, beats, anchor ? { ...anchor, origin } : null);
     else p.stopPulse();
-  }, [volume, rate, metro, practice.on, practice.running, scoreTiming]);
+  }, [volume, rate, metro, practice.on, practice.running, practice.pulseAnchor, scoreTiming]);
+
+  // 節奏模式的伴奏：跟著練習的時鐘播（對照換了、暫停、改速度、拖動都重新接上）。判斷仍只看使用者的按鍵
+  const backingNotes = practice.backingNotes;
+  useEffect(() => {
+    const anchor = practice.pulseAnchor;
+    if (!practice.running || !backingNotes || !anchor || anchor.rate !== rate) return;
+    const p = player();
+    void p.play(backingNotes, duration, null, anchor.songAt, anchor);
+    return () => {
+      if (p.following) p.stop();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [practice.running, practice.pulseAnchor, backingNotes, duration, rate]);
   const running = playing || practice.running;
 
   useEffect(() => {
@@ -825,6 +886,52 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
                 ＋
               </button>
             </span>
+            {!stringInstrument && (
+              <label
+                className="fall-fx"
+                title={
+                  fallSimple && fallFx === 'auto'
+                    ? '這台裝置畫瀑布太吃力，已自動改用簡潔特效（不放火花、不畫柔光）。取消勾選可換回完整特效'
+                    : '瀑布不放火花、閃光，音符不畫柔光。手機比較順、比較省電'
+                }
+              >
+                <input
+                  type="checkbox"
+                  checked={fallSimple}
+                  onChange={(e) => {
+                    const next = e.target.checked ? 'simple' : 'full';
+                    setFallFx(next);
+                    saveFallEffects(next);
+                  }}
+                />{' '}
+                簡潔特效{fallSimple && fallFx === 'auto' && <span className="muted">（自動）</span>}
+              </label>
+            )}
+          </span>
+        )}
+        {!stringInstrument && (
+          <span
+            className="stage-controls note-names"
+            role="group"
+            aria-label="音名"
+            title="在琴鍵和瀑布的音符上標音名。移調後標的是實際要按的鍵；黑鍵的升降記號跟著曲子的調"
+          >
+            <span className="names-label">音名</span>
+            {NOTE_NAME_OPTIONS.map(([value, text, label]) => (
+              <button
+                key={value}
+                type="button"
+                className={noteNames === value ? 'on' : ''}
+                aria-pressed={noteNames === value}
+                aria-label={label}
+                onClick={() => {
+                  setNoteNames(value);
+                  saveNoteNames(value);
+                }}
+              >
+                {text}
+              </button>
+            ))}
           </span>
         )}
         </span>
@@ -895,6 +1002,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         position={bgPosition}
         live={live}
         wrong={practice.wrong}
+        names={keyNames}
         above={
           views.has('fall') ? (
             <Waterfall
@@ -906,6 +1014,10 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
               waiting={practice.waiting}
               paused={scoreOpen}
               quiet={quiet}
+              running={running}
+              effects={fallFx}
+              onAutoSimple={onFallAutoSimple}
+              labels={nameLabels}
             />
           ) : undefined
         }

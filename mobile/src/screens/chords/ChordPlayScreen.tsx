@@ -1,16 +1,18 @@
 /**
  * 和弦跟彈：目前與下一個和弦（和弦圖）、換和弦倒數、拍子與刷法、自動捲動的譜、速度、預備拍、
- * 移調夾 / 移調 / 簡化、練習 / 試聽，播放中螢幕不關。對應網頁的 /chords/play（web/src/chords/ChordPlayPage.tsx），
- * 規則都在 chords/playAlong.ts（從網頁搬過來的純邏輯）。
+ * 移調夾 / 移調 / 簡化、這一段每個和弦幾拍（我的和弦譜才有，改完存回去）、練習 / 試聽，播放中螢幕不關。對應網頁的 /chords/play（web/src/chords/ChordPlayPage.tsx），
+ * 規則都在 @arpeglow/midi-core/playAlong（跟網頁共用的純邏輯）。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
-import { parseChordSheet, type ChordSheet } from '@arpeglow/midi-core/chordSheet';
+import { blockBeats, parseChordSheet, type ChordSheet } from '@arpeglow/midi-core/chordSheet';
 import { chordShape, type ShapeInstrument } from '@arpeglow/midi-core/chordShapes';
 import { chordContext } from '../../audio/context';
 import { ChordDiagram } from '../../chords/ChordDiagram';
 import {
+  blockBeatChoices,
+  blockBeatsHint,
   capoChoices,
   clampTempo,
   countdownText,
@@ -25,6 +27,7 @@ import {
   nextEvent,
   parseSettings,
   prepareSheet,
+  rebeatBlock,
   SETTINGS_KEY,
   sheetCapo,
   soundingKey,
@@ -36,13 +39,13 @@ import {
   type Loop,
   type Phase,
   type PlaySettings,
-} from '../../chords/playAlong';
+} from '@arpeglow/midi-core/playAlong';
 import { PlayEngine } from '../../chords/playEngine';
 import type { PlaySource } from '../../chords/playSource';
 import { SheetView } from '../../chords/SheetView';
-import type { StrumSong } from '../../chords/strummer';
+import type { StrumSong } from '@arpeglow/midi-core/strummer';
 import { chordInstrument, setInstrument, useInstrument } from '../../instrumentMode';
-import { appSettings } from '../../storage/appStorage';
+import { appSettings, sheetStore } from '../../storage/appStorage';
 import { Button, Segmented } from '../../ui/controls';
 import { accentFor, colors, ui } from '../../ui/theme';
 import { getProfile } from '@arpeglow/midi-core/instrumentProfiles';
@@ -76,7 +79,9 @@ export function ChordPlayScreen({ source, initialListen, onBack }: { source: Pla
   const wide = width >= 900;
   /** 控制區放左邊、譜放右邊：橫放（手機橫拿也是）或夠寬的螢幕 */
   const side = wide || width > height;
-  const base: ChordSheet = useMemo(() => parseChordSheet(source.text), [source.text]);
+  // 譜的原文放在 state：「這一段每個和弦」改了拍數，時間軸馬上照新的原文排
+  const [text, setText] = useState(source.text);
+  const base: ChordSheet = useMemo(() => parseChordSheet(text), [text]);
   const modeInstrument = chordInstrument(profile);
   const [localInstrument, setLocalInstrument] = useState<ShapeInstrument>(source.instrument ?? 'guitar');
   const instrument = modeInstrument ?? localInstrument;
@@ -287,6 +292,42 @@ export function ChordPlayScreen({ source, initialListen, onBack }: { source: Pla
   const cursor = useMemo(() => (curLine >= 0 && !counting ? { line: curLine, segment: curSegment } : null), [curLine, curSegment, counting]);
 
   const loopLine = cur ? cur.line : -1;
+
+  // 這一段每個和弦幾拍：譜通常沒寫長度，預設一個和弦一小節；主歌常常是兩拍換一個，讓使用者一段一段改
+  const beatsLine = cur ? cur.line : (events[0]?.line ?? -1);
+  const curBlockBeats = beatsLine >= 0 ? blockBeats(base, beatsLine) : null;
+  const beatChoices = useMemo(() => blockBeatChoices(beatsPerBar, curBlockBeats), [beatsPerBar, curBlockBeats]);
+  const [beatsError, setBeatsError] = useState<string | null>(null);
+  const pendingSeek = useRef<number | null>(null);
+  const changeBlockBeats = (n: number) => {
+    if (source.kind !== 'sheet' || beatsLine < 0) return;
+    // 拍數變了，後面的和弦都會移位：回到這一行的開頭（rebeatBlock 算好新的原文跟要跳的拍）
+    const r = rebeatBlock(text, beatsLine, n);
+    if (!r) return;
+    if (engine.playing || playing) pause();
+    if (loop) setLoop(null);
+    setText(r.text);
+    pendingSeek.current = r.seekBeat;
+    setBeatsError(null);
+    void (async () => {
+      const st = sheetStore();
+      const old = await st.get(source.id);
+      if (!old) throw new Error('not found');
+      await st.save({ id: old.id, title: old.title, text: r.text, instrument: old.instrument });
+    })().catch((e) => {
+      console.warn('[chord-play] save beats failed', e);
+      setBeatsError('沒辦法存回我的和弦譜，這次練習仍然照新的拍數。');
+    });
+  };
+  // 新的時間軸排好、播放器也換了總拍數（上面 engine.setSheet 的 effect 先跑）之後才跳過去
+  useEffect(() => {
+    if (pendingSeek.current === null) return;
+    const beat = pendingSeek.current;
+    pendingSeek.current = null;
+    seekTo(Math.min(beat, Math.max(0, totalBeats - 1)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [events, totalBeats]);
+
   const toggleLoop = () => {
     if (loop) setLoop(null);
     else if (loopLine >= 0) setLoop(lineLoop(events, loopLine));
@@ -342,6 +383,31 @@ export function ChordPlayScreen({ source, initialListen, onBack }: { source: Pla
         <Text style={styles.fieldLabel}>樂器</Text>
         <Segmented label="樂器" options={INSTRUMENTS} value={instrument} onChange={chooseInstrument} accent={amber} />
       </View>
+      {source.kind === 'sheet' && (
+        <View style={styles.field}>
+          <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel="這一段每個和弦幾拍">
+            <Text style={styles.fieldLabel}>這一段每個和弦</Text>
+            {beatChoices.map((n) => {
+              const on = n === curBlockBeats;
+              const label = `${n} 拍${blockBeatsHint(n, beatsPerBar)}`;
+              return (
+                <Button
+                  key={n}
+                  label={label}
+                  onPress={() => changeBlockBeats(n)}
+                  disabled={curBlockBeats === null}
+                  style={[styles.choice, on && { borderColor: colors.amber, backgroundColor: colors.amberSoft }]}
+                  accessibilityLabel={`每個和弦 ${label}${on ? '，目前' : ''}`}
+                />
+              );
+            })}
+          </View>
+          <Text style={beatsError ? styles.warn : ui.small}>
+            {beatsError ??
+              (curBlockBeats === null ? '這一段是用小節線寫的，拍數照小節線' : '改的是現在這一段（用空行或段落標題分段），點譜上的和弦可以換段')}
+          </Text>
+        </View>
+      )}
     </View>
   );
 
@@ -383,6 +449,8 @@ export function ChordPlayScreen({ source, initialListen, onBack }: { source: Pla
             <Button label="+" onPress={() => setTempo((t) => clampTempo(Math.min(MAX_TEMPO, t + TEMPO_STEP)))} accessibilityLabel="快一點" />
             <Button label={showSettings ? '收起設定' : '⚙ 設定'} onPress={() => setShowSettings((v) => !v)} />
           </View>
+          {/* 設定就開在按鈕下面：放在最後的話，手機直拿時控制區只露出一小條，要往下捲才看得到 */}
+          {showSettings && settingsPanel}
           <View style={styles.chordPair}>
             <View style={styles.chordBox}>
               <Text style={ui.small}>{counting ? '準備' : '現在'}</Text>
@@ -411,7 +479,6 @@ export function ChordPlayScreen({ source, initialListen, onBack }: { source: Pla
           <Text style={styles.status}>{status}</Text>
           {chordSoundOn && warming > 0 && <Text style={ui.small}>和弦聲準備中…（還有 {warming} 個音）</Text>}
           {view.invalid.length > 0 && <Text style={styles.warn}>看不懂的和弦會跳過：{view.invalid.join('、')}</Text>}
-          {showSettings && settingsPanel}
         </ScrollView>
 
         <ScrollView ref={scrollRef} style={styles.sheet} contentContainerStyle={{ padding: 14, paddingBottom: height * 0.4 }} onLayout={(e) => setSheetH(e.nativeEvent.layout.height)}>
@@ -458,6 +525,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   fieldLabel: { color: colors.muted, fontSize: 13, fontWeight: '700' },
   value: { color: colors.text, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'], minWidth: 60, textAlign: 'center' },
+  field: { gap: 6 },
+  choice: { minHeight: 44, minWidth: 44 },
   settings: { backgroundColor: colors.panel, borderRadius: 12, padding: 10, gap: 10 },
   sheet: { flex: 1, backgroundColor: colors.panel, borderRadius: 14, borderWidth: 1, borderColor: colors.border, minHeight: 180 },
 });

@@ -3,11 +3,11 @@
  * 對應網頁的 /chords/edit（web/src/chords/ChordEditorPage.tsx）。
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, BackHandler, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Alert, BackHandler, KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { parseChordSheet } from '@arpeglow/midi-core/chordSheet';
 import { convertChordsOverLyrics, looksLikeChordsOverLyrics } from '@arpeglow/midi-core/chordsOverLyrics';
-import type { ChordSheetRecord } from '../../chords/sheetStore';
-import { sheetTitle, summarize } from '../../chords/sheetText';
+import type { ChordSheetRecord } from '@arpeglow/midi-core/chordSheetStore';
+import { sheetTitle, summarize } from '@arpeglow/midi-core/sheetText';
 import { SheetView } from '../../chords/SheetView';
 import { sheetStore } from '../../storage/appStorage';
 import { Button } from '../../ui/controls';
@@ -143,7 +143,7 @@ export function ChordEditorScreen({
       />
       {offer && (
         <View style={styles.offer}>
-          <Text style={styles.offerText}>這份譜的和弦寫在歌詞上一行。要轉換成和弦譜格式嗎？預覽顯示的是轉換後的樣子。</Text>
+          <Text style={styles.offerText}>這份譜的和弦是網路上常見的寫法（寫在歌詞上一行，或沒有加方括號）。要轉換成和弦譜格式嗎？預覽顯示的是轉換後的樣子。</Text>
           <View style={styles.row}>
             <Button label="轉換成和弦譜格式" primary accent={amber} onPress={() => setText(offer)} />
             <Button label="保持原樣" onPress={() => setDeclined(text)} />
@@ -167,8 +167,9 @@ export function ChordEditorScreen({
     </View>
   );
 
+  // 鍵盤打開時把畫面往上縮：Android 全螢幕（edge-to-edge）時 adjustResize 不會縮，譜打長了游標會躲在鍵盤後面
   return (
-    <View style={{ flex: 1 }}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       <View style={styles.top}>
         <Button label="‹ 和弦譜" onPress={back} accessibilityLabel="回和弦譜清單" />
         <Text style={styles.h1} numberOfLines={1}>
@@ -185,7 +186,7 @@ export function ChordEditorScreen({
         {editor}
         {preview}
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

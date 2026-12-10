@@ -2,40 +2,23 @@
  * The part of the Web Audio API the player uses. react-native-audio-api's AudioContext matches it
  * (it follows the Web Audio spec), and unit tests pass a fake. Keeping the player on this interface
  * means it doesn't import any native module.
+ *
+ * The buffer / gain / source shapes live in @arpeglow/midi-core/audioTypes, shared with the
+ * plucked-string voice and the strummer (web and app use the same code). Only the oscillator and
+ * the full context are app-only.
  */
-export interface AudioParamLike {
-  value: number;
-  setValueAtTime(v: number, t: number): unknown;
-  linearRampToValueAtTime(v: number, t: number): unknown;
-  setTargetAtTime(v: number, t: number, tau: number): unknown;
-  cancelScheduledValues(t: number): unknown;
-}
+import type { AudioNodeLike, AudioParamLike, BufferSourceLike, GainNodeLike, ScheduledSourceLike } from '@arpeglow/midi-core/audioTypes';
 
-export interface AudioNodeLike {
-  connect(dest: AudioNodeLike): unknown;
-  disconnect(): void;
-}
-
-export interface GainNodeLike extends AudioNodeLike {
-  gain: AudioParamLike;
-}
-
-export interface AudioBufferLike {
-  duration: number;
-  sampleRate: number;
-  getChannelData(ch: number): Float32Array;
-}
-
-export interface ScheduledSourceLike extends AudioNodeLike {
-  start(when?: number, offset?: number): void;
-  stop(when?: number): void;
-  onended: ((e: unknown) => void) | null | undefined;
-}
-
-export interface BufferSourceLike extends ScheduledSourceLike {
-  buffer: AudioBufferLike | null;
-  playbackRate: AudioParamLike;
-}
+export type {
+  AudioBufferLike,
+  AudioNodeLike,
+  AudioParamLike,
+  BufferContextLike,
+  BufferSourceLike,
+  GainNodeLike,
+  PcmBufferLike,
+  ScheduledSourceLike,
+} from '@arpeglow/midi-core/audioTypes';
 
 export interface OscillatorLike extends ScheduledSourceLike {
   type: string;
@@ -50,18 +33,4 @@ export interface AudioContextLike {
   createGain(): GainNodeLike;
   createBufferSource(): BufferSourceLike;
   createOscillator(): OscillatorLike;
-}
-
-/** An AudioBuffer the app fills itself (the plucked-string voice renders its waveforms in JS) */
-export interface PcmBufferLike extends AudioBufferLike {
-  copyToChannel(source: Float32Array<ArrayBuffer>, channelNumber: number): void;
-}
-
-/** What the plucked-string voice needs: make buffers, play them through a gain */
-export interface BufferContextLike {
-  readonly currentTime: number;
-  readonly sampleRate: number;
-  createBuffer(numberOfChannels: number, length: number, sampleRate: number): PcmBufferLike;
-  createBufferSource(): BufferSourceLike;
-  createGain(): GainNodeLike;
 }

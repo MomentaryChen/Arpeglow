@@ -169,6 +169,37 @@ test('buildImportedSheet：已經是行內和弦的不轉換', () => {
   assert.doesNotMatch(out.text, /capo|key/);
 });
 
+test('buildImportedSheet：不用整份轉換的譜，整行的說明與段落標籤照樣轉成指令', () => {
+  const out = buildImportedSheet({
+    videoId: 'v',
+    title: 'x',
+    channel: 'c',
+    text: 'Time: 6/8\nBPM：72\nCapo 3\n【主歌】\n[C]晚風吹過[G]窗\n| Am | F |',
+    capo: 2,
+  });
+  assert.equal(out.converted, false);
+  const sheet = parseChordSheet(out.text);
+  assert.deepEqual(sheet.meta.time, { num: 6, den: 8 });
+  assert.equal(sheet.meta.tempo, 72);
+  // 原文寫了移調夾：不再補伺服器給的
+  assert.equal(sheet.meta.capo, 3);
+  assert.doesNotMatch(out.text, /\{capo: 2\}/);
+  assert.equal(sheet.lines.find((l) => l.kind === 'section')?.kind, 'section');
+  assert.match(out.text, /\[C\]晚風吹過\[G\]窗\n\| Am \| F \|/);
+  // 只有小節行也一樣
+  const bars = buildImportedSheet({ videoId: 'v', title: 'x', channel: 'c', text: '拍號：3/4\n| C | G |' });
+  assert.deepEqual(parseChordSheet(bars.text).meta.time, { num: 3, den: 4 });
+});
+
+test('buildImportedSheet：沒有方括號的行內和弦、小寫和弦行也轉換', () => {
+  const inline = buildImportedSheet({ videoId: 'v', title: 'x', channel: 'c', text: 'C 晚風吹過 G 小小的窗\nAm 燈光亮著 Em 等你回家' });
+  assert.equal(inline.converted, true);
+  assert.match(inline.text, /\[C\]晚風吹過 \[G\]小小的窗\n\[Am\]燈光亮著 \[Em\]等你回家/);
+  const lower = buildImportedSheet({ videoId: 'v', title: 'x', channel: 'c', text: 'am      em\n晚風吹過窗' });
+  assert.equal(lower.converted, true);
+  assert.match(lower.text, /\[Am\]晚風吹過\[Em\]窗/);
+});
+
 test('groupBySheet：免費 → 付費 → 沒有附譜，同組保留原本順序', () => {
   const list = [
     video({ id: 'a', sheetTier: 2 }),

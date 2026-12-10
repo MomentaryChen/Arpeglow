@@ -6,8 +6,10 @@
  * | 寫法 | 意思 |
  * |------|------|
  * | `[C]一閃一閃[F]亮晶晶` | 歌詞行：和弦放在方括號裡，接在它開始的那個字前面（中英文都可以） |
+| `響起[C][G/B]` | 歌詞行裡剛好兩個和弦緊貼在一起：共用一個和弦的拍數，各一半（要各彈一整份就在中間加空白：`[C] [G/B]`） |
  * | `\| C \| F G \| \| C \|` | 小節行：以 `\|` 開頭，`\|` 分小節，小節裡用空白分開和弦；空小節＝前一個和弦延續 |
  * | `{title: 小星星}` | 資訊：title(t)、artist(subtitle, st)、key、tempo、time（例如 3/4）、capo、beats（每個歌詞和弦幾拍） |
+| `{beats: 2}` 寫在和弦之後 | 從這一行起，歌詞行每個和弦幾拍（第一個和弦之前的 `{beats}` 是整首的預設，進 meta）。小節行不受影響 |
  * | `{start_of_verse}` `{soc}` `{start_of_bridge: 橋段}` | 段落開始；`{end_of_verse}` `{eoc}` 等是段落結束 |
  * | `{verse}` `{chorus}` `{section: 主歌}` | 段落標籤的簡寫 |
  * | `[Chorus]` `[副歌]` | 整行只有一個方括號、而且裡面不是和弦 → 段落標籤（是和弦就是只有一個和弦的歌詞行）。注意：單獨一行的 `[N.C.]` 也會變成段落標籤 |
@@ -34,7 +36,7 @@ export interface SheetMeta {
   time?: { num: number; den: number };
   /** 譜上寫的移調夾位置 */
   capo?: number;
-  /** 歌詞行每個和弦幾拍（自訂的 `{beats: 2}`）；沒寫就是一小節 */
+  /** 歌詞行每個和弦幾拍的起始值（第一個和弦之前的 `{beats: 2}`）；沒寫就是一小節。之後的 `{beats}` 是 kind 'beats' 的行 */
   beatsPerChord?: number;
 }
 
@@ -55,6 +57,8 @@ export type SheetLine =
   | { kind: 'sectionEnd'; raw?: string }
   | { kind: 'comment'; text: string; raw?: string }
   | { kind: 'directive'; raw: string }
+  /** 和弦之後的 `{beats: N}`：從這一行起，歌詞行每個和弦 N 拍 */
+  | { kind: 'beats'; beats: number; raw?: string }
   | { kind: 'blank' };
 
 export interface ChordSheet {
@@ -146,72 +150,99 @@ function parseBars(line: string): Segment[] {
 
 /** 解析和弦譜。不會丟例外；接受 \n 或 \r\n */
 export function parseChordSheet(text: string): ChordSheet {
+  const { meta, lines } = parseWithSources(text);
+  return { meta, lines };
+}
+
+/** 解析，順便記下 sheet.lines 每一行是原文的第幾行（從 0 開始；資訊指令不進 lines，所以兩者的行號不一樣） */
+export function parseWithSources(text: string): ChordSheet & { sources: number[] } {
   const meta: SheetMeta = {};
   const lines: SheetLine[] = [];
+  const sources: number[] = [];
   let section: string | null = null;
-  for (const rawLine of text.replace(/\r\n?/g, '\n').split('\n')) {
+  /** 已經出現過看得懂的和弦：之後的 `{beats}` 只管它以後的行 */
+  let seenChord = false;
+  const rawLines = text.replace(/\r\n?/g, '\n').split('\n');
+  rawLines.forEach((rawLine, rawIndex) => {
+    const before = lines.length;
+    parseLine(rawLine);
+    for (let k = before; k < lines.length; k++) {
+      sources.push(rawIndex);
+      const l = lines[k];
+      if ((l.kind === 'lyrics' || l.kind === 'bars') && l.segments.some((s) => s.chord !== undefined && !s.invalid)) seenChord = true;
+    }
+  });
+  return { meta, lines, sources };
+
+  function parseLine(rawLine: string): void {
     const trimmed = rawLine.trim();
     if (!trimmed) {
       lines.push({ kind: 'blank' });
-      continue;
+      return;
     }
     const directive = /^\{\s*([A-Za-z_-]+)\s*(?::\s*(.*?))?\s*\}$/.exec(trimmed);
     if (directive) {
       const name = directive[1].toLowerCase();
       const value = directive[2];
       const metaField = META_ALIASES[name];
-      if (metaField && value !== undefined && setMeta(meta, metaField, value)) continue;
+      if (metaField === 'beatsPerChord' && value !== undefined && seenChord) {
+        const probe: SheetMeta = {};
+        if (setMeta(probe, metaField, value)) {
+          lines.push({ kind: 'beats', beats: probe.beatsPerChord!, raw: trimmed });
+          return;
+        }
+      }
+      if (metaField && value !== undefined && setMeta(meta, metaField, value)) return;
       if (name === 'comment' || name === 'c') {
         lines.push({ kind: 'comment', text: value ?? '', raw: trimmed });
-        continue;
+        return;
       }
       const start = name.startsWith('start_of_') ? name.slice(9) : /^so[vcbtg]$/.test(name) ? SECTION_SHORT[name] : null;
       if (start) {
         section = value || start;
         lines.push({ kind: 'section', label: section, raw: trimmed });
-        continue;
+        return;
       }
       if (name.startsWith('end_of_') || /^eo[vcbtg]$/.test(name)) {
         section = null;
         lines.push({ kind: 'sectionEnd', raw: trimmed });
-        continue;
+        return;
       }
       if (name === 'section' && value) {
         section = value;
         lines.push({ kind: 'section', label: value, raw: trimmed });
-        continue;
+        return;
       }
       if (SECTION_WORDS.has(name) && value === undefined) {
         section = name;
         lines.push({ kind: 'section', label: name, raw: trimmed });
-        continue;
+        return;
       }
       lines.push({ kind: 'directive', raw: trimmed });
-      continue;
+      return;
     }
     if (trimmed.startsWith('#')) {
       lines.push({ kind: 'comment', text: trimmed.slice(1).trim(), raw: trimmed });
-      continue;
+      return;
     }
     const lone = /^\[([^\][]+)\]$/.exec(trimmed);
     if (lone && !parseChord(lone[1])) {
       section = lone[1].trim();
       lines.push({ kind: 'section', label: section, raw: trimmed });
-      continue;
+      return;
     }
     const colon = /^([^[\]{}|:：]{1,12})[:：]$/.exec(trimmed);
     if (colon) {
       section = colon[1].trim();
       lines.push({ kind: 'section', label: section, raw: trimmed });
-      continue;
+      return;
     }
     if (trimmed.startsWith('|')) {
       lines.push({ kind: 'bars', segments: parseBars(trimmed), section });
-      continue;
+      return;
     }
     lines.push({ kind: 'lyrics', segments: parseLyrics(rawLine.replace(/\s+$/, '')), section });
   }
-  return { meta, lines };
 }
 
 function serializeMeta(meta: SheetMeta): string[] {
@@ -264,6 +295,9 @@ export function serializeChordSheet(sheet: ChordSheet): string {
         break;
       case 'directive':
         out.push(line.raw);
+        break;
+      case 'beats':
+        out.push(line.raw ?? `{beats: ${line.beats}}`);
         break;
     }
   }
@@ -320,7 +354,7 @@ export interface ChordEvent {
 export interface TimelineOptions {
   /** 每小節幾拍；預設 meta.time.num，再沒有就是 4 */
   beatsPerBar?: number;
-  /** 歌詞行每個和弦幾拍；預設 meta.beatsPerChord，再沒有就是一小節 */
+  /** 歌詞行每個和弦幾拍的起始值；預設 meta.beatsPerChord，再沒有就是一小節。譜裡之後的 `{beats}` 仍然有效 */
   beatsPerChord?: number;
 }
 
@@ -328,13 +362,16 @@ export interface ChordTimeline {
   events: ChordEvent[];
   totalBeats: number;
   beatsPerBar: number;
+  /** 歌詞行每個和弦幾拍的起始值（譜裡之後的 `{beats}` 會改變它） */
   beatsPerChord: number;
 }
 
 /**
  * 從和弦譜排出和弦時間軸（依時間排序、互不重疊、首尾相接）。譜通常不寫長度，所以規則是：
  * - 小節行：每個小節 beatsPerBar 拍，小節裡的和弦平分（`| C G |` 各 2 拍）；空小節讓前一個和弦多一小節。
- * - 歌詞行：每個和弦 beatsPerChord 拍（預設一小節，可用 `{beats: 2}` 或 opts 改）。
+ * - 歌詞行：每個和弦 beatsPerChord 拍（預設一小節，可用 `{beats: 2}` 或 opts 改）；
+ *   和弦之後的 `{beats: N}` 從那一行起改成 N 拍，直到下一個 `{beats}`。
+ *   有歌詞的行裡，剛好兩個和弦緊貼在一起（`響起[C][G/B]`，中間沒有字也沒有空白）就共用這段拍數、各一半。
  * - 和弦之前的歌詞、沒有和弦的歌詞行、段落、註解都不佔時間。
  * - 看不懂的和弦跳過，不佔時間。
  */
@@ -343,12 +380,17 @@ export function chordTimeline(sheet: ChordSheet, opts: TimelineOptions = {}): Ch
   const beatsPerChord = positive(opts.beatsPerChord) ?? positive(sheet.meta.beatsPerChord) ?? beatsPerBar;
   const events: ChordEvent[] = [];
   let beat = 0;
+  let perChord = beatsPerChord;
   sheet.lines.forEach((line, lineIndex) => {
-    if (line.kind === 'lyrics') {
+    if (line.kind === 'beats') {
+      perChord = positive(line.beats) ?? perChord;
+    } else if (line.kind === 'lyrics') {
+      const shared = sharedPairs(line.segments);
       line.segments.forEach((s, segment) => {
         if (s.chord === undefined || s.invalid) return;
-        events.push({ chord: s.chord, startBeat: beat, beats: beatsPerChord, line: lineIndex, segment, bar: null, section: line.section });
-        beat += beatsPerChord;
+        const beats = shared.has(segment) ? perChord / 2 : perChord;
+        events.push({ chord: s.chord, startBeat: beat, beats, line: lineIndex, segment, bar: null, section: line.section });
+        beat += beats;
       });
     } else if (line.kind === 'bars') {
       const bars = new Map<number, number[]>();
@@ -377,6 +419,33 @@ export function chordTimeline(sheet: ChordSheet, opts: TimelineOptions = {}): Ch
   return { events, totalBeats: beat, beatsPerBar, beatsPerChord };
 }
 
+/**
+ * 歌詞行裡「剛好兩個和弦緊貼在一起」的 segment 索引（兩個都在裡面）。
+ * 網路上的譜常把同一小節的兩個和弦寫在一起（`響起 [C][G/B]`），各彈一小節會多出一小節。
+ * 只算：中間一個字（包括空白）都沒有、兩個都看得懂、前後沒有再接別的和弦、這一行有歌詞。
+ * 三個以上連在一起、整行只有和弦（行內寫的前奏）、`[C] [G]` 中間有空白的都照舊。
+ */
+function sharedPairs(segments: readonly Segment[]): Set<number> {
+  const out = new Set<number>();
+  if (!segments.some((s) => s.text.trim() !== '')) return out;
+  let i = 0;
+  while (i < segments.length) {
+    if (segments[i].chord === undefined) {
+      i++;
+      continue;
+    }
+    // 連在一起的一串和弦：前一個的文字是空字串，下一個就是和弦
+    let j = i;
+    while (j + 1 < segments.length && segments[j].text === '' && segments[j + 1].chord !== undefined) j++;
+    if (j === i + 1 && !segments[i].invalid && !segments[j].invalid) {
+      out.add(i);
+      out.add(j);
+    }
+    i = j + 1;
+  }
+  return out;
+}
+
 function positive(n: number | undefined): number | undefined {
   return n !== undefined && Number.isFinite(n) && n > 0 ? n : undefined;
 }
@@ -393,4 +462,107 @@ export function eventIndexAtBeat(events: readonly ChordEvent[], beat: number): n
     else return mid;
   }
   return -1;
+}
+
+// ───────────────────────── 每一段的拍數 ─────────────────────────
+
+/** 有看得懂的和弦的歌詞行 */
+function isChordLyrics(line: SheetLine): boolean {
+  return line.kind === 'lyrics' && line.segments.some((s) => s.chord !== undefined && !s.invalid);
+}
+
+/**
+ * 「段」：用空行或段落標籤分開的一組行。回傳 sheet.lines 每一行屬於第幾段（空行是 -1）。
+ * 很多譜沒有段落標籤，只用空行分主歌、副歌，所以兩個都算。
+ */
+export function sheetBlocks(sheet: ChordSheet): number[] {
+  const out: number[] = [];
+  let block = 0;
+  let open = false;
+  for (const line of sheet.lines) {
+    if (line.kind === 'blank') {
+      if (open) block++;
+      open = false;
+      out.push(-1);
+      continue;
+    }
+    if (line.kind === 'section' && open) block++;
+    open = true;
+    out.push(block);
+  }
+  return out;
+}
+
+/** 每一行生效的「歌詞行每個和弦幾拍」 */
+function beatsByLine(sheet: ChordSheet, opts: TimelineOptions = {}): number[] {
+  const beatsPerBar = positive(opts.beatsPerBar) ?? positive(sheet.meta.time?.num) ?? 4;
+  let cur = positive(opts.beatsPerChord) ?? positive(sheet.meta.beatsPerChord) ?? beatsPerBar;
+  return sheet.lines.map((line) => {
+    if (line.kind === 'beats') cur = positive(line.beats) ?? cur;
+    return cur;
+  });
+}
+
+/**
+ * 第 lineIndex 行（sheet.lines 的索引）所在那一段的歌詞行，每個和弦幾拍。
+ * 那一段沒有歌詞行和弦（只有小節行、說明）就是 null：小節行的拍數由小節線決定，`{beats}` 管不到。
+ */
+export function blockBeats(sheet: ChordSheet, lineIndex: number): number | null {
+  const blocks = sheetBlocks(sheet);
+  const block = blocks[lineIndex];
+  if (block === undefined || block < 0) return null;
+  const beats = beatsByLine(sheet);
+  const first = sheet.lines.findIndex((l, i) => blocks[i] === block && isChordLyrics(l));
+  return first < 0 ? null : beats[first];
+}
+
+/**
+ * 把第 lineIndex 行所在那一段的歌詞行改成每個和弦 beats 拍，回傳新的原文。其他段落的拍數不變。
+ *
+ * 做法：先記下每一行歌詞的拍數，把原文裡所有看得懂的 `{beats: N}` 拿掉，
+ * 再只在拍數跟前面不一樣的地方補 `{beats: N}`（一段的開頭就放在段落標籤下面，不然放在那一行前面）。
+ * 其他行（包括空白、寫法）一個字都不動。那一段沒有歌詞行和弦就原樣回傳。
+ */
+export function setBlockBeats(text: string, lineIndex: number, beats: number): string {
+  const parsed = parseWithSources(text);
+  const sheet: ChordSheet = { meta: parsed.meta, lines: parsed.lines };
+  const n = positive(beats);
+  if (n === undefined || blockBeats(sheet, lineIndex) === null) return text;
+  const blocks = sheetBlocks(sheet);
+  const target = blocks[lineIndex];
+  const want = beatsByLine(sheet).map((b, i) => (blocks[i] === target ? n : b));
+  const beatsPerBar = positive(sheet.meta.time?.num) ?? 4;
+
+  const rawLines = text.replace(/\r\n?/g, '\n').split('\n');
+  const drop = new Set<number>();
+  rawLines.forEach((raw, i) => {
+    const m = /^\{\s*beats\s*:\s*(.*?)\s*\}$/i.exec(raw.trim());
+    if (m && setMeta({}, 'beatsPerChord', m[1])) drop.add(i);
+  });
+  /** 原文第幾行之前要插入的拍數 */
+  const insertBefore = new Map<number, number>();
+  let cur = beatsPerBar;
+  let lastBlock = -2;
+  let blockStart = -1;
+  sheet.lines.forEach((line, i) => {
+    const b = blocks[i];
+    if (b !== lastBlock && b >= 0) {
+      lastBlock = b;
+      // 一段的開頭：段落標籤（可能好幾行標籤、註解）下面第一行；拿掉的 {beats} 不算
+      blockStart = -1;
+    }
+    if (b >= 0 && blockStart < 0 && line.kind !== 'section' && line.kind !== 'beats') blockStart = parsed.sources[i];
+    if (!isChordLyrics(line) || want[i] === cur) return;
+    cur = want[i];
+    const firstLyricsOfBlock = !sheet.lines.some((l, k) => k < i && blocks[k] === b && isChordLyrics(l));
+    insertBefore.set(firstLyricsOfBlock && blockStart >= 0 ? blockStart : parsed.sources[i], cur);
+  });
+
+  const out: string[] = [];
+  rawLines.forEach((raw, i) => {
+    const add = insertBefore.get(i);
+    if (add !== undefined) out.push(`{beats: ${add}}`);
+    if (!drop.has(i)) out.push(raw);
+  });
+  return out.join('\n');
 }

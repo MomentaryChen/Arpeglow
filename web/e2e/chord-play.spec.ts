@@ -362,3 +362,38 @@ test('首頁的三個和弦圖來自和弦庫（吉他 F 用簡單按法）', as
   await expect(page.getByRole('img', { name: /^烏克麗麗 F 和弦：/ })).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/home-ukulele.png` });
 });
+
+test('這一段每個和弦：改主歌成 2 拍，副歌不變，存回我的和弦譜', async ({ page }) => {
+  await seedSheet(page, {
+    id: 'e2e-beats',
+    title: '分段拍數',
+    text: '前奏:\n| C | G |\n\n[Em]主歌[C]一句\n[G]主歌[D]兩句\n\n[G]副歌[Em]一句',
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  });
+  await page.goto('/chords/play?id=e2e-beats');
+  const select = page.getByTestId('cp-block-beats');
+  // 一開始在前奏：小節線寫的，不能改
+  await expect(select).toBeDisabled();
+  await page.locator('[data-line]', { hasText: /主歌.*一句/ }).click();
+  await expect(select).toHaveValue('4');
+  await select.selectOption('2');
+  // 跳回主歌第一句的開頭（前奏 2 小節 = 8 拍）
+  await expect(player(page)).toHaveAttribute('data-beat', '8');
+  // 主歌前面寫上 2 拍，副歌前面補回 4 拍；副歌從 8 + 2×4 = 16 拍開始
+  await expect(page.locator('.cp-beats-mark')).toHaveText(['以下每個和弦 2 拍', '以下每個和弦 4 拍']);
+  await page.locator('[data-line]', { hasText: /副歌.*一句/ }).click();
+  await expect(player(page)).toHaveAttribute('data-beat', '16');
+  await expect(select).toHaveValue('4');
+  // 重新整理：存回去了
+  await page.reload();
+  await page.locator('[data-line]', { hasText: /主歌.*兩句/ }).click();
+  await expect(select).toHaveValue('2');
+  await expect(player(page)).toHaveAttribute('data-beat', '12');
+});
+
+test('示範曲沒有「這一段每個和弦」（不能存）', async ({ page }) => {
+  await page.goto('/chords/play?demo=twinkle');
+  await expect(player(page)).toBeVisible();
+  await expect(page.getByTestId('cp-block-beats')).toHaveCount(0);
+});
