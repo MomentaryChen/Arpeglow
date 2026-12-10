@@ -1,0 +1,284 @@
+/**
+ * 鋼琴模式端對端測試共用的工具（piano-*.spec.ts）：
+ * - test：多一個自動啟用的 consoleGuard，測試中出現 console.error 或未攔截的例外（pageerror）就判失敗；
+ *   預期中的錯誤（例如故意讓 API 失敗時瀏覽器印的 Failed to load resource）用 consoleGuard.allow() 放行。
+ * - mockPianoApi：用 page.route 擋掉全部 /api，回應鋼琴搜尋、首頁推薦、連結檢查、跟彈分數（存在記憶體裡）。
+ * - midiFixture / wavFixture：測試用的 MIDI 與音檔，在 Node 端現做（內容固定，不必放二進位檔進 repo）。
+ */
+import { test as base, expect, type Page, type Route } from '@playwright/test';
+import tonejs from '@tonejs/midi';
+
+const { Midi } = tonejs;
+
+// ---------- console.error / pageerror 一律判失敗 ----------
+
+export interface ConsoleGuard {
+  /** 放行符合的 console.error（例如故意讓 API 失敗時瀏覽器印的 Failed to load resource） */
+  allow(re: RegExp): void;
+  /** 目前收集到、沒有被放行的錯誤 */
+  errors(): string[];
+}
+
+export const test = base.extend<{ consoleGuard: ConsoleGuard }>({
+  consoleGuard: [
+    async ({ page }, use) => {
+      const allowed: RegExp[] = [];
+      const seen: string[] = [];
+      page.on('console', (msg) => {
+        // 帶上來源網址：瀏覽器印的 Failed to load resource 本身不含網址，放行時才能只放行特定的請求
+        if (msg.type() === 'error') seen.push(`console.error: ${msg.text()} @ ${msg.location().url}`);
+      });
+      page.on('pageerror', (err) => seen.push(`pageerror: ${err.message}`));
+      const errors = () => seen.filter((e) => !allowed.some((re) => re.test(e)));
+      await use({ allow: (re) => allowed.push(re), errors });
+      expect(errors(), '頁面不應該出現 console.error 或未攔截的例外').toEqual([]);
+    },
+    { auto: true },
+  ],
+});
+export { expect };
+
+// ---------- 樂器模式、同意 ----------
+
+/**
+ * 第一次載入時設定成鋼琴模式（之後頁面裡的切換要留著，不能每次載入都蓋掉）。
+ * consented：預先同意隱私權政策（搜尋、存跟彈分數都要先同意）。
+ */
+export async function startAsPiano(page: Page, { consented = true }: { consented?: boolean } = {}) {
+  await page.addInitScript((consent) => {
+    try {
+      if (sessionStorage.getItem('e2e.seeded')) return;
+      sessionStorage.setItem('e2e.seeded', '1');
+      localStorage.setItem('yt2midi.instrument', 'piano');
+      if (consent) localStorage.setItem('yt2midi.consent', '1');
+    } catch {}
+  }, consented);
+}
+
+// ---------- 假的 /api ----------
+
+export const CONFIG = {
+  siteName: 'Arpeglow',
+  operatorName: null,
+  contactEmail: null,
+  contactGithub: null,
+  governingLaw: null,
+  legalEffectiveDate: null,
+  consentVersion: '1',
+  eventsRetentionDays: 400,
+  searchCacheHours: 24,
+  takedownResponseDays: 3,
+};
+
+const THUMB =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#20304a"/></svg>');
+
+export function video(id: string, title: string, extra: Record<string, unknown> = {}) {
+  return {
+    id,
+    title,
+    channelTitle: `${id} Piano`,
+    channelId: `ch-${id}`,
+    publishedAt: '2026-01-01T00:00:00Z',
+    thumbnail: THUMB,
+    duration: '4:20',
+    viewCount: 1000,
+    likeCount: 100,
+    links: [],
+    hasMidiLink: false,
+    hasDownloadLink: false,
+    mentionsMidi: false,
+    relevant: true,
+    ...extra,
+  };
+}
+
+/** 一次搜尋的回應 */
+export interface SearchPage {
+  items: ReturnType<typeof video>[];
+  nextPageToken?: string | null;
+  cacheSource?: string | null;
+}
+
+interface SessionRow {
+  id: string;
+  playerId: string;
+  songKey: string;
+  songTitle?: string;
+  hand: string;
+  startStep: number;
+  steps: number;
+  totalSteps: number;
+  cleanSteps: number;
+  correct: number;
+  wrong: number;
+  elapsedMs: number;
+  misses?: number[];
+  createdAt: string;
+}
+
+export interface ApiCalls {
+  search: URL[];
+  track: Record<string, unknown>[];
+  sessions: SessionRow[];
+  linkChecks: string[];
+}
+
+/**
+ * 擋掉全部 /api（先擋全部再加特定的，後加的優先）。
+ * search：依查詢參數回應（預設回一頁空結果）；practice 分數存在記憶體，練習紀錄頁讀得到剛存的。
+ */
+export async function mockPianoApi(page: Page, opts: { search?: (url: URL) => SearchPage | ((route: Route) => Promise<void>) } = {}): Promise<ApiCalls> {
+  const calls: ApiCalls = { search: [], track: [], sessions: [], linkChecks: [] };
+  const players = new Map<string, { id: string; nickname: string | null; createdAt: string }>();
+
+  await page.route('**/api/**', (route) => route.fulfill({ status: 503, json: { error: 'e2e: no backend' } }));
+  await page.route('**/api/config', (route) => route.fulfill({ json: CONFIG }));
+  await page.route('**/api/track', (route) => {
+    calls.track.push(route.request().postDataJSON());
+    return route.fulfill({ status: 204, body: '' });
+  });
+  await page.route('**/api/dashboard', (route) =>
+    route.fulfill({ json: { generatedAt: '2026-12-01T00:00:00Z', featured: [], trending: [], recent: [], searchedMidi: [] } }),
+  );
+  await page.route('**/api/search?**', async (route) => {
+    const url = new URL(route.request().url());
+    calls.search.push(url);
+    const res = opts.search?.(url) ?? { items: [] };
+    if (typeof res === 'function') return res(route);
+    return route.fulfill({
+      json: { query: url.searchParams.get('q'), items: res.items, nextPageToken: res.nextPageToken ?? null, cached: false, cacheSource: res.cacheSource ?? null },
+    });
+  });
+  await page.route('**/api/link-check?**', (route) => {
+    const u = new URL(route.request().url()).searchParams.get('u')!;
+    calls.linkChecks.push(u);
+    const host = new URL(u).host;
+    return route.fulfill({
+      json: { url: u, host, finalUrl: u, finalHost: host, shortener: false, expanded: false, hops: [], verdict: 'ok', blocked: false, warnings: [] },
+    });
+  });
+
+  // ---- 跟彈分數（practiceApi.ts） ----
+  const now = () => new Date().toISOString();
+  const accuracy = (s: SessionRow) => (s.correct + s.wrong === 0 ? null : s.correct / (s.correct + s.wrong));
+  const full = (s: SessionRow) => s.startStep === 0 && s.steps === s.totalSteps;
+  const playerList = () =>
+    [...players.values()].map((p) => {
+      const mine = calls.sessions.filter((s) => s.playerId === p.id);
+      return { ...p, lastPracticedAt: mine.at(-1)?.createdAt ?? p.createdAt, sessions: mine.length };
+    });
+  await page.route('**/api/practice/players', (route) => route.fulfill({ json: { players: playerList() } }));
+  await page.route('**/api/practice/players/*', (route) => {
+    const id = new URL(route.request().url()).pathname.split('/').pop()!;
+    if (route.request().method() === 'DELETE') {
+      players.delete(id);
+      return route.fulfill({ status: 204, body: '' });
+    }
+    const { nickname } = route.request().postDataJSON() as { nickname: string | null };
+    players.set(id, { id, nickname, createdAt: players.get(id)?.createdAt ?? now() });
+    return route.fulfill({ json: { id, nickname } });
+  });
+  await page.route('**/api/practice/sessions', (route) => {
+    const s = route.request().postDataJSON() as Omit<SessionRow, 'createdAt'>;
+    const created = !calls.sessions.some((x) => x.id === s.id);
+    if (created) calls.sessions.push({ ...s, createdAt: now() });
+    if (!players.has(s.playerId)) players.set(s.playerId, { id: s.playerId, nickname: null, createdAt: now() });
+    return route.fulfill({ json: { ok: true, created } });
+  });
+  await page.route('**/api/practice/sessions?**', (route) => {
+    const q = new URL(route.request().url()).searchParams;
+    const rows = calls.sessions
+      .filter((s) => s.playerId === q.get('playerId') && s.songKey === q.get('songKey'))
+      .map((s) => ({ ...s, accuracy: accuracy(s), full: full(s), misses: s.misses ?? [] }));
+    return route.fulfill({ json: { sessions: rows } });
+  });
+  await page.route('**/api/practice/summary', (route) => {
+    const songs = new Map<string, Record<string, unknown> & { sessions: number; fullRuns: number; bestAccuracy: number | null }>();
+    for (const s of calls.sessions) {
+      const k = `${s.playerId}|${s.songKey}`;
+      const cur = songs.get(k) ?? { playerId: s.playerId, songKey: s.songKey, songTitle: s.songTitle ?? null, sessions: 0, fullRuns: 0, bestAccuracy: null, lastAt: s.createdAt };
+      cur.sessions++;
+      cur.lastAt = s.createdAt;
+      if (full(s)) {
+        cur.fullRuns++;
+        const a = accuracy(s);
+        if (a !== null && (cur.bestAccuracy === null || a > cur.bestAccuracy)) cur.bestAccuracy = a;
+      }
+      songs.set(k, cur);
+    }
+    return route.fulfill({ json: { players: playerList(), songs: [...songs.values()] } });
+  });
+
+  // 不載入真的 YouTube 播放器
+  await page.route(/youtube(-nocookie)?\.com|ytimg\.com/, (route) => route.fulfill({ status: 204, body: '' }));
+  return calls;
+}
+
+// ---------- 測試用檔案 ----------
+
+/**
+ * 兩軌的小曲子（120 BPM）：
+ * - 右手：C4 0s、D4 0.5s、E4 1s、G4 1.5s（G4 拉長 20 秒：播放中按暫停不會跟曲子結束搶時間）
+ * - 左手：C3 0s、G2 1s
+ * 雙手一起是 4 組（C3+C4、D4、G2+E4、G4）；只練右手也是 4 組，每組一個音。
+ */
+export const TWO_HANDS = { name: 'two-hands.mid', title: 'two-hands', notes: 6, rightHand: [60, 62, 64, 67] } as const;
+
+export function midiFixture(): Buffer {
+  const midi = new Midi();
+  midi.header.setTempo(120);
+  midi.header.name = 'two-hands';
+  const right = midi.addTrack();
+  right.name = 'Right';
+  for (const [midiNote, time, duration] of [
+    [60, 0, 0.45],
+    [62, 0.5, 0.45],
+    [64, 1, 0.45],
+    [67, 1.5, 20],
+  ]) {
+    right.addNote({ midi: midiNote, time, duration, velocity: 0.8 });
+  }
+  const left = midi.addTrack();
+  left.name = 'Left';
+  left.addNote({ midi: 48, time: 0, duration: 0.9, velocity: 0.7 });
+  left.addNote({ midi: 43, time: 1, duration: 0.9, velocity: 0.7 });
+  return Buffer.from(midi.toArray());
+}
+
+/** 一秒的 440 Hz 正弦波（16-bit PCM 單聲道 WAV） */
+export function wavFixture(seconds = 1, freq = 440, rate = 22050): Buffer {
+  const n = Math.round(seconds * rate);
+  const buf = Buffer.alloc(44 + n * 2);
+  buf.write('RIFF', 0);
+  buf.writeUInt32LE(36 + n * 2, 4);
+  buf.write('WAVE', 8);
+  buf.write('fmt ', 12);
+  buf.writeUInt32LE(16, 16);
+  buf.writeUInt16LE(1, 20); // PCM
+  buf.writeUInt16LE(1, 22); // mono
+  buf.writeUInt32LE(rate, 24);
+  buf.writeUInt32LE(rate * 2, 28);
+  buf.writeUInt16LE(2, 32);
+  buf.writeUInt16LE(16, 34);
+  buf.write('data', 36);
+  buf.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) buf.writeInt16LE(Math.round(Math.sin((2 * Math.PI * freq * i) / rate) * 0.5 * 32767), 44 + i * 2);
+  return buf;
+}
+
+/** 在 selector 指到的元素上模擬拖放一個檔案（dragover → drop，跟使用者從桌面拖進來一樣） */
+export async function dropFile(page: Page, selector: string, file: { name: string; mimeType: string; buffer: Buffer }) {
+  const data = page.evaluateHandle(
+    ({ name, mimeType, bytes }) => {
+      const dt = new DataTransfer();
+      dt.items.add(new File([new Uint8Array(bytes)], name, { type: mimeType }));
+      return dt;
+    },
+    { name: file.name, mimeType: file.mimeType, bytes: [...file.buffer] },
+  );
+  const dataTransfer = await data;
+  await page.dispatchEvent(selector, 'dragover', { dataTransfer });
+  await page.dispatchEvent(selector, 'drop', { dataTransfer });
+}
