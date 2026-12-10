@@ -655,6 +655,8 @@ GROUP BY 1 ORDER BY 2 DESC;
 |---|---|---|
 | GET | `/api/health` | 健康檢查，會回傳是否已設定 API key 和資料庫 |
 | GET | `/api/search?q=歌名&pageToken=&page=` | 搜尋 MIDI 影片，每次最多 30 部，依推薦順序排序。header `X-Visitor-Id` 用來記錄訪客 |
+| GET | `/api/search?q=歌名&instrument=guitar\|ukulele` | 搜尋吉他或烏克麗麗的教學影片，依拿得到和弦譜的難易度排序（見[和弦譜搜尋](#和弦譜搜尋吉他與烏克麗麗)）。沒帶 `instrument` 或 `instrument=piano` 就是上面的 MIDI 搜尋，完全不變 |
+| GET | `/api/videos/:id/chords?instrument=guitar\|ukulele` | 從一部影片的說明取出和弦，每次即時查詢（1 unit），絕不儲存。回傳 `{videoId, title, channel, text, capo?, key?}`，沒有和弦回 404 `NO_CHORDS` |
 | GET | `/api/dashboard` | 首頁 Dashboard：精選、熱門、最近在看、大家搜過的 MIDI 影片 |
 | POST | `/api/track` | 前端事件：`page_view`、`video_select`、`link_click` |
 | GET | `/api/link-check?u=網址` | 連結安全檢查：展開短網址、回傳最終網址、警告與 `verdict` |
@@ -687,6 +689,41 @@ GROUP BY 1 ORDER BY 2 DESC;
 - `RATE_LIMITED` / `RATE_LIMITED_NEW_SEARCH` (429)：超過頻率限制。
 - `DAILY_BUDGET_EXHAUSTED` (503)：全站今日新搜尋額度已用完。
 - `MODERATION_UNAVAILABLE` (503)：封鎖清單無法載入，暫停新搜尋。
+- `BAD_INSTRUMENT` (400)：`instrument` 不是 `piano`、`guitar` 或 `ukulele`（和弦端點只接受 `guitar`、`ukulele`）。
+- `INVALID_VIDEO` (400)：影片 ID 不是 11 碼的 `[A-Za-z0-9_-]`。
+- `NO_CHORDS` (404)：影片說明裡沒有可以匯入的和弦，或影片不存在、已被封鎖。
+
+## 和弦譜搜尋（吉他與烏克麗麗）
+
+每種樂器在 `server/src/searchProfiles.ts` 有自己的搜尋設定：查詢範本與「已經打了」的字、比對歌名時忽略的字、
+從說明抽出什麼、排序方式、快取命名空間，以及要不要用站內目錄。路由只負責查表。鋼琴完全照舊：同樣的查詢
+（`<q> midi`）、同樣的快取 key、站內目錄與 `videos` 表。吉他和烏克麗麗不讀也不寫站內目錄（那是 MIDI 影片）。
+
+**查詢。** 輸入含中日韓文字時送出 `<q> 吉他 和弦` / `<q> 烏克麗麗 和弦`，其他輸入送出 `<q> guitar chords` /
+`<q> ukulele chords`。使用者已經打了的字（吉他、guitar、烏克麗麗、ukulele、uke、和弦、chords）不重複補。
+範本集中在 `CHORD_TEMPLATES` 一張表，實測後可以直接替換。快取 key 是 `v5:<樂器>:<查詢>|<pageToken>`，
+鋼琴的 key 沒有樂器這一段。使用紀錄跟鋼琴一樣只記使用者自己打的字。
+
+**譜的等級（tier）**（`server/src/sheetTiers.ts`、`server/src/chordText.ts`），只看說明，不開啟連結：
+
+| Tier | 意思 |
+|---|---|
+| 1 | 說明裡就有可以匯入的和弦（和弦在歌詞上方、分段的和弦進行、小節線或行內 `[C]`），不只是「用到的和弦」清單 |
+| 2 | 這首歌的免費和弦譜：和弦網站（91pu、Ultimate Guitar、U-FRET…）、PDF、Drive / Dropbox / Box 檔案、老師的單曲頁 |
+| 3 | 這首歌的免費 TAB 或 Guitar Pro（Songsterr、gtp.tw、`.gp5`、只寫 TAB 的連結） |
+| 4 | 付費或要留資料，標示「付費」：Patreon、樂譜商店、賣場、課程、會員、訂閱電子報，也包含日文的 会員、購入、ショップ 等字 |
+| null | 什麼都沒有，或只有短網址（reurl.cc、bit.ly…），看不到目的地 |
+
+首頁、目錄、和弦書與電子書、路徑寫的是別首歌的連結都不算。吉他、烏克麗麗搜尋的每部影片帶 `sheetTier`、
+`descriptionChords`（tier 1）與 `sheets`（`{url, host, label, kind, tier, paid}`；`kind` 是 `chords`、`tab`、
+`pdf`、`cloud`、`site` 或 `unknown`）。譜連結跟 MIDI 連結一樣經過連結安全的靜態規則與封鎖清單。結果先排相關的，
+再依 tier 1、2、3、4、沒有排序，同一個 tier 保持 YouTube 的順序。規則來自
+[`docs/research/chord-sheet-sources`](docs/research/chord-sheet-sources/README.md) 的研究。
+
+**和弦端點。** `GET /api/videos/:id/chords` 每次都呼叫 `videos.list` 查一個 ID（1 unit）。說明裡常有歌詞，
+所以取出的文字絕不快取、儲存或寫進日誌，也不寫使用紀錄。它跟搜尋共用頻率限制（每分鐘，以及每位訪客每小時、
+每天的新搜尋次數），全站今日額度用完時也會停止。每日額度以搜尋次數計（一次約 101 units），所以每 100 次和弦查詢
+算一次搜尋；這個計數只在記憶體裡，重啟後歸零。
 
 ## 連結判斷規則（`server/src/links.ts`）
 

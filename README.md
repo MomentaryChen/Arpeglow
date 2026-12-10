@@ -655,6 +655,8 @@ GROUP BY 1 ORDER BY 2 DESC;
 |---|---|---|
 | GET | `/api/health` | Health check; reports whether the API key and database are configured |
 | GET | `/api/search?q=song&pageToken=&page=` | Search MIDI videos, up to 30 per call, in recommended order. Header `X-Visitor-Id` identifies the visitor |
+| GET | `/api/search?q=song&instrument=guitar\|ukulele` | Search guitar or ukulele tutorial videos ranked by how easily a chord sheet can be obtained (see [Chord-sheet search](#chord-sheet-search-guitar-and-ukulele)). Without `instrument`, or with `instrument=piano`, it is the MIDI search above, unchanged |
+| GET | `/api/videos/:id/chords?instrument=guitar\|ukulele` | Chords from one video's description, fetched live (1 quota unit), never stored. Returns `{videoId, title, channel, text, capo?, key?}` or 404 `NO_CHORDS` |
 | GET | `/api/dashboard` | Home dashboard: featured, trending, recently watched, MIDI videos others searched |
 | POST | `/api/track` | Frontend events: `page_view`, `video_select`, `link_click` |
 | GET | `/api/link-check?u=url` | Link safety check: expands short URLs, returns the final URL, warnings and `verdict` |
@@ -687,6 +689,51 @@ Error codes:
 - `RATE_LIMITED` / `RATE_LIMITED_NEW_SEARCH` (429): rate limit exceeded.
 - `DAILY_BUDGET_EXHAUSTED` (503): site-wide new-search budget for today used up.
 - `MODERATION_UNAVAILABLE` (503): blocklist can't be loaded; new searches paused.
+- `BAD_INSTRUMENT` (400): `instrument` is not `piano`, `guitar` or `ukulele` (the chords endpoint accepts only `guitar` or `ukulele`).
+- `INVALID_VIDEO` (400): the video ID is not 11 characters of `[A-Za-z0-9_-]`.
+- `NO_CHORDS` (404): the video's description has no importable chords, or the video does not exist or is blocked.
+
+## Chord-sheet search (guitar and ukulele)
+
+Each instrument has its own search profile in `server/src/searchProfiles.ts`: the query template
+and the words that count as already typed, the words ignored when matching the song title, what is
+extracted from each description, the ranking, the cache namespace, and whether the site catalog is
+used. The route only looks the profile up. Piano keeps today's behaviour exactly: the same query
+(`<q> midi`), the same cache keys, the site catalog and the `videos` table. Guitar and ukulele do
+not read or write the catalog, which holds MIDI videos.
+
+**Query.** Input with CJK characters gets `<q> 吉他 和弦` / `<q> 烏克麗麗 和弦` (guitar / ukulele,
+chords); other input gets `<q> guitar chords` / `<q> ukulele chords`. A word the user already typed
+(吉他, guitar, 烏克麗麗, ukulele, uke, 和弦, chords) is not added again. The templates are one table,
+`CHORD_TEMPLATES`, so they can be swapped after a real-query check. The cache key is
+`v5:<instrument>:<query>|<pageToken>`; piano keys have no instrument part. Usage events log the
+user's own text, as for piano.
+
+**Sheet tiers** (`server/src/sheetTiers.ts`, `server/src/chordText.ts`), from the description only;
+linked pages are never fetched:
+
+| Tier | Meaning |
+|---|---|
+| 1 | Chords importable from the description (chords above lyrics, a per-section progression, bar lines or inline `[C]`), not just a "chords used" list |
+| 2 | A free chord sheet for this song: a chord site (91pu, Ultimate Guitar, U-FRET…), a PDF, a Drive / Dropbox / Box file, or a teacher's page for the song |
+| 3 | A free TAB or Guitar Pro file for this song (Songsterr, gtp.tw, `.gp5`, a link labelled only TAB) |
+| 4 | Paid or gated, shown as 「付費」 (paid): Patreon, sheet stores, shops, courses, memberships, e-mail sign-ups, including Japanese wording such as 会員, 購入 and ショップ |
+| null | Nothing, or only links behind a URL shortener (reurl.cc, bit.ly…), whose destination is unknown |
+
+Home pages, catalogues, chord books and e-books, and links whose path names a different song are
+not counted. Each video in a guitar or ukulele search carries `sheetTier`, `descriptionChords`
+(tier 1) and `sheets` (`{url, host, label, kind, tier, paid}`; `kind` is `chords`, `tab`, `pdf`,
+`cloud`, `site` or `unknown`). Sheet links go through the static link-safety rules and the
+blocklist like MIDI links. Results are ordered relevant first, then tier 1, 2, 3, 4 and none,
+keeping YouTube's order within a tier. The rules come from the study in
+[`docs/research/chord-sheet-sources`](docs/research/chord-sheet-sources/README.md).
+
+**Chords endpoint.** `GET /api/videos/:id/chords` calls `videos.list` for one ID (1 unit) every
+time. Descriptions often hold lyrics, so the text is never cached, stored or logged and no usage
+event is written. It shares the search rate limits (per minute, and the per-visitor new-search
+limits per hour and day) and stops when the daily budget is used up. The daily budget counts
+searches (about 101 units each), so every 100 chord lookups count as one search; this counter
+lives in memory only and restarts at zero.
 
 ## Link classification rules (`server/src/links.ts`)
 
