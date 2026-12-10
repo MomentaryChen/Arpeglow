@@ -812,7 +812,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           <FullScore
             notes={stageNotes}
             timing={scoreTiming}
-            title={instrumentName ? `${title}（${instrumentName}${practice.method === 'chords' ? '和弦' : '旋律'}）` : title}
+            title={instrumentName ? `${title ?? '樂譜'}（${instrumentName}${practice.method === 'chords' ? '和弦' : '旋律'}）` : title}
             duration={duration}
             position={position}
             playing={running}

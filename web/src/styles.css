@@ -1130,7 +1130,9 @@ body:has(.preview.stage-full) { overflow: hidden; }
   border: 2px dashed var(--accent); opacity: 0.75;
 }
 .fretboard-fretnum.inlay { font-weight: 700; color: var(--accent); }
-.practice-setup .toggle-group + .tool-label { margin-left: 6px; }
+/* 窄螢幕只在「樂器」和「手／練法」之間換行，標籤跟選項不拆開 */
+.practice-setup { gap: 6px 12px; }
+.setup-pair { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 /* 滿版：指板照自己的高度，剩下的給譜和瀑布 */
 .preview.stage-full .stage-fit > .fretboard,
 .preview:fullscreen .stage-fit > .fretboard { flex: none; margin-bottom: 6px; }

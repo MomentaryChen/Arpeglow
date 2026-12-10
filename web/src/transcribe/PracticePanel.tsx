@@ -321,7 +321,7 @@ export function PracticeSetup({ state }: { state: PracticeState }) {
   return (
     <span className="tool-group practice-setup">
       {state.instruments && (
-        <>
+        <span className="setup-pair">
           <span className="tool-label">樂器</span>
           <span className="toggle-group" role="radiogroup" aria-label="練習樂器">
             {INSTRUMENTS.map((inst) => (
@@ -336,21 +336,23 @@ export function PracticeSetup({ state }: { state: PracticeState }) {
               </label>
             ))}
           </span>
-        </>
+        </span>
       )}
-      <span className="tool-label">{piano ? '手' : '練法'}</span>
-      <span className="toggle-group" role="radiogroup" aria-label={piano ? '練習哪隻手' : '練習方式'}>
-        {info.methods.map((m) => (
-          <label key={m.id} title={m.hint}>
-            <input
-              type="radio"
-              name={piano ? 'practice-hand' : 'practice-method'}
-              checked={state.method === m.id}
-              onChange={() => state.chooseMethod(m.id)}
-            />{' '}
-            {m.label}
-          </label>
-        ))}
+      <span className="setup-pair">
+        <span className="tool-label">{piano ? '手' : '練法'}</span>
+        <span className="toggle-group" role="radiogroup" aria-label={piano ? '練習哪隻手' : '練習方式'}>
+          {info.methods.map((m) => (
+            <label key={m.id} title={m.hint}>
+              <input
+                type="radio"
+                name={piano ? 'practice-hand' : 'practice-method'}
+                checked={state.method === m.id}
+                onChange={() => state.chooseMethod(m.id)}
+              />{' '}
+              {m.label}
+            </label>
+          ))}
+        </span>
       </span>
     </span>
   );
