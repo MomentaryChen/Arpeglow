@@ -1,5 +1,7 @@
 import { detectLicense, extractLinks, mentionsMidi, type ExtractedLink, type LicenseHint } from './links.js';
 import { queryTerms, scoreRelevance } from './relevance.js';
+import type { SearchProfile } from './searchProfiles.js';
+import type { SheetLink, SheetTier } from './sheetTiers.js';
 
 /** 測試時可用 YOUTUBE_API_BASE 指向假的 API 伺服器（執行時才讀，因為 .env 比模組晚載入） */
 const apiBase = () => process.env.YOUTUBE_API_BASE || 'https://www.googleapis.com/youtube/v3';
@@ -44,6 +46,12 @@ export interface VideoResult {
   relevance?: number;
   /** 只有搜尋結果才有：false = 標題與說明都對不上歌名，前端會收起來 */
   relevant?: boolean;
+  /** 只有吉他 / 烏克麗麗搜尋才有：拿得到譜的難易度（見 sheetTiers.ts），null = 沒有 */
+  sheetTier?: SheetTier | null;
+  /** 只有吉他 / 烏克麗麗搜尋才有：說明裡有可以匯入的和弦（tier 1） */
+  descriptionChords?: boolean;
+  /** 只有吉他 / 烏克麗麗搜尋才有：說明裡的譜連結 */
+  sheets?: SheetLink[];
 }
 
 /** 授權資訊明確：作者有聲明、YouTube 標示 CC，或來自自由授權網站 */
@@ -55,6 +63,8 @@ export interface SearchResponse {
   items: VideoResult[];
   nextPageToken: string | null;
   cached: boolean;
+  /** 吉他 / 烏克麗麗搜尋才有（鋼琴搜尋不帶這個欄位） */
+  instrument?: 'guitar' | 'ukulele';
 }
 
 async function call<T>(path: string, params: Record<string, string>, key: string): Promise<T> {
@@ -104,7 +114,27 @@ export async function searchMidiVideos(
   key: string,
   pageToken?: string,
 ): Promise<Omit<SearchResponse, 'cached'>> {
-  const query = buildQuery(input);
+  return searchVideos(PIANO, input, key, pageToken);
+}
+
+/**
+ * 鋼琴 profile 的最小定義：youtube.ts 不能在載入時引用 searchProfiles.ts（兩邊互相 import），
+ * 所以 searchMidiVideos 自己帶一份，內容與 searchProfiles 的 piano 相同。
+ */
+const PIANO: Pick<SearchProfile, 'buildQuery' | 'terms' | 'rank' | 'youtubeParams'> = {
+  buildQuery,
+  terms: queryTerms,
+  rank: (items) => sortRecommended(items),
+};
+
+/** 依樂器的 profile 搜尋：查詢字串、相關度關鍵詞、說明抽取、排序都由 profile 決定 */
+export async function searchVideos(
+  profile: Pick<SearchProfile, 'buildQuery' | 'terms' | 'rank' | 'extract' | 'youtubeParams'>,
+  input: string,
+  key: string,
+  pageToken?: string,
+): Promise<Omit<SearchResponse, 'cached'>> {
+  const query = profile.buildQuery(input);
 
   // 1) search.list：找影片（只取可嵌入的）
   const search = await call<any>(
@@ -116,6 +146,7 @@ export async function searchMidiVideos(
       maxResults: String(PAGE_SIZE),
       safeSearch: 'moderate',
       q: query,
+      ...profile.youtubeParams,
       ...(pageToken ? { pageToken } : {}),
     },
     key,
@@ -127,15 +158,32 @@ export async function searchMidiVideos(
   }
 
   // 2) videos.list：取得完整說明（search 回傳的說明會被截斷）、時長、觀看數、讚數，
-  //    順便用完整說明判斷跟歌名的相關度（用使用者原本的輸入，不含自動補上的 midi）
-  const items = sortRecommended(await fetchVideosByIds(ids, key, queryTerms(input)));
+  //    順便用完整說明判斷跟歌名的相關度（用使用者原本的輸入，不含自動補上的 midi / 樂器字）
+  const items = profile.rank(await fetchVideosByIds(ids, key, profile.terms(input), profile.extract));
 
   return { query, items, nextPageToken: search.nextPageToken ?? null };
 }
 
+/**
+ * 只取一部影片的標題、頻道與完整說明（videos.list，1 unit），給「從說明匯入和弦」用。
+ * 說明可能含歌詞：呼叫端不得儲存、快取或記錄它。影片不存在回傳 null。
+ */
+export async function fetchVideoDescription(
+  id: string,
+  key: string,
+): Promise<{ id: string; title: string; channelTitle: string; channelId: string; description: string } | null> {
+  const details = await call<any>('videos', { part: 'snippet', id }, key);
+  const v = (details.items ?? []).find((x: any) => x?.id === id);
+  if (!v) return null;
+  const sn = v.snippet ?? {};
+  return { id, title: sn.title ?? '', channelTitle: sn.channelTitle ?? '', channelId: sn.channelId ?? '', description: sn.description ?? '' };
+}
+
 const toNumber = (v: unknown) => (v == null || v === '' ? null : Number(v));
 
-function toVideoResult(v: any, terms?: string[]): VideoResult {
+type Extract = SearchProfile['extract'];
+
+function toVideoResult(v: any, terms?: string[], extract?: Extract): VideoResult {
   const sn = v.snippet ?? {};
   const description: string = sn.description ?? '';
   const links = extractLinks(description);
@@ -160,11 +208,15 @@ function toVideoResult(v: any, terms?: string[]): VideoResult {
     trustedSource: links.some((l) => l.trusted && l.kind === 'midi'),
     madeForKids: Boolean(v.status?.madeForKids),
     ...(terms ? scoreRelevance(terms, sn.title ?? '', description) : {}),
+    ...(extract ? extract(description, links, terms ?? []) : {}),
   };
 }
 
-/** 依影片 ID 取得完整資料（每 50 個 ID 花 1 unit），回傳順序與 ids 相同；給了 terms 才計算相關度 */
-export async function fetchVideosByIds(ids: string[], key: string, terms?: string[]): Promise<VideoResult[]> {
+/**
+ * 依影片 ID 取得完整資料（每 50 個 ID 花 1 unit），回傳順序與 ids 相同；給了 terms 才計算相關度，
+ * 給了 extract 才加上樂器自己的欄位（吉他 / 烏克麗麗的譜連結）
+ */
+export async function fetchVideosByIds(ids: string[], key: string, terms?: string[], extract?: Extract): Promise<VideoResult[]> {
   const out: VideoResult[] = [];
   for (let i = 0; i < ids.length; i += 50) {
     const chunk = ids.slice(i, i + 50);
@@ -172,7 +224,7 @@ export async function fetchVideosByIds(ids: string[], key: string, terms?: strin
     const byId = new Map<string, any>((details.items ?? []).map((v: any) => [v.id, v]));
     for (const id of chunk) {
       const v = byId.get(id);
-      if (v) out.push(toVideoResult(v, terms));
+      if (v) out.push(toVideoResult(v, terms, extract));
     }
   }
   return out;

@@ -1,0 +1,18 @@
+{
+  "name": "chord-listening-research",
+  "private": true,
+  "description": "Research prototype: can the browser mic verify an expected guitar/ukulele chord? Not shipped code.",
+  "license": "FSL-1.1-ALv2",
+  "type": "module",
+  "scripts": {
+    "eval": "node --experimental-strip-types src/eval.ts",
+    "bench:basic-pitch": "node --experimental-strip-types src/benchBasicPitch.ts"
+  },
+  "devDependencies": {
+    "@spotify/basic-pitch": "1.0.1",
+    "@tensorflow/tfjs-backend-cpu": "^3.21.0",
+    "@tensorflow/tfjs-backend-wasm": "^3.21.0",
+    "@tensorflow/tfjs-converter": "^3.21.0",
+    "@tensorflow/tfjs-core": "^3.21.0"
+  }
+}

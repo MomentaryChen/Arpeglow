@@ -1,0 +1,34 @@
+{
+  "note": "Song identity of relevant top-10 videos in the title-only follow-up, read by hand from title and channel (one person, not blind). Every relevant top-10 video of the 40 title-only searches was read; for the 20 earlier searches of the same songs, the videos without the artist in the title were read and the rest matched on the artist name. Only exceptions are listed. Unlisted videos are 'target' when the title, channel or description names the artist (see titleonly-analyze.ts), otherwise 'unnamed'.",
+  "labels": {
+    "zh07": {
+      "vubZXU8sxts": { "label": "other", "note": "再見的時候 (Hung Pei-yu)" },
+      "nbXhYdzlU0s": { "label": "other", "note": "再見的時候 (Hung Pei-yu)" },
+      "MJnCWApr3po": { "label": "other", "note": "啊朋友再见 (Bella Ciao)" },
+      "7FkEVxMUgU0": { "label": "other", "note": "啊朋友再见 (Bella Ciao)" },
+      "nza7zKWWj7E": { "label": "other", "note": "再见杰克" },
+      "0QSjzr7GWZw": { "label": "other", "note": "再见只是陌生人" },
+      "caJLTOEipqU": { "label": "other", "note": "Aloha Oe (珍重再見)" },
+      "jyufflKyesU": { "label": "other", "note": "說了再見 (Jay Chou)" }
+    },
+    "en03": {
+      "22wo8dTcRr8": { "label": "other", "note": "Perfect by Simple Plan" }
+    },
+    "en05": {
+      "-t-K_K8-hao": { "label": "other", "note": "Hallelujah by Bamboo" },
+      "HLh5vDtqUyI": { "label": "other", "note": "Hallelujah by Bamboo" },
+      "QHVVbKtsTTg": { "label": "other", "note": "Hallelujah by Bamboo" },
+      "WYm3z4wdiI4": { "label": "other", "note": "Hallelujah by Bamboo" },
+      "XEHz4byB2t4": { "label": "other", "note": "Everything Hallelujah (Justin Bieber)" }
+    },
+    "en06": {
+      "Hp2AJeavmQE": { "label": "other", "note": "Stand By Me by Oasis" },
+      "BAoPHsvI1v0": { "label": "other", "note": "Stand By Me by Oasis" },
+      "3PNkIFUTql0": { "label": "other", "note": "Stand By Me by Oasis" }
+    },
+    "zh02": {
+      "L3-yY64BtLo": { "label": "other", "note": "倔強愛情的勝利 (Cheer Chen)" },
+      "T_EozD369Eo": { "label": "unclear", "note": "倔強 performed by Tia Ray; cover or another song" }
+    }
+  }
+}

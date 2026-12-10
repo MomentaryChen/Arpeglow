@@ -1,0 +1,3074 @@
+{
+  "generatedFromCache": true,
+  "note": "Title-only queries (no artist, no regionCode/relevanceLanguage) vs the earlier artist-included queries for the same songs. Top 10 relevant results. Tiers without the cross-song URL rule. Counts and video IDs only.",
+  "quota": 4040,
+  "templates": {
+    "zh-guitar": {
+      "A": "<title> 吉他 和弦",
+      "B": "<title> 吉他譜"
+    },
+    "zh-ukulele": {
+      "A": "<title> 烏克麗麗 和弦",
+      "B": "<title> 烏克麗麗 譜"
+    },
+    "en-guitar": {
+      "A": "<title> guitar chords",
+      "B": "<title> easy guitar chords"
+    },
+    "en-ukulele": {
+      "A": "<title> ukulele chords",
+      "B": "<title> easy ukulele chords"
+    }
+  },
+  "byMode": {
+    "zh-guitar": {
+      "earlier": {
+        "searches": 5,
+        "covered": 4,
+        "coveredRightSong": 4,
+        "coveredConfirmed": 4,
+        "bestTier": {
+          "1": 2,
+          "2": 2,
+          "3": 0,
+          "paidOnly": 0,
+          "nothing": 1
+        },
+        "medianFirstUsable": 3,
+        "firstUsableInTop3": 2,
+        "usableVideos": 10,
+        "relevantTop10": 49,
+        "relevantInRawTop10": 40,
+        "relevantRightInRawTop10": 40,
+        "otherSong": 0,
+        "unclear": 0,
+        "unnamed": 5,
+        "target": 44
+      },
+      "A": {
+        "searches": 5,
+        "covered": 4,
+        "coveredRightSong": 4,
+        "coveredConfirmed": 4,
+        "bestTier": {
+          "1": 2,
+          "2": 2,
+          "3": 0,
+          "paidOnly": 0,
+          "nothing": 1
+        },
+        "medianFirstUsable": 2,
+        "firstUsableInTop3": 4,
+        "usableVideos": 12,
+        "relevantTop10": 50,
+        "relevantInRawTop10": 46,
+        "relevantRightInRawTop10": 43,
+        "otherSong": 6,
+        "unclear": 0,
+        "unnamed": 6,
+        "target": 38
+      },
+      "B": {
+        "searches": 5,
+        "covered": 4,
+        "coveredRightSong": 4,
+        "coveredConfirmed": 4,
+        "bestTier": {
+          "1": 1,
+          "2": 3,
+          "3": 0,
+          "paidOnly": 1,
+          "nothing": 0
+        },
+        "medianFirstUsable": 2.5,
+        "firstUsableInTop3": 4,
+        "usableVideos": 6,
+        "relevantTop10": 50,
+        "relevantInRawTop10": 48,
+        "relevantRightInRawTop10": 48,
+        "otherSong": 0,
+        "unclear": 0,
+        "unnamed": 4,
+        "target": 46
+      },
+      "headToHead": {
+        "A": 3,
+        "B": 1,
+        "tie": 1,
+        "detail": {
+          "zh01": "A",
+          "zh07": "B",
+          "zh06": "A",
+          "zh03": "tie",
+          "zh02": "A"
+        }
+      }
+    },
+    "zh-ukulele": {
+      "earlier": {
+        "searches": 5,
+        "covered": 3,
+        "coveredRightSong": 3,
+        "coveredConfirmed": 3,
+        "bestTier": {
+          "1": 1,
+          "2": 1,
+          "3": 1,
+          "paidOnly": 1,
+          "nothing": 1
+        },
+        "medianFirstUsable": 4,
+        "firstUsableInTop3": 1,
+        "usableVideos": 5,
+        "relevantTop10": 45,
+        "relevantInRawTop10": 37,
+        "relevantRightInRawTop10": 37,
+        "otherSong": 0,
+        "unclear": 0,
+        "unnamed": 9,
+        "target": 36
+      },
+      "A": {
+        "searches": 5,
+        "covered": 3,
+        "coveredRightSong": 3,
+        "coveredConfirmed": 3,
+        "bestTier": {
+          "1": 1,
+          "2": 1,
+          "3": 1,
+          "paidOnly": 1,
+          "nothing": 1
+        },
+        "medianFirstUsable": 2,
+        "firstUsableInTop3": 2,
+        "usableVideos": 6,
+        "relevantTop10": 46,
+        "relevantInRawTop10": 43,
+        "relevantRightInRawTop10": 40,
+        "otherSong": 2,
+        "unclear": 1,
+        "unnamed": 11,
+        "target": 32
+      },
+      "B": {
+        "searches": 5,
+        "covered": 3,
+        "coveredRightSong": 3,
+        "coveredConfirmed": 3,
+        "bestTier": {
+          "1": 0,
+          "2": 3,
+          "3": 0,
+          "paidOnly": 1,
+          "nothing": 1
+        },
+        "medianFirstUsable": 4,
+        "firstUsableInTop3": 0,
+        "usableVideos": 5,
+        "relevantTop10": 42,
+        "relevantInRawTop10": 34,
+        "relevantRightInRawTop10": 34,
+        "otherSong": 1,
+        "unclear": 0,
+        "unnamed": 7,
+        "target": 34
+      },
+      "headToHead": {
+        "A": 2,
+        "B": 1,
+        "tie": 2,
+        "detail": {
+          "zh01": "A",
+          "zh07": "tie",
+          "zh06": "B",
+          "zh03": "tie",
+          "zh02": "A"
+        }
+      }
+    },
+    "en-guitar": {
+      "earlier": {
+        "searches": 5,
+        "covered": 4,
+        "coveredRightSong": 4,
+        "coveredConfirmed": 4,
+        "bestTier": {
+          "1": 2,
+          "2": 2,
+          "3": 0,
+          "paidOnly": 1,
+          "nothing": 0
+        },
+        "medianFirstUsable": 5,
+        "firstUsableInTop3": 0,
+        "usableVideos": 4,
+        "relevantTop10": 50,
+        "relevantInRawTop10": 46,
+        "relevantRightInRawTop10": 46,
+        "otherSong": 0,
+        "unclear": 0,
+        "unnamed": 2,
+        "target": 48
+      },
+      "A": {
+        "searches": 5,
+        "covered": 4,
+        "coveredRightSong": 4,
+        "coveredConfirmed": 4,
+        "bestTier": {
+          "1": 2,
+          "2": 2,
+          "3": 0,
+          "paidOnly": 1,
+          "nothing": 0
+        },
+        "medianFirstUsable": 4,
+        "firstUsableInTop3": 2,
+        "usableVideos": 4,
+        "relevantTop10": 50,
+        "relevantInRawTop10": 44,
+        "relevantRightInRawTop10": 38,
+        "otherSong": 7,
+        "unclear": 0,
+        "unnamed": 2,
+        "target": 41
+      },
+      "B": {
+        "searches": 5,
+        "covered": 4,
+        "coveredRightSong": 4,
+        "coveredConfirmed": 4,
+        "bestTier": {
+          "1": 2,
+          "2": 2,
+          "3": 0,
+          "paidOnly": 1,
+          "nothing": 0
+        },
+        "medianFirstUsable": 4.5,
+        "firstUsableInTop3": 1,
+        "usableVideos": 5,
+        "relevantTop10": 50,
+        "relevantInRawTop10": 44,
+        "relevantRightInRawTop10": 39,
+        "otherSong": 5,
+        "unclear": 0,
+        "unnamed": 3,
+        "target": 42
+      },
+      "headToHead": {
+        "A": 1,
+        "B": 2,
+        "tie": 2,
+        "detail": {
+          "en03": "B",
+          "en05": "B",
+          "en02": "A",
+          "en06": "tie",
+          "en01": "tie"
+        }
+      }
+    },
+    "en-ukulele": {
+      "earlier": {
+        "searches": 5,
+        "covered": 4,
+        "coveredRightSong": 4,
+        "coveredConfirmed": 4,
+        "bestTier": {
+          "1": 2,
+          "2": 2,
+          "3": 0,
+          "paidOnly": 1,
+          "nothing": 0
+        },
+        "medianFirstUsable": 6,
+        "firstUsableInTop3": 0,
+        "usableVideos": 6,
+        "relevantTop10": 50,
+        "relevantInRawTop10": 50,
+        "relevantRightInRawTop10": 50,
+        "otherSong": 0,
+        "unclear": 0,
+        "unnamed": 2,
+        "target": 48
+      },
+      "A": {
+        "searches": 5,
+        "covered": 4,
+        "coveredRightSong": 4,
+        "coveredConfirmed": 4,
+        "bestTier": {
+          "1": 2,
+          "2": 2,
+          "3": 0,
+          "paidOnly": 1,
+          "nothing": 0
+        },
+        "medianFirstUsable": 7.5,
+        "firstUsableInTop3": 0,
+        "usableVideos": 5,
+        "relevantTop10": 50,
+        "relevantInRawTop10": 50,
+        "relevantRightInRawTop10": 50,
+        "otherSong": 0,
+        "unclear": 0,
+        "unnamed": 6,
+        "target": 44
+      },
+      "B": {
+        "searches": 5,
+        "covered": 4,
+        "coveredRightSong": 4,
+        "coveredConfirmed": 4,
+        "bestTier": {
+          "1": 2,
+          "2": 2,
+          "3": 0,
+          "paidOnly": 1,
+          "nothing": 0
+        },
+        "medianFirstUsable": 7,
+        "firstUsableInTop3": 1,
+        "usableVideos": 5,
+        "relevantTop10": 50,
+        "relevantInRawTop10": 50,
+        "relevantRightInRawTop10": 50,
+        "otherSong": 0,
+        "unclear": 0,
+        "unnamed": 4,
+        "target": 46
+      },
+      "headToHead": {
+        "A": 2,
+        "B": 3,
+        "tie": 0,
+        "detail": {
+          "en03": "A",
+          "en05": "B",
+          "en02": "B",
+          "en06": "A",
+          "en01": "B"
+        }
+      }
+    }
+  },
+  "ambiguous": {
+    "earlier": {
+      "searches": 12,
+      "covered": 9,
+      "coveredRightSong": 9,
+      "coveredConfirmed": 9,
+      "bestTier": {
+        "1": 3,
+        "2": 5,
+        "3": 1,
+        "paidOnly": 2,
+        "nothing": 1
+      },
+      "medianFirstUsable": 5,
+      "firstUsableInTop3": 0,
+      "usableVideos": 14,
+      "relevantTop10": 120,
+      "relevantInRawTop10": 112,
+      "relevantRightInRawTop10": 112,
+      "otherSong": 0,
+      "unclear": 0,
+      "unnamed": 7,
+      "target": 113
+    },
+    "A": {
+      "searches": 12,
+      "covered": 9,
+      "coveredRightSong": 9,
+      "coveredConfirmed": 9,
+      "bestTier": {
+        "1": 4,
+        "2": 4,
+        "3": 1,
+        "paidOnly": 1,
+        "nothing": 2
+      },
+      "medianFirstUsable": 5,
+      "firstUsableInTop3": 4,
+      "usableVideos": 13,
+      "relevantTop10": 120,
+      "relevantInRawTop10": 113,
+      "relevantRightInRawTop10": 102,
+      "otherSong": 14,
+      "unclear": 0,
+      "unnamed": 13,
+      "target": 93
+    },
+    "B": {
+      "searches": 12,
+      "covered": 10,
+      "coveredRightSong": 10,
+      "coveredConfirmed": 10,
+      "bestTier": {
+        "1": 3,
+        "2": 7,
+        "3": 0,
+        "paidOnly": 1,
+        "nothing": 1
+      },
+      "medianFirstUsable": 4,
+      "firstUsableInTop3": 4,
+      "usableVideos": 13,
+      "relevantTop10": 112,
+      "relevantInRawTop10": 107,
+      "relevantRightInRawTop10": 102,
+      "otherSong": 6,
+      "unclear": 0,
+      "unnamed": 12,
+      "target": 94
+    }
+  },
+  "controls": {
+    "earlier": {
+      "searches": 8,
+      "covered": 6,
+      "coveredRightSong": 6,
+      "coveredConfirmed": 6,
+      "bestTier": {
+        "1": 4,
+        "2": 2,
+        "3": 0,
+        "paidOnly": 1,
+        "nothing": 1
+      },
+      "medianFirstUsable": 4.5,
+      "firstUsableInTop3": 3,
+      "usableVideos": 11,
+      "relevantTop10": 74,
+      "relevantInRawTop10": 61,
+      "relevantRightInRawTop10": 61,
+      "otherSong": 0,
+      "unclear": 0,
+      "unnamed": 11,
+      "target": 63
+    },
+    "A": {
+      "searches": 8,
+      "covered": 6,
+      "coveredRightSong": 6,
+      "coveredConfirmed": 6,
+      "bestTier": {
+        "1": 3,
+        "2": 3,
+        "3": 0,
+        "paidOnly": 2,
+        "nothing": 0
+      },
+      "medianFirstUsable": 2,
+      "firstUsableInTop3": 4,
+      "usableVideos": 14,
+      "relevantTop10": 76,
+      "relevantInRawTop10": 70,
+      "relevantRightInRawTop10": 69,
+      "otherSong": 1,
+      "unclear": 1,
+      "unnamed": 12,
+      "target": 62
+    },
+    "B": {
+      "searches": 8,
+      "covered": 5,
+      "coveredRightSong": 5,
+      "coveredConfirmed": 5,
+      "bestTier": {
+        "1": 2,
+        "2": 3,
+        "3": 0,
+        "paidOnly": 3,
+        "nothing": 0
+      },
+      "medianFirstUsable": 4,
+      "firstUsableInTop3": 2,
+      "usableVideos": 8,
+      "relevantTop10": 80,
+      "relevantInRawTop10": 69,
+      "relevantRightInRawTop10": 69,
+      "otherSong": 0,
+      "unclear": 0,
+      "unnamed": 6,
+      "target": 74
+    }
+  },
+  "all": {
+    "earlier": {
+      "searches": 20,
+      "covered": 15,
+      "coveredRightSong": 15,
+      "coveredConfirmed": 15,
+      "bestTier": {
+        "1": 7,
+        "2": 7,
+        "3": 1,
+        "paidOnly": 3,
+        "nothing": 2
+      },
+      "medianFirstUsable": 5,
+      "firstUsableInTop3": 3,
+      "usableVideos": 25,
+      "relevantTop10": 194,
+      "relevantInRawTop10": 173,
+      "relevantRightInRawTop10": 173,
+      "otherSong": 0,
+      "unclear": 0,
+      "unnamed": 18,
+      "target": 176
+    },
+    "A": {
+      "searches": 20,
+      "covered": 15,
+      "coveredRightSong": 15,
+      "coveredConfirmed": 15,
+      "bestTier": {
+        "1": 7,
+        "2": 7,
+        "3": 1,
+        "paidOnly": 3,
+        "nothing": 2
+      },
+      "medianFirstUsable": 3,
+      "firstUsableInTop3": 8,
+      "usableVideos": 27,
+      "relevantTop10": 196,
+      "relevantInRawTop10": 183,
+      "relevantRightInRawTop10": 171,
+      "otherSong": 15,
+      "unclear": 1,
+      "unnamed": 25,
+      "target": 155
+    },
+    "B": {
+      "searches": 20,
+      "covered": 15,
+      "coveredRightSong": 15,
+      "coveredConfirmed": 15,
+      "bestTier": {
+        "1": 5,
+        "2": 10,
+        "3": 0,
+        "paidOnly": 4,
+        "nothing": 1
+      },
+      "medianFirstUsable": 4,
+      "firstUsableInTop3": 6,
+      "usableVideos": 21,
+      "relevantTop10": 192,
+      "relevantInRawTop10": 176,
+      "relevantRightInRawTop10": 171,
+      "otherSong": 6,
+      "unclear": 0,
+      "unnamed": 18,
+      "target": 168
+    }
+  },
+  "perSearch": {
+    "zh01-guitar": {
+      "song": "zh01",
+      "ambiguous": true,
+      "queries": {
+        "A": "晴天 吉他 和弦",
+        "B": "晴天 吉他譜"
+      },
+      "earlier": {
+        "results": 44,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 10,
+        "relevantRightInRawTop10": 10,
+        "identity": {
+          "target": 10,
+          "unnamed": 0,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 1,
+        "bestRightSong": 1,
+        "bestConfirmed": 1,
+        "tierVideos": {
+          "1": 1,
+          "2": 2,
+          "3": 0,
+          "4": 3
+        },
+        "usableVideos": 3,
+        "usableOtherSong": 0,
+        "firstUsable": 4,
+        "firstUsableRightSong": 4
+      },
+      "A": {
+        "results": 43,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 10,
+        "relevantRightInRawTop10": 10,
+        "identity": {
+          "target": 9,
+          "unnamed": 1,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 1,
+        "bestRightSong": 1,
+        "bestConfirmed": 1,
+        "tierVideos": {
+          "1": 1,
+          "2": 3,
+          "3": 0,
+          "4": 1
+        },
+        "usableVideos": 4,
+        "usableOtherSong": 0,
+        "firstUsable": 2,
+        "firstUsableRightSong": 2
+      },
+      "B": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 10,
+        "relevantRightInRawTop10": 10,
+        "identity": {
+          "target": 8,
+          "unnamed": 2,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 2,
+        "bestRightSong": 2,
+        "bestConfirmed": 2,
+        "tierVideos": {
+          "1": 0,
+          "2": 1,
+          "3": 0,
+          "4": 3
+        },
+        "usableVideos": 1,
+        "usableOtherSong": 0,
+        "firstUsable": 3,
+        "firstUsableRightSong": 3
+      },
+      "top10Overlap": {
+        "AvsEarlier": 7,
+        "BvsEarlier": 4,
+        "AvsB": 3
+      },
+      "top10Ids": {
+        "earlier": [
+          "Fpu0RzpjWiA",
+          "q_g_3Eg3WC8",
+          "2Jv62yd0EXQ",
+          "qew_I_AzAsg",
+          "XBggRMfJRe8",
+          "Vv5GnHFMuPk",
+          "9rLsRhUtcSw",
+          "LAxeWJNgc1k",
+          "-pvE9cxcFas",
+          "Kuqlzaz6fy8"
+        ],
+        "A": [
+          "Fpu0RzpjWiA",
+          "qew_I_AzAsg",
+          "XBggRMfJRe8",
+          "Y8G-4Fb9hKw",
+          "q_g_3Eg3WC8",
+          "Vv5GnHFMuPk",
+          "n6ZsDeFKFJQ",
+          "lLTZeP9mFK8",
+          "-pvE9cxcFas",
+          "LAxeWJNgc1k"
+        ],
+        "B": [
+          "Fpu0RzpjWiA",
+          "bKbYiVpTGV0",
+          "qew_I_AzAsg",
+          "IlGxL9PGC3A",
+          "xw5nsQYQEGg",
+          "DPJMK9NZG2Q",
+          "Kuqlzaz6fy8",
+          "a6f212RX4eA",
+          "XBggRMfJRe8",
+          "D4ueujG31qE"
+        ]
+      }
+    },
+    "zh01-ukulele": {
+      "song": "zh01",
+      "ambiguous": true,
+      "queries": {
+        "A": "晴天 烏克麗麗 和弦",
+        "B": "晴天 烏克麗麗 譜"
+      },
+      "earlier": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 8,
+        "relevantRightInRawTop10": 8,
+        "identity": {
+          "target": 9,
+          "unnamed": 1,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 3,
+        "bestRightSong": 3,
+        "bestConfirmed": 3,
+        "tierVideos": {
+          "1": 0,
+          "2": 0,
+          "3": 2,
+          "4": 1
+        },
+        "usableVideos": 2,
+        "usableOtherSong": 0,
+        "firstUsable": 4,
+        "firstUsableRightSong": 4
+      },
+      "A": {
+        "results": 43,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 8,
+        "relevantRightInRawTop10": 8,
+        "identity": {
+          "target": 8,
+          "unnamed": 2,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 3,
+        "bestRightSong": 3,
+        "bestConfirmed": 3,
+        "tierVideos": {
+          "1": 0,
+          "2": 0,
+          "3": 2,
+          "4": 1
+        },
+        "usableVideos": 2,
+        "usableOtherSong": 0,
+        "firstUsable": 2,
+        "firstUsableRightSong": 2
+      },
+      "B": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 9,
+        "relevantRightInRawTop10": 9,
+        "identity": {
+          "target": 9,
+          "unnamed": 1,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 2,
+        "bestRightSong": 2,
+        "bestConfirmed": 2,
+        "tierVideos": {
+          "1": 0,
+          "2": 1,
+          "3": 2,
+          "4": 0
+        },
+        "usableVideos": 3,
+        "usableOtherSong": 0,
+        "firstUsable": 4,
+        "firstUsableRightSong": 4
+      },
+      "top10Overlap": {
+        "AvsEarlier": 7,
+        "BvsEarlier": 8,
+        "AvsB": 7
+      },
+      "top10Ids": {
+        "earlier": [
+          "Yb_V0U3D-FY",
+          "Ksl1Cy-m7kY",
+          "5fSclHBHeP4",
+          "EwW8JprkqT4",
+          "0nHLnpiUcRw",
+          "NGgUlbkbgdk",
+          "cWlEAB23t3g",
+          "LiNThawLkqk",
+          "filR6HAp-YA",
+          "rBlX-_-NLwU"
+        ],
+        "A": [
+          "Yb_V0U3D-FY",
+          "EwW8JprkqT4",
+          "Ksl1Cy-m7kY",
+          "0nHLnpiUcRw",
+          "cWlEAB23t3g",
+          "5fSclHBHeP4",
+          "mh2YKLUQC6w",
+          "DyLj8axGI3M",
+          "PZ4G7X13kME",
+          "rBlX-_-NLwU"
+        ],
+        "B": [
+          "NGgUlbkbgdk",
+          "5fSclHBHeP4",
+          "Yb_V0U3D-FY",
+          "EwW8JprkqT4",
+          "Ksl1Cy-m7kY",
+          "2z1iNAOXpNQ",
+          "PZ4G7X13kME",
+          "0nHLnpiUcRw",
+          "filR6HAp-YA",
+          "rBlX-_-NLwU"
+        ]
+      }
+    },
+    "zh07-guitar": {
+      "song": "zh07",
+      "ambiguous": true,
+      "queries": {
+        "A": "再見 吉他 和弦",
+        "B": "再見 吉他譜"
+      },
+      "earlier": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 9,
+        "relevantRightInRawTop10": 9,
+        "identity": {
+          "target": 10,
+          "unnamed": 0,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 2,
+        "bestRightSong": 2,
+        "bestConfirmed": 2,
+        "tierVideos": {
+          "1": 0,
+          "2": 1,
+          "3": 0,
+          "4": 1
+        },
+        "usableVideos": 1,
+        "usableOtherSong": 0,
+        "firstUsable": 4,
+        "firstUsableRightSong": 4
+      },
+      "A": {
+        "results": 45,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 8,
+        "relevantRightInRawTop10": 5,
+        "identity": {
+          "target": 4,
+          "unnamed": 1,
+          "other": 5,
+          "unclear": 0
+        },
+        "best": null,
+        "bestRightSong": null,
+        "bestConfirmed": null,
+        "tierVideos": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0
+        },
+        "usableVideos": 0,
+        "usableOtherSong": 0,
+        "firstUsable": null,
+        "firstUsableRightSong": null
+      },
+      "B": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 10,
+        "relevantRightInRawTop10": 10,
+        "identity": {
+          "target": 9,
+          "unnamed": 1,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 2,
+        "bestRightSong": 2,
+        "bestConfirmed": 2,
+        "tierVideos": {
+          "1": 0,
+          "2": 1,
+          "3": 0,
+          "4": 2
+        },
+        "usableVideos": 1,
+        "usableOtherSong": 0,
+        "firstUsable": 3,
+        "firstUsableRightSong": 3
+      },
+      "top10Overlap": {
+        "AvsEarlier": 0,
+        "BvsEarlier": 7,
+        "AvsB": 0
+      },
+      "top10Ids": {
+        "earlier": [
+          "ih3z76cDv4Q",
+          "julBDRngRUA",
+          "fcuie0UpMms",
+          "GmFX23PJmBY",
+          "-cPf0Pd-A6A",
+          "JQZwjGnj0Rg",
+          "1mQxUa55p5s",
+          "xCMvVmRNlXg",
+          "Ui_PLLSda2c",
+          "-1UpUvRmUA4"
+        ],
+        "A": [
+          "xw-2eXFHA4Y",
+          "Vda9YW2IAHE",
+          "vubZXU8sxts",
+          "398wWzwFYHA",
+          "wsycp7EVk6w",
+          "5FuBll31eqo",
+          "MJnCWApr3po",
+          "nza7zKWWj7E",
+          "7FkEVxMUgU0",
+          "0QSjzr7GWZw"
+        ],
+        "B": [
+          "julBDRngRUA",
+          "fcuie0UpMms",
+          "GmFX23PJmBY",
+          "JQZwjGnj0Rg",
+          "8pQkidUNEcM",
+          "ih3z76cDv4Q",
+          "31LGlFORdb0",
+          "xCMvVmRNlXg",
+          "Ui_PLLSda2c",
+          "aVW04mrF3MA"
+        ]
+      }
+    },
+    "zh07-ukulele": {
+      "song": "zh07",
+      "ambiguous": true,
+      "queries": {
+        "A": "再見 烏克麗麗 和弦",
+        "B": "再見 烏克麗麗 譜"
+      },
+      "earlier": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 8,
+        "relevantRightInRawTop10": 8,
+        "identity": {
+          "target": 8,
+          "unnamed": 2,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": null,
+        "bestRightSong": null,
+        "bestConfirmed": null,
+        "tierVideos": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0
+        },
+        "usableVideos": 0,
+        "usableOtherSong": 0,
+        "firstUsable": null,
+        "firstUsableRightSong": null
+      },
+      "A": {
+        "results": 45,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 10,
+        "relevantRightInRawTop10": 8,
+        "identity": {
+          "target": 7,
+          "unnamed": 1,
+          "other": 2,
+          "unclear": 0
+        },
+        "best": null,
+        "bestRightSong": null,
+        "bestConfirmed": null,
+        "tierVideos": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0
+        },
+        "usableVideos": 0,
+        "usableOtherSong": 0,
+        "firstUsable": null,
+        "firstUsableRightSong": null
+      },
+      "B": {
+        "results": 50,
+        "relevantTop10": 2,
+        "relevantInRawTop10": 1,
+        "relevantRightInRawTop10": 1,
+        "identity": {
+          "target": 0,
+          "unnamed": 1,
+          "other": 1,
+          "unclear": 0
+        },
+        "best": null,
+        "bestRightSong": null,
+        "bestConfirmed": null,
+        "tierVideos": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0
+        },
+        "usableVideos": 0,
+        "usableOtherSong": 0,
+        "firstUsable": null,
+        "firstUsableRightSong": null
+      },
+      "top10Overlap": {
+        "AvsEarlier": 6,
+        "BvsEarlier": 1,
+        "AvsB": 1
+      },
+      "top10Ids": {
+        "earlier": [
+          "67B5yfrid5Y",
+          "XyXuLrOW92w",
+          "zJJGarmC4G4",
+          "9NN8RhTzyLw",
+          "gtzMp8Zilxo",
+          "0F2-FXWKdMA",
+          "toBvX92FsTo",
+          "NN4YUNN2c-s",
+          "xLqQ5VcO2R8",
+          "e-aJL9I_xk0"
+        ],
+        "A": [
+          "XyXuLrOW92w",
+          "67B5yfrid5Y",
+          "NN4YUNN2c-s",
+          "e-aJL9I_xk0",
+          "xLqQ5VcO2R8",
+          "0shH04eXtrg",
+          "caJLTOEipqU",
+          "9NN8RhTzyLw",
+          "nbXhYdzlU0s",
+          "I735l8WYci0"
+        ],
+        "B": [
+          "XyXuLrOW92w",
+          "jyufflKyesU"
+        ]
+      }
+    },
+    "en03-guitar": {
+      "song": "en03",
+      "ambiguous": true,
+      "queries": {
+        "A": "Perfect guitar chords",
+        "B": "Perfect easy guitar chords"
+      },
+      "earlier": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 9,
+        "relevantRightInRawTop10": 9,
+        "identity": {
+          "target": 9,
+          "unnamed": 1,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 1,
+        "bestRightSong": 1,
+        "bestConfirmed": 1,
+        "tierVideos": {
+          "1": 1,
+          "2": 0,
+          "3": 0,
+          "4": 3
+        },
+        "usableVideos": 1,
+        "usableOtherSong": 0,
+        "firstUsable": 5,
+        "firstUsableRightSong": 5
+      },
+      "A": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 9,
+        "relevantRightInRawTop10": 9,
+        "identity": {
+          "target": 9,
+          "unnamed": 0,
+          "other": 1,
+          "unclear": 0
+        },
+        "best": 1,
+        "bestRightSong": 1,
+        "bestConfirmed": 1,
+        "tierVideos": {
+          "1": 1,
+          "2": 0,
+          "3": 0,
+          "4": 2
+        },
+        "usableVideos": 1,
+        "usableOtherSong": 0,
+        "firstUsable": 8,
+        "firstUsableRightSong": 8
+      },
+      "B": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 8,
+        "relevantRightInRawTop10": 7,
+        "identity": {
+          "target": 9,
+          "unnamed": 0,
+          "other": 1,
+          "unclear": 0
+        },
+        "best": 1,
+        "bestRightSong": 1,
+        "bestConfirmed": 1,
+        "tierVideos": {
+          "1": 1,
+          "2": 0,
+          "3": 0,
+          "4": 1
+        },
+        "usableVideos": 1,
+        "usableOtherSong": 0,
+        "firstUsable": 4,
+        "firstUsableRightSong": 4
+      },
+      "top10Overlap": {
+        "AvsEarlier": 6,
+        "BvsEarlier": 6,
+        "AvsB": 8
+      },
+      "top10Ids": {
+        "earlier": [
+          "tCh3NiOWh9c",
+          "8r0Hi62wFvo",
+          "qGCyXoLnpko",
+          "Lx5ExrTSMlk",
+          "OCYXDBOZPp8",
+          "56_rSyGUA1s",
+          "fQduj9ZBQbI",
+          "zsRz8T6c9iI",
+          "Z3KUCrpOyu0",
+          "PNT1MDO4brM"
+        ],
+        "A": [
+          "tCh3NiOWh9c",
+          "8r0Hi62wFvo",
+          "fQduj9ZBQbI",
+          "qGCyXoLnpko",
+          "56_rSyGUA1s",
+          "3OWy3JhBeVI",
+          "xUqwz2FFaYU",
+          "OCYXDBOZPp8",
+          "0PBFR67Pm5A",
+          "22wo8dTcRr8"
+        ],
+        "B": [
+          "tCh3NiOWh9c",
+          "8r0Hi62wFvo",
+          "qGCyXoLnpko",
+          "OCYXDBOZPp8",
+          "fQduj9ZBQbI",
+          "ORGkEBH4lqY",
+          "22wo8dTcRr8",
+          "puPySMg5cLc",
+          "xUqwz2FFaYU",
+          "56_rSyGUA1s"
+        ]
+      }
+    },
+    "en03-ukulele": {
+      "song": "en03",
+      "ambiguous": true,
+      "queries": {
+        "A": "Perfect ukulele chords",
+        "B": "Perfect easy ukulele chords"
+      },
+      "earlier": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 10,
+        "relevantRightInRawTop10": 10,
+        "identity": {
+          "target": 10,
+          "unnamed": 0,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 2,
+        "bestRightSong": 2,
+        "bestConfirmed": 2,
+        "tierVideos": {
+          "1": 0,
+          "2": 1,
+          "3": 0,
+          "4": 2
+        },
+        "usableVideos": 1,
+        "usableOtherSong": 0,
+        "firstUsable": 6,
+        "firstUsableRightSong": 6
+      },
+      "A": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 10,
+        "relevantRightInRawTop10": 10,
+        "identity": {
+          "target": 9,
+          "unnamed": 1,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 2,
+        "bestRightSong": 2,
+        "bestConfirmed": 2,
+        "tierVideos": {
+          "1": 0,
+          "2": 1,
+          "3": 0,
+          "4": 2
+        },
+        "usableVideos": 1,
+        "usableOtherSong": 0,
+        "firstUsable": 7,
+        "firstUsableRightSong": 7
+      },
+      "B": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 10,
+        "relevantRightInRawTop10": 10,
+        "identity": {
+          "target": 9,
+          "unnamed": 1,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 4,
+        "bestRightSong": 4,
+        "bestConfirmed": 4,
+        "tierVideos": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 3
+        },
+        "usableVideos": 0,
+        "usableOtherSong": 0,
+        "firstUsable": null,
+        "firstUsableRightSong": null
+      },
+      "top10Overlap": {
+        "AvsEarlier": 8,
+        "BvsEarlier": 8,
+        "AvsB": 8
+      },
+      "top10Ids": {
+        "earlier": [
+          "krwaRNkTH1s",
+          "8QCCcWshG1k",
+          "cX8E23eGFhc",
+          "dkhd9twz_mA",
+          "aro5Iw4vxQM",
+          "DYVTP2q9_po",
+          "LyggSTSK0UY",
+          "6ZFzaNDpalU",
+          "HYuye4O5o3s",
+          "s9lgzTIy1Zo"
+        ],
+        "A": [
+          "cX8E23eGFhc",
+          "krwaRNkTH1s",
+          "aro5Iw4vxQM",
+          "8QCCcWshG1k",
+          "dkhd9twz_mA",
+          "HYuye4O5o3s",
+          "DYVTP2q9_po",
+          "Vx3rehcfqfY",
+          "9hTXL0YHLoM",
+          "LyggSTSK0UY"
+        ],
+        "B": [
+          "cX8E23eGFhc",
+          "8QCCcWshG1k",
+          "dkhd9twz_mA",
+          "aro5Iw4vxQM",
+          "krwaRNkTH1s",
+          "IqKJ7Wbf_K0",
+          "HYuye4O5o3s",
+          "LyggSTSK0UY",
+          "Vx3rehcfqfY",
+          "s9lgzTIy1Zo"
+        ]
+      }
+    },
+    "en05-guitar": {
+      "song": "en05",
+      "ambiguous": true,
+      "queries": {
+        "A": "Hallelujah guitar chords",
+        "B": "Hallelujah easy guitar chords"
+      },
+      "earlier": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 9,
+        "relevantRightInRawTop10": 9,
+        "identity": {
+          "target": 10,
+          "unnamed": 0,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 4,
+        "bestRightSong": 4,
+        "bestConfirmed": 4,
+        "tierVideos": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 3
+        },
+        "usableVideos": 0,
+        "usableOtherSong": 0,
+        "firstUsable": null,
+        "firstUsableRightSong": null
+      },
+      "A": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 9,
+        "relevantRightInRawTop10": 5,
+        "identity": {
+          "target": 5,
+          "unnamed": 1,
+          "other": 4,
+          "unclear": 0
+        },
+        "best": 1,
+        "bestRightSong": 1,
+        "bestConfirmed": 1,
+        "tierVideos": {
+          "1": 1,
+          "2": 0,
+          "3": 0,
+          "4": 3
+        },
+        "usableVideos": 1,
+        "usableOtherSong": 0,
+        "firstUsable": 2,
+        "firstUsableRightSong": 2
+      },
+      "B": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 9,
+        "relevantRightInRawTop10": 7,
+        "identity": {
+          "target": 5,
+          "unnamed": 3,
+          "other": 2,
+          "unclear": 0
+        },
+        "best": 1,
+        "bestRightSong": 1,
+        "bestConfirmed": 1,
+        "tierVideos": {
+          "1": 1,
+          "2": 1,
+          "3": 0,
+          "4": 2
+        },
+        "usableVideos": 2,
+        "usableOtherSong": 0,
+        "firstUsable": 2,
+        "firstUsableRightSong": 2
+      },
+      "top10Overlap": {
+        "AvsEarlier": 2,
+        "BvsEarlier": 3,
+        "AvsB": 5
+      },
+      "top10Ids": {
+        "earlier": [
+          "pp_p5epZ_tw",
+          "SGxXyu87biE",
+          "Mzm1enk7W4Y",
+          "P7se9cj39Kw",
+          "eFLJUspLfnk",
+          "8vvAWikDL2I",
+          "6Na3C-Fpsh0",
+          "nT_Jk3Oa9RU",
+          "ZLaKWuJUf-4",
+          "Dh9mVUBRbHU"
+        ],
+        "A": [
+          "6Na3C-Fpsh0",
+          "DZCyaEU0Dnk",
+          "-t-K_K8-hao",
+          "E0v71Q819Jc",
+          "P7se9cj39Kw",
+          "HLh5vDtqUyI",
+          "QHVVbKtsTTg",
+          "WYm3z4wdiI4",
+          "tL0LE5JMJWY",
+          "GijVlTn7zQA"
+        ],
+        "B": [
+          "6Na3C-Fpsh0",
+          "DZCyaEU0Dnk",
+          "EftdYXl-64A",
+          "XEHz4byB2t4",
+          "-t-K_K8-hao",
+          "P7se9cj39Kw",
+          "ndJPbv1iw_8",
+          "8vvAWikDL2I",
+          "tL0LE5JMJWY",
+          "FZ_SDvOuaVA"
+        ]
+      }
+    },
+    "en05-ukulele": {
+      "song": "en05",
+      "ambiguous": true,
+      "queries": {
+        "A": "Hallelujah ukulele chords",
+        "B": "Hallelujah easy ukulele chords"
+      },
+      "earlier": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 10,
+        "relevantRightInRawTop10": 10,
+        "identity": {
+          "target": 10,
+          "unnamed": 0,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 1,
+        "bestRightSong": 1,
+        "bestConfirmed": 1,
+        "tierVideos": {
+          "1": 1,
+          "2": 1,
+          "3": 0,
+          "4": 1
+        },
+        "usableVideos": 2,
+        "usableOtherSong": 0,
+        "firstUsable": 6,
+        "firstUsableRightSong": 6
+      },
+      "A": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 10,
+        "relevantRightInRawTop10": 10,
+        "identity": {
+          "target": 9,
+          "unnamed": 1,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 1,
+        "bestRightSong": 1,
+        "bestConfirmed": 1,
+        "tierVideos": {
+          "1": 1,
+          "2": 0,
+          "3": 0,
+          "4": 1
+        },
+        "usableVideos": 1,
+        "usableOtherSong": 0,
+        "firstUsable": 6,
+        "firstUsableRightSong": 6
+      },
+      "B": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 10,
+        "relevantRightInRawTop10": 10,
+        "identity": {
+          "target": 9,
+          "unnamed": 1,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 1,
+        "bestRightSong": 1,
+        "bestConfirmed": 1,
+        "tierVideos": {
+          "1": 1,
+          "2": 0,
+          "3": 0,
+          "4": 1
+        },
+        "usableVideos": 1,
+        "usableOtherSong": 0,
+        "firstUsable": 2,
+        "firstUsableRightSong": 2
+      },
+      "top10Overlap": {
+        "AvsEarlier": 7,
+        "BvsEarlier": 6,
+        "AvsB": 8
+      },
+      "top10Ids": {
+        "earlier": [
+          "fOxQk79aBmE",
+          "VQNzHsn0kTM",
+          "6ix6YtzZQgY",
+          "71-qvw5Va3g",
+          "zsVvdEE6EOA",
+          "BDqt1rhpvSw",
+          "HAuR_tR17AU",
+          "b1UeyVwtnmk",
+          "aQ-K0GzNgAE",
+          "xoJ3cepgA8A"
+        ],
+        "A": [
+          "VQNzHsn0kTM",
+          "fOxQk79aBmE",
+          "71-qvw5Va3g",
+          "6ix6YtzZQgY",
+          "zsVvdEE6EOA",
+          "b1UeyVwtnmk",
+          "HAuR_tR17AU",
+          "onAb2znZTcU",
+          "uIP9Dr0ViLg",
+          "M-7iUVC9JP4"
+        ],
+        "B": [
+          "VQNzHsn0kTM",
+          "b1UeyVwtnmk",
+          "zsVvdEE6EOA",
+          "71-qvw5Va3g",
+          "fOxQk79aBmE",
+          "uIP9Dr0ViLg",
+          "M-7iUVC9JP4",
+          "nBy8BB_aD0A",
+          "onAb2znZTcU",
+          "xoJ3cepgA8A"
+        ]
+      }
+    },
+    "en02-guitar": {
+      "song": "en02",
+      "ambiguous": true,
+      "queries": {
+        "A": "Let It Be guitar chords",
+        "B": "Let It Be easy guitar chords"
+      },
+      "earlier": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 9,
+        "relevantRightInRawTop10": 9,
+        "identity": {
+          "target": 10,
+          "unnamed": 0,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 2,
+        "bestRightSong": 2,
+        "bestConfirmed": 2,
+        "tierVideos": {
+          "1": 0,
+          "2": 1,
+          "3": 0,
+          "4": 3
+        },
+        "usableVideos": 1,
+        "usableOtherSong": 0,
+        "firstUsable": 5,
+        "firstUsableRightSong": 5
+      },
+      "A": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 9,
+        "relevantRightInRawTop10": 9,
+        "identity": {
+          "target": 10,
+          "unnamed": 0,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 2,
+        "bestRightSong": 2,
+        "bestConfirmed": 2,
+        "tierVideos": {
+          "1": 0,
+          "2": 1,
+          "3": 0,
+          "4": 4
+        },
+        "usableVideos": 1,
+        "usableOtherSong": 0,
+        "firstUsable": 3,
+        "firstUsableRightSong": 3
+      },
+      "B": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 10,
+        "relevantRightInRawTop10": 10,
+        "identity": {
+          "target": 10,
+          "unnamed": 0,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 2,
+        "bestRightSong": 2,
+        "bestConfirmed": 2,
+        "tierVideos": {
+          "1": 0,
+          "2": 1,
+          "3": 0,
+          "4": 3
+        },
+        "usableVideos": 1,
+        "usableOtherSong": 0,
+        "firstUsable": 7,
+        "firstUsableRightSong": 7
+      },
+      "top10Overlap": {
+        "AvsEarlier": 7,
+        "BvsEarlier": 6,
+        "AvsB": 6
+      },
+      "top10Ids": {
+        "earlier": [
+          "oILV9NaJbkk",
+          "lb2oJivf1qs",
+          "DM3D4mOnkaM",
+          "EYmHjJNlv9s",
+          "67jqdMrf5MU",
+          "gGt0akED_UU",
+          "zULlj2UqY-I",
+          "E1qyF7KqTao",
+          "AIo5IoKSDpA",
+          "8brXwnSh7DI"
+        ],
+        "A": [
+          "oILV9NaJbkk",
+          "lb2oJivf1qs",
+          "67jqdMrf5MU",
+          "DM3D4mOnkaM",
+          "E1qyF7KqTao",
+          "MozJljTT168",
+          "gGt0akED_UU",
+          "zULlj2UqY-I",
+          "akoh0yUrhN8",
+          "RTiJOnBby_o"
+        ],
+        "B": [
+          "lb2oJivf1qs",
+          "DM3D4mOnkaM",
+          "oILV9NaJbkk",
+          "gGt0akED_UU",
+          "bddoi1aFfHo",
+          "GiWmFwQWZOs",
+          "67jqdMrf5MU",
+          "Fzydj4VhYXE",
+          "fzXHbl_D_2c",
+          "E1qyF7KqTao"
+        ]
+      }
+    },
+    "en02-ukulele": {
+      "song": "en02",
+      "ambiguous": true,
+      "queries": {
+        "A": "Let It Be ukulele chords",
+        "B": "Let It Be easy ukulele chords"
+      },
+      "earlier": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 10,
+        "relevantRightInRawTop10": 10,
+        "identity": {
+          "target": 9,
+          "unnamed": 1,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 4,
+        "bestRightSong": 4,
+        "bestConfirmed": 4,
+        "tierVideos": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 2
+        },
+        "usableVideos": 0,
+        "usableOtherSong": 0,
+        "firstUsable": null,
+        "firstUsableRightSong": null
+      },
+      "A": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 10,
+        "relevantRightInRawTop10": 10,
+        "identity": {
+          "target": 9,
+          "unnamed": 1,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 4,
+        "bestRightSong": 4,
+        "bestConfirmed": 4,
+        "tierVideos": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 2
+        },
+        "usableVideos": 0,
+        "usableOtherSong": 0,
+        "firstUsable": null,
+        "firstUsableRightSong": null
+      },
+      "B": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 10,
+        "relevantRightInRawTop10": 10,
+        "identity": {
+          "target": 10,
+          "unnamed": 0,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 2,
+        "bestRightSong": 2,
+        "bestConfirmed": 2,
+        "tierVideos": {
+          "1": 0,
+          "2": 1,
+          "3": 0,
+          "4": 4
+        },
+        "usableVideos": 1,
+        "usableOtherSong": 0,
+        "firstUsable": 9,
+        "firstUsableRightSong": 9
+      },
+      "top10Overlap": {
+        "AvsEarlier": 9,
+        "BvsEarlier": 7,
+        "AvsB": 6
+      },
+      "top10Ids": {
+        "earlier": [
+          "LoVvrLPX4eQ",
+          "fK8vqoFwUTU",
+          "_8rqzQonBtc",
+          "nie6zFbxUVE",
+          "JGyUEJmmro0",
+          "3b_ztTJRnHM",
+          "6ifJ5GxhpR8",
+          "p5AXgzGKAfM",
+          "KM6vcW-dyrQ",
+          "dop5TFecvLs"
+        ],
+        "A": [
+          "fK8vqoFwUTU",
+          "LoVvrLPX4eQ",
+          "_8rqzQonBtc",
+          "nie6zFbxUVE",
+          "6ifJ5GxhpR8",
+          "dop5TFecvLs",
+          "3b_ztTJRnHM",
+          "JGyUEJmmro0",
+          "p5AXgzGKAfM",
+          "267-KvrAiMo"
+        ],
+        "B": [
+          "_8rqzQonBtc",
+          "fK8vqoFwUTU",
+          "p5AXgzGKAfM",
+          "pN_Fz0NYqZI",
+          "LoVvrLPX4eQ",
+          "3b_ztTJRnHM",
+          "nie6zFbxUVE",
+          "KM6vcW-dyrQ",
+          "JaZD50VkWg4",
+          "7aMh-zP83gQ"
+        ]
+      }
+    },
+    "en06-guitar": {
+      "song": "en06",
+      "ambiguous": true,
+      "queries": {
+        "A": "Stand By Me guitar chords",
+        "B": "Stand By Me easy guitar chords"
+      },
+      "earlier": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 10,
+        "relevantRightInRawTop10": 10,
+        "identity": {
+          "target": 9,
+          "unnamed": 1,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 2,
+        "bestRightSong": 2,
+        "bestConfirmed": 2,
+        "tierVideos": {
+          "1": 0,
+          "2": 1,
+          "3": 0,
+          "4": 3
+        },
+        "usableVideos": 1,
+        "usableOtherSong": 0,
+        "firstUsable": 5,
+        "firstUsableRightSong": 5
+      },
+      "A": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 10,
+        "relevantRightInRawTop10": 8,
+        "identity": {
+          "target": 7,
+          "unnamed": 1,
+          "other": 2,
+          "unclear": 0
+        },
+        "best": 2,
+        "bestRightSong": 2,
+        "bestConfirmed": 2,
+        "tierVideos": {
+          "1": 0,
+          "2": 1,
+          "3": 0,
+          "4": 3
+        },
+        "usableVideos": 1,
+        "usableOtherSong": 0,
+        "firstUsable": 5,
+        "firstUsableRightSong": 5
+      },
+      "B": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 10,
+        "relevantRightInRawTop10": 8,
+        "identity": {
+          "target": 8,
+          "unnamed": 0,
+          "other": 2,
+          "unclear": 0
+        },
+        "best": 2,
+        "bestRightSong": 2,
+        "bestConfirmed": 2,
+        "tierVideos": {
+          "1": 0,
+          "2": 1,
+          "3": 0,
+          "4": 2
+        },
+        "usableVideos": 1,
+        "usableOtherSong": 0,
+        "firstUsable": 5,
+        "firstUsableRightSong": 5
+      },
+      "top10Overlap": {
+        "AvsEarlier": 6,
+        "BvsEarlier": 4,
+        "AvsB": 6
+      },
+      "top10Ids": {
+        "earlier": [
+          "Oufp71g65m0",
+          "vjq1xiQggtY",
+          "WHQRyYLCJIE",
+          "38_0l2rMsss",
+          "eAz_cTydYzE",
+          "FRNNMNbLcvc",
+          "JhXbF4z1nWc",
+          "LcFcGoQ0c_g",
+          "gYnJY0zgC-0",
+          "8agdakp9dis"
+        ],
+        "A": [
+          "Oufp71g65m0",
+          "vjq1xiQggtY",
+          "Hp2AJeavmQE",
+          "LcFcGoQ0c_g",
+          "71r40OE0UvU",
+          "JhXbF4z1nWc",
+          "38_0l2rMsss",
+          "BAoPHsvI1v0",
+          "FRNNMNbLcvc",
+          "IqvSQ2iZhes"
+        ],
+        "B": [
+          "Oufp71g65m0",
+          "LcFcGoQ0c_g",
+          "IqvSQ2iZhes",
+          "vjq1xiQggtY",
+          "DNMEB2rlpdE",
+          "38_0l2rMsss",
+          "3PNkIFUTql0",
+          "Xh3GD4mUtZc",
+          "NWr6Nu2AmaQ",
+          "Hp2AJeavmQE"
+        ]
+      }
+    },
+    "en06-ukulele": {
+      "song": "en06",
+      "ambiguous": true,
+      "queries": {
+        "A": "Stand By Me ukulele chords",
+        "B": "Stand By Me easy ukulele chords"
+      },
+      "earlier": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 10,
+        "relevantRightInRawTop10": 10,
+        "identity": {
+          "target": 9,
+          "unnamed": 1,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 2,
+        "bestRightSong": 2,
+        "bestConfirmed": 2,
+        "tierVideos": {
+          "1": 0,
+          "2": 2,
+          "3": 0,
+          "4": 0
+        },
+        "usableVideos": 2,
+        "usableOtherSong": 0,
+        "firstUsable": 9,
+        "firstUsableRightSong": 9
+      },
+      "A": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 10,
+        "relevantRightInRawTop10": 10,
+        "identity": {
+          "target": 7,
+          "unnamed": 3,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 2,
+        "bestRightSong": 2,
+        "bestConfirmed": 2,
+        "tierVideos": {
+          "1": 0,
+          "2": 1,
+          "3": 0,
+          "4": 0
+        },
+        "usableVideos": 1,
+        "usableOtherSong": 0,
+        "firstUsable": 9,
+        "firstUsableRightSong": 9
+      },
+      "B": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 10,
+        "relevantRightInRawTop10": 10,
+        "identity": {
+          "target": 8,
+          "unnamed": 2,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 2,
+        "bestRightSong": 2,
+        "bestConfirmed": 2,
+        "tierVideos": {
+          "1": 0,
+          "2": 1,
+          "3": 0,
+          "4": 0
+        },
+        "usableVideos": 1,
+        "usableOtherSong": 0,
+        "firstUsable": 10,
+        "firstUsableRightSong": 10
+      },
+      "top10Overlap": {
+        "AvsEarlier": 8,
+        "BvsEarlier": 7,
+        "AvsB": 7
+      },
+      "top10Ids": {
+        "earlier": [
+          "Z1-UY2W4zxI",
+          "vfP2uyhtvbk",
+          "vNApwA3sdHY",
+          "Jv14JTSn_vU",
+          "fwY0KIATeDE",
+          "Gh4c5c6_FhU",
+          "kMaXWfruNWc",
+          "IFdDQbyunQk",
+          "SJssGx0tvFI",
+          "zExpljlccR8"
+        ],
+        "A": [
+          "vNApwA3sdHY",
+          "1CIH7wcBg9A",
+          "Gh4c5c6_FhU",
+          "fwY0KIATeDE",
+          "J-xf55UEYJo",
+          "Z1-UY2W4zxI",
+          "vfP2uyhtvbk",
+          "Jv14JTSn_vU",
+          "SJssGx0tvFI",
+          "kMaXWfruNWc"
+        ],
+        "B": [
+          "vNApwA3sdHY",
+          "Z1-UY2W4zxI",
+          "Gh4c5c6_FhU",
+          "Jv14JTSn_vU",
+          "1CIH7wcBg9A",
+          "rBrGKIxq9uc",
+          "kMaXWfruNWc",
+          "IFdDQbyunQk",
+          "vfP2uyhtvbk",
+          "dEn-bulwe38"
+        ]
+      }
+    },
+    "zh06-guitar": {
+      "song": "zh06",
+      "ambiguous": false,
+      "queries": {
+        "A": "小幸運 吉他 和弦",
+        "B": "小幸運 吉他譜"
+      },
+      "earlier": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 10,
+        "relevantRightInRawTop10": 10,
+        "identity": {
+          "target": 10,
+          "unnamed": 0,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 1,
+        "bestRightSong": 1,
+        "bestConfirmed": 1,
+        "tierVideos": {
+          "1": 1,
+          "2": 2,
+          "3": 1,
+          "4": 1
+        },
+        "usableVideos": 4,
+        "usableOtherSong": 0,
+        "firstUsable": 2,
+        "firstUsableRightSong": 2
+      },
+      "A": {
+        "results": 44,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 10,
+        "relevantRightInRawTop10": 10,
+        "identity": {
+          "target": 10,
+          "unnamed": 0,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 1,
+        "bestRightSong": 1,
+        "bestConfirmed": 1,
+        "tierVideos": {
+          "1": 1,
+          "2": 3,
+          "3": 0,
+          "4": 1
+        },
+        "usableVideos": 4,
+        "usableOtherSong": 0,
+        "firstUsable": 2,
+        "firstUsableRightSong": 2
+      },
+      "B": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 10,
+        "relevantRightInRawTop10": 10,
+        "identity": {
+          "target": 10,
+          "unnamed": 0,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 1,
+        "bestRightSong": 1,
+        "bestConfirmed": 1,
+        "tierVideos": {
+          "1": 1,
+          "2": 1,
+          "3": 0,
+          "4": 3
+        },
+        "usableVideos": 2,
+        "usableOtherSong": 0,
+        "firstUsable": 2,
+        "firstUsableRightSong": 2
+      },
+      "top10Overlap": {
+        "AvsEarlier": 7,
+        "BvsEarlier": 5,
+        "AvsB": 5
+      },
+      "top10Ids": {
+        "earlier": [
+          "NY__LOcY9Qg",
+          "MCeLUGPcrbY",
+          "OC-R0IFrLt4",
+          "-OnHPwHSyig",
+          "jJiGySaG7rg",
+          "HByCxubz5bQ",
+          "jKiejqaOlKU",
+          "Zktl80zlJVM",
+          "jiG6XFhY6vY",
+          "VkXsCYZhARY"
+        ],
+        "A": [
+          "NY__LOcY9Qg",
+          "OC-R0IFrLt4",
+          "MCeLUGPcrbY",
+          "jKiejqaOlKU",
+          "-OnHPwHSyig",
+          "17WYydv77ts",
+          "Zktl80zlJVM",
+          "oNAgb0yOrz0",
+          "5WT5hWaL9YE",
+          "jiG6XFhY6vY"
+        ],
+        "B": [
+          "NY__LOcY9Qg",
+          "OC-R0IFrLt4",
+          "MCeLUGPcrbY",
+          "jKiejqaOlKU",
+          "-OnHPwHSyig",
+          "iIQ4juAytzA",
+          "mCGE9jow1Lg",
+          "MzQz0mpOzIY",
+          "HTpkxRcXteo",
+          "pwo-dGeTbYs"
+        ]
+      }
+    },
+    "zh06-ukulele": {
+      "song": "zh06",
+      "ambiguous": false,
+      "queries": {
+        "A": "小幸運 烏克麗麗 和弦",
+        "B": "小幸運 烏克麗麗 譜"
+      },
+      "earlier": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 10,
+        "relevantRightInRawTop10": 10,
+        "identity": {
+          "target": 8,
+          "unnamed": 2,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 2,
+        "bestRightSong": 2,
+        "bestConfirmed": 2,
+        "tierVideos": {
+          "1": 0,
+          "2": 1,
+          "3": 0,
+          "4": 2
+        },
+        "usableVideos": 1,
+        "usableOtherSong": 0,
+        "firstUsable": 6,
+        "firstUsableRightSong": 6
+      },
+      "A": {
+        "results": 45,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 10,
+        "relevantRightInRawTop10": 10,
+        "identity": {
+          "target": 7,
+          "unnamed": 3,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 2,
+        "bestRightSong": 2,
+        "bestConfirmed": 2,
+        "tierVideos": {
+          "1": 0,
+          "2": 2,
+          "3": 0,
+          "4": 1
+        },
+        "usableVideos": 2,
+        "usableOtherSong": 0,
+        "firstUsable": 6,
+        "firstUsableRightSong": 6
+      },
+      "B": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 10,
+        "relevantRightInRawTop10": 10,
+        "identity": {
+          "target": 8,
+          "unnamed": 2,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 2,
+        "bestRightSong": 2,
+        "bestConfirmed": 2,
+        "tierVideos": {
+          "1": 0,
+          "2": 1,
+          "3": 0,
+          "4": 1
+        },
+        "usableVideos": 1,
+        "usableOtherSong": 0,
+        "firstUsable": 4,
+        "firstUsableRightSong": 4
+      },
+      "top10Overlap": {
+        "AvsEarlier": 6,
+        "BvsEarlier": 7,
+        "AvsB": 6
+      },
+      "top10Ids": {
+        "earlier": [
+          "UGFb6CVrbUc",
+          "Gq4VCQ5df-0",
+          "95rOJX3ffE0",
+          "u31k3WLKjho",
+          "447un3F8fU0",
+          "KRiZZSfYjMk",
+          "lTkArPPgZRc",
+          "0QnKHAPvyec",
+          "DmKWqO5nJp8",
+          "aEDsQNVgLwM"
+        ],
+        "A": [
+          "UGFb6CVrbUc",
+          "Gq4VCQ5df-0",
+          "aEDsQNVgLwM",
+          "E9I7HSa9Ocs",
+          "rrquuKn1Myw",
+          "XLGzKi1bHos",
+          "447un3F8fU0",
+          "JcmkNKUKD3M",
+          "DmKWqO5nJp8",
+          "KRiZZSfYjMk"
+        ],
+        "B": [
+          "UGFb6CVrbUc",
+          "Gq4VCQ5df-0",
+          "rrquuKn1Myw",
+          "XLGzKi1bHos",
+          "95rOJX3ffE0",
+          "u31k3WLKjho",
+          "447un3F8fU0",
+          "aEDsQNVgLwM",
+          "0QnKHAPvyec",
+          "LD_Ut0PiQNA"
+        ]
+      }
+    },
+    "zh03-guitar": {
+      "song": "zh03",
+      "ambiguous": false,
+      "queries": {
+        "A": "愛人錯過 吉他 和弦",
+        "B": "愛人錯過 吉他譜"
+      },
+      "earlier": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 9,
+        "relevantRightInRawTop10": 9,
+        "identity": {
+          "target": 9,
+          "unnamed": 1,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 2,
+        "bestRightSong": 2,
+        "bestConfirmed": 2,
+        "tierVideos": {
+          "1": 0,
+          "2": 2,
+          "3": 0,
+          "4": 2
+        },
+        "usableVideos": 2,
+        "usableOtherSong": 0,
+        "firstUsable": 2,
+        "firstUsableRightSong": 2
+      },
+      "A": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 10,
+        "relevantRightInRawTop10": 10,
+        "identity": {
+          "target": 6,
+          "unnamed": 4,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 2,
+        "bestRightSong": 2,
+        "bestConfirmed": 2,
+        "tierVideos": {
+          "1": 0,
+          "2": 2,
+          "3": 0,
+          "4": 1
+        },
+        "usableVideos": 2,
+        "usableOtherSong": 0,
+        "firstUsable": 2,
+        "firstUsableRightSong": 2
+      },
+      "B": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 9,
+        "relevantRightInRawTop10": 9,
+        "identity": {
+          "target": 9,
+          "unnamed": 1,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 2,
+        "bestRightSong": 2,
+        "bestConfirmed": 2,
+        "tierVideos": {
+          "1": 0,
+          "2": 2,
+          "3": 0,
+          "4": 1
+        },
+        "usableVideos": 2,
+        "usableOtherSong": 0,
+        "firstUsable": 2,
+        "firstUsableRightSong": 2
+      },
+      "top10Overlap": {
+        "AvsEarlier": 6,
+        "BvsEarlier": 5,
+        "AvsB": 5
+      },
+      "top10Ids": {
+        "earlier": [
+          "bqEwdL-je3E",
+          "MIy1l8cP6rI",
+          "wsWU2-egG0w",
+          "HFMNEjk6qMc",
+          "M6ajEa2OpWI",
+          "QxGVpZyk9gg",
+          "CsvSagus3EQ",
+          "CsQL8Y4zXy8",
+          "ywZR2Uzk89Q",
+          "gXcAApJsQn4"
+        ],
+        "A": [
+          "bqEwdL-je3E",
+          "MIy1l8cP6rI",
+          "ORnot9Q5uCI",
+          "NQTi9y0g3vc",
+          "QxGVpZyk9gg",
+          "wsWU2-egG0w",
+          "g8nvblywxyw",
+          "CsQL8Y4zXy8",
+          "ywZR2Uzk89Q",
+          "mu80oPObiKs"
+        ],
+        "B": [
+          "8fpfrgYgoJg",
+          "MIy1l8cP6rI",
+          "fa1Qy3Fvvyk",
+          "bqEwdL-je3E",
+          "CsvSagus3EQ",
+          "tS6ViB5TGXE",
+          "QxGVpZyk9gg",
+          "wsWU2-egG0w",
+          "mu80oPObiKs",
+          "m172aLtgh1I"
+        ]
+      }
+    },
+    "zh03-ukulele": {
+      "song": "zh03",
+      "ambiguous": false,
+      "queries": {
+        "A": "愛人錯過 烏克麗麗 和弦",
+        "B": "愛人錯過 烏克麗麗 譜"
+      },
+      "earlier": {
+        "results": 50,
+        "relevantTop10": 5,
+        "relevantInRawTop10": 5,
+        "relevantRightInRawTop10": 5,
+        "identity": {
+          "target": 2,
+          "unnamed": 3,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 4,
+        "bestRightSong": 4,
+        "bestConfirmed": 4,
+        "tierVideos": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 1
+        },
+        "usableVideos": 0,
+        "usableOtherSong": 0,
+        "firstUsable": null,
+        "firstUsableRightSong": null
+      },
+      "A": {
+        "results": 50,
+        "relevantTop10": 6,
+        "relevantInRawTop10": 5,
+        "relevantRightInRawTop10": 5,
+        "identity": {
+          "target": 2,
+          "unnamed": 4,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 4,
+        "bestRightSong": 4,
+        "bestConfirmed": 4,
+        "tierVideos": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 1
+        },
+        "usableVideos": 0,
+        "usableOtherSong": 0,
+        "firstUsable": null,
+        "firstUsableRightSong": null
+      },
+      "B": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 4,
+        "relevantRightInRawTop10": 4,
+        "identity": {
+          "target": 7,
+          "unnamed": 3,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 4,
+        "bestRightSong": 4,
+        "bestConfirmed": 4,
+        "tierVideos": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 2
+        },
+        "usableVideos": 0,
+        "usableOtherSong": 0,
+        "firstUsable": null,
+        "firstUsableRightSong": null
+      },
+      "top10Overlap": {
+        "AvsEarlier": 5,
+        "BvsEarlier": 5,
+        "AvsB": 5
+      },
+      "top10Ids": {
+        "earlier": [
+          "n7yHReTYZXs",
+          "YAAOeDGQAAQ",
+          "v5ohspDBA6o",
+          "VAXfsebfJlc",
+          "hmAZmoqE0AY"
+        ],
+        "A": [
+          "YAAOeDGQAAQ",
+          "n7yHReTYZXs",
+          "v5ohspDBA6o",
+          "VAXfsebfJlc",
+          "hmAZmoqE0AY",
+          "MliPe1QrXpA"
+        ],
+        "B": [
+          "n7yHReTYZXs",
+          "YAAOeDGQAAQ",
+          "eFeVSo0fVpk",
+          "v5ohspDBA6o",
+          "k9gzGi6m-YM",
+          "j039AK3v8hQ",
+          "VAXfsebfJlc",
+          "Db4dapE0oPA",
+          "hmAZmoqE0AY",
+          "FVURK5GdsFw"
+        ]
+      }
+    },
+    "zh02-guitar": {
+      "song": "zh02",
+      "ambiguous": false,
+      "queries": {
+        "A": "倔強 吉他 和弦",
+        "B": "倔強 吉他譜"
+      },
+      "earlier": {
+        "results": 46,
+        "relevantTop10": 9,
+        "relevantInRawTop10": 2,
+        "relevantRightInRawTop10": 2,
+        "identity": {
+          "target": 5,
+          "unnamed": 4,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": null,
+        "bestRightSong": null,
+        "bestConfirmed": null,
+        "tierVideos": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0
+        },
+        "usableVideos": 0,
+        "usableOtherSong": 0,
+        "firstUsable": null,
+        "firstUsableRightSong": null
+      },
+      "A": {
+        "results": 45,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 8,
+        "relevantRightInRawTop10": 8,
+        "identity": {
+          "target": 9,
+          "unnamed": 0,
+          "other": 1,
+          "unclear": 0
+        },
+        "best": 2,
+        "bestRightSong": 2,
+        "bestConfirmed": 2,
+        "tierVideos": {
+          "1": 0,
+          "2": 1,
+          "3": 1,
+          "4": 1
+        },
+        "usableVideos": 2,
+        "usableOtherSong": 0,
+        "firstUsable": 1,
+        "firstUsableRightSong": 1
+      },
+      "B": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 9,
+        "relevantRightInRawTop10": 9,
+        "identity": {
+          "target": 10,
+          "unnamed": 0,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 4,
+        "bestRightSong": 4,
+        "bestConfirmed": 4,
+        "tierVideos": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 4
+        },
+        "usableVideos": 0,
+        "usableOtherSong": 0,
+        "firstUsable": null,
+        "firstUsableRightSong": null
+      },
+      "top10Overlap": {
+        "AvsEarlier": 2,
+        "BvsEarlier": 1,
+        "AvsB": 3
+      },
+      "top10Ids": {
+        "earlier": [
+          "e3YP3yRFDZA",
+          "zaUaHJkvr0w",
+          "QIGI0vqpFqE",
+          "OLdIMSJg6lA",
+          "_fo56J-BFAI",
+          "siWG_gmsl-k",
+          "aSZ9xQA_KZE",
+          "kRN0E_YBhFw",
+          "cRe_QHGz4xk"
+        ],
+        "A": [
+          "38-mPk_ruz0",
+          "tWlhbg7N5C8",
+          "e3YP3yRFDZA",
+          "D22D2a5y_DE",
+          "SIqluDC_6iw",
+          "sfEIqpUB0oY",
+          "zaUaHJkvr0w",
+          "8YDwElvQ_1I",
+          "n9cpaILKNpQ",
+          "L3-yY64BtLo"
+        ],
+        "B": [
+          "e3YP3yRFDZA",
+          "FJv9H8ie52A",
+          "SIqluDC_6iw",
+          "8IU4fawBO8s",
+          "gaA4vhSu8e4",
+          "tpX9WKJ1DaM",
+          "8d5-zdwmN_Q",
+          "96_NAX1bgtg",
+          "orbJNFhHpao",
+          "tWlhbg7N5C8"
+        ]
+      }
+    },
+    "zh02-ukulele": {
+      "song": "zh02",
+      "ambiguous": false,
+      "queries": {
+        "A": "倔強 烏克麗麗 和弦",
+        "B": "倔強 烏克麗麗 譜"
+      },
+      "earlier": {
+        "results": 44,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 6,
+        "relevantRightInRawTop10": 6,
+        "identity": {
+          "target": 9,
+          "unnamed": 1,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 1,
+        "bestRightSong": 1,
+        "bestConfirmed": 1,
+        "tierVideos": {
+          "1": 1,
+          "2": 1,
+          "3": 0,
+          "4": 0
+        },
+        "usableVideos": 2,
+        "usableOtherSong": 0,
+        "firstUsable": 3,
+        "firstUsableRightSong": 3
+      },
+      "A": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 10,
+        "relevantRightInRawTop10": 9,
+        "identity": {
+          "target": 8,
+          "unnamed": 1,
+          "other": 0,
+          "unclear": 1
+        },
+        "best": 1,
+        "bestRightSong": 1,
+        "bestConfirmed": 1,
+        "tierVideos": {
+          "1": 1,
+          "2": 1,
+          "3": 0,
+          "4": 0
+        },
+        "usableVideos": 2,
+        "usableOtherSong": 0,
+        "firstUsable": 2,
+        "firstUsableRightSong": 2
+      },
+      "B": {
+        "results": 48,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 10,
+        "relevantRightInRawTop10": 10,
+        "identity": {
+          "target": 10,
+          "unnamed": 0,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 2,
+        "bestRightSong": 2,
+        "bestConfirmed": 2,
+        "tierVideos": {
+          "1": 0,
+          "2": 1,
+          "3": 0,
+          "4": 0
+        },
+        "usableVideos": 1,
+        "usableOtherSong": 0,
+        "firstUsable": 4,
+        "firstUsableRightSong": 4
+      },
+      "top10Overlap": {
+        "AvsEarlier": 8,
+        "BvsEarlier": 3,
+        "AvsB": 3
+      },
+      "top10Ids": {
+        "earlier": [
+          "OynxPAYvnk8",
+          "6FBYNFAR-ig",
+          "WZwVoqzgvnc",
+          "Mzs1JM6VUXo",
+          "xQJwyLVGzGw",
+          "JxOuo2IYVqY",
+          "ki2ERjBeK4A",
+          "lcQPWSm2q3c",
+          "0KSh4So2JEs",
+          "4jUJeSt1i60"
+        ],
+        "A": [
+          "KTsCWBAkUcI",
+          "WZwVoqzgvnc",
+          "6FBYNFAR-ig",
+          "Mzs1JM6VUXo",
+          "OynxPAYvnk8",
+          "xQJwyLVGzGw",
+          "JxOuo2IYVqY",
+          "ki2ERjBeK4A",
+          "T_EozD369Eo",
+          "0KSh4So2JEs"
+        ],
+        "B": [
+          "6FBYNFAR-ig",
+          "Kr-Yuwbhftw",
+          "pmk4Ez_Vz1A",
+          "b_vBtucRCso",
+          "No9t1PBCxaY",
+          "OynxPAYvnk8",
+          "7XUwVb9nDB0",
+          "Mzs1JM6VUXo",
+          "7EVdIzJh4qQ",
+          "YJOZsrgmQtA"
+        ]
+      }
+    },
+    "en01-guitar": {
+      "song": "en01",
+      "ambiguous": false,
+      "queries": {
+        "A": "Wonderwall guitar chords",
+        "B": "Wonderwall easy guitar chords"
+      },
+      "earlier": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 9,
+        "relevantRightInRawTop10": 9,
+        "identity": {
+          "target": 10,
+          "unnamed": 0,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 1,
+        "bestRightSong": 1,
+        "bestConfirmed": 1,
+        "tierVideos": {
+          "1": 1,
+          "2": 0,
+          "3": 0,
+          "4": 2
+        },
+        "usableVideos": 1,
+        "usableOtherSong": 0,
+        "firstUsable": 9,
+        "firstUsableRightSong": 9
+      },
+      "A": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 7,
+        "relevantRightInRawTop10": 7,
+        "identity": {
+          "target": 10,
+          "unnamed": 0,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 4,
+        "bestRightSong": 4,
+        "bestConfirmed": 4,
+        "tierVideos": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 3
+        },
+        "usableVideos": 0,
+        "usableOtherSong": 0,
+        "firstUsable": null,
+        "firstUsableRightSong": null
+      },
+      "B": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 7,
+        "relevantRightInRawTop10": 7,
+        "identity": {
+          "target": 10,
+          "unnamed": 0,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 4,
+        "bestRightSong": 4,
+        "bestConfirmed": 4,
+        "tierVideos": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 2
+        },
+        "usableVideos": 0,
+        "usableOtherSong": 0,
+        "firstUsable": null,
+        "firstUsableRightSong": null
+      },
+      "top10Overlap": {
+        "AvsEarlier": 7,
+        "BvsEarlier": 7,
+        "AvsB": 8
+      },
+      "top10Ids": {
+        "earlier": [
+          "o8wM8inaqmo",
+          "LRXRm0eMZZY",
+          "IJ6B6VB9jwc",
+          "RxZwiJ7EGTM",
+          "ylvAxsx9JQc",
+          "p53ANtbQbBQ",
+          "QIvr6VmZMY8",
+          "LCv-7esuyPU",
+          "3WIgVWI3vAg",
+          "vbCqlb2UZh4"
+        ],
+        "A": [
+          "LRXRm0eMZZY",
+          "IJ6B6VB9jwc",
+          "p53ANtbQbBQ",
+          "ylvAxsx9JQc",
+          "RxZwiJ7EGTM",
+          "bRl6U_qZ-LM",
+          "VdFYRzsYhB4",
+          "Ti91kS5CAfY",
+          "vbCqlb2UZh4",
+          "LCv-7esuyPU"
+        ],
+        "B": [
+          "LRXRm0eMZZY",
+          "p53ANtbQbBQ",
+          "IJ6B6VB9jwc",
+          "LCv-7esuyPU",
+          "RxZwiJ7EGTM",
+          "bRl6U_qZ-LM",
+          "VdFYRzsYhB4",
+          "QIvr6VmZMY8",
+          "i9kPMu6UQ5Y",
+          "ylvAxsx9JQc"
+        ]
+      }
+    },
+    "en01-ukulele": {
+      "song": "en01",
+      "ambiguous": false,
+      "queries": {
+        "A": "Wonderwall ukulele chords",
+        "B": "Wonderwall easy ukulele chords"
+      },
+      "earlier": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 10,
+        "relevantRightInRawTop10": 10,
+        "identity": {
+          "target": 10,
+          "unnamed": 0,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 1,
+        "bestRightSong": 1,
+        "bestConfirmed": 1,
+        "tierVideos": {
+          "1": 1,
+          "2": 0,
+          "3": 0,
+          "4": 2
+        },
+        "usableVideos": 1,
+        "usableOtherSong": 0,
+        "firstUsable": 6,
+        "firstUsableRightSong": 6
+      },
+      "A": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 10,
+        "relevantRightInRawTop10": 10,
+        "identity": {
+          "target": 10,
+          "unnamed": 0,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 1,
+        "bestRightSong": 1,
+        "bestConfirmed": 1,
+        "tierVideos": {
+          "1": 1,
+          "2": 1,
+          "3": 0,
+          "4": 1
+        },
+        "usableVideos": 2,
+        "usableOtherSong": 0,
+        "firstUsable": 8,
+        "firstUsableRightSong": 8
+      },
+      "B": {
+        "results": 50,
+        "relevantTop10": 10,
+        "relevantInRawTop10": 10,
+        "relevantRightInRawTop10": 10,
+        "identity": {
+          "target": 10,
+          "unnamed": 0,
+          "other": 0,
+          "unclear": 0
+        },
+        "best": 1,
+        "bestRightSong": 1,
+        "bestConfirmed": 1,
+        "tierVideos": {
+          "1": 1,
+          "2": 1,
+          "3": 0,
+          "4": 1
+        },
+        "usableVideos": 2,
+        "usableOtherSong": 0,
+        "firstUsable": 5,
+        "firstUsableRightSong": 5
+      },
+      "top10Overlap": {
+        "AvsEarlier": 8,
+        "BvsEarlier": 9,
+        "AvsB": 9
+      },
+      "top10Ids": {
+        "earlier": [
+          "TTG1YdVm8Z8",
+          "CwAwx2CZ40g",
+          "wd9Z0839iZQ",
+          "SlkbcnAwo04",
+          "qzGlkW1SD1g",
+          "VGX_ncEVgtE",
+          "V_SfM_WZIKc",
+          "BonCfcjmNlA",
+          "xmVBeWxhFIg",
+          "H7vp024IUKM"
+        ],
+        "A": [
+          "TTG1YdVm8Z8",
+          "qzGlkW1SD1g",
+          "wd9Z0839iZQ",
+          "CwAwx2CZ40g",
+          "SlkbcnAwo04",
+          "V_SfM_WZIKc",
+          "BonCfcjmNlA",
+          "VGX_ncEVgtE",
+          "7aBQQELQQ-U",
+          "K6tQ23KJOxg"
+        ],
+        "B": [
+          "TTG1YdVm8Z8",
+          "wd9Z0839iZQ",
+          "CwAwx2CZ40g",
+          "V_SfM_WZIKc",
+          "VGX_ncEVgtE",
+          "BonCfcjmNlA",
+          "qzGlkW1SD1g",
+          "SlkbcnAwo04",
+          "K6tQ23KJOxg",
+          "H7vp024IUKM"
+        ]
+      }
+    }
+  }
+}

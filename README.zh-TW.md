@@ -15,6 +15,8 @@ Arpeglow（原名 yt2MIDI）帶你從找曲子到彈出來，分三步：
 3. **試聽與練習**（`/midi`）：用落下的瀑布、捲動的五線譜或完整樂譜播放 MIDI，並跟著彈。
    在桌機的 Chrome 或 Firefox 可以連接 MIDI 鋼琴或電子琴（Safari 和 iPhone / iPad 不支援 Web MIDI；螢幕鍵盤、電腦鍵盤與麥克風在哪裡都能用），也能錄下自己的彈奏，曲子存在瀏覽器裡。
 
+彈吉他、烏克麗麗的人改用**和弦模式**，不用 MIDI：在頂部的樂器選單選吉他或烏克麗麗，網站就換成調音器（`/tuner`）、和弦圖與和弦譜練習（`/chords`）。詳見[吉他與烏克麗麗：和弦模式](#吉他與烏克麗麗和弦模式)。
+
 手機 App 開發中，尚未發布。
 
 | 部分 | 技術 |
@@ -189,6 +191,34 @@ rubato、無固定節拍、漂移超過約 3% 時都會這樣；慢慢漂移的�
 **TensorFlow.js 暫時維持 3.x。** `@spotify/basic-pitch`（最新 1.0.1）把 `@tensorflow/tfjs ^3.2.0` 列為一般依賴，不是 peer dependency。
 我們自己的套件升到 4.22 可以運作，因為 `vite.config.ts` 會把套件內的 `@tensorflow/tfjs` alias 掉；CPU 後端上 tfjs 4 的模型輸出也逐位元相同。
 但這樣 `node_modules` 會同時存在兩個主版本，TensorFlow.js chunk（`inference-*.js`）也從 gzip 196 kB 增加到 208 kB（加上 WebGPU 後端是 272 kB）。WebGL／WebGPU 在 worker 裡的實際表現無法在瀏覽器驗證。
+
+## 吉他與烏克麗麗：和弦模式
+
+頂部的樂器選單（例如「鋼琴 ▾」）決定整個網站的練習方式。鋼琴使用本文件其他段落說明的音符模式；吉他與烏克麗麗使用**和弦**模式，完全不用 MIDI：導覽列、首頁、頁尾與介紹頁（`/intro`）都只顯示和弦相關功能。選擇存在 `localStorage` 的 `yt2midi.instrument`。
+
+| 功能 | 狀態 |
+|---|---|
+| 調音器（`/tuner`） | 已提供。用麥克風調吉他標準定弦、烏克麗麗（高音 G 或低音 G）或半音階；聲音只在瀏覽器裡分析。定弦存在 `yt2midi.tuning` |
+| 和弦圖 | 已提供，在和弦模式的首頁（所選樂器的 C、F、G） |
+| 和弦跟彈（`/chords/play`） | 已提供。和弦譜跟著節拍往前走，提示下一個和弦的按法與刷法，用合成的吉他或烏克麗麗音色照刷法刷出目前的和弦（「和弦聲」可以關掉），可以簡化和弦或建議移調夾位置。「試聽」（`?listen=1`）不數預備拍，直接彈出和弦伴奏給你聽（只有和弦，沒有旋律）。播放設定存在 `yt2midi.chordPlay` |
+| 我的和弦譜（`/chords`、`/chords/edit`） | 已提供。貼上或自己寫和弦譜，只存在這台裝置（IndexedDB `arpeglow-chord-sheets`），不會上傳 |
+
+和弦譜是純文字，取 ChordPro 的一小部分（完整語法見 `packages/midi-core/src/chordSheet.ts`）：
+
+```text
+{title: 小星星}
+{key: C}
+{capo: 0}
+{tempo: 90}
+
+[C]一閃一閃[F]亮[C]晶晶
+| C | F C | G | C |
+```
+
+- `[C]歌詞`：和弦寫在方括號裡，放在換和弦的那個字前面。
+- `| C | F G |`：小節行；一小節兩個和弦就平分，空小節代表前一個和弦繼續。
+- `{title: …}`、`{artist: …}`、`{key: …}`、`{capo: …}`、`{tempo: …}`、`{time: 3/4}`：歌曲資訊，一行一項。
+- 段落標籤如 `[Chorus]`、`副歌：` 或 `{chorus}`；註解用 `# …` 或 `{comment: …}`。
 
 ## 連接 MIDI 鋼琴（`/midi`，Web MIDI）
 
@@ -625,6 +655,8 @@ GROUP BY 1 ORDER BY 2 DESC;
 |---|---|---|
 | GET | `/api/health` | 健康檢查，會回傳是否已設定 API key 和資料庫 |
 | GET | `/api/search?q=歌名&pageToken=&page=` | 搜尋 MIDI 影片，每次最多 30 部，依推薦順序排序。header `X-Visitor-Id` 用來記錄訪客 |
+| GET | `/api/search?q=歌名&instrument=guitar\|ukulele` | 搜尋吉他或烏克麗麗的教學影片，依拿得到和弦譜的難易度排序（見[和弦譜搜尋](#和弦譜搜尋吉他與烏克麗麗)）。沒帶 `instrument` 或 `instrument=piano` 就是上面的 MIDI 搜尋，完全不變 |
+| GET | `/api/videos/:id/chords?instrument=guitar\|ukulele` | 從一部影片的說明取出和弦，每次即時查詢（1 unit），絕不儲存。回傳 `{videoId, title, channel, text, capo?, key?}`，沒有和弦回 404 `NO_CHORDS` |
 | GET | `/api/dashboard` | 首頁 Dashboard：精選、熱門、最近在看、大家搜過的 MIDI 影片 |
 | POST | `/api/track` | 前端事件：`page_view`、`video_select`、`link_click` |
 | GET | `/api/link-check?u=網址` | 連結安全檢查：展開短網址、回傳最終網址、警告與 `verdict` |
@@ -657,6 +689,41 @@ GROUP BY 1 ORDER BY 2 DESC;
 - `RATE_LIMITED` / `RATE_LIMITED_NEW_SEARCH` (429)：超過頻率限制。
 - `DAILY_BUDGET_EXHAUSTED` (503)：全站今日新搜尋額度已用完。
 - `MODERATION_UNAVAILABLE` (503)：封鎖清單無法載入，暫停新搜尋。
+- `BAD_INSTRUMENT` (400)：`instrument` 不是 `piano`、`guitar` 或 `ukulele`（和弦端點只接受 `guitar`、`ukulele`）。
+- `INVALID_VIDEO` (400)：影片 ID 不是 11 碼的 `[A-Za-z0-9_-]`。
+- `NO_CHORDS` (404)：影片說明裡沒有可以匯入的和弦，或影片不存在、已被封鎖。
+
+## 和弦譜搜尋（吉他與烏克麗麗）
+
+每種樂器在 `server/src/searchProfiles.ts` 有自己的搜尋設定：查詢範本與「已經打了」的字、比對歌名時忽略的字、
+從說明抽出什麼、排序方式、快取命名空間，以及要不要用站內目錄。路由只負責查表。鋼琴完全照舊：同樣的查詢
+（`<q> midi`）、同樣的快取 key、站內目錄與 `videos` 表。吉他和烏克麗麗不讀也不寫站內目錄（那是 MIDI 影片）。
+
+**查詢。** 輸入含中日韓文字時送出 `<q> 吉他 和弦` / `<q> 烏克麗麗 和弦`，其他輸入送出 `<q> guitar chords` /
+`<q> ukulele chords`。使用者已經打了的字（吉他、guitar、烏克麗麗、ukulele、uke、和弦、chords）不重複補。
+範本集中在 `CHORD_TEMPLATES` 一張表，實測後可以直接替換。快取 key 是 `v5:<樂器>:<查詢>|<pageToken>`，
+鋼琴的 key 沒有樂器這一段。使用紀錄跟鋼琴一樣只記使用者自己打的字。
+
+**譜的等級（tier）**（`server/src/sheetTiers.ts`、`server/src/chordText.ts`），只看說明，不開啟連結：
+
+| Tier | 意思 |
+|---|---|
+| 1 | 說明裡就有可以匯入的和弦（和弦在歌詞上方、分段的和弦進行、小節線或行內 `[C]`），不只是「用到的和弦」清單 |
+| 2 | 這首歌的免費和弦譜：和弦網站（91pu、Ultimate Guitar、U-FRET…）、PDF、Drive / Dropbox / Box 檔案、老師的單曲頁 |
+| 3 | 這首歌的免費 TAB 或 Guitar Pro（Songsterr、gtp.tw、`.gp5`、只寫 TAB 的連結） |
+| 4 | 付費或要留資料，標示「付費」：Patreon、樂譜商店、賣場、課程、會員、訂閱電子報，也包含日文的 会員、購入、ショップ 等字 |
+| null | 什麼都沒有，或只有短網址（reurl.cc、bit.ly…），看不到目的地 |
+
+首頁、目錄、和弦書與電子書、路徑寫的是別首歌的連結都不算。吉他、烏克麗麗搜尋的每部影片帶 `sheetTier`、
+`descriptionChords`（tier 1）與 `sheets`（`{url, host, label, kind, tier, paid}`；`kind` 是 `chords`、`tab`、
+`pdf`、`cloud`、`site` 或 `unknown`）。譜連結跟 MIDI 連結一樣經過連結安全的靜態規則與封鎖清單。結果先排相關的，
+再依 tier 1、2、3、4、沒有排序，同一個 tier 保持 YouTube 的順序。規則來自
+[`docs/research/chord-sheet-sources`](docs/research/chord-sheet-sources/README.md) 的研究。
+
+**和弦端點。** `GET /api/videos/:id/chords` 每次都呼叫 `videos.list` 查一個 ID（1 unit）。說明裡常有歌詞，
+所以取出的文字絕不快取、儲存或寫進日誌，也不寫使用紀錄。它跟搜尋共用頻率限制（每分鐘，以及每位訪客每小時、
+每天的新搜尋次數），全站今日額度用完時也會停止。每日額度以搜尋次數計（一次約 101 units），所以每 100 次和弦查詢
+算一次搜尋；這個計數只在記憶體裡，重啟後歸零。
 
 ## 連結判斷規則（`server/src/links.ts`）
 

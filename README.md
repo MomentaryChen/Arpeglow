@@ -15,6 +15,8 @@ Arpeglow (formerly yt2MIDI) takes you from finding a song to playing it, in thre
 3. **Preview and practise** (`/midi`): play a MIDI file as a falling-notes waterfall, a scrolling staff or a full score, and play along.
    Connect a MIDI piano or keyboard in Chrome or Firefox on the desktop (Safari and iPhone / iPad can't use Web MIDI; the on-screen keyboard, the computer keyboard and the microphone work everywhere), record what you play, and keep your songs in the browser.
 
+Guitar and ukulele players get a **chords mode** instead of MIDI: pick 吉他 (guitar) or 烏克麗麗 (ukulele) in the header's instrument menu and the site switches to a tuner (`/tuner`), chord diagrams and chord-sheet practice (`/chords`). See [Guitar and ukulele: chords mode](#guitar-and-ukulele-chords-mode).
+
 A mobile app is in development; it is not released yet.
 
 | Part | Stack |
@@ -189,6 +191,34 @@ The low F1 on the 16th-note scale clip (0.69) comes from the 120 ms minimum note
 **TensorFlow.js stays on 3.x for now.** `@spotify/basic-pitch` (latest is 1.0.1) depends on `@tensorflow/tfjs ^3.2.0` as a regular dependency, not a peer dependency.
 Upgrading our own packages to 4.22 works, because `vite.config.ts` aliases the package's `@tensorflow/tfjs` import, and on the CPU backend tfjs 4 gives bit-identical model output.
 Even so, it leaves two major versions in `node_modules`, and the TensorFlow.js chunk (`inference-*.js`) grows from 196 kB to 208 kB gzipped (272 kB with the WebGPU backend). WebGL/WebGPU behaviour inside the worker could not be checked in a browser.
+
+## Guitar and ukulele: chords mode
+
+The instrument menu in the header (for example 「鋼琴 ▾」, piano) sets the practice mode for the whole site. Piano uses the notes mode described in the rest of this README. Guitar and ukulele use the **chords** mode, which never uses MIDI: the header, home page, footer and introduction page (`/intro`) only show chord features. The choice is stored as `yt2midi.instrument` in `localStorage`.
+
+| Feature | Status |
+|---|---|
+| Tuner (`/tuner`) | Available. Standard guitar, ukulele (high or low G) or chromatic tuning with the microphone; the audio is analysed in the browser only. The tuning is stored as `yt2midi.tuning` |
+| Chord diagrams | Available on the chords home page (C, F, G for the chosen instrument) |
+| Chord play-along (`/chords/play`) | Available. The chord sheet moves with the beat, shows the next chord shape and a strumming pattern, strums the current chord along with the pattern in a synthesised guitar or ukulele sound (「和弦聲」, chord sound, can be turned off), and can simplify chords or suggest a capo. 「試聽」 (listen, `?listen=1`) just plays the chord accompaniment without a count-in (chords only, no melody). Player settings are stored as `yt2midi.chordPlay` |
+| My chord sheets (`/chords`, `/chords/edit`) | Available. Paste or write a chord sheet and keep it on this device only (IndexedDB `arpeglow-chord-sheets`); it is never uploaded |
+
+Chord sheets are plain text, a small subset of ChordPro (full syntax in `packages/midi-core/src/chordSheet.ts`):
+
+```text
+{title: Twinkle Twinkle}
+{key: C}
+{capo: 0}
+{tempo: 90}
+
+[C]Twinkle twinkle [F]little [C]star
+| C | F C | G | C |
+```
+
+- `[C]lyrics`: a chord in brackets, placed before the syllable where it changes.
+- `| C | F G |`: a bar line; two chords in a bar split it, an empty bar keeps the previous chord.
+- `{title: …}`, `{artist: …}`, `{key: …}`, `{capo: …}`, `{tempo: …}`, `{time: 3/4}`: song information, one per line.
+- Section labels such as `[Chorus]`, `副歌：` or `{chorus}`; comments with `# …` or `{comment: …}`.
 
 ## Connect a MIDI piano (`/midi`, Web MIDI)
 
@@ -625,6 +655,8 @@ GROUP BY 1 ORDER BY 2 DESC;
 |---|---|---|
 | GET | `/api/health` | Health check; reports whether the API key and database are configured |
 | GET | `/api/search?q=song&pageToken=&page=` | Search MIDI videos, up to 30 per call, in recommended order. Header `X-Visitor-Id` identifies the visitor |
+| GET | `/api/search?q=song&instrument=guitar\|ukulele` | Search guitar or ukulele tutorial videos ranked by how easily a chord sheet can be obtained (see [Chord-sheet search](#chord-sheet-search-guitar-and-ukulele)). Without `instrument`, or with `instrument=piano`, it is the MIDI search above, unchanged |
+| GET | `/api/videos/:id/chords?instrument=guitar\|ukulele` | Chords from one video's description, fetched live (1 quota unit), never stored. Returns `{videoId, title, channel, text, capo?, key?}` or 404 `NO_CHORDS` |
 | GET | `/api/dashboard` | Home dashboard: featured, trending, recently watched, MIDI videos others searched |
 | POST | `/api/track` | Frontend events: `page_view`, `video_select`, `link_click` |
 | GET | `/api/link-check?u=url` | Link safety check: expands short URLs, returns the final URL, warnings and `verdict` |
@@ -657,6 +689,51 @@ Error codes:
 - `RATE_LIMITED` / `RATE_LIMITED_NEW_SEARCH` (429): rate limit exceeded.
 - `DAILY_BUDGET_EXHAUSTED` (503): site-wide new-search budget for today used up.
 - `MODERATION_UNAVAILABLE` (503): blocklist can't be loaded; new searches paused.
+- `BAD_INSTRUMENT` (400): `instrument` is not `piano`, `guitar` or `ukulele` (the chords endpoint accepts only `guitar` or `ukulele`).
+- `INVALID_VIDEO` (400): the video ID is not 11 characters of `[A-Za-z0-9_-]`.
+- `NO_CHORDS` (404): the video's description has no importable chords, or the video does not exist or is blocked.
+
+## Chord-sheet search (guitar and ukulele)
+
+Each instrument has its own search profile in `server/src/searchProfiles.ts`: the query template
+and the words that count as already typed, the words ignored when matching the song title, what is
+extracted from each description, the ranking, the cache namespace, and whether the site catalog is
+used. The route only looks the profile up. Piano keeps today's behaviour exactly: the same query
+(`<q> midi`), the same cache keys, the site catalog and the `videos` table. Guitar and ukulele do
+not read or write the catalog, which holds MIDI videos.
+
+**Query.** Input with CJK characters gets `<q> 吉他 和弦` / `<q> 烏克麗麗 和弦` (guitar / ukulele,
+chords); other input gets `<q> guitar chords` / `<q> ukulele chords`. A word the user already typed
+(吉他, guitar, 烏克麗麗, ukulele, uke, 和弦, chords) is not added again. The templates are one table,
+`CHORD_TEMPLATES`, so they can be swapped after a real-query check. The cache key is
+`v5:<instrument>:<query>|<pageToken>`; piano keys have no instrument part. Usage events log the
+user's own text, as for piano.
+
+**Sheet tiers** (`server/src/sheetTiers.ts`, `server/src/chordText.ts`), from the description only;
+linked pages are never fetched:
+
+| Tier | Meaning |
+|---|---|
+| 1 | Chords importable from the description (chords above lyrics, a per-section progression, bar lines or inline `[C]`), not just a "chords used" list |
+| 2 | A free chord sheet for this song: a chord site (91pu, Ultimate Guitar, U-FRET…), a PDF, a Drive / Dropbox / Box file, or a teacher's page for the song |
+| 3 | A free TAB or Guitar Pro file for this song (Songsterr, gtp.tw, `.gp5`, a link labelled only TAB) |
+| 4 | Paid or gated, shown as 「付費」 (paid): Patreon, sheet stores, shops, courses, memberships, e-mail sign-ups, including Japanese wording such as 会員, 購入 and ショップ |
+| null | Nothing, or only links behind a URL shortener (reurl.cc, bit.ly…), whose destination is unknown |
+
+Home pages, catalogues, chord books and e-books, and links whose path names a different song are
+not counted. Each video in a guitar or ukulele search carries `sheetTier`, `descriptionChords`
+(tier 1) and `sheets` (`{url, host, label, kind, tier, paid}`; `kind` is `chords`, `tab`, `pdf`,
+`cloud`, `site` or `unknown`). Sheet links go through the static link-safety rules and the
+blocklist like MIDI links. Results are ordered relevant first, then tier 1, 2, 3, 4 and none,
+keeping YouTube's order within a tier. The rules come from the study in
+[`docs/research/chord-sheet-sources`](docs/research/chord-sheet-sources/README.md).
+
+**Chords endpoint.** `GET /api/videos/:id/chords` calls `videos.list` for one ID (1 unit) every
+time. Descriptions often hold lyrics, so the text is never cached, stored or logged and no usage
+event is written. It shares the search rate limits (per minute, and the per-visitor new-search
+limits per hour and day) and stops when the daily budget is used up. The daily budget counts
+searches (about 101 units each), so every 100 chord lookups count as one search; this counter
+lives in memory only and restarts at zero.
 
 ## Link classification rules (`server/src/links.ts`)
 
