@@ -1135,7 +1135,6 @@ body:has(.preview.stage-full) { overflow: hidden; }
 .setup-pair { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 /* 指板在鋼琴鍵盤的位置（舞台最下面） */
 .stage-views > .fretboard { margin: 8px 0 0; }
-.toggle-group label.off { opacity: 0.45; cursor: default; }
 /* 滿版：指板照自己的高度，剩下的給譜 */
 /* 滿版：指板吃掉剩下的高度，不留空白。有開譜時兩個分，指板最多一半多一點 */
 .preview.stage-full .stage-views > .fretboard,
@@ -1176,3 +1175,42 @@ body:has(.preview.stage-full) { overflow: hidden; }
 .fl-mark.wrong { border-radius: 3px; background: var(--danger-solid); }
 .preview.stage-full .fretboard-legend,
 .preview:fullscreen .fretboard-legend { flex: none; }
+
+/* 練習樂器：在播放器最上面自己一列。換樂器時這一列跟下面的按鈕都不跑位 */
+.practice-pick { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.practice-pick .practice-setup { display: flex; flex-wrap: wrap; align-items: center; }
+.preview.stage-full > .practice-pick,
+.preview:fullscreen > .practice-pick { flex: none; margin-bottom: 8px; }
+
+/* 吉他、烏克麗麗的 TAB 捲軸：在瀑布的位置。高度配合指板，讓整個舞台跟鋼琴（瀑布＋鍵盤）差不多高，換樂器時頁面不跳 */
+.tab-lane { position: relative; height: 220px; border-radius: 12px 12px 0 0; overflow: hidden; border: 1px solid var(--border); border-bottom: 0; }
+.tab-lane.ukulele { height: 288px; }
+.tab-lane canvas { display: block; width: 100%; height: 100%; }
+.stage-views > .tab-lane + .fretboard { margin-top: 0; }
+@media (max-width: 640px) {
+  .tab-lane { height: 180px; }
+  .tab-lane.ukulele { height: 248px; }
+}
+.preview.stage-full .stage-views > .tab-lane,
+.preview:fullscreen .stage-views > .tab-lane { flex: 1.2 1 0; height: auto; min-height: 0; }
+.preview.stage-full .stage-views > .tab-lane ~ .fretboard,
+.preview:fullscreen .stage-views > .tab-lane ~ .fretboard { flex: 1 1 0; max-height: 50%; }
+/* 滿版又開了譜：指板照自己的高度（每根弦都要按得到），剩下的譜多分一點、捲軸少一點 */
+.preview.stage-full .stage-views:has(> .roll) > .tab-lane ~ .fretboard,
+.preview:fullscreen .stage-views:has(> .roll) > .tab-lane ~ .fretboard { flex: none; max-height: none; }
+.preview.stage-full .stage-views:has(> .roll) > .tab-lane ~ .fretboard .fretboard-scroll,
+.preview:fullscreen .stage-views:has(> .roll) > .tab-lane ~ .fretboard .fretboard-scroll { flex: none; }
+.preview.stage-full .stage-views:has(> .roll) > .tab-lane ~ .fretboard .fretboard-grid,
+.preview:fullscreen .stage-views:has(> .roll) > .tab-lane ~ .fretboard .fretboard-grid { height: auto; }
+.preview.stage-full .stage-views:has(> .tab-lane) > .roll,
+.preview:fullscreen .stage-views:has(> .tab-lane) > .roll { flex: 1.4 1 0; }
+
+/* 手機：工具列的按鈕不要被切掉 */
+@media (max-width: 480px) {
+  .practice-pick .setup-pair { white-space: normal; flex-wrap: wrap; }
+  .practice-pick .toggle-group label,
+  .view-bar .toggle-group label { padding: 5px 8px; gap: 4px; }
+  .stage-controls { flex-wrap: wrap; white-space: normal; max-width: 100%; }
+  .stage-controls .tool-label { display: none; }
+  .stage-controls .step-value { min-width: 2.8em; }
+}

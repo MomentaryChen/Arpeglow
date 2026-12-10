@@ -11,6 +11,7 @@ import { PianoRoll } from './PianoRoll';
 import { Player } from './player';
 import { PracticeBar, PracticeResult, PracticeSetup, usePractice } from './PracticePanel';
 import { nextPitches, soundingNotesFor } from './instrumentNotes';
+import { TabLane } from './TabLane';
 import { estimateKey, placeBars } from './analysis';
 import { detectTempo } from '@arpeglow/midi-core/tempo';
 import { assumedTiming, type Timing } from '@arpeglow/midi-core/timing';
@@ -538,6 +539,12 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
       className={`preview${scoreOpen ? ' score-open' : ''}${full ? ' stage-full' : ''}`}
       style={{ ['--stage-zoom' as string]: String(stageZoom) }}
     >
+      {practice.instruments && (
+        // 樂器會換掉整個舞台，放在最上面自己一列：切換時這一列和下面的按鈕都不會跑位
+        <div className="practice-pick">
+          <PracticeSetup state={practice} />
+        </div>
+      )}
       <div className="player-bar">
         <div className="player-main">
         <button className="play" onClick={togglePlay} aria-label={running ? '暫停' : '播放'}>
@@ -673,16 +680,17 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
       <div className="view-bar">
         <span className="toggle-group" role="group" aria-label="顯示方式（可以多選）">
           {VIEWS.map((v) => {
-            const off = v.id === 'fall' && stringInstrument !== null;
+            // 吉他、烏克麗麗：同一個開關換成 TAB 捲軸（瀑布對著琴鍵畫，TAB 對著弦）
+            const tab = v.id === 'fall' && stringInstrument !== null;
             return (
-              <label key={v.id} className={off ? 'off' : undefined} title={off ? '吉他、烏克麗麗看下面的指板，瀑布只對得上鋼琴鍵盤' : undefined}>
-                <input type="checkbox" checked={views.has(v.id) && !off} disabled={off} onChange={() => toggleView(v.id)} /> {v.label}
+              <label key={v.id} title={tab ? '音符沿著弦往左走，數字是第幾品' : undefined}>
+                <input type="checkbox" checked={views.has(v.id)} onChange={() => toggleView(v.id)} /> {tab ? 'TAB 捲軸' : v.label}
               </label>
             );
           })}
         </span>
         <span className="view-bar-end">
-        <PracticeSetup state={practice} />
+        {!practice.instruments && <PracticeSetup state={practice} />}
         {!practice.on && (
           <button
             className="btn practice-btn"
@@ -732,11 +740,11 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           </button>
         </span>
         {rate !== 1 && original && <span className="muted small">變速不播原音</span>}
-        {views.has('fall') && !stringInstrument && (
-          <span className="roll-zoom" title="瀑布落下的速度">
-            <span className="muted small">瀑布</span>
-            <button onClick={() => setFallPxPerSec((v) => Math.max(30, v / 1.4))} aria-label="瀑布看遠一點">－</button>
-            <button onClick={() => setFallPxPerSec((v) => Math.min(480, v * 1.4))} aria-label="瀑布看細一點">＋</button>
+        {views.has('fall') && (
+          <span className="roll-zoom" title={stringInstrument ? 'TAB 捲軸走的速度' : '瀑布落下的速度'}>
+            <span className="muted small">{stringInstrument ? '捲軸' : '瀑布'}</span>
+            <button onClick={() => setFallPxPerSec((v) => Math.max(30, v / 1.4))} aria-label="看遠一點">－</button>
+            <button onClick={() => setFallPxPerSec((v) => Math.min(480, v * 1.4))} aria-label="看細一點">＋</button>
           </span>
         )}
         </span>
@@ -778,8 +786,19 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
       )}
       {views.has('roll') && <PianoRoll notes={stageNotes} duration={duration} position={bgPosition} follow={running} onSeek={seek} />}
 
+      {stringInstrument && views.has('fall') && (
+        // 吉他、烏克麗麗：TAB 捲軸在瀑布的位置，指板在鍵盤的位置
+        <TabLane
+          instrument={stringInstrument}
+          notes={stageNotes}
+          position={bgPosition}
+          pxPerSec={fallPxPerSec}
+          practice={practice.practice}
+          waiting={practice.waiting}
+          paused={scoreOpen}
+        />
+      )}
       {stringInstrument ? (
-        // 吉他、烏克麗麗：指板取代鋼琴鍵盤。瀑布是對著琴鍵畫的，跟鍵盤一起收起來
         <Fretboard
           instrument={stringInstrument}
           pitches={fretPitches}

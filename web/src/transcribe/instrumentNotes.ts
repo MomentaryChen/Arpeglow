@@ -1,5 +1,11 @@
 import type { Note } from './engine';
-import { arrangeForPractice, type InstrumentId, type PracticeMethod } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
+import {
+  arrangeForPractice,
+  placeOnFretboard,
+  type FretSpot,
+  type InstrumentId,
+  type PracticeMethod,
+} from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
 import { CHORD_WINDOW_SEC } from '@arpeglow/midi-core/practice';
 import { notesForHand } from './listenHand';
 import type { ListenHand } from './transportPrefs';
@@ -25,4 +31,30 @@ export function nextPitches(notes: Note[], position: number): number[] {
   const out = new Set<number>();
   for (const n of notes) if (n.start >= first && n.start - first <= CHORD_WINDOW_SEC) out.add(n.pitch);
   return [...out].sort((a, b) => a - b);
+}
+
+/**
+ * 每個音符在指板上的位置，給 TAB 捲軸畫「哪根弦、第幾品」。
+ * 跟 buildSteps 一樣把同時按下的音分成一組，整組一起找指法，跟指板上亮的那組一致。
+ * 找不到位置的音（超出音域）不放進來。notes 依開始時間排序。
+ */
+export function fingerNotes(notes: Note[], instrument: 'guitar' | 'ukulele'): Map<Note, FretSpot> {
+  const out = new Map<Note, FretSpot>();
+  let i = 0;
+  while (i < notes.length) {
+    const first = notes[i].start;
+    let j = i;
+    while (j < notes.length && notes[j].start - first <= CHORD_WINDOW_SEC) j++;
+    const group = notes.slice(i, j);
+    const spots = placeOnFretboard(
+      group.map((n) => n.pitch),
+      instrument,
+    );
+    for (const n of group) {
+      const spot = spots.find((s) => s.pitch === n.pitch);
+      if (spot) out.set(n, spot);
+    }
+    i = j;
+  }
+  return out;
 }

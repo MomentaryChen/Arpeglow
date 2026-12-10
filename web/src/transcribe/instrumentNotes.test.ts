@@ -4,7 +4,8 @@ import { transposeNotes } from '@arpeglow/midi-core/playback';
 import type { Note } from './engine';
 import type { InstrumentId, PracticeMethod } from '@arpeglow/midi-core/instrument';
 import type { ListenHand } from './transportPrefs';
-import { nextPitches, soundingNotesFor, stageNotesFor } from './instrumentNotes';
+import { fingerNotes, nextPitches, soundingNotesFor, stageNotesFor } from './instrumentNotes';
+import { pitchAt, placeOnFretboard } from '@arpeglow/midi-core/instrument';
 
 function instrumentNotes(heard: Note[], instrument: InstrumentId, method: PracticeMethod, listenHand: ListenHand) {
   const stage = stageNotesFor(heard, instrument, method);
@@ -55,4 +56,24 @@ test('nextPitches returns the next group after the position', () => {
   assert.deepEqual(nextPitches(song, -1), [48, 60, 64, 67]);
   assert.deepEqual(nextPitches(song, 0), [74]);
   assert.deepEqual(nextPitches(song, 1), []);
+});
+
+test('fingerNotes puts every playable note on a string and fret that sounds its pitch', () => {
+  const chord = [n(48, 0), n(52, 0.01), n(55, 0.02), n(60, 1)];
+  const spots = fingerNotes(chord, 'guitar');
+  assert.equal(spots.size, 4);
+  for (const note of chord) {
+    const s = spots.get(note)!;
+    assert.equal(pitchAt('guitar', s.string, s.fret), note.pitch);
+  }
+  // 同一組跟指板一樣：一起找指法
+  const together = placeOnFretboard([48, 52, 55], 'guitar');
+  for (const note of chord.slice(0, 3)) {
+    assert.deepEqual(spots.get(note), together.find((t) => t.pitch === note.pitch));
+  }
+});
+
+test('fingerNotes leaves out notes the instrument cannot reach', () => {
+  const spots = fingerNotes([n(30, 0), n(64, 1)], 'guitar');
+  assert.equal(spots.size, 1);
 });
