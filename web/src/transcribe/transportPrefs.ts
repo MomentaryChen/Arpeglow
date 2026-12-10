@@ -10,6 +10,7 @@ const METRO_KEY = 'yt2midi.metronome';
 const COUNT_IN_KEY = 'yt2midi.countIn';
 const LISTEN_HAND_KEY = 'yt2midi.listenHand';
 const STAGE_ZOOM_KEY = 'yt2midi.stageZoom';
+const FALL_SPEED_KEY = 'yt2midi.fallSpeed';
 
 /** 試聽要聽哪隻手。沒記過是雙手 */
 export type ListenHand = 'both' | 'right' | 'left';
@@ -108,4 +109,28 @@ export function loadStageZoom(): StageZoom {
 
 export function saveStageZoom(zoom: number) {
   write(STAGE_ZOOM_KEY, String(clampStageZoom(zoom)));
+}
+
+/**
+ * 瀑布／TAB 捲軸的移動速度（倍率）。只改畫面：越大音符走得越快、間距越開、看得越細；不改播放快慢。
+ * 1 = 每秒 FALL_BASE_PX px
+ */
+export const FALL_SPEEDS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4] as const;
+export type FallSpeed = (typeof FALL_SPEEDS)[number];
+export const FALL_BASE_PX = 120;
+
+export function clampFallSpeed(n: number): FallSpeed {
+  if (!Number.isFinite(n)) return 1;
+  let best: FallSpeed = 1;
+  for (const z of FALL_SPEEDS) if (Math.abs(z - n) < Math.abs(best - n)) best = z;
+  return best;
+}
+
+export function loadFallSpeed(): FallSpeed {
+  const raw = read(FALL_SPEED_KEY);
+  return raw === null ? 1 : clampFallSpeed(Number(raw));
+}
+
+export function saveFallSpeed(speed: number) {
+  write(FALL_SPEED_KEY, String(clampFallSpeed(speed)));
 }

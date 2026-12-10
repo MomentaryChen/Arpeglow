@@ -126,10 +126,12 @@ export function TabLane({ instrument, notes, position, pxPerSec, practice = null
     g.fillRect(0, 0, W, H);
 
     const rows = inst.open.length;
-    const padY = 12;
-    const rowH = (H - padY * 2) / rows;
+    // 上面留一條給「數字＝第幾品」的說明，不蓋到最細那根弦上的音
+    const padTop = 28;
+    const padBottom = 14;
+    const rowH = (H - padTop - padBottom) / rows;
     // 顯示第 row 列 = 第 open.length-1-row 根弦（最細的在上面）
-    const yOfString = (stringIndex: number) => padY + (rows - 1 - stringIndex + 0.5) * rowH;
+    const yOfString = (stringIndex: number) => padTop + (rows - 1 - stringIndex + 0.5) * rowH;
     const playX = GUTTER + LEAD;
     const xOf = (t: number) => playX + (t - s.position) * s.pxPerSec;
     const tLeft = s.position - (playX - GUTTER) / s.pxPerSec;
@@ -273,6 +275,9 @@ export function TabLane({ instrument, notes, position, pxPerSec, practice = null
   return (
     <div className={`tab-lane ${instrument}`} ref={boxRef} role="img" aria-label={`${instrument === 'guitar' ? '吉他' : '烏克麗麗'}指法捲軸：數字是第幾品，往左走到線上時彈`}>
       <canvas ref={canvasRef} />
+      <span className="tab-lane-hint" aria-hidden="true">
+        數字＝第幾品，0＝空弦
+      </span>
     </div>
   );
 }

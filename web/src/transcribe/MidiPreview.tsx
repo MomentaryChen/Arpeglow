@@ -17,7 +17,7 @@ import { detectTempo } from '@arpeglow/midi-core/tempo';
 import { assumedTiming, type Timing } from '@arpeglow/midi-core/timing';
 import { loopAroundMiss, loopRange, PLAYBACK_RATES, stepNoteEnd, transposeNotes, type PlaybackRate } from '@arpeglow/midi-core/playback'; // pragma: allowlist secret
 import { Waterfall } from './Waterfall';
-import { STAGE_ZOOMS, clampStageZoom, loadCountIn, loadListenHand, loadMetronome, loadRate, loadStageZoom, loadTranspose, loadVolume, saveCountIn, saveListenHand, saveMetronome, saveRate, saveStageZoom, saveTranspose, saveVolume, type ListenHand } from './transportPrefs';
+import { FALL_BASE_PX, FALL_SPEEDS, STAGE_ZOOMS, clampStageZoom, loadFallSpeed, saveFallSpeed, loadCountIn, loadListenHand, loadMetronome, loadRate, loadStageZoom, loadTranspose, loadVolume, saveCountIn, saveListenHand, saveMetronome, saveRate, saveStageZoom, saveTranspose, saveVolume, type ListenHand } from './transportPrefs';
 
 export function fmtTime(sec: number) {
   const s = Math.floor(sec);
@@ -135,7 +135,8 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   const [markB, setMarkB] = useState<number | null>(null);
   const [piano, setPiano] = useState<PianoState>('loading');
   const [views, setViews] = useState<Set<View>>(loadViews);
-  const [fallPxPerSec, setFallPxPerSec] = useState(120);
+  const [fallSpeed, setFallSpeed] = useState(loadFallSpeed);
+  const fallPxPerSec = FALL_BASE_PX * fallSpeed;
   const [scoreOpen, setScoreOpen] = useState(false);
   /** 沒有由呼叫端控制速度時（上傳 MIDI 的頁面），使用者自己設的速度；null = 用偵測的 */
   const [ownBpm, setOwnBpm] = useState<number | null>(null);
@@ -515,7 +516,15 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     if (next !== undefined) changeZoom(next);
   }
 
+  function stepFall(dir: -1 | 1) {
+    const next = FALL_SPEEDS[FALL_SPEEDS.indexOf(fallSpeed) + dir];
+    if (next === undefined) return;
+    setFallSpeed(next);
+    saveFallSpeed(next);
+  }
+
   const rateIdx = PLAYBACK_RATES.indexOf(rate);
+  const fallIdx = FALL_SPEEDS.indexOf(fallSpeed);
   const zoomIdx = STAGE_ZOOMS.indexOf(stageZoom);
 
   const metroToggle = (
@@ -741,10 +750,22 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         </span>
         {rate !== 1 && original && <span className="muted small">變速不播原音</span>}
         {views.has('fall') && (
-          <span className="roll-zoom" title={stringInstrument ? 'TAB 捲軸走的速度' : '瀑布落下的速度'}>
-            <span className="muted small">{stringInstrument ? '捲軸' : '瀑布'}</span>
-            <button onClick={() => setFallPxPerSec((v) => Math.max(30, v / 1.4))} aria-label="看遠一點">－</button>
-            <button onClick={() => setFallPxPerSec((v) => Math.min(480, v * 1.4))} aria-label="看細一點">＋</button>
+          <span
+            className="stage-controls fall-speed"
+            role="group"
+            aria-label={stringInstrument ? 'TAB 捲軸移動速度' : '瀑布落下速度'}
+            title={`${stringInstrument ? 'TAB 捲軸' : '瀑布'}在畫面上走的速度：越快音符間距越開、看得越細，越慢一次看得越遠。只改畫面，不改播放快慢（播放快慢請用「速度」）`}
+          >
+            <span className="stage-step">
+              <span className="fall-label">{stringInstrument ? '捲軸' : '瀑布'}</span>
+              <button type="button" onClick={() => stepFall(-1)} disabled={fallIdx <= 0} aria-label="走慢一點，看得更遠">
+                －
+              </button>
+              <span className="step-value">×{fallSpeed}</span>
+              <button type="button" onClick={() => stepFall(1)} disabled={fallIdx >= FALL_SPEEDS.length - 1} aria-label="走快一點，看得更細">
+                ＋
+              </button>
+            </span>
           </span>
         )}
         </span>
