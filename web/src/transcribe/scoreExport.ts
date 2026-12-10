@@ -1,8 +1,8 @@
-import { stringInstrument, type FretSpot, type InstrumentId, type StringInstrument } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
+import { stringInstrument, type InstrumentId, type StringInstrument } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
 import type { Note } from '@arpeglow/midi-core/note'; // pragma: allowlist secret
 import { buildScore, DURATIONS, Q_PER_BEAT, quantizeNote, spell, type Measure, type ScoreEvent } from '@arpeglow/midi-core/score'; // pragma: allowlist secret
 import type { Timing } from '@arpeglow/midi-core/timing'; // pragma: allowlist secret
-import { fingerNotes } from './instrumentNotes';
+import { fingerNotes, type FingeredSpot } from './instrumentNotes';
 
 /**
  * 把全譜正在顯示的音符匯出成 MusicXML 3.1（score-partwise）。
@@ -11,7 +11,8 @@ import { fingerNotes } from './instrumentNotes';
  *
  * 吉他、烏克麗麗：notes 是編給這把琴的音（練習畫面上那一份），寫成一個 part、兩個譜表：
  * 第 1 譜表五線譜（吉他用高音譜號低八度，烏克麗麗用一般高音譜號），第 2 譜表 TAB，
- * 每個音標弦與品，指法和 TAB 捲軸相同（instrumentNotes.ts 的 fingerNotes）。
+ * 每個音標弦與品，指法和 TAB 捲軸相同（instrumentNotes.ts 的 fingerNotes）；
+ * 按弦的音另外寫 <fingering>（程式推算的左手手指 1–4，空弦不寫）。
  */
 
 /** MusicXML 的 midi-program 從 1 起算（GM 音色 + 1），和 midiExport.ts 的 STRING_TRACK 對應 */
@@ -44,7 +45,7 @@ export function musicXmlFilename(title?: string): string {
 /** TAB 譜表上的音：每個事件的每個音高對到哪根弦、第幾品（找不到指法的音不在裡面） */
 interface Tab {
   inst: StringInstrument;
-  spots: Map<ScoreEvent, Map<number, FretSpot>>;
+  spots: Map<ScoreEvent, Map<number, FingeredSpot>>;
 }
 
 export function scoreToMusicXml(notes: Note[], timing: Timing, title?: string, instrument: InstrumentId = 'piano'): string {
@@ -116,16 +117,16 @@ export function scoreToMusicXml(notes: Note[], timing: Timing, title?: string, i
  * 每個事件的音對到的弦與品。fingerNotes 以 Note 為單位，樂譜事件只有音高，
  * 所以用「量化後的開始位置 + 音高」對回去；被連結線拆開的後半段沿用前一段的位置。
  */
-function tabSpots(notes: Note[], timing: Timing, inst: StringInstrument, events: ScoreEvent[]): Map<ScoreEvent, Map<number, FretSpot>> {
-  const byKey = new Map<string, FretSpot>();
+function tabSpots(notes: Note[], timing: Timing, inst: StringInstrument, events: ScoreEvent[]): Map<ScoreEvent, Map<number, FingeredSpot>> {
+  const byKey = new Map<string, FingeredSpot>();
   for (const [n, spot] of fingerNotes(notes, inst.id)) {
     const key = `${quantizeNote(n, timing).start}:${n.pitch}`;
     if (!byKey.has(key)) byKey.set(key, spot);
   }
-  const out = new Map<ScoreEvent, Map<number, FretSpot>>();
+  const out = new Map<ScoreEvent, Map<number, FingeredSpot>>();
   let prev: ScoreEvent | undefined;
   for (const ev of events) {
-    const spots = new Map<number, FretSpot>();
+    const spots = new Map<number, FingeredSpot>();
     for (const pitch of ev.pitches) {
       const tied = prev?.tie && prev.pitches.includes(pitch) ? out.get(prev)?.get(pitch) : undefined;
       const spot = tied ?? byKey.get(`${ev.start}:${pitch}`);
@@ -239,7 +240,7 @@ function staffNotes(events: ScoreEvent[], all: ScoreEvent[], at: number, voice: 
       const tieStop = !!prev?.tie && prev.pitches.includes(pitch);
       const tieStart = ev.tie && !!next && next.pitches.includes(pitch);
       const spot = spots?.get(pitch);
-      const technical = spot && tab ? { string: stringNumber(tab.inst, spot.string), fret: spot.fret } : undefined;
+      const technical = spot && tab ? { string: stringNumber(tab.inst, spot.string), fret: spot.fret, finger: spot.finger } : undefined;
       lines.push(pitchNote(ev, pitch, pi > 0, voice, staff, fifths, tieStart, tieStop, accState, technical));
     });
   });
@@ -264,8 +265,8 @@ function pitchNote(
   tieStart: boolean,
   tieStop: boolean,
   accState: Map<string, number>,
-  /** TAB 譜表的音：弦號（1 = 最高）與品；TAB 上不印臨時記號 */
-  technical?: { string: number; fret: number },
+  /** TAB 譜表的音：弦號（1 = 最高）、品與手指（0 = 空弦，不寫）；TAB 上不印臨時記號 */
+  technical?: { string: number; fret: number; finger: number },
 ): string {
   const { letter, acc, octave } = spell(pitch, fifths);
   const bits: string[] = [];
@@ -289,7 +290,9 @@ function pitchNote(
     if (tieStop) bits.push('  <tied type="stop"/>');
     if (tieStart) bits.push('  <tied type="start"/>');
     if (technical) {
-      bits.push('  <technical>', `    <string>${technical.string}</string>`, `    <fret>${technical.fret}</fret>`, '  </technical>');
+      bits.push('  <technical>');
+      if (technical.finger > 0) bits.push(`    <fingering>${technical.finger}</fingering>`);
+      bits.push(`    <string>${technical.string}</string>`, `    <fret>${technical.fret}</fret>`, '  </technical>');
     }
     bits.push('</notations>');
   }

@@ -7,6 +7,7 @@ import {
   type InstrumentId,
   type PracticeMethod,
 } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
+import { fingerNumbers } from '@arpeglow/midi-core/fingerNumbers'; // pragma: allowlist secret
 import { CHORD_WINDOW_SEC } from '@arpeglow/midi-core/practice';
 import { notesForHand } from './listenHand';
 import type { ListenHand } from './transportPrefs';
@@ -54,14 +55,32 @@ export function noteGroups(notes: Note[]): Note[][] {
   return out;
 }
 
+/**
+ * 弦與品再加上程式推算的左手手指（fingerNumbers）。
+ * 把位資訊每個音都帶一份，指板只拿到這一組的 spots 也畫得出「第 n 把位」。
+ */
+export interface FingeredSpot extends FretSpot {
+  /** 1 食指、2 中指、3 無名指、4 小指；空弦 0 */
+  finger: number;
+  /** 這一組的把位（食指在第幾品） */
+  position: number;
+  /** 這一組要換把位：移到第幾把位 */
+  shiftTo?: number;
+  /** 小指要多伸一格 */
+  stretch?: boolean;
+}
+
+/** 指板、TAB 可能拿到有手指的位置，也可能是單獨找的（沒有手指） */
+export type SpotLike = FretSpot & Partial<Pick<FingeredSpot, 'finger' | 'position' | 'shiftTo' | 'stretch'>>;
+
 /** 整首曲子在這把琴上的指法。TAB 捲軸、指板、「等你彈」的文字都用這一份，位置才會一致 */
 export interface Fingering {
-  /** 每個音符在哪根弦、第幾品 */
-  spots: Map<Note, FretSpot>;
+  /** 每個音符在哪根弦、第幾品、哪根手指 */
+  spots: Map<Note, FingeredSpot>;
   /** 跟同一組其他音同時按不下去（或超出音域）的音：照樣留在譜上、照樣要彈，TAB 另外標出來 */
   unplaced: Set<Note>;
   /** 每一組：第一個音的開始時間與整組的按法，依時間排序 */
-  groups: { start: number; spots: FretSpot[] }[];
+  groups: { start: number; spots: FingeredSpot[] }[];
 }
 
 /**
@@ -74,23 +93,37 @@ export function fingerSong(notes: Note[], instrument: 'guitar' | 'ukulele'): Fin
     groups.map((g) => g.map((n) => n.pitch)),
     instrument,
   );
-  const spots = new Map<Note, FretSpot>();
+  // 手指：每組新做一份位置物件（fingerSequence 對同樣的音會回傳同一個快取的物件，不能直接改）
+  const fingers = fingerNumbers(
+    plan.map((g) => g.spots),
+    instrument,
+  );
+  const fingered = plan.map((g, i) =>
+    g.spots.map((s, k): FingeredSpot => {
+      const f = fingers[i];
+      const out: FingeredSpot = { ...s, finger: f.fingers[k], position: f.position };
+      if (f.shiftTo !== undefined) out.shiftTo = f.shiftTo;
+      if (f.stretch) out.stretch = true;
+      return out;
+    }),
+  );
+  const spots = new Map<Note, FingeredSpot>();
   const unplaced = new Set<Note>();
   groups.forEach((group, i) => {
     for (const n of group) {
-      const spot = plan[i].spots.find((s) => s.pitch === n.pitch);
+      const spot = fingered[i].find((s) => s.pitch === n.pitch);
       if (spot) spots.set(n, spot);
       else unplaced.add(n);
     }
   });
-  return { spots, unplaced, groups: groups.map((g, i) => ({ start: g[0].start, spots: plan[i].spots })) };
+  return { spots, unplaced, groups: groups.map((g, i) => ({ start: g[0].start, spots: fingered[i] })) };
 }
 
 /**
  * 每個音符在指板上的位置，給 TAB 捲軸畫「哪根弦、第幾品」。
  * 整首一起找指法，跟指板上亮的那組一致。找不到位置的音（同時按不下去或超出音域）不放進來。
  */
-export function fingerNotes(notes: Note[], instrument: 'guitar' | 'ukulele'): Map<Note, FretSpot> {
+export function fingerNotes(notes: Note[], instrument: 'guitar' | 'ukulele'): Map<Note, FingeredSpot> {
   return fingerSong(notes, instrument).spots;
 }
 
@@ -98,7 +131,7 @@ export function fingerNotes(notes: Note[], instrument: 'guitar' | 'ukulele'): Ma
  * 指板要亮的格子：start 開始的那一組，用整首的指法（跟 TAB 捲軸同一個位置），只留 pitches 裡的音。
  * 找不到那一組（例如還沒算好）才單獨找。
  */
-export function fretSpotsFor(fingering: Fingering | null, start: number | null, pitches: number[], instrument: 'guitar' | 'ukulele'): FretSpot[] {
+export function fretSpotsFor(fingering: Fingering | null, start: number | null, pitches: number[], instrument: 'guitar' | 'ukulele'): SpotLike[] {
   if (!pitches.length) return [];
   const groups = fingering?.groups ?? [];
   if (start !== null && groups.length) {
@@ -123,7 +156,7 @@ export function fretSpotsFor(fingering: Fingering | null, start: number | null, 
  * position 之後下一組的按法（整首的指法裡第一個在 position 之後開始的組）。
  * 用組的開始時間找，照原譜刷弦（同一組的音稍微錯開）時，播放線停在兩個音中間也不會把後半當成下一組。
  */
-export function nextGroupSpots(fingering: Fingering, position: number): FretSpot[] {
+export function nextGroupSpots(fingering: Fingering, position: number): FingeredSpot[] {
   const groups = fingering.groups;
   let lo = 0;
   let hi = groups.length;
@@ -171,4 +204,30 @@ export function initialSetup(
   const instrument = stored.instrument ?? (fromSource ? source : 'piano');
   const stringMethod = stored.method ?? (fromSource && instrument === source ? 'original' : 'melody');
   return { instrument, stringMethod, suggested: fromSource && stored.instrument === null };
+}
+
+const SHOW_FINGERS_KEY = 'yt2midi.tabFingers';
+
+/**
+ * TAB 捲軸要不要顯示手指。使用者按過「顯示手指」就照他的選擇（這個瀏覽器記住）；
+ * 沒按過：旋律練法預設顯示，和弦與照原譜預設不顯示。
+ */
+export function loadShowFingers(method: PracticeMethod | undefined): boolean {
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(SHOW_FINGERS_KEY);
+  } catch {
+    /* 沒有 localStorage（無痕、測試環境）：用預設 */
+  }
+  if (raw === '1') return true;
+  if (raw === '0') return false;
+  return method === undefined || method === 'melody';
+}
+
+export function saveShowFingers(on: boolean) {
+  try {
+    localStorage.setItem(SHOW_FINGERS_KEY, on ? '1' : '0');
+  } catch {
+    /* 無痕模式或配額滿了：這次還是用記憶體裡的值 */
+  }
 }
