@@ -17,8 +17,8 @@ import { estimateKey, placeBars } from './analysis';
 import { detectTempo } from '@arpeglow/midi-core/tempo';
 import { assumedTiming, type Timing } from '@arpeglow/midi-core/timing';
 import { loopAroundMiss, loopRange, PLAYBACK_RATES, stepNoteEnd, transposeNotes, type PlaybackRate } from '@arpeglow/midi-core/playback'; // pragma: allowlist secret
-import { Waterfall } from './Waterfall';
-import { FALL_BASE_PX, FALL_SPEEDS, STAGE_ZOOMS, clampStageZoom, loadFallSpeed, saveFallSpeed, loadCountIn, loadListenHand, loadMetronome, loadRate, loadStageZoom, loadTranspose, loadVolume, saveCountIn, saveListenHand, saveMetronome, saveRate, saveStageZoom, saveTranspose, saveVolume, type ListenHand } from './transportPrefs';
+import { Waterfall, waterfallAutoSimple } from './Waterfall';
+import { FALL_BASE_PX, FALL_SPEEDS, STAGE_ZOOMS, clampStageZoom, loadFallSpeed, saveFallSpeed, loadFallEffects, saveFallEffects, loadCountIn, loadListenHand, loadMetronome, loadRate, loadStageZoom, loadTranspose, loadVolume, saveCountIn, saveListenHand, saveMetronome, saveRate, saveStageZoom, saveTranspose, saveVolume, type ListenHand } from './transportPrefs';
 
 export function fmtTime(sec: number) {
   const s = Math.floor(sec);
@@ -144,6 +144,11 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   const [views, setViews] = useState<Set<View>>(loadViews);
   const [fallSpeed, setFallSpeed] = useState(loadFallSpeed);
   const fallPxPerSec = FALL_BASE_PX * fallSpeed;
+  // 瀑布特效：使用者的選擇記在 localStorage；畫面太慢自動改簡潔只記在這次開網頁
+  const [fallFx, setFallFx] = useState(loadFallEffects);
+  const [fallAutoSimple, setFallAutoSimple] = useState(waterfallAutoSimple);
+  const onFallAutoSimple = useCallback(() => setFallAutoSimple(true), []);
+  const fallSimple = fallFx === 'simple' || (fallFx === 'auto' && fallAutoSimple);
   const [scoreOpen, setScoreOpen] = useState(false);
   /** 沒有由呼叫端控制速度時（上傳 MIDI 的頁面），使用者自己設的速度；null = 用偵測的 */
   const [ownBpm, setOwnBpm] = useState<number | null>(null);
@@ -825,6 +830,27 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
                 ＋
               </button>
             </span>
+            {!stringInstrument && (
+              <label
+                className="fall-fx"
+                title={
+                  fallSimple && fallFx === 'auto'
+                    ? '這台裝置畫瀑布太吃力，已自動改用簡潔特效（不放火花、不畫柔光）。取消勾選可換回完整特效'
+                    : '瀑布不放火花、閃光，音符不畫柔光。手機比較順、比較省電'
+                }
+              >
+                <input
+                  type="checkbox"
+                  checked={fallSimple}
+                  onChange={(e) => {
+                    const next = e.target.checked ? 'simple' : 'full';
+                    setFallFx(next);
+                    saveFallEffects(next);
+                  }}
+                />{' '}
+                簡潔特效{fallSimple && fallFx === 'auto' && <span className="muted">（自動）</span>}
+              </label>
+            )}
           </span>
         )}
         </span>
@@ -906,6 +932,8 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
               waiting={practice.waiting}
               paused={scoreOpen}
               quiet={quiet}
+              effects={fallFx}
+              onAutoSimple={onFallAutoSimple}
             />
           ) : undefined
         }

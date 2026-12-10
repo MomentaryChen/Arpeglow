@@ -1,0 +1,119 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { FrameBudget, SpriteCache, firstSounding, fxLevel, glowKey, quantizeBlur } from './waterfallFx';
+
+test('fxLevel：預設全特效，簡潔或自動降級時不放火花、不畫柔光', () => {
+  const full = fxLevel('auto', false, false);
+  assert.equal(full.quality, 'full');
+  assert.ok(full.sparks && full.flashes && full.glow && full.pulse);
+  assert.equal(full.maxDpr, 2);
+
+  for (const lv of [fxLevel('simple', false, false), fxLevel('auto', true, false)]) {
+    assert.equal(lv.quality, 'simple');
+    assert.ok(!lv.sparks && !lv.flashes && !lv.glow);
+    assert.ok(lv.maxDpr < 2);
+  }
+  // 使用者自己選了全特效：自動降級不算數
+  assert.equal(fxLevel('full', true, false).quality, 'full');
+});
+
+test('fxLevel：減少動態效果時不放火花、閃光，也不呼吸', () => {
+  for (const pref of ['auto', 'full', 'simple'] as const) {
+    const lv = fxLevel(pref, false, true);
+    assert.ok(!lv.sparks && !lv.flashes && !lv.pulse);
+  }
+  assert.ok(fxLevel('full', false, true).glow, '光暈是靜的，照樣畫');
+});
+
+/** 每 gap ms 畫一格，畫 ms 那麼久；回傳第幾格決定降級（沒降級是 -1） */
+function run(b: FrameBudget, gap: number, ms: number, start = 1000) {
+  let t = start;
+  for (let i = 0; t < start + ms; i++) {
+    if (b.frame(t)) return i;
+    t += gap;
+  }
+  return -1;
+}
+
+test('FrameBudget：60fps 不降級', () => {
+  const b = new FrameBudget();
+  assert.equal(run(b, 16.7, 10_000), -1);
+  assert.equal(b.degraded, false);
+});
+
+test('FrameBudget：連續兩秒一格 30 ms 才降級，而且只回報一次', () => {
+  const b = new FrameBudget();
+  const i = run(b, 30, 5000);
+  assert.ok(i > 0);
+  assert.ok(i * 30 >= 1900 && i * 30 <= 2100, `第 ${i} 格`);
+  assert.equal(b.degraded, true);
+  assert.equal(run(b, 30, 5000, 10_000), -1, '降級之後不再回 true');
+});
+
+test('FrameBudget：慢一秒又恢復不算（要連續兩個窗）', () => {
+  const b = new FrameBudget();
+  assert.equal(run(b, 30, 1000), -1);
+  assert.equal(run(b, 16, 1000, 2020), -1);
+  assert.equal(run(b, 30, 1000, 3040), -1);
+  assert.equal(b.degraded, false);
+});
+
+test('FrameBudget：暫停、拖進度條的長間隔不算進平均', () => {
+  const b = new FrameBudget();
+  // 每秒畫一次（停著時偶爾按鍵）：間隔都超過 250 ms，永遠不降級
+  assert.equal(run(b, 1000, 20_000), -1);
+  // 一格 120 ms 的超慢裝置還是會降級
+  assert.ok(run(new FrameBudget(), 120, 5000) > 0);
+});
+
+test('quantizeBlur 與 glowKey：呼吸的光暈只有幾檔，寬度量化到 1 px', () => {
+  const levels = new Set<number>();
+  for (let b = 8; b <= 24; b += 0.1) levels.add(quantizeBlur(b));
+  assert.deepEqual([...levels].sort((a, b) => a - b), [8, 12, 16, 20, 24]);
+  assert.equal(glowKey('1,2,3', 24.4, 16, 2), glowKey('1,2,3', 23.6, 16, 2));
+  assert.notEqual(glowKey('1,2,3', 24, 16, 2), glowKey('1,2,3', 24, 16, 3));
+  assert.notEqual(glowKey('1,2,3', 24, 16, 2), glowKey('3,2,1', 24, 16, 2));
+});
+
+test('SpriteCache：同一個 key 只做一次，滿了整批清掉', () => {
+  const c = new SpriteCache<number>(3);
+  let made = 0;
+  const make = () => ++made;
+  c.get('a', make);
+  c.get('a', make);
+  assert.equal(made, 1);
+  c.get('b', make);
+  c.get('c', make);
+  assert.equal(c.size, 3);
+  c.get('d', make);
+  assert.equal(c.size, 1);
+  c.clear();
+  assert.equal(c.size, 0);
+});
+
+test('firstSounding：跳過已經結束的音，長音不會被漏掉', () => {
+  const notes = [
+    { start: 0, duration: 10 }, // 長音，一直到 10
+    { start: 1, duration: 0.5 },
+    { start: 2, duration: 0.5 },
+    { start: 5, duration: 1 },
+    { start: 8, duration: 1 },
+  ];
+  assert.equal(firstSounding(notes, 0), 0);
+  assert.equal(firstSounding(notes, 6), 0, '第 0 個長音還在響');
+  assert.equal(firstSounding(notes, 10), 5, '全部結束');
+  const short = [
+    { start: 0, duration: 1 },
+    { start: 1, duration: 1 },
+    { start: 2, duration: 1 },
+    { start: 3, duration: 1 },
+  ];
+  assert.equal(firstSounding(short, 2.5), 2);
+  assert.equal(firstSounding(short, 2), 2, '剛好結束的不算');
+  assert.equal(firstSounding([], 3), 0);
+  // 每個留下的音都和逐一檢查的結果一致
+  for (let pos = 0; pos <= 11; pos += 0.25) {
+    const i = firstSounding(notes, pos);
+    for (let k = 0; k < i; k++) assert.ok(notes[k].start + notes[k].duration <= pos);
+  }
+});

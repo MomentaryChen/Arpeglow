@@ -1,0 +1,151 @@
+/**
+ * 瀑布特效的純邏輯（不碰 DOM，可以直接在 node 測）：特效等級、掉格偵測、sprite 快取、第一個要畫的音符。
+ */
+
+/** 使用者的設定：auto = 預設全特效，畫面太慢時自動改簡潔；full / simple = 使用者自己選的，不自動改 */
+export type FxPref = 'auto' | 'full' | 'simple';
+
+export interface FxLevel {
+  quality: 'full' | 'simple';
+  /** 火花粒子 */
+  sparks: boolean;
+  /** 音符碰到琴鍵那一下的閃光 */
+  flashes: boolean;
+  /** 亮著的音、要彈的音外面那圈柔光（sprite） */
+  glow: boolean;
+  /** 要彈的音的呼吸閃爍 */
+  pulse: boolean;
+  /** canvas 最多用幾倍像素：手機 DPR 3 畫 2 倍已經看不出差別，像素少一半多 */
+  maxDpr: number;
+}
+
+/**
+ * 實際用的特效等級。
+ * 系統設了「減少動態效果」：不放火花、閃光，也不呼吸（光暈照樣有，那是靜的）。
+ */
+export function fxLevel(pref: FxPref, autoSimple: boolean, reducedMotion: boolean): FxLevel {
+  const simple = pref === 'simple' || (pref === 'auto' && autoSimple);
+  const motion = !reducedMotion;
+  return simple
+    ? { quality: 'simple', sparks: false, flashes: false, glow: false, pulse: motion, maxDpr: 1.5 }
+    : { quality: 'full', sparks: motion, flashes: motion, glow: true, pulse: motion, maxDpr: 2 };
+}
+
+export interface FrameBudgetOptions {
+  /** 一格平均超過這麼多 ms 算太慢（60Hz 是 16.7） */
+  budgetMs: number;
+  /** 每累積這麼多 ms 的連續畫格算一次平均 */
+  windowMs: number;
+  /** 連續幾個窗都太慢才降級 */
+  badWindows: number;
+  /** 兩格間隔超過這個當成中斷（暫停、拖進度條、切到背景），不算進平均 */
+  maxGapMs: number;
+}
+
+export const FRAME_BUDGET_DEFAULTS: FrameBudgetOptions = { budgetMs: 20, windowMs: 1000, badWindows: 2, maxGapMs: 250 };
+
+/**
+ * 掉格偵測：每畫一格呼叫 frame(now)，連續兩秒平均一格超過 20 ms 就回 true（只回一次）。
+ * 只降不升：降了又升會一直來回切換，看起來更糟。
+ */
+export class FrameBudget {
+  private last = 0;
+  private sum = 0;
+  private count = 0;
+  private strikes = 0;
+  private done = false;
+  private readonly o: FrameBudgetOptions;
+
+  constructor(options: Partial<FrameBudgetOptions> = {}) {
+    this.o = { ...FRAME_BUDGET_DEFAULTS, ...options };
+  }
+
+  get degraded() {
+    return this.done;
+  }
+
+  /** 傳入這一格的時間（performance.now / rAF 的時基）。剛決定要降級時回 true */
+  frame(now: number): boolean {
+    if (this.done) return false;
+    const gap = this.last ? now - this.last : 0;
+    this.last = now;
+    if (gap <= 0 || gap > this.o.maxGapMs) return false;
+    this.sum += gap;
+    this.count++;
+    if (this.sum < this.o.windowMs) return false;
+    const avg = this.sum / this.count;
+    this.sum = 0;
+    this.count = 0;
+    this.strikes = avg > this.o.budgetMs ? this.strikes + 1 : 0;
+    if (this.strikes < this.o.badWindows) return false;
+    this.done = true;
+    return true;
+  }
+}
+
+/** 呼吸中的光暈大小量化成幾檔，sprite 才不會每格都要重做 */
+export function quantizeBlur(blur: number): number {
+  return Math.max(4, Math.round(blur / 4) * 4);
+}
+
+/** 柔光 sprite 的快取 key：顏色、音符寬（量化到 1 px）、光暈大小、像素倍率 */
+export function glowKey(rgb: string, width: number, blur: number, dpr: number): string {
+  return `${rgb}|${Math.round(width)}|${blur}|${dpr}`;
+}
+
+/** 有上限的快取：滿了整批清掉（尺寸或主題變了，舊的本來就用不到） */
+export class SpriteCache<T> {
+  private map = new Map<string, T>();
+  constructor(private readonly limit = 128) {}
+
+  get size() {
+    return this.map.size;
+  }
+
+  get(key: string, make: () => T): T {
+    let v = this.map.get(key);
+    if (v === undefined) {
+      if (this.map.size >= this.limit) this.map.clear();
+      v = make();
+      this.map.set(key, v);
+    }
+    return v;
+  }
+
+  clear() {
+    this.map.clear();
+  }
+}
+
+interface Timed {
+  start: number;
+  duration: number;
+}
+
+const prefixEnds = new WeakMap<readonly Timed[], Float64Array>();
+
+/**
+ * notes 依開始時間排序。回傳第一個「結束時間在 position 之後」可能出現的位置：
+ * 在它之前的音全都已經結束了，不用再一個一個看。
+ * 用「到這個音為止最晚的結束時間」做二分搜尋，按很久的長音也不會被漏掉。
+ */
+export function firstSounding(notes: readonly Timed[], position: number): number {
+  let ends = prefixEnds.get(notes);
+  if (!ends || ends.length !== notes.length) {
+    ends = new Float64Array(notes.length);
+    let max = -Infinity;
+    for (let i = 0; i < notes.length; i++) {
+      max = Math.max(max, notes[i].start + notes[i].duration);
+      ends[i] = max;
+    }
+    prefixEnds.set(notes, ends);
+  }
+  let lo = 0;
+  let hi = notes.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (ends[mid] <= position) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
