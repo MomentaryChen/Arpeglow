@@ -88,6 +88,8 @@ function summary(rows: Row[]) {
     results: rows.length,
     relevantTop10: top.length,
     relevantInRawTop10: rows.filter((r) => r.rank < TOP && r.relRank != null).length,
+    // relevant and not hand-labelled as another song (the relevance check is a substring match)
+    relevantRightInRawTop10: rows.filter((r) => r.rank < TOP && r.relRank != null && r.identity !== 'other' && r.identity !== 'unclear').length,
     identity: { target: count('target'), unnamed: count('unnamed'), other: count('other'), unclear: count('unclear') },
     best: best(top),
     bestRightSong: best(top.filter(notOther)),
@@ -117,6 +119,7 @@ function cellStats(ss: Summary[]) {
     usableVideos: ss.reduce((a, s) => a + s.usableVideos, 0),
     relevantTop10: ss.reduce((a, s) => a + s.relevantTop10, 0),
     relevantInRawTop10: ss.reduce((a, s) => a + s.relevantInRawTop10, 0),
+    relevantRightInRawTop10: ss.reduce((a, s) => a + s.relevantRightInRawTop10, 0),
     otherSong: ss.reduce((a, s) => a + s.identity.other, 0),
     unclear: ss.reduce((a, s) => a + s.identity.unclear, 0),
     unnamed: ss.reduce((a, s) => a + s.identity.unnamed, 0),
@@ -193,7 +196,7 @@ export function analyze(here: string) {
   writeFileSync(join(here, 'titleonly-results.json'), JSON.stringify(out, null, 2) + '\n');
 
   // console tables
-  const line = (k: string, c: any) => `${k.padEnd(22)} cov ${c.covered}/${c.searches} right ${c.coveredRightSong} conf ${c.coveredConfirmed} best ${JSON.stringify(c.bestTier)} med ${c.medianFirstUsable} top3 ${c.firstUsableInTop3} usable ${c.usableVideos} rel ${c.relevantTop10} rawRel ${c.relevantInRawTop10} T/U/O/? ${c.target}/${c.unnamed}/${c.otherSong}/${c.unclear}`;
+  const line = (k: string, c: any) => `${k.padEnd(22)} cov ${c.covered}/${c.searches} right ${c.coveredRightSong} conf ${c.coveredConfirmed} best ${JSON.stringify(c.bestTier)} med ${c.medianFirstUsable} top3 ${c.firstUsableInTop3} usable ${c.usableVideos} rel ${c.relevantTop10} rawRel ${c.relevantInRawTop10} rawRight ${c.relevantRightInRawTop10} T/U/O/? ${c.target}/${c.unnamed}/${c.otherSong}/${c.unclear}`;
   for (const [k, m] of Object.entries<any>(byMode)) {
     for (const src of ['earlier', 'A', 'B']) console.log(line(`${k} ${src}`, m[src]));
     console.log(`   h2h A ${m.headToHead.A} B ${m.headToHead.B} tie ${m.headToHead.tie} ${JSON.stringify(m.headToHead.detail)}`);

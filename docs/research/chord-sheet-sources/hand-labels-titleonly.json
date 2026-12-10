@@ -1,5 +1,5 @@
 {
-  "note": "Song identity of relevant top-10 videos in the title-only follow-up, read by hand from title and channel (one person, not blind). Every relevant top-10 video of the 40 title-only searches and of the 20 earlier searches for the same songs was read; only exceptions are listed. Unlisted videos are 'target' when the title, channel or description names the artist (see titleonly-analyze.ts), otherwise 'unnamed'.",
+  "note": "Song identity of relevant top-10 videos in the title-only follow-up, read by hand from title and channel (one person, not blind). Every relevant top-10 video of the 40 title-only searches was read; for the 20 earlier searches of the same songs, the videos without the artist in the title were read and the rest matched on the artist name. Only exceptions are listed. Unlisted videos are 'target' when the title, channel or description names the artist (see titleonly-analyze.ts), otherwise 'unnamed'.",
   "labels": {
     "zh07": {
       "vubZXU8sxts": { "label": "other", "note": "再見的時候 (Hung Pei-yu)" },

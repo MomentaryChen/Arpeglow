@@ -573,12 +573,16 @@ won clearly. **Recommendation: keep `<title> 吉他 和弦` / `<title> 烏克麗
   10 songs, with the same code: [`titleonly-analyze.ts`](titleonly-analyze.ts). Both sides use
   the tiers from [`tiers.ts`](tiers.ts) **without the cross-song URL rule**, because one product
   search cannot apply it. So they differ from the 20-song figures in
-  [Coverage](#coverage) above.
+  [Coverage](#coverage) above. The best tier and the first position of all 20 baseline searches
+  match `coverage-results.json` (`coverageWithoutCrossSongUrlRule`).
 - **Relevance.** This is the same check as before, `relevance()` in `detect.ts`: the title
   contains the song title and names the instrument. It is a substring test, so 再見的時候 counts
   as 再見.
-- **Song identity.** Every relevant top-10 video was read by hand, from its title and channel:
-  the 40 new searches and the 20 earlier ones for the same songs. Each was put in one class:
+- **Song identity.** Every relevant top-10 video of the 40 new searches was read by hand, from
+  its title and channel. For the 20 earlier searches, the videos without the artist in the title
+  were read, and the rest were matched on the artist name. Results that failed the relevance
+  check were not labelled, so other-song counts cover the relevant top 10 only. Each video was
+  put in one class:
   - **other**: a different song with the same or a containing title, listed in
     [`hand-labels-titleonly.json`](hand-labels-titleonly.json);
   - **unclear**: one video;
@@ -608,6 +612,7 @@ Searches with a tier 1–3 video among the top 10 relevant results (5 per mode, 
 | First tier 1–3 video within the top 3 | 3 | 8 | 6 |
 | Tier 1–3 videos in all top 10s | 25 | 27 | 21 |
 | Relevant videos in YouTube's raw top 10 (of 200) | 173 | 183 | 176 |
+| ... not another song (hand labels) | 173 | 171 | 171 |
 | Other-song videos in the relevant top 10 (of about 200) | 0 | 15 | 6 |
 | Relevant top-10 videos that name no artist | 18 | 25 | 18 |
 
@@ -623,8 +628,11 @@ Searches with a tier 1–3 video among the top 10 relevant results (5 per mode, 
 - **The results are largely the same videos.** A title-only search shares a median of 7 (A)
   and 6 (B) of its 10 relevant top-10 videos with the earlier search for the same song.
   Templates A and B share a median of 6.
-- **Raw relevance went up.** 183 of the 200 raw top-10 results are relevant (earlier: 173).
-  The artist word was pulling in other songs by the same artist, which title-only queries avoid.
+- **Right-song relevance is about the same.** 183 of the 200 raw top-10 results pass the
+  relevance check (earlier: 173), but the check is a substring match. Without the videos
+  hand-labelled as another song, it is 171 for both templates against 173. The mix moved: the
+  Mandarin searches gained, because the artist word had pulled in other songs by the same artist,
+  and English guitar lost (46 → 38 and 39), through other songs with the same title.
 - None of the 73 tier 1–3 top-10 videos across the three runs (25, 27 and 21) is for a
   different song. All but one name the artist in the title, channel or description. That
   fits: a teacher who posts a sheet tends to write a full description.
@@ -648,16 +656,19 @@ leans the results toward simplified versions.
 
 ### Do common titles pull in other songs?
 
-Other-song videos among the 10 relevant results, template A / B (earlier: 0 for every search):
+Other-song videos among the 10 relevant results, template A / B (earlier: 0 for every search).
+Non-relevant results (for example G.E.M.'s 再見 music video in a ukulele search) are not counted.
 
 | Song | Guitar | Ukulele | What they are |
 |---|---|---|---|
-| 再見 | 5 / 0 | 2 / 1 | 再見的時候, 啊朋友再见 (Bella Ciao), 再见杰克, 再见只是陌生人, 珍重再見 (Aloha ʻOe), 說了再見 |
+| 再見 | 5 / 0 | 2 / 1¹ | 再見的時候, 啊朋友再见 (Bella Ciao), 再见杰克, 再见只是陌生人, 珍重再見 (Aloha ʻOe), 說了再見 |
 | Hallelujah | 4 / 2 | 0 / 0 | Bamboo's "Hallelujah" (a different song), Justin Bieber's "Everything Hallelujah" |
 | Stand By Me | 2 / 2 | 0 / 0 | Oasis's "Stand By Me" |
 | Perfect | 1 / 1 | 0 / 0 | Simple Plan's "Perfect" |
 | 晴天, Let It Be | 0 | 0 | |
 | 倔強 (control) | 1 / 0 | 0 / 0, plus 1 unclear | 陳綺貞's 倔強愛情的勝利 |
+
+¹ `再見 烏克麗麗 譜` returned only 2 relevant videos, so this is 1 of 2.
 
 - The pollution is real but narrow. Under template A, 14 of the 120 top-10 slots for the six
   common titles are other songs. Most come from two searches: 再見 guitar (5) and Hallelujah
@@ -671,10 +682,10 @@ Other-song videos among the 10 relevant results, template A / B (earlier: 0 for 
 
 **What an optional artist would buy.** With the artist, the earlier searches had no other-song
 videos at all. So an artist would clear 15 (A) or 6 (B) of 200 slots, and restore one of 20
-searches. The comparison mixes the artist with the region and language parameters, so this is
-an upper bound on what the artist alone does. The cost is a second input that most users would
-leave empty, and the artist word pulls in other songs by the same artist (the earlier relevance
-was lower).
+searches. The comparison mixes the artist with the region and language parameters, so the
+artist's own share is not known. The cost is a second input that most users would
+leave empty, and the artist word pulls in other songs by the same artist (the earlier Mandarin
+relevance was lower).
 
 ### What this means for the product
 
@@ -685,8 +696,10 @@ was lower).
    common titles. A hint in the one search box ("歌名，常見歌名可加歌手" (song title; add the
    artist for common titles)) gives users the same fix at no cost. The query passes the input
    through, so "再見 張震嶽" already works.
-3. **Not needed:** `regionCode` and `relevanceLanguage`. Title-only results without them were as
-   relevant as the earlier ones, and mostly the same videos.
+3. **No evidence that `regionCode` and `relevanceLanguage` are needed.** Without them, the
+   right-song relevance and coverage matched the earlier searches, mostly with the same videos.
+   This was measured from Taiwan only, together with the artist change, and is unverified from
+   the production server's region.
 4. **When ranking by tier**, a right-song check is not needed for the sheet itself (all but
    one tier 1–3 video named its artist, and none was another song). Other-song videos still take list space, so a later step
    could group videos by the artist named in their titles.
