@@ -2,6 +2,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { Db } from './db.js';
 import type { ExtractedLink } from './links.js';
 import { parseVideoId, type VideoResult } from './youtube.js';
+import { bestTier } from './sheetTiers.js';
 
 /**
  * 檢舉與下架
@@ -100,7 +101,7 @@ export class Blocklist {
     setInterval(() => void this.reload(), intervalMs).unref();
   }
 
-  private linkBlocked(l: ExtractedLink): boolean {
+  private linkBlocked(l: Pick<ExtractedLink, 'url' | 'host'>): boolean {
     if (this.sets.host.size) {
       for (const h of this.sets.host) if (l.host === h || l.host.endsWith('.' + h)) return true;
     }
@@ -132,7 +133,10 @@ export class Blocklist {
     for (const v of items) {
       if (this.sets.video.has(v.id) || this.sets.channel.has(v.channelId)) continue;
       const links = v.links.filter((l) => !this.linkBlocked(l));
-      if (links.length === v.links.length) {
+      // 吉他 / 烏克麗麗搜尋的譜連結也套用同一份封鎖清單，並重新算最佳 tier
+      const sheets = v.sheets?.filter((l) => !this.linkBlocked(l));
+      const sheetsChanged = sheets !== undefined && sheets.length !== v.sheets!.length;
+      if (links.length === v.links.length && !sheetsChanged) {
         out.push(v);
         continue;
       }
@@ -142,6 +146,7 @@ export class Blocklist {
         hasMidiLink: links.some((l) => l.kind === 'midi'),
         hasDownloadLink: links.some((l) => l.kind === 'download'),
         trustedSource: links.some((l) => l.trusted && l.kind === 'midi'),
+        ...(sheetsChanged ? { sheets, sheetTier: bestTier(Boolean(v.descriptionChords), sheets) } : {}),
       });
     }
     return out;

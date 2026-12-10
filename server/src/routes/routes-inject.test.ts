@@ -443,6 +443,219 @@ describe('GET /api/search 站內目錄', () => {
   });
 });
 
+// ---------- /api/search?instrument=…、/api/videos/:id/chords ----------
+
+describe('吉他 / 烏克麗麗搜尋與從說明匯入和弦', () => {
+  let server: http.Server;
+  const prevBase = process.env.YOUTUBE_API_BASE;
+  /** 假 YouTube 收到的請求（路徑與參數） */
+  let requests: { path: string; params: URLSearchParams }[] = [];
+
+  // 說明都是編的；「歌詞」是無意義的音節
+  const SHEET = ['Capo 2', '[Verse]', 'G        Em', 'la la la la', 'C        D', 'na na na na', 'G        Em', 'oh oh oh oh'].join('\n');
+  const DESCRIPTIONS: Record<string, { title: string; description: string; channelId?: string }> = {
+    vidnothing1: { title: 'Perfect guitar lesson', description: 'Follow me https://instagram.com/x' },
+    vidpaid0001: { title: 'Perfect guitar chords', description: 'TABS on Patreon: https://www.patreon.com/teacher' },
+    vidfree0001: { title: 'Perfect easy guitar', description: 'Chord chart: https://teacher.example.com/perfect-chord-chart' },
+    vidtab00001: { title: 'Perfect guitar tab', description: 'Tab: https://www.songsterr.com/a/wsa/ed-sheeran-perfect-tab-s1' },
+    vidsheet001: { title: 'Perfect guitar tutorial', description: `${SHEET}\nChord sheets on Patreon: https://www.patreon.com/x` },
+    vidother001: { title: 'Another song guitar', description: SHEET },
+    vidblocked1: { title: 'Perfect guitar', description: SHEET, channelId: 'UCBLOCKED' },
+  };
+  const SEARCH_ORDER = ['vidnothing1', 'vidpaid0001', 'vidfree0001', 'vidother001', 'vidtab00001', 'vidsheet001'];
+
+  before(async () => {
+    server = http.createServer((req, res) => {
+      const url = new URL(req.url ?? '/', 'http://x');
+      requests.push({ path: url.pathname, params: url.searchParams });
+      const body = url.pathname.endsWith('/search')
+        ? { items: SEARCH_ORDER.map((videoId) => ({ id: { videoId } })) }
+        : {
+            items: (url.searchParams.get('id') ?? '')
+              .split(',')
+              .filter((id) => DESCRIPTIONS[id])
+              .map((id) => ({
+                id,
+                snippet: { ...DESCRIPTIONS[id], channelId: DESCRIPTIONS[id].channelId ?? 'UC1', channelTitle: 'Teacher', thumbnails: {} },
+                contentDetails: { duration: 'PT3M' },
+                statistics: {},
+                status: {},
+              })),
+          };
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify(body));
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    process.env.YOUTUBE_API_BASE = `http://127.0.0.1:${(server.address() as AddressInfo).port}/youtube/v3`;
+  });
+  after(async () => {
+    if (prevBase === undefined) delete process.env.YOUTUBE_API_BASE;
+    else process.env.YOUTUBE_API_BASE = prevBase;
+    await new Promise((r) => server.close(r));
+  });
+
+  async function chordApp(opts: { blocked?: (v: { id: string; channelId: string }) => boolean; blockSheetHost?: string } = {}) {
+    requests = [];
+    const searches: Record<string, unknown>[] = [];
+    const saved: unknown[][] = [];
+    const catalogQueries: string[] = [];
+    const dbWrites: unknown[] = [];
+    let spent = 0;
+    let lookups = 0;
+    const db = { enabled: false, read: async () => null, write: (f: unknown) => dbWrites.push(f) } as unknown as Db;
+    const silent = { info() {}, warn() {}, error() {} } as unknown as FastifyBaseLogger;
+    const searchCache = new SearchCache(db, silent, { memoryTtlMinutes: 5, dbTtlMinutes: 60 });
+    const { app } = await build({
+      deps: {
+        youtubeApiKey: 'KEY',
+        searchCache,
+        analytics: { recordSearch: (e: Record<string, unknown>) => searches.push(e) },
+        catalog: {
+          search: async (q: string) => (catalogQueries.push(q), null),
+          saveVideos: (items: unknown[]) => saved.push(items),
+        },
+        blocklist: {
+          ensureLoaded: async () => true,
+          apply: (xs: any[]) =>
+            xs
+              .filter((v) => !(opts.blocked?.(v) ?? v.channelId === 'UCBLOCKED'))
+              .map((v) =>
+                opts.blockSheetHost && v.sheets?.some((l: { host: string }) => l.host === opts.blockSheetHost)
+                  ? { ...v, sheets: v.sheets.filter((l: { host: string }) => l.host !== opts.blockSheetHost), sheetTier: null }
+                  : v,
+              ),
+        },
+        quota: {
+          assertAvailable() {},
+          spend: () => (spent++, '2026-12-10'),
+          spendLookup: () => void lookups++,
+          refund() {},
+          markExhausted() {},
+        },
+      },
+    });
+    const get = async (url: string) => {
+      const res = await app.inject({ method: 'GET', url });
+      return { status: res.statusCode, body: JSON.parse(res.body), headers: res.headers };
+    };
+    const ytSearchQueries = () => requests.filter((r) => r.path.endsWith('/search')).map((r) => r.params.get('q'));
+    return { get, searches, saved, catalogQueries, dbWrites, searchCache, spent: () => spent, lookups: () => lookups, ytSearchQueries };
+  }
+
+  test('鋼琴（沒帶 instrument 或 piano）：查詢、回應格式與以前相同', async () => {
+    const t = await chordApp();
+    const a = await t.get('/api/search?q=Perfect');
+    assert.equal(a.status, 200);
+    assert.equal('instrument' in a.body, false);
+    assert.equal(a.body.query, 'Perfect midi');
+    assert.equal(a.body.items.some((v: object) => 'sheetTier' in v || 'sheets' in v), false);
+    assert.deepEqual(t.catalogQueries, ['Perfect'], '鋼琴照樣先查站內目錄');
+    assert.equal(t.saved.length, 1, '鋼琴照樣寫入 videos 表');
+    const b = await t.get('/api/search?q=Perfect&instrument=piano');
+    assert.equal(b.body.cacheSource, 'memory', 'instrument=piano 與沒帶共用同一筆快取');
+    assert.deepEqual(t.ytSearchQueries(), ['Perfect midi']);
+  });
+
+  test('不認得的 instrument → 400 BAD_INSTRUMENT，不打 YouTube', async () => {
+    const t = await chordApp();
+    for (const bad of ['bass', 'Guitar', '__proto__']) {
+      const r = await t.get(`/api/search?q=Perfect&instrument=${bad}`);
+      assert.deepEqual([r.status, r.body.error], [400, 'BAD_INSTRUMENT'], bad);
+    }
+    const arr = await t.get('/api/search?q=Perfect&instrument=guitar&instrument=ukulele');
+    assert.deepEqual([arr.status, arr.body.error], [400, 'BAD_INSTRUMENT']);
+    assert.equal(requests.length, 0);
+  });
+
+  test('吉他：查詢補上樂器字、依 tier 排序、帶 instrument；不查目錄、不寫 videos；記錄使用者原本的字', async () => {
+    const t = await chordApp();
+    const r = await t.get('/api/search?q=Perfect&instrument=guitar');
+    assert.equal(r.status, 200);
+    assert.equal(r.body.instrument, 'guitar');
+    assert.equal(r.body.query, 'Perfect guitar chords');
+    assert.deepEqual(t.ytSearchQueries(), ['Perfect guitar chords']);
+    assert.deepEqual(
+      r.body.items.map((v: VideoLike) => [v.id, v.sheetTier, v.relevant]),
+      [
+        ['vidsheet001', 1, true],
+        ['vidfree0001', 2, true],
+        ['vidtab00001', 3, true],
+        ['vidpaid0001', 4, true],
+        ['vidnothing1', null, true],
+        ['vidother001', 1, false],
+      ],
+    );
+    const sheetVideo = r.body.items[0];
+    assert.equal(sheetVideo.descriptionChords, true);
+    assert.deepEqual(sheetVideo.sheets, [
+      { url: 'https://www.patreon.com/x', host: 'patreon.com', label: 'Chord sheets on Patreon', kind: 'chords', tier: 4, paid: true },
+    ]);
+    assert.equal('description' in sheetVideo, false, '說明全文不放進回應或快取');
+    assert.deepEqual(t.catalogQueries, []);
+    assert.equal(t.saved.length, 0);
+    assert.equal(t.spent(), 1);
+    assert.equal(t.searches[0].query, 'Perfect');
+  });
+
+  test('快取：吉他、烏克麗麗、鋼琴各自一筆', async () => {
+    const t = await chordApp();
+    await t.get('/api/search?q=Perfect&instrument=guitar');
+    await t.get('/api/search?q=Perfect&instrument=ukulele');
+    await t.get('/api/search?q=Perfect');
+    const again = await t.get('/api/search?q=Perfect&instrument=guitar');
+    assert.equal(again.body.cacheSource, 'memory');
+    assert.equal(again.body.instrument, 'guitar');
+    assert.deepEqual(t.ytSearchQueries(), ['Perfect guitar chords', 'Perfect ukulele chords', 'Perfect midi']);
+  });
+
+  test('封鎖清單拿掉譜連結時重新排序（同 tier 保持快取裡的順序）', async () => {
+    const t = await chordApp({ blockSheetHost: 'teacher.example.com' });
+    const r = await t.get('/api/search?q=Perfect&instrument=guitar');
+    const ids = r.body.items.map((v: VideoLike) => v.id);
+    assert.deepEqual(ids.slice(0, 5), ['vidsheet001', 'vidtab00001', 'vidpaid0001', 'vidfree0001', 'vidnothing1']);
+  });
+
+  test('從說明匯入和弦：回傳文字與 capo，只花 1 unit，不寫快取、資料庫或 events', async () => {
+    const t = await chordApp();
+    const r = await t.get('/api/videos/vidsheet001/chords?instrument=guitar');
+    assert.equal(r.status, 200);
+    assert.deepEqual(Object.keys(r.body).sort(), ['capo', 'channel', 'text', 'title', 'videoId']);
+    assert.equal(r.body.videoId, 'vidsheet001');
+    assert.equal(r.body.channel, 'Teacher');
+    assert.equal(r.body.capo, 2);
+    assert.ok(r.body.text.startsWith('[Verse]') && r.body.text.endsWith('oh oh oh oh'));
+    assert.ok(!r.body.text.includes('patreon'));
+    assert.equal(r.headers['cache-control'], 'no-store');
+    assert.deepEqual(
+      requests.map((x) => [x.path.split('/').pop(), x.params.get('id'), x.params.get('part')]),
+      [['videos', 'vidsheet001', 'snippet']],
+    );
+    assert.equal(t.lookups(), 1);
+    assert.equal(t.spent(), 0, '不算一次搜尋');
+    assert.equal(t.searches.length, 0, '不寫 events');
+    assert.equal(t.dbWrites.length, 0, '不寫資料庫');
+    assert.equal(t.saved.length, 0);
+    // 再查一次照樣打 YouTube（沒有快取）
+    await t.get('/api/videos/vidsheet001/chords');
+    assert.equal(requests.length, 2);
+    assert.equal(t.lookups(), 2);
+  });
+
+  test('從說明匯入和弦：沒有和弦、不存在、被封鎖 → 404 NO_CHORDS；ID 或樂器不對 → 400', async () => {
+    const t = await chordApp();
+    for (const id of ['vidfree0001', 'nosuchvideo', 'vidblocked1']) {
+      const r = await t.get(`/api/videos/${id}/chords?instrument=ukulele`);
+      assert.deepEqual([r.status, r.body.error], [404, 'NO_CHORDS'], id);
+    }
+    assert.deepEqual((await t.get('/api/videos/short/chords')).body.error, 'INVALID_VIDEO');
+    assert.deepEqual((await t.get('/api/videos/vidsheet001/chords?instrument=piano')).body.error, 'BAD_INSTRUMENT');
+    assert.deepEqual((await t.get('/api/videos/vidsheet001/chords?instrument=bass')).body.error, 'BAD_INSTRUMENT');
+    assert.equal(requests.length, 3);
+  });
+});
+
+type VideoLike = { id: string; sheetTier: number | null; relevant: boolean };
+
 describe('跟彈練習分數 API', () => {
   const P = '223e4567-e89b-12d3-a456-426614174001';
   const S = '323e4567-e89b-12d3-a456-426614174002';
