@@ -1,0 +1,74 @@
+import type { InstrumentProfile } from '@arpeglow/midi-core/instrumentProfiles';
+import { Link } from '../router';
+import { ChordDiagram, STARTER_CHORDS } from './ChordDiagram';
+
+/**
+ * 和弦模式（吉他、烏克麗麗）的首頁：取代 MIDI 的主視覺與搜尋。
+ * 不呼叫任何 API，不需要先同意；不出現找 MIDI、YouTube 影片與 MIDI 相關卡片。
+ */
+export function ChordHome({ profile }: { profile: InstrumentProfile }) {
+  const shapes = STARTER_CHORDS[profile.id === 'ukulele' ? 'ukulele' : 'guitar'];
+  return (
+    <>
+      <section className="hero chord-hero">
+        <h1>
+          拿起{profile.label}，<em>跟著刷</em>
+        </h1>
+        <p className="lead">看著和弦圖按好，跟著節拍刷。先從最常用的三個和弦開始。</p>
+        <div className="chord-row" aria-label={`${profile.label}入門和弦`} role="group">
+          {shapes.map((s) => (
+            <ChordDiagram key={s.name} shape={s} instrumentLabel={profile.label} />
+          ))}
+        </div>
+        <div className="hero-actions">
+          <Link to="/chords" className="btn primary lg">
+            開始練示範曲〈小星星〉
+          </Link>
+          <Link to="/chords" className="btn lg">
+            貼上和弦譜
+          </Link>
+        </div>
+        <p className="chord-tuner-line">
+          第一次彈？先用<Link to="/tuner">調音器</Link>把弦調準。
+        </p>
+      </section>
+
+      <div className="features">
+        <div className="feature">
+          <div className="feature-icon" aria-hidden>
+            🎸
+          </div>
+          <h2>
+            和弦跟彈 <span className="wip-badge">製作中</span>
+          </h2>
+          <p>和弦譜跟著節拍往前走，換和弦前先提示下一個按法，照著刷就好。</p>
+          <Link to="/chords" className="btn">
+            開始跟彈 →
+          </Link>
+        </div>
+        <div className="feature">
+          <div className="feature-icon" aria-hidden>
+            📝
+          </div>
+          <h2>
+            我的和弦譜 <span className="wip-badge">製作中</span>
+          </h2>
+          <p>貼上網路上或自己寫的和弦譜，存在這台裝置上，下次打開就能接著練。</p>
+          <Link to="/chords" className="btn">
+            貼上和弦譜 →
+          </Link>
+        </div>
+        <div className="feature">
+          <div className="feature-icon" aria-hidden>
+            🎯
+          </div>
+          <h2>調音器</h2>
+          <p>用麥克風聽每一根弦，告訴你要轉緊還是轉鬆，調準了再開始彈。</p>
+          <Link to="/tuner" className="btn">
+            打開調音器 →
+          </Link>
+        </div>
+      </div>
+    </>
+  );
+}

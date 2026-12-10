@@ -15,11 +15,22 @@ import { Link, navigate, usePath } from './router';
 import { MOBILE_QUERY, useMediaQuery } from './useMediaQuery';
 import { decodeHtml } from './format';
 import { toggleTheme, useTheme } from './theme';
+import { setInstrument, useInstrument } from './instrumentMode';
+import { getProfile, type ProfileId } from '@arpeglow/midi-core/instrumentProfiles';
+import { InstrumentMenu } from './components/InstrumentMenu';
+import { InstrumentPicker } from './components/InstrumentPicker';
+import { ChordHome } from './components/ChordHome';
+import { ChordsPage } from './components/ChordsPage';
 
 // 轉譜頁會載入 TensorFlow.js（體積大），只有進到該頁才下載
 const TranscribePage = lazy(() => import('./transcribe/TranscribePage'));
 const MidiPreviewPage = lazy(() => import('./transcribe/MidiPreviewPage'));
 const TunerPage = lazy(() => import('./tuner/TunerPage'));
+
+/** 只屬於鋼琴（MIDI）模式的頁面；換到別的練習模式時離開這些頁面 */
+const NOTES_ONLY_PATHS = ['/midi', '/practice', '/transcribe'];
+/** 只屬於和弦模式的頁面 */
+const CHORDS_ONLY_PATHS = ['/chords', '/tuner'];
 
 type Filter = 'all' | 'midi' | 'links' | 'license';
 
@@ -63,6 +74,8 @@ function ThemeToggle() {
 
 function PublicApp() {
   const path = usePath();
+  const { profile, chosen } = useInstrument();
+  const chordMode = profile.mode === 'chords';
   const [config, setConfig] = useState<SiteConfig | null>(null);
   const [consented, setConsented] = useState(false);
   /** 尚未同意就按了搜尋：先記住關鍵字，同意後自動搜尋 */
@@ -149,8 +162,9 @@ function PublicApp() {
   }, [consented]);
 
   useEffect(() => {
-    document.title = config ? `${config.siteName} — 練琴、找 MIDI、轉譜` : document.title;
-  }, [config]);
+    if (chordMode) document.title = `${(config ?? FALLBACK_CONFIG).siteName} — ${profile.label}和弦、跟著刷`;
+    else document.title = config ? `${config.siteName} — 練琴、找 MIDI、轉譜` : document.title;
+  }, [config, chordMode, profile.label]);
 
   function select(v: VideoResult) {
     setSelected(v);
@@ -241,6 +255,16 @@ function PublicApp() {
     navigate('/');
   }
 
+  /** 換樂器：練習模式變了，而且正在看只屬於舊模式的頁面（或搜尋結果），就回首頁看新模式的首頁 */
+  function chooseInstrument(id: ProfileId) {
+    const next = getProfile(id);
+    const modeChanged = next.mode !== profile.mode;
+    setInstrument(id);
+    if (!modeChanged) return;
+    const oldPaths = profile.mode === 'chords' ? CHORDS_ONLY_PATHS : NOTES_ONLY_PATHS;
+    if (path === '/' || oldPaths.includes(path)) goHome();
+  }
+
   // 「載入更多」後整份清單重新排序，順序才會正確；跟歌名對不上的影片另外收起來
   const activeTest = FILTERS.find((f) => f.key === filter)!.test;
   const relevantItems = useMemo(() => items.filter(isRelevant), [items]);
@@ -287,6 +311,8 @@ function PublicApp() {
       </Suspense>
     ) : path === '/practice' ? (
       <PracticeLogPage />
+    ) : path === '/chords' ? (
+      <ChordsPage profile={profile} />
     ) : path === '/tuner' ? (
       <Suspense fallback={<div className="empty">載入調音器…</div>}>
         <TunerPage />
@@ -309,46 +335,62 @@ function PublicApp() {
   );
 
   return (
-    <div className="app">
+    <div className="app" data-mode={profile.mode}>
       <header className="topbar">
         <div className="container topbar-inner">
           <a href="/" className="brand" onClick={(e) => (e.preventDefault(), goHome())}>
             <BrandMark className="brand-logo" />
             <span className="brand-name">{cfg.siteName}</span>
           </a>
-          <nav className="nav" aria-label="主要功能">
-            <Link to="/midi" className={path === '/midi' ? 'active' : ''}>
-              練習
-            </Link>
-            <Link to="/practice" className={path === '/practice' ? 'active' : ''}>
-              練習紀錄
-            </Link>
-            <details ref={navMoreRef} className="nav-more">
-              <summary className={path === '/transcribe' || findingSong ? 'active' : ''}>取得曲子</summary>
-              <div className="nav-menu">
-                <a
-                  href="/"
-                  className={findingSong ? 'active' : ''}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    if (navMoreRef.current) navMoreRef.current.open = false;
-                    goHome();
-                  }}
-                >
-                  找曲子
-                </a>
-                <Link to="/transcribe" className={path === '/transcribe' ? 'active' : ''}>
-                  音檔轉 MIDI
-                </Link>
-              </div>
-            </details>
-            <Link to="/intro" className={`nav-about${path === '/intro' ? ' active' : ''}`}>
-              介紹
-            </Link>
-          </nav>
-          {!isHome && <div className="topbar-search">{searchBox('md')}</div>}
+          {chordMode ? (
+            <nav className="nav" aria-label="主要功能">
+              <Link to="/chords" className={path === '/chords' ? 'active' : ''}>
+                練習
+              </Link>
+              <Link to="/tuner" className={path === '/tuner' ? 'active' : ''}>
+                調音器
+              </Link>
+              <Link to="/intro" className={`nav-about${path === '/intro' ? ' active' : ''}`}>
+                介紹
+              </Link>
+            </nav>
+          ) : (
+            <nav className="nav" aria-label="主要功能">
+              <Link to="/midi" className={path === '/midi' ? 'active' : ''}>
+                練習
+              </Link>
+              <Link to="/practice" className={path === '/practice' ? 'active' : ''}>
+                練習紀錄
+              </Link>
+              <details ref={navMoreRef} className="nav-more">
+                <summary className={path === '/transcribe' || findingSong ? 'active' : ''}>取得曲子</summary>
+                <div className="nav-menu">
+                  <a
+                    href="/"
+                    className={findingSong ? 'active' : ''}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      if (navMoreRef.current) navMoreRef.current.open = false;
+                      goHome();
+                    }}
+                  >
+                    找曲子
+                  </a>
+                  <Link to="/transcribe" className={path === '/transcribe' ? 'active' : ''}>
+                    音檔轉 MIDI
+                  </Link>
+                </div>
+              </details>
+              <Link to="/intro" className={`nav-about${path === '/intro' ? ' active' : ''}`}>
+                介紹
+              </Link>
+            </nav>
+          )}
+          {/* 和弦模式不顯示找 MIDI 的搜尋框（只有還留著搜尋結果時才顯示） */}
+          {!isHome && (!chordMode || findingSong) && <div className="topbar-search">{searchBox('md')}</div>}
           <div className="topbar-end">
-            <a className="icon-btn" href={REPO_URL} target="_blank" rel="noreferrer" aria-label="GitHub 原始碼" title="GitHub 原始碼">
+            <InstrumentMenu current={profile} onSelect={chooseInstrument} />
+            <a className="icon-btn gh-link" href={REPO_URL} target="_blank" rel="noreferrer" aria-label="GitHub 原始碼" title="GitHub 原始碼">
               <GitHubIcon size={18} />
             </a>
             <ThemeToggle />
@@ -360,10 +402,18 @@ function PublicApp() {
         {error && <div className="error">⚠️ {error}</div>}
 
         {standalone ??
-          (isHome ? (
+          (isHome && chordMode ? (
+            <ChordHome profile={profile} />
+          ) : isHome ? (
             <>
               {/* 設定載入前還不知道是否已同意：先只顯示搜尋區，避免老使用者看到新手介紹又縮回去 */}
-              <Hero compact={consented} ready={config !== null} search={searchBox('lg')} onExample={search} />
+              <Hero
+                compact={consented}
+                ready={config !== null}
+                search={searchBox('lg')}
+                onExample={search}
+                top={!chosen && <InstrumentPicker onSelect={chooseInstrument} />}
+              />
               {/* 同意前不載入任何 API 內容（推薦影片、縮圖、播放器），也不在裝置上產生 ID */}
               {consented && (
                 <section className="results">
@@ -517,13 +567,26 @@ function PublicApp() {
 
       <footer className="footer">
         <div className="container">
-          <p>
-            本站為搜尋與導連工具，不儲存任何 MIDI 或音樂檔案。連結來自第三方公開資訊，本站不保證其授權狀態。影片與搜尋結果由
-            YouTube 提供。
-          </p>
+          {chordMode ? (
+            <p>本站不儲存任何音樂檔案。和弦圖與練習都在你的瀏覽器裡進行。</p>
+          ) : (
+            <p>
+              本站為搜尋與導連工具，不儲存任何 MIDI 或音樂檔案。連結來自第三方公開資訊，本站不保證其授權狀態。影片與搜尋結果由
+              YouTube 提供。
+            </p>
+          )}
           <nav>
-            <Link to="/midi">練習</Link>
-            <Link to="/transcribe">音檔轉 MIDI</Link>
+            {chordMode ? (
+              <>
+                <Link to="/chords">練習</Link>
+                <Link to="/tuner">調音器</Link>
+              </>
+            ) : (
+              <>
+                <Link to="/midi">練習</Link>
+                <Link to="/transcribe">音檔轉 MIDI</Link>
+              </>
+            )}
             <Link to="/intro">功能介紹</Link>
             <Link to="/about">關於本站</Link>
             <Link to="/intro#open-source">原始碼公開</Link>
