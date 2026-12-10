@@ -319,8 +319,11 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
     practiceNotes,
     fingering,
     suggested: instruments && suggested,
-    /** 檔案看起來是吉他譜，但使用者之前自己選了別的樂器：提示可以換過去 */
-    sourceOffer: instruments && (sourceInstrument === 'guitar' || sourceInstrument === 'ukulele') && instrument !== sourceInstrument ? sourceInstrument : null,
+    /** 檔案看起來是吉他譜，但使用者之前自己選了別的樂器或練法：提示可以換成吉他照原譜 */
+    sourceOffer:
+      instruments && (sourceInstrument === 'guitar' || sourceInstrument === 'ukulele') && (instrument !== sourceInstrument || stringMethod !== 'original')
+        ? sourceInstrument
+        : null,
     switchToSource,
     start,
     stop,

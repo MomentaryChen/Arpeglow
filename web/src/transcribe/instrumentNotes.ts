@@ -120,6 +120,22 @@ export function fretSpotsFor(fingering: Fingering | null, start: number | null, 
 }
 
 /**
+ * position 之後下一組的按法（整首的指法裡第一個在 position 之後開始的組）。
+ * 用組的開始時間找，照原譜刷弦（同一組的音稍微錯開）時，播放線停在兩個音中間也不會把後半當成下一組。
+ */
+export function nextGroupSpots(fingering: Fingering, position: number): FretSpot[] {
+  const groups = fingering.groups;
+  let lo = 0;
+  let hi = groups.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (groups[mid].start > position + 1e-3) hi = mid;
+    else lo = mid + 1;
+  }
+  return lo < groups.length ? groups[lo].spots : [];
+}
+
+/**
  * 沒跟彈時指板亮的音：最近開始、還有音在響的那一組（整組）。
  * 不把前一組還在延音的音混進來，指板上的位置才會跟 TAB 捲軸一樣。
  */

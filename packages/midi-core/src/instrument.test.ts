@@ -230,4 +230,17 @@ describe('整首一起找指法', () => {
     assert.equal(out.length, groups.length);
     assert.ok(performance.now() - t0 < 2000);
   });
+
+  test('照原譜的大和弦（多軌合在一起）也很快', () => {
+    const groups: number[][] = [];
+    for (let i = 0; i < 2000; i++) {
+      const size = 8 + (i % 3);
+      groups.push(Array.from({ length: size }, (_, k) => 40 + ((i * 5 + k * 3) % 39)));
+    }
+    const t0 = performance.now();
+    const out = fingerSequence(groups, 'guitar');
+    assert.equal(out.length, groups.length);
+    for (const f of out) assert.ok(f.spots.length <= 6);
+    assert.ok(performance.now() - t0 < 3000, `${Math.round(performance.now() - t0)} ms`);
+  });
 });

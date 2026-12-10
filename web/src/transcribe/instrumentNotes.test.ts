@@ -4,7 +4,7 @@ import { transposeNotes } from '@arpeglow/midi-core/playback';
 import type { Note } from './engine';
 import type { InstrumentId, PracticeMethod } from '@arpeglow/midi-core/instrument';
 import type { ListenHand } from './transportPrefs';
-import { fingerNotes, fingerSong, fretSpotsFor, initialSetup, nextPitches, soundingGroupPitches, soundingNotesFor, stageNotesFor } from './instrumentNotes';
+import { fingerNotes, fingerSong, fretSpotsFor, initialSetup, nextGroupSpots, nextPitches, soundingGroupPitches, soundingNotesFor, stageNotesFor } from './instrumentNotes';
 import { pitchAt, placeOnFretboard } from '@arpeglow/midi-core/instrument';
 
 function instrumentNotes(heard: Note[], instrument: InstrumentId, method: PracticeMethod, listenHand: ListenHand) {
@@ -132,4 +132,16 @@ test('a guitar MIDI opens as guitar / original unless the user already chose', (
   assert.equal(initialSetup({ instrument: 'guitar', method: null }, 'guitar').stringMethod, 'original');
   // 自己選過練法：照舊
   assert.equal(initialSetup({ instrument: null, method: 'chords' }, 'guitar').stringMethod, 'chords');
+});
+
+test('next group on the fretboard skips the rest of a strum the playhead is inside', () => {
+  // 刷 C 和弦（音稍微錯開），之後一個 A4
+  const strum = [n(48, 0), n(52, 0.01), n(55, 0.02), n(60, 0.03), n(64, 0.04)];
+  const stage = stageNotesFor([...strum, n(69, 1)], 'guitar', 'original');
+  const f = fingerSong(stage, 'guitar');
+  assert.equal(f.groups.length, 2);
+  // 播放線停在刷弦的第一和第二個音中間：下一組是 A4，不是刷弦的後半
+  assert.deepEqual(nextGroupSpots(f, 0.005), f.groups[1].spots);
+  assert.deepEqual(nextGroupSpots(f, -1), f.groups[0].spots);
+  assert.deepEqual(nextGroupSpots(f, 2), []);
 });

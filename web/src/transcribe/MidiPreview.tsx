@@ -10,7 +10,7 @@ import { PianoKeyboard } from './PianoKeyboard';
 import { PianoRoll } from './PianoRoll';
 import { Player } from './player';
 import { PracticeBar, PracticeResult, PracticeSetup, usePractice } from './PracticePanel';
-import { fretSpotsFor, nextGroupStart, nextPitches, soundingGroup, soundingNotesFor } from './instrumentNotes';
+import { fretSpotsFor, nextGroupSpots, nextPitches, soundingGroup, soundingNotesFor } from './instrumentNotes';
 import { instrumentInfo, type InstrumentId } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
 import { TabLane } from './TabLane';
 import { estimateKey, placeBars } from './analysis';
@@ -504,7 +504,8 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
       const step = practice.practice?.steps[practice.practice.idx + 1];
       return step ? fretSpotsFor(practice.fingering, step.time, step.pitches, stringInstrument) : [];
     }
-    return fretSpotsFor(practice.fingering, nextGroupStart(stageNotes, bgPosition), nextPitches(stageNotes, bgPosition), stringInstrument);
+    if (practice.fingering) return nextGroupSpots(practice.fingering, bgPosition);
+    return fretSpotsFor(null, null, nextPitches(stageNotes, bgPosition), stringInstrument);
   })();
   const instrumentName = practice.instrument === 'guitar' ? '吉他' : practice.instrument === 'ukulele' ? '烏克麗麗' : null;
   const methodName = instrumentInfo(practice.instrument).methods.find((m) => m.id === practice.method)?.label ?? '';
@@ -577,7 +578,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           )}
           {practice.sourceOffer && (
             <span className="muted small">
-              這首 MIDI 的音色是吉他。{' '}
+              這首 MIDI 的音色是吉他，現在{practice.instrument === 'guitar' ? `用「${methodName}」會重新編` : `用${instrumentInfo(practice.instrument).label}`}。{' '}
               <button type="button" className="btn" onClick={practice.switchToSource}>
                 改用吉他照原譜
               </button>
