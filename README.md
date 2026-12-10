@@ -122,6 +122,7 @@ npm run build
 npm start          # Fastify serves both the API and the frontend static files
 ```
 
+The backend build type-checks with `tsc --noEmit` and bundles `server/src/index.ts` and `server/src/cli.ts` with esbuild (`server/build.mjs`), so the parts of `@arpeglow/midi-core` the server uses (the chord-name parser) end up inside `server/dist`; runtime packages such as `fastify` and `pg` stay external.
 `npm run build` also writes `.br` / `.gz` copies next to the frontend files (`web/scripts/compress.mjs`), and Fastify sends them based on `Accept-Encoding`.
 Hashed files under `/assets/` are cached for a year (`immutable`), `/models/` and `/samples/` for 7 days, and `index.html` uses `no-cache`, so a new deploy shows up on the next page load.
 
@@ -707,10 +708,14 @@ chords); other input gets `<q> guitar chords` / `<q> ukulele chords`. A word the
 (吉他, guitar, 烏克麗麗, ukulele, uke, 和弦, chords) is not added again. The templates are one table,
 `CHORD_TEMPLATES`, so they can be swapped after a real-query check. The cache key is
 `v5:<instrument>:<query>|<pageToken>`; piano keys have no instrument part. Usage events log the
-user's own text, as for piano.
+user's own text, as for piano, plus the instrument (`events.instrument`, migration
+`005_events_instrument.sql`): search events record the instrument profile the search used, page views
+the site's instrument mode at the time. Rows from before the column are `NULL`, shown as 「未記錄」
+(not recorded). The admin overview shows the instrument under each top and zero-result query and
+can filter both lists by instrument.
 
 **Sheet tiers** (`server/src/sheetTiers.ts`, `server/src/chordText.ts`), from the description only;
-linked pages are never fetched:
+linked pages are never fetched. Chord names are recognised with `parseChord` from `@arpeglow/midi-core/chords`, the same parser the web app uses:
 
 | Tier | Meaning |
 |---|---|

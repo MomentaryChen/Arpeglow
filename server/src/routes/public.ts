@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { normalizeUrl, REPORT_REASONS, type ReportReason } from '../moderation.js';
-import { CLIENT_EVENT_TYPES, isVisitorId, type ClientEventType } from '../analytics.js';
+import { CLIENT_EVENT_TYPES, isInstrumentId, isVisitorId, type ClientEventType } from '../analytics.js';
 import { AppError, fieldErrors } from '../errors.js';
 import type { RouteDeps } from './deps.js';
 import { orderedRequired, videoIdSchema, visitorIdSchema } from './schemas.js';
@@ -74,7 +74,7 @@ export function registerPublicRoutes(app: FastifyInstance, deps: PublicRouteDeps
   );
 
   // 前端事件：進站、選影片、點連結。公開端點，所以嚴格驗證欄位
-  app.post<{ Body: { visitorId: string; type: ClientEventType; videoId?: unknown; url?: unknown } }>(
+  app.post<{ Body: { visitorId: string; type: ClientEventType; videoId?: unknown; url?: unknown; instrument?: unknown } }>(
     '/api/track',
     {
       bodyLimit: 2048,
@@ -90,8 +90,8 @@ export function registerPublicRoutes(app: FastifyInstance, deps: PublicRouteDeps
       ]),
     },
     async (req, reply) => {
-      const { visitorId, type, videoId, url } = req.body;
-      // videoId、url 是選填，格式不對就當沒給（不回錯誤），維持手寫處理
+      const { visitorId, type, videoId, url, instrument } = req.body;
+      // videoId、url、instrument 是選填，格式不對就當沒給（不回錯誤），維持手寫處理
       const vid = typeof videoId === 'string' && /^[\w-]{11}$/.test(videoId) ? videoId : undefined;
       const link = typeof url === 'string' && /^https?:\/\//i.test(url) ? url.slice(0, 500) : undefined;
 
@@ -101,6 +101,7 @@ export function registerPublicRoutes(app: FastifyInstance, deps: PublicRouteDeps
         type,
         videoId: vid,
         url: link,
+        instrument: isInstrumentId(instrument) ? instrument : undefined,
       });
       return reply.code(204).send();
     },

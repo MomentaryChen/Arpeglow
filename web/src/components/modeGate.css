@@ -1,0 +1,11 @@
+/* 打開別的練習模式的頁面時的提示列（ModeGate） */
+.mode-gate {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px;
+  margin: 0 0 18px; padding: 10px 14px; border-radius: 12px;
+  border: 1px solid var(--border-strong); background: var(--accent-soft);
+}
+.mode-gate-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 260px; min-width: 0; }
+.mode-gate-text strong { font-size: 15px; }
+.mode-gate-text span { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.mode-gate-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.mode-gate-actions .btn { min-height: 36px; }

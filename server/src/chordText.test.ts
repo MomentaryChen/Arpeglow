@@ -5,7 +5,7 @@ import { analyzeChords, chordName, classifyLine, detectCapo, detectKey, extractC
 // 測試用的說明都是編的，「歌詞」是無意義的音節，不是真的歌詞
 
 describe('chordName', () => {
-  test('與 midi-core 同一套別名', () => {
+  test('就是 midi-core 的 parseChord', () => {
     assert.equal(chordName('C'), 'C');
     assert.equal(chordName('CM7'), 'Cmaj7');
     assert.equal(chordName('Am7'), 'Am7');
@@ -13,6 +13,8 @@ describe('chordName', () => {
     assert.equal(chordName('B♭'), 'Bb');
     assert.equal(chordName('Dsus'), 'Dsus4');
     assert.equal(chordName('G/B'), 'G/B');
+    // 跟 midi-core parseChord 一樣：低音就是根音的寫法當成沒有斜線
+    assert.equal(chordName('C/C'), 'C');
     assert.equal(chordName('Hello'), null);
     assert.equal(chordName('Am7b9x'), null);
   });
