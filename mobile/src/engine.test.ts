@@ -69,6 +69,17 @@ test('practice: the clock stops at the next step and continues once it is played
   assert.equal(stats.wrong, 1);
 });
 
+test('practice: a microphone note is judged and the engine does not sound it again', async () => {
+  const { e, ctx, hub } = await setup([n(60, 0)]);
+  e.startPractice();
+  hub.handle([0x90, 60, 80], 0, 'mic');
+  assert.equal(e.currentPractice!.idx, 1);
+  assert.equal(ctx.started.length, 0);
+  hub.handle([0x80, 60, 0], 0, 'mic');
+  assert.equal(ctx.started.length, 0);
+  e.dispose();
+});
+
 test('practice: a MIDI device (the fake access) is judged the same way and is sounded by the player', async () => {
   const { e, fake, ctx } = await setup([n(60, 0.2), n(62, 0.4)]);
   e.startPractice('both');
@@ -111,6 +122,19 @@ test('practice: one hand only, seek resets the statistics, stop returns to liste
   e.stopPractice();
   assert.equal(e.getSnapshot().mode, 'listen');
   assert.equal(e.currentPractice, null);
+});
+
+test('practice: ukulele melody folds pitch 48 to 60, and pressing 60 completes the step', async () => {
+  const { e } = await setup([n(48, 0.2)]);
+  e.chooseInstrument('ukulele');
+  e.chooseMethod('melody');
+  e.startPractice();
+  assert.equal(e.getSnapshot().instrument, 'ukulele');
+  assert.equal(e.getSnapshot().method, 'melody');
+  assert.deepEqual(e.currentPractice!.current?.pitches, [60]);
+  e.pressScreenKey(60);
+  assert.equal(e.currentPractice!.idx, 1);
+  assert.equal(e.getSnapshot().finished, true);
 });
 
 test('screen keys feed the hub as source "screen" and are not sounded twice', async () => {

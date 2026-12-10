@@ -13,7 +13,7 @@ Arpeglow (formerly yt2MIDI) takes you from finding a song to playing it, in thre
    The site itself **never downloads or re-hosts** any file.
 2. **Audio to MIDI** (`/transcribe`): no MIDI out there? Transcribe your own audio file to MIDI with AI, entirely in the browser.
 3. **Preview and practise** (`/midi`): play a MIDI file as a falling-notes waterfall, a scrolling staff or a full score, and play along.
-   Connect a MIDI piano or keyboard in Chrome or Firefox on the desktop (Safari and iPhone / iPad can't use Web MIDI; the on-screen and computer keyboards work everywhere), record what you play, and keep your songs in the browser.
+   Connect a MIDI piano or keyboard in Chrome or Firefox on the desktop (Safari and iPhone / iPad can't use Web MIDI; the on-screen keyboard, the computer keyboard and the microphone work everywhere), record what you play, and keep your songs in the browser.
 
 A mobile app is in development; it is not released yet.
 
@@ -77,6 +77,17 @@ Open http://localhost:5173 during development. Vite proxies `/api` to the backen
 | `npm run db:psql` | Open psql on the database |
 | `npm test` | Run all tests (shared package, backend and frontend); needs no YouTube API key or database |
 | `npm test -w packages/midi-core` / `npm test -w server` / `npm test -w web` | Run the shared package, backend or frontend tests only |
+
+### End-to-end UI tests (Playwright)
+
+Browser tests live in `web/e2e/*.spec.ts` (outside the `npm test` glob). They always run headless in Chromium; Playwright starts its own Vite dev server on port 5317 (change it with `E2E_PORT`), and `/api` is stubbed with `page.route`, so no backend or database is needed.
+
+```bash
+npx playwright install chromium   # once, downloads the browser
+npm run test:e2e -w web           # headless; the HTML report goes to web/playwright-report (not opened automatically)
+```
+
+Right now there is only a smoke test that the home page loads; feature tests will follow. CI runs the same command in the `e2e` job and uploads the report when it fails.
 
 ## Production deployment (Docker Compose)
 
@@ -157,6 +168,10 @@ It is off by default: with a wrong tempo, an unquantized file still sounds right
 
 **Harmonic filter** (advanced settings, off by default): drops a note that starts within 2 frames (about 23 ms) of another note 12 or 19 semitones below it and has less than 0.6× its amplitude.
 
+**Instrument in the video** (piano / guitar / other): only switches the post-processing preset, no model re-run; the last choice is remembered. Piano and "other (vocals, mix)" use exactly the defaults above.
+Guitar turns the harmonic filter on with a stricter 0.5× amplitude ratio (conservative, because guitar chords already contain many real octaves and twelfths). These values are **not measured on real guitar recordings** yet and need tuning.
+A guitar transcription saved to My songs opens for practice on guitar by default (unless the user has picked a practice instrument before).
+
 **Measurements** were run on 13 synthesized clips: 9 known scores rendered with the Salamander samples (about 30–55 s each) plus reverb versions of 4. Several clips deliberately include real octaves and twelfths where the upper note is softer. The model ran in Node on the tfjs CPU backend. The test harness is not in the repo.
 
 | Item | Result |
@@ -194,16 +209,18 @@ The top of the page has two tabs, "📂 開啟檔案" (Open a file) and "🎹 �
 | Live keys | Keys held on the piano (or held by the sustain pedal, CC64) light up in amber on the keyboard and as a glow at the bottom of the waterfall. They also play with the built-in piano sound, on by default so controllers without speakers are heard; turn it off for a digital piano that makes its own sound |
 | Play with the mouse | No piano needed: press and hold the on-screen keys with the mouse or touch to play, release to stop, and drag across keys for a glissando. Like a real piano they light up and count for recording and play-along practice (fixed velocity 90, since a mouse has none). Works even in browsers without Web MIDI |
 | Play with the computer keyboard | The home row A S D F G H J K L ; ' plays white keys and the row above (W E T Y U O P) plays black keys; A is C of the current octave, 1.5 octaves in all (C4–F5 by default). The letters are shown on the on-screen keys; Z / X or the buttons below the keyboard change octave. Keys are matched by physical position, so it works with an IME switched on, and it never fires while typing in a text field or with Ctrl / ⌘ / Alt held. It can be switched off below the keyboard (stored as `yt2midi.computerKeys` in `localStorage`). Touch-only devices don't show the letters |
+| Play with the microphone | Without a MIDI keyboard, turn the microphone on and hum, whistle, or play a single-note instrument (recorder, flute, one string). A pitch has to hold for about 70 ms before it counts as a key, then it takes the same path as a real piano: the key lights up, the built-in piano sounds, and recording and play-along both hear it. Only one note at a time (about C2–C7); play chord tones one by one. To repeat the same note, leave a gap of about 70 ms. A held note has to drift about 70 cents before it moves to the next key, so vibrato is not scored as a wrong note. The built-in piano is on by default — use headphones, or the microphone hears the piano and counts it as you. That switch is stored as `yt2midi.micMonitor`. It works in Safari and on iPhone / iPad. The page must be allowed to use the microphone, over HTTPS or localhost |
 | Play to the piano | With an output selected, preview playback can use the piano, the built-in sound, or both. Notes follow the player's timeline. Pause, seeking, stop, the end of the piece, switching or unplugging the output and leaving the page all send a note off for every note still on, then sustain off (CC64 = 0) and all notes off (CC123) |
 | Play-along practice | "跟彈練習" (Play along) stops the playhead at the next group of notes until you play them on the piano; a chord counts once all its notes have been pressed. Wrong keys turn red until released. Practise both hands, the right hand or the left hand: middle C (60) and up is the right hand, the same split as the waterfall colours. A finished run shows accuracy, groups right first time, correct and wrong notes, and time |
 | Practice scores | After agreeing to the privacy policy, every finished run is saved to the server (no login) and the result shows that song's best, an accuracy trend and recent runs. Several players can share a browser, nicknames optional; the 練習紀錄 page (`/practice`) lists all songs. Kept 365 days after the last practice; deletable from the privacy page |
 | Record | "錄下我的彈奏" (Record) captures notes with velocity and the sustain pedal. The recording opens in the preview (waterfall, staff, full score) and "下載 .mid" downloads it: two tracks split like the transcription download, CC64 on both, and a tempo from `tempo.ts` (120 when it isn't reliable; it only sets the file's beat grid, note times are unchanged) |
 
-Code: in `packages/midi-core/src/`, `midiDevice.ts` (message parsing, key and pedal state, device hub), `midiOut.ts` (output scheduling and all-notes-off), `practice.ts`, `recording.ts`, `songLibrary.ts` (my songs); in `web/src/transcribe/`, `midiAccess.ts` (Web MIDI access), `songStore.ts` (IndexedDB storage), `screenPiano.ts` (on-screen keyboard), `computerKeys.ts` (computer keyboard), `MidiDevicePanel.tsx`, `PracticePanel.tsx`, `MidiRecorder.tsx`, `MySongs.tsx`. The pure logic has unit tests that use a fake `MIDIAccess`.
-In `npm run dev`, open `/midi?midimock` for a fake device: send input from the console with `window.midiMock.send([0x90, 60, 100])` (`[0xb0, 64, 127]` for the sustain pedal); `window.midiMock.sent` logs what is sent to the output and `unplug()` / `plug()` simulate hot-plugging. Production builds don't include it.
+Code: in `packages/midi-core/src/`, `midiDevice.ts` (message parsing, key and pedal state, device hub), `pitchInput.ts` (microphone monophonic pitch: YIN estimate and note on / off), `midiOut.ts` (output scheduling and all-notes-off), `practice.ts`, `recording.ts`, `songLibrary.ts` (my songs); in `web/src/transcribe/`, `midiAccess.ts` (Web MIDI access), `songStore.ts` (IndexedDB storage), `screenPiano.ts` (on-screen keyboard), `computerKeys.ts` (computer keyboard), `micPitch.ts` (microphone), `MicPitchPanel.tsx`, `MidiDevicePanel.tsx`, `PracticePanel.tsx`, `MidiRecorder.tsx`, `MySongs.tsx`. The pure logic has unit tests that use a fake `MIDIAccess` and synthetic sine waves.
+In `npm run dev`, open `/midi?midimock` for a fake device: send input from the console with `window.midiMock.send([0x90, 60, 100])` (`[0xb0, 64, 127]` for the sustain pedal); `window.midiMock.sent` logs what is sent to the output and `unplug()` / `plug()` simulate hot-plugging. `/midi?micmock` feeds a pitch with `window.micMock.tone(440)` without opening the microphone, through the same stability gate. Production builds include neither.
 
 **Limitations**
-- **Supported in Chrome and Firefox (desktop). Safari and every browser on iPhone / iPad do not support Web MIDI, so a piano can't be connected there.** These browsers show an explanation; you can still play, record and practise with the mouse on the on-screen keyboard, and the rest of the site works as usual. Chromium-based browsers such as Edge also have Web MIDI but were not tested.
+- **A physical piano connects in Chrome and Firefox (desktop). Safari and every browser on iPhone / iPad do not support Web MIDI, so a piano can't be connected there.** These browsers show an explanation; you can still record and practise with the microphone or the mouse on the on-screen keyboard, and the rest of the site works as usual. Chromium-based browsers such as Edge also have Web MIDI but were not tested.
+- The microphone hears one note at a time. Piano chords and strummed guitar are not reliable; harmonics get counted as extra notes. Pitch detection is tested with synthetic waveforms, not a real microphone. The path into the keys and play-along is exercised in development with `?micmock`.
 - The page must be served over **HTTPS (or from localhost)**; browsers only expose Web MIDI in secure contexts.
 - The first time, the browser asks for permission to access MIDI devices. **Firefox** (108 and later) asks you to install a **site permission add-on** for the site, which is what enables Web MIDI there; per MDN, the prompt appears when MIDI devices are connected, so plug the piano in before clicking Connect. If you deny access, allow MIDI for the site in the browser's site settings and reload.
 - The built-in player doesn't play the sustain pedal of imported files; for recordings the preview lengthens notes held by the pedal instead (the downloaded file keeps CC64).
@@ -503,7 +520,7 @@ Note: **a public-domain piece doesn't mean the MIDI file is public domain**. Who
 | Page | Content |
 |---|---|
 | `/about` | About the site and disclaimer |
-| `/terms` | Terms of service: agreement to the YouTube Terms of Service, third-party link disclaimer, report and takedown process |
+| `/terms` | Terms of service: agreement to the YouTube Terms of Service, third-party link disclaimer, audio-to-MIDI user responsibility, report and takedown process |
 | `/privacy` | Privacy policy: written to the items required by YouTube API Developer Policy III.A.2, with a button to delete your own records |
 
 Related behavior:
@@ -523,6 +540,7 @@ Operator information comes from environment variables. **If unset, the pages sho
 
 > ⚠️ The legal pages are **drafts**; have a lawyer review them before launch. In particular:
 > - Safe-harbor requirements for online service providers under Taiwan's Copyright Act.
+> - Audio to MIDI: a MIDI transcribed from a copyrighted song may be a reproduction or adaptation of the musical work. Terms section 4 and the notices on `/transcribe` limit it to personal practice and put responsibility on the user. Confirm this wording, and that the tool stays clear of Article 87(1)(7) (providing a program intended for public infringement).
 > - Whether the site's categorization and ranking of YouTube data comply with YouTube Developer Policies III.C.5 (no modifying search results) and III.E.4.h (derived metrics).
 > - How link-level takedowns relate to III.I.4 (no removing links in API Data).
 > - Reports and the blocklist keep video IDs and links **indefinitely** (to keep takedowns enforced); how this relates to the 30-day rule in III.E.4.

@@ -25,6 +25,14 @@ describe('buildScore', () => {
     );
     assert.deepEqual(JSON.parse(JSON.stringify(buildScore(notes, assumedTiming(100)))), expected);
   });
+  test('oneStaff：全部放在高音譜，低音譜每小節只有整小節休止符', () => {
+    const notes = [note6(40, 0, 0.5), note6(52, 0, 0.5), note6(76, 0.5, 0.5), note6(45, 2.4, 0.5)];
+    const measures = buildScore(notes, assumedTiming(100), { oneStaff: true });
+    // 被連結線拆開的音會出現兩次，只看有哪些音
+    const pitches = new Set(measures.flatMap((m) => m.treble.flatMap((e) => e.pitches)));
+    assert.deepEqual([...pitches], [40, 52, 76, 45]);
+    for (const m of measures) assert.deepEqual(m.bass.map((e) => e.wholeRest), [true]);
+  });
 });
 
 describe('quantizeNote', () => {

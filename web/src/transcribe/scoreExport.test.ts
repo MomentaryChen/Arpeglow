@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import type { Note } from '@arpeglow/midi-core/note'; // pragma: allowlist secret
+import { GUITAR, UKULELE, type StringInstrument } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
 import { assumedTiming } from '@arpeglow/midi-core/timing'; // pragma: allowlist secret
 import { musicXmlFilename, scoreToMusicXml } from './scoreExport.ts';
 
@@ -64,5 +65,80 @@ describe('musicXmlFilename', () => {
     assert.equal(musicXmlFilename(undefined), 'Arpeglow-樂譜.musicxml'); // pragma: allowlist secret
     assert.equal(musicXmlFilename('   '), 'Arpeglow-樂譜.musicxml'); // pragma: allowlist secret
     assert.equal(musicXmlFilename('<'), 'Arpeglow-樂譜.musicxml'); // pragma: allowlist secret
+  });
+});
+
+const STEP_SEMI: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+
+/** 第 2 譜表（TAB）上的音：音高、弦號、品 */
+function tabNotes(xml: string): { pitch: number; string: number; fret: number }[] {
+  return [...xml.matchAll(/<note>([\s\S]*?)<\/note>/g)]
+    .map((m) => m[1])
+    .filter((b) => b.includes('<staff>2</staff>') && b.includes('<pitch>'))
+    .map((b) => {
+      const step = /<step>([A-G])<\/step>/.exec(b)![1];
+      const alter = Number(/<alter>(-?\d+)<\/alter>/.exec(b)?.[1] ?? 0);
+      const octave = Number(/<octave>(\d+)<\/octave>/.exec(b)![1]);
+      return {
+        pitch: (octave + 1) * 12 + STEP_SEMI[step] + alter,
+        string: Number(/<string>(\d+)<\/string>/.exec(b)![1]),
+        fret: Number(/<fret>(\d+)<\/fret>/.exec(b)![1]),
+      };
+    });
+}
+
+/** 每個 TAB 音：那根弦的空弦音 + 品 = 音高（弦號 1 = 最高的那根） */
+function assertTabMatches(xml: string, inst: StringInstrument, count: number) {
+  const tab = tabNotes(xml);
+  assert.equal(tab.length, count);
+  for (const t of tab) {
+    const open = inst.open[inst.open.length - t.string];
+    assert.equal(open + t.fret, t.pitch, `string ${t.string} fret ${t.fret}`);
+  }
+}
+
+describe('scoreToMusicXml：吉他、烏克麗麗', () => {
+  const notes = [note(40, 0), note(52, 0), note(64, 0.5), note(66, 1), note(69, 1.5), note(57, 2, 2.5)];
+
+  test('鋼琴不受影響：大譜表、沒有 TAB', () => {
+    const xml = scoreToMusicXml(notes, assumedTiming(120), 'x', 'piano');
+    assert.equal(xml, scoreToMusicXml(notes, assumedTiming(120), 'x'));
+    assert.match(xml, /<part-name>Piano<\/part-name>/);
+    assert.match(xml, /<midi-program>1<\/midi-program>/);
+    assert.equal(xml.includes('TAB'), false);
+    assert.equal(xml.includes('<technical>'), false);
+  });
+
+  test('吉他：音色、低八度高音譜號、6 線 TAB 與標準調弦', () => {
+    const xml = scoreToMusicXml(notes, assumedTiming(120), 'x', 'guitar');
+    assert.match(xml, /<part-name>Guitar<\/part-name>/);
+    assert.match(xml, /<instrument-name>Guitar<\/instrument-name>/);
+    assert.match(xml, /<midi-program>26<\/midi-program>/);
+    assert.match(xml, /<clef number="1">\s*<sign>G<\/sign>\s*<line>2<\/line>\s*<clef-octave-change>-1<\/clef-octave-change>/);
+    assert.match(xml, /<clef number="2">\s*<sign>TAB<\/sign>/);
+    assert.equal(xml.includes('<sign>F</sign>'), false);
+    assert.match(xml, /<staff-lines>6<\/staff-lines>/);
+    const tuning = [...xml.matchAll(/<staff-tuning line="(\d)">\s*<tuning-step>([A-G])<\/tuning-step>\s*<tuning-octave>(\d)<\/tuning-octave>/g)].map((m) => m[1] + m[2] + m[3]);
+    assert.deepEqual(tuning, ['1E2', '2A2', '3D3', '4G3', '5B3', '6E4']);
+  });
+
+  test('吉他：五線譜和 TAB 是同一串音，每個 TAB 音的弦和品對得上音高', () => {
+    const xml = scoreToMusicXml(notes, assumedTiming(120), 'x', 'guitar');
+    const staff1 = [...xml.matchAll(/<note>([\s\S]*?)<\/note>/g)].filter((m) => m[1].includes('<staff>1</staff>') && m[1].includes('<pitch>'));
+    // 最後一個音跨小節，被連結線拆成兩段，TAB 上兩段都寫
+    assert.equal(staff1.length, notes.length + 1);
+    assertTabMatches(xml, GUITAR, notes.length + 1);
+  });
+
+  test('烏克麗麗：一般高音譜號、4 線 TAB（高音 G 調弦）', () => {
+    const uke = [note(60, 0), note(64, 0.5), note(67, 1), note(72, 1.5)];
+    const xml = scoreToMusicXml(uke, assumedTiming(120), 'x', 'ukulele');
+    assert.match(xml, /<part-name>Ukulele<\/part-name>/);
+    assert.match(xml, /<midi-program>25<\/midi-program>/);
+    assert.equal(xml.includes('clef-octave-change'), false);
+    assert.match(xml, /<staff-lines>4<\/staff-lines>/);
+    const tuning = [...xml.matchAll(/<staff-tuning line="(\d)">\s*<tuning-step>([A-G])<\/tuning-step>\s*<tuning-octave>(\d)<\/tuning-octave>/g)].map((m) => m[1] + m[2] + m[3]);
+    assert.deepEqual(tuning, ['1G4', '2C4', '3E4', '4A4']);
+    assertTabMatches(xml, UKULELE, uke.length);
   });
 });

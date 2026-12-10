@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Accidental, Beam, Dot, ModifierContext, Renderer, Stave, StaveNote, StaveTie, TickContext, Voice } from 'vexflow/bravura';
 import type { Note } from './engine';
 import type { Practice, Step } from '@arpeglow/midi-core/practice';
 import { buildScore, DURATIONS, vexKey, type Measure, type ScoreEvent } from '@arpeglow/midi-core/score';
 import { beatToSec, keySpec, type Timing } from '@arpeglow/midi-core/timing';
 import { useTheme } from '../theme';
-import { extentOfMeasures, stripGeometry, STRIP_SCALE as S, type StripGeometry } from './staffLayout';
+import { extentOfMeasures, staffBoxScale, stripGeometry, STRIP_SCALE as S, type StripGeometry } from './staffLayout';
 
 /** 時間 0（或第一小節開頭，如果比較早）前面留的空間（px），放第一個音的升降記號 */
 const LEAD = 30;
@@ -235,6 +235,8 @@ interface Props {
   onBpm?: (bpm: number) => void;
   /** 跟彈練習中：小煙火改成彈對那一組時才放（播放線先到、停著等的時候不放） */
   practice?: Practice | null;
+  /** 滿版時把譜縮進剩下的高度，不要把整頁撐出去 */
+  fitToBox?: boolean;
 }
 
 interface Spark {
@@ -266,10 +268,11 @@ const reduceMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-red
  * 音和音之間依拍子自然地留空，不再拖一條代表長度的尾巴。
  * 播放時游標固定、譜面連續往左流；暫停時可以自己左右捲動看譜，點譜面就把那個位置拉到游標上。
  */
-export default function StaffView({ notes, timing, duration, position, onSeek, onBpm, practice = null }: Props) {
+export default function StaffView({ notes, timing, duration, position, onSeek, onBpm, practice = null, fitToBox = false }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
   const clefRef = useRef<HTMLDivElement>(null);
+  const viewRef = useRef<HTMLDivElement>(null);
   const [pxPerSec, setPxPerSec] = useState(180);
   const [viewW, setViewW] = useState(800);
   const [clefW, setClefW] = useState(80);
@@ -283,7 +286,43 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
 
   const measures = useMemo(() => buildScore(notes, timing), [notes, timing]);
   // 整首用同一個高度：捲動譜是一條連續的大譜表，取全曲最高、最低、兩行中間加線的最大值
-  const layout = useMemo(() => stripGeometry(extentOfMeasures(measures, timing.fifths)), [measures, timing.fifths]);
+  const extent = useMemo(() => extentOfMeasures(measures, timing.fifths), [measures, timing.fifths]);
+  const naturalH = useMemo(() => stripGeometry(extent).height, [extent]);
+  const [fit, setFit] = useState(1);
+  const layout = useMemo(() => stripGeometry(extent, S * fit), [extent, fit]);
+
+  // 滿版時量舞台剩下的高度。比例不看譜自己現在多高，視窗拉高才縮得回去
+  useLayoutEffect(() => {
+    if (!fitToBox) {
+      setFit((prev) => (prev === 1 ? prev : 1));
+      return;
+    }
+    const view = viewRef.current;
+    const roll = view?.closest('.roll');
+    const stage = view?.closest('.stage-views');
+    if (!view || !(roll instanceof HTMLElement) || !(stage instanceof HTMLElement)) return;
+    const apply = () => {
+      const scroller = view.querySelector('.roll-scroll');
+      // 橫向捲軸算在譜的高度裡，不然會被外框裁掉，低音譜的底也會被切到
+      const barH = scroller instanceof HTMLElement ? Math.max(0, scroller.offsetHeight - scroller.clientHeight) : 0;
+      const room = view.clientHeight - barH;
+      if (room < 32) return;
+      const next = staffBoxScale(room, naturalH);
+      setFit((prev) => (Math.abs(prev - next) < 0.012 ? prev : next));
+    };
+    apply();
+    const ro = new ResizeObserver(apply);
+    ro.observe(view);
+    ro.observe(stage);
+    const mo = new MutationObserver(apply);
+    mo.observe(stage, { childList: true });
+    const keys = stage.querySelector('.kbd-scroll');
+    if (keys) mo.observe(keys, { childList: true, attributes: true, attributeFilter: ['class'] });
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+    };
+  }, [fitToBox, naturalH]);
 
   /** 時間 0 在捲動內容中的 x。前面留出游標左邊那段空白，從頭播放時游標就已經在固定位置 */
   const origin = clefW + Math.max(22, (viewW - clefW) * CURSOR_AT);
@@ -524,7 +563,7 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
           <button onClick={() => zoom(1.4)} aria-label="放大">＋</button>
         </span>
       </div>
-      <div className="staff-view">
+      <div className="staff-view" ref={viewRef}>
         <div className="staff-lines" aria-hidden>
           {layout.staffLineYs.map((y, i) => (
             <div key={i} style={{ top: y, background: c.line }} />

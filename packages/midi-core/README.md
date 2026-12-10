@@ -21,11 +21,13 @@ Imported per module, e.g. `import { Practice } from '@arpeglow/midi-core/practic
 | `score` | Quantising and hand splitting for the staff and full score |
 | `tempo` | Tempo and beat-phase detection from note onsets |
 | `practice` | Play-along practice state and stats |
+| `instrument` | Piano, guitar, and ukulele practice: tunings and playable melody or chord arrangement |
 | `recording` | Recording what you play, sustain pedal, recording → MIDI file |
 | `midiExport` | Writing MIDI files (tempo, two hands, optional quantising) |
 | `midiFile` | Parsing MIDI files into notes |
 | `midiOut` | Scheduling notes to a MIDI output, all notes off |
 | `midiDevice` | MIDI message parsing, key / pedal state, `MidiHub` (device list and selection over an injected MIDI access and storage) |
+| `pitchInput` | Monophonic microphone pitch: a YIN estimate and the note on / off tracker (stability, vibrato hysteresis). No Web Audio |
 | `songKey` | Song hashes used to group practice scores |
 | `songLibrary` | "My songs" logic (`SongLibrary`) over a `SongStore`, plus an in-memory store |
 

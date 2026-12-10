@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import {
   decodeAudio,
-  DEFAULT_PARAMS,
   loadModel,
   MAX_DURATION_SEC,
   runModel,
@@ -23,6 +22,14 @@ import { MAX_SONGS } from '@arpeglow/midi-core/songLibrary';
 import { notifySongsChanged, songLibrary } from './songStore';
 import { applyDelete, applyPitch, currentNotes, editIsDirty, restoreEdit, type NoteEditState } from './noteEdit';
 import { NoteEditContext, type NoteEditActions } from './noteEditContext';
+import {
+  loadSourceInstrument,
+  paramsForSource,
+  saveSourceInstrument,
+  SOURCE_LABELS,
+  type SourceInstrument,
+} from './sourcePresets';
+import { SOURCE_INSTRUMENTS } from '@arpeglow/midi-core/songLibrary';
 
 /**
  * MidiPreview 的檢視開關存在這裡，而且只在掛載時讀一次。
@@ -81,8 +88,10 @@ export default function TranscribePage() {
   const [backend, setBackend] = useState<string | null>(null);
   const [audio, setAudio] = useState<DecodedAudio | null>(null);
   const [raw, setRaw] = useState<RawOutput | null>(null);
-  const [params, setParams] = useState<NoteParams>(DEFAULT_PARAMS);
-  const [appliedParams, setAppliedParams] = useState<NoteParams>(DEFAULT_PARAMS);
+  /** 影片裡的樂器：決定後處理預設（sourcePresets.ts），存進我的曲子後也決定練習時預設的樂器 */
+  const [source, setSource] = useState<SourceInstrument>(loadSourceInstrument);
+  const [params, setParams] = useState<NoteParams>(() => paramsForSource(source));
+  const [appliedParams, setAppliedParams] = useState<NoteParams>(() => paramsForSource(source));
   const [dragging, setDragging] = useState(false);
   /** 使用者在樂譜上改過的速度；null = 用偵測值（偵測不可信時 120） */
   const [userBpm, setUserBpm] = useState<number | null>(null);
@@ -136,6 +145,13 @@ export default function TranscribePage() {
   const changeBpm = (v: number) => {
     if (v !== Math.round(bpm)) setUserBpm(v);
   };
+
+  /** 換來源樂器：後處理參數換成該樂器的預設（手動調過的進階設定會被蓋掉），不用重跑模型 */
+  function chooseSource(s: SourceInstrument) {
+    setSource(s);
+    saveSourceInstrument(s);
+    setParams(paramsForSource(s));
+  }
 
   async function start(f: File) {
     abortRef.current?.abort();
@@ -202,7 +218,7 @@ export default function TranscribePage() {
     if (f) void start(f);
   }
 
-  useEffect(() => setSave({ kind: 'idle' }), [notes, bpm, quantize]);
+  useEffect(() => setSave({ kind: 'idle' }), [notes, bpm, quantize, source]);
 
   // 編輯中按 Delete / Backspace 刪掉選取的音。輸入框（速度等）裡不攔截。
   useEffect(() => {
@@ -277,7 +293,14 @@ export default function TranscribePage() {
       if (!lib) throw new Error('這個瀏覽器無法儲存');
       const base = baseName();
       const bytes = new Uint8Array(await midiBlob(base).arrayBuffer());
-      const r = await lib.save({ name: `${base}.mid`, source: 'transcription', bytes, noteCount: notes.length, duration: audio?.duration ?? 0 });
+      const r = await lib.save({
+        name: `${base}.mid`,
+        source: 'transcription',
+        bytes,
+        noteCount: notes.length,
+        duration: audio?.duration ?? 0,
+        sourceInstrument: source,
+      });
       if (r.status === 'full') {
         setSave({ kind: 'error', message: `我的曲子已經存滿 ${MAX_SONGS} 首，請先到練習頁的「我的曲子」刪掉一些` });
         return;
@@ -315,6 +338,10 @@ export default function TranscribePage() {
           上傳你自己擁有或有權使用的音檔，在瀏覽器裡用 AI 轉成 MIDI。鋼琴獨奏效果最好；有人聲、鼓的混音轉出來會比較雜。
         </p>
         <span className="privacy-pill">🔒 轉譜在你的電腦上完成，檔案不會上傳到伺服器</span>
+        <p className="muted small">
+          ⚖ 轉出的 MIDI 會重現原曲的旋律與和聲。如果原曲受著作權保護，轉出的 MIDI 請只用於個人練習，不要公開分享、上傳或販售。詳見
+          <Link to="/terms">服務條款</Link>。
+        </p>
         <p className="cross">
           已經有 MIDI 檔？到 <Link to="/midi">練習</Link> 直接聽。
         </p>
@@ -365,6 +392,22 @@ export default function TranscribePage() {
               <div className="muted small">支援 mp3 / wav / m4a / ogg / flac，最長 {MAX_DURATION_SEC / 60} 分鐘</div>
             </div>
           )}
+        </div>
+
+        <div className="tx-source">
+          <span className="tool-label">影片裡的樂器</span>
+          <span className="toggle-group" role="radiogroup" aria-label="影片裡的樂器">
+            {SOURCE_INSTRUMENTS.map((s) => (
+              <label key={s}>
+                <input type="radio" name="tx-source" checked={source === s} onChange={() => chooseSource(s)} /> {SOURCE_LABELS[s]}
+              </label>
+            ))}
+          </span>
+          <span className="muted small">
+            {source === 'guitar'
+              ? '會移除較弱的八度、十二度泛音；存到我的曲子後，沒選過練習樂器的話預設用吉他'
+              : '依樂器調整轉譜的後處理，轉完也能切換，不用重跑'}
+          </span>
         </div>
 
         {busy && (
@@ -452,6 +495,7 @@ export default function TranscribePage() {
                 <div className="muted small">⚠ 這首的速度有些漂移，量化後越到後面可能越對不準</div>
               )}
               <div className="muted small">分左右手兩軌：中央 C 以上為右手</div>
+              <div className="muted small">受著作權保護的曲子，轉出的 MIDI 僅限個人練習，請勿公開散布</div>
             </div>
           </div>
 
@@ -537,7 +581,7 @@ export default function TranscribePage() {
               移除疑似泛音
               <span className="muted small"> 同時響起、高八度或十二度且明顯較弱的音當成泛音移除；真的八度也可能被拿掉</span>
             </label>
-            <button className="ghost" onClick={() => setParams(DEFAULT_PARAMS)}>
+            <button className="ghost" onClick={() => setParams(paramsForSource(source))}>
               恢復預設
             </button>
           </details>

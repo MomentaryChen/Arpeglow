@@ -2,6 +2,8 @@ import { Midi } from '@tonejs/midi';
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from 'react';
 import { Link } from '../router';
 import { MidiDevicePanel, useMidiHub } from './MidiDevicePanel';
+import { MicPitchPanel } from './MicPitchPanel';
+import { stopMic } from './micPitch';
 import { PianoKeyboard } from './PianoKeyboard';
 import { MAX_MIDI_BYTES, parseMidiBytes, readMidiFile, type ParsedMidi } from '@arpeglow/midi-core/midiFile';
 import { fmtTime, MidiPreview } from './MidiPreview';
@@ -11,7 +13,7 @@ import { transposeNotes } from '@arpeglow/midi-core/playback'; // pragma: allowl
 import { loadTranspose } from './transportPrefs';
 import { applySustain, encodeRecording, type Recording } from '@arpeglow/midi-core/recording';
 import { hashBytes, notesSongKey } from '@arpeglow/midi-core/songKey';
-import { MAX_SONGS, type SaveInput, type SongMeta } from '@arpeglow/midi-core/songLibrary';
+import { MAX_SONGS, practiceInstrumentForSource, sourceInstrumentOf, type SaveInput, type SongMeta } from '@arpeglow/midi-core/songLibrary';
 import { notifySongsChanged, songLibrary } from './songStore';
 import { detectTempo } from '@arpeglow/midi-core/tempo';
 import { assumedTiming } from '@arpeglow/midi-core/timing';
@@ -30,6 +32,8 @@ interface Loaded extends ParsedMidi {
    * MIDI 檔用檔案內容、錄音用錄到的音算，直接開檔或從「我的曲子」開都一樣，紀錄才不會分開。
    */
   practiceKey: string;
+  /** 原曲樂器：從「我的曲子」開吉他轉譜的曲子時是 'guitar'（使用者沒選過練習樂器時當預設） */
+  sourceInstrument?: 'guitar' | null;
 }
 
 /** 錄音的檔名：Arpeglow-錄音-20261207-1530 */
@@ -185,7 +189,9 @@ export default function MidiPreviewPage() {
       const { meta, data } = got;
       const base = data.recording ? fromRecording(data.recording.rec, data.recording.bpm, meta.name) : { ...parseMidiBytes(data.bytes), name: meta.name, practiceKey: hashBytes(data.bytes) };
       if (boot && userChose.current) return false;
-      setMidi({ ...base, id: ++seq.current, songKey: key });
+      // 轉譜時說是吉他的曲子：練習預設用吉他（轉出的 MIDI 一律是鋼琴音色，看檔案猜不出來）
+      const fromTranscription = practiceInstrumentForSource(sourceInstrumentOf(meta));
+      setMidi({ ...base, id: ++seq.current, songKey: key, ...(fromTranscription ? { sourceInstrument: fromTranscription } : {}) });
       setLibNotice(null);
       notifySongsChanged();
       return true;
@@ -239,6 +245,9 @@ export default function MidiPreviewPage() {
     el.open = midi == null;
     setSourceOpen(el.open);
   }, [bootDone, midi?.id]);
+
+  // 離開練習頁就關掉麥克風。面板可能同時掛兩份（收合時一份、彈奏分頁裡一份），只在這裡關一次
+  useEffect(() => stopMic, []);
 
   function toggleSource() {
     const el = sourceRef.current;
@@ -440,13 +449,16 @@ export default function MidiPreviewPage() {
             {/* 還沒有曲子、或錄音中：在這裡顯示即時鍵盤（有曲子時下方預覽也有鍵盤） */}
             {(!midi || recording) && (
               <>
-                <p className="muted small">在琴上彈、用電腦鍵盤，或用滑鼠按住下面的琴鍵（可以按著滑過去），鍵盤會跟著亮。</p>
+                <p className="muted small">在琴上彈、開麥克風哼一個音、用電腦鍵盤，或用滑鼠按住下面的琴鍵（可以按著滑過去），鍵盤會跟著亮。</p>
                 <PianoKeyboard notes={NO_NOTES} position={0} live={hub.sounding} />
               </>
             )}
           </div>
         </div>
         </details>
+        <div hidden={sourceOpen}>
+          <MicPitchPanel />
+        </div>
         {midi && (
           <MidiPreview
             key={midi.id}
@@ -455,6 +467,7 @@ export default function MidiPreviewPage() {
             timing={midi.timing}
             title={midi.name.replace(/\.midi?$/i, '')}
             practiceKey={midi.practiceKey}
+            sourceInstrument={midi.sourceInstrument ?? null}
           />
         )}
       </section>

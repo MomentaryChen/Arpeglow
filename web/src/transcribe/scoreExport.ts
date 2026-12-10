@@ -1,12 +1,25 @@
+import { stringInstrument, type FretSpot, type InstrumentId, type StringInstrument } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
 import type { Note } from '@arpeglow/midi-core/note'; // pragma: allowlist secret
-import { buildScore, DURATIONS, Q_PER_BEAT, spell, type Measure, type ScoreEvent } from '@arpeglow/midi-core/score'; // pragma: allowlist secret
+import { buildScore, DURATIONS, Q_PER_BEAT, quantizeNote, spell, type Measure, type ScoreEvent } from '@arpeglow/midi-core/score'; // pragma: allowlist secret
 import type { Timing } from '@arpeglow/midi-core/timing'; // pragma: allowlist secret
+import { fingerNotes } from './instrumentNotes';
 
 /**
  * 把全譜正在顯示的音符匯出成 MusicXML 3.1（score-partwise）。
  * 左右手、十六分音符量化、休止符與連結線都走 buildScore（裡面用 splitHands），
  * 所以檔案和畫面上的譜是同一份。這個模組不碰 DOM。
+ *
+ * 吉他、烏克麗麗：notes 是編給這把琴的音（練習畫面上那一份），寫成一個 part、兩個譜表：
+ * 第 1 譜表五線譜（吉他用高音譜號低八度，烏克麗麗用一般高音譜號），第 2 譜表 TAB，
+ * 每個音標弦與品，指法和 TAB 捲軸相同（instrumentNotes.ts 的 fingerNotes）。
  */
+
+/** MusicXML 的 midi-program 從 1 起算（GM 音色 + 1），和 midiExport.ts 的 STRING_TRACK 對應 */
+const PART_OF: Record<InstrumentId, { name: string; program: number }> = {
+  piano: { name: 'Piano', program: 1 },
+  guitar: { name: 'Guitar', program: 26 },
+  ukulele: { name: 'Ukulele', program: 25 },
+};
 
 const STEPS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
 /** 調號升記號的順序：F C G D A E B（letter index） */
@@ -28,8 +41,16 @@ export function musicXmlFilename(title?: string): string {
   return base ? `${base}.musicxml` : FALLBACK_FILENAME;
 }
 
-export function scoreToMusicXml(notes: Note[], timing: Timing, title?: string): string {
-  const measures = buildScore(notes, timing);
+/** TAB 譜表上的音：每個事件的每個音高對到哪根弦、第幾品（找不到指法的音不在裡面） */
+interface Tab {
+  inst: StringInstrument;
+  spots: Map<ScoreEvent, Map<number, FretSpot>>;
+}
+
+export function scoreToMusicXml(notes: Note[], timing: Timing, title?: string, instrument: InstrumentId = 'piano'): string {
+  const inst = stringInstrument(instrument);
+  const part = PART_OF[instrument];
+  const measures = buildScore(notes, timing, { oneStaff: !!inst });
   const fifths = clampFifths(timing.fifths);
   const tempos = timing.tempos
     .map((t) => ({ q: Math.round(t.beat * Q_PER_BEAT), bpm: Math.round(t.bpm) }))
@@ -55,38 +76,70 @@ export function scoreToMusicXml(notes: Note[], timing: Timing, title?: string): 
     '  </identification>',
     '  <part-list>',
     '    <score-part id="P1">',
-    '      <part-name>Piano</part-name>',
+    `      <part-name>${part.name}</part-name>`,
     '      <score-instrument id="P1-I1">',
-    '        <instrument-name>Piano</instrument-name>',
+    `        <instrument-name>${part.name}</instrument-name>`,
     '      </score-instrument>',
     '      <midi-instrument id="P1-I1">',
     '        <midi-channel>1</midi-channel>',
-    '        <midi-program>1</midi-program>',
+    `        <midi-program>${part.program}</midi-program>`,
     '      </midi-instrument>',
     '    </score-part>',
     '  </part-list>',
     '  <part id="P1">',
   );
 
+  const tab: Tab | null = inst ? { inst, spots: tabSpots(notes, timing, inst, treble) } : null;
   let trebleAt = 0;
   let bassAt = 0;
   for (const m of measures) {
     lines.push(`    <measure number="${m.index + 1}">`);
-    lines.push(...attributes(m, fifths));
+    lines.push(...attributes(m, fifths, inst));
     for (const t of tempos) {
       if (t.q >= m.start && t.q < m.start + m.length) lines.push(...tempoDirection(t.bpm, t.q - m.start));
     }
     lines.push(...staffNotes(m.treble, treble, trebleAt, 1, 1, fifths));
-    trebleAt += m.treble.length;
-    // 高音譜走完，倒回小節開頭再寫低音譜
+    // 高音譜走完，倒回小節開頭再寫低音譜（弦樂器：同一串音再寫一次在 TAB 譜表）
     lines.push('      <backup>', `        <duration>${m.length}</duration>`, '      </backup>');
-    lines.push(...staffNotes(m.bass, bass, bassAt, 2, 2, fifths));
+    if (tab) lines.push(...staffNotes(m.treble, treble, trebleAt, 2, 2, fifths, tab));
+    else lines.push(...staffNotes(m.bass, bass, bassAt, 2, 2, fifths));
+    trebleAt += m.treble.length;
     bassAt += m.bass.length;
     lines.push('    </measure>');
   }
 
   lines.push('  </part>', '</score-partwise>', '');
   return lines.join('\n');
+}
+
+/**
+ * 每個事件的音對到的弦與品。fingerNotes 以 Note 為單位，樂譜事件只有音高，
+ * 所以用「量化後的開始位置 + 音高」對回去；被連結線拆開的後半段沿用前一段的位置。
+ */
+function tabSpots(notes: Note[], timing: Timing, inst: StringInstrument, events: ScoreEvent[]): Map<ScoreEvent, Map<number, FretSpot>> {
+  const byKey = new Map<string, FretSpot>();
+  for (const [n, spot] of fingerNotes(notes, inst.id)) {
+    const key = `${quantizeNote(n, timing).start}:${n.pitch}`;
+    if (!byKey.has(key)) byKey.set(key, spot);
+  }
+  const out = new Map<ScoreEvent, Map<number, FretSpot>>();
+  let prev: ScoreEvent | undefined;
+  for (const ev of events) {
+    const spots = new Map<number, FretSpot>();
+    for (const pitch of ev.pitches) {
+      const tied = prev?.tie && prev.pitches.includes(pitch) ? out.get(prev)?.get(pitch) : undefined;
+      const spot = tied ?? byKey.get(`${ev.start}:${pitch}`);
+      if (spot) spots.set(pitch, spot);
+    }
+    out.set(ev, spots);
+    prev = ev;
+  }
+  return out;
+}
+
+/** MusicXML 的弦號：1 = 最高（TAB 最上面那條線）。instrument.ts 的 open[0] 是 TAB 最下面那條 */
+function stringNumber(inst: StringInstrument, index: number): number {
+  return inst.open.length - index;
 }
 
 function clampFifths(fifths: number): number {
@@ -110,7 +163,7 @@ function accidentalName(acc: number): string | null {
   return null;
 }
 
-function attributes(m: Measure, fifths: number): string[] {
+function attributes(m: Measure, fifths: number, inst: StringInstrument | null): string[] {
   const first = m.index === 0;
   const inner: string[] = [];
   if (first) inner.push(`        <divisions>${Q_PER_BEAT}</divisions>`);
@@ -118,7 +171,21 @@ function attributes(m: Measure, fifths: number): string[] {
   if (m.showMeter) {
     inner.push('        <time>', `          <beats>${m.num}</beats>`, `          <beat-type>${m.den}</beat-type>`, '        </time>');
   }
-  if (first) {
+  if (first && inst) {
+    inner.push('        <staves>2</staves>', '        <clef number="1">', '          <sign>G</sign>', '          <line>2</line>');
+    // 吉他記譜比實際音高高八度：高音譜號下面標 8（音高照實際寫）；烏克麗麗照寫
+    if (inst.id === 'guitar') inner.push('          <clef-octave-change>-1</clef-octave-change>');
+    inner.push('        </clef>', '        <clef number="2">', '          <sign>TAB</sign>', '          <line>5</line>', '        </clef>');
+    inner.push('        <staff-details number="2">', `          <staff-lines>${inst.open.length}</staff-lines>`);
+    // staff-tuning 的 line 1 是最下面那條線 = open[0]
+    inst.open.forEach((pitch, i) => {
+      const { letter, acc, octave } = spell(pitch, 0);
+      inner.push(`          <staff-tuning line="${i + 1}">`, `            <tuning-step>${STEPS[letter]}</tuning-step>`);
+      if (acc !== 0) inner.push(`            <tuning-alter>${acc}</tuning-alter>`);
+      inner.push(`            <tuning-octave>${octave}</tuning-octave>`, '          </staff-tuning>');
+    });
+    inner.push('        </staff-details>');
+  } else if (first) {
     inner.push(
       '        <staves>2</staves>',
       '        <clef number="1">',
@@ -154,21 +221,26 @@ function tempoDirection(bpm: number, offset: number): string[] {
  * 一個譜表在這個小節的音符。all 是整首曲子這個譜表的事件（跨小節的連結線要看得到前後）。
  * at 是這個小節第一個事件在 all 裡的位置。
  */
-function staffNotes(events: ScoreEvent[], all: ScoreEvent[], at: number, voice: number, staff: number, fifths: number): string[] {
+function staffNotes(events: ScoreEvent[], all: ScoreEvent[], at: number, voice: number, staff: number, fifths: number, tab?: Tab): string[] {
   const lines: string[] = [];
   /** 這個小節已經印過的臨時記號：letter:octave → 升降 */
   const accState = new Map<string, number>();
   events.forEach((ev, i) => {
     const prev = at + i > 0 ? all[at + i - 1] : undefined;
     const next = at + i + 1 < all.length ? all[at + i + 1] : undefined;
-    if (ev.pitches.length === 0) {
+    // TAB 只寫找得到指法的音；一個都沒有就當休止符
+    const spots = tab?.spots.get(ev);
+    const pitches = spots ? ev.pitches.filter((p) => spots.has(p)) : ev.pitches;
+    if (pitches.length === 0) {
       lines.push(restNote(ev, voice, staff));
       return;
     }
-    ev.pitches.forEach((pitch, pi) => {
+    pitches.forEach((pitch, pi) => {
       const tieStop = !!prev?.tie && prev.pitches.includes(pitch);
       const tieStart = ev.tie && !!next && next.pitches.includes(pitch);
-      lines.push(pitchNote(ev, pitch, pi > 0, voice, staff, fifths, tieStart, tieStop, accState));
+      const spot = spots?.get(pitch);
+      const technical = spot && tab ? { string: stringNumber(tab.inst, spot.string), fret: spot.fret } : undefined;
+      lines.push(pitchNote(ev, pitch, pi > 0, voice, staff, fifths, tieStart, tieStop, accState, technical));
     });
   });
   return lines;
@@ -192,6 +264,8 @@ function pitchNote(
   tieStart: boolean,
   tieStop: boolean,
   accState: Map<string, number>,
+  /** TAB 譜表的音：弦號（1 = 最高）與品；TAB 上不印臨時記號 */
+  technical?: { string: number; fret: number },
 ): string {
   const { letter, acc, octave } = spell(pitch, fifths);
   const bits: string[] = [];
@@ -205,15 +279,18 @@ function pitchNote(
   const id = `${letter}:${octave}`;
   const prevAcc = accState.get(id) ?? keyAlter(letter, fifths);
   accState.set(id, acc);
-  if (acc !== prevAcc) {
+  if (acc !== prevAcc && !technical) {
     const name = accidentalName(acc);
     if (name) bits.push(`<accidental>${name}</accidental>`);
   }
   bits.push(`<staff>${staff}</staff>`);
-  if (tieStart || tieStop) {
+  if (tieStart || tieStop || technical) {
     bits.push('<notations>');
     if (tieStop) bits.push('  <tied type="stop"/>');
     if (tieStart) bits.push('  <tied type="start"/>');
+    if (technical) {
+      bits.push('  <technical>', `    <string>${technical.string}</string>`, `    <fret>${technical.fret}</fret>`, '  </technical>');
+    }
     bits.push('</notations>');
   }
   return wrapNote(bits);

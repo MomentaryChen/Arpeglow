@@ -132,7 +132,7 @@ export function IntroPage({ config }: { config: SiteConfig }) {
       <header className="intro-hero">
         <h1>認識 {name}</h1>
         <p className="lead">
-          {name} 陪你<strong>打開琴，跟著彈</strong>：看著瀑布音符，用螢幕鍵盤、電腦鍵盤或 MIDI 琴練習。沒有檔案也能先練示範曲「歡樂頌」。
+          {name} 陪你<strong>打開琴，跟著彈</strong>：看著瀑布音符，用螢幕鍵盤、電腦鍵盤、麥克風或 MIDI 琴練習。沒有檔案也能先練示範曲「歡樂頌」。
           想換一首，再用 yt2MIDI <strong>找 MIDI</strong>，或<strong>把音檔轉成 MIDI</strong>。免費、不用註冊，而且原始碼公開。
         </p>
         <div className="intro-actions">
@@ -168,7 +168,7 @@ export function IntroPage({ config }: { config: SiteConfig }) {
             <h3>練習</h3>
             <p>
               看著瀑布、五線譜或卷簾跟著彈，鍵盤會亮起正在按的鍵。沒有檔案也能先練內建示範曲「歡樂頌」，不必上傳；也可以開啟 MIDI
-              檔或接上 MIDI 鋼琴跟著彈、記錄練習分數（連接鋼琴要用電腦上的 Chrome 或 Firefox，Safari 與 iPhone／iPad 不支援）。
+              檔、接上 MIDI 鋼琴，或開麥克風哼一個音跟著彈、記錄練習分數（連接鋼琴要用電腦上的 Chrome 或 Firefox；麥克風和螢幕鍵盤在 Safari 與 iPhone／iPad 也能用）。
             </p>
             <Link to="/midi" className="btn">
               開始練習 →
@@ -289,7 +289,15 @@ export function IntroPage({ config }: { config: SiteConfig }) {
             [
               '看譜練習',
               <>
-                瀑布、五線譜、卷簾可以同時開，下方鍵盤會亮起正在按的鍵。五線譜往左流到綠線時彈奏，點譜面可以跳到該位置；按「全譜」看整首樂譜。
+                瀑布、五線譜、卷簾可以同時開，下方鍵盤會亮起正在按的鍵。五線譜往左流到綠線時彈奏，點譜面可以跳到該位置；按「全譜」看整首樂譜。「速度」改播放快慢（×0.5–×1.25，音高不變）；「瀑布 ×1」只改音符在畫面上走的快慢，越快間距越開、看得越細，不影響播放。
+              </>,
+            ],
+            [
+              '吉他、烏克麗麗',
+              <>
+                在最上面的「樂器」選吉他或烏克麗麗，再選要練「旋律」還是「和弦」，曲子會編成這把琴彈得到的版本。鋼琴鍵盤換成指板，瀑布換成「TAB 捲軸」：
+                每一列是一根弦（最細的弦在最上面，跟六線譜一樣），<b>方塊上的數字是第幾品，0 是空弦</b>，音符往左走到綠線時彈。
+                指板上實心圓點是現在要彈的位置，虛線圈是下一個。音色仍是鋼琴。
               </>,
             ],
           ]}

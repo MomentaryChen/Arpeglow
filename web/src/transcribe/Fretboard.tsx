@@ -1,0 +1,155 @@
+/**
+ * 吉他 / 烏克麗麗指板。一格一個音，點下去跟螢幕鍵盤一樣發聲並送進跟彈判定。
+ * 跟六線譜一樣，最細（最高）的弦在最上面：吉他由上而下 E4 B3 G3 D3 A2 E2，烏克麗麗 A4 E4 C4 G4。
+ */
+import { Fragment, useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { pitchAt, placeOnFretboard, stringInstrument, type FretSpot } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
+import { pressScreenKey, releaseScreenKey } from './screenPiano';
+
+const NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+
+export function pitchName(pitch: number): string {
+  return `${NAMES[pitch % 12]}${Math.floor(pitch / 12) - 1}`;
+}
+
+/** `E2弦 空弦`、`B3弦 1品`。名字是空弦音高，不是這一格按下去的音 */
+export function fretSpotLabel(openPitch: number, fret: number): string {
+  const name = pitchName(openPitch);
+  return fret === 0 ? `${name}弦 空弦` : `${name}弦 ${fret}品`;
+}
+
+interface Props {
+  instrument: 'guitar' | 'ukulele';
+  /** 目前這一組要彈的音（沒給 spots 時單獨找指法） */
+  pitches?: number[];
+  /** 下一組的音：淡淡標出來，手可以先移過去 */
+  next?: number[];
+  /** 目前這一組已經找好的位置（整首一起找的指法，跟 TAB 捲軸一樣）。給了就不看 pitches */
+  spots?: FretSpot[];
+  /** 下一組已經找好的位置。給了就不看 next */
+  nextSpots?: FretSpot[];
+  hit?: Set<number>;
+  wrong?: Set<number>;
+}
+
+const EMPTY = new Set<number>();
+const NONE: number[] = [];
+/** 指板上有記號的品，數字加粗方便找位置 */
+const INLAYS = [3, 5, 7, 9, 12, 15];
+
+export function Fretboard({ instrument, pitches = NONE, next = NONE, spots: given, nextSpots, hit = EMPTY, wrong = EMPTY }: Props) {
+  const inst = stringInstrument(instrument);
+  const spots = given ?? (inst ? placeOnFretboard(pitches, instrument) : []);
+  const spotKey = new Set(spots.map((s) => `${s.string}:${s.fret}`));
+  const nexts = nextSpots ?? (inst && next.length ? placeOnFretboard(next, instrument) : []);
+  const nextKey = new Set(nexts.map((s) => `${s.string}:${s.fret}`));
+  const pointers = useRef(new Map<number, number>());
+  const keys = useRef(new Set<number>());
+
+  function pointerDown(e: ReactPointerEvent<HTMLButtonElement>, pitch: number) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    pointers.current.set(e.pointerId, pitch);
+    pressScreenKey(pitch);
+  }
+
+  function pointerEnd(e: ReactPointerEvent<HTMLButtonElement>) {
+    const pitch = pointers.current.get(e.pointerId);
+    if (pitch === undefined) return;
+    pointers.current.delete(e.pointerId);
+    for (const held of pointers.current.values()) if (held === pitch) return;
+    releaseScreenKey(pitch);
+  }
+
+  function keyDown(e: ReactKeyboardEvent<HTMLButtonElement>, pitch: number) {
+    if (e.repeat || (e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault();
+    if (keys.current.has(pitch)) return;
+    keys.current.add(pitch);
+    pressScreenKey(pitch, 'keys');
+  }
+
+  function keyUp(e: ReactKeyboardEvent<HTMLButtonElement>, pitch: number) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    if (!keys.current.delete(pitch)) return;
+    releaseScreenKey(pitch, 'keys');
+  }
+
+  useEffect(() => {
+    const held = pointers.current;
+    const keyed = keys.current;
+    return () => {
+      const pitches = new Set(held.values());
+      held.clear();
+      for (const pitch of pitches) releaseScreenKey(pitch);
+      for (const pitch of keyed) releaseScreenKey(pitch, 'keys');
+      keyed.clear();
+    };
+  }, []);
+
+  if (!inst) return null;
+  const label = instrument === 'guitar' ? '吉他指板' : '烏克麗麗指板';
+  const frets = inst.frets;
+
+  return (
+    <div className="fretboard" role="group" aria-label={label}>
+      <div className="fretboard-scroll">
+        <div className="fretboard-grid" style={{
+            gridTemplateColumns: `auto repeat(${frets + 1}, minmax(42px, 1fr))`,
+            gridTemplateRows: `auto repeat(${inst.open.length}, 1fr)`,
+          }}>
+          <span className="fretboard-corner" />
+          {Array.from({ length: frets + 1 }, (_, fret) => (
+            <span key={fret} className={`fretboard-fretnum${INLAYS.includes(fret) ? ' inlay' : ''}`}>
+              {fret === 0 ? '空' : fret}
+            </span>
+          ))}
+          {inst.open
+            .map((open, stringIndex) => ({ open, stringIndex }))
+            .reverse()
+            .map(({ open, stringIndex }) => (
+            <Fragment key={stringIndex}>
+              <span className="fretboard-string">{pitchName(open)}</span>
+              {Array.from({ length: frets + 1 }, (_, fret) => {
+                const pitch = pitchAt(instrument, stringIndex, fret)!;
+                const spot = spotKey.has(`${stringIndex}:${fret}`);
+                const isWrong = wrong.has(pitch);
+                const isHit = spot && hit.has(pitch);
+                const isTarget = spot && !hit.has(pitch);
+                const isNext = !spot && nextKey.has(`${stringIndex}:${fret}`);
+                const mark = isWrong ? 'wrong' : isHit ? 'hit' : isTarget ? 'target' : isNext ? 'next' : '';
+                const cls = ['fretboard-cell', fret === 0 ? 'open' : '', mark]
+                  .filter(Boolean)
+                  .join(' ');
+                return (
+                  <button
+                    key={fret}
+                    type="button"
+                    className={cls}
+                    aria-label={fretSpotLabel(open, fret)}
+                    onPointerDown={(e) => pointerDown(e, pitch)}
+                    onPointerUp={pointerEnd}
+                    onPointerLeave={pointerEnd}
+                    onPointerCancel={pointerEnd}
+                    onKeyDown={(e) => keyDown(e, pitch)}
+                    onKeyUp={(e) => keyUp(e, pitch)}
+                    onBlur={() => {
+                      if (keys.current.delete(pitch)) releaseScreenKey(pitch, 'keys');
+                    }}
+                  />
+                );
+              })}
+            </Fragment>
+          ))}
+        </div>
+      </div>
+      <div className="fretboard-legend small" aria-hidden="true">
+        <span><i className="fl-mark target" /> 現在要彈</span>
+        <span><i className="fl-mark next" /> 下一個（先把手移過去）</span>
+        <span><i className="fl-mark hit" /> 彈對了</span>
+        <span><i className="fl-mark wrong" /> 按錯</span>
+        <span className="muted">最上面是最細的弦，跟六線譜一樣。格子可以直接點</span>
+      </div>
+    </div>
+  );
+}

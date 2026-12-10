@@ -1,16 +1,25 @@
-import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import type { Note } from './engine';
 import { midiHub } from './midiAccess';
 import { uuid } from '../api';
 import { buildSteps, Practice, type Hand, type PracticeStats } from '@arpeglow/midi-core/practice';
+import {
+  arrangeForPractice,
+  INSTRUMENTS,
+  instrumentInfo,
+  practiceHand,
+  stringInstrument,
+  type FretSpot,
+  type InstrumentId,
+  type PracticeMethod,
+} from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
 import { fmtMs, PlayerPicker, PracticeRecord, usePlayers } from './PracticeScores';
+import { fretSpotLabel } from './Fretboard';
+import { fingerSong, fretSpotsFor, initialSetup, stageNotesFor, type StringMethod } from './instrumentNotes';
 
 const HAND_KEY = 'yt2midi.practiceHand';
-const HANDS: { id: Hand; label: string }[] = [
-  { id: 'both', label: '雙手' },
-  { id: 'right', label: '右手' },
-  { id: 'left', label: '左手' },
-];
+const INSTRUMENT_KEY = 'yt2midi.practiceInstrument';
+const STRING_METHOD_KEY = 'yt2midi.practiceStringMethod';
 const NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 const noteName = (p: number) => `${NAMES[p % 12]}${Math.floor(p / 12) - 1}`;
 const fmtSpot = (sec: number) => {
@@ -34,9 +43,33 @@ const NO_WRONG = new Set<number>();
 function loadHand(): Hand {
   try {
     const v = localStorage.getItem(HAND_KEY);
-    if (HANDS.some((h) => h.id === v)) return v as Hand;
+    if (v === 'both' || v === 'right' || v === 'left') return v;
   } catch {}
   return 'both';
+}
+
+/** 使用者自己選過的樂器（只有按過才會記）；沒選過是 null */
+function loadInstrument(): InstrumentId | null {
+  try {
+    const v = localStorage.getItem(INSTRUMENT_KEY);
+    if (v === 'piano' || v === 'guitar' || v === 'ukulele') return v;
+  } catch {}
+  return null;
+}
+
+/** 使用者自己選過的吉他／烏克麗麗練法；沒選過是 null */
+function loadStringMethod(): StringMethod | null {
+  try {
+    const v = localStorage.getItem(STRING_METHOD_KEY);
+    if (v === 'melody' || v === 'chords' || v === 'original') return v;
+  } catch {}
+  return null;
+}
+
+function remember(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {}
 }
 
 interface Options {
@@ -52,17 +85,32 @@ interface Options {
   loopRef: { current: { a: number; b: number } | null };
   /** 有勾預備拍時，開始練習前先響一個小節 */
   countInRef: { current: (() => Promise<void>) | null };
+  /** false：這一頁只練鋼琴（轉譜頁要跟原音對照）。記住的樂器不動，回到練習頁照舊 */
+  instruments?: boolean;
+  /** 原曲樂器（上傳的 MIDI 從音色猜；轉譜的曲子用轉譜時選的來源樂器）。使用者沒選過樂器時拿來當預設 */
+  sourceInstrument?: InstrumentId | null;
 }
 
 /**
  * 跟彈練習的狀態與時鐘：播放位置由這裡推進（不經過 Player，不發聲），停在下一組音等使用者在琴上彈對。
  * 輸入來自 midiHub 的 MIDI 輸入裝置。
  */
-export function usePractice({ notes, duration, position, setPosition, stopPlayback, rateRef, loopRef, countInRef }: Options) {
+export function usePractice({ notes, duration, position, setPosition, stopPlayback, rateRef, loopRef, countInRef, instruments = true, sourceInstrument = null }: Options) {
   const [on, setOn] = useState(false);
   const [running, setRunning] = useState(false);
   const [counting, setCounting] = useState(false);
   const [hand, setHand] = useState<Hand>(loadHand);
+  // 換一首曲子元件會重新掛載，這裡每首曲子算一次
+  const [initial] = useState(() => initialSetup({ instrument: loadInstrument(), method: loadStringMethod() }, sourceInstrument));
+  const [chosenInstrument, setInstrument] = useState<InstrumentId>(initial.instrument);
+  const instrument: InstrumentId = instruments ? chosenInstrument : 'piano';
+  const [stringMethod, setStringMethod] = useState<StringMethod>(initial.stringMethod);
+  /** 樂器是看檔案自動選的（使用者還沒自己選過）：畫面上說一聲 */
+  const [suggested, setSuggested] = useState(initial.suggested);
+  const handRef = useRef(hand);
+  const instrumentRef = useRef(instrument);
+  instrumentRef.current = instrument;
+  const stringMethodRef = useRef(stringMethod);
   const countToken = useRef(0);
   const ref = useRef<Practice | null>(null);
   /** 每次開始（含重新開始、換手、拖動進度）一個新的 id：練完存分數時用來去重 */
@@ -77,11 +125,16 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
   const latest = useRef({ notes, duration, setPosition, stopPlayback });
   latest.current = { notes, duration, setPosition, stopPlayback };
 
-  function begin(h: Hand, from: number) {
+  function begin(from: number) {
     const cur = latest.current;
     cur.stopPlayback();
     const start = from >= cur.duration - 0.1 ? 0 : from;
-    const p = new Practice(buildSteps(cur.notes, h), h, cur.notes);
+    const inst = instrumentRef.current;
+    const method: PracticeMethod = inst === 'piano' ? handRef.current : stringMethodRef.current;
+    const arranged = arrangeForPractice(cur.notes, inst, method);
+    const judgedHand = practiceHand(inst, method);
+    const steps = buildSteps(arranged, judgedHand);
+    const p = new Practice(steps, judgedHand, inst === 'piano' ? cur.notes : arranged);
     p.seek(start);
     ref.current = p;
     sessionRef.current = uuid();
@@ -99,12 +152,11 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
     }
     const token = ++countToken.current;
     const from = posRef.current;
-    const h = hand;
     stopPlayback();
     const count = countInRef.current;
     if (!count) {
       setOn(true);
-      begin(h, from);
+      begin(from);
       return;
     }
     setCounting(true);
@@ -112,7 +164,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
       if (token !== countToken.current) return;
       setCounting(false);
       setOn(true);
-      begin(h, from);
+      begin(from);
     });
   }
 
@@ -125,15 +177,43 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
   }
 
   function chooseHand(h: Hand) {
+    handRef.current = h;
     setHand(h);
-    try {
-      localStorage.setItem(HAND_KEY, h);
-    } catch {}
-    if (on) begin(h, position);
+    remember(HAND_KEY, h);
+    if (on && instrumentRef.current === 'piano') begin(position);
+  }
+
+  function chooseInstrument(id: InstrumentId) {
+    instrumentRef.current = id;
+    setInstrument(id);
+    setSuggested(false);
+    remember(INSTRUMENT_KEY, id);
+    if (on) begin(position);
+  }
+
+  function chooseMethod(m: PracticeMethod) {
+    if (m === 'both' || m === 'right' || m === 'left') {
+      chooseHand(m);
+      return;
+    }
+    stringMethodRef.current = m;
+    setStringMethod(m);
+    setSuggested(false);
+    remember(STRING_METHOD_KEY, m);
+    if (on && instrumentRef.current !== 'piano') begin(position);
+  }
+
+  /** 照檔案的原曲樂器彈：樂器跟練法一起換（照原譜） */
+  function switchToSource() {
+    if (sourceInstrument !== 'guitar' && sourceInstrument !== 'ukulele') return;
+    instrumentRef.current = sourceInstrument;
+    setInstrument(sourceInstrument);
+    remember(INSTRUMENT_KEY, sourceInstrument);
+    chooseMethod('original');
   }
 
   function restart() {
-    begin(hand, 0);
+    begin(0);
   }
 
   /** 播放 / 暫停鍵 */
@@ -160,7 +240,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
   useEffect(() => {
     if (seenNotes.current === notes) return;
     seenNotes.current = notes;
-    if (ref.current) begin(ref.current.hand, posRef.current);
+    if (ref.current) begin(posRef.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [notes]);
 
@@ -220,18 +300,39 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
     });
   }, [on]);
 
+  const method: PracticeMethod = instrument === 'piano' ? hand : stringMethod;
+  const practiceNotes = useMemo(() => stageNotesFor(notes, instrument, method), [notes, instrument, method]);
+  /** 整首的指法：TAB 捲軸、指板、「等你彈」都用這一份 */
+  const fingering = useMemo(
+    () => (instrument === 'guitar' || instrument === 'ukulele' ? fingerSong(practiceNotes, instrument) : null),
+    [practiceNotes, instrument],
+  );
   const p = ref.current;
   return {
     on,
     running,
     counting,
     hand,
+    instrument,
+    instruments,
+    method,
+    practiceNotes,
+    fingering,
+    suggested: instruments && suggested,
+    /** 檔案看起來是吉他譜，但使用者之前自己選了別的樂器或練法：提示可以換成吉他照原譜 */
+    sourceOffer:
+      instruments && (sourceInstrument === 'guitar' || sourceInstrument === 'ukulele') && (instrument !== sourceInstrument || stringMethod !== 'original')
+        ? sourceInstrument
+        : null,
+    switchToSource,
     start,
     stop,
     restart,
     toggleRun,
     seek,
     chooseHand,
+    chooseInstrument,
+    chooseMethod,
     practice: p,
     sessionId: sessionRef.current,
     players,
@@ -241,6 +342,64 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
 }
 
 export type PracticeState = ReturnType<typeof usePractice>;
+
+/**
+ * 練什麼：樂器和手（鋼琴）或練法（吉他、烏克麗麗）放在同一組，緊鄰「跟彈練習」。
+ * 練法的選項跟著樂器變，所以兩個不拆開。instruments 關掉時只剩手。
+ */
+export function PracticeSetup({ state }: { state: PracticeState }) {
+  const info = instrumentInfo(state.instrument);
+  const piano = state.instrument === 'piano';
+  return (
+    <span className="tool-group practice-setup">
+      {state.instruments && (
+        <span className="setup-pair">
+          <span className="tool-label">樂器</span>
+          <span className="toggle-group" role="radiogroup" aria-label="練習樂器">
+            {INSTRUMENTS.map((inst) => (
+              <label key={inst.id}>
+                <input
+                  type="radio"
+                  name="practice-instrument"
+                  checked={state.instrument === inst.id}
+                  onChange={() => state.chooseInstrument(inst.id)}
+                />{' '}
+                {inst.label}
+              </label>
+            ))}
+          </span>
+        </span>
+      )}
+      <span className="setup-pair">
+        <span className="tool-label">{piano ? '手' : '練法'}</span>
+        <span className="toggle-group" role="radiogroup" aria-label={piano ? '練習哪隻手' : '練習方式'}>
+          {info.methods.map((m) => (
+            <label key={m.id} title={m.hint}>
+              <input
+                type="radio"
+                name={piano ? 'practice-hand' : 'practice-method'}
+                checked={state.method === m.id}
+                onChange={() => state.chooseMethod(m.id)}
+              />{' '}
+              {m.label}
+            </label>
+          ))}
+        </span>
+      </span>
+    </span>
+  );
+}
+
+function stringFingering(instrument: 'guitar' | 'ukulele', pitches: number[], hit: Set<number>, spots: FretSpot[]): string {
+  const inst = stringInstrument(instrument);
+  if (!inst) return pitches.filter((x) => !hit.has(x)).map(noteName).join(' ');
+  const placed = new Set(spots.map((s) => s.pitch));
+  const parts = [
+    ...spots.filter((s) => !hit.has(s.pitch)).map((s) => fretSpotLabel(inst.open[s.string], s.fret)),
+    ...pitches.filter((x) => !hit.has(x) && !placed.has(x)).map(noteName),
+  ];
+  return parts.join('、');
+}
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
@@ -252,21 +411,21 @@ export function PracticeBar({ state, inputConnected, tools }: { state: PracticeS
   return (
     <div className="practice-bar" role="group" aria-label="跟彈練習">
       <strong className="practice-title">🎯 跟彈練習</strong>
-      <span className="toggle-group" role="radiogroup" aria-label="練習哪隻手">
-        {HANDS.map((h) => (
-          <label key={h.id}>
-            <input type="radio" name="practice-hand" checked={state.hand === h.id} onChange={() => state.chooseHand(h.id)} /> {h.label}
-          </label>
-        ))}
-      </span>
       <PlayerPicker players={state.players} />
       <span className="muted small">
         {Math.min(p.idx + 1, p.steps.length)} / {p.steps.length} 組
       </span>
       {cur && state.waiting && (
         <span className="practice-hint small" aria-live="polite">
-          等你彈：{cur.pitches.filter((x) => !p.hit.has(x)).map(noteName).join(' ')}
-          {!inputConnected && <span className="muted">（沒接琴時用滑鼠點下方鍵盤）</span>}
+          等你彈：
+          {state.instrument === 'piano'
+            ? cur.pitches.filter((x) => !p.hit.has(x)).map(noteName).join(' ')
+            : stringFingering(state.instrument, cur.pitches, p.hit, fretSpotsFor(state.fingering, cur.time, cur.pitches, state.instrument))}
+          {state.instrument === 'piano' ? (
+            !inputConnected && <span className="muted">（沒接琴時可以開麥克風，或用滑鼠點下方鍵盤）</span>
+          ) : (
+            <span className="muted"> 沒接琴時可以開麥克風，或點指板。音高對了就過。</span>
+          )}
         </span>
       )}
       {tools}
@@ -345,15 +504,19 @@ export function PracticeResult({
       <button className="btn primary" onClick={state.restart}>
         再練一次
       </button>
-      {songKey !== undefined && (
-        <PracticeRecord
-          players={state.players}
-          sessionId={state.sessionId}
-          songKey={songKey}
-          songTitle={songTitle}
-          hand={state.hand}
-          stats={stats}
-        />
+      {state.instrument === 'piano' ? (
+        songKey !== undefined && (
+          <PracticeRecord
+            players={state.players}
+            sessionId={state.sessionId}
+            songKey={songKey}
+            songTitle={songTitle}
+            hand={state.hand}
+            stats={stats}
+          />
+        )
+      ) : (
+        <p className="muted small practice-local">吉他和烏克麗麗的這次成績先留在畫面上，不寫進練習紀錄。</p>
       )}
     </div>
   );

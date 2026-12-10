@@ -27,7 +27,7 @@ export function Hero({
           打開琴，<em>跟著彈</em>
         </h1>
         <p className="lead">
-          看著瀑布音符，用螢幕鍵盤、電腦鍵盤或 MIDI 琴跟著彈。沒有檔案也能先練示範曲「歡樂頌」。
+          看著瀑布音符，用螢幕鍵盤、電腦鍵盤、麥克風或 MIDI 琴跟著彈。沒有檔案也能先練示範曲「歡樂頌」。
         </p>
         <div className="hero-actions">
           <Link to="/midi" className="btn primary lg">
@@ -62,7 +62,7 @@ export function Hero({
                 🎹
               </div>
               <h2>練習</h2>
-              <p>看著瀑布音符，用螢幕鍵盤、電腦鍵盤或 MIDI 琴跟著彈。沒有檔案也能先練示範曲「歡樂頌」，並記下每次的正確率。</p>
+              <p>看著瀑布音符，用螢幕鍵盤、電腦鍵盤、麥克風或 MIDI 琴跟著彈。沒有檔案也能先練示範曲「歡樂頌」，並記下每次的正確率。</p>
               <Link to="/midi" className="btn">
                 開始練習 →
               </Link>

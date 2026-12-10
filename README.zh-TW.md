@@ -13,7 +13,7 @@ Arpeglow（原名 yt2MIDI）帶你從找曲子到彈出來，分三步：
    網站本身**不下載也不轉存**任何檔案。
 2. **音檔轉 MIDI**（`/transcribe`）：找不到 MIDI？把自己的音檔用 AI 轉成 MIDI，全部在瀏覽器內完成。
 3. **試聽與練習**（`/midi`）：用落下的瀑布、捲動的五線譜或完整樂譜播放 MIDI，並跟著彈。
-   在桌機的 Chrome 或 Firefox 可以連接 MIDI 鋼琴或電子琴（Safari 和 iPhone / iPad 不支援 Web MIDI；螢幕鍵盤與電腦鍵盤在哪裡都能用），也能錄下自己的彈奏，曲子存在瀏覽器裡。
+   在桌機的 Chrome 或 Firefox 可以連接 MIDI 鋼琴或電子琴（Safari 和 iPhone / iPad 不支援 Web MIDI；螢幕鍵盤、電腦鍵盤與麥克風在哪裡都能用），也能錄下自己的彈奏，曲子存在瀏覽器裡。
 
 手機 App 開發中，尚未發布。
 
@@ -77,6 +77,17 @@ npm run dev        # 同時啟動 server (http://localhost:8787) 與 web (http:/
 | `npm run db:psql` | 進入資料庫的 psql |
 | `npm test` | 執行全部測試（共用套件、後端與前端），不需要 YouTube API key 或資料庫 |
 | `npm test -w packages/midi-core` / `npm test -w server` / `npm test -w web` | 只執行共用套件、後端或前端測試 |
+
+### 端對端 UI 測試（Playwright）
+
+瀏覽器測試放在 `web/e2e/*.spec.ts`（不在 `npm test` 的範圍內），一律用 Chromium 無視窗（headless）執行。Playwright 會自己在 5317 埠開 Vite 開發伺服器（可用 `E2E_PORT` 改），`/api` 用 `page.route` 擋掉，不需要後端或資料庫。
+
+```bash
+npx playwright install chromium   # 第一次：下載瀏覽器
+npm run test:e2e -w web           # 無視窗執行；HTML 報告在 web/playwright-report（不會自動開啟）
+```
+
+目前只有首頁載入的冒煙測試，功能測試之後再加。CI 的 `e2e` job 跑同一個指令，失敗時上傳報告。
 
 ## 正式部署（Docker Compose）
 
@@ -157,6 +168,10 @@ rubato、無固定節拍、漂移超過約 3% 時都會這樣；慢慢漂移的�
 
 **泛音抑制**（進階設定，預設關閉）：若一個音與比它低 12 或 19 個半音的另一個音在 2 個 frame（約 23 ms）內同時開始，而且振幅不到後者的 0.6 倍，就移除。
 
+**影片裡的樂器**（鋼琴／吉他／其他）：只換後處理預設，不用重跑模型，上次的選擇會記住。鋼琴與「其他（人聲、混合）」與上面的預設完全相同。
+吉他預設開啟泛音抑制，條件改成振幅不到 0.5 倍（較保守，因為吉他和弦本來就有很多真八度、十二度）；這組數值**沒有用真實吉他錄音量測過**，之後需要再調。
+吉他轉譜的曲子存到「我的曲子」後，從清單打開練習時預設用吉他（使用者自己選過練習樂器的話，照使用者的選擇）。
+
 **量測**用 13 段合成音檔：以 Salamander 取樣演奏 9 首已知樂譜（每首約 30–55 秒），其中 4 首另做殘響版本。有幾首刻意包含上方音較輕的真八度、真十二度。模型在 Node 用 tfjs CPU 後端執行，量測程式沒有放進 repo。
 
 | 項目 | 結果 |
@@ -194,16 +209,18 @@ rubato、無固定節拍、漂移超過約 3% 時都會這樣；慢慢漂移的�
 | 即時顯示 | 琴上按著（或被延音踏板 CC64 延住）的鍵，在鍵盤上亮成琥珀色，瀑布底部也會亮起。預設也會用內建鋼琴音色發聲，沒有喇叭的控制器也聽得到；數位鋼琴本身會發聲時可以關掉 |
 | 用滑鼠彈 | 不接琴也能彈：用滑鼠或觸控按住螢幕上的琴鍵發聲，放開停止，按著滑過去可以刮奏。和實體琴一樣會亮鍵，也算進錄音與跟彈練習（滑鼠沒有力度，固定用 90）。瀏覽器不支援 Web MIDI 時也能用 |
 | 用電腦鍵盤彈 | 中間一排 A S D F G H J K L ; ' 是白鍵、上一排 W E T Y U O P 是黑鍵，A 是目前八度的 C，一共 1.5 個八度（預設 C4–F5）。對應的字母直接標在螢幕的琴鍵上；Z / X 或鍵盤下方的按鈕降 / 升八度。依實體按鍵位置判斷，注音輸入法開著也能彈；在輸入框打字或按著 Ctrl / ⌘ / Alt 時不會觸發。可以在鍵盤下方關掉（記在 `localStorage` 的 `yt2midi.computerKeys`）。只有觸控的裝置不顯示標示 |
+| 用麥克風彈 | 沒有 MIDI 琴時，按「開啟麥克風」，哼唱、口哨，或吹奏直笛、長笛、單音弦樂。音高要穩定約 70 ms 才當成按鍵，然後走和實體琴同一條路：亮鍵、內建鋼琴、錄音、跟彈。一次只認一個音（音域約 C2–C7），和弦要一個一個彈；同一個音要再彈一次，中間要安靜約 70 ms。已經按住的音要偏離約 70 音分才會跳到隔壁鍵，顫音不會被算成錯音。預設用鋼琴音色發聲，請戴耳機，否則麥克風會聽到鋼琴再算成你彈的；可以關掉（記在 `localStorage` 的 `yt2midi.micMonitor`）。Safari、iPhone／iPad 也能用。需要允許麥克風，而且要在 HTTPS 或 localhost |
 | 播放到琴 | 選了輸出裝置後，預覽播放可以用接上的琴、內建音色或兩個一起，音符照播放器的時間軸送出。暫停、拖動進度、停止、播完、換裝置或拔掉、離開頁面時，都會對每個還按著的音送 note off，再送放開踏板（CC64 = 0）和 all notes off（CC123） |
 | 跟彈練習 | 播放會停在下一組音，等你在琴上彈對才繼續；和弦要整組都按過才算。彈錯的鍵標紅，放開才消失。可以練雙手、右手或左手：中央 C（60）以上是右手，和瀑布的顏色分法相同。練完顯示正確率、一次就彈對的組數、彈對與彈錯的音數和用時 |
 | 練習紀錄 | 同意隱私權政策後，每次練完的分數會存到伺服器（不需要登入），練完的結果下方列出這首曲子的最佳成績、正確率趨勢與最近幾次。一台電腦可以有多個練習人，暱稱選填；「練習紀錄」頁（`/practice`）看所有曲子。最後一次練習後保留 365 天，可在隱私權政策頁刪除 |
 | 錄音 | 「錄下我的彈奏」會錄下音符、力度與延音踏板。錄完在預覽裡播放、看瀑布與樂譜，「下載 .mid」下載檔案：和轉譜下載一樣分左右手兩軌，兩軌都寫 CC64，速度用 `tempo.ts` 偵測（不可信時用 120；速度只決定檔案的拍子格線，音符時間不變） |
 
-程式：`packages/midi-core/src/` 裡的 `midiDevice.ts`（訊息解析、按鍵與踏板狀態、裝置管理）、`midiOut.ts`（輸出排程與全部放開）、`practice.ts`、`recording.ts`、`songLibrary.ts`（我的曲子）；`web/src/transcribe/` 裡的 `midiAccess.ts`（Web MIDI 存取）、`songStore.ts`（IndexedDB 儲存）、`screenPiano.ts`（螢幕鍵盤）、`computerKeys.ts`（電腦鍵盤彈奏）、`MidiDevicePanel.tsx`、`PracticePanel.tsx`、`MidiRecorder.tsx`、`MySongs.tsx`。純邏輯都有單元測試，用假的 `MIDIAccess`。
-`npm run dev` 時打開 `/midi?midimock` 可以用假的裝置：在 console 用 `window.midiMock.send([0x90, 60, 100])` 送 note on（`[0xb0, 64, 127]` 踩踏板），`window.midiMock.sent` 記錄送到輸出的訊息，`unplug()` / `plug()` 模擬拔插。正式 build 不包含它。
+程式：`packages/midi-core/src/` 裡的 `midiDevice.ts`（訊息解析、按鍵與踏板狀態、裝置管理）、`pitchInput.ts`（麥克風單音：YIN 估頻與 note on / off）、`midiOut.ts`（輸出排程與全部放開）、`practice.ts`、`recording.ts`、`songLibrary.ts`（我的曲子）；`web/src/transcribe/` 裡的 `midiAccess.ts`（Web MIDI 存取）、`songStore.ts`（IndexedDB 儲存）、`screenPiano.ts`（螢幕鍵盤）、`computerKeys.ts`（電腦鍵盤彈奏）、`micPitch.ts`（麥克風）、`MicPitchPanel.tsx`、`MidiDevicePanel.tsx`、`PracticePanel.tsx`、`MidiRecorder.tsx`、`MySongs.tsx`。純邏輯都有單元測試，用假的 `MIDIAccess` 和合成正弦波。
+`npm run dev` 時打開 `/midi?midimock` 可以用假的裝置：在 console 用 `window.midiMock.send([0x90, 60, 100])` 送 note on（`[0xb0, 64, 127]` 踩踏板），`window.midiMock.sent` 記錄送到輸出的訊息，`unplug()` / `plug()` 模擬拔插。`/midi?micmock` 則用 `window.micMock.tone(440)` 餵一個音高（不開麥克風），走和麥克風相同的穩定判斷。正式 build 不包含這兩個。
 
 **限制**
-- **支援 Chrome 與 Firefox（電腦版）。Safari 與所有 iPhone／iPad 上的瀏覽器不支援 Web MIDI，無法連接實體琴。** 這些瀏覽器會顯示說明，仍可用滑鼠彈螢幕上的鍵盤、錄音與練習，網站其他功能照常可用。Edge 等 Chromium 系瀏覽器也有 Web MIDI，但沒有測試過。
+- **連接實體琴支援 Chrome 與 Firefox（電腦版）。Safari 與所有 iPhone／iPad 上的瀏覽器不支援 Web MIDI，無法連接實體琴。** 這些瀏覽器會顯示說明，仍可用麥克風、滑鼠或螢幕上的鍵盤錄音與練習，網站其他功能照常可用。Edge 等 Chromium 系瀏覽器也有 Web MIDI，但沒有測試過。
+- 麥克風一次只認一個音。鋼琴和弦、吉他掃弦不可靠，泛音會被當成另一個音。沒有用真的麥克風做自動化測試；音高判斷用合成波形，接上琴鍵與跟彈的路徑在開發模式用 `?micmock`。
 - 需要在 **HTTPS（或 localhost）** 下使用；瀏覽器只在安全環境開放 Web MIDI。
 - 第一次使用時，瀏覽器會詢問是否允許存取 MIDI 裝置。**Firefox**（108 以後）會請你替這個網站安裝一個**網站權限附加元件（site permission add-on）**，裝了才會開放 Web MIDI；依 MDN 的說明，有接上 MIDI 裝置時才會跳出這個詢問，所以請先接好琴再按「連接」。如果按了拒絕，請到瀏覽器的網站設定允許 MIDI，再重新整理。
 - 內建播放器不會播放匯入檔案的延音踏板；錄音的預覽改成把踏板延住的部分算進音長（下載的檔案保留 CC64）。
@@ -503,7 +520,7 @@ SSRF 防護：
 | 頁面 | 內容 |
 |---|---|
 | `/about` | 關於本站與免責聲明 |
-| `/terms` | 服務條款：同意 YouTube 服務條款、第三方連結免責、檢舉下架程序 |
+| `/terms` | 服務條款：同意 YouTube 服務條款、第三方連結免責、音檔轉 MIDI 的使用者責任、檢舉下架程序 |
 | `/privacy` | 隱私權政策：依 YouTube API 開發者政策 III.A.2 的要求項目撰寫，並提供自行刪除紀錄的按鈕 |
 
 其他相關功能：
@@ -523,6 +540,7 @@ SSRF 防護：
 
 > ⚠️ 法律頁面是**草稿**，上線前請由律師審閱。特別是：
 > - 台灣《著作權法》網路服務提供者的安全港要件。
+> - 音檔轉 MIDI：從受著作權保護的曲子轉出的 MIDI，可能構成音樂著作的重製或改作。條款第 4 條與 `/transcribe` 頁面的提醒把用途限於個人練習、責任歸使用者，請確認這些文字，以及工具本身不落入第 87 條第 1 項第 7 款（提供意圖供公眾侵權的程式）。
 > - 本站依 YouTube 資料做的分類和排序，是否符合 YouTube 開發者政策 III.C.5（不得修改搜尋結果）與 III.E.4.h（衍生指標）。
 > - 連結層級的下架，與 III.I.4（不得移除 API Data 中的連結）之間的關係。
 > - 檢舉紀錄與封鎖清單會**無限期**保留影片 ID 和連結（為了持續執行下架），這和 III.E.4 的 30 天規則之間的關係。
