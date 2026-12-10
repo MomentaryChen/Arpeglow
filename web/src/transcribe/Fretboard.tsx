@@ -138,6 +138,13 @@ export function Fretboard({ instrument, pitches, next = NONE, hit = EMPTY, wrong
           ))}
         </div>
       </div>
+      <div className="fretboard-legend small" aria-hidden="true">
+        <span><i className="fl-mark target" /> 現在要彈</span>
+        <span><i className="fl-mark next" /> 下一個（先把手移過去）</span>
+        <span><i className="fl-mark hit" /> 彈對了</span>
+        <span><i className="fl-mark wrong" /> 按錯</span>
+        <span className="muted">最上面是最細的弦，跟六線譜一樣。格子可以直接點</span>
+      </div>
     </div>
   );
 }

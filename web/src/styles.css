@@ -1166,3 +1166,13 @@ body:has(.preview.stage-full) { overflow: hidden; }
 .preview.stage-full .fretboard-fretnum,
 .preview:fullscreen .fretboard-fretnum { font-size: 13px; }
 .practice-local { margin: 8px 0 0; line-height: 1.6; }
+/* 指板圖例：圓點跟指板上的記號同一套顏色 */
+.fretboard-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; margin-top: 6px; }
+.fretboard-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.fl-mark { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 50%; box-sizing: border-box; }
+.fl-mark.target { background: var(--accent); }
+.fl-mark.next { border: 2px dashed var(--accent); }
+.fl-mark.hit { background: var(--ok-text); }
+.fl-mark.wrong { border-radius: 3px; background: var(--danger-solid); }
+.preview.stage-full .fretboard-legend,
+.preview:fullscreen .fretboard-legend { flex: none; }

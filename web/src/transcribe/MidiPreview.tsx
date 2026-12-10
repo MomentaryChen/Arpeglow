@@ -481,7 +481,8 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     : practice.on
       ? (practice.practice?.current?.pitches ?? [])
       : [...activePitches(practice.practiceNotes, bgPosition)];
-  const fretHit = practice.on ? practice.practice?.hit : new Set(fretPitches);
+  // 沒跟彈時正在響的音也標成「現在」，綠色只留給跟彈時彈對的音
+  const fretHit = practice.on ? practice.practice?.hit : undefined;
   /** 指板上淡淡標出下一組，手可以先移過去（瀑布看得到後面，指板只看得到現在） */
   const fretNext = !stringInstrument
     ? []
