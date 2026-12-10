@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-10
+
+Guitar and ukulele get their own way to practise, without MIDI. Pick the instrument you play and the whole site switches to a chords mode: tune with the tuner, find chord sheets on YouTube or paste your own, keep them on your device, and play along with large chord diagrams, the beat and a strumming pattern, or just listen to the strummed chords. Piano mode is unchanged. The terms of service now describe these tools; no re-consent is needed. The mobile app stays at 0.1.0 and is not part of this site release.
+
 ### Added
 
 - **Pick the instrument you play, and the whole site follows.** The header has an instrument menu (for example 「鋼琴 ▾」, piano) that lists instruments grouped by family. Choosing 吉他 (guitar) or 烏克麗麗 (ukulele) switches the site to the chords practice mode: an amber accent, a navigation of 練習 (practice, `/chords`), 調音器 (tuner, `/tuner`) and 介紹 (intro) with no MIDI items, and a new home page with C, F and G chord diagrams for that instrument, buttons for the demo song 〈小星星〉 (Twinkle Twinkle, opens the play-along) and for pasting a chord sheet (opens the editor), cards for the play-along, my chord sheets, 「找譜」 (find a sheet, `/chords/find`) and the tuner. First-time visitors see a small 「你彈什麼？」 (what do you play?) choice above the home page; ignoring it keeps piano. Piano users see the same site as before apart from the new menu. The choice is stored in the browser under `yt2midi.instrument` (listed in the privacy policy). Instrument profiles (id, family, practice mode, whether MIDI applies, tuning) live in `@arpeglow/midi-core/instrumentProfiles`, so adding an instrument is one entry.
@@ -23,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **The copy follows the instrument mode.** In guitar and ukulele mode the introduction page (`/intro`) explains the chords mode instead of MIDI: chord sheets, chord diagrams, playing along with the beat and strumming, capo and simplified chords, the tuner, sheets saved on this device, a short how-to-start and the chord-sheet syntax; piano mode keeps the previous introduction. The about page and the static page title and description now cover piano, guitar and ukulele, and the privacy policy lists the chord play-along settings and the chord sheets stored on the device. The READMEs describe the chords mode.
+- **The terms of service describe the chord and practice tools; no re-consent needed.** Section 2 (「服務性質」, nature of the service) now covers searching for MIDI and for guitar and ukulele chord sheets and TABs, the practice tools that run in the browser (MIDI preview and practice, audio to MIDI, chord play-along and listen mode, the tuner, TAB practice in progress), chord sheets kept only on the device with description imports fetched on request and not stored or logged, and microphone use, which points to the privacy policy. Section 3 adds that 「免費」 / 「付費」 (free / paid) tags and sheet types are detected automatically and not guaranteed. The consent version is unchanged, so visitors are not asked to agree again.
 
 ## [3.4.0] - 2026-12-10
 
