@@ -76,7 +76,7 @@ const SHEET_RE = /chord|和弦|譜|谱|sheet|\bpdf\b|chart|print|tabs?\b|tablatu
 /** Chord-sheet words (a link with these is a chord sheet even if it says TAB too) */
 const CHORD_WORD_RE = /chord|和弦|acordes|chart|lyrics|歌詞|歌词|彈唱|弹唱|cheat ?sheet|song ?sheet/i;
 /** Tab words (tier 3 when no chord word is present) */
-const TAB_WORD_RE = /\btabs?\b|tablature|六線譜|六线谱|指彈譜|指弹谱|guitar ?pro|\bgp[345x]?\b|TAB/;
+const TAB_WORD_RE = /tabs?\b|tablature|六線譜|六线谱|指彈譜|指弹谱|guitar ?pro|\bgp[345x]?\b/i;
 
 /** Paid words in the label or path */
 const PAID_RE =

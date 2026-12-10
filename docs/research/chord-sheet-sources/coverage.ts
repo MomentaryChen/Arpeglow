@@ -25,7 +25,7 @@ const SAMPLE = arg('--sample');
 
 interface Row {
   tag: string; lang: Lang; inst: Instrument; song: Song; rank: number; relRank: number | null; id: string;
-  title: string; description: string; tier: Tier | null; tierNoShortener: Tier | null; links: LinkTier[];
+  title: string; description: string; tier: Tier | null; tierNoShortener: Tier | null; tierNoSharedRule: Tier | null; links: LinkTier[];
   relevant: boolean; songInTitle: boolean; artistInTitle: boolean;
 }
 
@@ -58,7 +58,7 @@ for (const song of SONGS) {
       const vt = videoTier(song, description, sharedUrls);
       rows.push({
         tag, lang: song.lang, inst, song, rank, relRank: r.relevant ? rel++ : null, id, title, description,
-        tier: vt.tier, tierNoShortener: vt.tierNoShortener, links: vt.links,
+        tier: vt.tier, tierNoShortener: vt.tierNoShortener, tierNoSharedRule: videoTier(song, description).tier, links: vt.links,
         relevant: r.relevant, songInTitle: r.songInTitle, artistInTitle: squash(title).includes(squash(song.artist)),
       });
     });
@@ -99,6 +99,8 @@ if (SAMPLE) {
 // ---------------------------------------------------------------- coverage
 
 type Best = 1 | 2 | 3 | 4 | null;
+/** tier: main result; tierNoShortener: shortened links ignored; tierNoSharedRule: without the cross-song URL rule (which one search cannot apply) */
+type Field = 'tier' | 'tierNoShortener' | 'tierNoSharedRule';
 const median = (xs: number[]) => {
   if (!xs.length) return null;
   const s = [...xs].sort((a, b) => a - b);
@@ -107,7 +109,7 @@ const median = (xs: number[]) => {
 };
 const usable = (t: Best) => t != null && t <= 3;
 
-function searchSummary(tag: string, field: 'tier' | 'tierNoShortener') {
+function searchSummary(tag: string, field: Field) {
   const mine = rows.filter((r) => r.tag === tag);
   const top = mine.filter((r) => r.relRank != null && r.relRank < TOP);
   const tiers = top.map((r) => r[field]);
@@ -124,7 +126,7 @@ function searchSummary(tag: string, field: 'tier' | 'tierNoShortener') {
   };
 }
 
-function cell(lang: Lang | null, inst: Instrument | null, field: 'tier' | 'tierNoShortener') {
+function cell(lang: Lang | null, inst: Instrument | null, field: Field) {
   const tags = SONGS.filter((s) => !lang || s.lang === lang).flatMap((s) => INSTRUMENTS.filter((i) => !inst || i === inst).map((i) => `${s.id}-${i}`));
   const ss = tags.map((t) => ({ tag: t, ...searchSummary(t, field) }));
   const n = ss.length;
@@ -144,7 +146,7 @@ function cell(lang: Lang | null, inst: Instrument | null, field: 'tier' | 'tierN
   };
 }
 
-const cells = (field: 'tier' | 'tierNoShortener') => ({
+const cells = (field: Field) => ({
   all: cell(null, null, field),
   'zh-guitar': cell('zh', 'guitar', field),
   'zh-ukulele': cell('zh', 'ukulele', field),
@@ -274,6 +276,22 @@ function wordTable(lang: Lang) {
   };
 }
 
+// Per search: the earlier hand-read bottom line (hand-verified importable description or comment, or a free
+// song-specific link read by hand) against this classifier with shortened links ignored
+const earlier = JSON.parse(readFileSync(join(HERE, 'results.json'), 'utf8'));
+const perSongVsEarlierHandRead = { both: 0, earlierOnly: [] as string[], classifierOnly: [] as string[], neither: 0 };
+for (const sc of earlier.scenarios) {
+  const inst = sc.scenario.split('-')[1];
+  for (const ps of sc.perSong) {
+    const tag = `${ps.song}-${inst}`;
+    const old = ps.importableVerified || ps.freeSongSheetLink;
+    const now = usable(searchSummary(tag, 'tierNoShortener').best);
+    if (old && now) perSongVsEarlierHandRead.both++;
+    else if (!old && !now) perSongVsEarlierHandRead.neither++;
+    else (old ? perSongVsEarlierHandRead.earlierOnly : perSongVsEarlierHandRead.classifierOnly).push(tag);
+  }
+}
+
 // ---------------------------------------------------------------- output
 
 const out = {
@@ -281,6 +299,8 @@ const out = {
   note: 'Tiers from the description only (comments not used). Counts are searches (one song x one instrument) unless named videos.',
   coverage: cells('tier'),
   coverageIgnoringShorteners: cells('tierNoShortener'),
+  coverageWithoutCrossSongUrlRule: cells('tierNoSharedRule'),
+  perSongVsEarlierHandRead,
   perSong,
   songsCoveredByEitherInstrument: perSong.filter((s) => usable(s.guitar) || usable(s.ukulele)).length,
   videoShareTop10: videoShare,
@@ -293,9 +313,11 @@ writeFileSync(join(HERE, 'coverage-results.json'), JSON.stringify(out, null, 2) 
 
 for (const [k, c] of Object.entries(out.coverage)) {
   const n = (out.coverageIgnoringShorteners as any)[k];
-  console.log(`${k.padEnd(11)} covered ${c.covered}/${c.searches} (no shorteners ${n.covered}) best ${JSON.stringify(c.bestTier)} has ${JSON.stringify(c.hasTier)} firstRel ${c.medianFirstUsableRelRank} firstRaw ${c.medianFirstUsableRawRank} top3 ${c.firstUsableInTop3} none ${c.noUsableInTop10}`);
+  const x = (out.coverageWithoutCrossSongUrlRule as any)[k];
+  console.log(`${k.padEnd(11)} covered ${c.covered}/${c.searches} (no shorteners ${n.covered}, no shared rule ${x.covered} best ${JSON.stringify(x.bestTier)} med ${x.medianFirstUsableRelRank}) best ${JSON.stringify(c.bestTier)} has ${JSON.stringify(c.hasTier)} firstRel ${c.medianFirstUsableRelRank} firstRaw ${c.medianFirstUsableRawRank} top3 ${c.firstUsableInTop3} none ${c.noUsableInTop10}`);
 }
 console.log('songs covered by either instrument', out.songsCoveredByEitherInstrument);
+console.log('vs earlier hand read', JSON.stringify(perSongVsEarlierHandRead));
 console.log('videos', JSON.stringify(videoShare));
 console.log('consistency', JSON.stringify(out.consistencyWithEarlierHandReadLinks));
 for (const d of consistency.disagreements) console.log('  ', d);

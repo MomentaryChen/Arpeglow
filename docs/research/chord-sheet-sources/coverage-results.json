@@ -1095,6 +1095,559 @@
       }
     }
   },
+  "coverageWithoutCrossSongUrlRule": {
+    "all": {
+      "searches": 40,
+      "covered": 32,
+      "hasTier": {
+        "1": 15,
+        "2": 25,
+        "3": 4,
+        "4": 28
+      },
+      "cumulative": {
+        "tier1": 15,
+        "upTo2": 31,
+        "upTo3": 32
+      },
+      "bestTier": {
+        "1": 15,
+        "2": 16,
+        "3": 1,
+        "paidOnly": 4,
+        "nothing": 4
+      },
+      "medianFirstUsableRelRank": 5,
+      "medianFirstUsableRawRank": 5,
+      "firstUsableInTop3": 9,
+      "noUsableInTop10": 8,
+      "meanUsableVideosPerSearch": 1.4,
+      "perSearch": {
+        "zh01-guitar": {
+          "best": 1,
+          "firstRel": 4,
+          "firstRaw": 4
+        },
+        "zh01-ukulele": {
+          "best": 3,
+          "firstRel": 4,
+          "firstRaw": 4
+        },
+        "zh02-guitar": {
+          "best": null,
+          "firstRel": null,
+          "firstRaw": null
+        },
+        "zh02-ukulele": {
+          "best": 1,
+          "firstRel": 3,
+          "firstRaw": 3
+        },
+        "zh03-guitar": {
+          "best": 2,
+          "firstRel": 2,
+          "firstRaw": 2
+        },
+        "zh03-ukulele": {
+          "best": 4,
+          "firstRel": null,
+          "firstRaw": null
+        },
+        "zh04-guitar": {
+          "best": 1,
+          "firstRel": 4,
+          "firstRaw": 4
+        },
+        "zh04-ukulele": {
+          "best": 2,
+          "firstRel": 8,
+          "firstRaw": 8
+        },
+        "zh05-guitar": {
+          "best": 2,
+          "firstRel": 3,
+          "firstRaw": 3
+        },
+        "zh05-ukulele": {
+          "best": null,
+          "firstRel": null,
+          "firstRaw": null
+        },
+        "zh06-guitar": {
+          "best": 1,
+          "firstRel": 2,
+          "firstRaw": 2
+        },
+        "zh06-ukulele": {
+          "best": 2,
+          "firstRel": 6,
+          "firstRaw": 6
+        },
+        "zh07-guitar": {
+          "best": 2,
+          "firstRel": 4,
+          "firstRaw": 4
+        },
+        "zh07-ukulele": {
+          "best": null,
+          "firstRel": null,
+          "firstRaw": null
+        },
+        "zh08-guitar": {
+          "best": 2,
+          "firstRel": 5,
+          "firstRaw": 5
+        },
+        "zh08-ukulele": {
+          "best": 2,
+          "firstRel": 1,
+          "firstRaw": 1
+        },
+        "zh09-guitar": {
+          "best": 2,
+          "firstRel": 1,
+          "firstRaw": 1
+        },
+        "zh09-ukulele": {
+          "best": 4,
+          "firstRel": null,
+          "firstRaw": null
+        },
+        "zh10-guitar": {
+          "best": 2,
+          "firstRel": 1,
+          "firstRaw": 1
+        },
+        "zh10-ukulele": {
+          "best": null,
+          "firstRel": null,
+          "firstRaw": null
+        },
+        "en01-guitar": {
+          "best": 1,
+          "firstRel": 9,
+          "firstRaw": 10
+        },
+        "en01-ukulele": {
+          "best": 1,
+          "firstRel": 6,
+          "firstRaw": 6
+        },
+        "en02-guitar": {
+          "best": 2,
+          "firstRel": 5,
+          "firstRaw": 5
+        },
+        "en02-ukulele": {
+          "best": 4,
+          "firstRel": null,
+          "firstRaw": null
+        },
+        "en03-guitar": {
+          "best": 1,
+          "firstRel": 5,
+          "firstRaw": 6
+        },
+        "en03-ukulele": {
+          "best": 2,
+          "firstRel": 6,
+          "firstRaw": 6
+        },
+        "en04-guitar": {
+          "best": 1,
+          "firstRel": 4,
+          "firstRaw": 4
+        },
+        "en04-ukulele": {
+          "best": 1,
+          "firstRel": 9,
+          "firstRaw": 9
+        },
+        "en05-guitar": {
+          "best": 4,
+          "firstRel": null,
+          "firstRaw": null
+        },
+        "en05-ukulele": {
+          "best": 1,
+          "firstRel": 6,
+          "firstRaw": 6
+        },
+        "en06-guitar": {
+          "best": 2,
+          "firstRel": 5,
+          "firstRaw": 5
+        },
+        "en06-ukulele": {
+          "best": 2,
+          "firstRel": 9,
+          "firstRaw": 9
+        },
+        "en07-guitar": {
+          "best": 2,
+          "firstRel": 2,
+          "firstRaw": 2
+        },
+        "en07-ukulele": {
+          "best": 1,
+          "firstRel": 5,
+          "firstRaw": 5
+        },
+        "en08-guitar": {
+          "best": 2,
+          "firstRel": 5,
+          "firstRaw": 5
+        },
+        "en08-ukulele": {
+          "best": 1,
+          "firstRel": 5,
+          "firstRaw": 5
+        },
+        "en09-guitar": {
+          "best": 1,
+          "firstRel": 3,
+          "firstRaw": 3
+        },
+        "en09-ukulele": {
+          "best": 2,
+          "firstRel": 8,
+          "firstRaw": 8
+        },
+        "en10-guitar": {
+          "best": 1,
+          "firstRel": 4,
+          "firstRaw": 4
+        },
+        "en10-ukulele": {
+          "best": 1,
+          "firstRel": 8,
+          "firstRaw": 8
+        }
+      }
+    },
+    "zh-guitar": {
+      "searches": 10,
+      "covered": 9,
+      "hasTier": {
+        "1": 3,
+        "2": 8,
+        "3": 2,
+        "4": 7
+      },
+      "cumulative": {
+        "tier1": 3,
+        "upTo2": 9,
+        "upTo3": 9
+      },
+      "bestTier": {
+        "1": 3,
+        "2": 6,
+        "3": 0,
+        "paidOnly": 0,
+        "nothing": 1
+      },
+      "medianFirstUsableRelRank": 3,
+      "medianFirstUsableRawRank": 3,
+      "firstUsableInTop3": 5,
+      "noUsableInTop10": 1,
+      "meanUsableVideosPerSearch": 1.9,
+      "perSearch": {
+        "zh01-guitar": {
+          "best": 1,
+          "firstRel": 4,
+          "firstRaw": 4
+        },
+        "zh02-guitar": {
+          "best": null,
+          "firstRel": null,
+          "firstRaw": null
+        },
+        "zh03-guitar": {
+          "best": 2,
+          "firstRel": 2,
+          "firstRaw": 2
+        },
+        "zh04-guitar": {
+          "best": 1,
+          "firstRel": 4,
+          "firstRaw": 4
+        },
+        "zh05-guitar": {
+          "best": 2,
+          "firstRel": 3,
+          "firstRaw": 3
+        },
+        "zh06-guitar": {
+          "best": 1,
+          "firstRel": 2,
+          "firstRaw": 2
+        },
+        "zh07-guitar": {
+          "best": 2,
+          "firstRel": 4,
+          "firstRaw": 4
+        },
+        "zh08-guitar": {
+          "best": 2,
+          "firstRel": 5,
+          "firstRaw": 5
+        },
+        "zh09-guitar": {
+          "best": 2,
+          "firstRel": 1,
+          "firstRaw": 1
+        },
+        "zh10-guitar": {
+          "best": 2,
+          "firstRel": 1,
+          "firstRaw": 1
+        }
+      }
+    },
+    "zh-ukulele": {
+      "searches": 10,
+      "covered": 5,
+      "hasTier": {
+        "1": 1,
+        "2": 4,
+        "3": 1,
+        "4": 5
+      },
+      "cumulative": {
+        "tier1": 1,
+        "upTo2": 4,
+        "upTo3": 5
+      },
+      "bestTier": {
+        "1": 1,
+        "2": 3,
+        "3": 1,
+        "paidOnly": 2,
+        "nothing": 3
+      },
+      "medianFirstUsableRelRank": 4,
+      "medianFirstUsableRawRank": 4,
+      "firstUsableInTop3": 2,
+      "noUsableInTop10": 5,
+      "meanUsableVideosPerSearch": 0.7,
+      "perSearch": {
+        "zh01-ukulele": {
+          "best": 3,
+          "firstRel": 4,
+          "firstRaw": 4
+        },
+        "zh02-ukulele": {
+          "best": 1,
+          "firstRel": 3,
+          "firstRaw": 3
+        },
+        "zh03-ukulele": {
+          "best": 4,
+          "firstRel": null,
+          "firstRaw": null
+        },
+        "zh04-ukulele": {
+          "best": 2,
+          "firstRel": 8,
+          "firstRaw": 8
+        },
+        "zh05-ukulele": {
+          "best": null,
+          "firstRel": null,
+          "firstRaw": null
+        },
+        "zh06-ukulele": {
+          "best": 2,
+          "firstRel": 6,
+          "firstRaw": 6
+        },
+        "zh07-ukulele": {
+          "best": null,
+          "firstRel": null,
+          "firstRaw": null
+        },
+        "zh08-ukulele": {
+          "best": 2,
+          "firstRel": 1,
+          "firstRaw": 1
+        },
+        "zh09-ukulele": {
+          "best": 4,
+          "firstRel": null,
+          "firstRaw": null
+        },
+        "zh10-ukulele": {
+          "best": null,
+          "firstRel": null,
+          "firstRaw": null
+        }
+      }
+    },
+    "en-guitar": {
+      "searches": 10,
+      "covered": 9,
+      "hasTier": {
+        "1": 5,
+        "2": 7,
+        "3": 1,
+        "4": 10
+      },
+      "cumulative": {
+        "tier1": 5,
+        "upTo2": 9,
+        "upTo3": 9
+      },
+      "bestTier": {
+        "1": 5,
+        "2": 4,
+        "3": 0,
+        "paidOnly": 1,
+        "nothing": 0
+      },
+      "medianFirstUsableRelRank": 5,
+      "medianFirstUsableRawRank": 5,
+      "firstUsableInTop3": 2,
+      "noUsableInTop10": 1,
+      "meanUsableVideosPerSearch": 1.5,
+      "perSearch": {
+        "en01-guitar": {
+          "best": 1,
+          "firstRel": 9,
+          "firstRaw": 10
+        },
+        "en02-guitar": {
+          "best": 2,
+          "firstRel": 5,
+          "firstRaw": 5
+        },
+        "en03-guitar": {
+          "best": 1,
+          "firstRel": 5,
+          "firstRaw": 6
+        },
+        "en04-guitar": {
+          "best": 1,
+          "firstRel": 4,
+          "firstRaw": 4
+        },
+        "en05-guitar": {
+          "best": 4,
+          "firstRel": null,
+          "firstRaw": null
+        },
+        "en06-guitar": {
+          "best": 2,
+          "firstRel": 5,
+          "firstRaw": 5
+        },
+        "en07-guitar": {
+          "best": 2,
+          "firstRel": 2,
+          "firstRaw": 2
+        },
+        "en08-guitar": {
+          "best": 2,
+          "firstRel": 5,
+          "firstRaw": 5
+        },
+        "en09-guitar": {
+          "best": 1,
+          "firstRel": 3,
+          "firstRaw": 3
+        },
+        "en10-guitar": {
+          "best": 1,
+          "firstRel": 4,
+          "firstRaw": 4
+        }
+      }
+    },
+    "en-ukulele": {
+      "searches": 10,
+      "covered": 9,
+      "hasTier": {
+        "1": 6,
+        "2": 6,
+        "3": 0,
+        "4": 6
+      },
+      "cumulative": {
+        "tier1": 6,
+        "upTo2": 9,
+        "upTo3": 9
+      },
+      "bestTier": {
+        "1": 6,
+        "2": 3,
+        "3": 0,
+        "paidOnly": 1,
+        "nothing": 0
+      },
+      "medianFirstUsableRelRank": 6,
+      "medianFirstUsableRawRank": 6,
+      "firstUsableInTop3": 0,
+      "noUsableInTop10": 1,
+      "meanUsableVideosPerSearch": 1.4,
+      "perSearch": {
+        "en01-ukulele": {
+          "best": 1,
+          "firstRel": 6,
+          "firstRaw": 6
+        },
+        "en02-ukulele": {
+          "best": 4,
+          "firstRel": null,
+          "firstRaw": null
+        },
+        "en03-ukulele": {
+          "best": 2,
+          "firstRel": 6,
+          "firstRaw": 6
+        },
+        "en04-ukulele": {
+          "best": 1,
+          "firstRel": 9,
+          "firstRaw": 9
+        },
+        "en05-ukulele": {
+          "best": 1,
+          "firstRel": 6,
+          "firstRaw": 6
+        },
+        "en06-ukulele": {
+          "best": 2,
+          "firstRel": 9,
+          "firstRaw": 9
+        },
+        "en07-ukulele": {
+          "best": 1,
+          "firstRel": 5,
+          "firstRaw": 5
+        },
+        "en08-ukulele": {
+          "best": 1,
+          "firstRel": 5,
+          "firstRaw": 5
+        },
+        "en09-ukulele": {
+          "best": 2,
+          "firstRel": 8,
+          "firstRaw": 8
+        },
+        "en10-ukulele": {
+          "best": 1,
+          "firstRel": 8,
+          "firstRaw": 8
+        }
+      }
+    }
+  },
+  "perSongVsEarlierHandRead": {
+    "both": 29,
+    "earlierOnly": [],
+    "classifierOnly": [],
+    "neither": 11
+  },
   "perSong": [
     {
       "song": "zh01",

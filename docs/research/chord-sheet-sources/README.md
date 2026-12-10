@@ -351,6 +351,7 @@ are counted, in YouTube's order.
 |---|---|---|---|---|---|
 | **At least one tier 1–3 video** | **9** | **5** | **8** | **9** | **31** |
 | ... counting no shortened links | 7 | 5 | 8 | 9 | 29 |
+| ... without the cross-song URL rule² | 9 | 5 | 9 | 9 | 32 |
 | Best tier is 1 (importable description) | 3 | 1 | 5 | 6 | 15 |
 | Best tier is 2 (free chord sheet) | 6 | 3 | 3 | 3 | 15 |
 | Best tier is 3 (free TAB) | 0 | 1 | 0 | 0 | 1 |
@@ -367,6 +368,10 @@ are counted, in YouTube's order.
 positions (with irrelevant results) gives the same medians, because YouTube put those lower. Without shortened
 links the medians are 4, 4, 4.5, 8 and 5.
 
+² Rule 3 drops a free link whose URL appears under two or more songs in the study. One search in
+the product cannot see that, so this row shows coverage without the rule. It adds one English
+guitar song: the link there is a single "free chord and lyric chart" URL used under four songs.
+
 Every one of the 20 songs is covered by at least one of its two searches (guitar or ukulele).
 
 Among the 394 relevant top-10 videos, 15 are tier 1, 30 tier 2, 6 tier 3, 49 tier 4 and 294
@@ -377,8 +382,9 @@ re-ranking, that video moves to the top in 31 of 40 searches.** Mandarin ukulele
 spot: 5 of 10 searches have nothing free in the top 10.
 
 **Agreement with the earlier hand read.** The [bottom line](#bottom-line-per-scenario) row
-"importable progression or free song-specific sheet link" was 70 / 50 / 80 / 90%. The classifier
-gives 7 / 5 / 8 / 9 of 10 without shortened links, which is the same. The gap in Mandarin
+"importable progression or free song-specific sheet link" was 70 / 50 / 80 / 90%. That row used
+hand-verified importables, including comments. The classifier, without shortened links, agrees
+with it on every one of the 40 searches: 29 covered by both and 11 by neither. The gap in Mandarin
 guitar (9 with shortened links) comes from one teacher's 完整樂譜 (full sheet) links. They go
 through reurl.cc, and their destination is unknown: it may be a free 91pu page or the teacher's
 shop. On the 74 videos whose links were hand-read earlier, the classifier agrees on 72. One of
@@ -399,12 +405,14 @@ predictions. The labels are in [`hand-labels-tiers.json`](hand-labels-tiers.json
 | Tier 3 (free TAB) | 5 | 3 |
 | Tier 4 (paid or gated) | 14 | 13 |
 | Not a sheet | 14 | 14 |
-| **All** | **47** | **41 (87%)** |
 
-Of the 19 links predicted free (tier 2 or 3), 14 are free sheets for the song by hand (74%).
-None of the 14 hand-labelled free sheets were missed. The sample is stratified, though, so that
-is not a recall figure. In the full frame, 788 of 987 links are "not a sheet", and most of them
-are obvious (gear, social).
+The figure that drives coverage is the free links: **14 of the 19 links predicted tier 2 or 3
+are free sheets for the song by hand (74%)**. Of the other five, two were really paid and three
+were not a sheet for this song. Paid links are right in 13 of 14. Overall the predicted and hand
+tier agree on 41 of 47, but the sample is stratified and includes 14 negatives, so 87% is not a
+precision for any one tier. None of the 14 hand-labelled free sheets were missed, but that is not
+a recall figure either. The frame excludes social, gear and similar hosts. Even so, 788 of its
+987 links are predicted "not a sheet", mostly support, lesson, merchandise and home-page links.
 
 The six errors:
 - a funnel link on a chord-site host whose label is only a tutorial blurb (predicted tier 2);
@@ -445,8 +453,9 @@ product would send only what the user types plus the instrument words. From the 
 - Without `relevanceLanguage=zh-Hant` and `regionCode=TW`, Mandarin results may lean more on
   Simplified-Chinese channels. The cache cannot show this.
 
-**The cache cannot tell what would replace these results.** The coverage figures above are an
-upper bound for title-only queries, until new searches are run.
+**The cache cannot tell what would replace these results.** For title-only queries, the coverage
+figures above are likely optimistic, but by an unmeasured amount and not certainly. Dropping the
+artist would also drop the same-artist noise. Only new searches can settle it.
 
 ### Query templates
 
@@ -501,6 +510,8 @@ in a separate folder so the two sets never mix.
 - Tiers come from link text and URL only. A tier 2 link may still lead to an e-mail gate or a
   shop, and a shortened link may lead anywhere. The table shows both counts, with and without
   shortened links.
+- The cross-song URL rule uses all 40 searches, which the product cannot do. Without it,
+  coverage is 32 of 40 rather than 31.
 - Tier 4 does not need to be song-specific: a channel's Patreon home page labelled "TABS" counts.
   So "only paid" means "the creator sells sheets", not "this song's sheet is for sale".
 - Tier 1 is the heuristic from the first study, which was right in 19 of 20 hand checks. It was
