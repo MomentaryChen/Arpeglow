@@ -1,0 +1,174 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  chordTimeline,
+  eventIndexAtBeat,
+  parseChordSheet,
+  serializeChordSheet,
+  sheetChords,
+  transposeSheet,
+  type SheetLine,
+} from './chordSheet';
+
+const SONG = [
+  '{title: 小星星}',
+  '{artist: 童謠}',
+  '{key: C}',
+  '{tempo: 90}',
+  '{time: 4/4}',
+  '',
+  '{start_of_verse}',
+  '[C]一閃一閃[F]亮晶[C]晶',
+  '[F]滿天都是[C]小星[G]星',
+  '{end_of_verse}',
+  '',
+  '[Chorus]',
+  'Twinkle [C]twinkle little [G7]star',
+  '| C | F G | | C/E |',
+  '{c: 輕一點}',
+].join('\n');
+
+test('parseChordSheet：資訊、段落、歌詞與小節', () => {
+  const s = parseChordSheet(SONG);
+  assert.deepEqual(s.meta, { title: '小星星', artist: '童謠', key: 'C', tempo: 90, time: { num: 4, den: 4 } });
+  assert.deepEqual(s.lines.map((l) => l.kind), ['blank', 'section', 'lyrics', 'lyrics', 'sectionEnd', 'blank', 'section', 'lyrics', 'bars', 'comment']);
+  const verse = s.lines[2] as Extract<SheetLine, { kind: 'lyrics' }>;
+  assert.equal(verse.section, 'verse');
+  assert.deepEqual(verse.segments, [
+    { chord: 'C', text: '一閃一閃' },
+    { chord: 'F', text: '亮晶' },
+    { chord: 'C', text: '晶' },
+  ]);
+  const latin = s.lines[7] as Extract<SheetLine, { kind: 'lyrics' }>;
+  assert.equal(latin.section, 'Chorus');
+  assert.deepEqual(latin.segments, [{ text: 'Twinkle ' }, { chord: 'C', text: 'twinkle little ' }, { chord: 'G7', text: 'star' }]);
+  const bars = s.lines[8] as Extract<SheetLine, { kind: 'bars' }>;
+  assert.deepEqual(bars.segments, [
+    { chord: 'C', text: '', bar: 0 },
+    { chord: 'F', text: '', bar: 1 },
+    { chord: 'G', text: '', bar: 1 },
+    { text: '', bar: 2 },
+    { chord: 'C/E', text: '', bar: 3 },
+  ]);
+  assert.deepEqual(s.lines[9], { kind: 'comment', text: '輕一點', raw: '{c: 輕一點}' });
+});
+
+test('段落標籤的幾種寫法', () => {
+  const s = parseChordSheet('主歌:\n副歌：\n{chorus}\n{section: 橋段}\n{start_of_bridge: Bridge 2}\n[Verse 1]\n[Am]');
+  const labels = s.lines.filter((l) => l.kind === 'section').map((l) => (l as { label: string }).label);
+  assert.deepEqual(labels, ['主歌', '副歌', 'chorus', '橋段', 'Bridge 2', 'Verse 1']);
+  // 整行只有一個方括號，裡面是和弦 → 是和弦，不是段落
+  assert.deepEqual(s.lines[6], { kind: 'lyrics', segments: [{ chord: 'Am', text: '' }], section: 'Verse 1' });
+  // 看不懂的和弦單獨一行（例如 [N.C.]、[Cmaj13]）會被當成段落標籤
+  const nc = parseChordSheet('[N.C.]\n[C]啦');
+  assert.deepEqual(nc.lines[0], { kind: 'section', label: 'N.C.', raw: '[N.C.]' });
+  assert.equal((nc.lines[1] as Extract<SheetLine, { kind: 'lyrics' }>).section, 'N.C.');
+});
+
+test('看不懂的和弦：標 invalid、不移調、時間軸跳過、原樣寫回', () => {
+  const s = parseChordSheet('[N.C.]啦啦[C]啦[Xyz]啦\n| C Foo |');
+  const line = s.lines[0] as Extract<SheetLine, { kind: 'lyrics' }>;
+  assert.deepEqual(line.segments[0], { chord: 'N.C.', text: '啦啦', invalid: true });
+  assert.deepEqual(line.segments[2], { chord: 'Xyz', text: '啦', invalid: true });
+  const up = transposeSheet(s, 2);
+  assert.equal(serializeChordSheet(up), '[N.C.]啦啦[D]啦[Xyz]啦\n| D Foo |');
+  const tl = chordTimeline(s);
+  assert.deepEqual(tl.events.map((e) => e.chord), ['C', 'C']);
+  assert.deepEqual(sheetChords(s), ['C', 'C']);
+});
+
+test('CRLF、前後空白、沒有和弦的文字行', () => {
+  const s = parseChordSheet('{title: A}\r\n  [C]啦 [G]啦\r\n純歌詞\r\n');
+  assert.equal(s.meta.title, 'A');
+  assert.deepEqual((s.lines[0] as Extract<SheetLine, { kind: 'lyrics' }>).segments, [
+    { text: '  ' },
+    { chord: 'C', text: '啦 ' },
+    { chord: 'G', text: '啦' },
+  ]);
+  assert.deepEqual((s.lines[1] as Extract<SheetLine, { kind: 'lyrics' }>).segments, [{ text: '純歌詞' }]);
+  assert.deepEqual(s.lines[2], { kind: 'blank' });
+});
+
+test('資訊指令：別名、capo、beats、看不懂的指令保留', () => {
+  const s = parseChordSheet('{t: X}\n{st: Y}\n{capo: 2}\n{beats: 2}\n{time: 6/8}\n{tempo: abc}\n{foo: bar}');
+  assert.deepEqual(s.meta, { title: 'X', artist: 'Y', capo: 2, beatsPerChord: 2, time: { num: 6, den: 8 } });
+  assert.deepEqual(s.lines, [{ kind: 'directive', raw: '{tempo: abc}' }, { kind: 'directive', raw: '{foo: bar}' }]);
+});
+
+test('serialize → parse 得到相同模型', () => {
+  const s = parseChordSheet(SONG + '\n{foo}\n# 註解\n| Am | | |');
+  const again = parseChordSheet(serializeChordSheet(s));
+  assert.deepEqual(again, s);
+  // 寫回的資訊指令用全名
+  assert.match(serializeChordSheet(parseChordSheet('{t: X}')), /^\{title: X\}$/);
+});
+
+test('transposeSheet：整首同一套拼法、key 一起移、capo 不動、原物件不變', () => {
+  const s = parseChordSheet('{key: C}\n{capo: 1}\n[C]a[G/B]b[Am]c\n| F | Bb |');
+  const up = transposeSheet(s, 1);
+  assert.equal(up.meta.key, 'Db');
+  assert.equal(up.meta.capo, 1);
+  assert.deepEqual(sheetChords(up), ['Db', 'Ab/C', 'Bbm', 'Gb', 'B']);
+  const sharp = transposeSheet(s, 2);
+  assert.equal(sharp.meta.key, 'D');
+  assert.deepEqual(sheetChords(sharp), ['D', 'A/C#', 'Bm', 'G', 'C']);
+  assert.deepEqual(sheetChords(transposeSheet(s, 1, { flats: false })), ['C#', 'G#/C', 'A#m', 'F#', 'B']);
+  assert.deepEqual(sheetChords(s), ['C', 'G/B', 'Am', 'F', 'Bb']);
+  // 沒有 key 就用第一個和弦當調
+  assert.deepEqual(sheetChords(transposeSheet(parseChordSheet('[Am]x[E]y'), 1)), ['Bbm', 'F']);
+});
+
+test('chordTimeline：歌詞每個和弦一小節，小節行平分，空小節延續前一個', () => {
+  const s = parseChordSheet(SONG);
+  const tl = chordTimeline(s);
+  assert.equal(tl.beatsPerBar, 4);
+  assert.equal(tl.beatsPerChord, 4);
+  const summary = tl.events.map((e) => [e.chord, e.startBeat, e.beats]);
+  assert.deepEqual(summary, [
+    ['C', 0, 4], ['F', 4, 4], ['C', 8, 4],
+    ['F', 12, 4], ['C', 16, 4], ['G', 20, 4],
+    ['C', 24, 4], ['G7', 28, 4],
+    ['C', 32, 4], ['F', 36, 2], ['G', 38, 6], ['C/E', 44, 4],
+  ]);
+  assert.equal(tl.totalBeats, 48);
+  const g7 = tl.events[7];
+  assert.deepEqual([g7.line, g7.segment, g7.bar, g7.section], [7, 2, null, 'Chorus']);
+  const ce = tl.events[11];
+  assert.deepEqual([ce.line, ce.segment, ce.bar], [8, 4, 3]);
+});
+
+test('chordTimeline：拍號、{beats}、opts 覆寫；事件依序、不重疊、加總等於總拍數', () => {
+  const s = parseChordSheet('{time: 3/4}\n{beats: 2}\n[C]a[G]b\n| C G Am |');
+  const tl = chordTimeline(s);
+  assert.deepEqual(tl.events.map((e) => [e.startBeat, e.beats]), [[0, 2], [2, 2], [4, 1], [5, 1], [6, 1]]);
+  assert.equal(tl.totalBeats, 7);
+  const o = chordTimeline(s, { beatsPerChord: 1, beatsPerBar: 4 });
+  assert.equal(o.totalBeats, 6);
+  for (const t of [tl, o, chordTimeline(parseChordSheet(SONG)), chordTimeline(parseChordSheet('| C D E |'))]) {
+    let at = 0;
+    for (const e of t.events) {
+      assert.ok(Math.abs(e.startBeat - at) < 1e-9);
+      at = e.startBeat + e.beats;
+    }
+    assert.ok(Math.abs(at - t.totalBeats) < 1e-9);
+  }
+  // 三個和弦平分四拍：起點用乘的，不累加
+  const thirds = chordTimeline(parseChordSheet('| C D E |')).events;
+  assert.equal(thirds[2].startBeat, (2 * 4) / 3);
+});
+
+test('chordTimeline：開頭的空小節是休息，不是和弦', () => {
+  const tl = chordTimeline(parseChordSheet('| | C |'));
+  assert.deepEqual(tl.events.map((e) => [e.chord, e.startBeat, e.beats]), [['C', 4, 4]]);
+  assert.equal(tl.totalBeats, 8);
+});
+
+test('eventIndexAtBeat', () => {
+  const { events } = chordTimeline(parseChordSheet('| C | F G |'));
+  assert.equal(eventIndexAtBeat(events, -1), -1);
+  assert.equal(eventIndexAtBeat(events, 0), 0);
+  assert.equal(eventIndexAtBeat(events, 3.99), 0);
+  assert.equal(eventIndexAtBeat(events, 4), 1);
+  assert.equal(eventIndexAtBeat(events, 6.5), 2);
+  assert.equal(eventIndexAtBeat(events, 8), -1);
+});
