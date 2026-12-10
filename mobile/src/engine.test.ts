@@ -113,6 +113,19 @@ test('practice: one hand only, seek resets the statistics, stop returns to liste
   assert.equal(e.currentPractice, null);
 });
 
+test('practice: ukulele melody folds pitch 48 to 60, and pressing 60 completes the step', async () => {
+  const { e } = await setup([n(48, 0.2)]);
+  e.chooseInstrument('ukulele');
+  e.chooseMethod('melody');
+  e.startPractice();
+  assert.equal(e.getSnapshot().instrument, 'ukulele');
+  assert.equal(e.getSnapshot().method, 'melody');
+  assert.deepEqual(e.currentPractice!.current?.pitches, [60]);
+  e.pressScreenKey(60);
+  assert.equal(e.currentPractice!.idx, 1);
+  assert.equal(e.getSnapshot().finished, true);
+});
+
 test('screen keys feed the hub as source "screen" and are not sounded twice', async () => {
   const { e, hub, ctx } = await setup([n(60, 0)]);
   const sources: string[] = [];
