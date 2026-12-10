@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { getAudioContext } from './audio';
 import type { Note } from './engine';
 import { useMidiHub } from './MidiDevicePanel';
@@ -108,6 +108,28 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   const [stageZoom, setStageZoom] = useState(loadStageZoom);
   const [full, setFull] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
+  // 滿版時先用視窗剩下的高度排譜和瀑布，畫面放大才把這塊撐高、在裡面捲動
+  useLayoutEffect(() => {
+    const root = stageRef.current;
+    const slot = root?.querySelector('.stage-slot');
+    const fit = root?.querySelector('.stage-fit');
+    if (!(slot instanceof HTMLElement) || !(fit instanceof HTMLElement)) return;
+    if (!full) {
+      fit.style.height = '';
+      return;
+    }
+    const apply = () => {
+      const h = slot.clientHeight;
+      if (h > 0) fit.style.height = `${h}px`;
+    };
+    apply();
+    const ro = new ResizeObserver(apply);
+    ro.observe(slot);
+    return () => {
+      ro.disconnect();
+      fit.style.height = '';
+    };
+  }, [full]);
   const [markA, setMarkA] = useState<number | null>(null);
   const [markB, setMarkB] = useState<number | null>(null);
   const [piano, setPiano] = useState<PianoState>('loading');
@@ -711,6 +733,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         </span>
       </div>
 
+      <div className="stage-slot">
       <div className="stage-fit">
       {practice.on && (
         <PracticeBar
@@ -738,6 +761,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         />
       )}
 
+      <div className="stage-views">
       {views.has('staff') && (
         <Suspense fallback={<div className="roll staff staff-loading muted small">載入五線譜…</div>}>
           <StaffView
@@ -748,6 +772,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
             onSeek={seek}
             onBpm={timing && !timing.assumed ? undefined : setBpm}
             practice={practice.practice}
+            fitToBox={full}
           />
         </Suspense>
       )}
@@ -773,6 +798,8 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           ) : undefined
         }
       />
+      </div>
+      </div>
       </div>
       {scoreOpen && (
         <Suspense fallback={<div className="score-overlay"><div className="score-busy muted">載入樂譜…</div></div>}>

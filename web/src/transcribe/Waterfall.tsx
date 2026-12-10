@@ -478,7 +478,7 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
 
   return (
     <div className="fall" ref={boxRef}>
-      <canvas ref={canvasRef} style={{ width: size.w, height: size.h }} />
+      <canvas ref={canvasRef} />
     </div>
   );
 }

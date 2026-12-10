@@ -3,6 +3,7 @@ import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import type { Hand } from '@arpeglow/midi-core/practice';
 import { playerContext, pianoSamples } from '../audio/context';
+import { centsText, pitchName, setMicMonitor, startMic, stopMic, useMic } from '../audio/micPitch';
 import { Engine, SPEEDS, type Song } from '../engine';
 import { fitRange, maxWhiteKeys, shiftRange, type KeyRange } from '../keyboard/layout';
 import { fakeMidiAccess, midiHub } from '../midi/hub';
@@ -41,6 +42,9 @@ export function PlayerScreen({ song, onBack }: { song: Song; onBack: () => void 
       engine.dispose();
     };
   }, [engine]);
+  useEffect(() => stopMic, []);
+
+  const mic = useMic();
 
   const snap = useSyncExternalStore(engine.subscribe, engine.getSnapshot);
   const position = usePosition(engine);
@@ -106,6 +110,30 @@ export function PlayerScreen({ song, onBack }: { song: Song; onBack: () => void 
         <Button label="▶" onPress={() => setRange((r) => shiftRange(r, 7))} accessibilityLabel="鍵盤往高音移一個八度" />
       </View>
 
+      <View style={styles.bar}>
+        <Button
+          label={mic.status === 'on' ? '🎤 關閉' : mic.status === 'starting' ? '🎤 開啟中' : '🎤 麥克風'}
+          onPress={() => void (mic.status === 'on' ? stopMic() : startMic())}
+          primary={mic.status !== 'on'}
+          accessibilityLabel={mic.status === 'on' ? '關閉麥克風' : '開啟麥克風，用哼唱或吹奏彈奏'}
+        />
+        {mic.status === 'on' && (
+          <>
+            <Text style={styles.micNote}>
+              {mic.held != null ? pitchName(mic.held) : mic.pitch != null ? `${pitchName(mic.pitch)} 確認中` : '在聽'}
+              {mic.pitch != null ? ` · ${centsText(mic.cents)}` : ''}
+            </Text>
+            <Button
+              label={mic.monitor ? '鋼琴聲：開' : '鋼琴聲：關'}
+              onPress={() => setMicMonitor(!mic.monitor)}
+              accessibilityLabel="麥克風聽到的音要不要用內建鋼琴發聲"
+            />
+            <Text style={ui.small}>戴耳機，避免鋼琴被麥克風再聽一次</Text>
+          </>
+        )}
+        {mic.error != null && <Text style={styles.micError}>{mic.status === 'denied' ? '沒有麥克風權限' : mic.error}</Text>}
+      </View>
+
       <Stage engine={engine} range={range} />
 
       {practice && snap.finished && stats && (
@@ -135,6 +163,8 @@ const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 6, flexWrap: 'wrap' },
   play: { width: 52 },
   time: { color: colors.muted, fontVariant: ['tabular-nums'], fontSize: 13, minWidth: 36, textAlign: 'center' },
+  micNote: { color: colors.text, fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  micError: { color: colors.red, fontSize: 13 },
   result: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   card: { backgroundColor: colors.panel, borderColor: colors.border, borderWidth: 1, borderRadius: 16, padding: 20, minWidth: 280, alignItems: 'center' },
   cardTitle: { color: colors.text, fontSize: 22, fontWeight: '800' },

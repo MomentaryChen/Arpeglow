@@ -717,10 +717,89 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 .stage-controls button.on { background: var(--accent); color: var(--on-accent); }
 .stage-controls .step-value { min-width: 3.4em; text-align: center; font-variant-numeric: tabular-nums; font-size: 13px; }
 .stage-fit { zoom: var(--stage-zoom, 1); }
-.preview.stage-full { position: fixed; inset: 0; z-index: 80; overflow: auto; background: var(--bg); padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
-.preview:fullscreen { background: var(--bg); overflow: auto; padding: 12px 16px 16px; width: 100%; height: 100%; }
-.preview.stage-full .kbd, .preview:fullscreen .kbd { height: 168px; }
-.preview.stage-full .fall, .preview:fullscreen .fall { height: min(46vh, 520px); }
+.stage-views { display: flex; flex-direction: column; min-width: 0; }
+/* 滿版是一整頁：控制列留在上面，譜、瀑布、鍵盤分掉剩下的高度，不再把頁面撐出去 */
+.preview.stage-full,
+.preview:fullscreen {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.preview.stage-full {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: var(--bg);
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+}
+.preview:fullscreen {
+  background: var(--bg);
+  padding: 12px 16px 16px;
+  width: 100%;
+  height: 100%;
+}
+.preview.stage-full > .player-bar,
+.preview.stage-full > .view-bar,
+.preview:fullscreen > .player-bar,
+.preview:fullscreen > .view-bar { flex: none; }
+.preview.stage-full > .stage-slot,
+.preview:fullscreen > .stage-slot {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+}
+.preview.stage-full .stage-fit,
+.preview:fullscreen .stage-fit {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.preview.stage-full .stage-views,
+.preview:fullscreen .stage-views {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+.preview.stage-full .practice-bar,
+.preview:fullscreen .practice-bar { flex: none; }
+.preview.stage-full .practice-result,
+.preview:fullscreen .practice-result { flex: none; max-height: 28%; overflow: auto; }
+.preview.stage-full .stage-views > .roll,
+.preview:fullscreen .stage-views > .roll {
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: calc(100% - 120px);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.preview.stage-full .stage-views:has(.fall) > .roll,
+.preview:fullscreen .stage-views:has(.fall) > .roll { max-height: 46%; }
+.preview.stage-full .roll-tools,
+.preview:fullscreen .roll-tools { flex: none; }
+.preview.stage-full .staff .staff-view,
+.preview:fullscreen .staff .staff-view { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.preview.stage-full .roll:not(.staff) .roll-scroll,
+.preview:fullscreen .roll:not(.staff) .roll-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.preview.stage-full .stage-views > .kbd-scroll,
+.preview:fullscreen .stage-views > .kbd-scroll { flex: none; min-height: 0; }
+.preview.stage-full .stage-views > .kbd-scroll.with-fall,
+.preview:fullscreen .stage-views > .kbd-scroll.with-fall {
+  flex: 1.15 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.preview.stage-full .stage-views > .kbd-legend,
+.preview:fullscreen .stage-views > .kbd-legend { flex: none; }
+.preview.stage-full .kbd,
+.preview:fullscreen .kbd { flex: none; height: clamp(96px, 14vh, 140px); }
+.preview.stage-full .fall,
+.preview:fullscreen .fall { flex: 1 1 0; height: 0; min-height: 0; overflow: hidden; }
 body:has(.preview.stage-full) { overflow: hidden; }
 .view-bar .roll-zoom { display: inline-flex; align-items: center; gap: 2px; }
 .view-title { font-size: 13px; font-weight: 600; }
@@ -728,7 +807,7 @@ body:has(.preview.stage-full) { overflow: hidden; }
 .roll + .roll, .roll + .kbd-scroll { margin-top: 10px; }
 .kbd-scroll.with-fall { border-radius: 12px; }
 .fall { position: relative; min-width: 720px; height: 340px; border-bottom: 1px solid var(--border); }
-.fall canvas { display: block; }
+.fall canvas { display: block; width: 100%; height: 100%; }
 @media (max-width: 640px) {
   .fall { height: 280px; }
   .view-title .hint { display: none; }
@@ -881,6 +960,13 @@ body:has(.preview.stage-full) { overflow: hidden; }
 .kbd-white.wrong { background: #f87171; }
 .kbd-black.wrong { background: #dc2626; box-shadow: none; }
 .midi-monitor { display: flex; align-items: center; gap: 6px; margin-top: 10px; cursor: pointer; }
+.mic-pitch { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.mic-pitch-title { margin: 0 0 6px; font-size: 15px; }
+.mic-connect { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+.mic-readout { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; }
+.mic-note { font-variant-numeric: tabular-nums; min-width: 2.5ch; }
+.mic-meter { width: 88px; height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.mic-meter span { display: block; height: 100%; background: var(--accent); }
 /* 錄音 */
 .midi-rec { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .midi-rec + p { margin: 12px 0 0; }
