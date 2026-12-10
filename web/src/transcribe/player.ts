@@ -1,25 +1,10 @@
 import type { Note } from './engine';
 import { MidiOutScheduler, type MidiSink } from '@arpeglow/midi-core/midiOut';
-import { beatsInRange, scheduleClick, SteadyPulse } from './metronome';
+import { alignedFirstBeat, beatsInRange, scheduleClick, SteadyPulse, type PulseAlign } from './metronome';
 import { nearestSample, type PianoSamples } from './piano';
 
 const LOOKAHEAD_SEC = 0.4;
 
-/** 節奏模式的拍點對照：ctx 時間 ctxAt 是歌曲時間 songAt；origin 是第一拍的歌曲時間 */
-export interface PulseAlign {
-  ctxAt: number;
-  songAt: number;
-  origin: number;
-}
-
-/** from（ctx 時間）之後的第一拍：ctx 時間與它在小節裡是第幾拍 */
-export function alignedFirstBeat(from: number, bpm: number, beatsPerBar: number, rate: number, a: PulseAlign): { at: number; index: number } {
-  const beat = 60 / bpm;
-  const songFrom = a.songAt + (from - a.ctxAt) * rate;
-  const k = Math.ceil((songFrom - a.origin) / beat - 1e-6);
-  const bars = Math.max(1, Math.round(beatsPerBar));
-  return { at: a.ctxAt + (a.origin + k * beat - a.songAt) / rate, index: ((k % bars) + bars) % bars };
-}
 const TICK_MS = 100;
 /** 送到 MIDI 輸出裝置：更短的預排（送出去就收不回來），見 midiOut.ts */
 const MIDI_TICK_MS = 25;

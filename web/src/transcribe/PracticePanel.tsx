@@ -160,6 +160,11 @@ interface Options {
   rateRef: { current: number };
   /** 有效的 A–B。播到 B 就回到 A，這一輪的統計清掉重來 */
   loopRef: { current: { a: number; b: number } | null };
+  /**
+   * 節奏模式：現在聽得到拍子（節拍器開著）。聽得到才扣延遲校準：校準量的是「喇叭出聲 → 你聽到 → 按鍵」，
+   * 節拍器關著時是看瀑布彈，畫面沒有這段聲音延遲，扣了反而每一下都會偏早。沒給就當聽得到
+   */
+  audibleRef?: { current: boolean };
   /** 有勾預備拍時，開始練習前先響一個小節。回傳預備拍之後那一拍的 AudioContext 時間（節奏模式從那一拍開始走） */
   countInRef: { current: (() => Promise<number | void>) | null };
   /** false：這一頁只練鋼琴（轉譜頁要跟原音對照）。記住的樂器不動，回到練習頁照舊 */
@@ -176,7 +181,7 @@ interface Options {
  * 跟彈練習的狀態與時鐘：播放位置由這裡推進（不經過 Player，不發聲），停在下一組音等使用者在琴上彈對。
  * 輸入來自 midiHub 的 MIDI 輸入裝置。
  */
-export function usePractice({ notes, duration, position, setPosition, stopPlayback, rateRef, loopRef, countInRef, instruments = true, sourceInstrument = null, fixedInstrument = null, fingeringFor = null }: Options) {
+export function usePractice({ notes, duration, position, setPosition, stopPlayback, rateRef, loopRef, countInRef, instruments = true, sourceInstrument = null, fixedInstrument = null, fingeringFor = null, audibleRef }: Options) {
   const [on, setOn] = useState(false);
   const [running, setRunning] = useState(false);
   const [counting, setCounting] = useState(false);
@@ -198,8 +203,10 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
   const modeRef = useRef(effectiveMode);
   modeRef.current = effectiveMode;
   const latencyMs = latency?.ms ?? deviceMs;
+  /** 這次按鍵要扣的延遲（ms）：聽得到拍子才扣 */
+  const latencyApplied = audibleRef?.current ?? true;
   const latencyRef = useRef(latencyMs);
-  latencyRef.current = latencyMs;
+  latencyRef.current = latencyApplied ? latencyMs : 0;
   const clockRef = useRef<RhythmClock | null>(null);
   const runningRef = useRef(false);
   const calibratingRef = useRef<(() => void) | null>(null);
@@ -389,6 +396,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
         return;
       }
       remember(PIANO_LATENCY_KEY, JSON.stringify(cal));
+      if (import.meta.env.DEV) delete (window as unknown as { __pianoCalibration?: unknown }).__pianoCalibration;
       setLatency(cal);
       setCalibration({ phase: 'done', ms: cal.ms });
     }, (last - ctx.currentTime + PIANO_LATENCY_OPTIONS.maxLate + 0.15) * 1000);
@@ -404,6 +412,12 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
       }
     };
     setCalibration({ phase: 'running', taps: 0, total: plan.count });
+    // 開發模式給端對端測試：要跟的那幾下嘀嗒在 performance.now() 的哪一毫秒響。正式 build 會拿掉
+    if (import.meta.env.DEV) {
+      (window as unknown as { __pianoCalibration?: unknown }).__pianoCalibration = {
+        clicksPerf: () => counted.map((t) => performance.now() + (t - ctx.currentTime) * 1000),
+      };
+    }
   }
 
   // 離開頁面時停掉校準
@@ -622,6 +636,8 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
     /** 用的延遲（ms）：校準過用校準的，沒有就用瀏覽器回報的輸出延遲 */
     latencyMs,
     latencyCalibrated: latency !== null,
+    /** 現在有沒有扣延遲（節拍器開著才扣） */
+    latencyApplied,
     calibration,
     calibrate,
     micIgnored,
@@ -732,6 +748,7 @@ function RhythmLatency({ state }: { state: PracticeState }) {
       <span className="tool-label">延遲</span>
       <span className="small" title="按鍵的時間會先減掉這段，再跟拍子比。藍牙耳機的延遲通常比較大，換了喇叭或耳機請重新校準">
         {state.latencyMs} ms{state.latencyCalibrated ? '' : '（裝置估計，未校準）'}
+        {!state.latencyApplied && <span className="muted">（節拍器關著：照畫面彈，不扣延遲）</span>}
       </span>
       <button type="button" className="btn" onClick={state.calibrate}>
         {c.phase === 'running' ? '取消校準' : state.latencyCalibrated ? '重新校準' : '校準延遲'}

@@ -152,3 +152,40 @@ test('節奏模式放慢到 ×0.5：差多少以真實時間（你手上的毫�
   expectShown(shown[0], '準', 40);
   expectShown(shown[1], '晚了', 120);
 });
+
+test('延遲校準：跟著嘀嗒在琴上按，存在 yt2midi.pianoLatency，不動和弦的 yt2midi.chordLatency', async ({ page }) => {
+  await mockPianoApi(page);
+  await startAsPiano(page);
+  const chord = JSON.stringify({ ms: 321, spreadMs: 4, used: 8, at: 2 });
+  await page.addInitScript((v) => {
+    try {
+      if (!localStorage.getItem('yt2midi.chordLatency')) localStorage.setItem('yt2midi.chordLatency', v);
+    } catch {}
+  }, chord);
+  await openWithMidiMock(page);
+  await page.getByRole('radiogroup', { name: '跟彈模式' }).getByLabel('節奏').check();
+  const box = page.getByRole('group', { name: '節奏延遲校準' }).first();
+  await box.getByRole('button', { name: '重新校準' }).click();
+  await expect(box.getByRole('button', { name: '取消校準' })).toBeVisible();
+  await expect(box).toContainText('跟著嘀嗒在琴上按任一個鍵');
+
+  // 每一下嘀嗒之後 60 ms 按（timeStamp 指定在那一刻）
+  await page.evaluate(async () => {
+    const w = window as unknown as {
+      __pianoCalibration: { clicksPerf(): number[] };
+      midiMock: { send(d: number[], ts?: number): void };
+    };
+    for (const click of w.__pianoCalibration.clicksPerf()) {
+      const target = click + 60;
+      while (performance.now() < target) await new Promise((r) => setTimeout(r, 4));
+      w.midiMock.send([0x90, 60, 100], target);
+      w.midiMock.send([0x80, 60, 0], target + 50);
+    }
+  });
+  await expect(box).toContainText('校準完成', { timeout: 10_000 });
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('yt2midi.pianoLatency') ?? 'null'));
+  expect(Math.abs(saved.ms - 60)).toBeLessThanOrEqual(15);
+  expect(saved.used).toBeGreaterThanOrEqual(5);
+  await expect(box.getByRole('button', { name: '重新校準' })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('yt2midi.chordLatency'))).toBe(chord);
+});

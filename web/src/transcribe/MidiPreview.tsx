@@ -175,6 +175,9 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   const originalRef = useRef(original);
   originalRef.current = original;
   const countInRef = useRef<(() => Promise<number | void>) | null>(null);
+  /** 節拍器開著：節奏模式聽得到拍子，按鍵才扣延遲校準 */
+  const metroRef = useRef(metro);
+  metroRef.current = metro;
   const playerRef = useRef<Player | null>(null);
   /** 跟彈練習：開著時播放位置由練習的時鐘推進，不經過 Player。樂器也在這裡選 */
   const practice = usePractice({
@@ -192,6 +195,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     rateRef,
     loopRef,
     countInRef,
+    audibleRef: metroRef,
     // 轉譜頁要跟原音對照，維持鋼琴
     instruments: original === null && !fixedInstrument,
     sourceInstrument,
