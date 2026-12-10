@@ -348,9 +348,9 @@
   "en10-guitar:ILU8SXGzaDU:comment": {
    "source": "comment",
    "cls": "progression",
-   "correctLooking": false,
+   "correctLooking": true,
    "capoOrKey": false,
-   "note": "viewer comment, verse chords do not match the video's version"
+   "note": "viewer comment, per-section chord lines; matches the video's own simplified C-Am verse"
   },
   "en10-ukulele:ViFBCpxzoAE:comment": {
    "source": "comment",

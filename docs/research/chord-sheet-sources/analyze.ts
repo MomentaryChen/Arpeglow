@@ -132,6 +132,8 @@ function scenario(lang: Lang, inst: Instrument) {
       importableAny: descYes.length + commentYes.length > 0,
       importableVerified: [...descYes.map((r) => verified(r, 'desc')), ...commentYes.map((r) => verified(r, 'comment'))].some((x) => x === true),
       chordLibraryLink: mine.some((r) => has(r, 'chord_library')),
+      // a library link that points at this song (not the site's home page or a song list), read by hand
+      songChordLibraryLink: mine.some((r) => has(r, 'chord_library') && labels?.links[key(r)]?.songSpecific),
       sheetLink: mine.some((r) => r.links.some((l) => l.sheet)),
       freeSheetLink: mine.some((r) => r.links.some((l) => l.sheet && FREE.includes(l.cls))),
       paidLink: mine.some((r) => has(r, 'paid')),
@@ -186,6 +188,7 @@ function scenario(lang: Lang, inst: Instrument) {
       songsWithImportable: pct(perSong.filter((s) => s.importableAny).length, songs.length),
       songsWithImportableVerified: labels ? pct(perSong.filter((s) => s.importableVerified).length, songs.length) : null,
       songsWithChordLibraryLink: pct(perSong.filter((s) => s.chordLibraryLink).length, songs.length),
+      songsWithSongSpecificChordLibraryLinkHand: pct(perSong.filter((s) => s.songChordLibraryLink).length, songs.length),
       songsWithSheetLabelledLink: pct(perSong.filter((s) => s.sheetLink).length, songs.length),
       songsWithFreeLookingSheetLink: pct(perSong.filter((s) => s.freeSheetLink).length, songs.length),
       songsWithPaidLink: pct(perSong.filter((s) => s.paidLink).length, songs.length),
@@ -229,6 +232,8 @@ if (labels) {
   };
 }
 
+const descImportable = rows.filter((r) => r.relRank != null && r.relRank < TOP && importable(r.desc.cls));
+const descChannels = new Set(descImportable.map((r) => r.channelId)).size;
 const importableVideos = rows.filter((r) => r.relRank != null && r.relRank < TOP && (importable(r.desc.cls) || (r.comments?.best && importable(r.comments.best.cls))));
 const channelCounts: Record<string, number> = {};
 for (const r of importableVideos) channelCounts[r.channelId] = (channelCounts[r.channelId] ?? 0) + 1;
@@ -244,6 +249,8 @@ const out = {
   quotaPerImportableVideo: quotaUsed && importableVideos.length ? Math.round(quotaUsed / importableVideos.length) : null,
   channelsWithImportable: Object.keys(channelCounts).length,
   channelsWithImportableInTwoOrMoreSearches: repeatChannels,
+  importableDescriptionsTop10: descImportable.length,
+  channelsWithImportableDescription: descChannels,
   handCheck,
   scenarios,
 };

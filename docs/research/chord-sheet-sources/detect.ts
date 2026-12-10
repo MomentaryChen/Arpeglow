@@ -154,7 +154,7 @@ export interface ChordReport {
 }
 
 const CAPO_RE = /capo|移調夾|移调夹|變調夾|变调夹|夾\s*\d|夹\s*\d|[1-9]\s*格|fret\s*\d/i;
-const KEY_RE = /\bkey\s*(?:of|:|：|=)?\s*[A-G][#b]?m?\b|原調|原调|[A-G][#b]?\s*調|[A-G][#b]?调|選調|选调|\bin the key\b|tuning/i;
+const KEY_RE = /\bkey\s*(?:of|:|：|=)?\s*[A-G][#b]?m?\b|原調|原调|[A-G][#b]?\s*調|[A-G][#b]?调|選調|选调|\bin the key\b/i;
 const LIST_LABEL_RE = /chords?\s*(used|needed|you need|in this song)?\s*[:：]|和弦\s*[:：]|用到的和弦|使用和弦|和弦有/i;
 
 export function analyzeChords(text: string): ChordReport {

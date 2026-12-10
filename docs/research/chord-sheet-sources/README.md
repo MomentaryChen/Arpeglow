@@ -61,7 +61,7 @@ only for the top 5.
   the artist). The title or description must name the instrument, and the title must not name
   only the other instrument.
 - **Chords:** each line is tested with the chord core (`isChordName` / `normalizeChord` from
-  `packages/midi-core/src/chords.ts`). Timestamps, section labels (`Verse:`, `副歌：`), repeat
+  `packages/midi-core/src/chords.ts`). Timestamps, section labels (`Verse:`, `副歌：` (chorus)), repeat
   marks (`x2`), separators (`| - → ,`) and full-width characters are handled first. A line counts
   as a chord line when at least 75% of its tokens are chords and it has two different chords.
   Tuning lines and string names are not chords. ChordPro `[C]` lines are recognised too. Each
@@ -140,8 +140,9 @@ sample, treat the recall figure as rough.
 Over the whole study, only **19 of 394** relevant top-10 videos (4.8%) had an importable
 progression. That is about **223 quota units per importable video**.
 
-Every importable comment was written by a viewer, not by the creator. A viewer's sheet can be
-popular (one had about 950 likes) and still differ from the video's version. One of the five did.
+Every importable comment was written by a viewer, not by the creator. One was popular (about
+950 likes), but nothing tells us which version a viewer's sheet follows or whether it is right.
+One of the five was only two section summaries, not the whole song.
 
 **Quality hand check.** We read 28 extractions: every heuristic "importable" one, plus a few
 lists and false positives.
@@ -153,8 +154,8 @@ lists and false positives.
 | Chord list only | 5 |
 | Wrong or noise | 3 |
 
-18 of the 20 heuristic "importable" items were confirmed as a full, correct-looking progression
-(90%). One was only two section summaries, and one viewer comment did not match the song. All
+19 of the 20 heuristic "importable" items were confirmed as a full, correct-looking progression
+(95%). The one miss was a viewer comment with only two section summaries. All
 3 noise cases were tuning or string names (`E A D G B`, `G C E A`); the detector now ignores
 these. A capo or key was stated in 10 of the 28. Correctness was judged against the commonly
 taught progression for the English songs. For the Mandarin songs it was judged by structure and
@@ -189,11 +190,14 @@ Share of songs (out of 10) where the top 10 relevant results of one search give.
 | | zh guitar | zh ukulele | en guitar | en ukulele |
 |---|---|---|---|---|
 | **An importable progression** (description or top-5 comments, hand-verified) | **30%** | **10%** | **50%** | **70%** |
-| A link to a third-party chord library | 20% | 0% | 20% | 20% |
+| A song-specific link to a third-party chord library (hand-read) | 20% | 0% | 20%¹ | 0%² |
 | A song-specific sheet link (hand-read, any price) | 60% | 50% | 80% | 40% |
 | A free-looking, song-specific sheet link | 60% | 50% | 50% | 40% |
 | An importable progression **or** a free song-specific sheet link | 70% | 50% | 80% | 90% |
 | Any paid link | 60% | 70% | 100% | 90% |
+
+¹ One of the two is a Songsterr tab, not a chord sheet. ² Two videos linked ukutabs,
+ukulele-tabs, doctoruke and a club songbook, but only home pages or song lists.
 
 Looking past the top 10 to all 50 results (descriptions only, heuristic, not hand-checked), the
 number of songs with an importable description rises to 4, 4, 7 and 8 out of 10. The extra cost
@@ -202,8 +206,8 @@ picking from results ranked 11 to 50.
 
 ## Observations that matter for the product
 
-- **A few channels write all the sheets.** The 19 importable videos in the top 10 came from
-  12 channels, and 5 of them appear in two or three searches. Examples are 米米與金萬の師徒養成計劃
+- **A few channels write all the sheets.** The 15 importable descriptions in the top 10 came
+  from 9 channels, and 5 of them appear in two or three searches. Examples are 米米與金萬の師徒養成計劃
   and 米米Mimi (Mandarin guitar), 5 Minute Guitar - Kurt Berg and for3v3rfaithful (English
   guitar), and Ricky Somborn, Easy 2 Play Music and Uke at Home (ukulele). Most popular
   tutorial channels put the chords on screen and sell or gate the sheet.
@@ -231,9 +235,11 @@ picking from results ranked 11 to 50.
   - one link to a different song's chord page.
 - **Capo matters.** Most guitar sheets say "Capo 2" or "capo on 1st". An import would have to
   carry that into `meta.capo`, or the chords sound in the wrong key against the video.
-- **Comments are not worth the quota.** Creators' own top comments were common (they pin
-  "get the tabs" links), but none held a progression. The usable comment sheets were by viewers,
-  and the API cannot tell us which comment is pinned. Comment replies were not checked.
+- **Comments are not worth the quota.** 67 of the 200 checked videos had a top comment by
+  their own channel (49 of 100 English, 18 of 100 Mandarin). In 30 of them it carries a
+  sheet-labelled link, often the same Patreon or shop link as the description. None held a
+  progression. The usable comment sheets were by viewers, and the API cannot tell us which
+  comment is pinned. Comment replies were not checked.
 - **Quota.** One guitar search costs 101 units (search plus descriptions), the same as a piano
   search. With comments for 5 videos it costs 106. For the English songs that buys an
   importable progression about half the time. For Mandarin songs it is roughly 1 in 3 for
@@ -248,8 +254,9 @@ the main path.**
    the top 10, unlike "guitar midi".
 2. Under each video, show the links the creator labels as chords, tabs, sheets or 譜, and mark
    paid hosts (Patreon, shops, courses) as such. That gives a free-looking, song-specific sheet
-   for 40–60% of songs. Do not promise a chord-site link: third-party chord libraries appear for
-   at most 2 songs in 10.
+   for 40–60% of songs. Do not promise a chord-site link: a song-specific third-party chord
+   library link appears for at most 2 songs in 10, and for none of the Mandarin ukulele or
+   English ukulele songs.
 3. Make the import path "paste a chord sheet". The user copies text from 91pu, Ultimate Guitar,
    a teacher's page or a description, and we parse it. That path needs the chords-above-lyrics
    converter anyway (with full-width spaces, section labels, repeat marks and capo lines), and
@@ -257,7 +264,7 @@ the main path.**
 4. Optionally, once that converter exists, add an "import chords from this description" button
    when a description passes the `sheet_lyrics` or `progression` check. It would light up for
    about 1 to 6 videos in 100, so it is a bonus, not a feature to advertise. Skip comments: no
-   creator comments carried a sheet, and viewer sheets can be wrong.
+   creator comments carried a sheet, and nobody vouches for a viewer's sheet.
 
 ## Caveats
 
