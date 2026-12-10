@@ -15,6 +15,7 @@ import {
 } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
 import { fmtMs, PlayerPicker, PracticeRecord, usePlayers } from './PracticeScores';
 import { fretSpotLabel } from './Fretboard';
+import { stageNotesFor } from './instrumentNotes';
 
 const HAND_KEY = 'yt2midi.practiceHand';
 const INSTRUMENT_KEY = 'yt2midi.practiceInstrument';
@@ -82,21 +83,25 @@ interface Options {
   loopRef: { current: { a: number; b: number } | null };
   /** 有勾預備拍時，開始練習前先響一個小節 */
   countInRef: { current: (() => Promise<void>) | null };
+  /** false：這一頁只練鋼琴（轉譜頁要跟原音對照）。記住的樂器不動，回到練習頁照舊 */
+  instruments?: boolean;
 }
 
 /**
  * 跟彈練習的狀態與時鐘：播放位置由這裡推進（不經過 Player，不發聲），停在下一組音等使用者在琴上彈對。
  * 輸入來自 midiHub 的 MIDI 輸入裝置。
  */
-export function usePractice({ notes, duration, position, setPosition, stopPlayback, rateRef, loopRef, countInRef }: Options) {
+export function usePractice({ notes, duration, position, setPosition, stopPlayback, rateRef, loopRef, countInRef, instruments = true }: Options) {
   const [on, setOn] = useState(false);
   const [running, setRunning] = useState(false);
   const [counting, setCounting] = useState(false);
   const [hand, setHand] = useState<Hand>(loadHand);
-  const [instrument, setInstrument] = useState<InstrumentId>(loadInstrument);
+  const [chosenInstrument, setInstrument] = useState<InstrumentId>(loadInstrument);
+  const instrument: InstrumentId = instruments ? chosenInstrument : 'piano';
   const [stringMethod, setStringMethod] = useState<'melody' | 'chords'>(loadStringMethod);
   const handRef = useRef(hand);
   const instrumentRef = useRef(instrument);
+  instrumentRef.current = instrument;
   const stringMethodRef = useRef(stringMethod);
   const countToken = useRef(0);
   const ref = useRef<Practice | null>(null);
@@ -277,10 +282,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
   }, [on]);
 
   const method: PracticeMethod = instrument === 'piano' ? hand : stringMethod;
-  const practiceNotes = useMemo(
-    () => arrangeForPractice(notes, instrument, method),
-    [notes, instrument, method],
-  );
+  const practiceNotes = useMemo(() => stageNotesFor(notes, instrument, method), [notes, instrument, method]);
   const p = ref.current;
   return {
     on,
@@ -288,6 +290,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
     counting,
     hand,
     instrument,
+    instruments,
     method,
     practiceNotes,
     start,
@@ -308,40 +311,49 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
 
 export type PracticeState = ReturnType<typeof usePractice>;
 
-/** 樂器在播放工具列；換手／練法在譜面列右上，跟彈前後同一組。 */
-export function PracticeChoices({ state, part }: { state: PracticeState; part: 'instrument' | 'method' }) {
+/**
+ * 練什麼：樂器和手（鋼琴）或練法（吉他、烏克麗麗）放在同一組，緊鄰「跟彈練習」。
+ * 練法的選項跟著樂器變，所以兩個不拆開。instruments 關掉時只剩手。
+ */
+export function PracticeSetup({ state }: { state: PracticeState }) {
   const info = instrumentInfo(state.instrument);
   const piano = state.instrument === 'piano';
-  if (part === 'instrument') {
-    return (
-      <span className="toggle-group" role="radiogroup" aria-label="練習樂器">
-        {INSTRUMENTS.map((inst) => (
-          <label key={inst.id}>
-            <input
-              type="radio"
-              name="practice-instrument"
-              checked={state.instrument === inst.id}
-              onChange={() => state.chooseInstrument(inst.id)}
-            />{' '}
-            {inst.label}
-          </label>
-        ))}
-      </span>
-    );
-  }
   return (
-    <span className="toggle-group" role="radiogroup" aria-label={piano ? '練習哪隻手' : '練習方式'}>
-      {info.methods.map((m) => (
-        <label key={m.id}>
-          <input
-            type="radio"
-            name={piano ? 'practice-hand' : 'practice-method'}
-            checked={state.method === m.id}
-            onChange={() => state.chooseMethod(m.id)}
-          />{' '}
-          {m.label}
-        </label>
-      ))}
+    <span className="tool-group practice-setup">
+      {state.instruments && (
+        <span className="setup-pair">
+          <span className="tool-label">樂器</span>
+          <span className="toggle-group" role="radiogroup" aria-label="練習樂器">
+            {INSTRUMENTS.map((inst) => (
+              <label key={inst.id}>
+                <input
+                  type="radio"
+                  name="practice-instrument"
+                  checked={state.instrument === inst.id}
+                  onChange={() => state.chooseInstrument(inst.id)}
+                />{' '}
+                {inst.label}
+              </label>
+            ))}
+          </span>
+        </span>
+      )}
+      <span className="setup-pair">
+        <span className="tool-label">{piano ? '手' : '練法'}</span>
+        <span className="toggle-group" role="radiogroup" aria-label={piano ? '練習哪隻手' : '練習方式'}>
+          {info.methods.map((m) => (
+            <label key={m.id} title={m.hint}>
+              <input
+                type="radio"
+                name={piano ? 'practice-hand' : 'practice-method'}
+                checked={state.method === m.id}
+                onChange={() => state.chooseMethod(m.id)}
+              />{' '}
+              {m.label}
+            </label>
+          ))}
+        </span>
+      </span>
     </span>
   );
 }

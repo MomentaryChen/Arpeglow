@@ -1106,7 +1106,7 @@ body:has(.preview.stage-full) { overflow: hidden; }
   font-size: 12px; font-weight: 700; color: var(--text); text-align: right; background: var(--bg);
 }
 .fretboard-cell {
-  position: relative; width: 42px; height: 34px; margin: 0; padding: 0; border: 0;
+  position: relative; width: auto; min-width: 42px; height: 34px; margin: 0; padding: 0; border: 0;
   border-right: 2px solid var(--border); background: var(--surface-2); color: var(--text); cursor: pointer;
   touch-action: manipulation;
 }
@@ -1124,4 +1124,55 @@ body:has(.preview.stage-full) { overflow: hidden; }
 .fretboard-cell.hit::after { background: var(--ok-text); }
 .fretboard-cell.wrong { background: var(--danger-solid); }
 .fretboard-cell.wrong::after { background: var(--text); }
+.fretboard-cell.next::after {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 14px; height: 14px;
+  transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
+  border: 2px dashed var(--accent); opacity: 0.75;
+}
+.fretboard-fretnum.inlay { font-weight: 700; color: var(--accent); }
+/* 窄螢幕只在「樂器」和「手／練法」之間換行，標籤跟選項不拆開 */
+.practice-setup { gap: 6px 12px; }
+.setup-pair { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+/* 指板在鋼琴鍵盤的位置（舞台最下面） */
+.stage-views > .fretboard { margin: 8px 0 0; }
+.toggle-group label.off { opacity: 0.45; cursor: default; }
+/* 滿版：指板照自己的高度，剩下的給譜 */
+/* 滿版：指板吃掉剩下的高度，不留空白。有開譜時兩個分，指板最多一半多一點 */
+.preview.stage-full .stage-views > .fretboard,
+.preview:fullscreen .stage-views > .fretboard {
+  flex: 1 1 0; min-height: 0; margin: 4px 0 0; display: flex; flex-direction: column;
+}
+.preview.stage-full .stage-views > .roll ~ .fretboard,
+.preview:fullscreen .stage-views > .roll ~ .fretboard { max-height: 55%; }
+.preview.stage-full .fretboard-scroll,
+.preview:fullscreen .fretboard-scroll { flex: 1 1 0; min-height: 0; overflow: auto hidden; }
+.preview.stage-full .fretboard-grid,
+.preview:fullscreen .fretboard-grid { height: 100%; align-items: stretch; }
+.preview.stage-full .fretboard-string,
+.preview:fullscreen .fretboard-string,
+.preview.stage-full .fretboard-corner,
+.preview:fullscreen .fretboard-corner { display: flex; align-items: center; justify-content: flex-end; }
+.preview.stage-full .fretboard-fretnum,
+.preview:fullscreen .fretboard-fretnum { align-self: end; }
+.preview.stage-full .stage-views:has(> .fretboard) > .roll,
+.preview:fullscreen .stage-views:has(> .fretboard) > .roll { max-height: none; }
+/* 滿版：指板撐滿寬度，格子跟著螢幕高度變大，點起來比較好按 */
+.preview.stage-full .fretboard-cell,
+.preview:fullscreen .fretboard-cell { width: auto; height: auto; min-height: 32px; }
+.preview.stage-full .fretboard-cell::after,
+.preview:fullscreen .fretboard-cell::after { width: 22px; height: 22px; }
+.preview.stage-full .fretboard-string,
+.preview:fullscreen .fretboard-string { font-size: 15px; min-width: 44px; }
+.preview.stage-full .fretboard-fretnum,
+.preview:fullscreen .fretboard-fretnum { font-size: 13px; }
 .practice-local { margin: 8px 0 0; line-height: 1.6; }
+/* 指板圖例：圓點跟指板上的記號同一套顏色 */
+.fretboard-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; margin-top: 6px; }
+.fretboard-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.fl-mark { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 50%; box-sizing: border-box; }
+.fl-mark.target { background: var(--accent); }
+.fl-mark.next { border: 2px dashed var(--accent); }
+.fl-mark.hit { background: var(--ok-text); }
+.fl-mark.wrong { border-radius: 3px; background: var(--danger-solid); }
+.preview.stage-full .fretboard-legend,
+.preview:fullscreen .fretboard-legend { flex: none; }

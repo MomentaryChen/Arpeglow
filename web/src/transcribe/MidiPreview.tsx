@@ -9,14 +9,14 @@ import { Fretboard } from './Fretboard';
 import { activePitches, PianoKeyboard } from './PianoKeyboard';
 import { PianoRoll } from './PianoRoll';
 import { Player } from './player';
-import { PracticeBar, PracticeChoices, PracticeResult, usePractice } from './PracticePanel';
+import { PracticeBar, PracticeResult, PracticeSetup, usePractice } from './PracticePanel';
+import { nextPitches, soundingNotesFor } from './instrumentNotes';
 import { estimateKey, placeBars } from './analysis';
 import { detectTempo } from '@arpeglow/midi-core/tempo';
 import { assumedTiming, type Timing } from '@arpeglow/midi-core/timing';
 import { loopAroundMiss, loopRange, PLAYBACK_RATES, stepNoteEnd, transposeNotes, type PlaybackRate } from '@arpeglow/midi-core/playback'; // pragma: allowlist secret
 import { Waterfall } from './Waterfall';
 import { STAGE_ZOOMS, clampStageZoom, loadCountIn, loadListenHand, loadMetronome, loadRate, loadStageZoom, loadTranspose, loadVolume, saveCountIn, saveListenHand, saveMetronome, saveRate, saveStageZoom, saveTranspose, saveVolume, type ListenHand } from './transportPrefs';
-import { notesForHand } from './listenHand';
 
 export function fmtTime(sec: number) {
   const s = Math.floor(sec);
@@ -151,27 +151,52 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   const bpm = bpmProp ?? ownBpm ?? autoBpm ?? 120;
   const estimated = bpmProp !== undefined ? bpmEstimated : ownBpm === null && autoBpm !== null;
   const heard = useMemo(() => transposeNotes(notes, semitones), [notes, semitones]);
-  // 移調先套上，再依樂譜的左右手挑要出聲的音。譜、調號、下載仍用全部的音符。
-  const sounding = useMemo(() => notesForHand(heard, listenHand), [heard, listenHand]);
-  const quiet = useMemo(() => {
-    if (listenHand === 'both') return null;
-    const audible = new Set(sounding);
-    const muted = new Set<Note>();
-    for (const n of heard) if (!audible.has(n)) muted.add(n);
-    return muted;
-  }, [heard, listenHand, sounding]);
   const loop = loopRange(markA, markB);
   const rateRef = useRef(rate);
   rateRef.current = rate;
   const loopRef = useRef(loop);
   loopRef.current = loop;
-  const soundingRef = useRef(sounding);
-  soundingRef.current = sounding;
   const durationRef = useRef(duration);
   durationRef.current = duration;
   const originalRef = useRef(original);
   originalRef.current = original;
   const countInRef = useRef<(() => Promise<void>) | null>(null);
+  const playerRef = useRef<Player | null>(null);
+  /** 跟彈練習：開著時播放位置由練習的時鐘推進，不經過 Player。樂器也在這裡選 */
+  const practice = usePractice({
+    notes: heard,
+    duration,
+    position,
+    setPosition,
+    stopPlayback: () => {
+      const p = playerRef.current;
+      if (p?.playing) {
+        p.stop();
+        setPlaying(false);
+      }
+    },
+    rateRef,
+    loopRef,
+    countInRef,
+    // 轉譜頁要跟原音對照，維持鋼琴
+    instruments: original === null,
+  });
+  /** 換樂器後整頁同一份音符：鋼琴是移調後的原曲，吉他、烏克麗麗是編好的旋律或和弦 */
+  const stageNotes = practice.practiceNotes;
+  // 試聽要出聲的音：鋼琴可以只聽一隻手（樂譜的分法），弦樂器聽編好的那一份
+  const sounding = useMemo(
+    () => soundingNotesFor(stageNotes, practice.instrument, listenHand),
+    [stageNotes, practice.instrument, listenHand],
+  );
+  const quiet = useMemo(() => {
+    if (sounding === stageNotes) return null;
+    const audible = new Set(sounding);
+    const muted = new Set<Note>();
+    for (const n of stageNotes) if (!audible.has(n)) muted.add(n);
+    return muted;
+  }, [stageNotes, sounding]);
+  const soundingRef = useRef(sounding);
+  soundingRef.current = sounding;
   // 全譜是蓋住整個畫面的，開著時底下的五線譜、瀑布、卷簾、鍵盤看不到，不要每格跟著重畫
   // （長曲子的五線譜每格捲動、瀑布每格重畫，會把全譜播放拖到掉格）。關掉全譜時再跳到目前位置
   const shownAt = useRef(0);
@@ -188,7 +213,6 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     }
     return keyGuess !== null ? { ...t, fifths: keyGuess } : t;
   }, [timing, bpm, estimated, bars, keyGuess]);
-  const playerRef = useRef<Player | null>(null);
   const hub = useMidiHub();
   /** 實體琴（Web MIDI 輸入）正在按的鍵 */
   const live = hub.sounding;
@@ -304,23 +328,6 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     if (p?.playing) void p.play(sounding, duration, original, p.position);
   }, [sounding, duration, original]);
 
-  /** 跟彈練習：開著時播放位置由練習的時鐘推進，不經過 Player */
-  const practice = usePractice({
-    notes: heard,
-    duration,
-    position,
-    setPosition,
-    stopPlayback: () => {
-      const p = playerRef.current;
-      if (p?.playing) {
-        p.stop();
-        setPlaying(false);
-      }
-    },
-    rateRef,
-    loopRef,
-    countInRef,
-  });
   countInRef.current = countInOn
     ? () => {
         const beats = scoreTiming.meters[0]?.num ?? 4;
@@ -467,8 +474,6 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     }
   }, [practice.instrument, practice.method, listenHand]);
 
-  /** 弦樂跟彈時譜面、瀑布、卷簾、鍵盤改顯示正在練的音。鋼琴維持原本的 heard */
-  const stageNotes = practice.on && practice.instrument !== 'piano' ? practice.practiceNotes : heard;
   const stringInstrument = practice.instrument === 'guitar' || practice.instrument === 'ukulele' ? practice.instrument : null;
   /** 還沒跟彈時，指板亮的是這一拍在這把琴上要彈的音 */
   const fretPitches = !stringInstrument
@@ -476,7 +481,15 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     : practice.on
       ? (practice.practice?.current?.pitches ?? [])
       : [...activePitches(practice.practiceNotes, bgPosition)];
-  const fretHit = practice.on ? practice.practice?.hit : new Set(fretPitches);
+  // 沒跟彈時正在響的音也標成「現在」，綠色只留給跟彈時彈對的音
+  const fretHit = practice.on ? practice.practice?.hit : undefined;
+  /** 指板上淡淡標出下一組，手可以先移過去（瀑布看得到後面，指板只看得到現在） */
+  const fretNext = !stringInstrument
+    ? []
+    : practice.on
+      ? (practice.practice?.steps[practice.practice.idx + 1]?.pitches ?? [])
+      : nextPitches(stageNotes, bgPosition);
+  const instrumentName = practice.instrument === 'guitar' ? '吉他' : practice.instrument === 'ukulele' ? '烏克麗麗' : null;
 
   /** 結果卡上的錯音：A–B 圈住那一拍，並跳到循環開頭。練習還開著就走練習的 seek（會重來這一輪） */
   function jumpToMiss(at: number) {
@@ -614,10 +627,6 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         </div>
         <div className="transport-tools">
           <span className="tool-group">
-            <span className="tool-label">樂器</span>
-            <PracticeChoices state={practice} part="instrument" />
-          </span>
-          <span className="tool-group">
             <span className="tool-label">循環</span>
             <span className="loop-marks">
               <button type="button" className={markA !== null ? 'on' : ''} onClick={() => setMarkA(position)} aria-label={markA !== null ? `A ${fmtTime(markA)}` : '設 A'}>
@@ -663,17 +672,17 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
 
       <div className="view-bar">
         <span className="toggle-group" role="group" aria-label="顯示方式（可以多選）">
-          {VIEWS.map((v) => (
-            <label key={v.id}>
-              <input type="checkbox" checked={views.has(v.id)} onChange={() => toggleView(v.id)} /> {v.label}
-            </label>
-          ))}
+          {VIEWS.map((v) => {
+            const off = v.id === 'fall' && stringInstrument !== null;
+            return (
+              <label key={v.id} className={off ? 'off' : undefined} title={off ? '吉他、烏克麗麗看下面的指板，瀑布只對得上鋼琴鍵盤' : undefined}>
+                <input type="checkbox" checked={views.has(v.id) && !off} disabled={off} onChange={() => toggleView(v.id)} /> {v.label}
+              </label>
+            );
+          })}
         </span>
         <span className="view-bar-end">
-        <span className="tool-group">
-          <span className="tool-label">{practice.instrument === 'piano' ? '手' : '練法'}</span>
-          <PracticeChoices state={practice} part="method" />
-        </span>
+        <PracticeSetup state={practice} />
         {!practice.on && (
           <button
             className="btn practice-btn"
@@ -723,7 +732,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           </button>
         </span>
         {rate !== 1 && original && <span className="muted small">變速不播原音</span>}
-        {views.has('fall') && (
+        {views.has('fall') && !stringInstrument && (
           <span className="roll-zoom" title="瀑布落下的速度">
             <span className="muted small">瀑布</span>
             <button onClick={() => setFallPxPerSec((v) => Math.max(30, v / 1.4))} aria-label="瀑布看遠一點">－</button>
@@ -752,15 +761,6 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           onSpot={jumpToMiss}
         />
       )}
-      {stringInstrument && (
-        <Fretboard
-          instrument={stringInstrument}
-          pitches={fretPitches}
-          hit={fretHit}
-          wrong={practice.on ? practice.wrong : undefined}
-        />
-      )}
-
       <div className="stage-views">
       {views.has('staff') && (
         <Suspense fallback={<div className="roll staff staff-loading muted small">載入五線譜…</div>}>
@@ -778,6 +778,16 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
       )}
       {views.has('roll') && <PianoRoll notes={stageNotes} duration={duration} position={bgPosition} follow={running} onSeek={seek} />}
 
+      {stringInstrument ? (
+        // 吉他、烏克麗麗：指板取代鋼琴鍵盤。瀑布是對著琴鍵畫的，跟鍵盤一起收起來
+        <Fretboard
+          instrument={stringInstrument}
+          pitches={fretPitches}
+          next={fretNext}
+          hit={fretHit}
+          wrong={practice.on ? practice.wrong : undefined}
+        />
+      ) : (
       <PianoKeyboard
         notes={stageNotes}
         position={bgPosition}
@@ -798,15 +808,16 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           ) : undefined
         }
       />
+      )}
       </div>
       </div>
       </div>
       {scoreOpen && (
         <Suspense fallback={<div className="score-overlay"><div className="score-busy muted">載入樂譜…</div></div>}>
           <FullScore
-            notes={heard}
+            notes={stageNotes}
             timing={scoreTiming}
-            title={title}
+            title={instrumentName ? `${title ?? '樂譜'}（${instrumentName}${practice.method === 'chords' ? '和弦' : '旋律'}）` : title}
             duration={duration}
             position={position}
             playing={running}
