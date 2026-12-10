@@ -1,7 +1,7 @@
 /**
  * 找譜（/chords/find）的純邏輯：結果的標記與篩選、譜連結的說明、從影片說明匯入和弦譜。不碰 DOM。
  */
-import { convertChordsOverLyrics, looksLikeChordsOverLyrics } from '@arpeglow/midi-core/chordsOverLyrics';
+import { convertChordsOverLyrics, convertMetaLines, looksLikeChordsOverLyrics } from '@arpeglow/midi-core/chordsOverLyrics';
 import { parseChordSheet } from '@arpeglow/midi-core/chordSheet';
 import type { SheetInstrumentParam, SheetKind, SheetLink, SheetTier, VideoChords, VideoResult } from '../types';
 
@@ -141,14 +141,15 @@ const cleanDirective = (s: string) => s.replace(/[{}[\]\r\n]+/g, ' ').replace(/\
 
 /**
  * 影片說明裡的和弦 → 要存進「我的和弦譜」的內容。
- * - 和弦寫在歌詞上一行的就轉成行內和弦；
+ * - 和弦寫在歌詞上一行的就轉成行內和弦；不用整份轉換的（已經是行內和弦、只有小節行），
+ *   也把整行的說明（`Time: 6/8`、`BPM：72`、`Capo 2`）與段落標籤（`【主歌】`、`Verse 1`）轉成指令、標籤；
  * - 最上面加一行來源註解 `{c: 來源：<頻道> YouTube}`；
  * - 伺服器給的移調夾、調，原文裡沒寫才補上。
  */
 export function buildImportedSheet(res: VideoChords, fallbackTitle = ''): ImportedSheet {
   const raw = res.text.replace(/\r\n?/g, '\n').trim();
   const converted = looksLikeChordsOverLyrics(raw);
-  const body = converted ? convertChordsOverLyrics(raw) : raw;
+  const body = converted ? convertChordsOverLyrics(raw) : convertMetaLines(raw);
   const meta = parseChordSheet(body).meta;
 
   const head: string[] = [];

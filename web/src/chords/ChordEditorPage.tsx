@@ -235,7 +235,7 @@ export function ChordEditorPage({ profile }: { profile: InstrumentProfile }) {
           {activeOffer && (
             <div className="convert-offer" role="status" data-testid="convert-offer">
               <p>
-                <strong>這份譜的和弦寫在歌詞上一行。</strong>
+                <strong>這份譜的和弦是網路上常見的寫法（寫在歌詞上一行，或沒有加方括號）。</strong>
                 要轉換成和弦譜格式嗎？右邊預覽顯示的是轉換後的樣子。
               </p>
               <div className="editor-actions">
@@ -325,7 +325,12 @@ export function ChordEditorPage({ profile }: { profile: InstrumentProfile }) {
               </dt>
               <dd>註解，不影響和弦。</dd>
             </dl>
-            <p>從網路上複製、和弦寫在歌詞上一行的譜，貼上後可以一鍵轉換。</p>
+            <p>
+              從網路上複製的譜，和弦寫在歌詞上一行（也可以是小寫的 <code>am em</code>、全形的 <code>Ａｍ</code>），
+              或直接寫在歌詞中間、沒有方括號（<code>C 晚風吹過 G 小小的窗</code>，至少兩行），貼上後可以一鍵轉換；
+              <code>【主歌】</code>、<code>Verse 1</code> 這種段落名稱、<code>Capo 2</code>、<code>拍號：3/4</code>、
+              <code>BPM 72</code> 這種說明也會一起轉。
+            </p>
           </details>
         </div>
 
