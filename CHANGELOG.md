@@ -30,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - uses a lone `/` as a bar line when the line has no `|`, so `C G / Am F` is two bars of two chords instead of four bars;
   - keeps a chord line that carries a note in brackets (`C  G  (輕刷)`), turning the note into a comment; before, the note made the whole line unreadable and its chords were dropped.
   Dots inside a bar are not counted as beats: `| C . . G |` is split evenly (2 + 2).
+- **The home page no longer scrolls sideways on phones.** The glow behind the home page heading reached 20px past each side of the content, but on screens up to 900px wide the page margin is only 14px, so the page was 6px wider than the screen (366px on a 360px phone, 418px on a Pixel 7) and could be dragged left and right. The glow now stays within the screen; it looks the same. `/midi`, `/chords`, `/tuner` and `/intro` did not have this problem.
+- **Song titles in 「我的和弦譜」 (my chord sheets) are 16px bold again.** The chord sheet list showed its titles in the small grey style of the video details panel title. They are now 16px bold in the normal text colour, as intended; the video details panel title is unchanged.
 
 ## [3.6.0] - 2026-12-10
 
