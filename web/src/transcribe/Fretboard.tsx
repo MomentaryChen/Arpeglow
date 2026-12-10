@@ -3,7 +3,7 @@
  * 跟六線譜一樣，最細（最高）的弦在最上面：吉他由上而下 E4 B3 G3 D3 A2 E2，烏克麗麗 A4 E4 C4 G4。
  */
 import { Fragment, useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { pitchAt, placeOnFretboard, stringInstrument } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
+import { pitchAt, placeOnFretboard, stringInstrument, type FretSpot } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
 import { pressScreenKey, releaseScreenKey } from './screenPiano';
 
 const NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
@@ -20,10 +20,14 @@ export function fretSpotLabel(openPitch: number, fret: number): string {
 
 interface Props {
   instrument: 'guitar' | 'ukulele';
-  /** 目前這一組要彈的音 */
-  pitches: number[];
+  /** 目前這一組要彈的音（沒給 spots 時單獨找指法） */
+  pitches?: number[];
   /** 下一組的音：淡淡標出來，手可以先移過去 */
   next?: number[];
+  /** 目前這一組已經找好的位置（整首一起找的指法，跟 TAB 捲軸一樣）。給了就不看 pitches */
+  spots?: FretSpot[];
+  /** 下一組已經找好的位置。給了就不看 next */
+  nextSpots?: FretSpot[];
   hit?: Set<number>;
   wrong?: Set<number>;
 }
@@ -33,11 +37,12 @@ const NONE: number[] = [];
 /** 指板上有記號的品，數字加粗方便找位置 */
 const INLAYS = [3, 5, 7, 9, 12, 15];
 
-export function Fretboard({ instrument, pitches, next = NONE, hit = EMPTY, wrong = EMPTY }: Props) {
+export function Fretboard({ instrument, pitches = NONE, next = NONE, spots: given, nextSpots, hit = EMPTY, wrong = EMPTY }: Props) {
   const inst = stringInstrument(instrument);
-  const spots = inst ? placeOnFretboard(pitches, instrument) : [];
+  const spots = given ?? (inst ? placeOnFretboard(pitches, instrument) : []);
   const spotKey = new Set(spots.map((s) => `${s.string}:${s.fret}`));
-  const nextKey = new Set(inst && next.length ? placeOnFretboard(next, instrument).map((s) => `${s.string}:${s.fret}`) : []);
+  const nexts = nextSpots ?? (inst && next.length ? placeOnFretboard(next, instrument) : []);
+  const nextKey = new Set(nexts.map((s) => `${s.string}:${s.fret}`));
   const pointers = useRef(new Map<number, number>());
   const keys = useRef(new Set<number>());
 
