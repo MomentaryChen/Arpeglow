@@ -1,0 +1,1632 @@
+{
+  "config": {
+    "fftSize": 8192,
+    "hop": 1024,
+    "fMax": 1600,
+    "peakPow": 0.5,
+    "dictHarmonics": 16,
+    "dictDecay": 0.85
+  },
+  "latenciesMs": [
+    100,
+    150,
+    200,
+    300,
+    500
+  ],
+  "renders": 8,
+  "thresholds": {
+    "guitar/chroma-peaks/100": {
+      "j": -0.2227,
+      "fpr5": -0.0894,
+      "floor": 0.1096
+    },
+    "guitar/chroma-peaks/150": {
+      "j": -0.1894,
+      "fpr5": -0.0881,
+      "floor": 0.4601
+    },
+    "guitar/chroma-peaks/200": {
+      "j": -0.1214,
+      "fpr5": -0.0751,
+      "floor": 0.6219
+    },
+    "guitar/chroma-peaks/300": {
+      "j": -0.1067,
+      "fpr5": -0.0818,
+      "floor": 0.6488
+    },
+    "guitar/chroma-peaks/500": {
+      "j": -0.1255,
+      "fpr5": -0.0816,
+      "floor": 0.6557
+    },
+    "guitar/chroma-nnls/100": {
+      "j": -0.2119,
+      "fpr5": -0.0719,
+      "floor": 0.1996
+    },
+    "guitar/chroma-nnls/150": {
+      "j": -0.1263,
+      "fpr5": -0.0775,
+      "floor": 0.5294
+    },
+    "guitar/chroma-nnls/200": {
+      "j": -0.1217,
+      "fpr5": -0.0889,
+      "floor": 0.6269
+    },
+    "guitar/chroma-nnls/300": {
+      "j": -0.0484,
+      "fpr5": -0.1005,
+      "floor": 0.6634
+    },
+    "guitar/chroma-nnls/500": {
+      "j": -0.0406,
+      "fpr5": -0.1056,
+      "floor": 0.6706
+    },
+    "guitar/notes-nnls/100": {
+      "j": -0.2251,
+      "fpr5": -0.0006,
+      "floor": 0.0011
+    },
+    "guitar/notes-nnls/150": {
+      "j": -0.1252,
+      "fpr5": -0.0568,
+      "floor": 0.3502
+    },
+    "guitar/notes-nnls/200": {
+      "j": -0.1018,
+      "fpr5": -0.0803,
+      "floor": 0.4307
+    },
+    "guitar/notes-nnls/300": {
+      "j": -0.0538,
+      "fpr5": -0.1032,
+      "floor": 0.524
+    },
+    "guitar/notes-nnls/500": {
+      "j": -0.0429,
+      "fpr5": -0.1264,
+      "floor": 0.5528
+    },
+    "ukulele/chroma-peaks/100": {
+      "j": -0.2998,
+      "fpr5": -0.1226,
+      "floor": 0.5137
+    },
+    "ukulele/chroma-peaks/150": {
+      "j": -2.0814,
+      "fpr5": -0.1806,
+      "floor": 0.7396
+    },
+    "ukulele/chroma-peaks/200": {
+      "j": -2.0246,
+      "fpr5": -2.1252,
+      "floor": 0.7797
+    },
+    "ukulele/chroma-peaks/300": {
+      "j": -1.9903,
+      "fpr5": -2.1311,
+      "floor": 0.7865
+    },
+    "ukulele/chroma-peaks/500": {
+      "j": -2.0437,
+      "fpr5": -2.1302,
+      "floor": 0.7908
+    },
+    "ukulele/chroma-nnls/100": {
+      "j": -0.2107,
+      "fpr5": -0.1271,
+      "floor": 0.5713
+    },
+    "ukulele/chroma-nnls/150": {
+      "j": -2.0714,
+      "fpr5": -2.1509,
+      "floor": 0.8276
+    },
+    "ukulele/chroma-nnls/200": {
+      "j": -1.9885,
+      "fpr5": -2.1567,
+      "floor": 0.8611
+    },
+    "ukulele/chroma-nnls/300": {
+      "j": -1.9832,
+      "fpr5": -2.1583,
+      "floor": 0.8689
+    },
+    "ukulele/chroma-nnls/500": {
+      "j": -1.9816,
+      "fpr5": -2.1623,
+      "floor": 0.8704
+    },
+    "ukulele/notes-nnls/100": {
+      "j": -0.0965,
+      "fpr5": -0.053,
+      "floor": 0.429
+    },
+    "ukulele/notes-nnls/150": {
+      "j": -0.0753,
+      "fpr5": -0.176,
+      "floor": 0.6643
+    },
+    "ukulele/notes-nnls/200": {
+      "j": 0.0004,
+      "fpr5": -2.1556,
+      "floor": 0.7586
+    },
+    "ukulele/notes-nnls/300": {
+      "j": 0.0231,
+      "fpr5": -2.1614,
+      "floor": 0.7698
+    },
+    "ukulele/notes-nnls/500": {
+      "j": 0.0412,
+      "fpr5": -2.1626,
+      "floor": 0.7704
+    }
+  },
+  "main": [
+    {
+      "inst": "guitar",
+      "method": "chroma-peaks",
+      "latencyMs": 100,
+      "auc": 0.8482,
+      "tpr": 0.6838,
+      "fpr": 0.1603,
+      "fprConfusable": 0.3929,
+      "tpr5": 0.3456,
+      "fpr5": 0.0578
+    },
+    {
+      "inst": "guitar",
+      "method": "chroma-peaks",
+      "latencyMs": 150,
+      "auc": 0.9068,
+      "tpr": 0.875,
+      "fpr": 0.2064,
+      "fprConfusable": 0.5268,
+      "tpr5": 0.5294,
+      "fpr5": 0.0578
+    },
+    {
+      "inst": "guitar",
+      "method": "chroma-peaks",
+      "latencyMs": 200,
+      "auc": 0.948,
+      "tpr": 0.8897,
+      "fpr": 0.1142,
+      "fprConfusable": 0.3795,
+      "tpr5": 0.6691,
+      "fpr5": 0.0485
+    },
+    {
+      "inst": "guitar",
+      "method": "chroma-peaks",
+      "latencyMs": 300,
+      "auc": 0.9622,
+      "tpr": 0.9044,
+      "fpr": 0.0853,
+      "fprConfusable": 0.308,
+      "tpr5": 0.7941,
+      "fpr5": 0.0544
+    },
+    {
+      "inst": "guitar",
+      "method": "chroma-peaks",
+      "latencyMs": 500,
+      "auc": 0.9643,
+      "tpr": 0.9485,
+      "fpr": 0.1064,
+      "fprConfusable": 0.4241,
+      "tpr5": 0.8088,
+      "fpr5": 0.051
+    },
+    {
+      "inst": "guitar",
+      "method": "chroma-nnls",
+      "latencyMs": 100,
+      "auc": 0.8723,
+      "tpr": 0.7353,
+      "fpr": 0.1755,
+      "fprConfusable": 0.4866,
+      "tpr5": 0.3971,
+      "fpr5": 0.0368
+    },
+    {
+      "inst": "guitar",
+      "method": "chroma-nnls",
+      "latencyMs": 150,
+      "auc": 0.9547,
+      "tpr": 0.8529,
+      "fpr": 0.0838,
+      "fprConfusable": 0.3795,
+      "tpr5": 0.7353,
+      "fpr5": 0.0407
+    },
+    {
+      "inst": "guitar",
+      "method": "chroma-nnls",
+      "latencyMs": 200,
+      "auc": 0.9794,
+      "tpr": 0.9485,
+      "fpr": 0.0745,
+      "fprConfusable": 0.3795,
+      "tpr5": 0.9265,
+      "fpr5": 0.049
+    },
+    {
+      "inst": "guitar",
+      "method": "chroma-nnls",
+      "latencyMs": 300,
+      "auc": 0.9898,
+      "tpr": 0.9265,
+      "fpr": 0.0275,
+      "fprConfusable": 0.1696,
+      "tpr5": 0.9632,
+      "fpr5": 0.0539
+    },
+    {
+      "inst": "guitar",
+      "method": "chroma-nnls",
+      "latencyMs": 500,
+      "auc": 0.9926,
+      "tpr": 0.9265,
+      "fpr": 0.0255,
+      "fprConfusable": 0.1652,
+      "tpr5": 0.9926,
+      "fpr5": 0.0564
+    },
+    {
+      "inst": "guitar",
+      "method": "notes-nnls",
+      "latencyMs": 100,
+      "auc": 0.8974,
+      "tpr": 0.9044,
+      "fpr": 0.2765,
+      "fprConfusable": 0.5938,
+      "tpr5": 0.5294,
+      "fpr5": 0.0363
+    },
+    {
+      "inst": "guitar",
+      "method": "notes-nnls",
+      "latencyMs": 150,
+      "auc": 0.9592,
+      "tpr": 0.9044,
+      "fpr": 0.0892,
+      "fprConfusable": 0.3393,
+      "tpr5": 0.8235,
+      "fpr5": 0.0436
+    },
+    {
+      "inst": "guitar",
+      "method": "notes-nnls",
+      "latencyMs": 200,
+      "auc": 0.9884,
+      "tpr": 0.9559,
+      "fpr": 0.0598,
+      "fprConfusable": 0.2946,
+      "tpr5": 0.9485,
+      "fpr5": 0.0441
+    },
+    {
+      "inst": "guitar",
+      "method": "notes-nnls",
+      "latencyMs": 300,
+      "auc": 0.9929,
+      "tpr": 0.9485,
+      "fpr": 0.023,
+      "fprConfusable": 0.125,
+      "tpr5": 0.9632,
+      "fpr5": 0.049
+    },
+    {
+      "inst": "guitar",
+      "method": "notes-nnls",
+      "latencyMs": 500,
+      "auc": 0.9947,
+      "tpr": 0.9559,
+      "fpr": 0.0152,
+      "fprConfusable": 0.0938,
+      "tpr5": 0.9632,
+      "fpr5": 0.0515
+    },
+    {
+      "inst": "ukulele",
+      "method": "chroma-peaks",
+      "latencyMs": 100,
+      "auc": 0.921,
+      "tpr": 0.8542,
+      "fpr": 0.2093,
+      "fprConfusable": 0.5833,
+      "tpr5": 0.625,
+      "fpr5": 0.0426
+    },
+    {
+      "inst": "ukulele",
+      "method": "chroma-peaks",
+      "latencyMs": 150,
+      "auc": 0.9877,
+      "tpr": 0.9583,
+      "fpr": 0.0691,
+      "fprConfusable": 0.3681,
+      "tpr5": 0.9271,
+      "fpr5": 0.0616
+    },
+    {
+      "inst": "ukulele",
+      "method": "chroma-peaks",
+      "latencyMs": 200,
+      "auc": 0.9971,
+      "tpr": 0.9792,
+      "fpr": 0.0294,
+      "fprConfusable": 0.1944,
+      "tpr5": 1,
+      "fpr5": 0.0559
+    },
+    {
+      "inst": "ukulele",
+      "method": "chroma-peaks",
+      "latencyMs": 300,
+      "auc": 0.998,
+      "tpr": 0.9896,
+      "fpr": 0.0246,
+      "fprConfusable": 0.1667,
+      "tpr5": 1,
+      "fpr5": 0.0559
+    },
+    {
+      "inst": "ukulele",
+      "method": "chroma-peaks",
+      "latencyMs": 500,
+      "auc": 0.9981,
+      "tpr": 0.9896,
+      "fpr": 0.0237,
+      "fprConfusable": 0.1667,
+      "tpr5": 1,
+      "fpr5": 0.0559
+    },
+    {
+      "inst": "ukulele",
+      "method": "chroma-nnls",
+      "latencyMs": 100,
+      "auc": 0.9626,
+      "tpr": 0.9375,
+      "fpr": 0.1184,
+      "fprConfusable": 0.5417,
+      "tpr5": 0.8229,
+      "fpr5": 0.0521
+    },
+    {
+      "inst": "ukulele",
+      "method": "chroma-nnls",
+      "latencyMs": 150,
+      "auc": 0.999,
+      "tpr": 1,
+      "fpr": 0.017,
+      "fprConfusable": 0.1111,
+      "tpr5": 1,
+      "fpr5": 0.0606
+    },
+    {
+      "inst": "ukulele",
+      "method": "chroma-nnls",
+      "latencyMs": 200,
+      "auc": 0.9998,
+      "tpr": 0.9688,
+      "fpr": 0.0019,
+      "fprConfusable": 0.0139,
+      "tpr5": 1,
+      "fpr5": 0.0549
+    },
+    {
+      "inst": "ukulele",
+      "method": "chroma-nnls",
+      "latencyMs": 300,
+      "auc": 0.9999,
+      "tpr": 0.9792,
+      "fpr": 0.0009,
+      "fprConfusable": 0.0069,
+      "tpr5": 1,
+      "fpr5": 0.054
+    },
+    {
+      "inst": "ukulele",
+      "method": "chroma-nnls",
+      "latencyMs": 500,
+      "auc": 0.9998,
+      "tpr": 0.9792,
+      "fpr": 0.0009,
+      "fprConfusable": 0.0069,
+      "tpr5": 1,
+      "fpr5": 0.054
+    },
+    {
+      "inst": "ukulele",
+      "method": "notes-nnls",
+      "latencyMs": 100,
+      "auc": 0.9705,
+      "tpr": 0.8854,
+      "fpr": 0.0739,
+      "fprConfusable": 0.3403,
+      "tpr5": 0.8333,
+      "fpr5": 0.0483
+    },
+    {
+      "inst": "ukulele",
+      "method": "notes-nnls",
+      "latencyMs": 150,
+      "auc": 0.9989,
+      "tpr": 0.9792,
+      "fpr": 0.018,
+      "fprConfusable": 0.1111,
+      "tpr5": 1,
+      "fpr5": 0.0682
+    },
+    {
+      "inst": "ukulele",
+      "method": "notes-nnls",
+      "latencyMs": 200,
+      "auc": 0.9996,
+      "tpr": 0.9688,
+      "fpr": 0.0028,
+      "fprConfusable": 0.0208,
+      "tpr5": 1,
+      "fpr5": 0.0511
+    },
+    {
+      "inst": "ukulele",
+      "method": "notes-nnls",
+      "latencyMs": 300,
+      "auc": 0.9997,
+      "tpr": 0.9583,
+      "fpr": 0,
+      "fprConfusable": 0,
+      "tpr5": 1,
+      "fpr5": 0.0521
+    },
+    {
+      "inst": "ukulele",
+      "method": "notes-nnls",
+      "latencyMs": 500,
+      "auc": 0.9997,
+      "tpr": 0.9375,
+      "fpr": 0,
+      "fprConfusable": 0,
+      "tpr5": 1,
+      "fpr5": 0.0492
+    }
+  ],
+  "pairs": [
+    {
+      "inst": "guitar",
+      "x": "C",
+      "y": "Am",
+      "n": 40,
+      "tprX": 1,
+      "fpXwhenY": 0,
+      "aucX": 1,
+      "tprY": 1,
+      "fpYwhenX": 0,
+      "aucY": 1
+    },
+    {
+      "inst": "guitar",
+      "x": "G",
+      "y": "Em",
+      "n": 40,
+      "tprX": 0.95,
+      "fpXwhenY": 0.025,
+      "aucX": 0.9694,
+      "tprY": 1,
+      "fpYwhenX": 0.025,
+      "aucY": 0.9975
+    },
+    {
+      "inst": "guitar",
+      "x": "F",
+      "y": "Dm",
+      "n": 80,
+      "tprX": 1,
+      "fpXwhenY": 0,
+      "aucX": 1,
+      "tprY": 1,
+      "fpYwhenX": 0,
+      "aucY": 1
+    },
+    {
+      "inst": "guitar",
+      "x": "Am",
+      "y": "F",
+      "n": 40,
+      "tprX": 1,
+      "fpXwhenY": 0,
+      "aucX": 1,
+      "tprY": 1,
+      "fpYwhenX": 0.05,
+      "aucY": 0.9997
+    },
+    {
+      "inst": "guitar",
+      "x": "C",
+      "y": "Fmaj7",
+      "n": 40,
+      "tprX": 1,
+      "fpXwhenY": 0,
+      "aucX": 1,
+      "tprY": 0.925,
+      "fpYwhenX": 0,
+      "aucY": 1
+    },
+    {
+      "inst": "guitar",
+      "x": "Am",
+      "y": "Fmaj7",
+      "n": 40,
+      "tprX": 1,
+      "fpXwhenY": 0.025,
+      "aucX": 0.9994,
+      "tprY": 0.925,
+      "fpYwhenX": 0.225,
+      "aucY": 0.9313
+    },
+    {
+      "inst": "guitar",
+      "x": "E",
+      "y": "E7",
+      "n": 40,
+      "tprX": 1,
+      "fpXwhenY": 0.475,
+      "aucX": 0.9469,
+      "tprY": 0.775,
+      "fpYwhenX": 0.075,
+      "aucY": 0.865
+    },
+    {
+      "inst": "guitar",
+      "x": "A",
+      "y": "A7",
+      "n": 40,
+      "tprX": 1,
+      "fpXwhenY": 0.5,
+      "aucX": 0.9963,
+      "tprY": 0.975,
+      "fpYwhenX": 0.05,
+      "aucY": 0.9981
+    },
+    {
+      "inst": "guitar",
+      "x": "G",
+      "y": "G7",
+      "n": 40,
+      "tprX": 0.95,
+      "fpXwhenY": 0.325,
+      "aucX": 0.93,
+      "tprY": 0.975,
+      "fpYwhenX": 0.25,
+      "aucY": 0.98
+    },
+    {
+      "inst": "guitar",
+      "x": "C",
+      "y": "C7",
+      "n": 40,
+      "tprX": 1,
+      "fpXwhenY": 0.075,
+      "aucX": 1,
+      "tprY": 1,
+      "fpYwhenX": 0,
+      "aucY": 1
+    },
+    {
+      "inst": "guitar",
+      "x": "D",
+      "y": "D7",
+      "n": 40,
+      "tprX": 1,
+      "fpXwhenY": 0.475,
+      "aucX": 0.9994,
+      "tprY": 1,
+      "fpYwhenX": 0,
+      "aucY": 1
+    },
+    {
+      "inst": "guitar",
+      "x": "D",
+      "y": "Dm",
+      "n": 40,
+      "tprX": 1,
+      "fpXwhenY": 0.2,
+      "aucX": 1,
+      "tprY": 1,
+      "fpYwhenX": 0.025,
+      "aucY": 1
+    },
+    {
+      "inst": "guitar",
+      "x": "E",
+      "y": "Em",
+      "n": 40,
+      "tprX": 1,
+      "fpXwhenY": 0.175,
+      "aucX": 0.9988,
+      "tprY": 1,
+      "fpYwhenX": 0.175,
+      "aucY": 0.995
+    },
+    {
+      "inst": "ukulele",
+      "x": "C",
+      "y": "Am",
+      "n": 40,
+      "tprX": 1,
+      "fpXwhenY": 0,
+      "aucX": 1,
+      "tprY": 0.95,
+      "fpYwhenX": 0,
+      "aucY": 1
+    },
+    {
+      "inst": "ukulele",
+      "x": "Am",
+      "y": "F",
+      "n": 40,
+      "tprX": 0.95,
+      "fpXwhenY": 0,
+      "aucX": 1,
+      "tprY": 0.975,
+      "fpYwhenX": 0,
+      "aucY": 1
+    },
+    {
+      "inst": "ukulele",
+      "x": "F",
+      "y": "Dm",
+      "n": 40,
+      "tprX": 0.975,
+      "fpXwhenY": 0,
+      "aucX": 0.9994,
+      "tprY": 0.975,
+      "fpYwhenX": 0,
+      "aucY": 0.9994
+    },
+    {
+      "inst": "ukulele",
+      "x": "G",
+      "y": "Em",
+      "n": 40,
+      "tprX": 1,
+      "fpXwhenY": 0,
+      "aucX": 1,
+      "tprY": 1,
+      "fpYwhenX": 0,
+      "aucY": 1
+    },
+    {
+      "inst": "ukulele",
+      "x": "C",
+      "y": "C7",
+      "n": 40,
+      "tprX": 1,
+      "fpXwhenY": 0.025,
+      "aucX": 1,
+      "tprY": 0.925,
+      "fpYwhenX": 0,
+      "aucY": 1
+    },
+    {
+      "inst": "ukulele",
+      "x": "A",
+      "y": "A7",
+      "n": 40,
+      "tprX": 1,
+      "fpXwhenY": 0,
+      "aucX": 1,
+      "tprY": 0.975,
+      "fpYwhenX": 0,
+      "aucY": 0.9831
+    },
+    {
+      "inst": "ukulele",
+      "x": "G",
+      "y": "G7",
+      "n": 40,
+      "tprX": 1,
+      "fpXwhenY": 0,
+      "aucX": 1,
+      "tprY": 1,
+      "fpYwhenX": 0,
+      "aucY": 1
+    },
+    {
+      "inst": "ukulele",
+      "x": "D",
+      "y": "Dm",
+      "n": 40,
+      "tprX": 0.975,
+      "fpXwhenY": 0,
+      "aucX": 0.9975,
+      "tprY": 0.975,
+      "fpYwhenX": 0,
+      "aucY": 1
+    },
+    {
+      "inst": "ukulele",
+      "x": "A",
+      "y": "Am",
+      "n": 40,
+      "tprX": 1,
+      "fpXwhenY": 0,
+      "aucX": 1,
+      "tprY": 0.95,
+      "fpYwhenX": 0,
+      "aucY": 1
+    }
+  ],
+  "robustness": [
+    {
+      "inst": "guitar",
+      "cond": "clean",
+      "method": "chroma-peaks",
+      "tpr": 0.9706,
+      "fpr": 0.0755,
+      "auc": 0.9769
+    },
+    {
+      "inst": "guitar",
+      "cond": "clean",
+      "method": "chroma-nnls",
+      "tpr": 0.9485,
+      "fpr": 0.0225,
+      "auc": 0.9946
+    },
+    {
+      "inst": "guitar",
+      "cond": "clean",
+      "method": "notes-nnls",
+      "tpr": 0.9779,
+      "fpr": 0.0181,
+      "auc": 0.998
+    },
+    {
+      "inst": "guitar",
+      "cond": "realistic",
+      "method": "chroma-peaks",
+      "tpr": 0.9044,
+      "fpr": 0.0853,
+      "auc": 0.9622
+    },
+    {
+      "inst": "guitar",
+      "cond": "realistic",
+      "method": "chroma-nnls",
+      "tpr": 0.9265,
+      "fpr": 0.0275,
+      "auc": 0.9898
+    },
+    {
+      "inst": "guitar",
+      "cond": "realistic",
+      "method": "notes-nnls",
+      "tpr": 0.9485,
+      "fpr": 0.023,
+      "auc": 0.9929
+    },
+    {
+      "inst": "guitar",
+      "cond": "noisy",
+      "method": "chroma-peaks",
+      "tpr": 0.7941,
+      "fpr": 0.0711,
+      "auc": 0.9451
+    },
+    {
+      "inst": "guitar",
+      "cond": "noisy",
+      "method": "chroma-nnls",
+      "tpr": 0.8676,
+      "fpr": 0.0245,
+      "auc": 0.9848
+    },
+    {
+      "inst": "guitar",
+      "cond": "noisy",
+      "method": "notes-nnls",
+      "tpr": 0.9191,
+      "fpr": 0.027,
+      "auc": 0.9877
+    },
+    {
+      "inst": "guitar",
+      "cond": "phone",
+      "method": "chroma-peaks",
+      "tpr": 0.8162,
+      "fpr": 0.0897,
+      "auc": 0.9483
+    },
+    {
+      "inst": "guitar",
+      "cond": "phone",
+      "method": "chroma-nnls",
+      "tpr": 0.8824,
+      "fpr": 0.0309,
+      "auc": 0.9887
+    },
+    {
+      "inst": "guitar",
+      "cond": "phone",
+      "method": "notes-nnls",
+      "tpr": 0.875,
+      "fpr": 0.0324,
+      "auc": 0.983
+    },
+    {
+      "inst": "guitar",
+      "cond": "detuned",
+      "method": "chroma-peaks",
+      "tpr": 0.8529,
+      "fpr": 0.0838,
+      "auc": 0.9477
+    },
+    {
+      "inst": "guitar",
+      "cond": "detuned",
+      "method": "chroma-nnls",
+      "tpr": 0.875,
+      "fpr": 0.0314,
+      "auc": 0.9786
+    },
+    {
+      "inst": "guitar",
+      "cond": "detuned",
+      "method": "notes-nnls",
+      "tpr": 0.9191,
+      "fpr": 0.027,
+      "auc": 0.9881
+    },
+    {
+      "inst": "guitar",
+      "cond": "soft",
+      "method": "chroma-peaks",
+      "tpr": 0.9338,
+      "fpr": 0.0824,
+      "auc": 0.9674
+    },
+    {
+      "inst": "guitar",
+      "cond": "soft",
+      "method": "chroma-nnls",
+      "tpr": 0.9412,
+      "fpr": 0.0275,
+      "auc": 0.99
+    },
+    {
+      "inst": "guitar",
+      "cond": "soft",
+      "method": "notes-nnls",
+      "tpr": 0.9485,
+      "fpr": 0.0235,
+      "auc": 0.9939
+    },
+    {
+      "inst": "guitar",
+      "cond": "nylon",
+      "method": "chroma-peaks",
+      "tpr": 0.9706,
+      "fpr": 0.0804,
+      "auc": 0.9733
+    },
+    {
+      "inst": "guitar",
+      "cond": "nylon",
+      "method": "chroma-nnls",
+      "tpr": 0.9485,
+      "fpr": 0.0235,
+      "auc": 0.9929
+    },
+    {
+      "inst": "guitar",
+      "cond": "nylon",
+      "method": "notes-nnls",
+      "tpr": 0.9632,
+      "fpr": 0.0157,
+      "auc": 0.9963
+    },
+    {
+      "inst": "guitar",
+      "cond": "heldout",
+      "method": "chroma-peaks",
+      "tpr": 1,
+      "fpr": 0.0534,
+      "auc": 0.993
+    },
+    {
+      "inst": "guitar",
+      "cond": "heldout",
+      "method": "chroma-nnls",
+      "tpr": 1,
+      "fpr": 0.0064,
+      "auc": 0.9998
+    },
+    {
+      "inst": "guitar",
+      "cond": "heldout",
+      "method": "notes-nnls",
+      "tpr": 1,
+      "fpr": 0.0034,
+      "auc": 0.9999
+    },
+    {
+      "inst": "guitar",
+      "cond": "ringing",
+      "method": "chroma-peaks",
+      "tpr": 0.5147,
+      "fpr": 0.1108,
+      "auc": 0.8346
+    },
+    {
+      "inst": "guitar",
+      "cond": "ringing",
+      "method": "chroma-nnls",
+      "tpr": 0.3824,
+      "fpr": 0.0431,
+      "auc": 0.8711
+    },
+    {
+      "inst": "guitar",
+      "cond": "ringing",
+      "method": "notes-nnls",
+      "tpr": 0.5882,
+      "fpr": 0.074,
+      "auc": 0.8884
+    },
+    {
+      "inst": "guitar",
+      "cond": "background",
+      "method": "chroma-peaks",
+      "tpr": 0.4338,
+      "fpr": 0.1397,
+      "auc": 0.7842
+    },
+    {
+      "inst": "guitar",
+      "cond": "background",
+      "method": "chroma-nnls",
+      "tpr": 0.1912,
+      "fpr": 0.0549,
+      "auc": 0.8351
+    },
+    {
+      "inst": "guitar",
+      "cond": "background",
+      "method": "notes-nnls",
+      "tpr": 0.3971,
+      "fpr": 0.0877,
+      "auc": 0.8413
+    },
+    {
+      "inst": "ukulele",
+      "cond": "clean",
+      "method": "chroma-peaks",
+      "tpr": 0.9688,
+      "fpr": 0.0369,
+      "auc": 0.9967
+    },
+    {
+      "inst": "ukulele",
+      "cond": "clean",
+      "method": "chroma-nnls",
+      "tpr": 0.9792,
+      "fpr": 0.0009,
+      "auc": 1
+    },
+    {
+      "inst": "ukulele",
+      "cond": "clean",
+      "method": "notes-nnls",
+      "tpr": 0.9688,
+      "fpr": 0,
+      "auc": 0.9993
+    },
+    {
+      "inst": "ukulele",
+      "cond": "realistic",
+      "method": "chroma-peaks",
+      "tpr": 0.9896,
+      "fpr": 0.0246,
+      "auc": 0.998
+    },
+    {
+      "inst": "ukulele",
+      "cond": "realistic",
+      "method": "chroma-nnls",
+      "tpr": 0.9792,
+      "fpr": 0.0009,
+      "auc": 0.9999
+    },
+    {
+      "inst": "ukulele",
+      "cond": "realistic",
+      "method": "notes-nnls",
+      "tpr": 0.9583,
+      "fpr": 0,
+      "auc": 0.9997
+    },
+    {
+      "inst": "ukulele",
+      "cond": "noisy",
+      "method": "chroma-peaks",
+      "tpr": 0.9479,
+      "fpr": 0.0227,
+      "auc": 0.9965
+    },
+    {
+      "inst": "ukulele",
+      "cond": "noisy",
+      "method": "chroma-nnls",
+      "tpr": 0.9583,
+      "fpr": 0.0009,
+      "auc": 0.9997
+    },
+    {
+      "inst": "ukulele",
+      "cond": "noisy",
+      "method": "notes-nnls",
+      "tpr": 0.9375,
+      "fpr": 0,
+      "auc": 0.999
+    },
+    {
+      "inst": "ukulele",
+      "cond": "phone",
+      "method": "chroma-peaks",
+      "tpr": 0.9479,
+      "fpr": 0.0208,
+      "auc": 0.9961
+    },
+    {
+      "inst": "ukulele",
+      "cond": "phone",
+      "method": "chroma-nnls",
+      "tpr": 0.9479,
+      "fpr": 0.0009,
+      "auc": 0.9999
+    },
+    {
+      "inst": "ukulele",
+      "cond": "phone",
+      "method": "notes-nnls",
+      "tpr": 0.9583,
+      "fpr": 0,
+      "auc": 0.9994
+    },
+    {
+      "inst": "ukulele",
+      "cond": "detuned",
+      "method": "chroma-peaks",
+      "tpr": 0.8438,
+      "fpr": 0.0095,
+      "auc": 0.9917
+    },
+    {
+      "inst": "ukulele",
+      "cond": "detuned",
+      "method": "chroma-nnls",
+      "tpr": 0.8542,
+      "fpr": 0,
+      "auc": 0.9955
+    },
+    {
+      "inst": "ukulele",
+      "cond": "detuned",
+      "method": "notes-nnls",
+      "tpr": 0.9271,
+      "fpr": 0,
+      "auc": 0.997
+    },
+    {
+      "inst": "ukulele",
+      "cond": "soft",
+      "method": "chroma-peaks",
+      "tpr": 0.9896,
+      "fpr": 0.018,
+      "auc": 0.9981
+    },
+    {
+      "inst": "ukulele",
+      "cond": "soft",
+      "method": "chroma-nnls",
+      "tpr": 0.9792,
+      "fpr": 0.0019,
+      "auc": 0.9999
+    },
+    {
+      "inst": "ukulele",
+      "cond": "soft",
+      "method": "notes-nnls",
+      "tpr": 0.9583,
+      "fpr": 0,
+      "auc": 1
+    },
+    {
+      "inst": "ukulele",
+      "cond": "heldout",
+      "method": "chroma-peaks",
+      "tpr": 1,
+      "fpr": 0.0379,
+      "auc": 1
+    },
+    {
+      "inst": "ukulele",
+      "cond": "heldout",
+      "method": "chroma-nnls",
+      "tpr": 1,
+      "fpr": 0.0028,
+      "auc": 1
+    },
+    {
+      "inst": "ukulele",
+      "cond": "heldout",
+      "method": "notes-nnls",
+      "tpr": 0.9896,
+      "fpr": 0,
+      "auc": 1
+    },
+    {
+      "inst": "ukulele",
+      "cond": "ringing",
+      "method": "chroma-peaks",
+      "tpr": 0.4063,
+      "fpr": 0.0152,
+      "auc": 0.9626
+    },
+    {
+      "inst": "ukulele",
+      "cond": "ringing",
+      "method": "chroma-nnls",
+      "tpr": 0.4167,
+      "fpr": 0.0114,
+      "auc": 0.9735
+    },
+    {
+      "inst": "ukulele",
+      "cond": "ringing",
+      "method": "notes-nnls",
+      "tpr": 0.5313,
+      "fpr": 0.0123,
+      "auc": 0.9796
+    },
+    {
+      "inst": "ukulele",
+      "cond": "background",
+      "method": "chroma-peaks",
+      "tpr": 0.1979,
+      "fpr": 0.0275,
+      "auc": 0.8812
+    },
+    {
+      "inst": "ukulele",
+      "cond": "background",
+      "method": "chroma-nnls",
+      "tpr": 0.1563,
+      "fpr": 0.0218,
+      "auc": 0.9072
+    },
+    {
+      "inst": "ukulele",
+      "cond": "background",
+      "method": "notes-nnls",
+      "tpr": 0.1979,
+      "fpr": 0.0284,
+      "auc": 0.8974
+    }
+  ],
+  "nearMisses": [
+    {
+      "inst": "guitar",
+      "kind": "missing",
+      "accept": 0.7132,
+      "worst": "C x02010 (100.0%), Am x00210 (100.0%), F 033211 (100.0%), Em 002000 (100.0%)"
+    },
+    {
+      "inst": "guitar",
+      "kind": "muted",
+      "accept": 0.9118,
+      "worst": "C x32010 (100.0%), F 133211 (100.0%), D xx0232 (100.0%), E 022100 (100.0%)"
+    },
+    {
+      "inst": "guitar",
+      "kind": "noise",
+      "accept": 0.0156,
+      "worst": ""
+    },
+    {
+      "inst": "ukulele",
+      "kind": "missing",
+      "accept": 0.125,
+      "worst": "Em 0402 (100.0%), C 0000 (50.0%), F 0010 (50.0%), E7 1200 (50.0%)"
+    },
+    {
+      "inst": "ukulele",
+      "kind": "muted",
+      "accept": 0.6771,
+      "worst": "C 0003 (87.5%), Em 0432 (87.5%), E7 1202 (87.5%), D 2220 (75.0%)"
+    },
+    {
+      "inst": "ukulele",
+      "kind": "noise",
+      "accept": 0,
+      "worst": ""
+    }
+  ],
+  "backingTrack": [
+    {
+      "inst": "guitar",
+      "db": -20,
+      "accept": 0.9583,
+      "falseAccept": 0.0157,
+      "nOk": 48,
+      "nBad": 254
+    },
+    {
+      "inst": "guitar",
+      "db": -12,
+      "accept": 1,
+      "falseAccept": 0.1982,
+      "nOk": 48,
+      "nBad": 227
+    },
+    {
+      "inst": "guitar",
+      "db": -6,
+      "accept": 0.9792,
+      "falseAccept": 0.8523,
+      "nOk": 48,
+      "nBad": 237
+    },
+    {
+      "inst": "ukulele",
+      "db": -20,
+      "accept": 1,
+      "falseAccept": 0,
+      "nOk": 36,
+      "nBad": 138
+    },
+    {
+      "inst": "ukulele",
+      "db": -12,
+      "accept": 1,
+      "falseAccept": 0.0331,
+      "nOk": 36,
+      "nBad": 151
+    },
+    {
+      "inst": "ukulele",
+      "db": -6,
+      "accept": 1,
+      "falseAccept": 0.2358,
+      "nOk": 36,
+      "nBad": 123
+    }
+  ],
+  "falseOnsetsPerMinuteNoise": 0,
+  "onsets": [
+    {
+      "inst": "guitar",
+      "cond": "clean",
+      "n": 64,
+      "missed": 0,
+      "extra": 0,
+      "bias": -6.6667,
+      "std": 0,
+      "mae": 6.6667,
+      "p95": 6.6667,
+      "centre": -31.0007,
+      "delay": 9.3333
+    },
+    {
+      "inst": "guitar",
+      "cond": "realistic",
+      "n": 64,
+      "missed": 0,
+      "extra": 0,
+      "bias": -1.3333,
+      "std": 0,
+      "mae": 1.3333,
+      "p95": 1.3333,
+      "centre": -34.9247,
+      "delay": 14.6667
+    },
+    {
+      "inst": "guitar",
+      "cond": "noisy",
+      "n": 64,
+      "missed": 0,
+      "extra": 0,
+      "bias": -1,
+      "std": 1.291,
+      "mae": 1.5,
+      "p95": 4,
+      "centre": -36.2836,
+      "delay": 14.6667
+    },
+    {
+      "inst": "guitar",
+      "cond": "soft",
+      "n": 64,
+      "missed": 0,
+      "extra": 1,
+      "bias": -1.4167,
+      "std": 0.6614,
+      "mae": 1.4167,
+      "p95": 1.3333,
+      "centre": -41.7478,
+      "delay": 14.6667
+    },
+    {
+      "inst": "guitar",
+      "cond": "phone",
+      "n": 64,
+      "missed": 0,
+      "extra": 0,
+      "bias": -1.3333,
+      "std": 0,
+      "mae": 1.3333,
+      "p95": 1.3333,
+      "centre": -36.6169,
+      "delay": 14.6667
+    },
+    {
+      "inst": "guitar",
+      "cond": "ringing",
+      "n": 64,
+      "missed": 9,
+      "extra": 0,
+      "bias": 1.1879,
+      "std": 5.9175,
+      "mae": 3.2242,
+      "p95": 14.6667,
+      "centre": -31.966,
+      "delay": 14.6667
+    },
+    {
+      "inst": "guitar",
+      "cond": "background",
+      "n": 64,
+      "missed": 8,
+      "extra": 0,
+      "bias": 2.1905,
+      "std": 9.8896,
+      "mae": 4.5238,
+      "p95": 30.6667,
+      "centre": -30.6526,
+      "delay": 14.6667
+    },
+    {
+      "inst": "guitar",
+      "cond": "heldout",
+      "n": 64,
+      "missed": 6,
+      "extra": 0,
+      "bias": 0.046,
+      "std": 3.7791,
+      "mae": 2.2529,
+      "p95": 4,
+      "centre": -31.8727,
+      "delay": 14.6667
+    },
+    {
+      "inst": "ukulele",
+      "cond": "clean",
+      "n": 48,
+      "missed": 0,
+      "extra": 0,
+      "bias": -6.6667,
+      "std": 0,
+      "mae": 6.6667,
+      "p95": 6.6667,
+      "centre": -24.2378,
+      "delay": 9.3333
+    },
+    {
+      "inst": "ukulele",
+      "cond": "realistic",
+      "n": 48,
+      "missed": 0,
+      "extra": 0,
+      "bias": -2.1111,
+      "std": 1.8823,
+      "mae": 2.1111,
+      "p95": 6.6667,
+      "centre": -29.0101,
+      "delay": 14.6667
+    },
+    {
+      "inst": "ukulele",
+      "cond": "noisy",
+      "n": 48,
+      "missed": 0,
+      "extra": 0,
+      "bias": -1.3333,
+      "std": 0,
+      "mae": 1.3333,
+      "p95": 1.3333,
+      "centre": -26.2693,
+      "delay": 14.6667
+    },
+    {
+      "inst": "ukulele",
+      "cond": "soft",
+      "n": 48,
+      "missed": 0,
+      "extra": 0,
+      "bias": -1.6667,
+      "std": 1.291,
+      "mae": 1.6667,
+      "p95": 6.6667,
+      "centre": -35.0251,
+      "delay": 14.6667
+    },
+    {
+      "inst": "ukulele",
+      "cond": "phone",
+      "n": 48,
+      "missed": 0,
+      "extra": 0,
+      "bias": -1.3333,
+      "std": 0,
+      "mae": 1.3333,
+      "p95": 1.3333,
+      "centre": -26.2693,
+      "delay": 14.6667
+    },
+    {
+      "inst": "ukulele",
+      "cond": "ringing",
+      "n": 48,
+      "missed": 0,
+      "extra": 0,
+      "bias": -1.3333,
+      "std": 0,
+      "mae": 1.3333,
+      "p95": 1.3333,
+      "centre": -26.9263,
+      "delay": 14.6667
+    },
+    {
+      "inst": "ukulele",
+      "cond": "background",
+      "n": 48,
+      "missed": 5,
+      "extra": 0,
+      "bias": 2.3876,
+      "std": 10.7614,
+      "mae": 4.7442,
+      "p95": 25.3333,
+      "centre": -23.449,
+      "delay": 14.6667
+    },
+    {
+      "inst": "ukulele",
+      "cond": "heldout",
+      "n": 48,
+      "missed": 0,
+      "extra": 0,
+      "bias": -1.3333,
+      "std": 0,
+      "mae": 1.3333,
+      "p95": 1.3333,
+      "centre": -30.7471,
+      "delay": 14.6667
+    }
+  ],
+  "sequences": [
+    {
+      "inst": "guitar",
+      "bpm": 80,
+      "strums": 384,
+      "found": 1,
+      "timingAgree": 1,
+      "lateCaught": 1,
+      "nLate": 50,
+      "changeAccepted": 0.9753,
+      "repeatAccepted": 0.9688,
+      "wrongCaught": 1,
+      "changeAcceptedSub": 0.8827,
+      "wrongCaughtSub": 0.9667,
+      "nWrong": 30,
+      "nChange": 162
+    },
+    {
+      "inst": "guitar",
+      "bpm": 120,
+      "strums": 384,
+      "found": 0.9922,
+      "timingAgree": 0.9974,
+      "lateCaught": 0.9778,
+      "nLate": 45,
+      "changeAccepted": 0.8599,
+      "repeatAccepted": 0.9524,
+      "wrongCaught": 0.9714,
+      "changeAcceptedSub": 0.7325,
+      "wrongCaughtSub": 0.9429,
+      "nWrong": 35,
+      "nChange": 157
+    },
+    {
+      "inst": "guitar",
+      "bpm": 160,
+      "strums": 384,
+      "found": 0.9766,
+      "timingAgree": 0.9973,
+      "lateCaught": 1,
+      "nLate": 39,
+      "changeAccepted": 0.7791,
+      "repeatAccepted": 0.8798,
+      "wrongCaught": 1,
+      "changeAcceptedSub": 0.7055,
+      "wrongCaughtSub": 1,
+      "nWrong": 29,
+      "nChange": 163
+    },
+    {
+      "inst": "ukulele",
+      "bpm": 80,
+      "strums": 384,
+      "found": 1,
+      "timingAgree": 1,
+      "lateCaught": 1,
+      "nLate": 38,
+      "changeAccepted": 0.9877,
+      "repeatAccepted": 1,
+      "wrongCaught": 1,
+      "changeAcceptedSub": 0.9693,
+      "wrongCaughtSub": 1,
+      "nWrong": 29,
+      "nChange": 163
+    },
+    {
+      "inst": "ukulele",
+      "bpm": 120,
+      "strums": 384,
+      "found": 1,
+      "timingAgree": 1,
+      "lateCaught": 1,
+      "nLate": 51,
+      "changeAccepted": 0.9408,
+      "repeatAccepted": 0.9583,
+      "wrongCaught": 1,
+      "changeAcceptedSub": 0.9527,
+      "wrongCaughtSub": 1,
+      "nWrong": 23,
+      "nChange": 169
+    },
+    {
+      "inst": "ukulele",
+      "bpm": 160,
+      "strums": 384,
+      "found": 1,
+      "timingAgree": 1,
+      "lateCaught": 1,
+      "nLate": 39,
+      "changeAccepted": 0.8125,
+      "repeatAccepted": 0.9219,
+      "wrongCaught": 1,
+      "changeAcceptedSub": 0.8688,
+      "wrongCaughtSub": 1,
+      "nWrong": 32,
+      "nChange": 160
+    }
+  ],
+  "cpu": {
+    "peaksMsPerFrame": 0.4867,
+    "framesPerSecond": 46.875,
+    "decisionMs": 0.1229,
+    "onsetMsPerFrame": 0.0522,
+    "onsetFramesPerSecond": 187.5,
+    "msPerSecondOfAudio": 32.8566,
+    "nnlsOnlyMs": 0.0999
+  }
+}

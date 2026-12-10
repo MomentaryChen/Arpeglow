@@ -1,0 +1,35 @@
+{
+  "backend": "wasm",
+  "msPerWindow": 154.77960000000007,
+  "renders": 6,
+  "guitar": {
+    "auc": 0.9991391782407407,
+    "pairAuc": {
+      "C vs Am": 1,
+      "Am vs C": 1,
+      "G vs Em": 1,
+      "Em vs G": 1,
+      "F vs Dm": 1,
+      "Dm vs F": 1,
+      "E vs E7": 1,
+      "E7 vs E": 1,
+      "G vs G7": 0.8888888888888888,
+      "G7 vs G": 0.8888888888888888
+    },
+    "clips": 96
+  },
+  "ukulele": {
+    "auc": 0.9999123176206509,
+    "pairAuc": {
+      "C vs Am": 1,
+      "Am vs C": 1,
+      "Am vs F": 1,
+      "F vs Am": 1,
+      "F vs Dm": 1,
+      "Dm vs F": 1,
+      "G vs Em": 1,
+      "Em vs G": 1
+    },
+    "clips": 72
+  }
+}
