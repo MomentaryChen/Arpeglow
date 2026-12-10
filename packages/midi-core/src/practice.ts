@@ -134,7 +134,7 @@ export class Practice {
   }
 
   /** 只屬於另一隻手的音：可以跟著彈伴奏，不算錯 */
-  private foreign(pitch: number): boolean {
+  protected foreign(pitch: number): boolean {
     if (this.hand === 'both') return false;
     if (this.accompaniment) return this.accompaniment.has(pitch);
     return !inHand(pitch, this.hand);
@@ -146,6 +146,14 @@ export class Practice {
 
   get finished(): boolean {
     return this.idx >= this.steps.length;
+  }
+
+  /**
+   * 最近一次 idx 前進是彈完那一組（等待模式一定是）。節奏模式漏彈過去時是 false：
+   * 瀑布、五線譜看這個，不替漏掉的組放「彈對了」的火花。
+   */
+  get advancedByPlaying(): boolean {
+    return true;
   }
 
   /** 從 sec 秒開始練（拖動進度、重新開始）：統計歸零 */

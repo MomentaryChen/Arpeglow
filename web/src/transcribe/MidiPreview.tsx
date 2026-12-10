@@ -183,7 +183,10 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   durationRef.current = duration;
   const originalRef = useRef(original);
   originalRef.current = original;
-  const countInRef = useRef<(() => Promise<void>) | null>(null);
+  const countInRef = useRef<(() => Promise<number | void>) | null>(null);
+  /** 節拍器開著：節奏模式聽得到拍子，按鍵才扣延遲校準 */
+  const metroRef = useRef(metro);
+  metroRef.current = metro;
   const playerRef = useRef<Player | null>(null);
   /** 跟彈練習：開著時播放位置由練習的時鐘推進，不經過 Player。樂器也在這裡選 */
   const practice = usePractice({
@@ -201,6 +204,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     rateRef,
     loopRef,
     countInRef,
+    audibleRef: metroRef,
     // 轉譜頁要跟原音對照，維持鋼琴
     instruments: original === null && !fixedInstrument,
     sourceInstrument,
@@ -384,9 +388,11 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     const bpmNow = tempo?.bpm ?? 120;
     const origin = tempo?.sec ?? 0;
     p.setMetronome(metro && !practice.on ? { bpm: bpmNow, beatsPerBar: beats, origin } : null);
-    if (metro && practice.running) p.startPulse(bpmNow, beats);
+    // 節奏模式：嘀嗒對齊樂譜的拍子（練習時鐘的對照）；等待模式照舊從開始時數
+    const anchor = practice.pulseAnchor;
+    if (metro && practice.running) p.startPulse(bpmNow, beats, anchor ? { ...anchor, origin } : null);
     else p.stopPulse();
-  }, [volume, rate, metro, practice.on, practice.running, scoreTiming]);
+  }, [volume, rate, metro, practice.on, practice.running, practice.pulseAnchor, scoreTiming]);
   const running = playing || practice.running;
 
   useEffect(() => {

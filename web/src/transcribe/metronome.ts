@@ -53,13 +53,14 @@ export class SteadyPulse {
   private next = 0;
   private index = 0;
 
-  start(ctx: AudioContext, dest: AudioNode, bpm: number, beatsPerBar: number, rate: number) {
+  /** first：第一下的 ctx 時間與它在小節裡是第幾拍（節奏模式對齊樂譜的拍子）；沒給就從現在開始、第一下重音 */
+  start(ctx: AudioContext, dest: AudioNode, bpm: number, beatsPerBar: number, rate: number, first: { at: number; index: number } | null = null) {
     this.stop();
     if (!(bpm > 0) || !(rate > 0)) return;
     const interval = 60 / bpm / rate;
     const bars = Math.max(1, Math.round(beatsPerBar));
-    this.next = ctx.currentTime + 0.05;
-    this.index = 0;
+    this.next = first ? first.at : ctx.currentTime + 0.05;
+    this.index = first ? first.index : 0;
     const pump = () => {
       const horizon = ctx.currentTime + 0.3;
       while (this.next < horizon) {
@@ -76,4 +77,20 @@ export class SteadyPulse {
     if (this.timer !== null) clearInterval(this.timer);
     this.timer = null;
   }
+}
+
+/** 節奏模式的拍點對照：ctx 時間 ctxAt 是歌曲時間 songAt；origin 是第一拍的歌曲時間 */
+export interface PulseAlign {
+  ctxAt: number;
+  songAt: number;
+  origin: number;
+}
+
+/** from（ctx 時間）之後的第一拍：ctx 時間與它在小節裡是第幾拍 */
+export function alignedFirstBeat(from: number, bpm: number, beatsPerBar: number, rate: number, a: PulseAlign): { at: number; index: number } {
+  const beat = 60 / bpm;
+  const songFrom = a.songAt + (from - a.ctxAt) * rate;
+  const k = Math.ceil((songFrom - a.origin) / beat - 1e-6);
+  const bars = Math.max(1, Math.round(beatsPerBar));
+  return { at: a.ctxAt + (a.origin + k * beat - a.songAt) / rate, index: ((k % bars) + bars) % bars };
 }

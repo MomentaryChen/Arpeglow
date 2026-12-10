@@ -1,9 +1,10 @@
 import type { Note } from './engine';
 import { MidiOutScheduler, type MidiSink } from '@arpeglow/midi-core/midiOut';
-import { beatsInRange, scheduleClick, SteadyPulse } from './metronome';
+import { alignedFirstBeat, beatsInRange, scheduleClick, SteadyPulse, type PulseAlign } from './metronome';
 import { samplePlayback, type PianoSamples } from './piano';
 
 const LOOKAHEAD_SEC = 0.4;
+
 const TICK_MS = 100;
 /** 送到 MIDI 輸出裝置：更短的預排（送出去就收不回來），見 midiOut.ts */
 const MIDI_TICK_MS = 25;
@@ -40,6 +41,7 @@ export class Player {
   private pulseBpm = 0;
   private pulseBeats = 0;
   private pulseRate = 1;
+  private pulseAlign = '';
   private origSrc: AudioBufferSourceNode | null = null;
   private voices = new Set<AudioScheduledSourceNode>();
   private notes: Note[] = [];
@@ -118,15 +120,21 @@ export class Player {
     this.nextClick = this.position;
   }
 
-  /** 跟彈進行中的穩定拍點，不跟著等待的播放線跳 */
-  startPulse(bpm: number, beatsPerBar: number) {
+  /**
+   * 跟彈進行中的穩定拍點，不跟著等待的播放線跳。
+   * align（節奏模式）：練習時鐘的對照「ctx 時間 ctxAt 是歌曲時間 songAt」，加上第一拍的歌曲時間 origin：
+   * 嘀嗒對齊樂譜的拍子（小節第一拍重音）。沒給就從現在開始數（等待模式）。
+   */
+  startPulse(bpm: number, beatsPerBar: number, align: PulseAlign | null = null) {
     if (!(bpm > 0)) return;
-    if (this.pulsing && this.pulseBpm === bpm && this.pulseBeats === beatsPerBar && this.pulseRate === this.rate) return;
-    this.pulse.start(this.ctx, this.clickBus, bpm, beatsPerBar, this.rate);
+    const key = align ? `${align.ctxAt}:${align.songAt}:${align.origin}` : '';
+    if (this.pulsing && this.pulseBpm === bpm && this.pulseBeats === beatsPerBar && this.pulseRate === this.rate && this.pulseAlign === key) return;
+    this.pulse.start(this.ctx, this.clickBus, bpm, beatsPerBar, this.rate, align ? alignedFirstBeat(this.ctx.currentTime + 0.05, bpm, beatsPerBar, this.rate, align) : null);
     this.pulsing = true;
     this.pulseBpm = bpm;
     this.pulseBeats = beatsPerBar;
     this.pulseRate = this.rate;
+    this.pulseAlign = key;
   }
 
   stopPulse() {
@@ -138,18 +146,23 @@ export class Player {
   private restartPulse() {
     if (!this.pulsing) return;
     this.pulsing = false;
-    this.startPulse(this.pulseBpm, this.pulseBeats);
+    // 速度改了，舊的對照也不準了：先照現在數，節奏模式重新對齊後會再呼叫 startPulse
+    this.startPulse(this.pulseBpm, this.pulseBeats, null);
   }
 
-  /** 預備拍：先響一個小節，再開始練習。速度沿用目前的播放速度 */
-  async countIn(beats: number, bpm: number): Promise<void> {
+  /**
+   * 預備拍：先響一個小節，再開始練習。速度沿用目前的播放速度。
+   * 回傳預備拍之後的下一拍（小節第一拍）的 ctx 時間：節奏模式把練習的起點對在這一拍上。
+   */
+  async countIn(beats: number, bpm: number): Promise<number> {
     const n = Math.max(1, Math.round(beats));
-    if (!(bpm > 0)) return;
+    if (!(bpm > 0)) return this.ctx.currentTime;
     if (this.ctx.state === 'suspended') await this.ctx.resume();
     const interval = 60 / bpm / this.rate;
     const t0 = this.ctx.currentTime + 0.05;
     for (let i = 0; i < n; i++) this.trackClick(t0 + i * interval, i === 0);
     await new Promise((resolve) => window.setTimeout(resolve, (interval * n + 0.05) * 1000));
+    return t0 + n * interval;
   }
 
   private songToCtx(songT: number) {

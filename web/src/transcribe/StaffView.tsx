@@ -485,7 +485,7 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
     };
     if (practice) {
       // 練習：這一組彈完（idx 前進一格）才放，只放要彈的那幾個音
-      if (!same || !prevStep || practice.idx !== prevIdx + 1) return;
+      if (!same || !prevStep || practice.idx !== prevIdx + 1 || !practice.advancedByPlaying) return;
       for (const ev of strip.events) {
         if (ev.start > prevStep.waitAt + QUANT_SLACK) break;
         if (ev.start < prevStep.time - QUANT_SLACK) continue;

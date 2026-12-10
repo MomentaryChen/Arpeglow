@@ -339,7 +339,7 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
       if (p === f.prevPractice) {
         if (p.idx === f.prevIdx) {
           for (const x of p.hit) if (!f.prevHit.has(x)) burst(x, c.on);
-        } else if (p.idx === f.prevIdx + 1) {
+        } else if (p.idx === f.prevIdx + 1 && p.advancedByPlaying) {
           // 這一組彈完了（hit 已經清空）：上一格還沒亮的音補上
           for (const x of f.prevStep) if (!f.prevHit.has(x)) burst(x, c.on);
         }
