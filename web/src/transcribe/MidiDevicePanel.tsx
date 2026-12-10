@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { getAudioContext } from './audio';
 import { KeyState, liveTransitions, type HubSnapshot } from '@arpeglow/midi-core/midiDevice';
 import { connectMidi, midiHub } from './midiAccess';
+import { MicPitchPanel } from './MicPitchPanel';
 import { loadPiano } from './piano';
 import { Player } from './player';
 
@@ -26,7 +27,7 @@ function useLiveMonitor(enabled: boolean) {
     );
     const keys = new KeyState();
     const offInput = hub.onInput((e, _t, source) => {
-      if (source === 'screen') return; // 螢幕鍵盤自己會發聲（screenPiano.ts）
+      if (source === 'screen' || source === 'mic') return; // 螢幕鍵盤、麥克風自己會發聲
       const { on, off } = liveTransitions(keys, e);
       if (on) player.liveOn(on.pitch, on.velocity);
       for (const p of off) player.liveOff(p);
@@ -154,7 +155,8 @@ export function MidiDevicePanel({ embedded = false }: { embedded?: boolean } = {
     <section className={embedded ? 'midi-device embedded' : 'tx-card midi-device'} aria-label="連接鋼琴">
       <h2 className="midi-device-title">🎹 連接鋼琴</h2>
       {body}
-      <p className="muted small">琴鍵資料只在你的瀏覽器裡處理，不會上傳到伺服器。</p>
+      <MicPitchPanel />
+      <p className="muted small">琴鍵和麥克風的聲音只在你的瀏覽器裡處理，不會上傳到伺服器。</p>
     </section>
   );
 }

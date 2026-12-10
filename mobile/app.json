@@ -35,7 +35,8 @@
         {
           "iosBackgroundMode": false,
           "androidForegroundService": false,
-          "androidPermissions": []
+          "iosMicrophonePermission": "這個 App 用麥克風聽你哼唱或吹奏的單音，在這台裝置上彈奏。聲音不會上傳。",
+          "androidPermissions": ["android.permission.RECORD_AUDIO"]
         }
       ]
     ],

@@ -6,6 +6,7 @@ import {
   FULL_SCORE_STAVE_GAP,
   STRIP_SCALE,
   grandStaffExtent,
+  staffBoxScale,
   stripGeometry,
   type StripGeometry,
 } from './staffLayout.ts';
@@ -93,6 +94,14 @@ describe('大譜表的垂直空間', () => {
     const g = stripGeometry(wide);
     assert.ok(g.bassY - g.trebleY >= wide.gap);
     assert.ok(g.staffLineYs[5] > g.staffLineYs[4] + 20);
+  });
+
+  test('盒子比譜矮時縮小，夠高時維持原尺寸', () => {
+    assert.equal(staffBoxScale(400, 276), 1);
+    assert.equal(staffBoxScale(276, 276), 1);
+    const small = staffBoxScale(180, 276);
+    assert.ok(small < 1 && small >= 0.38, `scale=${small}`);
+    assert.equal(staffBoxScale(0, 276), 1);
   });
 
   test('全譜用 100 的最小距離時，和改之前的算法相同', () => {

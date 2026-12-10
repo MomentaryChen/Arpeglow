@@ -5,7 +5,8 @@
  * - Listen mode: the Player plays the song with piano samples; the position is the audio clock.
  * - Practice mode (midi-core `Practice`, the same rules as the web app's play-along): the position
  *   advances by itself (no sound) but stops at the next group of notes until they are played on the
- *   piano — a MIDI device through the MidiHub, or the on-screen keyboard (source 'screen').
+ *   piano — a MIDI device through the MidiHub, the on-screen keyboard (source 'screen'),
+ *   or microphone pitch (source 'mic'; whoever produces it has already sounded it).
  *   Guitar and ukulele rearrange the song into a melody or chords and are still judged by pitch.
  *   Port of web's PracticePanel.tsx `usePractice`, without React.
  *
@@ -20,7 +21,7 @@ import {
   type InstrumentId,
   type PracticeMethod,
 } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
-import { KeyState, liveTransitions, type MidiHub } from '@arpeglow/midi-core/midiDevice';
+import { KeyState, liveTransitions, type InputSource, type MidiHub } from '@arpeglow/midi-core/midiDevice'; // pragma: allowlist secret
 import type { ParsedMidi } from '@arpeglow/midi-core/midiFile';
 import { buildSteps, Practice, type Hand, type PracticeStats } from '@arpeglow/midi-core/practice';
 import { Player, type Timers } from './audio/player';
@@ -307,8 +308,8 @@ export class Engine {
     return this.hub.getSnapshot().sounding;
   }
 
-  private onInput(e: Parameters<Parameters<MidiHub['onInput']>[0]>[0], source: 'device' | 'screen') {
-    // a MIDI device: sound it with the built-in piano (the screen keyboard already did)
+  private onInput(e: Parameters<Parameters<MidiHub['onInput']>[0]>[0], source: InputSource) {
+    // a MIDI device: sound it with the built-in piano (screen and mic already did)
     if (source === 'device') {
       const { on, off } = liveTransitions(this.deviceKeys, e);
       for (const p of off) this.player.liveOff(p);

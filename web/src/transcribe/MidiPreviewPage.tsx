@@ -2,6 +2,8 @@ import { Midi } from '@tonejs/midi';
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from 'react';
 import { Link } from '../router';
 import { MidiDevicePanel, useMidiHub } from './MidiDevicePanel';
+import { MicPitchPanel } from './MicPitchPanel';
+import { stopMic } from './micPitch';
 import { PianoKeyboard } from './PianoKeyboard';
 import { MAX_MIDI_BYTES, parseMidiBytes, readMidiFile, type ParsedMidi } from '@arpeglow/midi-core/midiFile';
 import { fmtTime, MidiPreview } from './MidiPreview';
@@ -240,6 +242,9 @@ export default function MidiPreviewPage() {
     setSourceOpen(el.open);
   }, [bootDone, midi?.id]);
 
+  // 離開練習頁就關掉麥克風。面板可能同時掛兩份（收合時一份、彈奏分頁裡一份），只在這裡關一次
+  useEffect(() => stopMic, []);
+
   function toggleSource() {
     const el = sourceRef.current;
     if (!el) return;
@@ -440,13 +445,16 @@ export default function MidiPreviewPage() {
             {/* 還沒有曲子、或錄音中：在這裡顯示即時鍵盤（有曲子時下方預覽也有鍵盤） */}
             {(!midi || recording) && (
               <>
-                <p className="muted small">在琴上彈、用電腦鍵盤，或用滑鼠按住下面的琴鍵（可以按著滑過去），鍵盤會跟著亮。</p>
+                <p className="muted small">在琴上彈、開麥克風哼一個音、用電腦鍵盤，或用滑鼠按住下面的琴鍵（可以按著滑過去），鍵盤會跟著亮。</p>
                 <PianoKeyboard notes={NO_NOTES} position={0} live={hub.sounding} />
               </>
             )}
           </div>
         </div>
         </details>
+        <div hidden={sourceOpen}>
+          <MicPitchPanel />
+        </div>
         {midi && (
           <MidiPreview
             key={midi.id}
