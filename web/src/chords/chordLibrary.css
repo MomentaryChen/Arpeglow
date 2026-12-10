@@ -147,3 +147,8 @@
   .transpose, .file-tools { width: 100%; }
   .transpose .btn, .file-tools .btn { flex: 1; }
 }
+
+/* 練習紀錄（只在這台裝置） */
+.practice-line { font-size: 12px; color: var(--accent-text, var(--muted)); }
+.practice-records { margin-top: 16px; font-size: 14px; color: var(--muted); }
+.practice-records p { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; }

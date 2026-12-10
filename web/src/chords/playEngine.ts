@@ -4,6 +4,7 @@
  * 一樣能跟彈，只是沒有聲音。換算都在 playAlong.ts，刷弦的排程在 strummer.ts（都有單元測試）。
  */
 import { scheduleClick } from '../transcribe/metronome';
+import { scheduleSafeClick } from './listenClick';
 import { ChordStrummer, type StrumSong } from './strummer';
 import { beatAt, clickAccent, clickBeats, phaseAt, reanchor, timeAtBeat, wrapBeat, type Anchor, type Loop, type Phase } from './playAlong';
 
@@ -20,6 +21,8 @@ export interface EngineConfig {
   /** 照刷法刷出目前的和弦 */
   chordSound: boolean;
   loop: Loop | null;
+  /** 「聽我彈」開著：節拍器改用麥克風聽不到的高頻嘀嗒（listenClick.ts） */
+  safeClick?: boolean;
 }
 
 type AudioCtor = typeof AudioContext;
@@ -203,6 +206,54 @@ export class PlayEngine {
     this.cfg.loop = loop;
   }
 
+  /** 「聽我彈」開關時換嘀嗒的聲音（已經預排、還沒響的也換掉） */
+  setSafeClick(on: boolean) {
+    if (!!this.cfg.safeClick === on) return;
+    this.cfg.safeClick = on;
+    // 已經預排的嘀嗒換成新的聲音：舊的方波會被麥克風當成刷弦
+    if (this.anchor && this.ctx) {
+      this.cancelClicks();
+      this.nextClick = Math.ceil(beatAt(this.anchor, this.ctx.currentTime));
+      this.pump();
+    }
+  }
+
+  /** 叫醒音訊並回傳跟彈用的 AudioContext（麥克風要接在同一個時鐘上）；跑不起來時是 null */
+  async audioContext(): Promise<AudioContext | null> {
+    if (this.disposed) return null;
+    await this.ensureAudio();
+    return this.ctx && this.ctx.state === 'running' ? this.ctx : null;
+  }
+
+  /** 目前的音訊時間（秒）；沒有音訊時是 null */
+  audioTime(): number | null {
+    return this.ctx ? this.ctx.currentTime : null;
+  }
+
+  /**
+   * 歌曲第 songBeat 拍（已經過去、或正在這一拍裡）在音訊時鐘上是什麼時候。
+   * 重複段落繞回來時算的是這一輪的那一拍。沒在播放或沒有音訊時是 null。
+   */
+  timeOfSongBeat(songBeat: number): number | null {
+    if (!this.anchor || !this.ctx) return null;
+    const raw = beatAt(this.anchor, this.ctx.currentTime);
+    // 預備拍裡：時鐘拍就是歌曲拍
+    if (raw < this.runStart) return timeAtBeat(this.anchor, songBeat);
+    const song = wrapBeat(raw, this.cfg.loop);
+    return timeAtBeat(this.anchor, raw - (song - songBeat));
+  }
+
+  /** 校準用：在這些時間響高頻嘀嗒（沒在播放時才用） */
+  scheduleCalibrationClicks(times: readonly { when: number; accent: boolean }[]) {
+    if (!this.ctx || !this.out) return;
+    for (const c of times) this.scheduled.push(scheduleSafeClick(this.ctx, this.out, c.when, c.accent));
+  }
+
+  /** 取消還沒響的嘀嗒（校準中途取消） */
+  cancelCalibrationClicks() {
+    this.cancelClicks();
+  }
+
   setMetronome(on: boolean) {
     this.cfg.metronome = on;
     if (!on) this.cancelClicks();
@@ -281,7 +332,7 @@ export class PlayEngine {
       if (!this.cfg.loop && k >= this.runStart && k >= this.cfg.totalBeats) continue;
       const when = Math.max(timeAtBeat(this.anchor, k), this.ctx.currentTime);
       const accent = clickAccent(k, this.runStart, this.countIn, this.cfg.beatsPerBar, this.cfg.loop);
-      this.scheduled.push(scheduleClick(this.ctx, this.out, when, accent));
+      this.scheduled.push((this.cfg.safeClick ? scheduleSafeClick : scheduleClick)(this.ctx, this.out, when, accent));
     }
     if (this.scheduled.length > 32) this.scheduled.splice(0, this.scheduled.length - 32);
     if (this.strummer) {
