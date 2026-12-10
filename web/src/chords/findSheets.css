@@ -1,0 +1,89 @@
+/* 找譜（/chords/find）。顏色一律用主題變數，和弦模式會換成琥珀色 */
+
+.find-sheets { max-width: 1180px; margin: 0 auto; }
+.find-sheets .btn { min-height: 44px; }
+.fs-head { max-width: 720px; margin: 0 auto 22px; text-align: center; }
+.fs-head .chord-crumb { text-align: left; }
+.fs-head h1 { margin: 4px 0 8px; font-size: 28px; }
+.fs-lead { margin: 0 0 16px; color: var(--muted); line-height: 1.7; }
+.fs-search { margin: 0 auto; }
+.fs-hint { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
+.fs-search input { min-height: 44px; }
+.fs-search button[type='submit'], .fs-search .clear { min-height: 44px; min-width: 44px; }
+
+.fs-start { max-width: 720px; margin: 0 auto; text-align: center; }
+.fs-try { margin: 0 0 8px; color: var(--muted); font-size: 14px; }
+.fs-examples { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.fs-examples .chip { min-height: 44px; padding: 0 16px; font-size: 14px; }
+.fs-examples .chip:hover { border-color: var(--accent); color: var(--accent-text); }
+.fs-legend {
+  display: flex; flex-direction: column; gap: 10px; margin: 28px auto 0; padding: 16px 18px; max-width: 520px;
+  list-style: none; text-align: left; border: 1px solid var(--border); border-radius: 14px; background: var(--panel);
+  color: var(--muted); font-size: 14px; line-height: 1.6;
+}
+.fs-legend li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+/* 同意 */
+.fs-consent {
+  max-width: 620px; margin: 0 auto; padding: 20px 22px; border-radius: 16px;
+  border: 1px solid var(--accent); background: linear-gradient(135deg, var(--accent-soft), transparent 70%), var(--panel);
+  line-height: 1.7;
+}
+.fs-consent h2 { margin: 0 0 8px; font-size: 20px; }
+.fs-consent ul { padding-left: 20px; }
+
+/* 結果 */
+.fs-results-title { margin: 0; font-size: 22px; line-height: 1.35; word-break: break-word; }
+.fs-results .results-meta b { color: var(--accent-text); }
+.fs-toggle {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--panel); font-size: 14px; font-weight: 600; cursor: pointer; user-select: none;
+}
+.fs-toggle:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); }
+.fs-toggle input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.fs-toggle .count { padding: 0 7px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 11px; font-weight: 700; line-height: 18px; }
+.fs-other-inst { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.fs-none-note { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+
+.card.fs-card { min-height: 44px; }
+.card.fs-importable::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent); }
+.badge.fs-import { background: var(--accent-soft); color: var(--accent-text); }
+.badge.fs-free { background: var(--ok-bg); color: var(--ok-text); }
+.badge.fs-paid { background: var(--hint-soft); color: var(--muted); font-weight: 600; }
+.badge.fs-none { background: transparent; color: var(--muted); font-weight: 500; border: 1px dashed var(--border-strong); }
+.badge.fs-inline { margin-left: 6px; vertical-align: 1px; }
+
+/* 影片詳細 */
+.fs-detail .dl-btn { min-height: 52px; }
+.fs-detail .dl-report { min-width: 44px; }
+.fs-detail .dl-btn.fs-paid-link { opacity: 0.8; }
+.fs-detail .dl-btn .lbl { white-space: normal; overflow-wrap: anywhere; }
+.fs-caution { margin-top: 2px; color: var(--warn-text); font-size: 12px; line-height: 1.4; white-space: normal; }
+.fs-import-card { border-color: var(--accent); background: linear-gradient(135deg, var(--accent-soft), transparent 70%), var(--bg); }
+.fs-import-btn { width: 100%; min-height: 48px; font-size: 16px; }
+.fs-import-error { margin: 10px 0 0; }
+
+/* 匯入預覽 */
+.modal.fs-import-modal { width: min(720px, 100%); max-height: 90vh; display: flex; flex-direction: column; }
+.fs-preview-scroll {
+  flex: 1 1 auto; min-height: 120px; max-height: 50vh; overflow-y: auto; margin: 8px 0;
+  padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg);
+}
+.fs-save-note { margin: 8px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); font-size: 13px; line-height: 1.6; }
+.fs-import-actions { flex-wrap: wrap; }
+.fs-import-actions .btn { min-height: 44px; }
+
+@media (max-width: 640px) {
+  .fs-head h1 { font-size: 24px; }
+  .fs-head { text-align: left; }
+  .fs-results .results-head { align-items: flex-start; }
+  .fs-import-actions .btn { flex: 1 1 100%; }
+  .modal.fs-import-modal { max-height: 94vh; }
+  .fs-preview-scroll { max-height: 46vh; }
+}
+
+/* 和弦模式導覽列多了「找譜」：最窄的手機（360px）上把連結間距縮一點，導覽列才不會擠成兩行 */
+@media (max-width: 380px) {
+  .app[data-mode='chords'] .topbar-inner { column-gap: 6px; }
+  .app[data-mode='chords'] .nav a { padding: 6px 6px; }
+}

@@ -22,6 +22,7 @@ import { InstrumentPicker } from './components/InstrumentPicker';
 import { ChordHome } from './components/ChordHome';
 import { ChordHubPage } from './chords/ChordHubPage';
 import { ChordEditorPage } from './chords/ChordEditorPage';
+import { FindSheetsPage } from './chords/FindSheetsPage';
 
 // 轉譜頁會載入 TensorFlow.js（體積大），只有進到該頁才下載
 const TranscribePage = lazy(() => import('./transcribe/TranscribePage'));
@@ -323,6 +324,8 @@ function PublicApp() {
       <ChordHubPage profile={profile} />
     ) : path === '/chords/edit' ? (
       <ChordEditorPage profile={profile} />
+    ) : path === '/chords/find' ? (
+      <FindSheetsPage profile={profile} />
     ) : path === '/tuner' ? (
       <Suspense fallback={<div className="empty">載入調音器…</div>}>
         <TunerPage />
@@ -354,8 +357,11 @@ function PublicApp() {
           </a>
           {chordMode ? (
             <nav className="nav" aria-label="主要功能">
-              <Link to="/chords" className={underAny(path, ['/chords']) ? 'active' : ''}>
+              <Link to="/chords" className={underAny(path, ['/chords']) && path !== '/chords/find' ? 'active' : ''}>
                 練習
+              </Link>
+              <Link to="/chords/find" className={path === '/chords/find' ? 'active' : ''}>
+                找譜
               </Link>
               <Link to="/tuner" className={path === '/tuner' ? 'active' : ''}>
                 調音器
