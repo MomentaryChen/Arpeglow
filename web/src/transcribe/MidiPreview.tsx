@@ -5,10 +5,11 @@ import { useMidiHub } from './MidiDevicePanel';
 import { midiHub } from './midiAccess';
 import type { MidiSink } from '@arpeglow/midi-core/midiOut';
 import { loadPiano } from './piano';
+import { Fretboard } from './Fretboard';
 import { PianoKeyboard } from './PianoKeyboard';
 import { PianoRoll } from './PianoRoll';
 import { Player } from './player';
-import { PracticeBar, PracticeResult, usePractice } from './PracticePanel';
+import { PracticeBar, PracticeChoices, PracticeResult, usePractice } from './PracticePanel';
 import { estimateKey, placeBars } from './analysis';
 import { detectTempo } from '@arpeglow/midi-core/tempo';
 import { assumedTiming, type Timing } from '@arpeglow/midi-core/timing';
@@ -439,13 +440,16 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     saveListenHand(next);
   }
 
+  /** 弦樂跟彈時譜面、瀑布、卷簾、鍵盤改顯示正在練的音。鋼琴維持原本的 heard */
+  const stageNotes = practice.on && practice.instrument !== 'piano' ? practice.practiceNotes : heard;
+
   /** 結果卡上的錯音：A–B 圈住那一拍，並跳到循環開頭。練習還開著就走練習的 seek（會重來這一輪） */
   function jumpToMiss(at: number) {
     const steps = practice.practice?.steps ?? [];
     const i = steps.findIndex((s) => Math.abs(s.waitAt - at) < 1e-4);
     const step = i >= 0 ? steps[i] : null;
     const next = step && i + 1 < steps.length ? steps[i + 1].time : null;
-    const noteEnd = step ? stepNoteEnd(heard, step) : at;
+    const noteEnd = step ? stepNoteEnd(stageNotes, step) : at;
     const range = loopAroundMiss(step?.waitAt ?? at, next, noteEnd, duration);
     setMarkA(range.a);
     setMarkB(range.b);
@@ -615,6 +619,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
               />{' '}
               預備拍
             </label>
+            {!practice.on && <PracticeChoices state={practice} />}
             <span className="semi-step" title="只改音高，調號維持原樣">
               <span className="tool-label">移調</span>
               <button type="button" onClick={() => chooseSemi(semitones - 1)} disabled={semitones <= -12} aria-label="降一個半音">
@@ -645,7 +650,13 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
               player().unlock();
               practice.start();
             }}
-            title={practice.counting ? '取消這次預備拍' : '播放會停在下一組音，等你在琴上（或用滑鼠點下方鍵盤）彈對才繼續'}
+            title={
+              practice.counting
+                ? '取消這次預備拍'
+                : practice.instrument === 'piano'
+                  ? '播放會停在下一組音，等你在琴上（或用滑鼠點下方鍵盤）彈對才繼續'
+                  : '播放會停在下一組，等你在指板上彈對才繼續。'
+            }
           >
             {practice.counting ? '取消預備拍' : '🎯 跟彈練習'}
           </button>
@@ -708,11 +719,19 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           onSpot={jumpToMiss}
         />
       )}
+      {practice.on && (practice.instrument === 'guitar' || practice.instrument === 'ukulele') && (
+        <Fretboard
+          instrument={practice.instrument}
+          pitches={practice.practice?.current?.pitches ?? []}
+          hit={practice.practice?.hit}
+          wrong={practice.wrong}
+        />
+      )}
 
       {views.has('staff') && (
         <Suspense fallback={<div className="roll staff staff-loading muted small">載入五線譜…</div>}>
           <StaffView
-            notes={heard}
+            notes={stageNotes}
             timing={scoreTiming}
             duration={duration}
             position={bgPosition}
@@ -722,17 +741,17 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           />
         </Suspense>
       )}
-      {views.has('roll') && <PianoRoll notes={heard} duration={duration} position={bgPosition} follow={running} onSeek={seek} />}
+      {views.has('roll') && <PianoRoll notes={stageNotes} duration={duration} position={bgPosition} follow={running} onSeek={seek} />}
 
       <PianoKeyboard
-        notes={heard}
+        notes={stageNotes}
         position={bgPosition}
         live={live}
         wrong={practice.wrong}
         above={
           views.has('fall') ? (
             <Waterfall
-              notes={heard}
+              notes={stageNotes}
               position={bgPosition}
               pxPerSec={fallPxPerSec}
               live={live}
