@@ -86,3 +86,10 @@ test('formatEdited', () => {
   assert.equal(formatEdited(now - 3 * 86400_000, now), '3 天前');
   assert.equal(formatEdited(new Date(2026, 10, 1).getTime(), now), '2026/11/1');
 });
+
+test('lineViews：和弦之前的 {beats} 是整首設定（null），和弦之後的是 beats 行', () => {
+  const v = lineViews('{beats: 2}\n[C]a\n{beats: 4}\n[G]b');
+  assert.equal(v[0].line, null);
+  assert.deepEqual(v[2].line, { kind: 'beats', beats: 4, raw: '{beats: 4}' });
+  assert.equal(v[3].line?.kind, 'lyrics');
+});

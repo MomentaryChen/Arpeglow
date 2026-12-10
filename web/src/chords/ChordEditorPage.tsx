@@ -304,6 +304,13 @@ export function ChordEditorPage({ profile }: { profile: InstrumentProfile }) {
               </dt>
               <dd>歌名、調、移調夾、速度（每分鐘幾拍）、拍號，放在任一行都可以。</dd>
               <dt>
+                <code>{'{beats: 2}'}</code>
+              </dt>
+              <dd>
+                歌詞行每個和弦幾拍（沒寫就是一小節）。寫在第一個和弦之前是整首的預設；寫在中間就從那一行起改，例如主歌前寫{' '}
+                <code>{'{beats: 2}'}</code>、副歌前寫 <code>{'{beats: 4}'}</code>。小節行照小節線，不受影響。
+              </dd>
+              <dt>
                 <code>主歌:</code> <code>副歌：</code> <code>[Chorus]</code> <code>{'{verse}'}</code>
               </dt>
               <dd>段落標籤，單獨一行。</dd>

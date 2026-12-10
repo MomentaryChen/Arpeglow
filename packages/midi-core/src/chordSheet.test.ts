@@ -1,10 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  blockBeats,
   chordTimeline,
   eventIndexAtBeat,
   parseChordSheet,
   serializeChordSheet,
+  setBlockBeats,
+  sheetBlocks,
   sheetChords,
   transposeSheet,
   type SheetLine,
@@ -171,4 +174,81 @@ test('eventIndexAtBeat', () => {
   assert.equal(eventIndexAtBeat(events, 4), 1);
   assert.equal(eventIndexAtBeat(events, 6.5), 2);
   assert.equal(eventIndexAtBeat(events, 8), -1);
+});
+
+// ───────────── 和弦之後的 {beats}：從那一行起生效 ─────────────
+
+const beatsOf = (text: string) => chordTimeline(parseChordSheet(text)).events.map((e) => `${e.chord}${e.beats}`).join(' ');
+
+test('{beats}：第一個和弦之前進 meta，之後的變成一行、從那一行起生效', () => {
+  const s = parseChordSheet('{beats: 2}\n[C]a[G]b\n{beats: 4}\n[Am]c\n| F G |');
+  assert.equal(s.meta.beatsPerChord, 2);
+  assert.deepEqual(s.lines[1], { kind: 'beats', beats: 4, raw: '{beats: 4}' });
+  assert.equal(beatsOf('{beats: 2}\n[C]a[G]b\n{beats: 4}\n[Am]c\n| F G |'), 'C2 G2 Am4 F2 G2');
+  // 段落標籤、空行不算和弦：還是整首的預設
+  assert.equal(parseChordSheet('主歌:\n\n{beats: 2}\n[C]a').meta.beatsPerChord, 2);
+  // 看不懂的值照舊是 directive
+  assert.equal(parseChordSheet('[C]a\n{beats: abc}').lines[1].kind, 'directive');
+});
+
+test('{beats} 行：寫回再解析得到相同的模型', () => {
+  const src = '{title: X}\n{beats: 2}\n[C]a\n\n{beats: 4}\n[G]b';
+  const s = parseChordSheet(src);
+  assert.deepEqual(parseChordSheet(serializeChordSheet(s)), s);
+  assert.equal(beatsOf(serializeChordSheet(s)), 'C2 G4');
+});
+
+test('sheetBlocks：用空行、段落標籤分段', () => {
+  const s = parseChordSheet('[C]a\n[G]b\n\n\n主歌:\n[Am]c\n副歌:\n[F]d');
+  assert.deepEqual(sheetBlocks(s), [0, 0, -1, -1, 1, 1, 2, 2]);
+});
+
+// 使用者回報的譜型：主歌每個和弦 2 拍，副歌 4 拍（歌詞是自己編的）
+const SUNNY = [
+  '{capo: 2}',
+  '',
+  '前奏:',
+  '| Em7 Cadd9 | G D/F# |',
+  '',
+  '[Em7]小小的[Cadd9]花朵　[G]在風裡[D/F#]飄著',
+  '[Em7]那年的[Cadd9]鞦韆　[G]一直[D/F#]晃著',
+  '',
+  '[G]下雨這天 我試[Em7]著等你',
+  '但偏[C]偏 雨漸[D]漸 大到[G]看不見',
+].join('\n');
+
+test('setBlockBeats：只改那一段，其他段落不變，其他行一個字都不動', () => {
+  const s = parseChordSheet(SUNNY);
+  const verse = s.lines.findIndex((l) => l.kind === 'lyrics');
+  assert.equal(blockBeats(s, verse), 4);
+  const out = setBlockBeats(SUNNY, verse, 2);
+  assert.equal(out, SUNNY.replace('\n[Em7]小小的', '\n{beats: 2}\n[Em7]小小的').replace('\n[G]下雨這天', '\n{beats: 4}\n[G]下雨這天'));
+  assert.equal(beatsOf(out), 'Em72 Cadd92 G2 D/F#2 Em72 Cadd92 G2 D/F#2 Em72 Cadd92 G2 D/F#2 G4 Em74 C4 D4 G4');
+  const after = parseChordSheet(out);
+  const chorus = after.lines.findIndex((l) => l.kind === 'lyrics' && l.segments.some((g) => g.text.includes('下雨')));
+  assert.equal(blockBeats(after, verse + 1), 2);
+  assert.equal(blockBeats(after, chorus), 4);
+});
+
+test('setBlockBeats：改回來會拿掉多餘的 {beats}，不會越疊越多', () => {
+  const s = parseChordSheet(SUNNY);
+  const verse = s.lines.findIndex((l) => l.kind === 'lyrics');
+  const twice = setBlockBeats(setBlockBeats(SUNNY, verse, 2), verse + 1, 2);
+  assert.equal((twice.match(/\{beats/g) ?? []).length, 2);
+  const back = parseChordSheet(twice);
+  const v = back.lines.findIndex((l) => l.kind === 'lyrics');
+  assert.equal(setBlockBeats(twice, v, 4), SUNNY);
+});
+
+test('setBlockBeats：段落標籤下面插入；只有小節行的段落不動', () => {
+  const src = '副歌:\n[C]a\n[G]b\n\n間奏:\n| C | G |';
+  const s = parseChordSheet(src);
+  assert.equal(setBlockBeats(src, 1, 2), '副歌:\n{beats: 2}\n[C]a\n[G]b\n\n間奏:\n| C | G |');
+  const bars = s.lines.findIndex((l) => l.kind === 'bars');
+  assert.equal(blockBeats(s, bars), null);
+  assert.equal(setBlockBeats(src, bars, 2), src);
+  // 段落裡已經有的 {beats} 會重排，但不影響後面的段落
+  const mixed = '[C]a\n{beats: 2}\n[G]b\n\n[Am]c';
+  assert.equal(beatsOf(mixed), 'C4 G2 Am2');
+  assert.equal(beatsOf(setBlockBeats(mixed, 0, 1)), 'C1 G1 Am2');
 });

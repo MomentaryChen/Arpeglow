@@ -6,9 +6,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Beats per chord can change part-way through a chord sheet.** `{beats: N}` written after the first chord now applies from that line on, until the next `{beats}`, so a sheet can say 2 beats per chord in the verse and 4 in the chorus (previously the last `{beats}` applied to the whole song). A `{beats}` before the first chord is still the whole song's default. Bar lines (`| C G |`) still follow their bar lines. On `/chords/play`, sheets from 「我的和弦譜」 (my chord sheets) get a 「這一段每個和弦」 (each chord in this part) setting: pick 8, 4, 2 or 1 beats (in 4/4) for the part being played, where parts are separated by blank lines or section labels; the sheet text gets the matching `{beats}` lines, other parts keep their timing, and the change is saved back to the sheet. The sheet, preview and the mobile app show these lines as 「以下每個和弦 N 拍」 (each chord N beats from here). The mobile app has no setting for it yet. The editor's 「和弦譜怎麼寫？」 (how to write a sheet) help explains `{beats}`. The logic is `setBlockBeats` / `blockBeats` in `@arpeglow/midi-core/chordSheet`.
+
 ### Changed
 
 - **Chord play-along code is shared through midi-core instead of copied into the app.** The platform-independent parts of chord mode moved from `web/src` and `mobile/src/chords` into `@arpeglow/midi-core`: `playAlong` (play-along rules and settings), `strummer` (strum scheduling), `stringVoice` and `pluckDsp` (the plucked-string voice), `audioTypes` (the structural Web Audio types they run on), `sheetText` (sheet text helpers) and `chordSheetStore` (the chord sheet record, `SheetStore` over an injected backend, and the app's JSON-file backend). The web keeps only its IndexedDB backend (`web/src/chords/sheetStore.ts`, database `arpeglow-chord-sheets` unchanged) and its play engine; the app keeps its play engine and file storage (`chord-sheets.json` unchanged). Where the copies had drifted, the shared code keeps both sides' additions: the app's one-tone-at-a-time warm-up in the strummer, and the web's microphone settings in the play-along settings (in the app they are stored with their defaults and not used). No visible change in either app.
+
+### Fixed
+
+- **Intros written as `( Em7 Cadd9 G D/F# ) x 2` were lost on import.** The chords-over-lyrics conversion did not recognise a chord line whose chords are wrapped in brackets (half- or full-width) followed by a repeat count written apart (`x 2`, `) x 2`), so the line stayed as plain text and took no time: play-along skipped the intro. It now becomes a bar line with the repeat as a comment, like `Intro: C G (x2)` already did. Sheets already saved keep the old text; import them again or paste them into the editor again to convert.
 
 ## [3.6.0] - 2026-12-10
 
