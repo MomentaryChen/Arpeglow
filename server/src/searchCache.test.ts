@@ -52,7 +52,8 @@ class FakeDb {
       }
       if (text.includes('DELETE FROM search_cache WHERE query')) {
         let n = 0;
-        for (const [k, r] of this.rows) if (r.query === values[0] && this.rows.delete(k)) n++;
+        const targets = Array.isArray(values[0]) ? values[0] : [values[0]];
+        for (const [k, r] of this.rows) if (targets.includes(r.query) && this.rows.delete(k)) n++;
         return { rowCount: n, rows: [] };
       }
       throw new Error(`FakeDb 不支援的 SQL：${text}`);
