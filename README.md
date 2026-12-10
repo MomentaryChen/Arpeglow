@@ -15,6 +15,8 @@ Arpeglow (formerly yt2MIDI) takes you from finding a song to playing it, in thre
 3. **Preview and practise** (`/midi`): play a MIDI file as a falling-notes waterfall, a scrolling staff or a full score, and play along.
    Connect a MIDI piano or keyboard in Chrome or Firefox on the desktop (Safari and iPhone / iPad can't use Web MIDI; the on-screen keyboard, the computer keyboard and the microphone work everywhere), record what you play, and keep your songs in the browser.
 
+Guitar and ukulele players get a **chords mode** instead of MIDI: pick 吉他 (guitar) or 烏克麗麗 (ukulele) in the header's instrument menu and the site switches to a tuner (`/tuner`), chord diagrams and chord-sheet practice (`/chords`). See [Guitar and ukulele: chords mode](#guitar-and-ukulele-chords-mode).
+
 A mobile app is in development; it is not released yet.
 
 | Part | Stack |
@@ -189,6 +191,34 @@ The low F1 on the 16th-note scale clip (0.69) comes from the 120 ms minimum note
 **TensorFlow.js stays on 3.x for now.** `@spotify/basic-pitch` (latest is 1.0.1) depends on `@tensorflow/tfjs ^3.2.0` as a regular dependency, not a peer dependency.
 Upgrading our own packages to 4.22 works, because `vite.config.ts` aliases the package's `@tensorflow/tfjs` import, and on the CPU backend tfjs 4 gives bit-identical model output.
 Even so, it leaves two major versions in `node_modules`, and the TensorFlow.js chunk (`inference-*.js`) grows from 196 kB to 208 kB gzipped (272 kB with the WebGPU backend). WebGL/WebGPU behaviour inside the worker could not be checked in a browser.
+
+## Guitar and ukulele: chords mode
+
+The instrument menu in the header (for example 「鋼琴 ▾」, piano) sets the practice mode for the whole site. Piano uses the notes mode described in the rest of this README. Guitar and ukulele use the **chords** mode, which never uses MIDI: the header, home page, footer and introduction page (`/intro`) only show chord features. The choice is stored as `yt2midi.instrument` in `localStorage`.
+
+| Feature | Status |
+|---|---|
+| Tuner (`/tuner`) | Available. Standard guitar, ukulele (high or low G) or chromatic tuning with the microphone; the audio is analysed in the browser only. The tuning is stored as `yt2midi.tuning` |
+| Chord diagrams | Available on the chords home page (C, F, G for the chosen instrument) |
+| Chord play-along | In progress. The chord sheet moves with the beat, shows the next chord shape and a strumming pattern, and can simplify chords or suggest a capo. Player settings are stored as `yt2midi.chordPlay` |
+| My chord sheets | In progress. Paste or write a chord sheet and keep it on this device only (IndexedDB `arpeglow-chord-sheets`); it is never uploaded |
+
+Chord sheets are plain text, a small subset of ChordPro (full syntax in `packages/midi-core/src/chordSheet.ts`):
+
+```text
+{title: Twinkle Twinkle}
+{key: C}
+{capo: 0}
+{tempo: 90}
+
+[C]Twinkle twinkle [F]little [C]star
+| C | F C | G | C |
+```
+
+- `[C]lyrics`: a chord in brackets, placed before the syllable where it changes.
+- `| C | F G |`: a bar line; two chords in a bar split it, an empty bar keeps the previous chord.
+- `{title: …}`, `{artist: …}`, `{key: …}`, `{capo: …}`, `{tempo: …}`, `{time: 3/4}`: song information, one per line.
+- Section labels such as `[Chorus]`, `副歌：` or `{chorus}`; comments with `# …` or `{comment: …}`.
 
 ## Connect a MIDI piano (`/midi`, Web MIDI)
 
