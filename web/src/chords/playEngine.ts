@@ -80,13 +80,16 @@ export class PlayEngine {
       }
     }
     // 沒有 resume 的話 currentTime 可能停著不動
-    if (this.ctx.state !== 'running') {
+    const ctx = this.ctx;
+    if (ctx.state !== 'running') {
       try {
-        await this.ctx.resume();
+        await ctx.resume();
       } catch {}
     }
+    // 等的時候可能被別的呼叫（prime、play、dispose）關掉或換掉了：交給它們
+    if (this.ctx !== ctx) return;
     // 還是跑不起來（例如瀏覽器擋自動播放）就退回 performance.now()，至少畫面能跟彈
-    if (this.ctx.state !== 'running') this.closeAudio();
+    if (ctx.state !== 'running') this.closeAudio();
   }
 
   /** 第一次點頁面時呼叫：先把音訊叫起來（瀏覽器要使用者點過才放聲音），並把和弦的聲音算好 */
@@ -168,6 +171,8 @@ export class PlayEngine {
     this.nextClick = Math.ceil(beat);
     this.strummer?.reset(beat);
     this.tick();
+    // 跳到的那一拍馬上排，不等下一次計時器（畫面重畫慢的手機上才不會被當成太晚而跳過）
+    this.pump();
   }
 
   setBpm(bpm: number) {

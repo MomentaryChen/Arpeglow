@@ -458,8 +458,9 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
       onClickCapture={(e) => {
         // 用滑鼠或手指點過的按鈕不要留著焦點，空白鍵才會是播放 / 暫停；用鍵盤操作時（detail = 0）照常
         if (e.detail > 0) (e.target as HTMLElement).closest('button')?.blur();
+        // 手機的 pointerdown 不算「使用者點過」，要在 click 裡叫醒音訊
+        prime();
       }}
-      onPointerDown={prime}
       data-testid="chord-play"
       data-mode={listening ? 'listen' : 'practice'}
       data-playing={playing ? 'true' : 'false'}
