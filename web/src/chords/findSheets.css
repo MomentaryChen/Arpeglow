@@ -46,6 +46,8 @@
 .fs-none-note { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
 
 .card.fs-card { min-height: 44px; }
+.fs-card .stats { flex-wrap: wrap; }
+.fs-card .stats span { white-space: nowrap; }
 .card.fs-importable::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent); }
 .badge.fs-import { background: var(--accent-soft); color: var(--accent-text); }
 .badge.fs-free { background: var(--ok-bg); color: var(--ok-text); }

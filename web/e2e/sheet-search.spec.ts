@@ -205,7 +205,10 @@ test('影片詳細：譜連結、短網址提醒、先做安全檢查；返回�
   await expect(links.nth(1)).toContainText('連結 · bit.ly');
   await expect(links.nth(1)).toContainText('看不出會連到哪裡');
   await expectNoMidi(page);
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/find-desktop-detail.png` });
+  if (SHOTS) {
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `${SHOTS}/find-desktop-detail.png` });
+  }
 
   await links.nth(1).getByRole('button', { name: /譜在這/ }).click();
   const gate = page.getByRole('dialog', { name: '即將離開本站' });
@@ -347,14 +350,63 @@ test('360px：不會橫向捲動，按鈕夠大', async ({ page }) => {
   await expectNoMidi(page);
 });
 
-test('淺色主題：結果頁', async ({ page }) => {
+test('深色主題：結果頁、影片詳細、匯入預覽', async ({ page }) => {
   await mockApi(page);
   await page.addInitScript(() => {
     try {
-      localStorage.setItem('yt2midi.theme', 'light');
+      localStorage.setItem('yt2midi.theme', 'dark');
     } catch {}
   });
   await page.goto('/chords/find?q=%E6%99%B4%E5%A4%A9');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.getByRole('switch', { name: /只看有免費譜的/ }).uncheck();
+  await expect(cards(page)).toHaveCount(5);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/find-dark-results.png`, fullPage: true });
+  await cards(page).nth(0).click();
+  if (SHOTS) {
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `${SHOTS}/find-dark-detail.png` });
+  }
+  await page.keyboard.press('Escape');
+  await cards(page).nth(1).click();
+  await page.getByRole('button', { name: '匯入練習' }).click();
+  await expect(page.getByTestId('fs-import-preview')).toBeVisible();
+  if (SHOTS) {
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `${SHOTS}/find-dark-import.png` });
+  }
+});
+
+test('設定還沒載入：先顯示佔位卡片，不會閃出「沒有找到」', async ({ page }) => {
+  await mockApi(page);
+  let release!: () => void;
+  const gate = new Promise<void>((r) => (release = r));
+  await page.route('**/api/config', async (route) => {
+    await gate;
+    await route.fulfill({ json: CONFIG });
+  });
+  await page.goto('/chords/find?q=%E6%99%B4%E5%A4%A9');
+  await expect(page.getByTestId('fs-skeleton')).toBeVisible();
+  await expect(page.getByText('沒有找到相關影片')).toHaveCount(0);
+  release();
   await expect(cards(page)).toHaveCount(3);
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/find-desktop-light.png`, fullPage: true });
+  await expect(page.getByText('沒有找到相關影片')).toHaveCount(0);
+});
+
+test('換成烏克麗麗：不自動重新搜尋，按了才用烏克麗麗搜', async ({ page }) => {
+  const calls = await mockApi(page);
+  await page.goto('/chords/find?q=%E6%99%B4%E5%A4%A9');
+  await expect(cards(page)).toHaveCount(3);
+  await page.getByRole('button', { name: /^樂器：/ }).click();
+  await page.getByRole('menuitemradio', { name: /烏克麗麗/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: '找烏克麗麗譜' })).toBeVisible();
+  await expect(page).toHaveURL(/\/chords\/find\?q=/);
+  await expect(page.getByText('這些結果是用吉他搜尋的。')).toBeVisible();
+  await expect(cards(page)).toHaveCount(3);
+  expect(calls.search).toHaveLength(1);
+
+  await page.getByRole('button', { name: '改用烏克麗麗重新搜尋' }).click();
+  await expect(page.getByRole('heading', { name: '「晴天」的烏克麗麗譜' })).toBeVisible();
+  expect(calls.search).toHaveLength(2);
+  expect(calls.search[1].searchParams.get('instrument')).toBe('ukulele');
 });

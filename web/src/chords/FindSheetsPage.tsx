@@ -62,6 +62,8 @@ export function FindSheetsPage({ profile }: { profile: InstrumentProfile }) {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** 第一頁已經有結果（成功、快取或失敗）的歌名；還沒有之前顯示佔位卡片，不會閃出「沒有找到」 */
+  const [settled, setSettled] = useState<string | null>(null);
   const [onlyFree, setOnlyFree] = useState(true);
   const [showOffTopic, setShowOffTopic] = useState(false);
   const [selected, setSelected] = useState<VideoResult | null>(null);
@@ -119,6 +121,7 @@ export function FindSheetsPage({ profile }: { profile: InstrumentProfile }) {
           setOnlyFree(defaultOnlyFree(hit.items.filter(isRelevant)));
           setError(null);
           setLoading(false);
+          setSettled(q);
           return;
         }
         setItems([]);
@@ -134,6 +137,7 @@ export function FindSheetsPage({ profile }: { profile: InstrumentProfile }) {
           // 跟鋼琴找曲子一樣：有免費譜的相關影片就先只顯示它們，一部都沒有才顯示全部
           setOnlyFree(defaultOnlyFree(res.items.filter(isRelevant)));
           setItems(res.items);
+          setSettled(q);
         } else {
           setItems((prev) => {
             const seen = new Set(prev.map((v) => v.id));
@@ -143,7 +147,10 @@ export function FindSheetsPage({ profile }: { profile: InstrumentProfile }) {
         setNextPage(res.nextPageToken);
       } catch (e) {
         if ((e as Error).name === 'AbortError') return;
-        if (!pageToken) ranRef.current = null;
+        if (!pageToken) {
+          ranRef.current = null;
+          setSettled(q);
+        }
         setError(errorText(e));
       } finally {
         if (abortRef.current === ctrl) setLoading(false);
@@ -255,6 +262,8 @@ export function FindSheetsPage({ profile }: { profile: InstrumentProfile }) {
   );
 
   const needConsent = consented === false && !!query;
+  /** 這個歌名的第一頁還在路上（包括還不知道是否已同意的時候） */
+  const waiting = loading ? items.length === 0 : settled !== query;
 
   return (
     <div className="find-sheets" data-testid="find-sheets">
@@ -353,7 +362,7 @@ export function FindSheetsPage({ profile }: { profile: InstrumentProfile }) {
             <div>
               <h2 className="fs-results-title">「{query}」的{searchedWith === 'ukulele' ? '烏克麗麗' : '吉他'}譜</h2>
               <div className="results-meta">
-                {loading && items.length === 0 ? (
+                {waiting ? (
                   '搜尋中…'
                 ) : items.length > 0 ? (
                   <>
@@ -381,8 +390,8 @@ export function FindSheetsPage({ profile }: { profile: InstrumentProfile }) {
             </p>
           )}
 
-          {loading && items.length === 0 ? (
-            <ul className="list fs-list" aria-hidden>
+          {waiting ? (
+            <ul className="list fs-list" aria-hidden data-testid="fs-skeleton">
               {Array.from({ length: 6 }, (_, i) => (
                 <li key={i}>
                   <SheetCardSkeleton />
@@ -783,7 +792,7 @@ function ImportPreview({
         </p>
         {persistent === false && (
           <p className="chord-note warn" role="note">
-            這個瀏覽器不能把和弦譜存在裝置上（可能是隱私模式），重新整理後就會不見。
+            這個瀏覽器不能把和弦譜存在裝置上（可能是隱私模式），重新整理後就會不見，也不能從清單開始跟彈；可以先「存起來，先編輯」。
           </p>
         )}
         {error && (
@@ -798,7 +807,7 @@ function ImportPreview({
           <button type="button" className="btn" onClick={() => void save('edit')} disabled={saving}>
             存起來，先編輯
           </button>
-          <button type="button" className="btn primary" onClick={() => void save('play')} disabled={saving}>
+          <button type="button" className="btn primary" onClick={() => void save('play')} disabled={saving || persistent === false}>
             存到我的和弦譜並開始練
           </button>
         </div>
