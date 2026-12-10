@@ -14,7 +14,7 @@ import { fretSpotsFor, nextGroupSpots, nextPitches, soundingGroup, soundingNotes
 import { instrumentInfo, type InstrumentId } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
 import { TabLane } from './TabLane';
 import { estimateKey, placeBars } from './analysis';
-import { pitchClassLabels, spellingForKey, transposeFifths } from '@arpeglow/midi-core/noteNames'; // pragma: allowlist secret
+import { displayFifths, pitchClassLabels, spellingForKey } from '@arpeglow/midi-core/noteNames'; // pragma: allowlist secret
 import { detectTempo } from '@arpeglow/midi-core/tempo';
 import { assumedTiming, type Timing } from '@arpeglow/midi-core/timing';
 import { loopAroundMiss, loopRange, PLAYBACK_RATES, stepNoteEnd, transposeNotes, type PlaybackRate } from '@arpeglow/midi-core/playback'; // pragma: allowlist secret
@@ -233,24 +233,28 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   if (!scoreOpen) shownAt.current = position;
   const bgPosition = scoreOpen ? shownAt.current : position;
   const bars = useMemo(() => (needScore && untimed ? placeBars(heard, bpm) : null), [needScore, untimed, heard, bpm]);
-  const keyGuess = useMemo(() => (needScore && (!timing || timing.keyAssumed) ? estimateKey(heard) : null), [needScore, heard, timing]);
+  // 曲子的調號（移調後）：五線譜、總譜、MusicXML 匯出的調號與臨時記號，和鍵盤、瀑布音名的升降寫法都用這一個，
+  // 規則在 noteNames.ts 的 displayFifths：檔案寫了調號就照檔案再跟著移調，沒寫就從移調後的音猜。
+  // 只有要畫譜或標音名時才猜（estimateKey 要掃過全部音符）
+  const fileFifths = timing && !timing.keyAssumed ? timing.fifths : null;
+  const wantKey = needScore || noteNames !== 'off';
+  const songFifths = useMemo(
+    () => displayFifths(fileFifths, semitones, () => (wantKey ? estimateKey(heard) : 0)),
+    [fileFifths, semitones, wantKey, heard],
+  );
   const scoreTiming = useMemo(() => {
     let t: Timing;
     if (timing && !timing.assumed) t = timing;
     else {
       t = assumedTiming(bpm, estimated, bars?.origin ?? 0, bars?.num ?? 4);
-      if (timing && !timing.keyAssumed) t = { ...t, fifths: timing.fifths, keyAssumed: false };
+      if (fileFifths !== null) t = { ...t, keyAssumed: false };
     }
-    return keyGuess !== null ? { ...t, fifths: keyGuess } : t;
-  }, [timing, bpm, estimated, bars, keyGuess]);
+    return { ...t, fifths: songFifths };
+  }, [timing, bpm, estimated, bars, fileFifths, songFifths]);
   // 鍵盤、瀑布上的音名。音高是移調後的（stageNotes），標的就是實際要按的鍵。
   // 黑鍵的升降記號跟著曲子的調：檔案寫了調號就照檔案（再跟著移調），沒寫就從移調後的音猜（analysis.ts）；
   // 降記號調（F、B♭、E♭…）寫成 D♭ E♭…，其他（含猜不出來）寫成 C♯ D♯…
-  const nameSpelling = useMemo(() => {
-    if (noteNames === 'off') return 'sharp';
-    const fifths = timing && !timing.keyAssumed ? transposeFifths(timing.fifths, semitones) : estimateKey(heard);
-    return spellingForKey(fifths);
-  }, [noteNames, timing, semitones, heard]);
+  const nameSpelling = spellingForKey(songFifths);
   const nameLabels = useMemo(
     () => (noteNames === 'off' ? null : pitchClassLabels({ style: noteNames, spelling: nameSpelling })),
     [noteNames, nameSpelling],

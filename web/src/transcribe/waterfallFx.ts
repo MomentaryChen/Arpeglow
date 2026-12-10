@@ -32,26 +32,31 @@ export function fxLevel(pref: FxPref, autoSimple: boolean, reducedMotion: boolea
 }
 
 export interface FrameBudgetOptions {
-  /** 一格平均超過這麼多 ms 算太慢（60Hz 是 16.7） */
+  /** 一格（取窗內的中位數）超過這麼多 ms 算太慢（60Hz 是 16.7） */
   budgetMs: number;
-  /** 每累積這麼多 ms 的連續畫格算一次平均 */
+  /** 每累積這麼多 ms 的連續畫格算一次 */
   windowMs: number;
   /** 連續幾個窗都太慢才降級 */
   badWindows: number;
-  /** 兩格間隔超過這個當成中斷（暫停、拖進度條、切到背景），不算進平均 */
+  /**
+   * 兩格間隔到這麼久當成中斷（切到背景、系統睡眠），不算進去。
+   * 停著拖進度條、點琴鍵由呼叫端 pause() 處理，這裡不用靠間隔猜。
+   * 不能設太短：真的很慢的裝置（或 CPU 降速）播放時一格就要 300–500 ms，設 250 會把這些格全丟掉，最需要降級的反而降不了
+   */
   maxGapMs: number;
 }
 
-export const FRAME_BUDGET_DEFAULTS: FrameBudgetOptions = { budgetMs: 20, windowMs: 1000, badWindows: 2, maxGapMs: 250 };
+export const FRAME_BUDGET_DEFAULTS: FrameBudgetOptions = { budgetMs: 20, windowMs: 1000, badWindows: 2, maxGapMs: 1000 };
 
 /**
- * 掉格偵測：每畫一格呼叫 frame(now)，連續兩秒平均一格超過 20 ms 就回 true（只回一次）。
+ * 掉格偵測：每畫一格呼叫 frame(now)，連續兩秒、每秒的畫格間隔中位數都超過 20 ms 就回 true（只回一次）。
+ * 用中位數不用平均：順的裝置偶爾卡一下（換頁、GC、重排音符）不會被一格長間隔拉高；真的慢的裝置大部分格都慢，中位數就高。
  * 只降不升：降了又升會一直來回切換，看起來更糟。
  */
 export class FrameBudget {
   private last = 0;
   private sum = 0;
-  private count = 0;
+  private readonly gaps: number[] = [];
   private strikes = 0;
   private done = false;
   private readonly o: FrameBudgetOptions;
@@ -74,14 +79,15 @@ export class FrameBudget {
     if (this.done) return false;
     const gap = this.last ? now - this.last : 0;
     this.last = now;
-    if (gap <= 0 || gap > this.o.maxGapMs) return false;
+    if (gap <= 0 || gap >= this.o.maxGapMs) return false;
     this.sum += gap;
-    this.count++;
+    this.gaps.push(gap);
     if (this.sum < this.o.windowMs) return false;
-    const avg = this.sum / this.count;
+    this.gaps.sort((a, b) => a - b);
+    const median = this.gaps[this.gaps.length >> 1];
     this.sum = 0;
-    this.count = 0;
-    this.strikes = avg > this.o.budgetMs ? this.strikes + 1 : 0;
+    this.gaps.length = 0;
+    this.strikes = median > this.o.budgetMs ? this.strikes + 1 : 0;
     if (this.strikes < this.o.badWindows) return false;
     this.done = true;
     return true;

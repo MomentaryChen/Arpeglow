@@ -66,6 +66,34 @@ test('FrameBudget：暫停、拖進度條的長間隔不算進平均', () => {
   assert.ok(run(new FrameBudget(), 120, 5000) > 0);
 });
 
+test('FrameBudget：一格要好幾百 ms 的裝置也會降級（以前超過 250 ms 的間隔全被丟掉，永遠湊不滿一個窗）', () => {
+  // CPU 降速 + 機器忙時量到的樣子：長短交錯，大部分超過 250 ms
+  const b = new FrameBudget();
+  let t = 1000;
+  let at = -1;
+  for (let i = 0; i < 40 && at < 0; i++) {
+    t += i % 2 ? 120 : 420;
+    if (b.frame(t)) at = i;
+  }
+  assert.ok(at > 0, '要降級');
+  assert.ok(t - 1000 <= 2600, `${t - 1000} ms 才降級`);
+});
+
+test('FrameBudget：60fps 偶爾卡一下（一秒一次 600 ms）不降級', () => {
+  const b = new FrameBudget();
+  let t = 1000;
+  for (let i = 0; i < 600; i++) {
+    t += i % 25 === 24 ? 600 : 16.7;
+    assert.equal(b.frame(t), false, `第 ${i} 格`);
+  }
+  assert.equal(b.degraded, false);
+});
+
+test('FrameBudget：中位數剛好在門檻上下', () => {
+  assert.equal(run(new FrameBudget(), 19, 10_000), -1);
+  assert.ok(run(new FrameBudget(), 22, 10_000) > 0);
+});
+
 test('FrameBudget：pause() 之後下一格不跟上一格算間隔', () => {
   const b = new FrameBudget();
   // 每 80 ms 一格、每格之間都斷開（停著拖進度條）：永遠不降級
