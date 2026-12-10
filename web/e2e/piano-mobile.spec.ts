@@ -24,7 +24,7 @@ test('手機：搜尋、看結果、全螢幕的影片詳細，返回鍵回到�
   await startAsPiano(page);
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1, name: /打開琴，\s*跟著彈/ })).toBeVisible();
-  // 首頁的橫向捲動另外測（下面的 test.fixme）
+  // 首頁的橫向捲動另外測（下面「手機首頁不會橫向捲動」）
 
   const box = page.getByRole('searchbox', { name: '搜尋歌名' }).first();
   await box.tap();
@@ -85,10 +85,8 @@ test('手機：開 MIDI 檔，點螢幕鍵盤跟彈，練完存紀錄', async ({
   expect(calls.sessions[0]).toMatchObject({ hand: 'right', correct: 4, wrong: 0 });
 });
 
-// BUG（先不修，只記錄）：手機寬度的首頁可以往右多捲 6px。
-// styles.css 的 .hero::before（inset: -20px -20px auto 的背景光暈）超出 main.container 的左右邊界，
-// documentElement.scrollWidth 比畫面寬 6px（360px 寬：366；Pixel 7 的 412px：418）。修好後拿掉 fixme。
-test.fixme('手機首頁不會橫向捲動', async ({ page }) => {
+// 迴歸測試：手機寬度時 .hero::before 的光暈曾超出版面邊界，首頁可往右多捲 6px（#102 修正）
+test('手機首頁不會橫向捲動', async ({ page }) => {
   await mockPianoApi(page);
   await startAsPiano(page);
   await page.goto('/');
