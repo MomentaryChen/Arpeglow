@@ -865,6 +865,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
             onSeek={seek}
             onClose={closeScore}
             onBpm={timing && !timing.assumed ? undefined : setBpm}
+            instrument={practice.instrument}
           />
         </Suspense>
       )}

@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { Midi } from '@tonejs/midi';
 import { Accidental, Beam, Dot, Formatter, Renderer, Stave, StaveConnector, StaveNote, StaveTie, Voice } from 'vexflow/bravura';
 import type { Note } from './engine';
 import { fmtTime } from './MidiPreview';
 import { buildScore, DURATIONS, Q_PER_BEAT, vexKey, type Measure, type ScoreEvent } from '@arpeglow/midi-core/score'; // pragma: allowlist secret
 import { beatToSec, keySpec, secToBeat, type Timing } from '@arpeglow/midi-core/timing';
+import type { InstrumentId } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
+import { encodeMidi, planMidi } from '@arpeglow/midi-core/midiExport';
 import { useTheme } from '../theme';
 import { musicXmlFilename, scoreToMusicXml } from './scoreExport';
 import { extentOfMeasures, FULL_SCORE_STAVE_GAP } from './staffLayout';
@@ -272,13 +275,15 @@ interface Props {
   onClose: () => void;
   /** 拍子是假設的（轉譜結果）時，讓使用者自己設速度 */
   onBpm?: (bpm: number) => void;
+  /** 練習選的樂器：吉他、烏克麗麗時 notes 是編好的音，MusicXML 加 TAB，也可以下載這把琴的 MIDI */
+  instrument?: InstrumentId;
 }
 
 /**
  * 全螢幕的正式樂譜（像 MuseScore）：整首曲子排成多行大譜表，
  * 播放時游標逐拍移動、正在響的音變色，自動捲到目前這一行；點譜面跳到該位置。
  */
-export default function FullScore({ notes, timing, title, duration, position, playing, onTogglePlay, onSeek, onClose, onBpm }: Props) {
+export default function FullScore({ notes, timing, title, duration, position, playing, onTogglePlay, onSeek, onClose, onBpm, instrument = 'piano' }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const cursorRef = useRef<HTMLDivElement>(null);
@@ -434,14 +439,28 @@ export default function FullScore({ notes, timing, title, duration, position, pl
     onSeek(Math.max(0, Math.min(duration, beatToSec(timing, t.q / Q_PER_BEAT))));
   }
 
-  function downloadMusicXml() {
-    const xml = scoreToMusicXml(notes, timing, title);
-    const url = URL.createObjectURL(new Blob([xml], { type: 'application/vnd.recordare.musicxml+xml' }));
+  function save(blob: Blob, filename: string) {
+    const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = musicXmlFilename(title);
+    a.download = filename;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function downloadMusicXml() {
+    const xml = scoreToMusicXml(notes, timing, title, instrument);
+    save(new Blob([xml], { type: 'application/vnd.recordare.musicxml+xml' }), musicXmlFilename(title));
+  }
+
+  /**
+   * 吉他、烏克麗麗：把編好的音（就是畫面上這份）存成這把琴的 MIDI，一軌、吉他音色。
+   * 音符時間照秒寫，速度用樂譜的第一個速度，聽起來和這裡播的一樣。
+   */
+  function downloadMidi() {
+    const filename = musicXmlFilename(title).replace(/\.musicxml$/, '.mid');
+    const bytes = encodeMidi(planMidi(notes, { bpm: timing.tempos[0].bpm, instrument }), filename.replace(/\.mid$/, ''), Midi);
+    save(new Blob([bytes], { type: 'audio/midi' }), filename);
   }
 
   const meter = timing.meters[0];
@@ -486,6 +505,11 @@ export default function FullScore({ notes, timing, title, duration, position, pl
           <button type="button" className="btn small" onClick={downloadMusicXml}>
             下載 MusicXML
           </button>
+          {instrument !== 'piano' && (
+            <button type="button" className="btn small" onClick={downloadMidi}>
+              下載 MIDI
+            </button>
+          )}
           <button type="button" className="btn small" onClick={() => window.print()}>
             列印
           </button>

@@ -88,3 +88,55 @@ describe('toMidiFile', () => {
     assert.equal(midi.tracks.flatMap((t) => t.notes).length, notes.length);
   });
 });
+
+describe('planMidi：樂器', () => {
+  const notes = [n(40, 0, 0.5), n(52, 0, 0.5), n(64, 0.5, 0.3), n(67, 1, 0.3)];
+
+  test('鋼琴（預設）：左右手兩軌、不寫 program、音色 0', async () => {
+    for (const plan of [planMidi(notes, { bpm: 100 }), planMidi(notes, { bpm: 100, instrument: 'piano' })]) {
+      assert.deepEqual(
+        plan.tracks.map((t) => [t.name, t.channel, 'program' in t]),
+        [
+          ['Piano (right hand)', 0, false],
+          ['Piano (left hand)', 1, false],
+        ],
+      );
+    }
+    const midi = await readBack(toMidiFile(notes, 'x', { bpm: 100 }));
+    assert.deepEqual(
+      midi.tracks.map((t) => t.instrument.number),
+      [0, 0],
+    );
+  });
+
+  test('鋼琴：明寫 instrument: piano 和不寫，檔案一模一樣', () => {
+    for (const quantize of [false, true]) {
+      const a = toMidiFile(notes, 'x', { bpm: 97, phase: 0.1, quantize });
+      const b = toMidiFile(notes, 'x', { bpm: 97, phase: 0.1, quantize, instrument: 'piano' });
+      assert.deepEqual(a, b);
+    }
+  });
+
+  test('吉他：一軌 Guitar、GM 音色 25（steel），音一個都不少', async () => {
+    const plan = planMidi(notes, { bpm: 100, instrument: 'guitar' });
+    assert.equal(plan.tracks.length, 1);
+    assert.equal(plan.tracks[0].name, 'Guitar');
+    assert.equal(plan.tracks[0].program, 25);
+    const midi = await readBack(encodeMidi(plan, 'x', Midi));
+    assert.equal(midi.tracks.length, 1);
+    assert.equal(midi.tracks[0].name, 'Guitar');
+    assert.equal(midi.tracks[0].instrument.number, 25);
+    assert.deepEqual(
+      midi.tracks[0].notes.map((x) => x.midi),
+      [40, 52, 64, 67],
+    );
+  });
+
+  test('烏克麗麗：一軌 Ukulele、GM 音色 24（nylon，GM 沒有烏克麗麗）', async () => {
+    const midi = await readBack(toMidiFile(notes, 'x', { bpm: 100, quantize: true, instrument: 'ukulele' }));
+    assert.equal(midi.tracks.length, 1);
+    assert.equal(midi.tracks[0].name, 'Ukulele');
+    assert.equal(midi.tracks[0].instrument.number, 24);
+    assert.equal(midi.tracks[0].notes.length, notes.length);
+  });
+});
