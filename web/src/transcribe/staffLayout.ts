@@ -103,6 +103,17 @@ export interface StripGeometry {
   cursorHeight: number;
 }
 
+/**
+ * 滿版時譜面盒子比自然高度矮，就把 STRIP_SCALE 乘上這個比例，整條譜縮進盒子。
+ * 盒子夠高就回 1，不把譜放大。
+ */
+export function staffBoxScale(available: number, natural: number): number {
+  if (!(available > 0) || !(natural > 0)) return 1;
+  const ratio = Math.min(1, (available - 1) / natural);
+  if (ratio > 0.985) return 1;
+  return Math.max(0.38, Math.round(ratio * 40) / 40);
+}
+
 /** 一整條捲動譜的垂直位置。音域正常時和高音譜 y=0、低音譜 y=90、高度 276 相同。 */
 export function stripGeometry(extent: StaffExtent, scale = STRIP_SCALE): StripGeometry {
   const topPad = Math.max(LINE_TOP, extent.above);
