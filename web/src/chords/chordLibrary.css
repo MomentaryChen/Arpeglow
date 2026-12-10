@@ -1,0 +1,145 @@
+/* 和弦練習入口（/chords）與和弦譜編輯（/chords/edit）。顏色一律用主題變數，和弦模式會換成琥珀色 */
+
+.chord-lib { max-width: 1080px; margin: 0 auto; }
+.chord-lib .btn { min-height: 44px; }
+.chord-lib-head h1 { margin: 6px 0 8px; font-size: 28px; }
+.chord-lib-lead { margin: 0 0 20px; color: var(--muted); line-height: 1.7; }
+.chord-crumb { margin: 0; font-size: 14px; color: var(--muted); }
+.chord-crumb a { color: var(--accent-text); display: inline-flex; align-items: center; min-height: 44px; }
+.chord-notice { margin: 0 0 16px; padding: 10px 14px; border-radius: 10px; background: var(--accent-soft); color: var(--text); font-size: 14px; line-height: 1.6; }
+.chord-note { margin: 12px 0; padding: 10px 14px; border-radius: 10px; font-size: 14px; line-height: 1.6; }
+.chord-note.warn { background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-border); }
+.chord-lib .btn.danger { color: var(--danger-text); }
+.chord-lib .btn.danger:hover { border-color: var(--danger-border); background: var(--danger-bg); }
+
+.chord-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+.chord-chips li {
+  min-width: 36px; padding: 4px 10px; border-radius: 8px; text-align: center;
+  background: var(--accent-soft); color: var(--accent-text); font-weight: 700; font-size: 14px;
+}
+
+/* ---------- 入口 ---------- */
+.chord-demo {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  margin-bottom: 28px; padding: 18px 20px; border-radius: 16px;
+  border: 1px solid var(--accent); background: linear-gradient(135deg, var(--accent-soft), transparent 70%), var(--panel);
+}
+.chord-demo h2 { margin: 4px 0; font-size: 22px; }
+.chord-demo p { margin: 0; color: var(--muted); }
+.chord-demo-tag { font-size: 12px; font-weight: 700; color: var(--accent-text); letter-spacing: 0.05em; }
+
+.chord-mine-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.chord-mine-head h2 { margin: 0; font-size: 20px; }
+
+.chord-undo {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px;
+  padding: 8px 8px 8px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2);
+}
+
+.chord-empty { text-align: center; padding: 36px 16px; border: 1px dashed var(--border-strong); border-radius: 16px; color: var(--muted); line-height: 1.7; }
+.chord-empty-icon { font-size: 34px; }
+.chord-empty strong { display: block; color: var(--text); font-size: 17px; margin: 4px 0; }
+.chord-empty p { max-width: 520px; margin: 0 auto 16px; }
+.chord-empty code, .sheet-help code { padding: 1px 6px; border-radius: 6px; background: var(--surface-2); color: var(--text); font-size: 0.92em; }
+
+.sheet-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.sheet-item {
+  display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px;
+  border: 1px solid var(--border); background: var(--panel);
+}
+.sheet-item:hover { border-color: var(--border-strong); }
+.sheet-main { flex: 1; min-width: 0; display: grid; gap: 2px; padding: 4px; color: var(--text); text-decoration: none; }
+.sheet-title { font-weight: 700; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet-info { font-size: 13px; color: var(--accent-text); }
+.sheet-chords { font-size: 14px; font-weight: 600; color: var(--text); opacity: 0.85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet-time { font-size: 12px; color: var(--muted); }
+.sheet-actions { display: flex; gap: 8px; flex: none; }
+
+/* ---------- 編輯 ---------- */
+.editor-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.editor-pane { display: grid; gap: 12px; min-width: 0; }
+.cl-field { display: grid; gap: 6px; font-weight: 600; font-size: 14px; }
+.cl-field input, .cl-field textarea {
+  width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border);
+  background: var(--panel); color: var(--text); font: inherit; font-weight: 400;
+}
+.cl-field input { min-height: 44px; font-size: 16px; }
+.cl-field textarea { min-height: 300px; resize: vertical; font-family: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace; font-size: 15px; line-height: 1.6; }
+.cl-field input:focus, .cl-field textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+.convert-offer { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--accent); background: var(--accent-soft); line-height: 1.6; }
+.convert-offer p { margin: 0 0 10px; }
+
+.editor-tools { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; }
+.transpose, .file-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.transpose-key { min-width: 64px; text-align: center; font-weight: 700; color: var(--accent-text); }
+.transpose-key small { font-weight: 600; color: var(--muted); }
+
+.sheet-help { border: 1px solid var(--border); border-radius: 12px; background: var(--panel); }
+.sheet-help summary { min-height: 44px; display: flex; align-items: center; padding: 0 14px; cursor: pointer; font-weight: 600; }
+.sheet-help dl, .sheet-help p { margin: 0; padding: 0 14px 12px; font-size: 14px; line-height: 1.6; }
+.sheet-help dt { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 4px; }
+.sheet-help dd { margin: 2px 0 0; color: var(--muted); }
+.sheet-help p { color: var(--muted); }
+
+.preview-pane { min-width: 0; position: sticky; top: 76px; }
+.pane-title { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
+.sheet-preview {
+  padding: 14px 16px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel);
+  max-height: 70vh; overflow: auto;
+}
+.pv-label { margin: 0 0 8px; font-size: 13px; font-weight: 700; color: var(--accent-text); }
+.pv-empty { margin: 0; color: var(--muted); line-height: 1.7; }
+.pv-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 12px; font-size: 13px; }
+.pv-meta div { display: flex; gap: 4px; }
+.pv-meta dt { color: var(--muted); }
+.pv-meta dd { margin: 0; font-weight: 700; }
+.pv-body { font-size: 16px; line-height: 1.4; }
+.pv-blank { height: 0.8em; }
+.pv-section { margin: 10px 0 4px; font-size: 13px; font-weight: 700; color: var(--accent-text); }
+.pv-comment { color: var(--muted); font-style: italic; font-size: 14px; }
+.pv-directive { color: var(--muted); font-size: 13px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.pv-lyrics { display: flex; flex-wrap: wrap; align-items: flex-end; margin: 2px 0; }
+.pv-lyrics.plain { display: block; white-space: pre-wrap; }
+.pv-seg { display: inline-flex; flex-direction: column; max-width: 100%; }
+.pv-chord-row { min-height: 1.3em; padding-right: 6px; }
+.pv-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.pv-chord { font-weight: 800; color: var(--accent-text); font-size: 15px; }
+.pv-chord.invalid {
+  color: var(--danger-text); background: var(--danger-bg); border-radius: 4px; padding: 0 3px;
+  text-decoration: underline wavy; text-underline-offset: 3px;
+}
+.pv-bars { display: flex; flex-wrap: wrap; margin: 4px 0; border-left: 2px solid var(--border-strong); }
+.pv-bar { display: inline-flex; gap: 8px; min-width: 56px; padding: 4px 10px; border-right: 2px solid var(--border-strong); }
+.pv-hold { color: var(--muted); }
+.pv-invalid { margin-top: 12px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--danger-border); background: var(--danger-bg); color: var(--danger-text); font-size: 14px; line-height: 1.6; }
+.pv-invalid ul { margin: 4px 0; padding-left: 20px; }
+.pv-invalid p { margin: 0; }
+.pv-summary { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 14px; }
+
+.editor-bar {
+  position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  margin-top: 16px; padding: 10px 0; background: var(--bg); border-top: 1px solid var(--border);
+}
+.editor-status { font-size: 14px; color: var(--muted); }
+.editor-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.editor-actions.center { justify-content: center; }
+
+@media (max-width: 860px) {
+  .editor-grid { grid-template-columns: minmax(0, 1fr); }
+  .preview-pane { position: static; }
+  .sheet-preview { max-height: none; }
+}
+
+@media (max-width: 600px) {
+  .chord-lib-head h1 { font-size: 24px; }
+  .chord-demo .btn.lg, .chord-empty .btn.lg { flex: 1 1 100%; width: 100%; }
+  .chord-mine-head .btn.lg { flex: 1 1 100%; }
+  .sheet-item { flex-direction: column; align-items: stretch; }
+  .sheet-actions .btn { flex: 1; }
+  .cl-field textarea { min-height: 220px; font-size: 14px; }
+  .editor-bar { position: static; flex-direction: column; align-items: stretch; }
+  .editor-bar .editor-actions .btn { flex: 1 1 0; padding: 0 10px; }
+  .transpose, .file-tools { width: 100%; }
+  .transpose .btn, .file-tools .btn { flex: 1; }
+}
