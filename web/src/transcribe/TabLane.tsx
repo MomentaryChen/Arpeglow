@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Note } from './engine';
 import type { Practice } from '@arpeglow/midi-core/practice'; // pragma: allowlist secret
-import { stringInstrument } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
+import { stringInstrument, type PracticeMethod } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
 import { useTheme } from '../theme';
-import { fingerSong, type Fingering } from './instrumentNotes';
+import { defaultShowFingers, fingerSong, saveShowFingers, storedShowFingers, type Fingering } from './instrumentNotes';
 import { pitchName } from './Fretboard';
 
 /** canvas 不吃 CSS 變數，深淺色各一組（顏色跟瀑布、指板一致） */
@@ -21,6 +21,8 @@ const PALETTE = {
     text: '#ffffff',
     outline: '#ffffff',
     warn: '#f59e0b',
+    finger: '#ffd166',
+    fingerText: '#1a1405',
   },
   light: {
     bgTop: '#fbfbfe',
@@ -35,6 +37,8 @@ const PALETTE = {
     text: '#ffffff',
     outline: '#1f2333',
     warn: '#b45309',
+    finger: '#1f2333',
+    fingerText: '#ffffff',
   },
 };
 
@@ -53,6 +57,8 @@ interface Props {
   waiting?: boolean;
   /** 被全譜蓋住看不到：不畫 */
   paused?: boolean;
+  /** 練法：使用者沒按過「顯示手指」時，旋律預設顯示手指 */
+  method?: PracticeMethod;
 }
 
 /** 左邊弦名那一欄（跟指板的弦名同寬） */
@@ -66,11 +72,19 @@ const reduceMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-red
  * 吉他、烏克麗麗的 TAB 捲軸：取代鋼琴的瀑布。弦橫著排（最細的在上面，跟指板、六線譜一樣），
  * 音符從右邊往左走到播放線，上面寫第幾品，手可以先看後面要彈什麼。
  */
-export function TabLane({ instrument, notes, fingering = null, position, pxPerSec, practice = null, waiting = false, paused = false }: Props) {
+export function TabLane({ instrument, notes, fingering = null, position, pxPerSec, practice = null, waiting = false, paused = false, method }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ w: 720, h: 220 });
   const theme = useTheme();
+  /** 使用者按過「顯示手指」的選擇；沒按過是 null，照練法決定 */
+  const [fingerChoice, setFingerChoice] = useState<boolean | null>(storedShowFingers);
+  const showFingers = fingerChoice ?? defaultShowFingers(method);
+  const toggleFingers = () => {
+    const next = !showFingers;
+    setFingerChoice(next);
+    saveShowFingers(next);
+  };
   const fingered = useMemo(() => fingering ?? fingerSong(notes, instrument), [fingering, notes, instrument]);
   const spots = fingered.spots;
   /** 跟同一組其他音一起按不下去的音：畫在最接近的弦上，用 ✕ 標出來 */
@@ -91,8 +105,8 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
   }, [notes, spots]);
   const inst = stringInstrument(instrument);
 
-  const latest = useRef({ notes, position, pxPerSec, practice, waiting, paused, size, theme, spots, ends, unplaced });
-  latest.current = { notes, position, pxPerSec, practice, waiting, paused, size, theme, spots, ends, unplaced };
+  const latest = useRef({ notes, position, pxPerSec, practice, waiting, paused, size, theme, spots, ends, unplaced, showFingers });
+  latest.current = { notes, position, pxPerSec, practice, waiting, paused, size, theme, spots, ends, unplaced, showFingers };
   const raf = useRef(0);
 
   useEffect(() => {
@@ -267,6 +281,21 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
       }
       g.fillStyle = c.text;
       g.fillText(String(spot.fret), bx, y + 0.5);
+      // 手指：品數方塊右下角一個小圓，寫 1–4（空弦不寫）
+      if (s.showFingers && spot.finger > 0) {
+        const r = Math.max(6, Math.round(badge * 0.3));
+        const fx = bx + badge / 2;
+        const fy = y + badge / 2 - 1;
+        g.fillStyle = c.finger;
+        g.beginPath();
+        g.arc(fx, fy, r, 0, TAU);
+        g.fill();
+        g.fillStyle = c.fingerText;
+        g.font = `700 ${Math.round(r * 1.5)}px system-ui`;
+        g.fillText(String(spot.finger), fx, fy + 0.5);
+        g.font = `700 ${Math.round(badge * 0.58)}px system-ui`;
+        g.fillStyle = c.text;
+      }
     }
     g.globalAlpha = 1;
     g.textAlign = 'start';
@@ -309,10 +338,19 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
   useEffect(() => () => cancelAnimationFrame(raf.current), []);
 
   return (
-    <div className={`tab-lane ${instrument}`} ref={boxRef} role="img" aria-label={`${instrument === 'guitar' ? '吉他' : '烏克麗麗'}指法捲軸：數字是第幾品，往左走到線上時彈`}>
-      <canvas ref={canvasRef} />
-      <span className="tab-lane-hint" aria-hidden="true">
-        數字＝第幾品，0＝空弦
+    <div className={`tab-lane ${instrument}`} ref={boxRef} data-fingers={showFingers ? 'on' : 'off'}>
+      <canvas
+        ref={canvasRef}
+        role="img"
+        aria-label={`${instrument === 'guitar' ? '吉他' : '烏克麗麗'}指法捲軸：數字是第幾品${showFingers ? '，右下小圓是手指（程式推算）' : ''}，往左走到線上時彈`}
+      />
+      <span className="tab-lane-tools">
+        <span className="tab-lane-hint" aria-hidden="true">
+          {showFingers ? '小圓＝手指（程式推算）' : '數字＝第幾品，0＝空弦'}
+        </span>
+        <button type="button" className="tab-lane-fingers" aria-pressed={showFingers} onClick={toggleFingers}>
+          顯示手指
+        </button>
       </span>
     </div>
   );

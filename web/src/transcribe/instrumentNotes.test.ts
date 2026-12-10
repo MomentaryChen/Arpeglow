@@ -4,7 +4,7 @@ import { transposeNotes } from '@arpeglow/midi-core/playback';
 import type { Note } from './engine';
 import type { InstrumentId, PracticeMethod } from '@arpeglow/midi-core/instrument';
 import type { ListenHand } from './transportPrefs';
-import { fingerNotes, fingerSong, fretSpotsFor, initialSetup, nextGroupSpots, nextPitches, soundingGroupPitches, soundingNotesFor, stageNotesFor } from './instrumentNotes';
+import { fingerNotes, fingerSong, fretSpotsFor, initialSetup, loadShowFingers, nextGroupSpots, nextPitches, saveShowFingers, soundingGroupPitches, soundingNotesFor, stageNotesFor } from './instrumentNotes';
 import { pitchAt, placeOnFretboard } from '@arpeglow/midi-core/instrument';
 
 function instrumentNotes(heard: Note[], instrument: InstrumentId, method: PracticeMethod, listenHand: ListenHand) {
@@ -69,7 +69,8 @@ test('fingerNotes puts every playable note on a string and fret that sounds its 
   // 同一組跟指板一樣：一起找指法
   const together = placeOnFretboard([48, 52, 55], 'guitar');
   for (const note of chord.slice(0, 3)) {
-    assert.deepEqual(spots.get(note), together.find((t) => t.pitch === note.pitch));
+    const { string, fret, pitch } = spots.get(note)!;
+    assert.deepEqual({ string, fret, pitch }, together.find((t) => t.pitch === note.pitch));
   }
 });
 
@@ -144,4 +145,63 @@ test('next group on the fretboard skips the rest of a strum the playhead is insi
   assert.deepEqual(nextGroupSpots(f, 0.005), f.groups[1].spots);
   assert.deepEqual(nextGroupSpots(f, -1), f.groups[0].spots);
   assert.deepEqual(nextGroupSpots(f, 2), []);
+});
+
+test('fingerSong adds a finger to every spot: open strings 0, fretted 1–4 inside the position', () => {
+  // 第五把位的下行音階
+  const run = [72, 71, 69, 67, 65, 62, 60].map((p, i) => n(p, i * 0.5, 0.4));
+  const f = fingerSong(run, 'guitar');
+  for (const note of run) {
+    const s = f.spots.get(note)!;
+    if (s.fret === 0) assert.equal(s.finger, 0);
+    else {
+      assert.ok(s.finger >= 1 && s.finger <= 4, `${note.pitch}: finger ${s.finger}`);
+      assert.ok(s.fret >= s.position && s.fret <= s.position + 4);
+    }
+  }
+  // 指板拿到的那一組也帶手指
+  const [spot] = fretSpotsFor(f, run[0].start, [run[0].pitch], 'guitar');
+  assert.equal(spot.finger, f.spots.get(run[0])!.finger);
+  // 第一個按弦的音標出要把手放到哪個把位
+  assert.equal(f.groups[0].spots[0].shiftTo, f.groups[0].spots[0].position);
+});
+
+test('fingerSong gives an open C chord the chord-library fingers', () => {
+  // 照原譜：C3 E3 G3 C4 E4（x32010）
+  const strum = [48, 52, 55, 60, 64].map((p, i) => n(p, i * 0.01));
+  const f = fingerSong(stageNotesFor(strum, 'guitar', 'original'), 'guitar');
+  const fingers = f.groups[0].spots.map((s) => `${s.string}:${s.fret}:${s.finger}`);
+  assert.deepEqual(fingers, ['1:3:3', '2:2:2', '3:0:0', '4:1:1', '5:0:0']);
+});
+
+test('fingerSong does not change the cached spots of fingerSequence', () => {
+  // 同樣的音出現兩次（不同把位前後文），每組的物件各自一份
+  const notes = [n(64, 0), n(76, 1), n(64, 2)];
+  const f = fingerSong(notes, 'guitar');
+  assert.notEqual(f.groups[0].spots[0], f.groups[2].spots[0]);
+});
+
+test('showing fingers on the TAB lane: on for melody by default, then the user choice is kept', () => {
+  const store = new Map<string, string>();
+  const prev = globalThis.localStorage;
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (k: string) => (store.has(k) ? store.get(k)! : null),
+      setItem: (k: string, v: string) => void store.set(k, v),
+    },
+  });
+  try {
+    assert.equal(loadShowFingers('melody'), true);
+    assert.equal(loadShowFingers('chords'), false);
+    assert.equal(loadShowFingers('original'), false);
+    saveShowFingers(true);
+    assert.equal(store.get('yt2midi.tabFingers'), '1');
+    assert.equal(loadShowFingers('chords'), true);
+    saveShowFingers(false);
+    assert.equal(loadShowFingers('melody'), false);
+  } finally {
+    if (prev === undefined) Reflect.deleteProperty(globalThis, 'localStorage');
+    else Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: prev });
+  }
 });
