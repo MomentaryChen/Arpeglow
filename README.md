@@ -78,6 +78,17 @@ Open http://localhost:5173 during development. Vite proxies `/api` to the backen
 | `npm test` | Run all tests (shared package, backend and frontend); needs no YouTube API key or database |
 | `npm test -w packages/midi-core` / `npm test -w server` / `npm test -w web` | Run the shared package, backend or frontend tests only |
 
+### End-to-end UI tests (Playwright)
+
+Browser tests live in `web/e2e/*.spec.ts` (outside the `npm test` glob). They always run headless in Chromium; Playwright starts its own Vite dev server on port 5317 (change it with `E2E_PORT`), and `/api` is stubbed with `page.route`, so no backend or database is needed.
+
+```bash
+npx playwright install chromium   # once, downloads the browser
+npm run test:e2e -w web           # headless; the HTML report goes to web/playwright-report (not opened automatically)
+```
+
+Right now there is only a smoke test that the home page loads; feature tests will follow. CI runs the same command in the `e2e` job and uploads the report when it fails.
+
 ## Production deployment (Docker Compose)
 
 Deployment files live in `infra/`:

@@ -78,6 +78,17 @@ npm run dev        # 同時啟動 server (http://localhost:8787) 與 web (http:/
 | `npm test` | 執行全部測試（共用套件、後端與前端），不需要 YouTube API key 或資料庫 |
 | `npm test -w packages/midi-core` / `npm test -w server` / `npm test -w web` | 只執行共用套件、後端或前端測試 |
 
+### 端對端 UI 測試（Playwright）
+
+瀏覽器測試放在 `web/e2e/*.spec.ts`（不在 `npm test` 的範圍內），一律用 Chromium 無視窗（headless）執行。Playwright 會自己在 5317 埠開 Vite 開發伺服器（可用 `E2E_PORT` 改），`/api` 用 `page.route` 擋掉，不需要後端或資料庫。
+
+```bash
+npx playwright install chromium   # 第一次：下載瀏覽器
+npm run test:e2e -w web           # 無視窗執行；HTML 報告在 web/playwright-report（不會自動開啟）
+```
+
+目前只有首頁載入的冒煙測試，功能測試之後再加。CI 的 `e2e` job 跑同一個指令，失敗時上傳報告。
+
 ## 正式部署（Docker Compose）
 
 部署檔放在 `infra/`：
