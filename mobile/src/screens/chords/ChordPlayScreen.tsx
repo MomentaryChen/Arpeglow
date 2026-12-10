@@ -1,0 +1,462 @@
+/**
+ * 和弦跟彈：目前與下一個和弦（和弦圖）、換和弦倒數、拍子與刷法、自動捲動的譜、速度、預備拍、
+ * 移調夾 / 移調 / 簡化、練習 / 試聽，播放中螢幕不關。對應網頁的 /chords/play（web/src/chords/ChordPlayPage.tsx），
+ * 規則都在 chords/playAlong.ts（從網頁搬過來的純邏輯）。
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
+import { parseChordSheet, type ChordSheet } from '@arpeglow/midi-core/chordSheet';
+import { chordShape, type ShapeInstrument } from '@arpeglow/midi-core/chordShapes';
+import { chordContext } from '../../audio/context';
+import { ChordDiagram } from '../../chords/ChordDiagram';
+import {
+  capoChoices,
+  clampTempo,
+  countdownText,
+  countInBeats,
+  currentEventIndex,
+  DEFAULT_TEMPO,
+  fretsWithCapo,
+  lineLoop,
+  MAX_CAPO,
+  MAX_TEMPO,
+  MIN_TEMPO,
+  nextEvent,
+  parseSettings,
+  prepareSheet,
+  SETTINGS_KEY,
+  sheetCapo,
+  soundingKey,
+  strumArrows,
+  strumPattern,
+  strumPatterns,
+  strumStepAt,
+  transposeText,
+  type Loop,
+  type Phase,
+  type PlaySettings,
+} from '../../chords/playAlong';
+import { PlayEngine } from '../../chords/playEngine';
+import type { PlaySource } from '../../chords/playSource';
+import { SheetView } from '../../chords/SheetView';
+import type { StrumSong } from '../../chords/strummer';
+import { chordInstrument, setInstrument, useInstrument } from '../../instrumentMode';
+import { appSettings } from '../../storage/appStorage';
+import { Button, Segmented } from '../../ui/controls';
+import { accentFor, colors, ui } from '../../ui/theme';
+
+const amber = accentFor(true);
+const TEMPO_STEP = 5;
+const INSTRUMENTS: { id: ShapeInstrument; label: string }[] = [
+  { id: 'guitar', label: '吉他' },
+  { id: 'ukulele', label: '烏克麗麗' },
+];
+const KEEP_AWAKE_TAG = 'arpeglow-chord-play';
+
+function loadSettings(): PlaySettings {
+  try {
+    return parseSettings(appSettings().getItem(SETTINGS_KEY));
+  } catch {
+    return parseSettings(null);
+  }
+}
+
+interface Display {
+  /** 歌曲拍（預備拍時是開始的那一拍） */
+  beat: number;
+  /** 預備拍還剩幾拍；不是預備拍時是 null */
+  countIn: number | null;
+}
+
+export function ChordPlayScreen({ source, initialListen, onBack }: { source: PlaySource; initialListen: boolean; onBack: () => void }) {
+  const { profile } = useInstrument();
+  const { width, height } = useWindowDimensions();
+  const wide = width >= 900;
+  /** 控制區放左邊、譜放右邊：橫放（手機橫拿也是）或夠寬的螢幕 */
+  const side = wide || width > height;
+  const base: ChordSheet = useMemo(() => parseChordSheet(source.text), [source.text]);
+  const modeInstrument = chordInstrument(profile);
+  const [localInstrument, setLocalInstrument] = useState<ShapeInstrument>(source.instrument ?? 'guitar');
+  const instrument = modeInstrument ?? localInstrument;
+  const chooseInstrument = (i: ShapeInstrument) => (modeInstrument ? setInstrument(i) : setLocalInstrument(i));
+
+  const [settings, setSettings] = useState<PlaySettings>(loadSettings);
+  const updateSettings = (patch: Partial<PlaySettings>) =>
+    setSettings((s) => {
+      const next = { ...s, ...patch };
+      try {
+        appSettings().setItem(SETTINGS_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  const [showSettings, setShowSettings] = useState(false);
+
+  // 試聽：只聽和弦伴奏，不練習。不數預備拍、和弦聲一定開著、節拍器預設關（只在這次有效，不存）
+  const [listening, setListening] = useState(initialListen);
+  const [listenMetronome, setListenMetronome] = useState(false);
+  const metronomeOn = listening ? listenMetronome : settings.metronome;
+  const chordSoundOn = listening || settings.chordSound;
+
+  const [tempo, setTempo] = useState(() => clampTempo(base.meta.tempo ?? DEFAULT_TEMPO));
+  const [transpose, setTranspose] = useState(0);
+  const [capo, setCapo] = useState(() => sheetCapo(base));
+  const view = useMemo(() => prepareSheet(base, { transpose, capo, simplify: settings.simplify }), [base, transpose, capo, settings.simplify]);
+  const { events, totalBeats, beatsPerBar } = view.timeline;
+  const den = base.meta.time?.den ?? 4;
+  const sigKey = `${beatsPerBar}/${den}`;
+  const patterns = useMemo(() => strumPatterns(beatsPerBar, den), [beatsPerBar, den]);
+  const patternId = settings.patterns[sigKey];
+  const pattern = useMemo(() => strumPattern(patternId, beatsPerBar, den), [patternId, beatsPerBar, den]);
+  const choices = useMemo(() => capoChoices(base, transpose, settings.simplify, instrument), [base, transpose, settings.simplify, instrument]);
+  const key = soundingKey(base, transpose);
+
+  const [playing, setPlaying] = useState(false);
+  const [finished, setFinished] = useState(false);
+  const [display, setDisplay] = useState<Display>({ beat: 0, countIn: null });
+  const [loop, setLoopState] = useState<Loop | null>(null);
+  const [warming, setWarming] = useState(0);
+  const perBeat = Math.max(4, pattern.perBeat);
+
+  // 畫面只在拍子格（每拍 4 格）或預備拍變了才更新，不是每一畫面都重畫
+  const onFrame = useCallback(
+    (phase: Phase) => {
+      const next: Display =
+        phase.kind === 'countIn' ? { beat: 0, countIn: phase.left } : { beat: phase.kind === 'play' ? Math.floor(phase.beat * perBeat + 1e-6) / perBeat : 0, countIn: null };
+      setDisplay((d) => {
+        if (next.countIn !== null) return d.countIn === next.countIn ? d : { beat: d.beat, countIn: next.countIn };
+        return d.beat === next.beat && d.countIn === null ? d : next;
+      });
+    },
+    [perBeat],
+  );
+  const onEnd = useCallback(() => {
+    setPlaying(false);
+    setFinished(true);
+    setDisplay({ beat: 0, countIn: null });
+  }, []);
+  const frameRef = useRef(onFrame);
+  frameRef.current = onFrame;
+  const endRef = useRef(onEnd);
+  endRef.current = onEnd;
+
+  const engineRef = useRef<PlayEngine | null>(null);
+  if (!engineRef.current) {
+    engineRef.current = new PlayEngine(
+      { bpm: tempo, totalBeats, beatsPerBar, metronome: metronomeOn, chordSound: chordSoundOn, loop: null },
+      (p) => frameRef.current(p),
+      () => endRef.current(),
+      { ctx: chordContext },
+    );
+  }
+  const engine = engineRef.current;
+
+  useEffect(() => {
+    engine.attach();
+    engine.prime();
+    return () => engine.dispose();
+  }, [engine]);
+  useEffect(() => engine.setBpm(tempo), [engine, tempo]);
+  useEffect(() => engine.setMetronome(metronomeOn), [engine, metronomeOn]);
+  useEffect(() => engine.setChordSound(chordSoundOn), [engine, chordSoundOn]);
+  // 和弦聲刷的是畫面上的按法（移調、簡化之後），再加上移調夾：實際聽到的音高跟夾著移調夾彈出來的一樣
+  const strumSong: StrumSong = useMemo(
+    () => ({
+      instrument,
+      pattern,
+      beatsPerBar,
+      events,
+      frets: events.map((e) => {
+        const shape = chordShape(e.chord, instrument, { easy: settings.simplify });
+        return shape ? fretsWithCapo(shape.frets, capo) : null;
+      }),
+    }),
+    [instrument, pattern, beatsPerBar, events, settings.simplify, capo],
+  );
+  useEffect(() => engine.setStrumSong(strumSong), [engine, strumSong]);
+  useEffect(() => engine.setSheet(totalBeats, beatsPerBar), [engine, totalBeats, beatsPerBar]);
+  // 和弦聲在背景一個一個算：顯示「準備中」
+  useEffect(() => {
+    setWarming(engine.warming);
+    const id = setInterval(() => setWarming(engine.warming), 250);
+    return () => clearInterval(id);
+  }, [engine, strumSong, chordSoundOn]);
+
+  const setLoop = (l: Loop | null) => {
+    engine.setLoop(l);
+    setLoopState(l);
+  };
+  useEffect(() => {
+    if (loop && !events.some((e) => e.line === loop.line)) setLoop(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [events]);
+
+  // 播放中螢幕不關
+  useEffect(() => {
+    if (!playing) return;
+    void activateKeepAwakeAsync(KEEP_AWAKE_TAG);
+    return () => void deactivateKeepAwake(KEEP_AWAKE_TAG);
+  }, [playing]);
+
+  const countInFor = (listen: boolean) => (!listen && settings.countIn ? countInBeats(beatsPerBar) : 0);
+  const play = async (listen = listening) => {
+    if (!events.length) return;
+    setFinished(false);
+    let start = finished ? 0 : Math.max(0, Math.floor(engine.position() + 1e-6));
+    if (start >= totalBeats) start = 0;
+    if (loop && (start < loop.start || start >= loop.end)) start = loop.start;
+    const countIn = countInFor(listen);
+    setPlaying(true);
+    setDisplay({ beat: start, countIn: countIn ? countIn : null });
+    await engine.play(start, countIn);
+  };
+  const pause = () => {
+    const pos = engine.pause();
+    setPlaying(false);
+    setDisplay({ beat: Math.floor(pos * perBeat + 1e-6) / perBeat, countIn: null });
+  };
+  const toggle = () => (engine.playing || playing ? pause() : void play());
+  /** 換成試聽就直接開始聽（從目前的位置，不數預備拍）；換回練習先停下來，照平常的設定 */
+  const chooseMode = (listen: boolean) => {
+    if (listen === listening) {
+      if (listen && !(engine.playing || playing)) void play(true);
+      return;
+    }
+    if (engine.playing || playing) pause();
+    setListening(listen);
+    engine.setMetronome(listen ? listenMetronome : settings.metronome);
+    engine.setChordSound(listen || settings.chordSound);
+    if (listen) void play(true);
+  };
+  const restart = () => {
+    const wasPlaying = engine.playing;
+    if (wasPlaying) engine.pause();
+    const start = loop ? loop.start : 0;
+    engine.seek(start);
+    setFinished(false);
+    setDisplay({ beat: start, countIn: null });
+    if (wasPlaying) {
+      const countIn = countInFor(listening);
+      setDisplay({ beat: start, countIn: countIn || null });
+      void engine.play(start, countIn);
+    } else setPlaying(false);
+  };
+  const seekTo = (beat: number) => {
+    setFinished(false);
+    if (loop && (beat < loop.start || beat >= loop.end)) setLoop(null);
+    engine.seek(beat);
+    if (!engine.playing) setDisplay({ beat, countIn: null });
+  };
+
+  // 目前與下一個和弦
+  const curIndex = currentEventIndex(events, Math.max(0, display.beat));
+  const cur = curIndex >= 0 ? events[curIndex] : null;
+  const counting = display.countIn !== null;
+  const upcoming = counting ? null : nextEvent(events, curIndex, display.beat, loop);
+  const nextEv = counting ? (cur ?? null) : upcoming ? events[upcoming.index] : null;
+  const countInTotal = countInFor(listening);
+  const beatInBar = counting ? Math.max(0, countInTotal - (display.countIn ?? 0)) % beatsPerBar : Math.floor((((display.beat % beatsPerBar) + beatsPerBar) % beatsPerBar) + 1e-6);
+  const step = counting ? -1 : strumStepAt(pattern, display.beat, beatsPerBar);
+  const easy = settings.simplify;
+  const curShape = cur ? chordShape(cur.chord, instrument, { easy }) : null;
+  const nextShape = nextEv && !counting ? chordShape(nextEv.chord, instrument, { easy }) : null;
+
+  // 譜自動捲動：讓目前這一行留在譜框的上方約 30% 的地方
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const lineY = useRef(new Map<number, number>());
+  const [sheetH, setSheetH] = useState(300);
+  const curLine = cur?.line ?? -1;
+  const onLineLayout = useCallback((line: number, y: number) => lineY.current.set(line, y), []);
+  useEffect(() => {
+    const y = lineY.current.get(curLine);
+    if (y === undefined) return;
+    scrollRef.current?.scrollTo({ y: Math.max(0, y - sheetH * 0.3), animated: playing });
+  }, [curLine, playing, sheetH]);
+  const onPressSegment = useCallback(
+    (line: number, segment: number) => {
+      const e = events.find((x) => x.line === line && x.segment === segment);
+      if (e) seekTo(e.startBeat);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [events, loop],
+  );
+
+  // 同一個和弦時傳同一個物件，譜才不會每一拍整份重畫
+  const curSegment = cur?.segment ?? -1;
+  const cursor = useMemo(() => (curLine >= 0 && !counting ? { line: curLine, segment: curSegment } : null), [curLine, curSegment, counting]);
+
+  const loopLine = cur ? cur.line : -1;
+  const toggleLoop = () => {
+    if (loop) setLoop(null);
+    else if (loopLine >= 0) setLoop(lineLoop(events, loopLine));
+  };
+
+  const capoChoice = choices[capo];
+  const restingBeat = counting ? null : display.beat;
+  const status = !events.length
+    ? '這份譜沒有看得懂的和弦，回去編輯看看。'
+    : finished
+      ? '彈完了！按播放再來一次。'
+      : counting
+        ? `預備…${display.countIn}`
+        : playing
+          ? listening
+            ? '試聽中'
+            : '播放中'
+          : restingBeat && restingBeat > 0
+            ? '已暫停'
+            : listening
+              ? '按播放開始試聽。'
+              : '按播放開始，會先數預備拍、刷出和弦聲；只想聽聽看就選「試聽」。';
+  const diagramSize = wide && height >= 700 ? 1.5 : height < 500 || width < 420 ? 0.9 : 1.2;
+
+  const settingsPanel = (
+    <View style={styles.settings}>
+      <View style={styles.row}>
+        <Toggle label={`預備拍（${countInBeats(beatsPerBar)} 拍）`} on={settings.countIn && !listening} disabled={listening} onChange={(v) => updateSettings({ countIn: v })} />
+        <Toggle label="節拍器" on={metronomeOn} onChange={(v) => (listening ? setListenMetronome(v) : updateSettings({ metronome: v }))} />
+        <Toggle label="和弦聲" on={chordSoundOn} disabled={listening} onChange={(v) => updateSettings({ chordSound: v })} />
+        <Toggle label="簡化和弦" on={settings.simplify} onChange={(v) => updateSettings({ simplify: v })} />
+      </View>
+      <View style={styles.row}>
+        <Text style={styles.fieldLabel}>移調</Text>
+        <Button label="−" onPress={() => setTranspose((t) => Math.max(-11, t - 1))} accessibilityLabel="降半音" />
+        <Text style={styles.value}>
+          {transposeText(transpose)}
+          {key ? ` · ${key} 調` : ''}
+        </Text>
+        <Button label="+" onPress={() => setTranspose((t) => Math.min(11, t + 1))} accessibilityLabel="升半音" />
+        <Text style={[styles.fieldLabel, { marginLeft: 12 }]}>移調夾</Text>
+        <Button label="−" onPress={() => setCapo((c) => Math.max(0, c - 1))} accessibilityLabel="移調夾往下一格" />
+        <Text style={styles.value}>
+          {capo === 0 ? '不夾' : `第 ${capo} 格`}
+          {capoChoice?.shapeKey ? ` · 按 ${capoChoice.shapeKey} 調` : ''}
+          {capoChoice?.rank === 1 ? ' ★最好按' : capoChoice?.rank ? ' ☆好按' : ''}
+        </Text>
+        <Button label="+" onPress={() => setCapo((c) => Math.min(MAX_CAPO, c + 1))} accessibilityLabel="移調夾往上一格" />
+      </View>
+      <View style={styles.row}>
+        <Text style={styles.fieldLabel}>刷法</Text>
+        <Segmented label="刷法" options={patterns.map((p) => ({ id: p.id, label: p.label }))} value={pattern.id} onChange={(id) => updateSettings({ patterns: { ...settings.patterns, [sigKey]: id } })} accent={amber} />
+        <Text style={styles.fieldLabel}>樂器</Text>
+        <Segmented label="樂器" options={INSTRUMENTS} value={instrument} onChange={chooseInstrument} accent={amber} />
+      </View>
+    </View>
+  );
+
+  return (
+    <View style={styles.page}>
+      <View style={styles.top}>
+        <Button label="‹ 和弦譜" onPress={onBack} accessibilityLabel="回和弦譜清單" />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.title} numberOfLines={1}>
+            {source.title || '和弦譜'}
+          </Text>
+          <Text style={ui.small} numberOfLines={1}>
+            {[key && `${key} 調`, `${beatsPerBar}/${den}`, capo ? `移調夾 ${capo}` : null].filter(Boolean).join(' · ')}
+          </Text>
+        </View>
+        <Segmented
+          label="練習或試聽"
+          options={[
+            { id: 'practice', label: '🎸 練習' },
+            { id: 'listen', label: '🎧 試聽' },
+          ]}
+          value={listening ? 'listen' : 'practice'}
+          onChange={(m) => chooseMode(m === 'listen')}
+          accent={amber}
+        />
+      </View>
+
+      <View style={[styles.stage, side && { flexDirection: 'row' }]}>
+        <ScrollView style={[side ? { width: Math.min(460, width * 0.48), flexGrow: 0 } : { maxHeight: height * 0.55, flexGrow: 0 }]} contentContainerStyle={styles.now}>
+          <View style={styles.row}>
+            <Button label={playing ? '❚❚ 暫停' : '▶ 播放'} primary accent={amber} onPress={toggle} disabled={!events.length} style={{ minWidth: 104 }} />
+            <Button label="⏮" onPress={restart} accessibilityLabel="從頭開始" />
+            <Button label={loop ? '🔁 重複中' : '🔁 重複這一行'} onPress={toggleLoop} disabled={!loop && loopLine < 0} accessibilityLabel={loop ? '取消重複' : '重複目前這一行'} />
+          </View>
+          <View style={styles.row}>
+            <Text style={styles.fieldLabel}>速度</Text>
+            <Button label="−" onPress={() => setTempo((t) => clampTempo(Math.max(MIN_TEMPO, t - TEMPO_STEP)))} accessibilityLabel="慢一點" />
+            <Text style={styles.value}>{tempo} BPM</Text>
+            <Button label="+" onPress={() => setTempo((t) => clampTempo(Math.min(MAX_TEMPO, t + TEMPO_STEP)))} accessibilityLabel="快一點" />
+            <Button label={showSettings ? '收起設定' : '⚙ 設定'} onPress={() => setShowSettings((v) => !v)} />
+          </View>
+          <View style={styles.chordPair}>
+            <View style={styles.chordBox}>
+              <Text style={ui.small}>{counting ? '準備' : '現在'}</Text>
+              <Text style={styles.chordName}>{cur?.chord ?? '—'}</Text>
+              {curShape ? <ChordDiagram shape={curShape} size={diagramSize} label={cur?.chord} /> : cur ? <Text style={ui.small}>沒有這個和弦的按法</Text> : null}
+            </View>
+            <View style={[styles.chordBox, styles.nextBox]}>
+              <Text style={ui.small}>{upcoming ? `下一個 · ${countdownText(upcoming.beats)}` : counting ? '' : '最後一個'}</Text>
+              <Text style={styles.nextName}>{counting ? '' : (nextEv?.chord ?? '')}</Text>
+              {nextShape && <ChordDiagram shape={nextShape} size={diagramSize * 0.7} color={colors.muted} label={nextEv?.chord} />}
+            </View>
+          </View>
+          <View style={styles.beats} accessibilityLabel={`第 ${beatInBar + 1} 拍`}>
+            {Array.from({ length: beatsPerBar }, (_, i) => (
+              <View key={i} style={[styles.beat, i === beatInBar && (playing || counting) && styles.beatOn, i === 0 && styles.beatFirst]} />
+            ))}
+            {counting && <Text style={styles.countIn}>{display.countIn}</Text>}
+          </View>
+          <View style={styles.strum} accessibilityLabel={`刷法 ${strumArrows(pattern)}`}>
+            {pattern.steps.map((s, i) => (
+              <Text key={i} style={[styles.stroke, i === step && (playing || counting) && styles.strokeOn, i > 0 && i % pattern.perBeat === 0 && { marginLeft: 10 }]}>
+                {s === 'D' ? '↓' : s === 'U' ? '↑' : '·'}
+              </Text>
+            ))}
+          </View>
+          <Text style={styles.status}>{status}</Text>
+          {chordSoundOn && warming > 0 && <Text style={ui.small}>和弦聲準備中…（還有 {warming} 個音）</Text>}
+          {view.invalid.length > 0 && <Text style={styles.warn}>看不懂的和弦會跳過：{view.invalid.join('、')}</Text>}
+          {showSettings && settingsPanel}
+        </ScrollView>
+
+        <ScrollView ref={scrollRef} style={styles.sheet} contentContainerStyle={{ padding: 14, paddingBottom: height * 0.4 }} onLayout={(e) => setSheetH(e.nativeEvent.layout.height)}>
+          <SheetView lines={view.sheet.lines} current={cursor} loopLine={loop?.line ?? null} onLineLayout={onLineLayout} onPressSegment={onPressSegment} scale={wide ? 1.15 : 1} />
+        </ScrollView>
+      </View>
+    </View>
+  );
+}
+
+function Toggle({ label, on, onChange, disabled }: { label: string; on: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+  return (
+    <Button
+      label={`${on ? '✓' : '○'} ${label}`}
+      onPress={() => onChange(!on)}
+      disabled={disabled}
+      style={on ? { borderColor: colors.amber } : undefined}
+      accessibilityLabel={`${label}：${on ? '開' : '關'}`}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: colors.bg },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingTop: 8, flexWrap: 'wrap' },
+  title: { color: colors.text, fontSize: 18, fontWeight: '700' },
+  stage: { flex: 1, padding: 12, gap: 12 },
+  now: { gap: 10 },
+  chordPair: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
+  chordBox: { backgroundColor: colors.panel, borderColor: colors.amber, borderWidth: 1, borderRadius: 14, padding: 10, alignItems: 'center', minWidth: 130, flex: 1 },
+  nextBox: { borderColor: colors.border, flex: 0.8 },
+  chordName: { color: colors.amber, fontSize: 40, fontWeight: '900' },
+  nextName: { color: colors.text, fontSize: 24, fontWeight: '800', minHeight: 30 },
+  beats: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  beat: { width: 18, height: 18, borderRadius: 9, backgroundColor: colors.panel2, borderWidth: 1, borderColor: colors.border },
+  beatFirst: { borderColor: colors.amber },
+  beatOn: { backgroundColor: colors.amber },
+  countIn: { color: colors.amber, fontSize: 28, fontWeight: '900', marginLeft: 8 },
+  strum: { flexDirection: 'row', alignItems: 'center' },
+  stroke: { color: colors.muted, fontSize: 24, fontWeight: '800', width: 22, textAlign: 'center' },
+  strokeOn: { color: colors.amber },
+  status: { color: colors.text, fontSize: 15 },
+  warn: { color: colors.amber, fontSize: 13 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  fieldLabel: { color: colors.muted, fontSize: 13, fontWeight: '700' },
+  value: { color: colors.text, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'], minWidth: 60, textAlign: 'center' },
+  settings: { backgroundColor: colors.panel, borderRadius: 12, padding: 10, gap: 10 },
+  sheet: { flex: 1, backgroundColor: colors.panel, borderRadius: 14, borderWidth: 1, borderColor: colors.border, minHeight: 180 },
+});

@@ -14,6 +14,7 @@ import type {
   SettingItem,
   SettingsResponse,
   Stats,
+  StatsInstrument,
   TrustedDevice,
 } from './types';
 
@@ -152,8 +153,9 @@ export const adminApi = {
   resetSetting: (key: string) => request<SettingItem>('DELETE', `/api/admin/settings/${enc(key)}`),
 
   // ---- 既有 ----
-  stats: (days: number, tz: string) =>
-    request<Stats>('GET', `/api/admin/stats?days=${days}&tz=${enc(tz)}`),
+  /** instrument：關鍵字清單只看這個樂器（null = 全部） */
+  stats: (days: number, tz: string, instrument: StatsInstrument | null = null) =>
+    request<Stats>('GET', `/api/admin/stats?days=${days}&tz=${enc(tz)}${instrument ? `&instrument=${enc(instrument)}` : ''}`),
   reports: (status: 'open' | 'blocked' | 'dismissed' | 'all') =>
     request<{ items: Report[] }>('GET', `/api/admin/reports?status=${status}`),
   resolveReport: (id: Id, action: 'block' | 'dismiss', note?: string, block?: { kind: BlockKind; value: string }) =>

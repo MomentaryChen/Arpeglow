@@ -1,5 +1,5 @@
 /** A fake Web Audio context for unit tests: records what the player scheduled. */
-import type { AudioBufferLike, AudioContextLike, AudioNodeLike, AudioParamLike, BufferSourceLike, GainNodeLike, OscillatorLike } from '../audio/types';
+import type { AudioBufferLike, AudioContextLike, BufferContextLike, PcmBufferLike, AudioNodeLike, AudioParamLike, BufferSourceLike, GainNodeLike, OscillatorLike } from '../audio/types';
 
 class Param implements AudioParamLike {
   value = 1;
@@ -62,8 +62,11 @@ export class FakeOscillator extends Source implements OscillatorLike {
   frequency = new Param();
 }
 
-export class FakeContext implements AudioContextLike {
+export class FakeContext implements AudioContextLike, BufferContextLike {
   currentTime = 0;
+  sampleRate = 8000;
+  /** how many buffers createBuffer made (the plucked-string voice renders into them) */
+  buffersMade = 0;
   state = 'running';
   destination = new Node();
   /** every source that was started, in order */
@@ -79,6 +82,11 @@ export class FakeContext implements AudioContextLike {
   }
   createOscillator() {
     return new FakeOscillator('osc', this.started as Source[]);
+  }
+  createBuffer(_channels: number, length: number, sampleRate: number): PcmBufferLike {
+    this.buffersMade++;
+    const data = new Float32Array(length);
+    return { duration: length / sampleRate, sampleRate, getChannelData: () => data, copyToChannel: (src) => data.set(src.subarray(0, length)) };
   }
 }
 
