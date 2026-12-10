@@ -20,7 +20,8 @@ import { getProfile, type ProfileId } from '@arpeglow/midi-core/instrumentProfil
 import { InstrumentMenu } from './components/InstrumentMenu';
 import { InstrumentPicker } from './components/InstrumentPicker';
 import { ChordHome } from './components/ChordHome';
-import { ChordsPage } from './components/ChordsPage';
+import { ChordHubPage } from './chords/ChordHubPage';
+import { ChordEditorPage } from './chords/ChordEditorPage';
 
 // 轉譜頁會載入 TensorFlow.js（體積大），只有進到該頁才下載
 const TranscribePage = lazy(() => import('./transcribe/TranscribePage'));
@@ -30,8 +31,10 @@ const ChordPlayPage = lazy(() => import('./chords/ChordPlayPage'));
 
 /** 只屬於鋼琴（MIDI）模式的頁面；換到別的練習模式時離開這些頁面 */
 const NOTES_ONLY_PATHS = ['/midi', '/practice', '/transcribe'];
-/** 只屬於和弦模式的頁面 */
+/** 只屬於和弦模式的頁面（含底下的子頁面，例如 /chords/edit） */
 const CHORDS_ONLY_PATHS = ['/chords', '/tuner'];
+
+const underAny = (path: string, roots: readonly string[]) => roots.some((r) => path === r || path.startsWith(`${r}/`));
 
 type Filter = 'all' | 'midi' | 'links' | 'license';
 
@@ -263,7 +266,7 @@ function PublicApp() {
     setInstrument(id);
     if (!modeChanged) return;
     const oldPaths = profile.mode === 'chords' ? CHORDS_ONLY_PATHS : NOTES_ONLY_PATHS;
-    if (path === '/' || oldPaths.some((p) => path === p || path.startsWith(`${p}/`))) goHome();
+    if (path === '/' || underAny(path, oldPaths)) goHome();
   }
 
   // 「載入更多」後整份清單重新排序，順序才會正確；跟歌名對不上的影片另外收起來
@@ -317,7 +320,9 @@ function PublicApp() {
         <ChordPlayPage />
       </Suspense>
     ) : path === '/chords' ? (
-      <ChordsPage profile={profile} />
+      <ChordHubPage profile={profile} />
+    ) : path === '/chords/edit' ? (
+      <ChordEditorPage profile={profile} />
     ) : path === '/tuner' ? (
       <Suspense fallback={<div className="empty">載入調音器…</div>}>
         <TunerPage />
@@ -349,7 +354,7 @@ function PublicApp() {
           </a>
           {chordMode ? (
             <nav className="nav" aria-label="主要功能">
-              <Link to="/chords" className={path === '/chords' || path.startsWith('/chords/') ? 'active' : ''}>
+              <Link to="/chords" className={underAny(path, ['/chords']) ? 'active' : ''}>
                 練習
               </Link>
               <Link to="/tuner" className={path === '/tuner' ? 'active' : ''}>
