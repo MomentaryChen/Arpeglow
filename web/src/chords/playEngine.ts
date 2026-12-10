@@ -206,9 +206,16 @@ export class PlayEngine {
     this.cfg.loop = loop;
   }
 
-  /** 「聽我彈」開關時換嘀嗒的聲音（已經排下去的不改） */
+  /** 「聽我彈」開關時換嘀嗒的聲音（已經預排、還沒響的也換掉） */
   setSafeClick(on: boolean) {
+    if (!!this.cfg.safeClick === on) return;
     this.cfg.safeClick = on;
+    // 已經預排的嘀嗒換成新的聲音：舊的方波會被麥克風當成刷弦
+    if (this.anchor && this.ctx) {
+      this.cancelClicks();
+      this.nextClick = Math.ceil(beatAt(this.anchor, this.ctx.currentTime));
+      this.pump();
+    }
   }
 
   /** 叫醒音訊並回傳跟彈用的 AudioContext（麥克風要接在同一個時鐘上）；跑不起來時是 null */

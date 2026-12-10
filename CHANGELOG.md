@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Privacy policy.** It now covers the chord practice microphone (only after a tap in practice mode, analysed on the device, nothing recorded or uploaded), the `yt2midi.chordLatency` calibration key, the `arpeglow-chord-practice` practice records (separate from the server-side play-along scores and not removed by the 「刪除我的使用紀錄」 button), the `arpeglow-tab-files` recent TAB / MusicXML / MIDI files, the `yt2midi.tabFingers` TAB setting, and the instrument chosen when entering the site or searching, which is now part of the usage records after consent and kept for the full retention period like search words. The consent version is unchanged.
+- **Privacy policy.** It now covers the chord practice microphone (only after a tap in practice mode, analysed on the device, nothing recorded or uploaded), the `yt2midi.chordLatency` calibration key, the `arpeglow-chord-practice` practice records (separate from the server-side play-along scores and not removed by the 「刪除我的使用紀錄」 button), the `arpeglow-tab-files` database of recently opened TAB and MIDI files on `/tab` (at most 20, kept only on this device), TAB practice scores sent like MIDI practice scores (a hash of the file and track, and the song title), the `yt2midi.tabFingers` TAB setting, and the instrument chosen when entering the site or searching, which is now part of the usage records after consent and kept for the full retention period like search words. The consent version is unchanged.
 
 ## [3.5.0] - 2026-12-10
 

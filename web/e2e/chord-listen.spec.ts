@@ -272,6 +272,20 @@ test('換到試聽就關掉麥克風；練習紀錄可以清除全部', async ({
   await expect(page.getByTestId('practice-line')).toHaveCount(0);
 });
 
+test('沒有 AudioWorklet 的瀏覽器：退回 AnalyserNode，一樣校準得出來', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.addInitScript(() => {
+    delete (window as unknown as { AudioWorkletNode?: unknown }).AudioWorkletNode;
+  });
+  await fakeMic(page, 0.15);
+  await page.goto('/chords/play?demo=twinkle');
+  await turnOnMic(page);
+  const ms = await calibrate(page);
+  await expect(page.getByTestId('cp-calib-result')).toContainText('校準好了');
+  expect(ms).toBeGreaterThanOrEqual(120);
+  expect(ms).toBeLessThanOrEqual(280);
+});
+
 test('麥克風權限被拒：顯示說明，不影響跟彈', async ({ page }) => {
   await page.addInitScript(() => {
     navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('denied', 'NotAllowedError'));

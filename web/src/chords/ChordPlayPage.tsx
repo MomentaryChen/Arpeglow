@@ -209,6 +209,8 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
         else if (idx !== lastIdx.current) {
           lastIdx.current = idx;
           if (idx >= 0) changeRef.current(idx, Math.max(eventsRef.current[idx].startBeat, runFrom.current));
+          // 只有這一輪的第一個和弦要從開始的那一拍算；之後（包括重複段落繞回來）都照和弦自己的拍
+          runFrom.current = -Infinity;
         }
       }
       const next: Display =
