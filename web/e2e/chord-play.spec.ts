@@ -304,7 +304,7 @@ test('試聽（?listen=1）：不數預備拍、和弦聲一定開、節拍器�
   expect(await strings()).toBeGreaterThanOrEqual(5);
 
   // 切回練習：停下來，設定回到平常（和弦聲關、節拍器開），試聽本身不存
-  await page.getByRole('radio', { name: '🎸 練習' }).click();
+  await page.getByRole('radio', { name: '練習', exact: true }).click();
   await expect(player(page)).toHaveAttribute('data-mode', 'practice');
   await expect(player(page)).toHaveAttribute('data-playing', 'false');
   await expect(page.getByTestId('cp-listen-note')).toHaveCount(0);

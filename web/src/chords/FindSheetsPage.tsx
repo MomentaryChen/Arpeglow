@@ -31,6 +31,7 @@ import {
 } from './sheetSearch';
 import './chordLibrary.css';
 import './findSheets.css';
+import { InstrumentIcon } from '../components/InstrumentIcon';
 
 const EXAMPLES = ['晴天', '小幸運', '告白氣球', 'Let It Be'];
 
@@ -401,7 +402,9 @@ export function FindSheetsPage({ profile }: { profile: InstrumentProfile }) {
           ) : items.length === 0 ? (
             !error && (
               <div className="empty-state">
-                <div className="big">🎸</div>
+                <div className="big">
+                  <InstrumentIcon id={profile.id} fallback={profile.icon} />
+                </div>
                 <strong>沒有找到相關影片</strong>
                 試試英文歌名、原曲名稱，或加上歌手名字。
               </div>
@@ -634,7 +637,9 @@ function SheetDetail({ video, instrument }: { video: VideoResult; instrument: Sh
         )}
 
         <div className="side-card">
-          <h3>🎸 譜的連結</h3>
+          <h3>
+            <InstrumentIcon id={instrument} /> 譜的連結
+          </h3>
           {sheets.length > 0 ? (
             <>
               <p className="desc">從影片說明擷取，共 {sheets.length} 個。點了會先做安全檢查再前往。</p>

@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Ukulele has its own icon.** Guitar and ukulele both showed 🎸 (there is no ukulele emoji). The web now draws its own icons for piano, guitar and ukulele: the ukulele is a smaller instrument with two tuning pegs a side, the guitar has a bigger body and three. They appear in the instrument menu, the 「你彈什麼？」 picker, the chord-mode home, intro, find-sheets and play-along pages. The mobile app, which shows text only, uses 🪕 for the ukulele.
+
 ### Added
 
 - **Finger numbers when practising a MIDI on guitar or ukulele.** The string and fret chosen for each note now come with a left-hand finger (1 index, 2 middle, 3 ring, 4 pinky; open strings 0), worked out by the app: single notes use one finger per fret inside the current hand position, which is kept as long as the music fits and changes only when needed (a one-fret pinky stretch is preferred over a shift and back); chords that match a shape in the chord library, or part of one, including its moved barre forms, use that shape's fingers, and other chords are fingered by fret with an index barre where the lowest fret spans adjacent strings. The fretboard writes the finger inside each lit dot and shows 「第 n 把位」 (position n), or 「移到第 n 把位」 (move to position n) when the hand has to shift. The TAB lane has a 「顯示手指」 (show fingers) toggle that puts a small finger badge next to each fret number; it is on by default for 旋律 (melody) and off for 和弦 (chords) and 照原譜 (as written), and the choice is remembered in this browser under `yt2midi.tabFingers`. Both say the fingering is computed (「指法由程式推算」). MusicXML export adds `<fingering>` next to `<string>` and `<fret>` for fretted notes. The logic lives in `@arpeglow/midi-core/fingerNumbers`; it works from strings and frets only, so it covers high-G and low-G ukulele alike.

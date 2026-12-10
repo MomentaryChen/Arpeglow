@@ -35,6 +35,7 @@ import { PlayEngine } from './playEngine';
 import type { StrumSong } from './strummer';
 import { resolveSource, sourceFromSearch, type PlayableSource, type ResolveResult } from './playSource';
 import './chordPlay.css';
+import { InstrumentIcon } from '../components/InstrumentIcon';
 
 const INSTRUMENT_LABEL: Record<ShapeInstrument, string> = { guitar: '吉他', ukulele: '烏克麗麗' };
 const TEMPO_STEP = 5;
@@ -591,7 +592,7 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
             <div className="cp-mode">
               <div className="cp-switch" role="radiogroup" aria-label="練習或試聽">
                 <button type="button" role="radio" aria-checked={!listening} className={!listening ? 'active' : ''} onClick={() => chooseMode(false)}>
-                  🎸 練習
+                  <InstrumentIcon id={instrument} /> 練習
                 </button>
                 <button
                   type="button"
