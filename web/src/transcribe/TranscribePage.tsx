@@ -338,6 +338,10 @@ export default function TranscribePage() {
           上傳你自己擁有或有權使用的音檔，在瀏覽器裡用 AI 轉成 MIDI。鋼琴獨奏效果最好；有人聲、鼓的混音轉出來會比較雜。
         </p>
         <span className="privacy-pill">🔒 轉譜在你的電腦上完成，檔案不會上傳到伺服器</span>
+        <p className="muted small">
+          ⚖ 轉出的 MIDI 會重現原曲的旋律與和聲。如果原曲受著作權保護，轉出的 MIDI 請只用於個人練習，不要公開分享、上傳或販售。詳見
+          <Link to="/terms">服務條款</Link>。
+        </p>
         <p className="cross">
           已經有 MIDI 檔？到 <Link to="/midi">練習</Link> 直接聽。
         </p>
@@ -491,6 +495,7 @@ export default function TranscribePage() {
                 <div className="muted small">⚠ 這首的速度有些漂移，量化後越到後面可能越對不準</div>
               )}
               <div className="muted small">分左右手兩軌：中央 C 以上為右手</div>
+              <div className="muted small">受著作權保護的曲子，轉出的 MIDI 僅限個人練習，請勿公開散布</div>
             </div>
           </div>
 

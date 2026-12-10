@@ -32,6 +32,35 @@ export interface ParsedMidi {
   timing: Timing;
   /** 延音踏板（CC64）原始事件，非鼓軌依時間合併。notes 的音長已用 applySustain 算進踏板 */
   pedal: PedalEvent[];
+  /**
+   * 非鼓軌裡音符最多的 GM 音色（0–127，0 是鋼琴，24–31 是吉他）。
+   * parseMidiBytes 一定會給；自己組出來的曲子（例如錄音）可以不給。
+   */
+  program?: number;
+  /** 從音色猜的原曲樂器：非鼓軌的音符過半用吉他音色（GM 24–31）就是 'guitar'，其他是 null */
+  sourceInstrument?: 'guitar' | null;
+}
+
+/** GM 音色 24–31：尼龍弦、鋼弦、爵士、清音、悶音、破音、失真吉他與泛音 */
+export function isGuitarProgram(program: number): boolean {
+  return program >= 24 && program <= 31;
+}
+
+/** 依各音色的音符數猜原曲樂器：吉他音色的音符過半才算吉他譜 */
+export function guessSourceInstrument(notesByProgram: ReadonlyMap<number, number>): { program: number; sourceInstrument: 'guitar' | null } {
+  let total = 0;
+  let guitar = 0;
+  let program = 0;
+  let most = -1;
+  for (const [p, count] of notesByProgram) {
+    total += count;
+    if (isGuitarProgram(p)) guitar += count;
+    if (count > most || (count === most && p < program)) {
+      most = count;
+      program = p;
+    }
+  }
+  return { program, sourceInstrument: total > 0 && guitar * 2 > total ? 'guitar' : null };
 }
 
 /** 讀取使用者上傳的 MIDI，同時回傳原始內容（存進「我的曲子」用）。全部在瀏覽器裡處理 */
@@ -67,12 +96,16 @@ export function parseMidiBytes(bytes: Uint8Array): ParsedMidi {
   const pedal: PedalEvent[] = [];
   let tracks = 0;
   let drumNotes = 0;
+  const notesByProgram = new Map<number, number>();
   for (const t of midi.tracks) {
     if (t.instrument.percussion || t.channel === 9) {
       drumNotes += t.notes.length;
       continue;
     }
-    if (t.notes.length > 0) tracks++;
+    if (t.notes.length > 0) {
+      tracks++;
+      notesByProgram.set(t.instrument.number, (notesByProgram.get(t.instrument.number) ?? 0) + t.notes.length);
+    }
     for (const n of t.notes) {
       notes.push({ pitch: n.midi, start: n.time, duration: Math.max(0.03, n.duration), velocity: n.velocity });
     }
@@ -86,5 +119,5 @@ export function parseMidiBytes(bytes: Uint8Array): ParsedMidi {
   const sustained = applySustain(notes, pedal);
   let end = 0;
   for (const n of sustained) end = Math.max(end, n.start + n.duration);
-  return { notes: sustained, duration: end + TAIL_SEC, tracks, drumNotes, timing: timingFromMidi(midi), pedal };
+  return { notes: sustained, duration: end + TAIL_SEC, tracks, drumNotes, timing: timingFromMidi(midi), pedal, ...guessSourceInstrument(notesByProgram) };
 }

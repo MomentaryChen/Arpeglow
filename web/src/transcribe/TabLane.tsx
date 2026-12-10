@@ -3,7 +3,7 @@ import type { Note } from './engine';
 import type { Practice } from '@arpeglow/midi-core/practice'; // pragma: allowlist secret
 import { stringInstrument } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
 import { useTheme } from '../theme';
-import { fingerNotes } from './instrumentNotes';
+import { fingerSong, type Fingering } from './instrumentNotes';
 import { pitchName } from './Fretboard';
 
 /** canvas 不吃 CSS 變數，深淺色各一組（顏色跟瀑布、指板一致） */
@@ -20,6 +20,7 @@ const PALETTE = {
     on: { base: '#22c55e', rgb: '74,222,128' },
     text: '#ffffff',
     outline: '#ffffff',
+    warn: '#f59e0b',
   },
   light: {
     bgTop: '#fbfbfe',
@@ -33,6 +34,7 @@ const PALETTE = {
     on: { base: '#16a34a', rgb: '22,163,74' },
     text: '#ffffff',
     outline: '#1f2333',
+    warn: '#b45309',
   },
 };
 
@@ -40,6 +42,8 @@ interface Props {
   instrument: 'guitar' | 'ukulele';
   /** 編好的旋律或和弦（跟指板、跟彈判定同一份） */
   notes: Note[];
+  /** 整首的指法（跟指板同一份）。沒給就自己算 */
+  fingering?: Fingering | null;
   /** 播放位置（秒）：走到左邊那條線的時間 */
   position: number;
   /** 每秒幾 px，跟瀑布共用同一個設定 */
@@ -62,12 +66,15 @@ const reduceMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-red
  * 吉他、烏克麗麗的 TAB 捲軸：取代鋼琴的瀑布。弦橫著排（最細的在上面，跟指板、六線譜一樣），
  * 音符從右邊往左走到播放線，上面寫第幾品，手可以先看後面要彈什麼。
  */
-export function TabLane({ instrument, notes, position, pxPerSec, practice = null, waiting = false, paused = false }: Props) {
+export function TabLane({ instrument, notes, fingering = null, position, pxPerSec, practice = null, waiting = false, paused = false }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ w: 720, h: 220 });
   const theme = useTheme();
-  const spots = useMemo(() => fingerNotes(notes, instrument), [notes, instrument]);
+  const fingered = useMemo(() => fingering ?? fingerSong(notes, instrument), [fingering, notes, instrument]);
+  const spots = fingered.spots;
+  /** 跟同一組其他音一起按不下去的音：畫在最接近的弦上，用 ✕ 標出來 */
+  const unplaced = fingered.unplaced;
   /** 一根弦一次只響一個音：下一個音在同一根弦上開始時，前一個的延音就畫到那裡為止 */
   const ends = useMemo(() => {
     const out = new Map<Note, number>();
@@ -84,8 +91,8 @@ export function TabLane({ instrument, notes, position, pxPerSec, practice = null
   }, [notes, spots]);
   const inst = stringInstrument(instrument);
 
-  const latest = useRef({ notes, position, pxPerSec, practice, waiting, paused, size, theme, spots, ends });
-  latest.current = { notes, position, pxPerSec, practice, waiting, paused, size, theme, spots, ends };
+  const latest = useRef({ notes, position, pxPerSec, practice, waiting, paused, size, theme, spots, ends, unplaced });
+  latest.current = { notes, position, pxPerSec, practice, waiting, paused, size, theme, spots, ends, unplaced };
   const raf = useRef(0);
 
   useEffect(() => {
@@ -164,10 +171,39 @@ export function TabLane({ instrument, notes, position, pxPerSec, practice = null
     g.textAlign = 'center';
     g.textBaseline = 'middle';
 
+    /** 按不下去的音：放在音高最接近（空弦不高於它）的那根弦，空心框加 ✕，不寫品數 */
+    const drawUnplaced = (n: Note) => {
+      let row = 0;
+      let gap = Infinity;
+      inst.open.forEach((open, i) => {
+        const d = n.pitch - open;
+        if (d >= 0 && d < gap) {
+          gap = d;
+          row = i;
+        }
+      });
+      const x = xOf(n.start);
+      if (x < GUTTER + badge / 2 - 2 || x > W + badge) return;
+      const y = yOfString(row);
+      g.globalAlpha = 0.9;
+      g.strokeStyle = c.warn;
+      g.lineWidth = 1.5;
+      g.setLineDash([3, 2]);
+      g.beginPath();
+      g.roundRect(x - badge / 2, y - badge / 2, badge, badge, 6);
+      g.stroke();
+      g.setLineDash([]);
+      g.fillStyle = c.warn;
+      g.fillText('✕', x, y + 0.5);
+    };
+
     for (const n of s.notes) {
       if (n.start > tRight + 0.5) break; // notes 依開始時間排序
       const spot = s.spots.get(n);
-      if (!spot) continue;
+      if (!spot) {
+        if (s.unplaced.has(n)) drawUnplaced(n);
+        continue;
+      }
       const end = s.ends.get(n) ?? n.start + n.duration;
       if (end < tLeft) continue;
       const y = yOfString(spot.string);

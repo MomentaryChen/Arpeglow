@@ -10,8 +10,8 @@ import { PianoKeyboard } from './PianoKeyboard';
 import { PianoRoll } from './PianoRoll';
 import { Player } from './player';
 import { PracticeBar, PracticeResult, PracticeSetup, usePractice } from './PracticePanel';
-import { nextPitches, soundingGroupPitches, soundingNotesFor } from './instrumentNotes';
-import type { InstrumentId } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
+import { fretSpotsFor, nextGroupSpots, nextPitches, soundingGroup, soundingNotesFor } from './instrumentNotes';
+import { instrumentInfo, type InstrumentId } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
 import { TabLane } from './TabLane';
 import { estimateKey, placeBars } from './analysis';
 import { detectTempo } from '@arpeglow/midi-core/tempo';
@@ -48,7 +48,7 @@ interface Props {
    * undefined = 不記錄分數；null = 還在算（大檔案），算好再存。
    */
   practiceKey?: string | null;
-  /** 原曲樂器（我的曲子裡吉他轉譜的曲子是 'guitar'）。使用者沒選過練習樂器時拿來當預設 */
+  /** 原曲樂器：上傳的 MIDI 從音色猜（parseMidiBytes 的 sourceInstrument），我的曲子裡的轉譜用轉譜時選的來源樂器。吉他預設用吉他照原譜彈 */
   sourceInstrument?: InstrumentId | null;
 }
 
@@ -481,21 +481,36 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   }, [practice.instrument, practice.method, listenHand]);
 
   const stringInstrument = practice.instrument === 'guitar' || practice.instrument === 'ukulele' ? practice.instrument : null;
-  /** 還沒跟彈時，指板亮的是這一拍在這把琴上要彈的音 */
-  const fretPitches = !stringInstrument
-    ? []
-    : practice.on
-      ? (practice.practice?.current?.pitches ?? [])
-      : soundingGroupPitches(practice.practiceNotes, bgPosition);
+  /**
+   * 指板亮的格子：跟彈時是等你彈的那一組，還沒跟彈時是這一拍在這把琴上要彈的音。
+   * 位置用整首的指法（practice.fingering），跟 TAB 捲軸、「等你彈」的文字一樣。
+   */
+  const fretSpots = (() => {
+    if (!stringInstrument) return [];
+    if (practice.on) {
+      const step = practice.practice?.current;
+      return step ? fretSpotsFor(practice.fingering, step.time, step.pitches, stringInstrument) : [];
+    }
+    const group = soundingGroup(stageNotes, bgPosition);
+    if (!group) return [];
+    return fretSpotsFor(practice.fingering, group[0].start, [...new Set(group.map((n) => n.pitch))], stringInstrument);
+  })();
   // 沒跟彈時正在響的音也標成「現在」，綠色只留給跟彈時彈對的音
   const fretHit = practice.on ? practice.practice?.hit : undefined;
   /** 指板上淡淡標出下一組，手可以先移過去（瀑布看得到後面，指板只看得到現在） */
-  const fretNext = !stringInstrument
-    ? []
-    : practice.on
-      ? (practice.practice?.steps[practice.practice.idx + 1]?.pitches ?? [])
-      : nextPitches(stageNotes, bgPosition);
+  const fretNext = (() => {
+    if (!stringInstrument) return [];
+    if (practice.on) {
+      const step = practice.practice?.steps[practice.practice.idx + 1];
+      return step ? fretSpotsFor(practice.fingering, step.time, step.pitches, stringInstrument) : [];
+    }
+    if (practice.fingering) return nextGroupSpots(practice.fingering, bgPosition);
+    return fretSpotsFor(null, null, nextPitches(stageNotes, bgPosition), stringInstrument);
+  })();
   const instrumentName = practice.instrument === 'guitar' ? '吉他' : practice.instrument === 'ukulele' ? '烏克麗麗' : null;
+  const methodName = instrumentInfo(practice.instrument).methods.find((m) => m.id === practice.method)?.label ?? '';
+  /** 照原譜時，跟同時的音按不下去的音數（照樣要彈，TAB 上另外標出來） */
+  const unplacedCount = stringInstrument ? (practice.fingering?.unplaced.size ?? 0) : 0;
 
   /** 結果卡上的錯音：A–B 圈住那一拍，並跳到循環開頭。練習還開著就走練習的 seek（會重來這一輪） */
   function jumpToMiss(at: number) {
@@ -556,6 +571,24 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         // 樂器會換掉整個舞台，放在最上面自己一列：切換時這一列和下面的按鈕都不會跑位
         <div className="practice-pick">
           <PracticeSetup state={practice} />
+          {practice.suggested && instrumentName && (
+            <span className="muted small" role="status">
+              這首 MIDI 的音色是{instrumentName}，先用{instrumentName}「{methodName}」{practice.method === 'original' ? '：音照檔案彈，不重新編' : ''}。
+            </span>
+          )}
+          {practice.sourceOffer && (
+            <span className="muted small">
+              這首 MIDI 的音色是吉他，現在{practice.instrument === 'guitar' ? `用「${methodName}」會重新編` : `用${instrumentInfo(practice.instrument).label}`}。{' '}
+              <button type="button" className="btn" onClick={practice.switchToSource}>
+                改用吉他照原譜
+              </button>
+            </span>
+          )}
+          {unplacedCount > 0 && (
+            <span className="muted small" role="status">
+              有 {unplacedCount} 個音跟同時的音在{instrumentName}上一起按不下去，TAB 上用 ✕ 標出（照樣要彈，可以分開按）。
+            </span>
+          )}
         </div>
       )}
       <div className="player-bar">
@@ -816,6 +849,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         <TabLane
           instrument={stringInstrument}
           notes={stageNotes}
+          fingering={practice.fingering}
           position={bgPosition}
           pxPerSec={fallPxPerSec}
           practice={practice.practice}
@@ -826,8 +860,8 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
       {stringInstrument ? (
         <Fretboard
           instrument={stringInstrument}
-          pitches={fretPitches}
-          next={fretNext}
+          spots={fretSpots}
+          nextSpots={fretNext}
           hit={fretHit}
           wrong={practice.on ? practice.wrong : undefined}
         />
@@ -861,7 +895,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           <FullScore
             notes={stageNotes}
             timing={scoreTiming}
-            title={instrumentName ? `${title ?? '樂譜'}（${instrumentName}${practice.method === 'chords' ? '和弦' : '旋律'}）` : title}
+            title={instrumentName ? `${title ?? '樂譜'}（${instrumentName}${methodName}）` : title}
             duration={duration}
             position={position}
             playing={running}
@@ -869,6 +903,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
             onSeek={seek}
             onClose={closeScore}
             onBpm={timing && !timing.assumed ? undefined : setBpm}
+            instrument={practice.instrument}
           />
         </Suspense>
       )}
