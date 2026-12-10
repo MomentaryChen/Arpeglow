@@ -4,7 +4,7 @@ import { transposeNotes } from '@arpeglow/midi-core/playback';
 import type { Note } from './engine';
 import type { InstrumentId, PracticeMethod } from '@arpeglow/midi-core/instrument';
 import type { ListenHand } from './transportPrefs';
-import { fingerNotes, nextPitches, soundingGroupPitches, soundingNotesFor, stageNotesFor } from './instrumentNotes';
+import { fingerNotes, fingerSong, fretSpotsFor, initialSetup, nextPitches, soundingGroupPitches, soundingNotesFor, stageNotesFor } from './instrumentNotes';
 import { pitchAt, placeOnFretboard } from '@arpeglow/midi-core/instrument';
 
 function instrumentNotes(heard: Note[], instrument: InstrumentId, method: PracticeMethod, listenHand: ListenHand) {
@@ -84,4 +84,52 @@ test('soundingGroupPitches keeps only the newest group that is still sounding', 
   assert.deepEqual(soundingGroupPitches(notes, 1.2), [60, 64]); // 48 還在響，但不是最新的一組
   assert.deepEqual(soundingGroupPitches(notes, 2), []); // 最新那組已經放開
   assert.deepEqual(soundingGroupPitches(notes, -1), []);
+});
+
+test('guitar original keeps every note of a guitar part as written', () => {
+  // 開放 G 和弦（G2 B2 D3 G3 B3 G4），再一段單音
+  const part = [n(43, 0), n(47, 0.01), n(50, 0.02), n(55, 0.03), n(59, 0.04), n(67, 0.05), n(62, 1), n(64, 1.5)];
+  const stage = stageNotesFor(part, 'guitar', 'original');
+  assert.deepEqual(
+    stage.map((x) => [x.pitch, x.start, x.duration]),
+    part.map((x) => [x.pitch, x.start, x.duration]),
+  );
+  const f = fingerSong(stage, 'guitar');
+  assert.equal(f.unplaced.size, 0);
+  assert.equal(f.spots.size, part.length);
+});
+
+test('fingerSong flags notes that cannot be held together instead of dropping them', () => {
+  // 兩個音都只能在 6 弦（E2、F2）：同一組按不下去
+  const stage = stageNotesFor([n(40, 0), n(41, 0)], 'guitar', 'original');
+  assert.equal(stage.length, 2);
+  const f = fingerSong(stage, 'guitar');
+  assert.equal(f.spots.size + f.unplaced.size, 2);
+  assert.equal(f.unplaced.size, 1);
+});
+
+test('the fretboard and the TAB lane use the same fingering', () => {
+  // 第五把位的下行音階：單獨找 G4 會跑回 1 弦 3 品，一起找會留在把位裡
+  const run = [72, 71, 69, 67, 65, 62, 60].map((p, i) => n(p, i * 0.5, 0.4));
+  const f = fingerSong(run, 'guitar');
+  for (const note of run) {
+    const tab = f.spots.get(note)!;
+    assert.deepEqual(fretSpotsFor(f, note.start, [note.pitch], 'guitar'), [tab]);
+    assert.ok(tab.fret >= 4, `${note.pitch} 在 ${tab.fret} 品`);
+  }
+  assert.deepEqual(fingerNotes(run, 'guitar'), f.spots);
+  // 找不到那一組（沒給指法）才單獨找
+  assert.deepEqual(fretSpotsFor(null, 1.5, [67], 'guitar'), placeOnFretboard([67], 'guitar'));
+});
+
+test('a guitar MIDI opens as guitar / original unless the user already chose', () => {
+  const none = { instrument: null, method: null };
+  assert.deepEqual(initialSetup(none, 'guitar'), { instrument: 'guitar', stringMethod: 'original', suggested: true });
+  assert.deepEqual(initialSetup(none, null), { instrument: 'piano', stringMethod: 'melody', suggested: false });
+  // 自己選過鋼琴：照舊
+  assert.deepEqual(initialSetup({ instrument: 'piano', method: null }, 'guitar'), { instrument: 'piano', stringMethod: 'melody', suggested: false });
+  // 自己選過吉他但沒選過練法：吉他譜照原譜
+  assert.equal(initialSetup({ instrument: 'guitar', method: null }, 'guitar').stringMethod, 'original');
+  // 自己選過練法：照舊
+  assert.equal(initialSetup({ instrument: null, method: 'chords' }, 'guitar').stringMethod, 'chords');
 });

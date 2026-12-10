@@ -1,6 +1,7 @@
 import type { Note } from './engine';
 import {
   arrangeForPractice,
+  fingerSequence,
   placeOnFretboard,
   type FretSpot,
   type InstrumentId,
@@ -12,7 +13,7 @@ import type { ListenHand } from './transportPrefs';
 
 /**
  * 換樂器後整頁用同一份音符：譜面、瀑布、卷簾、鍵盤、指板、全譜、跟彈判定。
- * 鋼琴是原曲（已移調）；吉他、烏克麗麗是移調後再編成這把琴的旋律或和弦。
+ * 鋼琴是原曲（已移調）；吉他、烏克麗麗是移調後再編成這把琴的旋律、和弦，或照原譜。
  */
 export function stageNotesFor(heard: Note[], instrument: InstrumentId, method: PracticeMethod): Note[] {
   return instrument === 'piano' ? heard : arrangeForPractice(heard, instrument, method);
@@ -23,11 +24,17 @@ export function soundingNotesFor(stage: Note[], instrument: InstrumentId, listen
   return instrument === 'piano' ? notesForHand(stage, listenHand) : stage;
 }
 
-/** position 之後下一組（同時按下）的音高，由低到高、不重複。指板拿來標「下一個」 */
-export function nextPitches(notes: Note[], position: number): number[] {
+/** position 之後下一組（同時按下）第一個音的開始時間；沒有了是 null */
+export function nextGroupStart(notes: Note[], position: number): number | null {
   let first = Infinity;
   for (const n of notes) if (n.start > position + 1e-3 && n.start < first) first = n.start;
-  if (first === Infinity) return [];
+  return first === Infinity ? null : first;
+}
+
+/** position 之後下一組（同時按下）的音高，由低到高、不重複。指板拿來標「下一個」 */
+export function nextPitches(notes: Note[], position: number): number[] {
+  const first = nextGroupStart(notes, position);
+  if (first === null) return [];
   const out = new Set<number>();
   for (const n of notes) if (n.start >= first && n.start - first <= CHORD_WINDOW_SEC) out.add(n.pitch);
   return [...out].sort((a, b) => a - b);
@@ -47,23 +54,69 @@ export function noteGroups(notes: Note[]): Note[][] {
   return out;
 }
 
+/** 整首曲子在這把琴上的指法。TAB 捲軸、指板、「等你彈」的文字都用這一份，位置才會一致 */
+export interface Fingering {
+  /** 每個音符在哪根弦、第幾品 */
+  spots: Map<Note, FretSpot>;
+  /** 跟同一組其他音同時按不下去（或超出音域）的音：照樣留在譜上、照樣要彈，TAB 另外標出來 */
+  unplaced: Set<Note>;
+  /** 每一組：第一個音的開始時間與整組的按法，依時間排序 */
+  groups: { start: number; spots: FretSpot[] }[];
+}
+
+/**
+ * 整首一起找指法（fingerSequence）：手盡量待在同一個把位，不會一組一組各自跳回低把位。
+ * 同時按下的音（noteGroups，跟 buildSteps 同一種分法）一起找。
+ */
+export function fingerSong(notes: Note[], instrument: 'guitar' | 'ukulele'): Fingering {
+  const groups = noteGroups(notes);
+  const plan = fingerSequence(
+    groups.map((g) => g.map((n) => n.pitch)),
+    instrument,
+  );
+  const spots = new Map<Note, FretSpot>();
+  const unplaced = new Set<Note>();
+  groups.forEach((group, i) => {
+    for (const n of group) {
+      const spot = plan[i].spots.find((s) => s.pitch === n.pitch);
+      if (spot) spots.set(n, spot);
+      else unplaced.add(n);
+    }
+  });
+  return { spots, unplaced, groups: groups.map((g, i) => ({ start: g[0].start, spots: plan[i].spots })) };
+}
+
 /**
  * 每個音符在指板上的位置，給 TAB 捲軸畫「哪根弦、第幾品」。
- * 整組一起找指法，跟指板上亮的那組一致。找不到位置的音（超出音域）不放進來。
+ * 整首一起找指法，跟指板上亮的那組一致。找不到位置的音（同時按不下去或超出音域）不放進來。
  */
 export function fingerNotes(notes: Note[], instrument: 'guitar' | 'ukulele'): Map<Note, FretSpot> {
-  const out = new Map<Note, FretSpot>();
-  for (const group of noteGroups(notes)) {
-    const spots = placeOnFretboard(
-      group.map((n) => n.pitch),
-      instrument,
-    );
-    for (const n of group) {
-      const spot = spots.find((s) => s.pitch === n.pitch);
-      if (spot) out.set(n, spot);
+  return fingerSong(notes, instrument).spots;
+}
+
+/**
+ * 指板要亮的格子：start 開始的那一組，用整首的指法（跟 TAB 捲軸同一個位置），只留 pitches 裡的音。
+ * 找不到那一組（例如還沒算好）才單獨找。
+ */
+export function fretSpotsFor(fingering: Fingering | null, start: number | null, pitches: number[], instrument: 'guitar' | 'ukulele'): FretSpot[] {
+  if (!pitches.length) return [];
+  const groups = fingering?.groups ?? [];
+  if (start !== null && groups.length) {
+    // 依開始時間二分搜尋
+    let lo = 0;
+    let hi = groups.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (groups[mid].start <= start + 1e-6) lo = mid;
+      else hi = mid - 1;
+    }
+    const g = groups[lo];
+    if (Math.abs(g.start - start) <= 1e-6) {
+      const want = new Set(pitches);
+      return g.spots.filter((s) => want.has(s.pitch));
     }
   }
-  return out;
+  return placeOnFretboard(pitches, instrument);
 }
 
 /**
@@ -71,12 +124,35 @@ export function fingerNotes(notes: Note[], instrument: 'guitar' | 'ukulele'): Ma
  * 不把前一組還在延音的音混進來，指板上的位置才會跟 TAB 捲軸一樣。
  */
 export function soundingGroupPitches(notes: Note[], position: number): number[] {
+  const group = soundingGroup(notes, position);
+  return group ? [...new Set(group.map((n) => n.pitch))].sort((a, b) => a - b) : [];
+}
+
+/** 最近開始、還有音在響的那一組；沒有就是 null */
+export function soundingGroup(notes: Note[], position: number): Note[] | null {
   const groups = noteGroups(notes);
   for (let g = groups.length - 1; g >= 0; g--) {
     const group = groups[g];
     if (group[0].start > position) continue;
-    if (!group.some((n) => n.start + n.duration > position)) return [];
-    return [...new Set(group.map((n) => n.pitch))].sort((a, b) => a - b);
+    if (!group.some((n) => n.start + n.duration > position)) return null;
+    return group;
   }
-  return [];
+  return null;
+}
+
+/** 吉他、烏克麗麗的練法 */
+export type StringMethod = 'melody' | 'chords' | 'original';
+
+/**
+ * 一開始用哪個樂器、哪種練法。使用者自己選過的一律照舊；沒選過才看這首曲子：
+ * 原本就是吉他譜（MIDI 的音色是吉他）就用吉他照原譜，不重新編。
+ */
+export function initialSetup(
+  stored: { instrument: InstrumentId | null; method: StringMethod | null },
+  source: InstrumentId | null,
+): { instrument: InstrumentId; stringMethod: StringMethod; suggested: boolean } {
+  const fromSource = source === 'guitar' || source === 'ukulele';
+  const instrument = stored.instrument ?? (fromSource ? source : 'piano');
+  const stringMethod = stored.method ?? (fromSource && instrument === source ? 'original' : 'melody');
+  return { instrument, stringMethod, suggested: fromSource && stored.instrument === null };
 }

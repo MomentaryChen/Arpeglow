@@ -1,13 +1,13 @@
 /**
- * 練習的樂器。鋼琴沿用左右手；吉他與烏克麗麗各自用旋律或和弦，
- * 把同時響起的音收成這把琴一個把位按得下去的音。純邏輯。
+ * 練習的樂器。鋼琴沿用左右手；吉他與烏克麗麗可以用旋律或和弦，
+ * 把同時響起的音收成這把琴一個把位按得下去的音；原本就是這把琴的譜可以照原譜彈。純邏輯。
  */
 import type { Note } from './note';
 import { CHORD_WINDOW_SEC, type Hand } from './practice';
 
 export type InstrumentId = 'piano' | 'guitar' | 'ukulele';
-/** 鋼琴是雙手／右手／左手；吉他與烏克麗麗是旋律／和弦 */
-export type PracticeMethod = 'both' | 'right' | 'left' | 'melody' | 'chords';
+/** 鋼琴是雙手／右手／左手；吉他與烏克麗麗是旋律／和弦／照原譜 */
+export type PracticeMethod = 'both' | 'right' | 'left' | 'melody' | 'chords' | 'original';
 
 export interface MethodInfo {
   id: PracticeMethod;
@@ -30,6 +30,7 @@ const PIANO_METHODS: MethodInfo[] = [
 const STRING_METHODS: MethodInfo[] = [
   { id: 'melody', label: '旋律', hint: '每個時間點只彈最高的那個音' },
   { id: 'chords', label: '和弦', hint: '收成這把琴一個把位按得下去的音' },
+  { id: 'original', label: '照原譜', hint: '音照檔案彈，只把超出音域的音移八度。原本就是這把琴的譜用這個' },
 ];
 
 export const INSTRUMENTS: readonly InstrumentInfo[] = [
@@ -242,12 +243,28 @@ function toNotes(group: Note[], pitches: number[]): Note[] {
   return pitches.map((pitch) => ({ pitch, start, duration, velocity }));
 }
 
+/**
+ * 照原譜：每個音的開始、長度、力度都照檔案，只把超出音域的音移八度。
+ * 移完跟同一組撞成同一個音高的只留一個（留比較長的）。同時按不下去的音不丟，指法那邊再標出來。
+ */
+function originalNotes(group: Note[], inst: StringInstrument): Note[] {
+  const { low, high } = soundingRange(inst);
+  const byPitch = new Map<number, Note>();
+  for (const n of group) {
+    const pitch = foldIntoRange(n.pitch, low, high);
+    const prev = byPitch.get(pitch);
+    if (!prev || n.duration > prev.duration) byPitch.set(pitch, { ...n, pitch });
+  }
+  return [...byPitch.values()].sort((a, b) => a.start - b.start || a.pitch - b.pitch);
+}
+
 export function arrangeForPractice(notes: Note[], instrument: InstrumentId, method: PracticeMethod): Note[] {
   if (instrument === 'piano') return notes;
   const inst = stringInstrument(instrument);
   if (!inst) return notes;
   const use = isMethodFor(instrument, method) ? method : defaultMethod(instrument);
   return groupNotes(notes).flatMap((group) => {
+    if (use === 'original') return originalNotes(group, inst);
     const pitches = use === 'chords' ? chordPitches(group, inst) : [melodyPitch(group, inst)];
     return toNotes(group, pitches);
   });
@@ -260,4 +277,181 @@ export function placeOnFretboard(pitches: number[], id: 'guitar' | 'ukulele'): F
   for (const pitch of pitches) if (!unique.includes(pitch)) unique.push(pitch);
   if (!unique.length) return [];
   return bestAssignment(inst, (pitch) => (unique.includes(pitch) ? pitch : null), unique.length);
+}
+
+/*
+ * 整首曲子一起找指法：每一組在每個把位（食指所在的品）各找一個最好的按法，
+ * 再用 Viterbi 沿著時間挑一條總成本最低的路。成本 = 換把位的距離 + 按法本身（跨距、按弦比空弦貴一點）+ 一點點偏好低把位。
+ * 一組一組各自找最低的品，手會在指板上跳來跳去；一起找，手會盡量待在同一個把位。
+ */
+
+/** 換把位本身的成本（不管移多遠） */
+const SHIFT_COST = 0.5;
+/** 手每移一品 */
+const MOVE_COST = 1;
+/** 把位每高一品：同樣好按時，偏好低把位 */
+const POSITION_COST = 0.06;
+/** 按弦比空弦多一點：同樣在把位裡，空弦比較輕鬆 */
+const FRETTED_COST = 0.3;
+/** 按下去的品格跨距每一品 */
+const SPAN_COST = 0.4;
+/** 品格越高越貴一點點（同一個把位裡挑低的） */
+const FRET_COST = 0.02;
+
+/** 一組音在某個把位的按法 */
+interface WindowPlan {
+  spots: FretSpot[];
+  /** 不含把位高低的成本 */
+  cost: number;
+  /** 有沒有按弦（全部空弦的話，手放在哪裡都一樣） */
+  fretted: boolean;
+}
+
+/**
+ * 把位 h：按弦的品要在 h..h+FRET_SPAN，空弦隨時可以用。
+ * 先求按得下去的音最多，再求成本最低。一根弦只能一個音。
+ */
+function planInWindow(inst: StringInstrument, pitches: number[], h: number): WindowPlan {
+  const hi = Math.min(inst.frets, h + FRET_SPAN);
+  const options = pitches.map((pitch) => {
+    const out: { string: number; fret: number }[] = [];
+    inst.open.forEach((open, stringIndex) => {
+      const fret = pitch - open;
+      if (fret === 0 || (fret >= h && fret <= hi)) out.push({ string: stringIndex, fret });
+    });
+    return { pitch, out };
+  });
+  // 選擇少的先排，剪枝比較快
+  options.sort((a, b) => a.out.length - b.out.length || a.pitch - b.pitch);
+  const strings = inst.open.length;
+  let best: FretSpot[] = [];
+  let bestCost = Infinity;
+  const chosen: FretSpot[] = [];
+  const used = new Array<boolean>(strings).fill(false);
+  const costOf = (spots: FretSpot[]) => {
+    let lo = Infinity;
+    let top = -Infinity;
+    let fretted = 0;
+    let sum = 0;
+    for (const s of spots) {
+      if (s.fret === 0) continue;
+      fretted++;
+      sum += s.fret;
+      lo = Math.min(lo, s.fret);
+      top = Math.max(top, s.fret);
+    }
+    return fretted * FRETTED_COST + (fretted ? top - lo : 0) * SPAN_COST + sum * FRET_COST;
+  };
+  const walk = (i: number) => {
+    const bound = chosen.length + Math.min(options.length - i, strings - chosen.length);
+    if (bound < best.length) return;
+    if (i === options.length || chosen.length === strings) {
+      if (chosen.length < best.length) return;
+      const cost = costOf(chosen);
+      if (chosen.length > best.length || cost < bestCost) {
+        best = [...chosen];
+        bestCost = cost;
+      }
+      return;
+    }
+    const { pitch, out } = options[i];
+    for (const o of out) {
+      if (used[o.string]) continue;
+      used[o.string] = true;
+      chosen.push({ string: o.string, fret: o.fret, pitch });
+      walk(i + 1);
+      chosen.pop();
+      used[o.string] = false;
+    }
+    walk(i + 1);
+  };
+  walk(0);
+  return {
+    spots: best.sort((a, b) => a.string - b.string),
+    cost: best.length ? bestCost : 0,
+    fretted: best.some((s) => s.fret > 0),
+  };
+}
+
+export interface GroupFingering {
+  /** 這一組按得下去的音，依弦排序 */
+  spots: FretSpot[];
+  /** 跟同一組其他音同時按不下去（或超出音域）的音高 */
+  missing: number[];
+}
+
+/**
+ * 一整串依時間排好的組（每組是同時按下的音高），一起找指法：手盡量待在同一個把位。
+ * 每一組按得下去的音數跟單獨找（placeOnFretboard）一樣多，只是挑的位置會顧到前後。
+ * 每組最多 inst.frets 個把位，總共 O(組數 × 品數²)，幾千個音也很快；同樣的組只算一次。
+ */
+export function fingerSequence(groups: number[][], id: 'guitar' | 'ukulele'): GroupFingering[] {
+  const inst = stringInstrument(id);
+  if (!inst || !groups.length) return groups.map((g) => ({ spots: [], missing: [...new Set(g)] }));
+  const H = inst.frets;
+  // 把位 1..H，索引 0 不用
+  const cache = new Map<string, WindowPlan[]>();
+  const plans = groups.map((g) => {
+    const unique = [...new Set(g)].sort((a, b) => a - b);
+    const key = unique.join(',');
+    let perWindow = cache.get(key);
+    if (!perWindow) {
+      perWindow = [];
+      for (let h = 1; h <= H; h++) perWindow[h] = planInWindow(inst, unique, h);
+      cache.set(key, perWindow);
+    }
+    return { unique, perWindow };
+  });
+  /** 這一組在把位 h 的成本；按得下去的音比最多的少，就不能選 */
+  const local = (perWindow: WindowPlan[], most: number, h: number) => {
+    const p = perWindow[h];
+    if (p.spots.length < most) return Infinity;
+    return p.cost + (p.fretted ? h * POSITION_COST : 0);
+  };
+  const move = (a: number, b: number) => (a === b ? 0 : SHIFT_COST + MOVE_COST * Math.abs(a - b));
+
+  const n = plans.length;
+  const back: Int8Array[] = [];
+  let prev = new Float64Array(H + 1).fill(Infinity);
+  {
+    const { perWindow } = plans[0];
+    const most = Math.max(...perWindow.slice(1).map((p) => p.spots.length));
+    for (let h = 1; h <= H; h++) prev[h] = local(perWindow, most, h);
+  }
+  back.push(new Int8Array(H + 1));
+  for (let i = 1; i < n; i++) {
+    const { perWindow } = plans[i];
+    const most = Math.max(...perWindow.slice(1).map((p) => p.spots.length));
+    const cur = new Float64Array(H + 1).fill(Infinity);
+    const from = new Int8Array(H + 1);
+    for (let h = 1; h <= H; h++) {
+      const here = local(perWindow, most, h);
+      if (here === Infinity) continue;
+      let bestCost = Infinity;
+      let bestFrom = 1;
+      for (let g = 1; g <= H; g++) {
+        if (prev[g] === Infinity) continue;
+        const c = prev[g] + move(g, h);
+        if (c < bestCost) {
+          bestCost = c;
+          bestFrom = g;
+        }
+      }
+      cur[h] = bestCost + here;
+      from[h] = bestFrom;
+    }
+    back.push(from);
+    prev = cur;
+  }
+  let h = 1;
+  for (let g = 2; g <= H; g++) if (prev[g] < prev[h]) h = g;
+  const out: GroupFingering[] = new Array(n);
+  for (let i = n - 1; i >= 0; i--) {
+    const { unique, perWindow } = plans[i];
+    const spots = perWindow[h].spots;
+    const placed = new Set(spots.map((s) => s.pitch));
+    out[i] = { spots, missing: unique.filter((p) => !placed.has(p)) };
+    h = back[i][h];
+  }
+  return out;
 }

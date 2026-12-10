@@ -8,6 +8,7 @@ import {
   UKULELE,
   arrangeForPractice,
   defaultMethod,
+  fingerSequence,
   foldIntoRange,
   isMethodFor,
   pitchAt,
@@ -129,5 +130,104 @@ describe('placeOnFretboard', () => {
       { string: 3, fret: 0, pitch: 55 },
       { string: 4, fret: 1, pitch: 60 },
     ]);
+  });
+});
+
+describe('照原譜', () => {
+  test('吉他與烏克麗麗都有照原譜，鋼琴沒有', () => {
+    assert.equal(isMethodFor('guitar', 'original'), true);
+    assert.equal(isMethodFor('ukulele', 'original'), true);
+    assert.equal(isMethodFor('piano', 'original'), false);
+  });
+
+  test('吉他 E 大和弦（六條弦）照原譜：每個音、時間、長度都不變', () => {
+    // 開放 E 和弦：E2 B2 E3 G#3 B3 E4，稍微錯開一點像刷弦
+    const chord = [40, 47, 52, 56, 59, 64].map((p, i) => n(p, i * 0.01, 1 - i * 0.01));
+    const out = arrangeForPractice(chord, 'guitar', 'original');
+    assert.deepEqual(
+      out.map((x) => [x.pitch, x.start, x.duration]),
+      chord.map((x) => [x.pitch, x.start, x.duration]),
+    );
+    // 旋律只留最高音、和弦會重排，照原譜不會
+    assert.equal(arrangeForPractice(chord, 'guitar', 'melody').length, 1);
+  });
+
+  test('超出音域的音移八度，不丟掉；移完撞成同一個音只留一個', () => {
+    const notes = [n(28, 0), n(40, 0, 1), n(96, 1)];
+    const out = arrangeForPractice(notes, 'guitar', 'original');
+    // E1（28）移成 E2，跟原本的 E2 撞在一起只留比較長的那個
+    assert.deepEqual(
+      out.map((x) => [x.pitch, x.start, x.duration]),
+      [
+        [40, 0, 1],
+        [72, 1, 0.4],
+      ],
+    );
+    const { low, high } = soundingRange(GUITAR);
+    for (const x of out) assert.ok(x.pitch >= low && x.pitch <= high);
+  });
+
+  test('同時按不下去的音保留在譜上，指法標成按不下去', () => {
+    // 七個不同的音，吉他只有六根弦
+    const pitches = [40, 45, 50, 55, 59, 64, 69];
+    const out = arrangeForPractice(
+      pitches.map((p) => n(p, 0)),
+      'guitar',
+      'original',
+    );
+    assert.equal(out.length, 7);
+    const [f] = fingerSequence([out.map((x) => x.pitch)], 'guitar');
+    assert.equal(f.spots.length, 6);
+    assert.equal(f.missing.length, 1);
+    for (const s of f.spots) assert.equal(pitchAt('guitar', s.string, s.fret), s.pitch);
+  });
+});
+
+describe('整首一起找指法', () => {
+  test('一組的指法跟單獨找一樣多音、都按得到', () => {
+    const [f] = fingerSequence([[48, 52, 55]], 'guitar');
+    assert.deepEqual(f.spots, placeOnFretboard([48, 52, 55], 'guitar'));
+    assert.deepEqual(f.missing, []);
+  });
+
+  test('第五把位往下的音階不會中途跳回第一把位', () => {
+    // C5 B4 A4 G4 F4 D4 C4：開頭只能在第 8 品左右按，後面的音單獨找都會跑回 1–3 品
+    const run = [72, 71, 69, 67, 65, 62, 60];
+    assert.ok(placeOnFretboard([67], 'guitar')[0].fret <= 3, '單獨找 G4 會在 1 弦 3 品');
+    const out = fingerSequence(
+      run.map((p) => [p]),
+      'guitar',
+    );
+    for (const [i, f] of out.entries()) {
+      assert.equal(f.spots.length, 1);
+      const s = f.spots[0];
+      assert.equal(pitchAt('guitar', s.string, s.fret), run[i]);
+      assert.ok(s.fret >= 4 && s.fret <= 9, `${run[i]} 在 ${s.string} 弦 ${s.fret} 品`);
+    }
+  });
+
+  test('空弦可以用，手不用離開把位', () => {
+    // 第五把位中間夾一個 E4：1 弦空弦最輕鬆，前後的音照樣在第五把位
+    const out = fingerSequence([[72], [64], [69]], 'guitar');
+    assert.deepEqual(
+      out.map((f) => f.spots[0].fret),
+      [8, 0, 5],
+    );
+  });
+
+  test('一直在高把位才換過去：一個高音不會讓整段搬家', () => {
+    // 低把位的 C 和弦來回，中間一個 A4
+    const out = fingerSequence([[48, 52, 55], [69], [48, 52, 55]], 'guitar');
+    assert.deepEqual(out[0].spots, out[2].spots);
+    assert.ok(out[0].spots.every((s) => s.fret <= 3));
+  });
+
+  test('幾千個音也很快', () => {
+    const groups: number[][] = [];
+    for (let i = 0; i < 3000; i++) groups.push(i % 4 === 0 ? [40 + (i % 7), 52 + (i % 5), 59 + (i % 3)] : [55 + ((i * 7) % 20)]);
+    const t0 = performance.now();
+    const out = fingerSequence(groups, 'guitar');
+    assert.equal(out.length, groups.length);
+    assert.ok(performance.now() - t0 < 2000);
   });
 });
