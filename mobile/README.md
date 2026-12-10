@@ -35,6 +35,31 @@ built separately and plugs into one function (see [MIDI](#midi-what-is-mocked-an
   (demo player) switch lets the fake MIDI piano play the expected notes, which exercises the device input path.
 - Landscape-first layout for iPad; also works on phones (and in portrait).
 
+### Chord mode (guitar / ukulele)
+
+The home screen has an instrument picker (「🎹 鋼琴 / 🎸 吉他 / 🎸 烏克麗麗」, piano / guitar / ukulele), stored on the
+device like the web's instrument menu. Piano keeps everything above. Guitar and ukulele switch the app to **chord mode**:
+the amber accent, and no MIDI on any of its screens.
+
+- **Hub**: the demo 〈小星星〉 (Twinkle Twinkle, C F G) with 跟彈 / 試聽 (play along / listen), and 「我的和弦譜」 (my chord
+  sheets) with title, key, first chords, last edit, play / listen / edit / delete (with undo).
+- **Editor**: title and sheet text (`[C]lyrics`, `| C | G |` bars, `{key}` `{tempo}` `{capo}` … directives), a live
+  preview with chords above the lyrics, unknown chords listed by line, and a one-tap 「轉換成和弦譜格式」 offer for sheets
+  with chords on the line above the lyrics (midi-core `chordsOverLyrics`). Save, or save and play. Leaving with unsaved
+  changes asks first.
+- **Play-along**: the current chord with its diagram (midi-core `chordShape`), the next chord with a countdown, beat
+  dots, the strumming pattern with the current stroke lit, the sheet that scrolls to the current line (tap a chord to
+  jump), tempo, count-in, metronome, chord sound, capo (easiest positions starred), transpose, simplify, loop the current
+  line, 練習 / 🎧 試聽 (practise / listen), restart. The screen stays awake while playing (expo-keep-awake).
+- **Sound**: the metronome and the strums use the web's synthesised plucked-string voice (Karplus–Strong, no samples),
+  ported onto `react-native-audio-api`. Tones are rendered in JS, one per timer tick in the background (「和弦聲準備中」),
+  because Hermes renders much slower than a browser; a strum that needs a tone not rendered yet renders it on the spot.
+- **Storage**: sheets are a JSON file (`chord-sheets.json`) and small settings (`settings.json`: the instrument under
+  `arpeglow.instrument`, play-along preferences under `yt2midi.chordPlay`) in the app's documents folder
+  (expo-file-system). The sheet record has the same fields as the web's IndexedDB record. If the file system fails the
+  app falls back to memory and says so on the hub.
+- Not in the app yet: 找譜 (sheet search), the tuner, microphone feedback, TAB.
+
 ## Running it
 
 Native modules (Skia, audio, later MIDI) mean **Expo Go is not enough**; the app runs as a development build
@@ -130,8 +155,23 @@ src/
   waterfall/noteWindow.ts binary search for the notes on screen
   stage/drawStage.ts      Skia drawing: waterfall (port of web's Waterfall.tsx) + keyboard
   stage/Stage.tsx         frame loop, Skia canvas, touch layer
+  instrumentMode.ts       piano / guitar / ukulele choice (midi-core instrumentProfiles), persisted
+  storage/                JSON settings (jsonKV), app storage singletons, expo-file-system text files (native)
+  chords/playAlong.ts     port of web/src/chords/playAlong.ts: sheet prep, beat clock, next chord, strum patterns, capo
+  chords/playEngine.ts    beat clock + metronome + strums on the shared AudioContext (injectable clock / timers, tested)
+  chords/strummer.ts      port of web's strummer (+ one-tone-at-a-time warm-up)
+  chords/stringVoice.ts   port of web/src/audio/stringVoice.ts on the structural audio types
+  chords/pluckDsp.ts      port of web/src/audio/pluckDsp.ts (pure Karplus–Strong synthesis)
+  chords/sheetStore.ts    my chord sheets (web's SheetStore + a JSON-file backend)
+  chords/sheetText.ts     port of web/src/chords/sheetText.ts (summary, title, edited time)
+  chords/SheetView.tsx    chords-over-lyrics rendering (editor preview, play-along sheet)
+  chords/ChordDiagram.tsx chord diagram drawn with Views
+  screens/chords/         ChordHubScreen, ChordEditorScreen, ChordPlayScreen
 ```
 
+- **Ported web logic**: the chord play-along rules, the string voice and the sheet store live in `web/src`, not in
+  midi-core, so `mobile/src/chords` carries copies (each file says where it came from) with the web's tests. Change
+  both when changing one; moving them into midi-core would remove the copies.
 - **Shared logic** comes from `@arpeglow/midi-core` (TypeScript source, resolved by Metro from the workspace):
   MIDI parsing (`midiFile`), practice rules (`practice`: steps, hand split, judging, statistics), `MidiHub` and
   message parsing (`midiDevice`), timing / key names, MIDI encoding for the demo song.
@@ -184,6 +224,7 @@ Also mocked / not yet done:
 - **Not yet run on any device or emulator.** The JS bundle exports and the unit tests pass, but the Android debug build from this repo's Windows worktree failed in the native (CMake) step on path length (see above); iOS needs a Mac or EAS. The waterfall rendering, touch, audio and 60 fps target are therefore unverified on hardware.
 - No "my songs" library, practice score history or server sync (the web app has them).
 - No staff / full-score view, no original-audio playback.
+- Chord mode has not been run on a device either: it is covered by unit tests (play-along rules, engine clock / metronome / strums / warm-up on a fake audio context, sheet storage, instrument choice), the typecheck and an exported Android bundle. How the plucked-string voice sounds and how long it takes to render on a phone are unverified.
 - Not profiled on a real mid-range device.
 
 ## Credits
