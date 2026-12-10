@@ -1,7 +1,7 @@
 /**
  * 瀑布的「簡潔特效」開關：預設全特效，勾了改簡潔、重新整理後記得；吉他模式（TAB 捲軸）不顯示。
  */
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { denseMidi } from './denseMidi';
 
 test.beforeEach(async ({ page }) => {
@@ -63,15 +63,35 @@ test('停著拖進度條不會被當成掉格', async ({ page }) => {
   await expect(page.locator('.fall')).toHaveAttribute('data-quality', 'full');
 });
 
-test('畫面太慢（CPU 降速）時自動改簡潔特效，只記在這次、不寫進 localStorage', async ({ page }) => {
+/**
+ * 讓每一格固定多花 ms 毫秒（在 requestAnimationFrame 的 callback 前面忙等）。
+ * 不用 CPU 降速：降速後一格多慢要看機器，快的機器降 6 倍中位數還在預算內，測試就看機器臉色
+ */
+async function slowFrames(page: Page, ms: number) {
+  await page.evaluate((v) => ((window as unknown as { __frameCostMs: number }).__frameCostMs = v), ms);
+}
+
+test('畫面太慢（每格固定多 40 ms）時自動改簡潔特效，只記在這次、不寫進 localStorage', async ({ page }) => {
   test.setTimeout(60_000);
+  await page.addInitScript(() => {
+    const w = window as unknown as { __frameCostMs: number };
+    w.__frameCostMs = 0;
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (cb) =>
+      raf((t) => {
+        const end = performance.now() + w.__frameCostMs;
+        while (performance.now() < end) {
+          /* 忙等，模擬畫一格很慢 */
+        }
+        cb(t);
+      });
+  });
   await openDense(page);
   await page.locator('.seekbar').fill('100');
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+  await slowFrames(page, 40);
   await page.getByRole('button', { name: '播放' }).click();
   await expect(page.locator('.fall')).toHaveAttribute('data-quality', 'simple', { timeout: 20_000 });
-  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  await slowFrames(page, 0);
   await page.getByRole('button', { name: '暫停' }).click();
   const toggle = page.getByRole('checkbox', { name: /簡潔特效/ });
   await expect(toggle).toBeChecked();
