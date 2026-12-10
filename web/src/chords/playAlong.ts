@@ -18,7 +18,7 @@ import {
   type ChordTimeline,
 } from '@arpeglow/midi-core/chordSheet';
 import { suggestCapo } from '@arpeglow/midi-core/capo';
-import type { ShapeInstrument } from '@arpeglow/midi-core/chordShapes';
+import type { ShapeInstrument, StringFret } from '@arpeglow/midi-core/chordShapes';
 
 export const DEFAULT_TEMPO = 80;
 export const MIN_TEMPO = 30;
@@ -302,6 +302,59 @@ export function strumArrows(pattern: StrumPattern): string {
   return out.join(' ');
 }
 
+// ───────────────────────── 和弦聲（照刷法刷） ─────────────────────────
+
+export interface StrumHit {
+  /** 時鐘拍（用來換算音訊時間） */
+  raw: number;
+  /** 歌曲拍（用來找和弦） */
+  beat: number;
+  dir: 'down' | 'up';
+}
+
+/**
+ * 時鐘拍 [from, to) 之間要刷的地方：刷法的格子落在每 1/perBeat 拍上，'-' 不刷。
+ * 預備拍不刷；沒開重複段落時，歌曲結束（totalBeats）之後不刷。
+ * 區間是半開的，所以一段一段接著問（from 接上一次的 to）不會重複、也不會漏掉。
+ */
+export function strumHits(
+  from: number,
+  to: number,
+  runStart: number,
+  totalBeats: number,
+  loop: Loop | null,
+  pattern: StrumPattern,
+  beatsPerBar: number,
+): StrumHit[] {
+  const out: StrumHit[] = [];
+  const per = Math.max(1, Math.round(pattern.perBeat));
+  // 預備拍整段跳過，不用一格一格數
+  const first = Math.max(from, runStart);
+  for (let k = Math.ceil(first * per - EPS) || 0; k / per < to - EPS && out.length < 64; k++) {
+    const raw = k / per;
+    if (raw < runStart - EPS) continue;
+    const beat = wrapBeat(raw, loop);
+    if (!loop && beat >= totalBeats - EPS) break;
+    const s = pattern.steps[strumStepAt(pattern, beat, beatsPerBar)];
+    if (s === 'D' || s === 'U') out.push({ raw, beat, dir: s === 'D' ? 'down' : 'up' });
+  }
+  return out;
+}
+
+/** 夾了移調夾：每根有按的弦實際高 capo 格（空弦也是），不彈的弦照舊 */
+export function fretsWithCapo(frets: readonly StringFret[], capo: number): StringFret[] {
+  return frets.map((f) => (f === 'x' ? 'x' : f + capo));
+}
+
+/** 一個按法會響的音高（MIDI）：空弦音高 + 格數，不彈的弦跳過 */
+export function shapePitches(open: readonly number[], frets: readonly StringFret[]): number[] {
+  const out: number[] = [];
+  frets.forEach((f, i) => {
+    if (f !== 'x' && i < open.length) out.push(open[i] + f);
+  });
+  return out;
+}
+
 // ───────────────────────── 設定 ─────────────────────────
 
 /** 跟彈設定存在 localStorage 的 key（隱私權政策會列出） */
@@ -311,12 +364,14 @@ export const SETTINGS_KEY = 'yt2midi.chordPlay';
 export interface PlaySettings {
   countIn: boolean;
   metronome: boolean;
+  /** 照刷法刷出目前的和弦（吉他 / 烏克麗麗的合成音色） */
+  chordSound: boolean;
   simplify: boolean;
   /** 每個拍號選的刷法 id，例如 { '4/4': 'folk' } */
   patterns: Record<string, string>;
 }
 
-export const DEFAULT_SETTINGS: PlaySettings = { countIn: true, metronome: true, simplify: false, patterns: {} };
+export const DEFAULT_SETTINGS: PlaySettings = { countIn: true, metronome: true, chordSound: true, simplify: false, patterns: {} };
 
 /** 讀設定：格式不對的欄位用預設值，不丟例外 */
 export function parseSettings(raw: string | null | undefined): PlaySettings {
@@ -337,6 +392,7 @@ export function parseSettings(raw: string | null | undefined): PlaySettings {
   return {
     countIn: bool(v.countIn, DEFAULT_SETTINGS.countIn),
     metronome: bool(v.metronome, DEFAULT_SETTINGS.metronome),
+    chordSound: bool(v.chordSound, DEFAULT_SETTINGS.chordSound),
     simplify: bool(v.simplify, DEFAULT_SETTINGS.simplify),
     patterns,
   };

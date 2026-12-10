@@ -28,6 +28,7 @@ const sheetBox = (page: Page) => page.getByRole('textbox', { name: '和弦譜' }
 test('空的入口：示範曲、說明與新增按鈕，沒有 MIDI', async ({ page }) => {
   await openHub(page);
   await expect(page.getByRole('link', { name: '開始練示範曲' })).toHaveAttribute('href', '/chords/play?demo=twinkle');
+  await expect(page.getByRole('link', { name: '試聽示範曲〈小星星〉' })).toHaveAttribute('href', '/chords/play?demo=twinkle&listen=1');
   await expect(page.getByText('還沒有和弦譜')).toBeVisible();
   await expect(page.getByText('[C]一閃一閃[F]亮晶晶')).toBeVisible();
   await expect(page.getByRole('link', { name: /新增和弦譜/ })).toHaveCount(2);
@@ -84,6 +85,7 @@ test('新增、預覽（含看不懂的和弦）、儲存、出現在清單、�
   const id = new URL((await item.getByRole('link', { name: '練習', exact: true }).getAttribute('href'))!, 'http://x').searchParams.get('id');
   expect(id).toBeTruthy();
   await expect(item.getByRole('link', { name: '練習', exact: true })).toHaveAttribute('href', `/chords/play?id=${id}`);
+  await expect(item.getByRole('link', { name: /^試聽〈/ })).toHaveAttribute('href', `/chords/play?id=${id}&listen=1`);
   await expectNoMidi(page);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/hub-list-1280.png`, fullPage: true });
 

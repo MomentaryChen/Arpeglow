@@ -12,6 +12,7 @@ import {
   countInBeats,
   currentEventIndex,
   DEFAULT_TEMPO,
+  fretsWithCapo,
   lineLoop,
   MAX_TEMPO,
   MIN_TEMPO,
@@ -31,6 +32,7 @@ import {
   type PlaySettings,
 } from './playAlong';
 import { PlayEngine } from './playEngine';
+import type { StrumSong } from './strummer';
 import { resolveSource, sourceFromSearch, type PlayableSource, type ResolveResult } from './playSource';
 import './chordPlay.css';
 
@@ -62,6 +64,11 @@ function saveSettings(s: PlaySettings) {
   } catch {}
 }
 
+/** ?listen=1：一打開就是試聽模式（不存起來，切回練習就照平常的設定） */
+function listenFromSearch(search: string): boolean {
+  return new URLSearchParams(search).get('listen') === '1';
+}
+
 /** /chords/play：和弦跟彈 */
 export default function ChordPlayPage() {
   const search = useSearch();
@@ -87,7 +94,8 @@ export default function ChordPlayPage() {
   }, [result]);
 
   if (!result) return <div className="cp-root"><div className="empty">載入和弦譜…</div></div>;
-  if (result.status === 'ok') return <Player key={`${result.source.kind}:${result.source.id}`} source={result.source} />;
+  if (result.status === 'ok')
+    return <Player key={`${result.source.kind}:${result.source.id}`} source={result.source} initialListen={listenFromSearch(search)} />;
   return <PlayMessage result={result} />;
 }
 
@@ -125,7 +133,7 @@ interface Display {
   countIn: number | null;
 }
 
-function Player({ source }: { source: PlayableSource }) {
+function Player({ source, initialListen }: { source: PlayableSource; initialListen: boolean }) {
   const { profile } = useInstrument();
   const mobile = useMediaQuery(MOBILE_QUERY);
   const base: ChordSheet = useMemo(() => parseChordSheet(source.text), [source.text]);
@@ -145,6 +153,12 @@ function Player({ source }: { source: PlayableSource }) {
       return next;
     });
 
+  // 試聽：只聽和弦伴奏，不練習。不數預備拍、和弦聲一定開著、節拍器預設關（只在這次有效，不存）
+  const [listening, setListening] = useState(initialListen);
+  const [listenMetronome, setListenMetronome] = useState(false);
+  const metronomeOn = listening ? listenMetronome : settings.metronome;
+  const chordSoundOn = listening || settings.chordSound;
+
   const [tempo, setTempo] = useState(() => clampTempo(base.meta.tempo ?? DEFAULT_TEMPO));
   const [transpose, setTranspose] = useState(0);
   const [capo, setCapo] = useState(() => sheetCapo(base));
@@ -156,7 +170,9 @@ function Player({ source }: { source: PlayableSource }) {
   const den = base.meta.time?.den ?? 4;
   const sigKey = `${beatsPerBar}/${den}`;
   const patterns = useMemo(() => strumPatterns(beatsPerBar, den), [beatsPerBar, den]);
-  const pattern = strumPattern(settings.patterns[sigKey], beatsPerBar, den);
+  const patternId = settings.patterns[sigKey];
+  // 同一個物件才不會每次重畫都讓和弦聲重排
+  const pattern = useMemo(() => strumPattern(patternId, beatsPerBar, den), [patternId, beatsPerBar, den]);
   const choices = useMemo(() => capoChoices(base, transpose, settings.simplify, instrument), [base, transpose, settings.simplify, instrument]);
   const key = soundingKey(base, transpose);
 
@@ -193,7 +209,7 @@ function Player({ source }: { source: PlayableSource }) {
   endRef.current = onEnd;
   if (!engineRef.current) {
     engineRef.current = new PlayEngine(
-      { bpm: tempo, totalBeats, beatsPerBar, metronome: settings.metronome, loop: null },
+      { bpm: tempo, totalBeats, beatsPerBar, metronome: metronomeOn, chordSound: chordSoundOn, loop: null },
       (p) => frameRef.current(p),
       () => endRef.current(),
     );
@@ -205,7 +221,23 @@ function Player({ source }: { source: PlayableSource }) {
     return () => engine.dispose();
   }, [engine]);
   useEffect(() => engine.setBpm(tempo), [engine, tempo]);
-  useEffect(() => engine.setMetronome(settings.metronome), [engine, settings.metronome]);
+  useEffect(() => engine.setMetronome(metronomeOn), [engine, metronomeOn]);
+  useEffect(() => engine.setChordSound(chordSoundOn), [engine, chordSoundOn]);
+  // 和弦聲刷的是畫面上的按法（移調、簡化之後），再加上移調夾：實際聽到的音高跟夾著移調夾彈出來的一樣
+  const strumSong: StrumSong = useMemo(
+    () => ({
+      instrument,
+      pattern,
+      beatsPerBar,
+      events,
+      frets: events.map((e) => {
+        const shape = chordShape(e.chord, instrument, { easy: settings.simplify });
+        return shape ? fretsWithCapo(shape.frets, capo) : null;
+      }),
+    }),
+    [instrument, pattern, beatsPerBar, events, settings.simplify, capo],
+  );
+  useEffect(() => engine.setStrumSong(strumSong), [engine, strumSong]);
   useEffect(() => engine.setSheet(totalBeats, beatsPerBar), [engine, totalBeats, beatsPerBar]);
 
   const setLoop = (l: Loop | null) => {
@@ -220,13 +252,15 @@ function Player({ source }: { source: PlayableSource }) {
 
   const restingBeat = display.countIn !== null ? null : display.beat;
 
-  const play = async () => {
+  /** listen：用哪個模式播（剛切換模式時 state 還沒更新，由呼叫的人直接給） */
+  const countInFor = (listen: boolean) => (!listen && settings.countIn ? countInBeats(beatsPerBar) : 0);
+  const play = async (listen = listening) => {
     if (!events.length) return;
     setFinished(false);
     let start = finished ? 0 : Math.max(0, Math.floor(engine.position() + 1e-6));
     if (start >= totalBeats) start = 0;
     if (loop && (start < loop.start || start >= loop.end)) start = loop.start;
-    const countIn = settings.countIn ? countInBeats(beatsPerBar) : 0;
+    const countIn = countInFor(listen);
     setPlaying(true);
     setDisplay({ beat: start, countIn: countIn ? countIn : null });
     await engine.play(start, countIn);
@@ -237,6 +271,27 @@ function Player({ source }: { source: PlayableSource }) {
     setDisplay({ beat: Math.floor(pos * perBeat + 1e-6) / perBeat, countIn: null });
   };
   const toggle = () => (engine.playing || playing ? pause() : void play());
+  /** 換成試聽就直接開始聽（從目前的位置，不數預備拍）；換回練習先停下來，照平常的設定 */
+  const chooseMode = (listen: boolean) => {
+    if (listen === listening) {
+      if (listen && !(engine.playing || playing)) void play(true);
+      return;
+    }
+    const wasPlaying = engine.playing || playing;
+    if (wasPlaying) pause();
+    setListening(listen);
+    engine.setMetronome(listen ? listenMetronome : settings.metronome);
+    engine.setChordSound(listen || settings.chordSound);
+    if (listen) void play(true);
+  };
+
+  // 第一次點這一頁就把音訊叫起來（瀏覽器要使用者點過才放聲音），順便把和弦的聲音先算好
+  const primed = useRef(false);
+  const prime = () => {
+    if (primed.current) return;
+    primed.current = true;
+    void engine.prime();
+  };
   const restart = () => {
     const wasPlaying = engine.playing;
     if (wasPlaying) engine.pause();
@@ -245,7 +300,7 @@ function Player({ source }: { source: PlayableSource }) {
     setFinished(false);
     setDisplay({ beat: start, countIn: null });
     if (wasPlaying) {
-      const countIn = settings.countIn ? countInBeats(beatsPerBar) : 0;
+      const countIn = countInFor(listening);
       setDisplay({ beat: start, countIn: countIn || null });
       void engine.play(start, countIn);
     } else setPlaying(false);
@@ -283,7 +338,7 @@ function Player({ source }: { source: PlayableSource }) {
   const counting = display.countIn !== null;
   const upcoming = counting ? null : nextEvent(events, curIndex, display.beat, loop);
   const nextEv = counting ? (cur ?? null) : upcoming ? events[upcoming.index] : null;
-  const countInTotal = settings.countIn ? countInBeats(beatsPerBar) : 0;
+  const countInTotal = countInFor(listening);
   // 預備拍也點亮拍子格（數到第幾拍）
   const beatInBar = counting
     ? Math.max(0, countInTotal - (display.countIn ?? 0)) % beatsPerBar
@@ -318,15 +373,36 @@ function Player({ source }: { source: PlayableSource }) {
     : counting
       ? `預備…${display.countIn}`
       : playing
-        ? '播放中'
+        ? listening
+          ? '試聽中'
+          : '播放中'
         : restingBeat && restingBeat > 0
           ? '已暫停'
-          : '按播放（或空白鍵）開始，會先數預備拍。';
+          : listening
+            ? '按播放（或空白鍵）開始試聽。'
+            : '按播放（或空白鍵）開始，會先數預備拍、刷出和弦聲；只想聽聽看就按「試聽」。';
 
   const settingsPanel = (
     <div className="cp-settings-grid">
-      <Toggle label={`預備拍（${countInBeats(beatsPerBar)} 拍）`} on={settings.countIn} onChange={(v) => updateSettings({ countIn: v })} />
-      <Toggle label="節拍器聲音" on={settings.metronome} onChange={(v) => updateSettings({ metronome: v })} />
+      <Toggle
+        label={`預備拍（${countInBeats(beatsPerBar)} 拍）`}
+        hint={listening ? '試聽不數預備拍' : undefined}
+        on={settings.countIn && !listening}
+        disabled={listening}
+        onChange={(v) => updateSettings({ countIn: v })}
+      />
+      <Toggle
+        label="節拍器聲音"
+        on={metronomeOn}
+        onChange={(v) => (listening ? setListenMetronome(v) : updateSettings({ metronome: v }))}
+      />
+      <Toggle
+        label="和弦聲"
+        hint={listening ? '試聽時一定開著' : '照刷法刷出目前的和弦'}
+        on={chordSoundOn}
+        disabled={listening}
+        onChange={(v) => updateSettings({ chordSound: v })}
+      />
       <Toggle label="簡化和弦" hint="只彈三和弦、用簡單按法" on={settings.simplify} onChange={(v) => updateSettings({ simplify: v })} />
       <div className="cp-field">
         <span className="cp-field-label" id="cp-transpose-label">移調</span>
@@ -383,7 +459,9 @@ function Player({ source }: { source: PlayableSource }) {
         // 用滑鼠或手指點過的按鈕不要留著焦點，空白鍵才會是播放 / 暫停；用鍵盤操作時（detail = 0）照常
         if (e.detail > 0) (e.target as HTMLElement).closest('button')?.blur();
       }}
+      onPointerDown={prime}
       data-testid="chord-play"
+      data-mode={listening ? 'listen' : 'practice'}
       data-playing={playing ? 'true' : 'false'}
       data-event={curIndex}
       data-beat={counting ? '' : String(display.beat)}
@@ -509,6 +587,29 @@ function Player({ source }: { source: PlayableSource }) {
               </label>
             </div>
 
+            <div className="cp-mode">
+              <div className="cp-switch" role="radiogroup" aria-label="練習或試聽">
+                <button type="button" role="radio" aria-checked={!listening} className={!listening ? 'active' : ''} onClick={() => chooseMode(false)}>
+                  🎸 練習
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={listening}
+                  className={listening ? 'active' : ''}
+                  onClick={() => chooseMode(true)}
+                  data-testid="cp-listen"
+                >
+                  🎧 試聽
+                </button>
+              </div>
+              {listening && (
+                <p className="cp-listen-note" data-testid="cp-listen-note">
+                  <strong>試聽中</strong>：只會彈出和弦伴奏，沒有旋律
+                </p>
+              )}
+            </div>
+
             <div className="cp-transport">
               <button type="button" className="cp-btn" onClick={restart} aria-label={loop ? '回到這段開頭' : '從頭開始'}>
                 ⏮<span className="cp-btn-text">從頭</span>
@@ -588,9 +689,21 @@ function Player({ source }: { source: PlayableSource }) {
   );
 }
 
-function Toggle({ label, hint, on, onChange }: { label: string; hint?: string; on: boolean; onChange: (v: boolean) => void }) {
+function Toggle({
+  label,
+  hint,
+  on,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  on: boolean;
+  disabled?: boolean;
+  onChange: (v: boolean) => void;
+}) {
   return (
-    <button type="button" className={`cp-toggle${on ? ' is-on' : ''}`} aria-pressed={on} onClick={() => onChange(!on)}>
+    <button type="button" className={`cp-toggle${on ? ' is-on' : ''}`} aria-pressed={on} disabled={disabled} onClick={() => onChange(!on)}>
       <span className="cp-toggle-box" aria-hidden />
       <span className="cp-toggle-text">
         {label}

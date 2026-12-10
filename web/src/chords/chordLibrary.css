@@ -26,6 +26,7 @@
 }
 .chord-demo h2 { margin: 4px 0; font-size: 22px; }
 .chord-demo p { margin: 0; color: var(--muted); }
+.chord-demo-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .chord-demo-tag { font-size: 12px; font-weight: 700; color: var(--accent-text); letter-spacing: 0.05em; }
 
 .chord-mine-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
@@ -133,7 +134,9 @@
 
 @media (max-width: 600px) {
   .chord-lib-head h1 { font-size: 24px; }
-  .chord-demo .btn.lg, .chord-empty .btn.lg { flex: 1 1 100%; width: 100%; }
+  .chord-demo-actions { flex: 1 1 100%; }
+  .chord-demo .btn.lg { flex: 1 1 0; }
+  .chord-empty .btn.lg { flex: 1 1 100%; width: 100%; }
   .chord-mine-head .btn.lg { flex: 1 1 100%; }
   .sheet-item { flex-direction: column; align-items: stretch; }
   .sheet-actions .btn { flex: 1; }

@@ -11,14 +11,17 @@ import {
   countdownText,
   countInBeats,
   currentEventIndex,
+  fretsWithCapo,
   lineLoop,
   nextEvent,
   parseSettings,
   phaseAt,
   prepareSheet,
   reanchor,
+  shapePitches,
   soundingKey,
   strumArrows,
+  strumHits,
   strumPattern,
   strumPatterns,
   strumStepAt,
@@ -229,14 +232,20 @@ describe('刷法', () => {
 
 describe('設定', () => {
   test('沒有或壞掉的值用預設', () => {
-    assert.deepEqual(parseSettings(null), { countIn: true, metronome: true, simplify: false, patterns: {} });
+    assert.deepEqual(parseSettings(null), { countIn: true, metronome: true, chordSound: true, simplify: false, patterns: {} });
     assert.deepEqual(parseSettings('{oops'), parseSettings(null));
     assert.deepEqual(parseSettings('[1,2]'), parseSettings(null));
   });
 
   test('讀得懂的欄位保留，奇怪的刷法 key 丟掉', () => {
     const s = parseSettings(JSON.stringify({ countIn: false, metronome: 'yes', simplify: true, patterns: { '4/4': 'folk', x: 'y', '3/4': 3 } }));
-    assert.deepEqual(s, { countIn: false, metronome: true, simplify: true, patterns: { '4/4': 'folk' } });
+    assert.deepEqual(s, { countIn: false, metronome: true, chordSound: true, simplify: true, patterns: { '4/4': 'folk' } });
+  });
+
+  test('和弦聲：舊的設定（沒有這個欄位）當成開著，關掉的會記得', () => {
+    assert.equal(parseSettings(JSON.stringify({ countIn: false })).chordSound, true);
+    assert.equal(parseSettings(JSON.stringify({ chordSound: false })).chordSound, false);
+    assert.equal(parseSettings(JSON.stringify({ chordSound: 0 })).chordSound, true);
   });
 });
 
@@ -246,4 +255,97 @@ test('顯示文字', () => {
   assert.equal(transposeText(0), '原調');
   assert.equal(transposeText(2), '+2');
   assert.equal(transposeText(-3), '−3');
+});
+
+describe('和弦聲：哪幾下要刷、什麼時候', () => {
+  const folk = strumPattern('folk', 4, 4); // D-DU-UDU，每拍兩格
+  const down = strumPattern('down', 4, 4);
+
+  test('每拍一下：預備拍不刷，從 runStart 開始每拍一下下刷', () => {
+    const hits = strumHits(-4, 4, 0, 16, null, down, 4);
+    assert.deepEqual(
+      hits.map((h) => [h.raw, h.beat, h.dir]),
+      [
+        [0, 0, 'down'],
+        [1, 1, 'down'],
+        [2, 2, 'down'],
+        [3, 3, 'down'],
+      ],
+    );
+  });
+
+  test('民謠刷法：照格子刷，空格不刷，上刷落在半拍', () => {
+    const hits = strumHits(0, 4, 0, 16, null, folk, 4);
+    assert.deepEqual(
+      hits.map((h) => [h.raw, h.dir]),
+      [
+        [0, 'down'],
+        [1, 'down'],
+        [1.5, 'up'],
+        [2.5, 'up'],
+        [3, 'down'],
+        [3.5, 'up'],
+      ],
+    );
+  });
+
+  test('六八拍：每 1/8 一格，看歌曲拍在小節裡的位置', () => {
+    const six = strumPattern('six', 6, 8); // DDUDDU
+    assert.deepEqual(
+      strumHits(0, 6, 0, 12, null, six, 6).map((h) => h.dir),
+      ['down', 'down', 'up', 'down', 'down', 'up'],
+    );
+    const two = strumPattern('two', 6, 8); // D--D--
+    assert.deepEqual(strumHits(0, 12, 0, 12, null, two, 6).map((h) => h.raw), [0, 3, 6, 9]);
+  });
+
+  test('沒有重複段落：歌曲結束之後不刷', () => {
+    const hits = strumHits(10, 20, 0, 12, null, down, 4);
+    assert.deepEqual(hits.map((h) => h.raw), [10, 11]);
+  });
+
+  test('重複段落：超過結尾折回開頭，歌曲拍跟著折回', () => {
+    const loop = { start: 4, end: 8, line: 1 };
+    const hits = strumHits(6, 11, 4, 16, loop, down, 4);
+    assert.deepEqual(
+      hits.map((h) => [h.raw, h.beat]),
+      [
+        [6, 6],
+        [7, 7],
+        [8, 4],
+        [9, 5],
+        [10, 6],
+      ],
+    );
+  });
+
+  test('從中間的拍開始（例如點了一行）：沒到 runStart 不刷', () => {
+    const hits = strumHits(4, 10, 8, 16, null, down, 4);
+    assert.deepEqual(hits.map((h) => h.raw), [8, 9]);
+  });
+
+  test('一小段一小段往前問（像 25 ms 的計時器），結果跟一次問完一樣：不重複、不漏', () => {
+    for (const [pattern, bpb, loop] of [
+      [folk, 4, null],
+      [folk, 4, { start: 4, end: 12, line: 0 }],
+      [strumPattern('six', 6, 8), 6, null],
+      [strumPattern('eighths', 4, 4), 4, { start: 0, end: 8, line: 0 }],
+    ] as const) {
+      const whole = strumHits(-4, 30, 0, 24, loop, pattern, bpb);
+      const pieces: typeof whole = [];
+      // 120 BPM、每 25 ms 問一次 = 每次 0.05 拍；故意用不整齊的步距
+      let from = -4;
+      for (let to = -4 + 0.0517; from < 30; to += 0.0517) {
+        const end = Math.min(30, to);
+        pieces.push(...strumHits(from, end, 0, 24, loop, pattern, bpb));
+        from = end;
+      }
+      assert.deepEqual(pieces, whole);
+    }
+  });
+
+  test('移調夾：按的格數加上去，不彈的弦不動；音高 = 空弦 + 格數', () => {
+    assert.deepEqual(fretsWithCapo(['x', 3, 2, 0, 1, 0], 2), ['x', 5, 4, 2, 3, 2]);
+    assert.deepEqual(shapePitches([40, 45, 50, 55, 59, 64], ['x', 3, 2, 0, 1, 0]), [48, 52, 55, 60, 64]);
+  });
 });
