@@ -401,7 +401,7 @@ export default function TranscribePage() {
           </span>
           <span className="muted small">
             {source === 'guitar'
-              ? '會移除較弱的八度、十二度泛音；存到我的曲子後，練習時預設用吉他'
+              ? '會移除較弱的八度、十二度泛音；存到我的曲子後，沒選過練習樂器的話預設用吉他'
               : '依樂器調整轉譜的後處理，轉完也能切換，不用重跑'}
           </span>
         </div>

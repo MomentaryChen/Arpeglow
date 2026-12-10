@@ -48,8 +48,8 @@ interface Props {
    * undefined = 不記錄分數；null = 還在算（大檔案），算好再存。
    */
   practiceKey?: string | null;
-  /** 使用者沒選過練習樂器時的預設（我的曲子裡吉他轉譜的曲子是 'guitar'） */
-  defaultInstrument?: InstrumentId;
+  /** 原曲樂器（我的曲子裡吉他轉譜的曲子是 'guitar'）。使用者沒選過練習樂器時拿來當預設 */
+  sourceInstrument?: InstrumentId | null;
 }
 
 type PianoState = 'loading' | 'ready' | 'failed';
@@ -98,7 +98,7 @@ function loadViews(): Set<View> {
  * MIDI 試聽：播放列 + 可各自開關的檢視（五線譜、瀑布、卷簾）+ 88 鍵鍵盤。轉譜結果和使用者上傳的 MIDI 共用。
  * 換一首曲子請用 key 讓元件重新掛載；notes 在播放中改變（例如調轉譜參數）會從目前位置接著播。
  */
-export function MidiPreview({ notes, duration, original = null, timing, title, bpm: bpmProp, onBpm, bpmEstimated = false, practiceKey, defaultInstrument }: Props) {
+export function MidiPreview({ notes, duration, original = null, timing, title, bpm: bpmProp, onBpm, bpmEstimated = false, practiceKey, sourceInstrument = null }: Props) {
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(0);
   const [mixSynth, setMixSynth] = useState(true);
@@ -185,7 +185,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     countInRef,
     // 轉譜頁要跟原音對照，維持鋼琴
     instruments: original === null,
-    defaultInstrument,
+    sourceInstrument,
   });
   /** 換樂器後整頁同一份音符：鋼琴是移調後的原曲，吉他、烏克麗麗是編好的旋律或和弦 */
   const stageNotes = practice.practiceNotes;

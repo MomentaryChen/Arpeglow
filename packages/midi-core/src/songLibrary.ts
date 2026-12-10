@@ -28,7 +28,7 @@ export const sourceInstrumentOf = (meta: Pick<SongMeta, 'sourceInstrument'>): So
  * 打開練習時依來源樂器預設的練習樂器；null = 沿用一般預設（鋼琴）。
  * 只有吉他有對應的練習樂器；「其他（人聲、混合）」沒有，維持鋼琴。
  */
-export function practiceInstrumentForSource(source: SourceInstrument): InstrumentId | null {
+export function practiceInstrumentForSource(source: SourceInstrument): Extract<InstrumentId, 'guitar'> | null {
   return source === 'guitar' ? 'guitar' : null;
 }
 
