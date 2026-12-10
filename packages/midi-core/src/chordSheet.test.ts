@@ -59,6 +59,10 @@ test('段落標籤的幾種寫法', () => {
   assert.deepEqual(labels, ['主歌', '副歌', 'chorus', '橋段', 'Bridge 2', 'Verse 1']);
   // 整行只有一個方括號，裡面是和弦 → 是和弦，不是段落
   assert.deepEqual(s.lines[6], { kind: 'lyrics', segments: [{ chord: 'Am', text: '' }], section: 'Verse 1' });
+  // 看不懂的和弦單獨一行（例如 [N.C.]、[Cmaj13]）會被當成段落標籤
+  const nc = parseChordSheet('[N.C.]\n[C]啦');
+  assert.deepEqual(nc.lines[0], { kind: 'section', label: 'N.C.', raw: '[N.C.]' });
+  assert.equal((nc.lines[1] as Extract<SheetLine, { kind: 'lyrics' }>).section, 'N.C.');
 });
 
 test('看不懂的和弦：標 invalid、不移調、時間軸跳過、原樣寫回', () => {

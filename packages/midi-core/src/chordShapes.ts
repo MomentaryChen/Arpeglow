@@ -8,7 +8,7 @@
  * 1. library：手工確認過的常用按法（開放和弦、常見 7 / maj7 / m7 / sus，與「簡單版」）。
  * 2. shifted：把 library 的按法整個往上移 n 格，空弦變成第 n 格的封閉（例如 E → F 的 133211）。
  * 3. search：上面都沒有時，在四格範圍內搜尋按得到、而且音都對的按法。
- * 所以每個 parseChord 看得懂的和弦都會有按法。
+ * 所以每個 parseChord 看得懂的和弦都會有按法（吉他斜線和弦極少數會退回原本和弦的按法，不彈低音）。
  *
  * 「音都對」的定義（測試也照這個檢查）：
  * - 發出的每個音都是和弦音（斜線低音也算）；
@@ -259,6 +259,12 @@ function buildLibrary(entries: Entry[]): LibShape[] {
   });
 }
 
+/** 手工確認過的按法原始資料（唯讀；測試用來直接檢查每一列） */
+export const CHORD_LIBRARY: Readonly<Record<ShapeInstrument, readonly { name: string; frets: string; fingers: string; easy: boolean }[]>> = {
+  guitar: GUITAR_LIBRARY.map(([name, frets, fingers, easy]) => ({ name, frets, fingers, easy: easy === 'easy' })),
+  ukulele: UKULELE_LIBRARY.map(([name, frets, fingers, easy]) => ({ name, frets, fingers, easy: easy === 'easy' })),
+};
+
 const LIBRARY: Record<ShapeInstrument, LibShape[]> = {
   guitar: buildLibrary(GUITAR_LIBRARY),
   ukulele: buildLibrary(UKULELE_LIBRARY),
@@ -408,8 +414,8 @@ export function difficultyScore(shape: ChordShape): number {
 const cache = new Map<string, ChordShape[]>();
 
 /**
- * 這個和弦所有的按法，最推薦的在前面：library 標準按法、library easy、移位的標準按法、移位的 easy、搜尋。
- * 移位的按法依難度、跨距、位置排序。看不懂的名稱回傳空陣列。結果有快取，請不要修改回傳的物件。
+ * 這個和弦所有的按法，最推薦的在前面：library 標準按法、移位的標準按法、library easy、移位的 easy、搜尋。
+ * 移位的按法依跨距、位置排序。吉他斜線和弦若找不到低音對的按法，退回原本和弦的按法（不彈低音）。看不懂的名稱回傳空陣列。結果有快取，請不要修改回傳的物件。
  */
 export function chordShapes(name: string, instrument: ShapeInstrument): ChordShape[] {
   const key = `${instrument}:${name}`;
@@ -443,19 +449,24 @@ export function chordShapes(name: string, instrument: ShapeInstrument): ChordSha
         }
       }
     }
-    // 同難度時：跨距小（E 型、A 型封閉比 C 型、G 型好按）、位置低的在前
-    shifted.sort((a, b) => difficultyScore(a) - difficultyScore(b) || span(a) - span(b) || maxFret(a) - maxFret(b));
+    // 跨距小（E 型、A 型封閉比 C 型、D 型、G 型好按）、位置低的在前
+    shifted.sort((a, b) => span(a) - span(b) || maxFret(a) - maxFret(b));
     out.push(...shifted);
   }
   if (out.length < 2) for (const r of searchShapes(chord, instrument).slice(0, 3)) add(r.frets, r.fingers, 'search', false);
+  // 吉他斜線和弦找不到低音對的按法：退回原本和弦的按法（低音不會彈到），chord 仍標成斜線和弦
+  if (!out.length && chord.bass !== null) {
+    for (const s of chordShapes(chord.rootName + QUALITIES[chord.quality].suffix, instrument)) out.push({ ...s, chord: label });
+  }
   out.sort((a, b) => sourceRank(a) - sourceRank(b));
   cache.set(key, out);
   return out;
 }
 
+/** 預設順序：標準按法（library、移位）都在 easy 前面，搜尋出來的最後 */
 function sourceRank(s: ChordShape): number {
-  const base = s.source === 'library' ? 0 : s.source === 'shifted' ? 2 : 4;
-  return base + (s.easy ? 1 : 0);
+  if (s.source === 'search') return 4;
+  return (s.easy ? 2 : 0) + (s.source === 'library' ? 0 : 1);
 }
 
 function span(s: ChordShape): number {
@@ -468,12 +479,19 @@ function maxFret(s: ChordShape): number {
 }
 
 /**
- * 推薦的一個按法。easy = true 時挑難度最低的（常常是 easy 版本，例如吉他 F → xx3211）；
+ * 推薦的一個按法。easy = true 時挑 difficultyScore 最低的，同分時 easy 版本、library、低把位優先（例如吉他 F → xx3211）；
  * 否則用第一個（標準按法）。看不懂的名稱回傳 null。
  */
 export function chordShape(name: string, instrument: ShapeInstrument, opts: { easy?: boolean } = {}): ChordShape | null {
   const all = chordShapes(name, instrument);
   if (!all.length) return null;
   if (!opts.easy) return all[0];
-  return [...all].sort((a, b) => difficultyScore(a) - difficultyScore(b))[0];
+  // 同分時：標成 easy 的、手工確認的（library）、位置低的優先
+  return [...all].sort(
+    (a, b) =>
+      difficultyScore(a) - difficultyScore(b) ||
+      Number(!a.easy) - Number(!b.easy) ||
+      Number(a.source !== 'library') - Number(b.source !== 'library') ||
+      maxFret(a) - maxFret(b),
+  )[0];
 }

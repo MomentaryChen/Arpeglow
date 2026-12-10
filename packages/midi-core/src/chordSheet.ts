@@ -10,7 +10,7 @@
  * | `{title: 小星星}` | 資訊：title(t)、artist(subtitle, st)、key、tempo、time（例如 3/4）、capo、beats（每個歌詞和弦幾拍） |
  * | `{start_of_verse}` `{soc}` `{start_of_bridge: 橋段}` | 段落開始；`{end_of_verse}` `{eoc}` 等是段落結束 |
  * | `{verse}` `{chorus}` `{section: 主歌}` | 段落標籤的簡寫 |
- * | `[Chorus]` `[副歌]` | 整行只有一個方括號、而且裡面不是和弦 → 段落標籤（是和弦就是只有一個和弦的歌詞行） |
+ * | `[Chorus]` `[副歌]` | 整行只有一個方括號、而且裡面不是和弦 → 段落標籤（是和弦就是只有一個和弦的歌詞行）。注意：單獨一行的 `[N.C.]` 也會變成段落標籤 |
  * | `主歌:` `副歌：` | 整行是 1–12 個字再加冒號（半形或全形）→ 段落標籤 |
  * | `{comment: 輕一點}` `{c: …}`、`# …` | 註解，不影響和弦 |
  * | 空行 | 空行 |
@@ -363,7 +363,7 @@ export function chordTimeline(sheet: ChordSheet, opts: TimelineOptions = {}): Ch
         if (!idx.length) {
           // 空小節（或整小節都看不懂）：前一個和弦延續
           const prev = events[events.length - 1];
-          if (prev && prev.startBeat + prev.beats === barStart) prev.beats += beatsPerBar;
+          if (prev && Math.abs(prev.startBeat + prev.beats - barStart) < 1e-9) prev.beats += beatsPerBar;
         }
         const each = beatsPerBar / Math.max(1, idx.length);
         idx.forEach((segment, k) => {

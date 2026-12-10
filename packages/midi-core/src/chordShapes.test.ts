@@ -1,7 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseChord, pitchClassName, QUALITIES } from './chords';
-import { chordShape, chordShapes, difficultyScore, shapePitches, shapeSpellsChord, type ChordShape, type ShapeInstrument } from './chordShapes';
+import {
+  CHORD_LIBRARY,
+  chordShape,
+  chordShapes,
+  difficultyScore,
+  shapePitches,
+  shapeSpellsChord,
+  type ChordShape,
+  type ShapeInstrument,
+} from './chordShapes';
 import { GUITAR, UKULELE } from './instrument';
 
 const INSTRUMENTS: ShapeInstrument[] = ['guitar', 'ukulele'];
@@ -56,6 +65,62 @@ test('每個看得懂的和弦（12 個根音 × 所有性質）在兩種樂器�
       }
     }
   }
+});
+
+test('library 每一列：直接用 instrument.ts 的定弦算音，拼得出和弦，而且 chordShapes 有原樣收進來', () => {
+  for (const inst of INSTRUMENTS) {
+    const open = inst === 'guitar' ? GUITAR.open : UKULELE.open;
+    for (const row of CHORD_LIBRARY[inst]) {
+      const label = `${inst} ${row.name} ${row.frets}`;
+      assert.equal(row.frets.length, open.length, label);
+      assert.equal(row.fingers.length, open.length, label);
+      const chord = parseChord(row.name)!;
+      assert.ok(chord, label);
+      const pitches: number[] = [];
+      [...row.frets].forEach((ch, i) => {
+        if (ch !== 'x') pitches.push(open[i] + Number(ch));
+      });
+      const pcs = new Set(pitches.map((p) => p % 12));
+      // 每個音都是和弦音
+      for (const pc of pcs) assert.ok(chord.pitchClasses.includes(pc), `${label}：多了音 ${pc}`);
+      // 除了完全五度，和弦音都要在
+      for (const iv of QUALITIES[chord.quality].intervals) {
+        if (iv === 7 && QUALITIES[chord.quality].optional.includes(7)) continue;
+        assert.ok(pcs.has((chord.root + iv) % 12), `${label}：少了音程 ${iv}`);
+      }
+      if (inst === 'guitar') {
+        const lowest = Math.min(...pitches) % 12;
+        const fifth = (chord.root + 7) % 12;
+        assert.ok(lowest === chord.root || (row.easy && lowest === fifth), `${label}：最低音`);
+      }
+      const found = chordShapes(row.name, inst).find((s) => s.source === 'library' && s.frets.join('') === row.frets);
+      assert.ok(found, `${label}：沒有被收進 chordShapes`);
+      assert.equal(!!found!.easy, row.easy, label);
+    }
+  }
+});
+
+test('吉他斜線和弦（12 根音 × 所有性質 × 11 個低音）都有按法', () => {
+  for (let r = 0; r < 12; r++) {
+    for (const q of Object.values(QUALITIES)) {
+      for (let b = 0; b < 12; b++) {
+        if (b === r) continue;
+        const name = `${pitchClassName(r, true)}${q.suffix}/${pitchClassName(b, false)}`;
+        assert.ok(chordShapes(name, 'guitar').length > 0, name);
+      }
+    }
+  }
+});
+
+test('預設按法是標準按法（不是 easy），easy 另外選', () => {
+  for (let r = 0; r < 12; r++) {
+    for (const suffix of ['', 'm', '7']) {
+      const s = chordShape(pitchClassName(r, true) + suffix, 'guitar')!;
+      assert.ok(!s.easy, s.chord);
+    }
+  }
+  assert.equal(frets(chordShape('F#', 'guitar')!), '244322');
+  assert.equal(frets(chordShape('Ab', 'guitar')!), '466544');
 });
 
 test('常用和弦有手工確認的按法（library），音高對得上 instrument.ts 的定弦', () => {
