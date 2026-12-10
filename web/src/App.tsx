@@ -26,6 +26,7 @@ import { ChordsPage } from './components/ChordsPage';
 const TranscribePage = lazy(() => import('./transcribe/TranscribePage'));
 const MidiPreviewPage = lazy(() => import('./transcribe/MidiPreviewPage'));
 const TunerPage = lazy(() => import('./tuner/TunerPage'));
+const ChordPlayPage = lazy(() => import('./chords/ChordPlayPage'));
 
 /** 只屬於鋼琴（MIDI）模式的頁面；換到別的練習模式時離開這些頁面 */
 const NOTES_ONLY_PATHS = ['/midi', '/practice', '/transcribe'];
@@ -262,7 +263,7 @@ function PublicApp() {
     setInstrument(id);
     if (!modeChanged) return;
     const oldPaths = profile.mode === 'chords' ? CHORDS_ONLY_PATHS : NOTES_ONLY_PATHS;
-    if (path === '/' || oldPaths.includes(path)) goHome();
+    if (path === '/' || oldPaths.some((p) => path === p || path.startsWith(`${p}/`))) goHome();
   }
 
   // 「載入更多」後整份清單重新排序，順序才會正確；跟歌名對不上的影片另外收起來
@@ -311,6 +312,10 @@ function PublicApp() {
       </Suspense>
     ) : path === '/practice' ? (
       <PracticeLogPage />
+    ) : path === '/chords/play' ? (
+      <Suspense fallback={<div className="empty">載入和弦跟彈…</div>}>
+        <ChordPlayPage />
+      </Suspense>
     ) : path === '/chords' ? (
       <ChordsPage profile={profile} />
     ) : path === '/tuner' ? (
@@ -344,7 +349,7 @@ function PublicApp() {
           </a>
           {chordMode ? (
             <nav className="nav" aria-label="主要功能">
-              <Link to="/chords" className={path === '/chords' ? 'active' : ''}>
+              <Link to="/chords" className={path === '/chords' || path.startsWith('/chords/') ? 'active' : ''}>
                 練習
               </Link>
               <Link to="/tuner" className={path === '/tuner' ? 'active' : ''}>

@@ -1,0 +1,3 @@
+/* 和弦圖的手指編號、封閉橫條與起始格標示（其他線條樣式在 styles.css 的 .chord-*） */
+.chord-finger { fill: var(--on-accent); font-size: 10px; font-weight: 700; font-family: inherit; pointer-events: none; }
+.chord-basefret { fill: var(--muted); font-size: 10px; font-family: inherit; }

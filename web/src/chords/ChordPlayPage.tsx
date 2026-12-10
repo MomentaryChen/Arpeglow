@@ -1,0 +1,761 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { parseChordSheet, type ChordSheet, type Segment, type SheetLine } from '@arpeglow/midi-core/chordSheet';
+import { chordShape, type ShapeInstrument } from '@arpeglow/midi-core/chordShapes';
+import { Link } from '../router';
+import { setInstrument, useInstrument } from '../instrumentMode';
+import { MOBILE_QUERY, useMediaQuery } from '../useMediaQuery';
+import { ChordDiagram } from '../components/ChordDiagram';
+import {
+  capoChoices,
+  clampTempo,
+  countdownText,
+  countInBeats,
+  currentEventIndex,
+  DEFAULT_TEMPO,
+  lineLoop,
+  MAX_TEMPO,
+  MIN_TEMPO,
+  nextEvent,
+  parseSettings,
+  prepareSheet,
+  SETTINGS_KEY,
+  sheetCapo,
+  soundingKey,
+  strumArrows,
+  strumPattern,
+  strumPatterns,
+  strumStepAt,
+  transposeText,
+  type Loop,
+  type Phase,
+  type PlaySettings,
+} from './playAlong';
+import { PlayEngine } from './playEngine';
+import { resolveSource, sourceFromSearch, type PlayableSource, type ResolveResult } from './playSource';
+import './chordPlay.css';
+
+const INSTRUMENT_LABEL: Record<ShapeInstrument, string> = { guitar: '吉他', ukulele: '烏克麗麗' };
+const TEMPO_STEP = 5;
+
+/** 路由只給 pathname；這頁自己讀 ?demo= / ?id=，網址只改參數時也要跟著換 */
+function useSearch(): string {
+  const [search, setSearch] = useState(() => location.search);
+  useEffect(() => {
+    const on = () => setSearch(location.search);
+    addEventListener('popstate', on);
+    return () => removeEventListener('popstate', on);
+  }, []);
+  return search;
+}
+
+function loadSettings(): PlaySettings {
+  try {
+    return parseSettings(localStorage.getItem(SETTINGS_KEY));
+  } catch {
+    return parseSettings(null);
+  }
+}
+
+function saveSettings(s: PlaySettings) {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
+  } catch {}
+}
+
+/** /chords/play：和弦跟彈 */
+export default function ChordPlayPage() {
+  const search = useSearch();
+  const ref = useMemo(() => sourceFromSearch(search), [search]);
+  const [result, setResult] = useState<ResolveResult | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    setResult(null);
+    resolveSource(ref).then((r) => live && setResult(r));
+    return () => {
+      live = false;
+    };
+  }, [ref]);
+
+  useEffect(() => {
+    const prev = document.title;
+    const title = result?.status === 'ok' ? `${result.source.title || '和弦譜'} — 和弦跟彈` : '和弦跟彈';
+    document.title = `${title} — Arpeglow`;
+    return () => {
+      document.title = prev;
+    };
+  }, [result]);
+
+  if (!result) return <div className="cp-root"><div className="empty">載入和弦譜…</div></div>;
+  if (result.status === 'ok') return <Player key={`${result.source.kind}:${result.source.id}`} source={result.source} />;
+  return <PlayMessage result={result} />;
+}
+
+function PlayMessage({ result }: { result: Exclude<ResolveResult, { status: 'ok' }> }) {
+  const [title, body] =
+    result.status === 'unknownDemo'
+      ? ['找不到這首示範曲', `網址裡的示範曲「${result.id}」不存在，可能是連結打錯了。`]
+      : result.status === 'missing'
+        ? ['找不到這份和弦譜', '這台裝置上沒有這份和弦譜。和弦譜只存在當初貼上它的瀏覽器裡，可能已經刪掉，或是在別的裝置上。']
+        : result.status === 'unavailable'
+          ? ['這個瀏覽器讀不到存下的和弦譜', '可能是無痕 / 隱私模式，或瀏覽器關掉了網站資料儲存。示範曲還是可以彈。']
+          : ['還沒選要彈哪一首', '從和弦譜清單挑一首，或先彈示範曲〈小星星〉。'];
+  return (
+    <div className="cp-root">
+      <section className="cp-message" data-testid="cp-message">
+        <h1>{title}</h1>
+        <p>{body}</p>
+        <div className="cp-message-actions">
+          <Link to="/chords" className="btn primary lg">
+            回和弦譜清單
+          </Link>
+          <Link to="/chords/play?demo=twinkle" className="btn lg">
+            彈示範曲〈小星星〉
+          </Link>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+interface Display {
+  /** 歌曲拍（預備拍時是開始的那一拍） */
+  beat: number;
+  /** 預備拍還剩幾拍；不是預備拍時是 null */
+  countIn: number | null;
+}
+
+function Player({ source }: { source: PlayableSource }) {
+  const { profile } = useInstrument();
+  const mobile = useMediaQuery(MOBILE_QUERY);
+  const base: ChordSheet = useMemo(() => parseChordSheet(source.text), [source.text]);
+  const modeInstrument: ShapeInstrument | null = profile.mode === 'chords' ? (profile.id === 'ukulele' ? 'ukulele' : 'guitar') : null;
+  const [localInstrument, setLocalInstrument] = useState<ShapeInstrument>(source.instrument ?? 'guitar');
+  const instrument = modeInstrument ?? localInstrument;
+  const chooseInstrument = (i: ShapeInstrument) => {
+    if (modeInstrument) setInstrument(i);
+    else setLocalInstrument(i);
+  };
+
+  const [settings, setSettings] = useState<PlaySettings>(loadSettings);
+  const updateSettings = (patch: Partial<PlaySettings>) =>
+    setSettings((s) => {
+      const next = { ...s, ...patch };
+      saveSettings(next);
+      return next;
+    });
+
+  const [tempo, setTempo] = useState(() => clampTempo(base.meta.tempo ?? DEFAULT_TEMPO));
+  const [transpose, setTranspose] = useState(0);
+  const [capo, setCapo] = useState(() => sheetCapo(base));
+  const view = useMemo(
+    () => prepareSheet(base, { transpose, capo, simplify: settings.simplify }),
+    [base, transpose, capo, settings.simplify],
+  );
+  const { events, totalBeats, beatsPerBar } = view.timeline;
+  const den = base.meta.time?.den ?? 4;
+  const sigKey = `${beatsPerBar}/${den}`;
+  const patterns = useMemo(() => strumPatterns(beatsPerBar, den), [beatsPerBar, den]);
+  const pattern = strumPattern(settings.patterns[sigKey], beatsPerBar, den);
+  const choices = useMemo(() => capoChoices(base, transpose, settings.simplify, instrument), [base, transpose, settings.simplify, instrument]);
+  const key = soundingKey(base, transpose);
+
+  const [playing, setPlaying] = useState(false);
+  const [finished, setFinished] = useState(false);
+  const [display, setDisplay] = useState<Display>({ beat: 0, countIn: null });
+  const [loop, setLoopState] = useState<Loop | null>(null);
+  const engineRef = useRef<PlayEngine | null>(null);
+  const perBeat = Math.max(4, pattern.perBeat);
+
+  // 畫面只在拍子格（每拍 4 格）或預備拍變了才更新，不是每一畫面都重畫
+  const onFrame = useCallback(
+    (phase: Phase) => {
+      const next: Display =
+        phase.kind === 'countIn'
+          ? { beat: 0, countIn: phase.left }
+          : { beat: phase.kind === 'play' ? Math.floor(phase.beat * perBeat + 1e-6) / perBeat : 0, countIn: null };
+      setDisplay((d) => {
+        if (next.countIn !== null) return d.countIn === next.countIn ? d : { beat: d.beat, countIn: next.countIn };
+        return d.beat === next.beat && d.countIn === null ? d : next;
+      });
+    },
+    [perBeat],
+  );
+  const onEnd = useCallback(() => {
+    setPlaying(false);
+    setFinished(true);
+    setDisplay({ beat: 0, countIn: null });
+  }, []);
+
+  const frameRef = useRef(onFrame);
+  frameRef.current = onFrame;
+  const endRef = useRef(onEnd);
+  endRef.current = onEnd;
+  if (!engineRef.current) {
+    engineRef.current = new PlayEngine(
+      { bpm: tempo, totalBeats, beatsPerBar, metronome: settings.metronome, loop: null },
+      (p) => frameRef.current(p),
+      () => endRef.current(),
+    );
+  }
+  const engine = engineRef.current;
+
+  useEffect(() => () => engineRef.current?.dispose(), []);
+  useEffect(() => engine.setBpm(tempo), [engine, tempo]);
+  useEffect(() => engine.setMetronome(settings.metronome), [engine, settings.metronome]);
+  useEffect(() => engine.setSheet(totalBeats, beatsPerBar), [engine, totalBeats, beatsPerBar]);
+
+  const setLoop = (l: Loop | null) => {
+    engine.setLoop(l);
+    setLoopState(l);
+  };
+  // 換了移調、簡化之類，時間軸不變；但換了譜就取消重複段落
+  useEffect(() => {
+    if (loop && !events.some((e) => e.line === loop.line)) setLoop(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [events]);
+
+  const restingBeat = display.countIn !== null ? null : display.beat;
+
+  const play = async () => {
+    if (!events.length) return;
+    setFinished(false);
+    let start = finished ? 0 : Math.max(0, Math.floor(engine.position() + 1e-6));
+    if (start >= totalBeats) start = 0;
+    if (loop && (start < loop.start || start >= loop.end)) start = loop.start;
+    const countIn = settings.countIn ? countInBeats(beatsPerBar) : 0;
+    setPlaying(true);
+    setDisplay({ beat: start, countIn: countIn ? countIn : null });
+    await engine.play(start, countIn);
+  };
+  const pause = () => {
+    const pos = engine.pause();
+    setPlaying(false);
+    setDisplay({ beat: Math.floor(pos * perBeat + 1e-6) / perBeat, countIn: null });
+  };
+  const toggle = () => (engine.playing || playing ? pause() : void play());
+  const restart = () => {
+    const wasPlaying = engine.playing;
+    if (wasPlaying) engine.pause();
+    const start = loop ? loop.start : 0;
+    engine.seek(start);
+    setFinished(false);
+    setDisplay({ beat: start, countIn: null });
+    if (wasPlaying) {
+      const countIn = settings.countIn ? countInBeats(beatsPerBar) : 0;
+      setDisplay({ beat: start, countIn: countIn || null });
+      void engine.play(start, countIn);
+    } else setPlaying(false);
+  };
+  const seekTo = (beat: number) => {
+    setFinished(false);
+    if (loop && (beat < loop.start || beat >= loop.end)) setLoop(null);
+    engine.seek(beat);
+    if (!engine.playing) setDisplay({ beat, countIn: null });
+  };
+
+  // 空白鍵播放 / 暫停（焦點在按鈕或輸入框時交給它們自己）
+  const toggleRef = useRef(toggle);
+  toggleRef.current = toggle;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' && e.key !== ' ') return;
+      if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t?.closest('button, input, select, textarea, summary, a, [contenteditable="true"]')) return;
+      e.preventDefault();
+      toggleRef.current();
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, []);
+
+  useWakeLock(playing);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [full, setFull] = useFullView(rootRef);
+
+  // 目前與下一個和弦
+  const curIndex = currentEventIndex(events, Math.max(0, display.beat));
+  const cur = curIndex >= 0 ? events[curIndex] : null;
+  const counting = display.countIn !== null;
+  const upcoming = counting ? null : nextEvent(events, curIndex, display.beat, loop);
+  const nextEv = counting ? (cur ?? null) : upcoming ? events[upcoming.index] : null;
+  const countInTotal = settings.countIn ? countInBeats(beatsPerBar) : 0;
+  // 預備拍也點亮拍子格（數到第幾拍）
+  const beatInBar = counting
+    ? Math.max(0, countInTotal - (display.countIn ?? 0)) % beatsPerBar
+    : Math.floor(((display.beat % beatsPerBar) + beatsPerBar) % beatsPerBar + 1e-6);
+  const step = counting ? -1 : strumStepAt(pattern, display.beat, beatsPerBar);
+  const easy = settings.simplify;
+  const curShape = cur ? chordShape(cur.chord, instrument, { easy }) : null;
+  const nextShape = nextEv && !counting ? chordShape(nextEv.chord, instrument, { easy }) : null;
+
+  // 譜自動捲動：讓目前這一行留在譜的框裡（只捲框，不捲整頁）
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const curLine = cur?.line ?? -1;
+  useEffect(() => {
+    const box = sheetRef.current;
+    if (!box || curLine < 0) return;
+    const el = box.querySelector<HTMLElement>(`[data-line="${curLine}"]`);
+    if (!el) return;
+    const top = el.offsetTop - box.clientHeight * 0.3;
+    if (typeof box.scrollTo === 'function') box.scrollTo({ top: Math.max(0, top), behavior: playing ? 'smooth' : 'auto' });
+    else box.scrollTop = Math.max(0, top);
+  }, [curLine, playing]);
+
+  const loopLine = cur ? cur.line : -1;
+  const toggleLoop = () => {
+    if (loop) setLoop(null);
+    else if (loopLine >= 0) setLoop(lineLoop(events, loopLine));
+  };
+
+  const capoChoice = choices[capo];
+  const status = finished
+    ? '彈完了！按播放再來一次。'
+    : counting
+      ? `預備…${display.countIn}`
+      : playing
+        ? '播放中'
+        : restingBeat && restingBeat > 0
+          ? '已暫停'
+          : '按播放（或空白鍵）開始，會先數預備拍。';
+
+  const settingsPanel = (
+    <div className="cp-settings-grid">
+      <Toggle label={`預備拍（${countInBeats(beatsPerBar)} 拍）`} on={settings.countIn} onChange={(v) => updateSettings({ countIn: v })} />
+      <Toggle label="節拍器聲音" on={settings.metronome} onChange={(v) => updateSettings({ metronome: v })} />
+      <Toggle label="簡化和弦" hint="只彈三和弦、用簡單按法" on={settings.simplify} onChange={(v) => updateSettings({ simplify: v })} />
+      <div className="cp-field">
+        <span className="cp-field-label" id="cp-transpose-label">移調</span>
+        <div className="cp-stepper" role="group" aria-labelledby="cp-transpose-label">
+          <button type="button" className="cp-btn" aria-label="降半音" onClick={() => setTranspose((t) => Math.max(-11, t - 1))}>
+            −
+          </button>
+          <output className="cp-stepper-value" data-testid="cp-transpose">
+            {transposeText(transpose)}
+            {key ? <small>{key} 調</small> : null}
+          </output>
+          <button type="button" className="cp-btn" aria-label="升半音" onClick={() => setTranspose((t) => Math.min(11, t + 1))}>
+            +
+          </button>
+        </div>
+      </div>
+      <label className="cp-field">
+        <span className="cp-field-label">移調夾</span>
+        <select className="cp-select" value={capo} onChange={(e) => setCapo(Number(e.target.value))} data-testid="cp-capo">
+          {choices.map((c) => (
+            <option key={c.capo} value={c.capo}>
+              {c.capo === 0 ? '不夾' : `第 ${c.capo} 格`}
+              {c.shapeKey ? `・按 ${c.shapeKey} 調` : ''}
+              {c.rank === 1 ? '（最好彈）' : c.rank ? '（建議）' : ''}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="cp-field">
+        <span className="cp-field-label" id="cp-inst-label">和弦圖</span>
+        <div className="cp-switch" role="radiogroup" aria-labelledby="cp-inst-label">
+          {(['guitar', 'ukulele'] as const).map((i) => (
+            <button
+              key={i}
+              type="button"
+              role="radio"
+              aria-checked={instrument === i}
+              className={instrument === i ? 'active' : ''}
+              onClick={() => chooseInstrument(i)}
+            >
+              {INSTRUMENT_LABEL[i]}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div
+      className={`cp-root cp${full ? ' is-full' : ''}`}
+      ref={rootRef}
+      data-testid="chord-play"
+      data-playing={playing ? 'true' : 'false'}
+      data-event={curIndex}
+      data-beat={counting ? '' : String(display.beat)}
+      data-countin={counting ? String(display.countIn) : ''}
+    >
+      <header className="cp-head">
+        <Link to="/chords" className="cp-back">
+          ← 和弦譜
+        </Link>
+        <div className="cp-head-text">
+          <h1 className="cp-title">{source.title || '未命名的和弦譜'}</h1>
+          <p className="cp-sub">
+            {source.kind === 'demo' ? '示範曲・' : ''}
+            {key ? `${key} 調・` : ''}
+            {beatsPerBar}/{den} 拍・{INSTRUMENT_LABEL[instrument]}
+            {capo ? `・移調夾第 ${capo} 格${capoChoice?.shapeKey ? `（按 ${capoChoice.shapeKey} 調）` : ''}` : ''}
+          </p>
+        </div>
+      </header>
+
+      {view.invalid.length > 0 && (
+        <p className="cp-warn" role="note" data-testid="cp-invalid">
+          有看不懂的和弦：{view.invalid.slice(0, 5).join('、')}
+          {view.invalid.length > 5 ? ' 等' : ''}。照原樣顯示在譜上，跟彈時跳過。
+        </p>
+      )}
+
+      {!events.length ? (
+        <section className="cp-message" data-testid="cp-empty">
+          <h2>這份和弦譜裡沒有可以跟彈的和弦</h2>
+          <p>
+            和弦要寫在方括號裡，例如 <code>[C]一閃一閃[F]亮晶晶</code>，或寫成小節 <code>| C | F G |</code>。
+          </p>
+          <div className="cp-message-actions">
+            {source.kind === 'sheet' && (
+              <Link to={`/chords/edit?id=${encodeURIComponent(source.id)}`} className="btn primary lg">
+                編輯這份和弦譜
+              </Link>
+            )}
+            <Link to="/chords" className="btn lg">
+              回和弦譜清單
+            </Link>
+          </div>
+          {base.lines.length > 0 && <SheetView sheet={view.sheet} activeLine={-1} activeSegment={-1} loopLine={-1} />}
+        </section>
+      ) : (
+        <div className="cp-layout">
+          <div className="cp-main">
+            <section className="cp-stage" aria-label="現在與下一個和弦">
+              <div className={`cp-now${counting ? ' is-counting' : ''}`}>
+                <div className="cp-now-label">{counting ? '準備' : '現在'}</div>
+                <div className="cp-now-name" data-testid="cp-current">
+                  {cur?.chord ?? ''}
+                </div>
+                {curShape && cur && (
+                  <ChordDiagram shape={curShape} name={cur.chord} instrumentLabel={INSTRUMENT_LABEL[instrument]} card={false} className="cp-now-diagram" />
+                )}
+                {counting && (
+                  <div className="cp-countin" data-testid="cp-countin" aria-live="assertive">
+                    {display.countIn}
+                  </div>
+                )}
+              </div>
+              <div className="cp-next">
+                <div className="cp-next-label">下一個</div>
+                {counting ? (
+                  <div className="cp-countdown" data-testid="cp-countdown">
+                    {display.countIn} 拍後開始
+                  </div>
+                ) : nextEv && upcoming ? (
+                  <>
+                    <div className="cp-next-name" data-testid="cp-next">
+                      {nextEv.chord}
+                    </div>
+                    {nextShape && (
+                      <ChordDiagram shape={nextShape} name={nextEv.chord} instrumentLabel={INSTRUMENT_LABEL[instrument]} card={false} className="cp-next-diagram" />
+                    )}
+                    <div className="cp-countdown" data-testid="cp-countdown">
+                      {countdownText(upcoming.beats)}
+                    </div>
+                  </>
+                ) : (
+                  <div className="cp-countdown" data-testid="cp-countdown">
+                    最後一個和弦
+                  </div>
+                )}
+              </div>
+            </section>
+
+            <div className="cp-beats" role="img" aria-label={counting ? `預備拍，還有 ${display.countIn} 拍` : `第 ${beatInBar + 1} 拍，每小節 ${beatsPerBar} 拍`}>
+              {Array.from({ length: beatsPerBar }, (_, i) => (
+                <span key={i} className={`cp-beat${i === beatInBar ? ' is-on' : ''}${i === 0 ? ' is-first' : ''}`}>
+                  {i + 1}
+                </span>
+              ))}
+            </div>
+
+            <div className="cp-strum">
+              <div className="cp-strum-steps" role="img" aria-label={`刷法：${pattern.label} ${strumArrows(pattern)}`}>
+                {pattern.steps.map((s, i) => (
+                  <span
+                    key={i}
+                    className={`cp-stroke${i === step ? ' is-on' : ''}${s === '-' ? ' is-rest' : ''}${i % pattern.perBeat === 0 ? ' is-beat' : ''}`}
+                  >
+                    {s === 'D' ? '↓' : s === 'U' ? '↑' : '·'}
+                  </span>
+                ))}
+              </div>
+              <label className="cp-strum-pick">
+                <span className="sr-only">刷法</span>
+                <select
+                  className="cp-select"
+                  value={pattern.id}
+                  onChange={(e) => updateSettings({ patterns: { ...settings.patterns, [sigKey]: e.target.value } })}
+                  aria-label="刷法"
+                >
+                  {patterns.map((pt) => (
+                    <option key={pt.id} value={pt.id}>
+                      {pt.label}　{strumArrows(pt)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            <div className="cp-transport">
+              <button type="button" className="cp-btn" onClick={restart} aria-label={loop ? '回到這段開頭' : '從頭開始'}>
+                ⏮<span className="cp-btn-text">從頭</span>
+              </button>
+              <button
+                type="button"
+                className="cp-btn cp-play"
+                onClick={toggle}
+                aria-label={playing ? '暫停' : '播放'}
+                data-testid="cp-play"
+              >
+                {playing ? '❚❚' : '▶'}
+                <span className="cp-btn-text">{playing ? '暫停' : '播放'}</span>
+              </button>
+              <button
+                type="button"
+                className={`cp-btn${loop ? ' is-on' : ''}`}
+                onClick={toggleLoop}
+                aria-pressed={!!loop}
+                disabled={!loop && loopLine < 0}
+                aria-label="重複這一行"
+              >
+                🔁<span className="cp-btn-text">重複</span>
+              </button>
+              <button type="button" className={`cp-btn${full ? ' is-on' : ''}`} onClick={() => setFull(!full)} aria-pressed={full} aria-label="滿版">
+                ⛶<span className="cp-btn-text">滿版</span>
+              </button>
+            </div>
+
+            <div className="cp-tempo" role="group" aria-label="速度">
+              <button type="button" className="cp-btn" aria-label="慢一點" onClick={() => setTempo((t) => clampTempo(t - TEMPO_STEP))} disabled={tempo <= MIN_TEMPO}>
+                −
+              </button>
+              <output className="cp-tempo-value" data-testid="cp-tempo">
+                {tempo}
+                <small> BPM</small>
+              </output>
+              <button type="button" className="cp-btn" aria-label="快一點" onClick={() => setTempo((t) => clampTempo(t + TEMPO_STEP))} disabled={tempo >= MAX_TEMPO}>
+                +
+              </button>
+            </div>
+
+            <p className="cp-status" role="status" data-testid="cp-status">
+              {status}
+            </p>
+
+            {!mobile && (
+              <section className="cp-settings" aria-label="設定">
+                {settingsPanel}
+              </section>
+            )}
+          </div>
+
+          <div className="cp-sheet" ref={sheetRef} aria-label="和弦譜" role="region" tabIndex={0}>
+            <SheetView
+              sheet={view.sheet}
+              activeLine={cur?.line ?? -1}
+              activeSegment={cur?.segment ?? -1}
+              loopLine={loop?.line ?? -1}
+              onLine={(line) => {
+                const first = events.find((e) => e.line === line);
+                if (first) seekTo(first.startBeat);
+              }}
+            />
+          </div>
+
+          {/* 手機：設定收在譜的下面，第一個畫面留給和弦與譜 */}
+          {mobile && (
+            <details className="cp-settings">
+              <summary>更多設定：預備拍、節拍器、移調、移調夾、簡化</summary>
+              {settingsPanel}
+            </details>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Toggle({ label, hint, on, onChange }: { label: string; hint?: string; on: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button type="button" className={`cp-toggle${on ? ' is-on' : ''}`} aria-pressed={on} onClick={() => onChange(!on)}>
+      <span className="cp-toggle-box" aria-hidden />
+      <span className="cp-toggle-text">
+        {label}
+        {hint ? <small>{hint}</small> : null}
+      </span>
+    </button>
+  );
+}
+
+function lineText(line: SheetLine): string {
+  if (line.kind !== 'lyrics' && line.kind !== 'bars') return '';
+  return line.segments.map((s) => `${s.chord ?? ''} ${s.text}`).join(' ').replace(/\s+/g, ' ').trim();
+}
+
+function SheetView({
+  sheet,
+  activeLine,
+  activeSegment,
+  loopLine,
+  onLine,
+}: {
+  sheet: ChordSheet;
+  activeLine: number;
+  activeSegment: number;
+  loopLine: number;
+  onLine?: (line: number) => void;
+}) {
+  const out: ReactNode[] = [];
+  sheet.lines.forEach((line, i) => {
+    switch (line.kind) {
+      case 'section':
+        out.push(
+          <div key={i} className="cp-sec">
+            {line.label}
+          </div>,
+        );
+        return;
+      case 'comment':
+        out.push(
+          <div key={i} className="cp-comment">
+            {line.text}
+          </div>,
+        );
+        return;
+      case 'blank':
+        out.push(<div key={i} className="cp-blank" />);
+        return;
+      case 'lyrics':
+      case 'bars': {
+        const hasChord = line.segments.some((s) => s.chord !== undefined && !s.invalid);
+        const cls = `cp-line cp-${line.kind}${i === activeLine ? ' is-now' : ''}${i === loopLine ? ' is-loop' : ''}`;
+        const body =
+          line.kind === 'lyrics' ? (
+            line.segments.map((s, k) => (
+              <span key={k} className="cp-seg">
+                <span className={`cp-chord${s.invalid ? ' is-invalid' : ''}${i === activeLine && k === activeSegment ? ' is-now' : ''}`}>
+                  {s.chord ?? ' '}
+                </span>
+                <span className="cp-lyric">{s.text || ' '}</span>
+              </span>
+            ))
+          ) : (
+            <BarsLine segments={line.segments} active={i === activeLine ? activeSegment : -1} />
+          );
+        out.push(
+          hasChord && onLine ? (
+            <button key={i} type="button" data-line={i} className={cls} onClick={() => onLine(i)} title="從這一行開始">
+              {body}
+            </button>
+          ) : (
+            <div key={i} data-line={i} className={cls} aria-label={lineText(line) || undefined}>
+              {body}
+            </div>
+          ),
+        );
+        return;
+      }
+      default:
+        return;
+    }
+  });
+  return <div className="cp-sheet-inner">{out}</div>;
+}
+
+function BarsLine({ segments, active }: { segments: Segment[]; active: number }) {
+  const bars: { k: number; chord?: string; invalid?: boolean }[][] = [];
+  segments.forEach((s, k) => {
+    const b = s.bar ?? 0;
+    while (bars.length <= b) bars.push([]);
+    if (s.chord !== undefined) bars[b].push({ k, chord: s.chord, invalid: s.invalid });
+  });
+  return (
+    <span className="cp-barline">
+      <span className="cp-bar-sep">|</span>
+      {bars.map((bar, b) => (
+        <span key={b} className="cp-bar">
+          {bar.length ? (
+            bar.map((c) => (
+              <span key={c.k} className={`cp-chord${c.invalid ? ' is-invalid' : ''}${c.k === active ? ' is-now' : ''}`}>
+                {c.chord}
+              </span>
+            ))
+          ) : (
+            <span className="cp-chord is-hold">%</span>
+          )}
+          <span className="cp-bar-sep">|</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** 播放中讓螢幕不要自動變暗（Screen Wake Lock）；不支援就算了 */
+function useWakeLock(active: boolean) {
+  useEffect(() => {
+    if (!active) return;
+    const nav = navigator as Navigator & { wakeLock?: { request(type: 'screen'): Promise<{ release(): Promise<void> }> } };
+    if (!nav.wakeLock) return;
+    let lock: { release(): Promise<void> } | null = null;
+    let live = true;
+    const acquire = () => {
+      if (document.visibilityState !== 'visible') return;
+      nav.wakeLock!
+        .request('screen')
+        .then((l) => {
+          if (live) lock = l;
+          else l.release().catch(() => {});
+        })
+        .catch(() => {});
+    };
+    acquire();
+    // 切到別的分頁會自動放掉，回來再要一次
+    const onVis = () => document.visibilityState === 'visible' && acquire();
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      live = false;
+      document.removeEventListener('visibilitychange', onVis);
+      lock?.release().catch(() => {});
+    };
+  }, [active]);
+}
+
+/** 滿版：先用 CSS 蓋滿視窗（iPhone 沒有全螢幕 API），瀏覽器支援時再進全螢幕 */
+function useFullView(ref: RefObject<HTMLDivElement | null>): [boolean, (v: boolean) => void] {
+  const [full, setFullState] = useState(false);
+  const set = useCallback(
+    (v: boolean) => {
+      setFullState(v);
+      const el = ref.current;
+      try {
+        if (v && el?.requestFullscreen && !document.fullscreenElement) el.requestFullscreen().catch(() => {});
+        if (!v && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      } catch {}
+    },
+    [ref],
+  );
+  useEffect(() => {
+    // 用瀏覽器的方式（Esc、返回手勢）離開全螢幕時，滿版也一起關
+    const onFs = () => {
+      if (!document.fullscreenElement) setFullState(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setFullState(false);
+    document.addEventListener('fullscreenchange', onFs);
+    addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFs);
+      removeEventListener('keydown', onKey);
+    };
+  }, []);
+  useEffect(() => {
+    document.documentElement.classList.toggle('cp-full-open', full);
+    return () => document.documentElement.classList.remove('cp-full-open');
+  }, [full]);
+  return [full, set];
+}

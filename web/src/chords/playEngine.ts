@@ -1,0 +1,224 @@
+/**
+ * 跟彈的拍子時鐘與節拍器。拍子由 AudioContext 的時鐘推算（不靠 setInterval 計時，不會越走越偏）；
+ * 計時器只負責「往前預排一小段節拍器聲音」與畫面更新。沒有 AudioContext 時退回 performance.now()，
+ * 一樣能跟彈，只是沒有節拍器聲音。換算都在 playAlong.ts（有單元測試）。
+ */
+import { scheduleClick } from '../transcribe/metronome';
+import { beatAt, clickAccent, clickBeats, phaseAt, reanchor, timeAtBeat, wrapBeat, type Anchor, type Loop, type Phase } from './playAlong';
+
+/** 往前預排多久的節拍器（秒） */
+const LOOKAHEAD = 0.12;
+/** 按下播放到第一拍的緩衝（秒），讓第一下不會被切掉 */
+const START_DELAY = 0.1;
+
+export interface EngineConfig {
+  bpm: number;
+  totalBeats: number;
+  beatsPerBar: number;
+  metronome: boolean;
+  loop: Loop | null;
+}
+
+type AudioCtor = typeof AudioContext;
+
+export class PlayEngine {
+  private ctx: AudioContext | null = null;
+  private out: GainNode | null = null;
+  private anchor: Anchor | null = null;
+  private runStart = 0;
+  private countIn = 0;
+  private nextClick = 0;
+  private scheduled: OscillatorNode[] = [];
+  private timer: ReturnType<typeof setInterval> | null = null;
+  private raf = 0;
+  private cfg: EngineConfig;
+
+  constructor(
+    cfg: EngineConfig,
+    /** 每一畫面呼叫一次（播放中） */
+    private onFrame: (phase: Phase) => void,
+    /** 彈到最後（沒開重複段落時） */
+    private onEnd: () => void,
+  ) {
+    this.cfg = { ...cfg };
+  }
+
+  get playing(): boolean {
+    return this.anchor !== null;
+  }
+
+  private now(): number {
+    return this.ctx ? this.ctx.currentTime : performance.now() / 1000;
+  }
+
+  private async ensureAudio() {
+    if (!this.ctx) {
+      const Ctor: AudioCtor | undefined =
+        typeof window !== 'undefined'
+          ? window.AudioContext ?? (window as unknown as { webkitAudioContext?: AudioCtor }).webkitAudioContext
+          : undefined;
+      if (!Ctor) return;
+      try {
+        this.ctx = new Ctor();
+        this.out = this.ctx.createGain();
+        this.out.gain.value = 1;
+        this.out.connect(this.ctx.destination);
+      } catch {
+        this.ctx = null;
+        this.out = null;
+        return;
+      }
+    }
+    // 沒有 resume 的話 currentTime 可能停著不動
+    if (this.ctx.state !== 'running') {
+      try {
+        await this.ctx.resume();
+      } catch {}
+    }
+    // 還是跑不起來（例如瀏覽器擋自動播放）就退回 performance.now()，至少畫面能跟彈
+    if (this.ctx.state !== 'running') {
+      this.ctx.close().catch(() => {});
+      this.ctx = null;
+      this.out = null;
+    }
+  }
+
+  /** 從歌曲第 start 拍開始，先數 countIn 拍預備 */
+  async play(start: number, countIn: number) {
+    this.stopTimers();
+    await this.ensureAudio();
+    this.runStart = start;
+    this.countIn = countIn;
+    this.anchor = { time: this.now() + START_DELAY, beat: start - countIn, bpm: this.cfg.bpm };
+    this.nextClick = Math.ceil(start - countIn);
+    this.pump();
+    this.timer = setInterval(() => this.pump(), 25);
+    const frame = () => {
+      if (!this.anchor) return;
+      this.tick();
+      this.raf = requestAnimationFrame(frame);
+    };
+    this.raf = requestAnimationFrame(frame);
+    this.tick();
+  }
+
+  /** 暫停，回傳停在歌曲第幾拍（預備拍中暫停就是 runStart） */
+  pause(): number {
+    const pos = this.position();
+    this.stopTimers();
+    this.cancelClicks();
+    this.anchor = null;
+    return pos;
+  }
+
+  /** 目前的歌曲拍（預備拍中是 runStart） */
+  position(): number {
+    if (!this.anchor) return this.runStart;
+    const raw = beatAt(this.anchor, this.now());
+    if (raw < this.runStart) return this.runStart;
+    return wrapBeat(raw, this.cfg.loop);
+  }
+
+  /** 播放中跳到第 beat 拍，不再數預備拍 */
+  seek(beat: number) {
+    if (!this.anchor) {
+      this.runStart = beat;
+      return;
+    }
+    this.cancelClicks();
+    const t = this.now();
+    this.anchor = { time: t, beat, bpm: this.cfg.bpm };
+    this.runStart = beat;
+    this.countIn = 0;
+    this.nextClick = Math.ceil(beat);
+    this.tick();
+  }
+
+  setBpm(bpm: number) {
+    if (bpm === this.cfg.bpm) return;
+    this.cfg.bpm = bpm;
+    if (!this.anchor) return;
+    const t = this.now();
+    this.anchor = reanchor(this.anchor, t, bpm);
+    this.cancelClicks();
+    this.nextClick = Math.ceil(beatAt(this.anchor, t));
+  }
+
+  /** 換重複段落：先把目前位置折回舊段落裡，接著從同一個位置繼續 */
+  setLoop(loop: Loop | null) {
+    if (this.anchor) {
+      const t = this.now();
+      const raw = beatAt(this.anchor, t);
+      if (raw >= this.runStart) {
+        const pos = wrapBeat(raw, this.cfg.loop);
+        this.anchor = { time: t, beat: pos, bpm: this.cfg.bpm };
+        this.runStart = Math.min(this.runStart, pos);
+        this.cancelClicks();
+        this.nextClick = Math.ceil(pos);
+      }
+    }
+    this.cfg.loop = loop;
+  }
+
+  setMetronome(on: boolean) {
+    this.cfg.metronome = on;
+    if (!on) this.cancelClicks();
+  }
+
+  setSheet(totalBeats: number, beatsPerBar: number) {
+    this.cfg.totalBeats = totalBeats;
+    this.cfg.beatsPerBar = beatsPerBar;
+  }
+
+  dispose() {
+    this.pause();
+    this.ctx?.close().catch(() => {});
+    this.ctx = null;
+    this.out = null;
+  }
+
+  private tick() {
+    if (!this.anchor) return;
+    const raw = Math.max(beatAt(this.anchor, this.now()), this.runStart - this.countIn);
+    const phase = phaseAt(raw, this.runStart, this.cfg.totalBeats, this.cfg.loop);
+    if (phase.kind === 'end') {
+      this.pause();
+      this.runStart = 0;
+      this.onEnd();
+      return;
+    }
+    this.onFrame(phase);
+  }
+
+  private pump() {
+    if (!this.anchor || !this.ctx || !this.out) return;
+    const horizon = this.ctx.currentTime + LOOKAHEAD;
+    const to = beatAt(this.anchor, horizon);
+    for (const k of clickBeats(this.nextClick, to)) {
+      this.nextClick = k + 1;
+      if (!this.cfg.metronome) continue;
+      // 歌曲結束之後不響（重複段落時不會結束）
+      if (!this.cfg.loop && k >= this.runStart && k >= this.cfg.totalBeats) continue;
+      const when = Math.max(timeAtBeat(this.anchor, k), this.ctx.currentTime);
+      const accent = clickAccent(k, this.runStart, this.countIn, this.cfg.beatsPerBar, this.cfg.loop);
+      this.scheduled.push(scheduleClick(this.ctx, this.out, when, accent));
+    }
+    if (this.scheduled.length > 32) this.scheduled.splice(0, this.scheduled.length - 32);
+  }
+
+  private cancelClicks() {
+    for (const osc of this.scheduled) {
+      try {
+        osc.disconnect();
+      } catch {}
+    }
+    this.scheduled = [];
+  }
+
+  private stopTimers() {
+    if (this.timer !== null) clearInterval(this.timer);
+    this.timer = null;
+    if (this.raf) cancelAnimationFrame(this.raf);
+    this.raf = 0;
+  }
+}
