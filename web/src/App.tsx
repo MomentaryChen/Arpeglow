@@ -27,6 +27,7 @@ import { ChordEditorPage } from './chords/ChordEditorPage';
 const TranscribePage = lazy(() => import('./transcribe/TranscribePage'));
 const MidiPreviewPage = lazy(() => import('./transcribe/MidiPreviewPage'));
 const TunerPage = lazy(() => import('./tuner/TunerPage'));
+const ChordPlayPage = lazy(() => import('./chords/ChordPlayPage'));
 
 /** 只屬於鋼琴（MIDI）模式的頁面；換到別的練習模式時離開這些頁面 */
 const NOTES_ONLY_PATHS = ['/midi', '/practice', '/transcribe'];
@@ -314,6 +315,10 @@ function PublicApp() {
       </Suspense>
     ) : path === '/practice' ? (
       <PracticeLogPage />
+    ) : path === '/chords/play' ? (
+      <Suspense fallback={<div className="empty">載入和弦跟彈…</div>}>
+        <ChordPlayPage />
+      </Suspense>
     ) : path === '/chords' ? (
       <ChordHubPage profile={profile} />
     ) : path === '/chords/edit' ? (

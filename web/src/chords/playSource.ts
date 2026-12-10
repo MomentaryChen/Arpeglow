@@ -1,0 +1,123 @@
+/**
+ * 跟彈頁要彈的譜從哪裡來：內建示範曲（?demo=<id>）或使用者存在這台裝置上的和弦譜（?id=<sheetId>）。
+ *
+ * 使用者的譜存在 IndexedDB，由「我的和弦譜」寫入；這裡只讀。兩邊約定的格式：
+ *   資料庫 arpeglow-chord-sheets、版本 1、object store `sheets`（keyPath `id`），
+ *   每筆 { id, title, text, instrument?, createdAt, updatedAt }，text 是和弦譜原文。
+ * 跟彈頁可能比編輯頁先打開資料庫，所以 onupgradeneeded 也建立一模一樣的 store。
+ */
+import { demoChordSong } from '@arpeglow/midi-core/demoChordSongs';
+
+export const SHEET_DB = 'arpeglow-chord-sheets';
+export const SHEET_DB_VERSION = 1;
+export const SHEET_STORE = 'sheets';
+
+export interface StoredSheet {
+  id: string;
+  title: string;
+  text: string;
+  instrument?: 'guitar' | 'ukulele';
+  createdAt: number;
+  updatedAt: number;
+}
+
+export type LoadResult =
+  | { status: 'ok'; sheet: StoredSheet }
+  /** 資料庫裡沒有這個 id */
+  | { status: 'missing' }
+  /** 這個瀏覽器不能用 IndexedDB（不支援、隱私模式擋掉、開啟失敗） */
+  | { status: 'unavailable' };
+
+function openDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    let req: IDBOpenDBRequest;
+    try {
+      if (typeof indexedDB === 'undefined' || !indexedDB) throw new Error('no indexedDB');
+      req = indexedDB.open(SHEET_DB, SHEET_DB_VERSION);
+    } catch (e) {
+      reject(e);
+      return;
+    }
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(SHEET_STORE)) db.createObjectStore(SHEET_STORE, { keyPath: 'id' });
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error ?? new Error('open failed'));
+    req.onblocked = () => reject(new Error('blocked'));
+  });
+}
+
+function isStoredSheet(v: unknown): v is StoredSheet {
+  const o = v as StoredSheet | null;
+  return !!o && typeof o === 'object' && typeof o.id === 'string' && typeof o.text === 'string';
+}
+
+/** 讀一份使用者的和弦譜（唯讀） */
+export async function loadSheet(id: string): Promise<LoadResult> {
+  let db: IDBDatabase;
+  try {
+    db = await openDb();
+  } catch {
+    return { status: 'unavailable' };
+  }
+  try {
+    if (!db.objectStoreNames.contains(SHEET_STORE)) return { status: 'missing' };
+    const value = await new Promise<unknown>((resolve, reject) => {
+      const req = db.transaction(SHEET_STORE, 'readonly').objectStore(SHEET_STORE).get(id);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    if (!isStoredSheet(value)) return { status: 'missing' };
+    return { status: 'ok', sheet: { ...value, title: typeof value.title === 'string' ? value.title : '' } };
+  } catch {
+    return { status: 'unavailable' };
+  } finally {
+    db.close();
+  }
+}
+
+/** 網址參數指到的來源 */
+export type PlaySourceRef = { kind: 'demo'; id: string } | { kind: 'sheet'; id: string } | { kind: 'none' };
+
+export function sourceFromSearch(search: string): PlaySourceRef {
+  const q = new URLSearchParams(search);
+  const demo = q.get('demo');
+  if (demo) return { kind: 'demo', id: demo };
+  const id = q.get('id');
+  if (id) return { kind: 'sheet', id };
+  return { kind: 'none' };
+}
+
+/** 準備好要彈的譜 */
+export interface PlayableSource {
+  kind: 'demo' | 'sheet';
+  id: string;
+  title: string;
+  text: string;
+  instrument?: 'guitar' | 'ukulele';
+}
+
+export type ResolveResult =
+  | { status: 'ok'; source: PlayableSource }
+  | { status: 'unknownDemo'; id: string }
+  | { status: 'missing'; id: string }
+  | { status: 'unavailable' }
+  | { status: 'none' };
+
+export async function resolveSource(ref: PlaySourceRef): Promise<ResolveResult> {
+  if (ref.kind === 'none') return { status: 'none' };
+  if (ref.kind === 'demo') {
+    const song = demoChordSong(ref.id);
+    return song
+      ? { status: 'ok', source: { kind: 'demo', id: song.id, title: song.title, text: song.sheet } }
+      : { status: 'unknownDemo', id: ref.id };
+  }
+  const r = await loadSheet(ref.id);
+  if (r.status === 'ok')
+    return {
+      status: 'ok',
+      source: { kind: 'sheet', id: r.sheet.id, title: r.sheet.title, text: r.sheet.text, instrument: r.sheet.instrument },
+    };
+  return r.status === 'missing' ? { status: 'missing', id: ref.id } : { status: 'unavailable' };
+}
