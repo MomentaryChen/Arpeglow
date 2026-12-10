@@ -103,6 +103,10 @@ only for the top 5.
 | `coverage.ts` | Follow-up: coverage by tier, link precision, query sensitivity; writes `coverage-results.json` |
 | `hand-labels-tiers.json` | Follow-up: blind hand labels for 47 links (video ID, URL hash, host, tier) |
 | `coverage-results.json` | Follow-up: aggregate counts only |
+| `titleonly.ts` | Title-only follow-up: songs, templates, and the fetch step with a hard-capped ledger |
+| `titleonly-analyze.ts` | Title-only follow-up: compares both caches; writes `titleonly-results.json` |
+| `hand-labels-titleonly.json` | Title-only follow-up: hand labels for videos of a different song (video IDs only) |
+| `titleonly-results.json` | Title-only follow-up: counts and video IDs only |
 
 ```bash
 # Needs YOUTUBE_API_KEY in ENV_FILE (default: server/.env of this checkout); the key is never printed.
@@ -114,6 +118,10 @@ npx tsx docs/research/chord-sheet-sources/analyze.ts          # offline, writes 
 npx tsx docs/research/chord-sheet-sources/analyze.ts --dump <dir-outside-repo>   # per-video detail for hand checks
 npx tsx docs/research/chord-sheet-sources/coverage.ts         # offline, writes coverage-results.json
 npx tsx docs/research/chord-sheet-sources/coverage.ts --sample <dir-outside-repo>  # blind link sample for hand labels
+# Title-only follow-up: its own cache folder, never the one above; fetch stops before 4,300 units
+export TITLEONLY_CACHE_DIR=/path/outside/repo/chord-sources-raw-titleonly
+npx tsx docs/research/chord-sheet-sources/titleonly.ts fetch --allow-network
+npx tsx docs/research/chord-sheet-sources/titleonly.ts analyze      # offline, reads both caches
 ```
 
 The scripts never call the API unless `fetch.ts` gets `--allow-network`. Without it, a cache
@@ -285,7 +293,8 @@ the main path.**
 
 - **The queries include the artist name, and the extra `regionCode` / `relevanceLanguage`
   parameters are not sent by the product today.** Both push relevance up, so a real user typing
-  just the title would likely see somewhat lower relevance.
+  just the title would likely see somewhat lower relevance. A later run measured this; see
+  [Follow-up: title-only queries](#follow-up-title-only-queries).
 - These are 20 well-known songs. Less popular songs will have fewer tutorials and fewer sheets.
 - This is one snapshot (2026-12-10). YouTube ranking changes over time.
 - One person labelled everything, and the quality labels were not blind (they came after the
@@ -486,7 +495,9 @@ These are weak signals from titles, not from queries. Recommendations:
 The language of the template could follow the input script (Han characters → Mandarin words).
 That is also untested.
 
-### Quota plan for a real check (not run)
+### Quota plan for a real check
+
+The minimal plan below was run later; see [Follow-up: title-only queries](#follow-up-title-only-queries).
 
 `search.list` costs 100 units and `videos.list` 1 unit per 50 IDs, so a search costs 101.
 Comments are not needed (tiers use descriptions only). The daily quota of 10,000 units is shared
@@ -519,3 +530,181 @@ in a separate folder so the two sets never mix.
 - One person labelled the precision sample, and n = 47. Japanese paid words and one-word paths
   are known gaps.
 - The same 20 popular songs, one snapshot, and queries that included the artist (see above).
+
+## Follow-up: title-only queries
+
+Run on 2026-12-10 with **4,040 quota units**: 40 × `search.list` and 40 × `videos.list`, and no
+comments. The earlier queries carried the artist and the `regionCode` / `relevanceLanguage`
+parameters, which the product does not send. In the product, the query is only what the user
+types plus the instrument words. This run measures that case and compares two templates per
+language and instrument.
+
+**Result in one line:** dropping the artist did not change coverage. 15 of 20 searches have a
+tier 1–3 video in the top 10, the same as with the artist. Common titles do pull in other songs,
+6 to 15 of 200 top-10 slots, but only one search lost its sheet because of it. Neither template
+won clearly. **Recommendation: keep `<title> 吉他 和弦` / `<title> 烏克麗麗 和弦` and
+`<title> guitar chords` / `<title> ukulele chords`. Do not add a separate artist field. Put an
+"add the artist if the title is common" hint in the search box instead.** Details are under
+[What this means for the product](#what-this-means-for-the-product).
+
+### Method
+
+- **Songs.** 10 of the 20: the common titles 晴天 (sunny day), 再見 (goodbye), Perfect,
+  Hallelujah, Let It Be and Stand By Me, and the controls 小幸運, 愛人錯過, 倔強 and Wonderwall.
+  That is 5 Mandarin and 5 English songs, so **each language × instrument has 5 songs**, not 10.
+- **Queries.** The title only, with no artist, plus one of two templates:
+
+  | Mode | A (the earlier template, without the artist) | B (the "worth testing" one) |
+  |---|---|---|
+  | Mandarin guitar | `<title> 吉他 和弦` (guitar chords) | `<title> 吉他譜` (guitar sheet) |
+  | Mandarin ukulele | `<title> 烏克麗麗 和弦` (ukulele chords) | `<title> 烏克麗麗 譜` (ukulele sheet) |
+  | English guitar | `<title> guitar chords` | `<title> easy guitar chords` |
+  | English ukulele | `<title> ukulele chords` | `<title> easy ukulele chords` |
+
+- **Parameters.** Exactly those of `server/src/youtube.ts`: `part=snippet`, `type=video`,
+  `videoEmbeddable=true`, `maxResults=50` and `safeSearch=moderate`, with no `order`,
+  `regionCode` or `relevanceLanguage`.
+- **Quota.** [`titleonly.ts`](titleonly.ts) caches every response in its own folder, separate
+  from the earlier cache. It charges a ledger *before* each request and stops before the ledger
+  would pass 4,300 units, whatever `--budget` says. A pre-flight refuses to start if the missing
+  calls would pass the cap. Both templates of a song × instrument run back to back. One search
+  was fetched and rerun first, to check that a rerun costs 0.
+- **Baseline.** The "earlier" figures below are recomputed from the earlier cache, for the same
+  10 songs, with the same code: [`titleonly-analyze.ts`](titleonly-analyze.ts). Both sides use
+  the tiers from [`tiers.ts`](tiers.ts) **without the cross-song URL rule**, because one product
+  search cannot apply it. So they differ from the 20-song figures in
+  [Coverage](#coverage) above.
+- **Relevance.** This is the same check as before, `relevance()` in `detect.ts`: the title
+  contains the song title and names the instrument. It is a substring test, so 再見的時候 counts
+  as 再見.
+- **Song identity.** Every relevant top-10 video was read by hand, from its title and channel:
+  the 40 new searches and the 20 earlier ones for the same songs. Each was put in one class:
+  - **other**: a different song with the same or a containing title, listed in
+    [`hand-labels-titleonly.json`](hand-labels-titleonly.json);
+  - **unclear**: one video;
+  - **target**: the title, channel or description names the song's artist, or a famous
+    performer of the same song (Jeff Buckley for Hallelujah);
+  - **unnamed**: no artist named.
+
+  Unnamed videos are probably the right song but are not confirmed. One person labelled
+  everything, and not blind.
+
+### Coverage: title-only vs. with the artist
+
+Searches with a tier 1–3 video among the top 10 relevant results (5 per mode, 20 in all):
+
+| | zh guitar | zh ukulele | en guitar | en ukulele | All |
+|---|---|---|---|---|---|
+| Earlier (title + artist, region and language parameters) | 4 | 3 | 4 | 4 | **15** |
+| Title only, template A | 4 | 3 | 4 | 4 | **15** |
+| Title only, template B | 4 | 3 | 4 | 4 | **15** |
+| ... counting only videos confirmed as the right song (A / B) | 4 / 4 | 3 / 3 | 4 / 4 | 4 / 4 | 15 / 15 |
+
+| All 20 searches | Earlier | A | B |
+|---|---|---|---|
+| Best tier 1 / 2 / 3 | 7 / 7 / 1 | 7 / 7 / 1 | 5 / 10 / 0 |
+| Only paid or gated / nothing | 3 / 2 | 3 / 2 | 4 / 1 |
+| Median position of the first tier 1–3 video | 5 | 3 | 4 |
+| First tier 1–3 video within the top 3 | 3 | 8 | 6 |
+| Tier 1–3 videos in all top 10s | 25 | 27 | 21 |
+| Relevant videos in YouTube's raw top 10 (of 200) | 173 | 183 | 176 |
+| Other-song videos in the relevant top 10 (of about 200) | 0 | 15 | 6 |
+| Relevant top-10 videos that name no artist | 18 | 25 | 18 |
+
+- **Coverage is unchanged in total, but individual searches change.**
+  - Template A lost 再見 guitar, where other songs filled the top 10, and Wonderwall guitar,
+    where the earlier tier 1 video at position 9 dropped out. It gained 倔強 guitar (a free sheet
+    at position 1) and Hallelujah guitar (earlier: only paid).
+  - Template B lost Wonderwall guitar and Perfect ukulele, and gained Hallelujah guitar and
+    Let It Be ukulele.
+- **The first sheet came earlier, not later.** The median position fell from 5 to 3 (A), and
+  8 of 20 searches have a sheet in the top 3 (earlier: 3). With 20 searches and the earlier
+  query also differing in its region parameters, read this as "no worse", not as an improvement.
+- **The results are largely the same videos.** A title-only search shares a median of 7 (A)
+  and 6 (B) of its 10 relevant top-10 videos with the earlier search for the same song.
+  Templates A and B share a median of 6.
+- **Raw relevance went up.** 183 of the 200 raw top-10 results are relevant (earlier: 173).
+  The artist word was pulling in other songs by the same artist, which title-only queries avoid.
+- None of the 73 tier 1–3 top-10 videos across the three runs (25, 27 and 21) is for a
+  different song. All but one name the artist in the title, channel or description. That
+  fits: a teacher who posts a sheet tends to write a full description.
+
+### Which template wins
+
+Each song × instrument was scored A against B. The order of the checks: a right-song tier 1–3
+video in the top 10, then its position, then the number of such videos.
+
+| Mode (5 songs) | A wins | B wins | Tie | Notes |
+|---|---|---|---|---|
+| Mandarin guitar | 3 | 1 | 1 | A: 12 tier 1–3 videos, B: 6. But A's 再見 search is half other songs (5 of 10), and B's is clean. |
+| Mandarin ukulele | 2 | 1 | 2 | B is less relevant (34 of 50 raw top-10 results, A 43). `再見 烏克麗麗 譜` returned only 2 relevant videos in 50: mostly music videos and lyrics. |
+| English guitar | 1 | 2 | 2 | Same coverage, 7 vs 5 other-song videos. |
+| English ukulele | 2 | 3 | 0 | Same coverage and positions. |
+
+**No template is clearly better, and with 5 songs per mode no difference here is meaningful.**
+For Mandarin, A (和弦) is at least as good, and B (譜) has one failure that matters: 再見 on
+ukulele. For English, "easy" changes almost nothing (A and B share 5 to 9 of their 10 videos). It also
+leans the results toward simplified versions.
+
+### Do common titles pull in other songs?
+
+Other-song videos among the 10 relevant results, template A / B (earlier: 0 for every search):
+
+| Song | Guitar | Ukulele | What they are |
+|---|---|---|---|
+| 再見 | 5 / 0 | 2 / 1 | 再見的時候, 啊朋友再见 (Bella Ciao), 再见杰克, 再见只是陌生人, 珍重再見 (Aloha ʻOe), 說了再見 |
+| Hallelujah | 4 / 2 | 0 / 0 | Bamboo's "Hallelujah" (a different song), Justin Bieber's "Everything Hallelujah" |
+| Stand By Me | 2 / 2 | 0 / 0 | Oasis's "Stand By Me" |
+| Perfect | 1 / 1 | 0 / 0 | Simple Plan's "Perfect" |
+| 晴天, Let It Be | 0 | 0 | |
+| 倔強 (control) | 1 / 0 | 0 / 0, plus 1 unclear | 陳綺貞's 倔強愛情的勝利 |
+
+- The pollution is real but narrow. Under template A, 14 of the 120 top-10 slots for the six
+  common titles are other songs. Most come from two searches: 再見 guitar (5) and Hallelujah
+  guitar (4). 晴天 and Let It Be, though common words, were not polluted: one famous song owns
+  the title.
+- Part of it is the relevance check rather than YouTube: 再見的時候 and 啊朋友再见 contain
+  再見. A whole-title match in Mandarin would drop some of these, but also real videos whose
+  titles wrap the name in other text.
+- Only one search lost coverage through it: 再見 guitar under template A. The earlier search had
+  a free sheet at position 4.
+
+**What an optional artist would buy.** With the artist, the earlier searches had no other-song
+videos at all. So an artist would clear 15 (A) or 6 (B) of 200 slots, and restore one of 20
+searches. The comparison mixes the artist with the region and language parameters, so this is
+an upper bound on what the artist alone does. The cost is a second input that most users would
+leave empty, and the artist word pulls in other songs by the same artist (the earlier relevance
+was lower).
+
+### What this means for the product
+
+1. **Keep the tested templates:** `<input> 吉他 和弦`, `<input> 烏克麗麗 和弦`,
+   `<input> guitar chords` and `<input> ukulele chords`. Here `<input>` is what the user types.
+   Neither alternative did better, and `烏克麗麗 譜` failed badly once. Do not add "easy".
+2. **No separate artist field.** Pollution costs about 1 search in 20, and only for a few
+   common titles. A hint in the one search box ("歌名，常見歌名可加歌手" (song title; add the
+   artist for common titles)) gives users the same fix at no cost. The query passes the input
+   through, so "再見 張震嶽" already works.
+3. **Not needed:** `regionCode` and `relevanceLanguage`. Title-only results without them were as
+   relevant as the earlier ones, and mostly the same videos.
+4. **When ranking by tier**, a right-song check is not needed for the sheet itself (all but
+   one tier 1–3 video named its artist, and none was another song). Other-song videos still take list space, so a later step
+   could group videos by the artist named in their titles.
+
+### Caveats for this follow-up
+
+- **n = 5 songs per mode**, all well known. The template comparison cannot show a small
+  difference, and less popular songs may behave differently.
+- The searches ran from a machine in Taiwan. Production calls the API from a US server. Without
+  `regionCode`, YouTube may still weight results by the caller's location. This was not checked.
+- The earlier queries differ in two ways: the artist, and the region and language parameters.
+  This run cannot separate the two.
+- Identity labels are one person's reading of titles and channels, not blind, and the class
+  "unnamed" (no artist in title, channel or description) was not resolved.
+- Tiers are the heuristic from [How a link gets a tier](#how-a-link-gets-a-tier). 14 of 19
+  sampled free links were right there, so a "covered" search may still lead to a paid or wrong
+  sheet.
+- One snapshot. The earlier searches ran about an hour before these, on the previous
+  quota day (Pacific time), so the ranking had little time to change.
+- `titleonly-results.json` holds counts and video IDs only. Raw responses and the ledger stay
+  in the cache folder outside the repository.
