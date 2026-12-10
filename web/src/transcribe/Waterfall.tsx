@@ -3,13 +3,20 @@ import type { Note } from './engine';
 import { keyRect } from './PianoKeyboard';
 import { HAND_SPLIT, type Practice } from '@arpeglow/midi-core/practice'; // pragma: allowlist secret
 import { useTheme } from '../theme';
+import { FrameBudget, firstSounding, fxLevel, quantizeBlur, type FxPref } from './waterfallFx';
+import { clearGlowSprites, drawDot, drawFadeUp, drawGlow, drawRadialUp } from './waterfallSprites';
 
-/** 一種狀態的顏色：base 音符本體、hi 高光、rgb 光暈、spark 火花（後兩個是 "r,g,b"，方便配不同透明度） */
+/** 一種狀態的顏色：base 音符本體、hi 高光、rgb 光暈、spark 火花（後兩個是 "r,g,b"，方便配不同透明度）；fill 是 rgb(...)，先組好不用每格拼字串 */
 interface Tone {
   base: string;
   hi: string;
   rgb: string;
   spark: string;
+  fill: string;
+}
+
+function tone(base: string, hi: string, rgb: string, spark: string): Tone {
+  return { base, hi, rgb, spark, fill: `rgb(${rgb})` };
 }
 
 /** canvas 不吃 CSS 變數，深淺色各準備一組。深色用加色混合（越疊越亮），淺色底上加色會糊成白的，用一般混合 */
@@ -23,12 +30,13 @@ const PALETTE = {
     label: '#5b6377',
     blend: 'lighter' as GlobalCompositeOperation,
     outline: '#ffffff',
-    hot: 'rgba(255,255,255,0.6)',
-    right: { base: '#7c5cff', hi: '#cfc3ff', rgb: '140,110,255', spark: '214,203,255' },
-    left: { base: '#0ea5e9', hi: '#bae6fd', rgb: '56,189,248', spark: '186,230,253' },
-    on: { base: '#22c55e', hi: '#dcfce7', rgb: '74,222,128', spark: '200,255,220' },
-    wrong: { base: '#ef4444', hi: '#fecaca', rgb: '248,113,113', spark: '254,202,202' },
-    live: { base: '#f59e0b', hi: '#fef3c7', rgb: '251,191,36', spark: '254,240,180' },
+    /** 貼著琴鍵那段發白的光，最亮的透明度 */
+    hotA: 0.6,
+    right: tone('#7c5cff', '#cfc3ff', '140,110,255', '214,203,255'),
+    left: tone('#0ea5e9', '#bae6fd', '56,189,248', '186,230,253'),
+    on: tone('#22c55e', '#dcfce7', '74,222,128', '200,255,220'),
+    wrong: tone('#ef4444', '#fecaca', '248,113,113', '254,202,202'),
+    live: tone('#f59e0b', '#fef3c7', '251,191,36', '254,240,180'),
   },
   light: {
     bgTop: '#fbfbfe',
@@ -39,14 +47,16 @@ const PALETTE = {
     label: '#8a91a3',
     blend: 'source-over' as GlobalCompositeOperation,
     outline: '#1f2333',
-    hot: 'rgba(255,255,255,0.45)',
-    right: { base: '#6a46f5', hi: '#b7a4ff', rgb: '106,70,245', spark: '106,70,245' },
-    left: { base: '#0284c7', hi: '#7dd3fc', rgb: '2,132,199', spark: '2,132,199' },
-    on: { base: '#16a34a', hi: '#86efac', rgb: '22,163,74', spark: '22,163,74' },
-    wrong: { base: '#dc2626', hi: '#fca5a5', rgb: '220,38,38', spark: '220,38,38' },
-    live: { base: '#d97706', hi: '#fcd34d', rgb: '217,119,6', spark: '217,119,6' },
+    hotA: 0.45,
+    right: tone('#6a46f5', '#b7a4ff', '106,70,245', '106,70,245'),
+    left: tone('#0284c7', '#7dd3fc', '2,132,199', '2,132,199'),
+    on: tone('#16a34a', '#86efac', '22,163,74', '22,163,74'),
+    wrong: tone('#dc2626', '#fca5a5', '220,38,38', '220,38,38'),
+    live: tone('#d97706', '#fcd34d', '217,119,6', '217,119,6'),
   },
 };
+type Palette = (typeof PALETTE)['dark'];
+const WHITE = '255,255,255';
 
 interface Props {
   notes: Note[];
@@ -64,6 +74,18 @@ interface Props {
   paused?: boolean;
   /** 試聽時關掉的那隻手（跟樂譜 splitHands 的同一批物件）。練習中不看這個 */
   quiet?: Set<Note> | null;
+  /** 正在播放（或跟彈中）：只有這時候的畫格拿來判斷會不會太慢 */
+  running?: boolean;
+  /** 特效：auto（預設，太慢時自動改簡潔）、full、simple（不放火花與閃光、不畫柔光） */
+  effects?: FxPref;
+  /** auto 模式下因為畫面太慢自動改成簡潔特效時呼叫一次 */
+  onAutoSimple?: () => void;
+}
+
+/** 這次開網頁已經自動降級過：換一首曲子（元件重新掛載）不用再卡兩秒重新判斷。不寫進 localStorage */
+let autoSimpleSession = false;
+export function waterfallAutoSimple() {
+  return autoSimpleSession;
 }
 
 const NO_LIVE = new Set<number>();
@@ -71,6 +93,9 @@ const NO_LIVE = new Set<number>();
 const LIVE_H = 72;
 const TAU = Math.PI * 2;
 const MAX_PARTICLES = 320;
+const MAX_FLASHES = 64;
+/** 一格最多記幾個打光點（亮著的音） */
+const MAX_IMPACTS = 128;
 /** 位置一格前進超過這麼多秒當成跳轉（拖進度條），不放火花 */
 const JUMP_SEC = 0.25;
 /** 火花往下掉的加速度（px/s²） */
@@ -98,8 +123,24 @@ interface Flash {
 const FLASH_SEC = 0.38;
 
 interface Fx {
+  /** 預先配好的粒子池：前 nParticles 個是活的，死掉的跟最後一個交換，不用每格 new 物件 */
   particles: Particle[];
+  nParticles: number;
   flashes: Flash[];
+  nFlashes: number;
+  /** 這一格的打光點（亮著或要彈的音），也是重複用的陣列 */
+  impCx: Float64Array;
+  impW: Float64Array;
+  impStrength: Float64Array;
+  impTone: Tone[];
+  nImp: number;
+  /** canvas 目前用的像素倍率 */
+  dpr: number;
+  /** 每格不變的漸層（背景、底部光帶）：主題或高度變了才重建 */
+  gradKey: string;
+  bg: CanvasGradient | null;
+  band: CanvasGradient | null;
+  budget: FrameBudget;
   /** 上一格的時間（performance.now 的時基） */
   lastT: number;
   /** 上一次因為 props 改變而畫的時間：那段期間自己的 rAF 不重複畫 */
@@ -116,6 +157,23 @@ interface Fx {
 
 type Kind = 'plain' | 'lit' | 'target';
 
+const newParticle = (): Particle => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0, max: 1, size: 1, rgb: WHITE });
+const newFlash = (): Flash => ({ cx: 0, w: 0, age: 0, rgb: WHITE });
+
+function cachedGradients(f: Fx, g: CanvasRenderingContext2D, theme: string, c: Palette, H: number) {
+  const key = `${theme}|${H}`;
+  if (f.gradKey === key && f.bg && f.band) return;
+  f.gradKey = key;
+  const bg = g.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, c.bgTop);
+  bg.addColorStop(1, c.bgBottom);
+  const band = g.createLinearGradient(0, H - 34, 0, H);
+  band.addColorStop(0, `rgba(${c.on.rgb},0)`);
+  band.addColorStop(1, `rgba(${c.on.rgb},0.16)`);
+  f.bg = bg;
+  f.band = band;
+}
+
 const reduceMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 
 /**
@@ -124,19 +182,36 @@ const reduceMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-red
  *
  * 平常 props（播放位置）變了才畫；有火花、閃光或練習正在等使用者彈時，自己用 rAF 接著畫，
  * 所以停著等的時候畫面還是會動。都沒有東西在動就停下來。
+ *
+ * 效能：每格不建漸層、不用 shadowBlur（手機上很慢），光都是預先畫好的 sprite 用 drawImage 貼；
+ * 粒子、閃光用固定的池子；只看畫面內的音符。effects 是 auto 時，連續兩秒一格超過 20 ms 就自動改簡潔特效。
  */
-export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice = null, waiting = false, paused = false, quiet = null }: Props) {
+export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice = null, waiting = false, paused = false, quiet = null, running = false, effects = 'auto', onAutoSimple }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ w: 720, h: 320 });
   const theme = useTheme();
+  const [autoSimple, setAutoSimple] = useState(autoSimpleSession);
+  const level = fxLevel(effects, autoSimple, !!reduceMotion?.matches);
 
   // 每一格都讀最新的值（Practice 的 hit / wrong 是原地修改的，不能當 effect 的依賴）
-  const latest = useRef({ notes, position, pxPerSec, live, practice, waiting, paused, quiet, size, theme });
-  latest.current = { notes, position, pxPerSec, live, practice, waiting, paused, quiet, size, theme };
+  const latest = useRef({ notes, position, pxPerSec, live, practice, waiting, paused, quiet, size, theme, running, effects, autoSimple, onAutoSimple });
+  latest.current = { notes, position, pxPerSec, live, practice, waiting, paused, quiet, size, theme, running, effects, autoSimple, onAutoSimple };
   const fx = useRef<Fx>({
-    particles: [],
-    flashes: [],
+    particles: Array.from({ length: MAX_PARTICLES }, newParticle),
+    nParticles: 0,
+    flashes: Array.from({ length: MAX_FLASHES }, newFlash),
+    nFlashes: 0,
+    impCx: new Float64Array(MAX_IMPACTS),
+    impW: new Float64Array(MAX_IMPACTS),
+    impStrength: new Float64Array(MAX_IMPACTS),
+    impTone: [],
+    nImp: 0,
+    dpr: 0,
+    gradKey: '',
+    bg: null,
+    band: null,
+    budget: new FrameBudget(),
     lastT: 0,
     propT: 0,
     prevPos: position,
@@ -157,17 +232,8 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
     return () => ro.disconnect();
   }, []);
 
-  // 尺寸改變才重設 canvas 大小（重設會清空，也比較慢）
-  useEffect(() => {
-    const cv = canvasRef.current;
-    if (!cv) return;
-    const dpr = devicePixelRatio || 1;
-    cv.width = Math.round(size.w * dpr);
-    cv.height = Math.round(size.h * dpr);
-  }, [size]);
-
-  const drawRef = useRef<(now: number) => void>(() => {});
-  drawRef.current = (now: number) => {
+  const drawRef = useRef<(now: number, fromRaf?: boolean) => void>(() => {});
+  drawRef.current = (now: number, fromRaf = false) => {
     const s = latest.current;
     const f = fx.current;
     const cv = canvasRef.current;
@@ -178,40 +244,71 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
     }
     const { w: W, h: H } = s.size;
     const { notes, position, pxPerSec } = s;
-    const dpr = devicePixelRatio || 1;
+    const still = !!reduceMotion?.matches;
+    const lv = fxLevel(s.effects, s.autoSimple, still);
+
+    // 掉格偵測：只在 auto 模式、還沒降級時看，而且只看連續動畫的畫格（播放中，或自己的 rAF 在放火花、呼吸）。
+    // 停著拖進度條、點琴鍵時畫的那幾格間隔很長，不能算成掉格
+    if (s.effects === 'auto' && !s.autoSimple) {
+      if (!(s.running || fromRaf)) f.budget.pause();
+      else if (f.budget.frame(now)) {
+        autoSimpleSession = true;
+        setAutoSimple(true);
+        s.onAutoSimple?.();
+      }
+    }
+
+    // 像素倍率有上限；尺寸或倍率變了才重設 canvas 大小（重設會清空，也比較慢）
+    const dpr = Math.min(devicePixelRatio || 1, lv.maxDpr);
+    const pw = Math.round(W * dpr);
+    const ph = Math.round(H * dpr);
+    if (cv.width !== pw || cv.height !== ph) {
+      cv.width = pw;
+      cv.height = ph;
+    }
+    if (dpr !== f.dpr) {
+      f.dpr = dpr;
+      clearGlowSprites();
+    }
     const g = cv.getContext('2d')!;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.globalCompositeOperation = 'source-over';
     g.globalAlpha = 1;
-    g.shadowBlur = 0;
     const c = PALETTE[s.theme];
-    const still = !!reduceMotion?.matches;
+    cachedGradients(f, g, s.theme, c, H);
     const dt = f.lastT ? Math.min(0.05, Math.max(0, (now - f.lastT) / 1000)) : 0;
     f.lastT = now;
     const dPos = position - f.prevPos;
     const moving = dPos > 0 && dPos < JUMP_SEC;
     const prevPos = f.prevPos;
     f.prevPos = position;
+    if (!lv.sparks) f.nParticles = 0;
+    if (!lv.flashes) f.nFlashes = 0;
 
     const spark = (cx: number, w: number, tone: Tone, power: number) => {
-      if (still || f.particles.length >= MAX_PARTICLES) return;
+      if (!lv.sparks || f.nParticles >= MAX_PARTICLES) return;
+      const q = f.particles[f.nParticles++];
       const max = 0.35 + Math.random() * 0.55;
-      f.particles.push({
-        x: cx + (Math.random() - 0.5) * w,
-        y: H - 2,
-        vx: (Math.random() - 0.5) * 70 * power,
-        vy: -(50 + Math.random() * 130) * power,
-        life: max,
-        max,
-        size: 1 + Math.random() * 1.6,
-        rgb: tone.spark,
-      });
+      q.x = cx + (Math.random() - 0.5) * w;
+      q.y = H - 2;
+      q.vx = (Math.random() - 0.5) * 70 * power;
+      q.vy = -(50 + Math.random() * 130) * power;
+      q.life = max;
+      q.max = max;
+      q.size = 1 + Math.random() * 1.6;
+      q.rgb = tone.spark;
     };
     const burst = (pitch: number, tone: Tone) => {
-      if (still) return;
+      if (!lv.flashes) return;
       const r = keyRect(pitch, W);
       const cx = r.x + r.w / 2;
-      f.flashes.push({ cx, w: r.w, age: 0, rgb: tone.rgb });
+      if (f.nFlashes < MAX_FLASHES) {
+        const fl = f.flashes[f.nFlashes++];
+        fl.cx = cx;
+        fl.w = r.w;
+        fl.age = 0;
+        fl.rgb = tone.rgb;
+      }
       for (let i = 0; i < 12; i++) spark(cx, r.w, tone, 1.5);
     };
 
@@ -230,15 +327,15 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
       }
       f.prevIdx = p.idx;
       f.prevStep = step?.pitches ?? [];
-      f.prevHit = new Set(p.hit);
-      f.prevWrong = new Set(p.wrong);
+      // 重複用同一個 Set，不每格 new
+      f.prevHit.clear();
+      for (const x of p.hit) f.prevHit.add(x);
+      f.prevWrong.clear();
+      for (const x of p.wrong) f.prevWrong.add(x);
     }
     f.prevPractice = p;
 
-    const bg = g.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, c.bgTop);
-    bg.addColorStop(1, c.bgBottom);
-    g.fillStyle = bg;
+    g.fillStyle = f.bg!;
     g.fillRect(0, 0, W, H);
 
     // 直線：每個 C 和 F 的左緣（鍵盤上 B|C、E|F 沒有黑鍵的分隔處）
@@ -266,17 +363,20 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
     }
 
     // 要彈的音的呼吸：0–1
-    const pulse = still ? 1 : 0.5 + 0.5 * Math.sin((now / 1000) * TAU * 1.5);
+    const pulse = lv.pulse ? 0.5 + 0.5 * Math.sin((now / 1000) * TAU * 1.5) : 1;
 
-    // 音符：白鍵的音先畫，黑鍵的音（比較窄）疊在上面
-    const impacts: { cx: number; w: number; tone: Tone; strength: number }[] = [];
-    for (const pass of [false, true]) {
-      for (const n of notes) {
+    // 音符：白鍵的音先畫，黑鍵的音（比較窄）疊在上面。已經結束的音直接跳過（二分搜尋）
+    f.nImp = 0;
+    const first = firstSounding(notes, position);
+    for (let pass = 0; pass < 2; pass++) {
+      const blackPass = pass === 1;
+      for (let i = first; i < notes.length; i++) {
+        const n = notes[i];
         if (n.start > tTop) break; // notes 依開始時間排序
         const end = n.start + n.duration;
         if (end <= position) continue;
         const r = keyRect(n.pitch, W);
-        if (r.black !== pass) continue;
+        if (r.black !== blackPass) continue;
         const inset = r.black ? 0.5 : Math.max(1, r.w * 0.1);
         const x = r.x + inset;
         const w = r.w - inset * 2;
@@ -312,23 +412,22 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
         }
 
         const rad = Math.min(5, w / 2, h / 2);
-        // 外圈一層淡淡的光（不用 shadowBlur：畫面上音符多的時候太慢）
+        // 外圈一層淡淡的光
         g.globalAlpha = alpha * (kind === 'plain' ? 0.2 : 0.38);
-        g.fillStyle = `rgb(${tone.rgb})`;
+        g.fillStyle = tone.fill;
         g.beginPath();
         g.roundRect(x - 2, y - 2, w + 4, h + 4, rad + 2);
         g.fill();
-        // 本體；亮著的和要彈的才加真的光暈（同時最多十來個）
         g.globalAlpha = alpha;
-        if (kind !== 'plain') {
-          g.shadowColor = `rgba(${tone.rgb},0.95)`;
-          g.shadowBlur = kind === 'target' ? 8 + 16 * pulse : 18;
+        // 亮著的和要彈的才加柔光：預先畫好的 sprite（以前是 shadowBlur，手機上很慢）
+        if (kind !== 'plain' && lv.glow) {
+          drawGlow(g, tone.rgb, kind === 'target' ? quantizeBlur(8 + 16 * pulse) : 18, dpr, x, y, w, h);
         }
+        // 本體
         g.fillStyle = tone.base;
         g.beginPath();
         g.roundRect(x, y, w, h, rad);
         g.fill();
-        g.shadowBlur = 0;
         // 左側高光，看起來是圓的、會反光
         if (h > 7 && w > 4) {
           g.globalAlpha = alpha * (kind === 'plain' ? 0.38 : 0.62);
@@ -347,11 +446,9 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
         if (kind === 'lit') {
           // 貼著琴鍵的那一段燒得發白
           const top = Math.max(y, H - 46);
-          const hot = g.createLinearGradient(0, top, 0, H);
-          hot.addColorStop(0, 'rgba(255,255,255,0)');
-          hot.addColorStop(1, c.hot);
-          g.fillStyle = hot;
-          g.fillRect(x, top, w, yBottom - top);
+          g.globalAlpha = alpha * c.hotA;
+          // 漸層從 top 到琴鍵（H）；提早彈對、還沒落到琴鍵的音只畫到自己的下緣
+          drawFadeUp(g, WHITE, x, top, w, H - top, yBottom - top);
         } else if (kind === 'target') {
           g.globalAlpha = 0.4 + 0.6 * pulse;
           g.strokeStyle = c.outline;
@@ -364,7 +461,13 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
 
         if (kind !== 'plain') {
           const cx = x + w / 2;
-          impacts.push({ cx, w, tone, strength: kind === 'target' ? 0.35 + 0.65 * pulse : 1 });
+          if (f.nImp < MAX_IMPACTS) {
+            const k = f.nImp++;
+            f.impCx[k] = cx;
+            f.impW[k] = w;
+            f.impStrength[k] = kind === 'target' ? 0.35 + 0.65 * pulse : 1;
+            f.impTone[k] = tone;
+          }
           if (kind === 'lit' && moving) {
             // 一般播放：音符剛碰到琴鍵那一下（練習時由上面的比對負責）
             if (!p && n.start > prevPos) burst(n.pitch, c.on);
@@ -379,77 +482,64 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
     g.globalCompositeOperation = c.blend;
 
     // 底部：琴鍵上緣一條光帶，亮著的音在這裡打光
-    const band = g.createLinearGradient(0, H - 34, 0, H);
-    band.addColorStop(0, `rgba(${c.on.rgb},0)`);
-    band.addColorStop(1, `rgba(${c.on.rgb},0.16)`);
-    g.fillStyle = band;
+    g.fillStyle = f.band!;
     g.fillRect(0, H - 34, W, 34);
-    g.fillStyle = `rgba(${c.on.rgb},0.85)`;
+    g.fillStyle = c.on.fill;
+    g.globalAlpha = 0.85;
     g.fillRect(0, H - 2, W, 2);
-    for (const { cx, w, tone, strength } of impacts) {
-      const rr = Math.max(22, w * 2);
-      const rg = g.createRadialGradient(cx, H, 0, cx, H, rr);
-      rg.addColorStop(0, `rgba(${tone.rgb},${0.85 * strength})`);
-      rg.addColorStop(1, `rgba(${tone.rgb},0)`);
-      g.fillStyle = rg;
-      g.fillRect(cx - rr, H - rr, rr * 2, rr);
+    for (let k = 0; k < f.nImp; k++) {
+      g.globalAlpha = 0.85 * f.impStrength[k];
+      drawRadialUp(g, f.impTone[k].rgb, f.impCx[k], H, Math.max(22, f.impW[k] * 2));
     }
 
     // 實體琴正在按的鍵：從琴鍵往上的光柱（練習時彈錯的是紅的）
+    g.globalAlpha = 0.9;
     for (const pitch of s.live) {
       const r = keyRect(pitch, W);
-      const rgb = (p?.wrong.has(pitch) ? c.wrong : c.live).rgb;
-      const lg = g.createLinearGradient(0, H - LIVE_H, 0, H);
-      lg.addColorStop(0, `rgba(${rgb},0)`);
-      lg.addColorStop(1, `rgba(${rgb},0.9)`);
-      g.fillStyle = lg;
-      g.fillRect(r.x, H - LIVE_H, r.w, LIVE_H);
+      drawFadeUp(g, (p?.wrong.has(pitch) ? c.wrong : c.live).rgb, r.x, H - LIVE_H, r.w, LIVE_H);
     }
 
     // 閃光：一圈往外擴的光，加上一道往上竄的光
-    let keep = 0;
-    for (const fl of f.flashes) {
+    for (let k = 0; k < f.nFlashes; ) {
+      const fl = f.flashes[k];
       fl.age += dt;
-      if (fl.age >= FLASH_SEC) continue;
-      f.flashes[keep++] = fl;
+      if (fl.age >= FLASH_SEC) {
+        // 跟最後一個交換，池子裡的物件留著下次用
+        f.flashes[k] = f.flashes[--f.nFlashes];
+        f.flashes[f.nFlashes] = fl;
+        continue;
+      }
+      k++;
       const t = fl.age / FLASH_SEC;
       const a = (1 - t) * (1 - t);
-      const rr = Math.max(20, fl.w * 1.6) + 46 * t;
-      const rg = g.createRadialGradient(fl.cx, H, 0, fl.cx, H, rr);
-      rg.addColorStop(0, `rgba(${fl.rgb},${0.9 * a})`);
-      rg.addColorStop(1, `rgba(${fl.rgb},0)`);
-      g.fillStyle = rg;
-      g.fillRect(fl.cx - rr, H - rr, rr * 2, rr);
+      g.globalAlpha = 0.9 * a;
+      drawRadialUp(g, fl.rgb, fl.cx, H, Math.max(20, fl.w * 1.6) + 46 * t);
       const sh = 60 + 90 * t;
-      const sg = g.createLinearGradient(0, H - sh, 0, H);
-      sg.addColorStop(0, `rgba(${fl.rgb},0)`);
-      sg.addColorStop(1, `rgba(${fl.rgb},${0.7 * a})`);
-      g.fillStyle = sg;
-      g.fillRect(fl.cx - fl.w * 0.3, H - sh, fl.w * 0.6, sh);
+      g.globalAlpha = 0.7 * a;
+      drawFadeUp(g, fl.rgb, fl.cx - fl.w * 0.3, H - sh, fl.w * 0.6, sh);
     }
-    f.flashes.length = keep;
 
     // 火花
-    keep = 0;
-    for (const q of f.particles) {
+    for (let k = 0; k < f.nParticles; ) {
+      const q = f.particles[k];
       q.life -= dt;
-      if (q.life <= 0) continue;
-      f.particles[keep++] = q;
+      if (q.life <= 0) {
+        f.particles[k] = f.particles[--f.nParticles];
+        f.particles[f.nParticles] = q;
+        continue;
+      }
+      k++;
       q.vy += GRAVITY * dt;
       q.x += q.vx * dt;
       q.y += q.vy * dt;
       const a = q.life / q.max;
       g.globalAlpha = a;
-      g.fillStyle = `rgb(${q.rgb})`;
-      g.beginPath();
-      g.arc(q.x, q.y, q.size * (0.5 + 0.5 * a), 0, TAU);
-      g.fill();
+      drawDot(g, q.rgb, q.x, q.y, q.size * (0.5 + 0.5 * a));
     }
-    f.particles.length = keep;
     g.globalAlpha = 1;
     g.globalCompositeOperation = 'source-over';
 
-    f.animating = f.particles.length > 0 || f.flashes.length > 0 || (!still && !!p && s.waiting && impacts.length > 0);
+    f.animating = f.nParticles > 0 || f.nFlashes > 0 || (lv.pulse && !!p && s.waiting && f.nImp > 0);
     if (f.animating && !f.raf) f.raf = requestAnimationFrame(tick);
   };
 
@@ -457,7 +547,7 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
   const tick = (now: number) => {
     const f = fx.current;
     f.raf = 0;
-    if (now - f.propT > 60) drawRef.current(now);
+    if (now - f.propT > 60) drawRef.current(now, true);
     else if (f.animating) f.raf = requestAnimationFrame(tick);
   };
 
@@ -477,7 +567,7 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
   );
 
   return (
-    <div className="fall" ref={boxRef}>
+    <div className="fall" ref={boxRef} data-quality={level.quality}>
       <canvas ref={canvasRef} />
     </div>
   );

@@ -11,6 +11,7 @@ const COUNT_IN_KEY = 'yt2midi.countIn';
 const LISTEN_HAND_KEY = 'yt2midi.listenHand';
 const STAGE_ZOOM_KEY = 'yt2midi.stageZoom';
 const FALL_SPEED_KEY = 'yt2midi.fallSpeed';
+const FALL_EFFECTS_KEY = 'yt2midi.fallEffects';
 
 /** 試聽要聽哪隻手。沒記過是雙手 */
 export type ListenHand = 'both' | 'right' | 'left';
@@ -133,4 +134,19 @@ export function loadFallSpeed(): FallSpeed {
 
 export function saveFallSpeed(speed: number) {
   write(FALL_SPEED_KEY, String(clampFallSpeed(speed)));
+}
+
+/**
+ * 瀑布的特效：沒記過是 auto（全特效，畫面太慢時自動改簡潔，自動改的不記）；
+ * 使用者勾了「簡潔特效」記 simple，取消勾選記 full（之後也不再自動改）。
+ */
+export type FallEffects = 'auto' | 'full' | 'simple';
+
+export function loadFallEffects(): FallEffects {
+  const raw = read(FALL_EFFECTS_KEY);
+  return raw === 'full' || raw === 'simple' ? raw : 'auto';
+}
+
+export function saveFallEffects(effects: FallEffects) {
+  write(FALL_EFFECTS_KEY, effects);
 }

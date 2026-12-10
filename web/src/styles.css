@@ -1312,6 +1312,7 @@ body:has(.preview.stage-full) { overflow: hidden; }
 .preview:fullscreen .fretboard-position { flex: none; }
 /* 瀑布／捲軸速度：跟「速度」「畫面」同一種樣式，名稱在窄螢幕也留著（不然只剩 ×1 看不出是什麼） */
 .fall-speed .fall-label { padding: 0 4px 0 6px; font-size: 12px; color: var(--muted); }
+.fall-speed .fall-fx { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; font-size: 12px; color: var(--muted); white-space: nowrap; cursor: pointer; }
 .stage-views > .tab-lane + .fretboard { margin-top: 0; }
 @media (max-width: 640px) {
   .tab-lane { height: 180px; }
