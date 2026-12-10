@@ -56,7 +56,7 @@ export function playReference(pitch: number, voice: ReferenceVoice, onEnd?: () =
   return holdMs;
 }
 
-/** 提早停掉參考音；悶音的尾巴和輸出延遲過了才恢復聆聽 */
+/** 提早停掉參考音；悶音的尾巴、輸出延遲和房間餘音過了才恢復聆聽 */
 export function stopReference() {
   if (!current) return;
   window.clearTimeout(current.timer);
@@ -64,7 +64,7 @@ export function stopReference() {
   current = null;
   const ctx = getAudioContext();
   const latency = (ctx.outputLatency || 0) + (ctx.baseLatency || 0);
-  pauseListening(Math.round((latency + 0.15) * 1000));
+  pauseListening(Math.round((latency + TAIL) * 1000));
 }
 
 /** 半音階模式的參考音：三角波，10 ms 起音、最後 0.3 秒淡出 */

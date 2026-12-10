@@ -16,6 +16,7 @@ import {
 
 /** 最小的假 AudioContext：只記錄排程，不出聲 */
 class FakeParam {
+  value = 1;
   events: [string, number, number][] = [];
   setValueAtTime(v: number, t: number) {
     this.events.push(['set', v, t]);
@@ -171,4 +172,19 @@ test('悶音刷：把還在響的同一樂器的弦悶掉', () => {
   stopAllStringVoices(c);
   assert.equal(soundingStringVoices(c), 0);
   assert.ok(ctx.sources.every((s) => s.stopAt != null));
+});
+
+test('換和弦：新按法不彈的弦（x），上一個和弦留下的音也悶掉', () => {
+  const { ctx, c, dest } = mk();
+  playStrum(c, dest, { shape: chordShape('G', 'guitar')!, when: 10 }); // 320003：六根都彈
+  playStrum(c, dest, { shape: chordShape('C', 'guitar')!, when: 11 }); // x32010：6 弦不彈
+  const low = ctx.gains[0].gain.events;
+  assert.ok(low.some(([k, v, t]) => k === 'target' && v === 0 && t === 11), JSON.stringify(low));
+  assert.equal(soundingStringVoices(c), 5);
+});
+
+test('增益的預設值就是聲部的音量（開始前被悶掉也不會跳到 1）', () => {
+  const { ctx, c, dest } = mk();
+  playString(c, dest, { instrument: 'guitar', pitch: 40, velocity: 0.8 });
+  assert.ok(ctx.gains[0].gain.value < 0.5);
 });

@@ -186,6 +186,8 @@ function startVoice(
   const src = ctx.createBufferSource();
   src.buffer = buffer;
   const gain = ctx.createGain();
+  // 先設好預設值：之後若在開始前就被悶掉（cancelScheduledValues 清掉排程），也不會跳回 1
+  gain.gain.value = o.gain;
   gain.gain.setValueAtTime(o.gain, when);
   src.connect(gain);
   gain.connect(destination);
@@ -235,6 +237,13 @@ export function playStrum(ctx: BaseAudioContext, destination: AudioNode, o: Play
   const strumMs = o.strumMs ?? (instrument === 'guitar' ? 30 : 18);
   const when = Math.max(o.when ?? 0, ctx.currentTime);
   const strokes = strumStrokes(openStrings(instrument), o.shape.frets, o.direction ?? 'down', strumMs, o.velocity ?? 0.8);
+  // 這次不彈（x）的弦：上一個和弦留下的音在刷弦開始時悶掉，像左手把它按住
+  const s = stateOf(ctx);
+  o.shape.frets.forEach((f, i) => {
+    if (f !== 'x') return;
+    const prev = s.byString.get(`${instrument}:${i}`);
+    if (prev) chokeVoice(ctx, prev, when);
+  });
   return strokes.map((st) =>
     startVoice(ctx, destination, pluckBuffer(ctx, instrument, timbre, st.pitch, st.velocity), {
       instrument,
