@@ -26,6 +26,7 @@ Imported per module, e.g. `import { Practice } from '@arpeglow/midi-core/practic
 | `midiFile` | Parsing MIDI files into notes |
 | `midiOut` | Scheduling notes to a MIDI output, all notes off |
 | `midiDevice` | MIDI message parsing, key / pedal state, `MidiHub` (device list and selection over an injected MIDI access and storage) |
+| `pitchInput` | Monophonic microphone pitch: a YIN estimate and the note on / off tracker (stability, vibrato hysteresis). No Web Audio |
 | `songKey` | Song hashes used to group practice scores |
 | `songLibrary` | "My songs" logic (`SongLibrary`) over a `SongStore`, plus an in-memory store |
 

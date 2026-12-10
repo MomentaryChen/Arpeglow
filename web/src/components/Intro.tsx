@@ -132,7 +132,7 @@ export function IntroPage({ config }: { config: SiteConfig }) {
       <header className="intro-hero">
         <h1>認識 {name}</h1>
         <p className="lead">
-          {name} 陪你<strong>打開琴，跟著彈</strong>：看著瀑布音符，用螢幕鍵盤、電腦鍵盤或 MIDI 琴練習。沒有檔案也能先練示範曲「歡樂頌」。
+          {name} 陪你<strong>打開琴，跟著彈</strong>：看著瀑布音符，用螢幕鍵盤、電腦鍵盤、麥克風或 MIDI 琴練習。沒有檔案也能先練示範曲「歡樂頌」。
           想換一首，再用 yt2MIDI <strong>找 MIDI</strong>，或<strong>把音檔轉成 MIDI</strong>。免費、不用註冊，而且原始碼公開。
         </p>
         <div className="intro-actions">
@@ -168,7 +168,7 @@ export function IntroPage({ config }: { config: SiteConfig }) {
             <h3>練習</h3>
             <p>
               看著瀑布、五線譜或卷簾跟著彈，鍵盤會亮起正在按的鍵。沒有檔案也能先練內建示範曲「歡樂頌」，不必上傳；也可以開啟 MIDI
-              檔或接上 MIDI 鋼琴跟著彈、記錄練習分數（連接鋼琴要用電腦上的 Chrome 或 Firefox，Safari 與 iPhone／iPad 不支援）。
+              檔、接上 MIDI 鋼琴，或開麥克風哼一個音跟著彈、記錄練習分數（連接鋼琴要用電腦上的 Chrome 或 Firefox；麥克風和螢幕鍵盤在 Safari 與 iPhone／iPad 也能用）。
             </p>
             <Link to="/midi" className="btn">
               開始練習 →

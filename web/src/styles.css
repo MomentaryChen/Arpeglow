@@ -878,6 +878,13 @@ body:has(.preview.stage-full) { overflow: hidden; }
 .kbd-white.wrong { background: #f87171; }
 .kbd-black.wrong { background: #dc2626; box-shadow: none; }
 .midi-monitor { display: flex; align-items: center; gap: 6px; margin-top: 10px; cursor: pointer; }
+.mic-pitch { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.mic-pitch-title { margin: 0 0 6px; font-size: 15px; }
+.mic-connect { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+.mic-readout { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; }
+.mic-note { font-variant-numeric: tabular-nums; min-width: 2.5ch; }
+.mic-meter { width: 88px; height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.mic-meter span { display: block; height: 100%; background: var(--accent); }
 /* 錄音 */
 .midi-rec { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .midi-rec + p { margin: 12px 0 0; }
