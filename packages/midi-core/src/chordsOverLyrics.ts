@@ -154,8 +154,8 @@ function classify(raw: string, col: number): Token {
   // 黏在和弦後面的逗號（`G, C`）不算
   const trimmed = raw.length > 1 ? raw.replace(/[,，、]+$/, '') : raw;
   const t = classifyHalfWidth(toHalfWidth(trimmed), col);
-  // 看不懂的字照原文（全形就留全形）
-  return t.kind === 'other' && t.text !== 'N.C.' ? { ...t, text: trimmed } : t;
+  // 看不懂的字照原文（全形英數留全形），只有全形括號照舊換成半形，`）x 2` 才併得成重複記號
+  return t.kind === 'other' && t.text !== 'N.C.' ? { ...t, text: trimmed.replace(/（/g, '(').replace(/）/g, ')') } : t;
 }
 
 /** text 已經是半形（全形括號、全形英數都換掉了） */
@@ -330,16 +330,23 @@ function inlineLines(lines: string[]): Map<number, string> {
   return found.size >= 2 ? found : new Map();
 }
 
+/**
+ * 小寫和弦只認常見的性質寫法（不用 isChordName 的全部別名：`do`、`go` 的 o 是 dim 的別名，會把英文當成和弦）。
+ * 第 2 組是性質，沒有就是單一字母。
+ */
+const LOWER_CHORD_RE = /^[a-g][#b♯♭]?(m7b5|maj7|m7|m6|m|7|sus[24]?|dim7?|aug|add9|6|9)?(?:\/[a-g][#b♯♭]?)?$/;
+
 /** 只有小寫和弦的行（`am   em   f   g`）→ 改成大寫的和弦記號；不是就回傳 null。要不要當和弦行還得看下一行是不是歌詞 */
 function lowerChordTokens(line: string): Token[] | null {
   if (!line.trim() || /[A-Z\uff21-\uff3a[\]{}]/.test(line)) return null;
   const tokens = tokenize(line);
   if (tokens.length < 2 || tokens.some((t) => t.kind !== 'other')) return null;
-  const caps = tokens.map((t) => ({ ...t, text: capitalizeChord(toHalfWidth(t.text)), kind: 'chord' as const }));
-  if (!caps.every((t) => isChordName(t.text))) return null;
+  const words = tokens.map((t) => toHalfWidth(t.text));
+  if (!words.every((w) => LOWER_CHORD_RE.test(w))) return null;
   // 至少一個帶性質（m、7、sus4…）；只有單一字母（a b c d、e a d g b e）可能是別的東西
-  if (!caps.some((t) => /^[A-G][#b♯♭]?[^#b♯♭/]/.test(t.text))) return null;
-  return caps;
+  if (!words.some((w) => LOWER_CHORD_RE.exec(w)![1])) return null;
+  const caps = tokens.map((t, i) => ({ ...t, text: capitalizeChord(words[i]), kind: 'chord' as const }));
+  return caps.every((t) => isChordName(t.text)) ? caps : null;
 }
 
 // ───────────────────────── 轉換 ─────────────────────────

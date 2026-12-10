@@ -294,6 +294,9 @@ test('全形英數的和弦：Ｃ　　Ｇ、Ａｍ７、｜ 當半形看，欄�
   assert.equal(convertChordsOverLyrics('Ｃ　　Ｇ\n晚風吹過窗'), '[C]晚風吹[G]過窗');
   assert.equal(convertChordsOverLyrics('Ａｍ７　Ｆ\n燈光亮著了嗎'), '[Am7]燈光亮著[F]了嗎');
   assert.equal(convertChordsOverLyrics('前奏：｜Ｃ　Ｇ｜Ａｍ　Ｆ｜'), '前奏:\n| C G | Am F |');
+  // 全形括號包起來的和弦、分開寫的重複次數照舊
+  assert.equal(convertChordsOverLyrics('前奏：（ Em7 Cadd9 G D/F# ）x 2'), '前奏:\n| Em7 | Cadd9 | G | D/F# |\n{comment: x2}');
+  assert.equal(convertChordsOverLyrics('Intro: C G Am F （x 2）'), 'Intro:\n| C | G | Am | F |\n{comment: x2}');
   // 全形的歌詞（ＯＫ）不受影響
   assert.equal(convertChordsOverLyrics('C     G\nＯＫ的晚風'), '[C]ＯＫ的[G]晚風');
 });
@@ -315,6 +318,10 @@ test('小寫和弦行：英文、沒有性質、只有一個、下面不是歌�
     'i am a dreamer\nof the morning',
     'am em f g',
     'am em f g\n',
+    // o 是 dim 的別名，但小寫的 do、go 是英文
+    'do do do do\nla la la la',
+    'go go go\nlet it go',
+    'a go go\nwalking home',
   ]) {
     assert.equal(looksLikeChordsOverLyrics(src), false, src);
   }
