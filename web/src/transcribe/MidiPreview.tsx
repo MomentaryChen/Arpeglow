@@ -81,12 +81,6 @@ function loadOutMode(): OutMode {
   return 'external';
 }
 const DEFAULT_VIEWS: View[] = ['fall'];
-const LISTEN_HANDS: { id: ListenHand; label: string }[] = [
-  { id: 'both', label: '雙手' },
-  { id: 'right', label: '右手' },
-  { id: 'left', label: '左手' },
-];
-
 /** 檢視開關記在 localStorage：換一首曲子（元件重新掛載）或下次再來都維持 */
 function loadViews(): Set<View> {
   try {
@@ -440,10 +434,16 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     saveListenHand(next);
   }
 
-  // 吉他、烏克麗麗沒有左右手試聽；切過去時把先前選的手放回雙手，避免沒有開關卻只出一隻手的聲音
+  // 右上角那一組就是換手：鋼琴試聽跟跟彈用同一隻手。吉他、烏克麗麗沒有左右手，聽全部。
   useEffect(() => {
-    if (practice.instrument !== 'piano' && listenHand !== 'both') chooseListenHand('both');
-  }, [practice.instrument, listenHand]);
+    if (practice.instrument !== 'piano') {
+      if (listenHand !== 'both') chooseListenHand('both');
+      return;
+    }
+    if (practice.method === 'both' || practice.method === 'right' || practice.method === 'left') {
+      if (listenHand !== practice.method) chooseListenHand(practice.method);
+    }
+  }, [practice.instrument, practice.method, listenHand]);
 
   /** 弦樂跟彈時譜面、瀑布、卷簾、鍵盤改顯示正在練的音。鋼琴維持原本的 heard */
   const stageNotes = practice.on && practice.instrument !== 'piano' ? practice.practiceNotes : heard;
@@ -591,18 +591,10 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         {piano === 'failed' && <span className="muted small">鋼琴音色載入失敗，改用簡易音色</span>}
         </div>
         <div className="transport-tools">
-          {!practice.on && practice.instrument === 'piano' && (
-            <span className="tool-group">
-              <span className="tool-label">手</span>
-              <span className="toggle-group" role="radiogroup" aria-label="試聽哪隻手">
-                {LISTEN_HANDS.map((h) => (
-                  <label key={h.id}>
-                    <input type="radio" name="listen-hand" checked={listenHand === h.id} onChange={() => chooseListenHand(h.id)} /> {h.label}
-                  </label>
-                ))}
-              </span>
-            </span>
-          )}
+          <span className="tool-group">
+            <span className="tool-label">樂器</span>
+            <PracticeChoices state={practice} part="instrument" />
+          </span>
           <span className="tool-group">
             <span className="tool-label">循環</span>
             <span className="loop-marks">
@@ -648,16 +640,17 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
       </div>
 
       <div className="view-bar">
-        <span className="tool-group">
-          <span className="tool-label">樂器</span>
-          <PracticeChoices state={practice} />
-        </span>
         <span className="toggle-group" role="group" aria-label="顯示方式（可以多選）">
           {VIEWS.map((v) => (
             <label key={v.id}>
               <input type="checkbox" checked={views.has(v.id)} onChange={() => toggleView(v.id)} /> {v.label}
             </label>
           ))}
+        </span>
+        <span className="view-bar-end">
+        <span className="tool-group">
+          <span className="tool-label">{practice.instrument === 'piano' ? '手' : '練法'}</span>
+          <PracticeChoices state={practice} part="method" />
         </span>
         {!practice.on && (
           <button
@@ -715,6 +708,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
             <button onClick={() => setFallPxPerSec((v) => Math.min(480, v * 1.4))} aria-label="瀑布看細一點">＋</button>
           </span>
         )}
+        </span>
       </div>
 
       <div className="stage-fit">

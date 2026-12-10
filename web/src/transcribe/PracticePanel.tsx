@@ -308,12 +308,12 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
 
 export type PracticeState = ReturnType<typeof usePractice>;
 
-/** 一進試聽就放在畫面列，跟彈前後都是同一組。 */
-export function PracticeChoices({ state }: { state: PracticeState }) {
+/** 樂器在播放工具列；換手／練法在譜面列右上，跟彈前後同一組。 */
+export function PracticeChoices({ state, part }: { state: PracticeState; part: 'instrument' | 'method' }) {
   const info = instrumentInfo(state.instrument);
   const piano = state.instrument === 'piano';
-  return (
-    <>
+  if (part === 'instrument') {
+    return (
       <span className="toggle-group" role="radiogroup" aria-label="練習樂器">
         {INSTRUMENTS.map((inst) => (
           <label key={inst.id}>
@@ -327,20 +327,22 @@ export function PracticeChoices({ state }: { state: PracticeState }) {
           </label>
         ))}
       </span>
-      <span className="toggle-group" role="radiogroup" aria-label={piano ? '練習哪隻手' : '練習方式'}>
-        {info.methods.map((m) => (
-          <label key={m.id}>
-            <input
-              type="radio"
-              name={piano ? 'practice-hand' : 'practice-method'}
-              checked={state.method === m.id}
-              onChange={() => state.chooseMethod(m.id)}
-            />{' '}
-            {m.label}
-          </label>
-        ))}
-      </span>
-    </>
+    );
+  }
+  return (
+    <span className="toggle-group" role="radiogroup" aria-label={piano ? '練習哪隻手' : '練習方式'}>
+      {info.methods.map((m) => (
+        <label key={m.id}>
+          <input
+            type="radio"
+            name={piano ? 'practice-hand' : 'practice-method'}
+            checked={state.method === m.id}
+            onChange={() => state.chooseMethod(m.id)}
+          />{' '}
+          {m.label}
+        </label>
+      ))}
+    </span>
   );
 }
 
