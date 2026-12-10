@@ -29,6 +29,31 @@ jobs:
       # 測試不需要 YOUTUBE_API_KEY 或資料庫（YouTube API 由測試內的本機假伺服器代替）
       - run: npm test
 
+  e2e:
+    name: E2E (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      # 跟 build-test 一樣不裝 mobile；e2e 只需要 web 與它用到的 midi-core
+      - run: npm ci --workspace packages/midi-core --workspace web --include-workspace-root
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      # 無視窗執行；Playwright 自己開 Vite 開發伺服器，/api 在測試裡擋掉，不需要後端或資料庫
+      - run: npm run test:e2e -w web
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            web/playwright-report/
+            web/test-results/
+          retention-days: 7
+
   docker:
     name: Docker image build
     runs-on: ubuntu-latest

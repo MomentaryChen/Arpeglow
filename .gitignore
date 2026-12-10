@@ -4,3 +4,7 @@ dist/
 *.log
 *.tsbuildinfo
 infra/docker-compose.vm.yml
+# Playwright（npm run test:e2e -w web）的輸出
+test-results/
+playwright-report/
+playwright/.cache/
