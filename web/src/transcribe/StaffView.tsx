@@ -539,7 +539,8 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
   }
 
   return (
-    <div className="roll staff" style={{ ['--staff-on' as string]: c.on, ['--staff-past' as string]: c.past, ['--staff-bg' as string]: c.bg, ['--staff-glow' as string]: c.glow }}>
+    // data-fifths：畫出來的調號（升記號數，負數是降記號），e2e 拿來對照琴鍵上的音名
+    <div className="roll staff" data-fifths={timing.fifths} style={{ ['--staff-on' as string]: c.on, ['--staff-past' as string]: c.past, ['--staff-bg' as string]: c.bg, ['--staff-glow' as string]: c.glow }}>
       <div className="roll-tools">
         <span className="view-title">
           五線譜 <span className="muted small hint">譜面往左流到綠線時彈奏，點譜面可以跳到該位置</span>

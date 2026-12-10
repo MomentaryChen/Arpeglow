@@ -1,3 +1,4 @@
+import { majorKeyFifths } from '@arpeglow/midi-core/noteNames';
 import type { Note } from './engine';
 
 /**
@@ -9,8 +10,6 @@ import type { Note } from './engine';
 /* Krumhansl–Kessler 調性輪廓（C 大調 / C 小調，依音級 C, C#, …, B） */
 const MAJOR = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88];
 const MINOR = [6.33, 2.68, 3.52, 5.38, 2.6, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
-/** 大調主音的音級 → 調號（升記號數，負數是降記號），同音異名選記號少的那個 */
-const FIFTHS_OF_MAJOR = [0, -5, 2, -3, 4, -1, 6, 1, -4, 3, -2, 5];
 
 function correlate(a: number[], b: number[]) {
   const n = a.length;
@@ -41,8 +40,8 @@ export function estimateKey(notes: Note[]): number {
     const rot = (profile: number[]) => profile.map((_, i) => profile[(i - tonic + 12) % 12]);
     const maj = correlate(hist, rot(MAJOR));
     const min = correlate(hist, rot(MINOR));
-    if (maj > best) [best, fifths] = [maj, FIFTHS_OF_MAJOR[tonic]];
-    if (min > best) [best, fifths] = [min, FIFTHS_OF_MAJOR[(tonic + 3) % 12]];
+    if (maj > best) [best, fifths] = [maj, majorKeyFifths(tonic)];
+    if (min > best) [best, fifths] = [min, majorKeyFifths(tonic + 3)];
   }
   return best >= 0.5 ? fifths : 0;
 }

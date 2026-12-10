@@ -6,6 +6,9 @@
  */
 import { expect, test, midiFixture, mockPianoApi, startAsPiano, TWO_HANDS } from './piano-helpers';
 import type { Locator, Page } from '@playwright/test';
+import tonejs from '@tonejs/midi';
+
+const { Midi } = tonejs;
 
 const keyboard = (page: Page) => page.getByRole('group', { name: /鋼琴鍵盤/ });
 const key = (page: Page, pitch: number) => keyboard(page).getByRole('button', { name: new RegExp(`^MIDI ${pitch}(\\D|$)`) });
@@ -132,6 +135,90 @@ test.describe('桌機', () => {
     await expect(page.locator('.semi-value')).toHaveText('-2');
     await expect(lit).toHaveAccessibleName(/^MIDI 65，F4/);
     await expect(lit.locator('.kbd-name')).toHaveText('F');
+  });
+});
+
+/** F 大調（調號一個降記號）的小曲：B♭4 從 1.5 秒按到 21.5 秒 */
+function fMajorFixture(): Buffer {
+  const midi = new Midi();
+  midi.header.setTempo(120);
+  midi.header.name = 'f-major';
+  midi.header.keySignatures.push({ key: 'F', scale: 'major', ticks: 0 });
+  const right = midi.addTrack();
+  for (const [p, time, duration] of [
+    [65, 0, 0.45],
+    [67, 0.5, 0.45],
+    [69, 1, 0.45],
+    [70, 1.5, 20],
+  ]) right.addNote({ midi: p, time, duration, velocity: 0.8 });
+  midi.addTrack().addNote({ midi: 53, time: 0, duration: 1.4, velocity: 0.7 });
+  // @tonejs/midi 寫調號時把升降記號數算錯（索引 + 7），直接改 meta 事件（FF 59 02 sf mi）的 sf：-1 = 一個降記號
+  const buf = Buffer.from(midi.toArray());
+  const at = buf.indexOf(Buffer.from([0xff, 0x59, 0x02]));
+  expect(at).toBeGreaterThan(0);
+  buf[at + 3] = 0xff;
+  buf[at + 4] = 0;
+  return buf;
+}
+
+test.describe('調號跟著移調', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test('移調後五線譜、全譜（MusicXML）的調號跟琴鍵音名的升降一致', async ({ page }) => {
+    await mockPianoApi(page);
+    await startAsPiano(page);
+    await page.goto('/midi');
+    await expect(page.locator('.song-stage .midi-info .count')).toContainText('歡樂頌');
+    await page.getByRole('button', { name: '換一首' }).click();
+    await page.locator('#midi-panel-file input[type=file]').first().setInputFiles({ name: 'f-major.mid', mimeType: 'audio/midi', buffer: fMajorFixture() });
+    await expect(page.locator('.song-stage .midi-info .count')).toHaveText('f-major');
+    await names(page).getByRole('button', { name: '字母（C D E）' }).click();
+    await page.getByRole('group', { name: '顯示方式（可以多選）' }).getByLabel('五線譜').check();
+    const staff = page.locator('.roll.staff');
+    await expect(page.locator('.staff-svg svg').first()).toBeVisible();
+    await page.getByRole('slider', { name: '播放位置' }).fill('10');
+    const lit = keyboard(page).locator('button.on');
+
+    // 左側譜號區（譜號 + 調號 + 拍號）的寬度：調號記號越多越寬，用來確認真的重畫了調號
+    const clefW = () => page.locator('.staff-clefs svg').evaluate((el) => el.getBoundingClientRect().width);
+
+    // 檔案的調：F 大調（一個降記號），B♭ 寫成降記號
+    await expect(staff).toHaveAttribute('data-fifths', '-1');
+    await expect.poll(clefW).toBeGreaterThan(0);
+    const oneFlat = await clefW();
+    await expect(lit).toHaveAccessibleName(/^MIDI 70，B♭4/);
+    await expect(key(page, 61).locator('.kbd-name')).toHaveText('D♭');
+
+    // 升一個半音：F♯ 大調（六個升記號，不寫成 G♭ 的六個降記號），黑鍵寫升記號
+    const up = page.getByRole('button', { name: '升一個半音' });
+    await up.click();
+    await expect(page.locator('.semi-value')).toHaveText('+1');
+    await expect(staff).toHaveAttribute('data-fifths', '6');
+    await expect.poll(clefW).toBeGreaterThan(oneFlat + 20);
+    await expect(key(page, 70).locator('.kbd-name')).toHaveText('A♯');
+    await expect(key(page, 61).locator('.kbd-name')).toHaveText('C♯');
+
+    // 再升兩個：A♭ 大調（四個降記號），亮著的 D♭5、譜上也是降記號
+    await up.click();
+    await up.click();
+    await expect(page.locator('.semi-value')).toHaveText('+3');
+    await expect(staff).toHaveAttribute('data-fifths', '-4');
+    await expect(lit).toHaveAccessibleName(/^MIDI 73，D♭5/);
+
+    // 全譜與下載的 MusicXML 用同一個調號
+    await page.getByRole('button', { name: '🎼 全譜' }).click();
+    const score = page.getByRole('dialog', { name: '全譜' });
+    await expect(score).toBeVisible();
+    const download = page.waitForEvent('download');
+    await score.getByRole('button', { name: '下載 MusicXML' }).click();
+    const xml = await (await download).createReadStream().then(async (st) => {
+      const chunks: Buffer[] = [];
+      for await (const c of st) chunks.push(c as Buffer);
+      return Buffer.concat(chunks).toString('utf8');
+    });
+    expect(xml).toContain('<fifths>-4</fifths>');
+    // D♭5 寫成 D 降（不是 C 升）
+    expect(xml).toMatch(/<step>D<\/step>\s*<alter>-1<\/alter>\s*<octave>5<\/octave>/);
   });
 });
 
