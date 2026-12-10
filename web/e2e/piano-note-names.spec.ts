@@ -179,8 +179,13 @@ test.describe('調號跟著移調', () => {
     await page.getByRole('slider', { name: '播放位置' }).fill('10');
     const lit = keyboard(page).locator('button.on');
 
+    // 左側譜號區（譜號 + 調號 + 拍號）的寬度：調號記號越多越寬，用來確認真的重畫了調號
+    const clefW = () => page.locator('.staff-clefs svg').evaluate((el) => el.getBoundingClientRect().width);
+
     // 檔案的調：F 大調（一個降記號），B♭ 寫成降記號
     await expect(staff).toHaveAttribute('data-fifths', '-1');
+    await expect.poll(clefW).toBeGreaterThan(0);
+    const oneFlat = await clefW();
     await expect(lit).toHaveAccessibleName(/^MIDI 70，B♭4/);
     await expect(key(page, 61).locator('.kbd-name')).toHaveText('D♭');
 
@@ -189,6 +194,7 @@ test.describe('調號跟著移調', () => {
     await up.click();
     await expect(page.locator('.semi-value')).toHaveText('+1');
     await expect(staff).toHaveAttribute('data-fifths', '6');
+    await expect.poll(clefW).toBeGreaterThan(oneFlat + 20);
     await expect(key(page, 70).locator('.kbd-name')).toHaveText('A♯');
     await expect(key(page, 61).locator('.kbd-name')).toHaveText('C♯');
 

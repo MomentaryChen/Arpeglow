@@ -58,9 +58,9 @@ test('FrameBudget：慢一秒又恢復不算（要連續兩個窗）', () => {
   assert.equal(b.degraded, false);
 });
 
-test('FrameBudget：暫停、拖進度條的長間隔不算進平均', () => {
+test('FrameBudget：暫停、拖進度條的長間隔不算進去', () => {
   const b = new FrameBudget();
-  // 每秒畫一次（停著時偶爾按鍵）：間隔都超過 250 ms，永遠不降級
+  // 每秒畫一次（停著時偶爾按鍵）：間隔到 1 秒就當成中斷，永遠不降級
   assert.equal(run(b, 1000, 20_000), -1);
   // 一格 120 ms 的超慢裝置還是會降級
   assert.ok(run(new FrameBudget(), 120, 5000) > 0);
