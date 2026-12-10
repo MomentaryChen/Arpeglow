@@ -73,6 +73,9 @@ export function InstrumentMenu({ current, onSelect }: { current: InstrumentProfi
           }
         }}
       >
+        <span className="inst-btn-icon" aria-hidden>
+          {current.icon}
+        </span>
         <span className="inst-btn-label">{current.label}</span>
       </button>
       {open && (

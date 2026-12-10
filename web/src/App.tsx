@@ -29,7 +29,7 @@ const MidiPreviewPage = lazy(() => import('./transcribe/MidiPreviewPage'));
 /** 只屬於鋼琴（MIDI）模式的頁面；換到別的練習模式時離開這些頁面 */
 const NOTES_ONLY_PATHS = ['/midi', '/practice', '/transcribe'];
 /** 只屬於和弦模式的頁面 */
-const CHORDS_ONLY_PATHS = ['/chords'];
+const CHORDS_ONLY_PATHS = ['/chords', '/tuner'];
 
 type Filter = 'all' | 'midi' | 'links' | 'license';
 
@@ -385,7 +385,7 @@ function PublicApp() {
           {!isHome && (!chordMode || findingSong) && <div className="topbar-search">{searchBox('md')}</div>}
           <div className="topbar-end">
             <InstrumentMenu current={profile} onSelect={chooseInstrument} />
-            <a className="icon-btn" href={REPO_URL} target="_blank" rel="noreferrer" aria-label="GitHub 原始碼" title="GitHub 原始碼">
+            <a className="icon-btn gh-link" href={REPO_URL} target="_blank" rel="noreferrer" aria-label="GitHub 原始碼" title="GitHub 原始碼">
               <GitHubIcon size={18} />
             </a>
             <ThemeToggle />

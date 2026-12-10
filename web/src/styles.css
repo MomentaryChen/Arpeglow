@@ -215,6 +215,7 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 /* 看起來和旁邊的圖示按鈕一樣高，可點範圍放大到 44px */
 .inst-btn::before { content: ''; position: absolute; inset: -3px; }
 .inst-btn::after { content: ''; border: 4px solid transparent; border-top-color: currentColor; margin-top: 4px; }
+.inst-btn-icon { display: none; }
 .inst-btn:hover { border-color: var(--border-strong); background: var(--surface-2); }
 .inst-btn[aria-expanded='true'] { border-color: var(--accent); background: var(--accent-soft); }
 .inst-pop {
@@ -778,6 +779,11 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
   .chord-row { gap: 8px; }
   .chord-card { width: calc((100% - 16px) / 3); max-width: 128px; padding: 10px 4px 8px; }
   .inst-pick { padding: 12px 14px; margin-top: -16px; margin-bottom: 24px; }
+  /* 手機上鋼琴模式的導覽列已經滿了：樂器選單只顯示圖示，GitHub 連結收到頁尾（原始碼公開），導覽列維持一行 */
+  .app[data-mode='notes'] .inst-btn { gap: 4px; padding: 0 8px; }
+  .app[data-mode='notes'] .inst-btn-icon { display: inline; }
+  .app[data-mode='notes'] .inst-btn-label { display: none; }
+  .app[data-mode='notes'] .gh-link { display: none; }
   .inst-chip { padding: 0 14px; }
   .chord-hero .hero-actions .btn.lg { flex: 1 1 100%; }
 }
