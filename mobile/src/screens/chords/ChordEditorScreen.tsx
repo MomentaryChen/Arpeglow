@@ -3,7 +3,7 @@
  * 對應網頁的 /chords/edit（web/src/chords/ChordEditorPage.tsx）。
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, BackHandler, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Alert, BackHandler, KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { parseChordSheet } from '@arpeglow/midi-core/chordSheet';
 import { convertChordsOverLyrics, looksLikeChordsOverLyrics } from '@arpeglow/midi-core/chordsOverLyrics';
 import type { ChordSheetRecord } from '@arpeglow/midi-core/chordSheetStore';
@@ -167,8 +167,9 @@ export function ChordEditorScreen({
     </View>
   );
 
+  // 鍵盤打開時把畫面往上縮：Android 全螢幕（edge-to-edge）時 adjustResize 不會縮，譜打長了游標會躲在鍵盤後面
   return (
-    <View style={{ flex: 1 }}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       <View style={styles.top}>
         <Button label="‹ 和弦譜" onPress={back} accessibilityLabel="回和弦譜清單" />
         <Text style={styles.h1} numberOfLines={1}>
@@ -185,7 +186,7 @@ export function ChordEditorScreen({
         {editor}
         {preview}
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
