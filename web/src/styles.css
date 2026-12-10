@@ -1288,9 +1288,28 @@ body:has(.preview.stage-full) { overflow: hidden; }
 .tab-lane.ukulele { height: 288px; }
 .tab-lane canvas { display: block; width: 100%; height: 100%; }
 .tab-lane-hint {
-  position: absolute; top: 4px; right: 8px; padding: 1px 8px; border-radius: 999px; pointer-events: none;
+  padding: 1px 8px; border-radius: 999px; pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
   font-size: 11px; line-height: 18px; color: var(--text); background: color-mix(in srgb, var(--panel) 82%, transparent); border: 1px solid var(--border);
 }
+/* 手指編號（程式推算）：TAB 右上的「顯示手指」開關、指板圓點裡的數字、把位標記 */
+.tab-lane-tools { position: absolute; top: 4px; right: 8px; left: 48px; display: flex; justify-content: flex-end; align-items: center; gap: 6px; pointer-events: none; }
+.tab-lane-fingers {
+  flex: none; pointer-events: auto; padding: 0 8px; min-height: 22px; border-radius: 999px; font-size: 11px; line-height: 20px; cursor: pointer;
+  color: var(--text); background: color-mix(in srgb, var(--panel) 82%, transparent); border: 1px solid var(--border);
+}
+.tab-lane-fingers[aria-pressed='true'] { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+.fret-finger {
+  position: absolute; left: 50%; top: 50%; z-index: 1; transform: translate(-50%, -50%); pointer-events: none;
+  font-size: 11px; font-weight: 700; line-height: 1; color: var(--on-accent);
+}
+.fretboard-cell.next .fret-finger { color: var(--accent); }
+.fretboard-cell.hit .fret-finger { color: var(--bg); }
+.preview.stage-full .fret-finger,
+.preview:fullscreen .fret-finger { font-size: 14px; }
+.fretboard-position { min-height: 20px; margin: 0 0 4px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.fretboard-position.shift { color: var(--accent); }
+.preview.stage-full .fretboard-position,
+.preview:fullscreen .fretboard-position { flex: none; }
 /* 瀑布／捲軸速度：跟「速度」「畫面」同一種樣式，名稱在窄螢幕也留著（不然只剩 ×1 看不出是什麼） */
 .fall-speed .fall-label { padding: 0 4px 0 6px; font-size: 12px; color: var(--muted); }
 .stage-views > .tab-lane + .fretboard { margin-top: 0; }
@@ -1321,3 +1340,6 @@ body:has(.preview.stage-full) { overflow: hidden; }
   .stage-controls .tool-label { display: none; }
   .stage-controls .step-value { min-width: 2.8em; }
 }
+
+/* 樂器圖示（InstrumentIcon）：跟文字基線對齊 */
+.inst-icon { display: inline-block; vertical-align: -0.22em; flex: none; }

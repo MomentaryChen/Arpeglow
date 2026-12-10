@@ -1,4 +1,5 @@
 import { INSTRUMENT_PROFILES, type ProfileId } from '@arpeglow/midi-core/instrumentProfiles';
+import { InstrumentIcon } from './InstrumentIcon';
 
 /**
  * 第一次來的人在首頁上方看到的「你彈什麼？」。不擋畫面：不選、按「先不用」都維持鋼琴與原本的首頁。
@@ -14,7 +15,7 @@ export function InstrumentPicker({ onSelect }: { onSelect: (id: ProfileId) => vo
       <div className="inst-pick-choices">
         {INSTRUMENT_PROFILES.map((p) => (
           <button key={p.id} type="button" className="inst-chip" onClick={() => onSelect(p.id)}>
-            <span aria-hidden>{p.icon}</span>
+            <InstrumentIcon id={p.id} fallback={p.icon} />
             {p.label}
           </button>
         ))}

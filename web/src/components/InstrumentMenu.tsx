@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { profilesByFamily, type InstrumentProfile, type ProfileId } from '@arpeglow/midi-core/instrumentProfiles';
+import { InstrumentIcon } from './InstrumentIcon';
 
 /**
  * 頂部導覽列的樂器選單：顯示目前的樂器（例如「鋼琴 ▾」），點開依家族分組列出所有樂器。
@@ -74,7 +75,7 @@ export function InstrumentMenu({ current, onSelect }: { current: InstrumentProfi
         }}
       >
         <span className="inst-btn-icon" aria-hidden>
-          {current.icon}
+          <InstrumentIcon id={current.id} fallback={current.icon} />
         </span>
         <span className="inst-btn-label">{current.label}</span>
       </button>
@@ -100,7 +101,7 @@ export function InstrumentMenu({ current, onSelect }: { current: InstrumentProfi
                   }}
                 >
                   <span aria-hidden className="inst-item-icon">
-                    {p.icon}
+                    <InstrumentIcon id={p.id} fallback={p.icon} />
                   </span>
                   <span className="inst-item-label">{p.label}</span>
                   {p.id === current.id && (

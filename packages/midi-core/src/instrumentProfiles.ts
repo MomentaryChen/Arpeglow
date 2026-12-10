@@ -39,7 +39,8 @@ export const INSTRUMENT_PROFILES = [
   {
     id: 'ukulele',
     label: '烏克麗麗',
-    icon: '🎸',
+    // emoji 沒有烏克麗麗；網頁畫自己的圖示（web/src/components/InstrumentIcon.tsx），這裡是只能顯示文字時的備用
+    icon: '🪕',
     family: 'fretted',
     mode: 'chords',
     usesMidi: false,
