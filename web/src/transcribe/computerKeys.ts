@@ -6,6 +6,7 @@
  * 音符經 screenPiano.ts 發聲並送進 midiHub()，所以亮鍵、錄音、跟彈練習都收得到。
  */
 import { useSyncExternalStore } from 'react';
+import { noteLabel } from '@arpeglow/midi-core/noteNames'; // pragma: allowlist secret
 import { pressScreenKey, releaseScreenKey } from './screenPiano';
 
 /** [KeyboardEvent.code, 鍵帽上的字, 相對於目前八度 C 的半音數] */
@@ -52,7 +53,7 @@ export function labelsFor(octave: number): Map<number, string> {
 }
 
 /** 音名，例如 60 → C4 */
-export const pitchName = (p: number) => `${['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'][p % 12]}${Math.floor(p / 12) - 1}`;
+export const pitchName = (p: number) => noteLabel(p, { ascii: true });
 
 export const rangeText = (octave: number) => `${pitchName(basePitch(octave))}–${pitchName(basePitch(octave) + SPAN)}`;
 

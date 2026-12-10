@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { basePitch, KEY_LAYOUT, labelsFor, MAX_OCTAVE, MIN_OCTAVE, rangeText } from './computerKeys';
+import { basePitch, KEY_LAYOUT, labelsFor, MAX_OCTAVE, MIN_OCTAVE, pitchName, rangeText } from './computerKeys';
 
 const BLACK = new Set([1, 3, 6, 8, 10]);
 
@@ -27,4 +27,11 @@ describe('電腦鍵盤對應', () => {
     }
     assert.equal(basePitch(MIN_OCTAVE), 24);
   });
+});
+
+test('pitchName：ASCII 升記號（調音器、麥克風音高沿用這個寫法）', () => {
+  const names = Array.from({ length: 12 }, (_, i) => pitchName(60 + i));
+  assert.deepEqual(names, ['C4', 'C#4', 'D4', 'D#4', 'E4', 'F4', 'F#4', 'G4', 'G#4', 'A4', 'A#4', 'B4']);
+  assert.equal(pitchName(21), 'A0');
+  assert.equal(pitchName(40), 'E2');
 });

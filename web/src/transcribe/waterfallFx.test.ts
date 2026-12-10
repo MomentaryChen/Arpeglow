@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FrameBudget, SpriteCache, firstSounding, fxLevel, glowKey, glowRadius, quantizeBlur } from './waterfallFx';
+import { FrameBudget, LABEL_SIZES, LABEL_VPAD, SpriteCache, firstSounding, fxLevel, glowKey, glowRadius, pickLabelSize, quantizeBlur } from './waterfallFx';
 
 test('fxLevel：預設全特效，簡潔或自動降級時不放火花、不畫柔光', () => {
   const full = fxLevel('auto', false, false);
@@ -133,4 +133,18 @@ test('firstSounding：跳過已經結束的音，長音不會被漏掉', () => {
     const i = firstSounding(notes, pos);
     for (let k = 0; k < i; k++) assert.ok(notes[k].start + notes[k].duration <= pos);
   }
+});
+
+test('pickLabelSize：先用 10 px，放不下換 8 px，都放不下（太窄或太短）就不標', () => {
+  // 「C」10 px 寬 8、8 px 寬 7；「Sol♯」10 px 寬 24、8 px 寬 19
+  const c = [8, 7];
+  const solSharp = [24, 19];
+  assert.equal(pickLabelSize(20, 40, c), 0); // 白鍵寬的音
+  assert.equal(pickLabelSize(9.5, 40, c), 1); // 窄：換小字
+  assert.equal(pickLabelSize(8, 40, c), -1); // 太窄
+  assert.equal(pickLabelSize(20, LABEL_SIZES[0] + LABEL_VPAD, c), 0);
+  assert.equal(pickLabelSize(20, LABEL_SIZES[0] + LABEL_VPAD - 1, c), 1); // 短一點：小字
+  assert.equal(pickLabelSize(20, LABEL_SIZES[1] + LABEL_VPAD - 1, c), -1); // 太短
+  assert.equal(pickLabelSize(13, 60, solSharp), -1); // 黑鍵寬的音放不下長唱名
+  assert.equal(pickLabelSize(23, 60, solSharp), 1);
 });

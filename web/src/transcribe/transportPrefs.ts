@@ -12,6 +12,7 @@ const LISTEN_HAND_KEY = 'yt2midi.listenHand';
 const STAGE_ZOOM_KEY = 'yt2midi.stageZoom';
 const FALL_SPEED_KEY = 'yt2midi.fallSpeed';
 const FALL_EFFECTS_KEY = 'yt2midi.fallEffects';
+const NOTE_NAMES_KEY = 'yt2midi.noteNames';
 
 /** 試聽要聽哪隻手。沒記過是雙手 */
 export type ListenHand = 'both' | 'right' | 'left';
@@ -149,4 +150,16 @@ export function loadFallEffects(): FallEffects {
 
 export function saveFallEffects(effects: FallEffects) {
   write(FALL_EFFECTS_KEY, effects);
+}
+
+/** 鋼琴鍵盤與瀑布上標音名：off（預設）、letter（C D E）、solfege（固定唱名 Do Re Mi） */
+export type NoteNames = 'off' | 'letter' | 'solfege';
+
+export function loadNoteNames(): NoteNames {
+  const raw = read(NOTE_NAMES_KEY);
+  return raw === 'letter' || raw === 'solfege' ? raw : 'off';
+}
+
+export function saveNoteNames(names: NoteNames) {
+  write(NOTE_NAMES_KEY, names);
 }
