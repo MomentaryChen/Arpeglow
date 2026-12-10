@@ -31,7 +31,7 @@ const INSTS: Instrument[] = [GUITAR, UKULELE];
 const altOf = (inst: Instrument) => (inst === GUITAR ? GUITAR_ALT_VOICINGS : []);
 
 const CONFUSABLE: Record<Instrument['id'], [string, string][]> = {
-  guitar: [['C', 'Am'], ['G', 'Em'], ['F', 'Dm'], ['C', 'Fmaj7'], ['Am', 'Fmaj7'], ['E', 'E7'], ['A', 'A7'], ['G', 'G7'], ['C', 'C7'], ['D', 'D7'], ['D', 'Dm'], ['E', 'Em']],
+  guitar: [['C', 'Am'], ['G', 'Em'], ['F', 'Dm'], ['Am', 'F'], ['C', 'Fmaj7'], ['Am', 'Fmaj7'], ['E', 'E7'], ['A', 'A7'], ['G', 'G7'], ['C', 'C7'], ['D', 'D7'], ['D', 'Dm'], ['E', 'Em']],
   ukulele: [['C', 'Am'], ['Am', 'F'], ['F', 'Dm'], ['G', 'Em'], ['C', 'C7'], ['A', 'A7'], ['G', 'G7'], ['D', 'Dm'], ['A', 'Am']],
 };
 
@@ -89,20 +89,23 @@ results.main = main;
 const BEST: Method = 'notes-nnls';
 const PAIR_L = 300;
 const PLI = LAT.indexOf(PAIR_L);
-log(`\n## Confusable pairs (${BEST}, ${PAIR_L} ms, realistic, test seeds)\n`);
-log('"Accept X when Y played" is the false-positive rate for that direction; AUC separates X-played from Y-played clips scored as X.\n');
+const PAIR_RENDERS = Number(process.env.PAIR_RENDERS ?? 40);
+log(`\n## Confusable pairs (${BEST}, ${PAIR_L} ms, realistic, ${PAIR_RENDERS} fresh test renders per chord)\n`);
+log('"Accept X when Y played" is the false-positive rate for that direction, with counts; 95% upper bound by the rule of three when the count is 0. AUC separates X-played from Y-played clips scored as X.\n');
 log('| Instrument | X | Y | TPR(X) | accept X when Y played | AUC X vs Y | TPR(Y) | accept Y when X played | AUC Y vs X |');
 log('|---|---|---|---|---|---|---|---|---|');
 const pairRows: unknown[] = [];
+const frac = (xs: number[], t: number) => { const k = xs.filter((v) => v >= t).length; return k === 0 ? `0/${xs.length} (<${(300 / xs.length).toFixed(0)}%)` : `${k}/${xs.length} (${((100 * k) / xs.length).toFixed(0)}%)`; };
 for (const inst of INSTS) {
-  const rows = test[`${inst.id}/realistic`].filter((r) => r.kind === 'chord');
+  const ver = makeVerifier(inst, altOf(inst), CFG);
+  const rows = collect({ inst, library: inst.voicings, alt: altOf(inst), cond: CONDITIONS.realistic, seed: 7700 + (inst === GUITAR ? 0 : 1), renders: PAIR_RENDERS, latenciesMs: [PAIR_L], kinds: ['chord'], ver, cfg: CFG, subtractPre: false });
   const t = thr(inst.id, BEST, PAIR_L);
   for (const [a, b] of CONFUSABLE[inst.id]) {
-    const sc = (exp: string, played: string) => rows.filter((r) => r.played === played).map((r) => scoreOf(r, BEST, PLI, exp, flo(inst.id, BEST, PAIR_L)));
+    const sc = (exp: string, played: string) => rows.filter((r) => r.played === played).map((r) => scoreOf(r, BEST, 0, exp, flo(inst.id, BEST, PAIR_L)));
     const aa = sc(a, a), ab = sc(a, b), bb = sc(b, b), ba = sc(b, a);
-    const r = { inst: inst.id, x: a, y: b, tprX: rate(aa, t), fpXwhenY: rate(ab, t), aucX: auc({ pos: aa, neg: ab }), tprY: rate(bb, t), fpYwhenX: rate(ba, t), aucY: auc({ pos: bb, neg: ba }) };
+    const r = { inst: inst.id, x: a, y: b, n: aa.length, tprX: rate(aa, t), fpXwhenY: rate(ab, t), aucX: auc({ pos: aa, neg: ab }), tprY: rate(bb, t), fpYwhenX: rate(ba, t), aucY: auc({ pos: bb, neg: ba }) };
     pairRows.push(r);
-    log(`| ${inst.id} | ${a} | ${b} | ${pct(r.tprX)} | ${pct(r.fpXwhenY)} | ${f3(r.aucX)} | ${pct(r.tprY)} | ${pct(r.fpYwhenX)} | ${f3(r.aucY)} |`);
+    log(`| ${inst.id} | ${a} | ${b} | ${pct(r.tprX)} | ${frac(ab, t)} | ${f3(r.aucX)} | ${pct(r.tprY)} | ${frac(ba, t)} | ${f3(r.aucY)} |`);
   }
 }
 results.pairs = pairRows;

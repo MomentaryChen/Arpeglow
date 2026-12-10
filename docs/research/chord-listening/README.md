@@ -16,9 +16,9 @@ this document decides whether and how scoring comes later.
 
 | Feedback | Verdict on synthetic audio | Trust it in the product? |
 |---|---|---|
-| "You strummed" + **on time / late** (onset vs beat) | Onset found in 98–100% of strums, timing error a few ms, late changes caught 98–100% | **Yes, after a per-device latency calibration.** Most of the real-world error will be audio input latency, which this study cannot measure. |
-| **Chord matched / not matched** for clearly different chords (C vs Am, G vs Em, F vs Dm, Am vs F) | Ukulele about 96% accepted, 0% false accept; guitar about 95% accepted, 2% false accept across all wrong chords, 0% on those pairs | **Yes, as a soft hint** ("sounds like the right chord" / "doesn't sound like Am"), only with headphones or the backing track muted, and only after the real-recording check below. |
-| Chords that differ by one note (E vs E7, G vs G7, D vs Dm on guitar) | Guitar false accept 12–75%, AUC 0.6–0.9 | **No.** Treat these as the same chord for feedback. |
+| "You strummed" + **on time / late** (onset vs beat) | Single strums: onset found 100% in quiet conditions, but 9–14% missed with a loud chord still ringing, background music, or the held-out timbre; timing error a few ms. Sequences: late changes caught 98–100% | **Yes, after a per-device latency calibration.** Most of the real-world error will be audio input latency, which this study cannot measure. |
+| **Chord matched / not matched** for clearly different chords (C vs Am, G vs Em, F vs Dm, Am vs F) | Guitar: about 95% of correct chords accepted; on these four pairs 4 of 400 wrong strums accepted (1%). Ukulele: about 96% accepted, 0 of 320 (95% upper bound under 1%) | **Yes, as a soft hint** ("sounds like the right chord" / "doesn't sound like Am"), only with headphones or the backing track muted, and only after the real-recording check below. |
+| Chords that differ by one note on guitar (E/E7, A/A7, D/D7, G/G7, D/Dm, E/Em) | Guitar false accept 18–50% in one direction (40 strums per chord) | **No.** Treat these as the same chord for feedback. |
 | "One string is wrong" (a finger not pressed, a muted string) | Guitar: still accepted 71% / 91% of the time. Ukulele: 13% / 68% | **No** on guitar. Ukulele "missing finger" could be a later experiment. |
 | A **score** (percent of chords right) | Changes at 160 BPM are accepted only 78–81% of the time, so a correct player loses 20% | **Not yet.** A score only after the real-world validation passes. |
 | With the backing track playing through the speaker | At -6 dB the guitar verifier accepts a wrong chord 85% of the time | **Never** score with the backing track on the speaker (echo cancellation is off in `micPitch.ts`). |
@@ -79,9 +79,17 @@ No recordings were available. `src/synth.ts` and `src/render.ts` synthesize stru
   old chord again on 12% and a wrong chord on 5%.
 
 **Real recordings.** I looked for labelled guitar or ukulele chord recordings that are CC0 or public
-domain. I found single unlabelled CC0 clips on Freesound (download needs an account) and OpenGameArt, and
-labelled datasets (Fraunhofer IDMT-SMT-Guitar / -Chords) whose license is not CC0. None is usable as a
-labelled test set under the rules for this study, so **no real recordings were used**. This is the
+domain. I found:
+
+- single unlabelled CC0 clips, on
+  [Freesound "Acoustic Guitar Chords"](https://freesound.org/people/eqavox/sounds/683953) (download needs
+  an account) and [OpenGameArt](https://opengameart.org/node/16326);
+- [IDMT-SMT-Guitar](https://zenodo.org/record/7544110), which is CC BY-NC-ND 4.0;
+- [IDMT-SMT-Chords](https://zenodo.org/record/7544213), whose license I did not confirm as CC0. It is
+  MIDI-rendered anyway.
+
+None is usable as a labelled test set under the rules for this study, so **no real recordings were
+used**. This is the
 biggest limit of the study; see [Real-world validation](#real-world-validation).
 
 ### Analysis
@@ -113,14 +121,17 @@ end of the window.
 
 Analysis parameters (FFT size, frequency ceiling, peak compression, harmonic decay) were chosen by
 `src/grid.ts` on **train seeds** of the realistic condition only (AUC at 300 ms). The onset parameters
-were chosen by `src/onsetGrid.ts` on separate seeds. Thresholds were fitted on train seeds (Youden's J,
-realistic condition) and frozen. Every number below is on **test seeds**, and every condition other than
-"realistic" was never seen during tuning.
+were chosen by `src/onsetGrid.ts` on separate seeds of the realistic, soft, noisy and ringing
+conditions. Chord thresholds were fitted on train seeds (Youden's J, realistic condition only) and
+frozen. Every number below is on **test seeds**. For chord verification, every condition other than
+"realistic" was never seen during tuning. For onsets, soft, noisy and ringing were seen, with different
+seeds.
 
 ## Results
 
 Full tables: [`results/eval-output.md`](results/eval-output.md); raw numbers: `results/results.json`.
-8 renders per chord and condition (guitar 17 voicings = 136 clips, ukulele 12 = 96 clips per condition).
+8 renders per chord and condition (guitar 17 voicings = 136 clips, ukulele 12 = 96 clips per condition),
+plus 40 per chord for the confusable-pair table.
 
 ### Accuracy against time after the strum (notes-nnls, realistic)
 
@@ -139,9 +150,9 @@ worth showing.**
 
 | Instrument | Method | AUC | TPR | FPR, all wrong chords | FPR, confusable pairs |
 |---|---|---|---|---|---|
-| guitar | chroma-peaks | 0.962 | 90.4% | 8.5% | 34.5% |
-| guitar | chroma-nnls | 0.990 | 92.6% | 2.7% | 19.0% |
-| guitar | **notes-nnls** | **0.993** | **94.9%** | **2.3%** | **14.0%** |
+| guitar | chroma-peaks | 0.962 | 90.4% | 8.5% | 30.8% |
+| guitar | chroma-nnls | 0.990 | 92.6% | 2.7% | 17.0% |
+| guitar | **notes-nnls** | **0.993** | **94.9%** | **2.3%** | **12.5%** |
 | ukulele | chroma-peaks | 0.998 | 99.0% | 2.5% | 16.7% |
 | ukulele | chroma-nnls | 1.000 | 97.9% | 0.1% | 0.7% |
 | ukulele | **notes-nnls** | **1.000** | **95.8%** | **0.0%** | **0.0%** |
@@ -149,30 +160,40 @@ worth showing.**
 Plain chroma is not good enough: harmonics make C look like Cmaj7 and E7 look like Emaj7. Removing
 harmonics (NNLS) and comparing against the exact voicing both help.
 
-### Confusable pairs (notes-nnls, 300 ms, realistic)
+### Confusable pairs (notes-nnls, 300 ms, realistic, 40 fresh strums per chord)
 
-"Accept X when Y played" is the false accept rate in that direction.
+"Accept X when Y played" is the false accept count in that direction. When the count is 0 the bracket
+gives the 95% upper bound (rule of three). The F rows have 80 strums because both F shapes are played.
 
 | Instrument | X | Y | Accept X when Y played | Accept Y when X played | AUC (X / Y) |
 |---|---|---|---|---|---|
-| guitar | C | Am | 0% | 0% | 1.00 / 1.00 |
-| guitar | G | Em | 0% | 0% | 0.94 / 1.00 |
-| guitar | F | Dm | 0% | 0% | 1.00 / 1.00 |
-| guitar | Am | Fmaj7 | 0% | 12.5% | 1.00 / 0.95 |
-| guitar | D | Dm | 37.5% | 12.5% | 1.00 / 1.00 |
-| guitar | E | E7 | 75% | 12.5% | 0.78 / 0.59 |
-| guitar | G | G7 | 37.5% | 37.5% | 0.86 / 1.00 |
-| guitar | E | Em | 37.5% | 12.5% | 0.89 / 1.00 |
-| ukulele | C | Am | 0% | 0% | 1.00 / 1.00 |
-| ukulele | Am | F | 0% | 0% | 1.00 / 1.00 |
-| ukulele | F | Dm | 0% | 0% | 1.00 / 1.00 |
-| ukulele | G | Em | 0% | 0% | 1.00 / 1.00 |
-| ukulele | C | C7 | 0% | 0% | 1.00 / 0.97 |
+| guitar | C | Am | 0/40 (<8%) | 0/40 (<8%) | 1.00 / 1.00 |
+| guitar | G | Em | 1/40 | 1/40 | 0.97 / 1.00 |
+| guitar | F | Dm | 0/40 (<8%) | 0/80 (<4%) | 1.00 / 1.00 |
+| guitar | Am | F | 0/80 (<4%) | 2/40 | 1.00 / 1.00 |
+| guitar | Am | Fmaj7 | 1/40 | 9/40 | 1.00 / 0.93 |
+| guitar | C | C7 | 3/40 | 0/40 (<8%) | 1.00 / 1.00 |
+| guitar | D | Dm | 8/40 | 1/40 | 1.00 / 1.00 |
+| guitar | E | Em | 7/40 | 7/40 | 1.00 / 1.00 |
+| guitar | G | G7 | 13/40 | 10/40 | 0.93 / 0.98 |
+| guitar | E | E7 | 19/40 | 3/40 | 0.95 / 0.87 |
+| guitar | A | A7 | 20/40 | 2/40 | 1.00 / 1.00 |
+| guitar | D | D7 | 19/40 | 0/40 (<8%) | 1.00 / 1.00 |
+| ukulele | C | Am | 0/40 (<8%) | 0/40 (<8%) | 1.00 / 1.00 |
+| ukulele | Am | F | 0/40 (<8%) | 0/40 (<8%) | 1.00 / 1.00 |
+| ukulele | F | Dm | 0/40 (<8%) | 0/40 (<8%) | 1.00 / 1.00 |
+| ukulele | G | Em | 0/40 (<8%) | 0/40 (<8%) | 1.00 / 1.00 |
+| ukulele | C | C7 | 1/40 | 0/40 (<8%) | 1.00 / 1.00 |
+| ukulele | G | G7 | 0/40 (<8%) | 0/40 (<8%) | 1.00 / 1.00 |
 
-The chords beginners mix up because the shapes look alike (C/Am, G/Em, F/Dm, Am/F) are easy to tell
-apart. On guitar, the chords that differ by **one note on one string** (E/E7, G/G7, D/Dm, E/Em) are
-not reliable even on clean synthetic audio: one string out of six carries the difference, and its partials
-overlap the other strings'. (8 clips per chord: the per-pair rates are coarse.)
+Pooled over C/Am, G/Em, F/Dm and Am/F in both directions: guitar 4 of 400 wrong strums accepted (1%),
+ukulele 0 of 320. The chords beginners mix up because the shapes look alike are easy to tell apart.
+
+On guitar, chords that differ by **one note on one string** are not reliable at a single global
+threshold. The worst case is a triad expected and its 7th chord played (E/E7, A/A7, D/D7): about half
+are accepted, because the 7th chord contains the whole triad. The AUC is often still near 1.0, so a
+**per-pair threshold** could separate some of them on synthetic audio. That is worth trying on real
+recordings, but don't build on it yet.
 
 ### Robustness (notes-nnls, 300 ms, thresholds from the realistic train set)
 
@@ -234,15 +255,18 @@ Ground truth is the moment the first string is struck. Error = detected - truth.
 | soft strum | 0 / 1.4 ms / 1.3 ms | 0 / 1.7 ms / 6.7 ms |
 | previous chord ringing | 9 / 3.2 ms / 14.7 ms | 0 / 1.3 ms / 1.3 ms |
 | background music | 8 / 4.5 ms / 30.7 ms | 5 / 4.7 ms / 25.3 ms |
+| held-out additive timbre (slower attack) | 6 / 2.3 ms / 4.0 ms | 0 / 1.3 ms / 1.3 ms |
 
-No double triggers within a strum, and no false onsets on room noise. The detector fires on the first
+So 9–14% of single strums are missed when a loud chord is still ringing, music is playing, or the attack
+is less sharp. There were almost no double triggers within a strum (1 in about 1,000), and no false onsets
+on stationary room noise. Speech, taps on the guitar body and TV sound were not tested. The detector fires on the first
 loud string, which is about 30–40 ms **before** the strum's centre; a rhythm grader must decide which
 one counts as "the strum" (we recommend the first string, i.e. what the detector reports). The onset is
 confirmed about 15 ms after it happens.
 
 Synthetic attacks are perfectly sharp and the synthetic clock is perfect, so these errors are
-unrealistically small. In the browser, **input latency** (typically 10–40 ms on desktop, 30–150 ms or
-more on Android, far more over Bluetooth) dominates and varies per device; it cannot be measured here. Any
+unrealistically small. In the browser, **input latency** (rough figures, not measured here: tens of ms on
+desktop, often 50–150 ms or more on Android, far more over Bluetooth) dominates and varies per device; it cannot be measured here. Any
 "on time / late" verdict needs a per-device calibration step (strum along with a click for a few bars and
 store the average offset), the same way rhythm games do it.
 
@@ -271,13 +295,13 @@ Measured in Node 22 on this machine (single thread, warmed up, median). Exact fi
 
 | Stage | Cost | Rate | Share of one desktop core |
 |---|---|---|---|
-| FFT 8192 + peak picking | 0.36 ms per frame | 47 frames/s if run continuously | 1.7% |
-| Onset flux (FFT 1024) | 0.04 ms per frame | 188 frames/s | 0.8% |
-| Decision (NNLS + all templates) | 0.10 ms per strum | ~2 strums/s | < 0.1% |
-| **Total** | | | **2.5%** |
+| FFT 8192 + peak picking | 0.36–0.49 ms per frame | 47 frames/s if run continuously | 1.7–2.3% |
+| Onset flux (FFT 1024) | 0.04–0.05 ms per frame | 188 frames/s | 0.8–1.0% |
+| Decision (NNLS + all templates) | 0.10–0.12 ms per strum | ~2 strums/s | < 0.1% |
+| **Total** | | | **2.5–3.3%** (the committed run: 3.3%) |
 
-(An earlier run on the same machine while other jobs were running measured 6.6%; treat 2.5–7% as the
-desktop range.)
+(One run on the same machine while other jobs were running measured 6.6%; treat 2.5–7% as the desktop
+range.)
 
 A mid-range phone runs this kind of JavaScript about 3–5x slower than a desktop core (an estimate, not
 measured), so running everything continuously would take roughly 8–35% of one phone core. The large FFT
@@ -287,7 +311,7 @@ mostly the onset detector: **roughly 3–10% of one phone core**. That fits in a
 **basic-pitch** (the model the site already ships): its input is a fixed 2 s window at 22.05 kHz. In
 Node on the tfjs **wasm** backend it takes **155 ms per window**; on the plain-JS **cpu** backend (what
 `tfjs-lite.ts` falls back to without WebGL) **3.7 s per window**. On a phone, expect roughly 0.5–1 s per
-inference on wasm (WebGL not measured here). Its note posteriors were excellent on our clips
+inference on wasm (WebGL not measured here; `tfjs-lite.ts` bundles webgl with a cpu fallback, not wasm). Its note posteriors were excellent on our clips
 (`src/benchBasicPitch.ts`, 6 clips per chord, strum at the right edge of the window, 300 ms after the
 strum): AUC 0.999 guitar / 1.000 ukulele, and it separated E from E7 (AUC 1.00) where NNLS could not, but
 G vs G7 was still only 0.89. One inference per strum is possible on a desktop, borderline on a phone, and
@@ -307,8 +331,12 @@ good enough on real recordings, not the first choice.
   verification. Not solvable by thresholds.
 - **Ringing chords.** Real players damp strings when they change shape; our sequences never damp, which is
   pessimistic for open strings that are re-fretted and realistic for open strings that stay open.
-- **Small per-pair samples** (8 clips per chord and condition): per-pair rates move in steps of 12.5%.
+- **Sample sizes.** The pair table uses 40 strums per chord. The condition and near-miss tables use 8
+  per chord, so treat their per-chord rates as coarse.
 - **Input latency** is per device and not modelled.
+- **Input level.** The onset threshold (`delta: 10` on log spectral flux) is an absolute constant, and
+  input level was varied only through strum velocity. Real microphone gain varies a lot, so the
+  threshold needs re-tuning or level normalisation on real recordings.
 - **Strumming patterns** with muted "chucks", palm muting, fingerpicking and arpeggios were not tested. A
   chuck will trigger an onset and fail the chord check; the grader must ignore strums the chart does not ask
   for, or the pattern must be known.
@@ -324,6 +352,7 @@ good enough on real recordings, not the first choice.
    and show it only as a hint: "sounds like the chord" or "doesn't sound like Am yet". Rules:
    - only when headphones are in use or the backing track is muted (or proven quiet at the mic);
    - treat chords that differ by one note on guitar (E/E7, G/G7, D/Dm, E/Em, A/A7, D/D7) as the same;
+     per-pair thresholds are the thing to try once real recordings exist;
    - no per-string feedback on guitar;
    - at tempos above about 100 BPM, judge only strums with at least 300 ms before the next one, or only
      the first strum of each chord.

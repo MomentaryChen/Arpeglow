@@ -4,21 +4,21 @@ TPR = expected chord played and accepted. FPR = a different library chord played
 
 | Instrument | Method | Latency | AUC | TPR | FPR (all wrong chords) | FPR (confusable pairs) | TPR @ FPR 5% (test FPR) |
 |---|---|---|---|---|---|---|---|
-| guitar | chroma-peaks | 100 ms | 0.848 | 68.4% | 16.0% | 41.5% | 34.6% (5.8%) |
-| guitar | chroma-peaks | 150 ms | 0.907 | 87.5% | 20.6% | 55.5% | 52.9% (5.8%) |
-| guitar | chroma-peaks | 200 ms | 0.948 | 89.0% | 11.4% | 42.5% | 66.9% (4.9%) |
-| guitar | chroma-peaks | 300 ms | 0.962 | 90.4% | 8.5% | 34.5% | 79.4% (5.4%) |
-| guitar | chroma-peaks | 500 ms | 0.964 | 94.9% | 10.6% | 47.0% | 80.9% (5.1%) |
-| guitar | chroma-nnls | 100 ms | 0.872 | 73.5% | 17.5% | 54.0% | 39.7% (3.7%) |
-| guitar | chroma-nnls | 150 ms | 0.955 | 85.3% | 8.4% | 42.5% | 73.5% (4.1%) |
-| guitar | chroma-nnls | 200 ms | 0.979 | 94.9% | 7.5% | 42.5% | 92.6% (4.9%) |
-| guitar | chroma-nnls | 300 ms | 0.990 | 92.6% | 2.7% | 19.0% | 96.3% (5.4%) |
-| guitar | chroma-nnls | 500 ms | 0.993 | 92.6% | 2.5% | 18.5% | 99.3% (5.6%) |
-| guitar | notes-nnls | 100 ms | 0.897 | 90.4% | 27.6% | 66.0% | 52.9% (3.6%) |
-| guitar | notes-nnls | 150 ms | 0.959 | 90.4% | 8.9% | 38.0% | 82.4% (4.4%) |
-| guitar | notes-nnls | 200 ms | 0.988 | 95.6% | 6.0% | 33.0% | 94.9% (4.4%) |
-| guitar | notes-nnls | 300 ms | 0.993 | 94.9% | 2.3% | 14.0% | 96.3% (4.9%) |
-| guitar | notes-nnls | 500 ms | 0.995 | 95.6% | 1.5% | 10.5% | 96.3% (5.1%) |
+| guitar | chroma-peaks | 100 ms | 0.848 | 68.4% | 16.0% | 39.3% | 34.6% (5.8%) |
+| guitar | chroma-peaks | 150 ms | 0.907 | 87.5% | 20.6% | 52.7% | 52.9% (5.8%) |
+| guitar | chroma-peaks | 200 ms | 0.948 | 89.0% | 11.4% | 37.9% | 66.9% (4.9%) |
+| guitar | chroma-peaks | 300 ms | 0.962 | 90.4% | 8.5% | 30.8% | 79.4% (5.4%) |
+| guitar | chroma-peaks | 500 ms | 0.964 | 94.9% | 10.6% | 42.4% | 80.9% (5.1%) |
+| guitar | chroma-nnls | 100 ms | 0.872 | 73.5% | 17.5% | 48.7% | 39.7% (3.7%) |
+| guitar | chroma-nnls | 150 ms | 0.955 | 85.3% | 8.4% | 37.9% | 73.5% (4.1%) |
+| guitar | chroma-nnls | 200 ms | 0.979 | 94.9% | 7.5% | 37.9% | 92.6% (4.9%) |
+| guitar | chroma-nnls | 300 ms | 0.990 | 92.6% | 2.7% | 17.0% | 96.3% (5.4%) |
+| guitar | chroma-nnls | 500 ms | 0.993 | 92.6% | 2.5% | 16.5% | 99.3% (5.6%) |
+| guitar | notes-nnls | 100 ms | 0.897 | 90.4% | 27.6% | 59.4% | 52.9% (3.6%) |
+| guitar | notes-nnls | 150 ms | 0.959 | 90.4% | 8.9% | 33.9% | 82.4% (4.4%) |
+| guitar | notes-nnls | 200 ms | 0.988 | 95.6% | 6.0% | 29.5% | 94.9% (4.4%) |
+| guitar | notes-nnls | 300 ms | 0.993 | 94.9% | 2.3% | 12.5% | 96.3% (4.9%) |
+| guitar | notes-nnls | 500 ms | 0.995 | 95.6% | 1.5% | 9.4% | 96.3% (5.1%) |
 | ukulele | chroma-peaks | 100 ms | 0.921 | 85.4% | 20.9% | 58.3% | 62.5% (4.3%) |
 | ukulele | chroma-peaks | 150 ms | 0.988 | 95.8% | 6.9% | 36.8% | 92.7% (6.2%) |
 | ukulele | chroma-peaks | 200 ms | 0.997 | 97.9% | 2.9% | 19.4% | 100.0% (5.6%) |
@@ -35,33 +35,34 @@ TPR = expected chord played and accepted. FPR = a different library chord played
 | ukulele | notes-nnls | 300 ms | 1.000 | 95.8% | 0.0% | 0.0% | 100.0% (5.2%) |
 | ukulele | notes-nnls | 500 ms | 1.000 | 93.8% | 0.0% | 0.0% | 100.0% (4.9%) |
 
-## Confusable pairs (notes-nnls, 300 ms, realistic, test seeds)
+## Confusable pairs (notes-nnls, 300 ms, realistic, 40 fresh test renders per chord)
 
-"Accept X when Y played" is the false-positive rate for that direction; AUC separates X-played from Y-played clips scored as X.
+"Accept X when Y played" is the false-positive rate for that direction, with counts; 95% upper bound by the rule of three when the count is 0. AUC separates X-played from Y-played clips scored as X.
 
 | Instrument | X | Y | TPR(X) | accept X when Y played | AUC X vs Y | TPR(Y) | accept Y when X played | AUC Y vs X |
 |---|---|---|---|---|---|---|---|---|
-| guitar | C | Am | 100.0% | 0.0% | 1.000 | 100.0% | 0.0% | 1.000 |
-| guitar | G | Em | 75.0% | 0.0% | 0.938 | 100.0% | 0.0% | 1.000 |
-| guitar | F | Dm | 100.0% | 0.0% | 1.000 | 100.0% | 0.0% | 1.000 |
-| guitar | C | Fmaj7 | 100.0% | 0.0% | 1.000 | 100.0% | 0.0% | 1.000 |
-| guitar | Am | Fmaj7 | 100.0% | 0.0% | 1.000 | 100.0% | 12.5% | 0.953 |
-| guitar | E | E7 | 87.5% | 75.0% | 0.781 | 50.0% | 12.5% | 0.594 |
-| guitar | A | A7 | 100.0% | 50.0% | 1.000 | 100.0% | 0.0% | 1.000 |
-| guitar | G | G7 | 75.0% | 37.5% | 0.859 | 100.0% | 37.5% | 1.000 |
-| guitar | C | C7 | 100.0% | 0.0% | 1.000 | 100.0% | 0.0% | 1.000 |
-| guitar | D | D7 | 100.0% | 25.0% | 1.000 | 100.0% | 0.0% | 1.000 |
-| guitar | D | Dm | 100.0% | 37.5% | 1.000 | 100.0% | 12.5% | 1.000 |
-| guitar | E | Em | 87.5% | 37.5% | 0.891 | 100.0% | 12.5% | 1.000 |
-| ukulele | C | Am | 100.0% | 0.0% | 1.000 | 87.5% | 0.0% | 1.000 |
-| ukulele | Am | F | 87.5% | 0.0% | 1.000 | 100.0% | 0.0% | 1.000 |
-| ukulele | F | Dm | 100.0% | 0.0% | 1.000 | 100.0% | 0.0% | 1.000 |
-| ukulele | G | Em | 100.0% | 0.0% | 1.000 | 100.0% | 0.0% | 1.000 |
-| ukulele | C | C7 | 100.0% | 0.0% | 1.000 | 75.0% | 0.0% | 0.969 |
-| ukulele | A | A7 | 100.0% | 0.0% | 1.000 | 87.5% | 0.0% | 1.000 |
-| ukulele | G | G7 | 100.0% | 0.0% | 1.000 | 100.0% | 0.0% | 1.000 |
-| ukulele | D | Dm | 100.0% | 0.0% | 1.000 | 100.0% | 0.0% | 1.000 |
-| ukulele | A | Am | 100.0% | 0.0% | 1.000 | 87.5% | 0.0% | 1.000 |
+| guitar | C | Am | 100.0% | 0/40 (<8%) | 1.000 | 100.0% | 0/40 (<8%) | 1.000 |
+| guitar | G | Em | 95.0% | 1/40 (3%) | 0.969 | 100.0% | 1/40 (3%) | 0.998 |
+| guitar | F | Dm | 100.0% | 0/40 (<8%) | 1.000 | 100.0% | 0/80 (<4%) | 1.000 |
+| guitar | Am | F | 100.0% | 0/80 (<4%) | 1.000 | 100.0% | 2/40 (5%) | 1.000 |
+| guitar | C | Fmaj7 | 100.0% | 0/40 (<8%) | 1.000 | 92.5% | 0/40 (<8%) | 1.000 |
+| guitar | Am | Fmaj7 | 100.0% | 1/40 (3%) | 0.999 | 92.5% | 9/40 (23%) | 0.931 |
+| guitar | E | E7 | 100.0% | 19/40 (48%) | 0.947 | 77.5% | 3/40 (8%) | 0.865 |
+| guitar | A | A7 | 100.0% | 20/40 (50%) | 0.996 | 97.5% | 2/40 (5%) | 0.998 |
+| guitar | G | G7 | 95.0% | 13/40 (33%) | 0.930 | 97.5% | 10/40 (25%) | 0.980 |
+| guitar | C | C7 | 100.0% | 3/40 (8%) | 1.000 | 100.0% | 0/40 (<8%) | 1.000 |
+| guitar | D | D7 | 100.0% | 19/40 (48%) | 0.999 | 100.0% | 0/40 (<8%) | 1.000 |
+| guitar | D | Dm | 100.0% | 8/40 (20%) | 1.000 | 100.0% | 1/40 (3%) | 1.000 |
+| guitar | E | Em | 100.0% | 7/40 (18%) | 0.999 | 100.0% | 7/40 (18%) | 0.995 |
+| ukulele | C | Am | 100.0% | 0/40 (<8%) | 1.000 | 95.0% | 0/40 (<8%) | 1.000 |
+| ukulele | Am | F | 95.0% | 0/40 (<8%) | 1.000 | 97.5% | 0/40 (<8%) | 1.000 |
+| ukulele | F | Dm | 97.5% | 0/40 (<8%) | 0.999 | 97.5% | 0/40 (<8%) | 0.999 |
+| ukulele | G | Em | 100.0% | 0/40 (<8%) | 1.000 | 100.0% | 0/40 (<8%) | 1.000 |
+| ukulele | C | C7 | 100.0% | 1/40 (3%) | 1.000 | 92.5% | 0/40 (<8%) | 1.000 |
+| ukulele | A | A7 | 100.0% | 0/40 (<8%) | 1.000 | 97.5% | 0/40 (<8%) | 0.983 |
+| ukulele | G | G7 | 100.0% | 0/40 (<8%) | 1.000 | 100.0% | 0/40 (<8%) | 1.000 |
+| ukulele | D | Dm | 97.5% | 0/40 (<8%) | 0.998 | 97.5% | 0/40 (<8%) | 1.000 |
+| ukulele | A | Am | 100.0% | 0/40 (<8%) | 1.000 | 95.0% | 0/40 (<8%) | 1.000 |
 
 ## Robustness by condition (300 ms, Youden threshold from realistic train seeds)
 
@@ -155,10 +156,10 @@ One strum per beat, chord changes every 2 beats, earlier strums keep ringing (no
 
 | Stage | Cost | Rate | ms per second of audio |
 |---|---|---|---|
-| FFT 8192 + peaks | 0.364 ms/frame | 47 frames/s | 17.1 |
-| Onset flux (FFT 1024) | 0.040 ms/frame | 188 frames/s | 7.6 |
-| Decision (NNLS + all templates) | 0.101 ms/strum | ~2 strums/s | 0.2 |
-| **Total** | | | **24.9 ms/s = 2.5% of one core** |
+| FFT 8192 + peaks | 0.487 ms/frame | 47 frames/s | 22.8 |
+| Onset flux (FFT 1024) | 0.052 ms/frame | 188 frames/s | 9.8 |
+| Decision (NNLS + all templates) | 0.123 ms/strum | ~2 strums/s | 0.2 |
+| **Total** | | | **32.9 ms/s = 3.3% of one core** |
 
 ## Accuracy against time after the strum (realistic, notes-nnls, test seeds)
 
