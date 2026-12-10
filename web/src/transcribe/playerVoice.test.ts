@@ -116,17 +116,28 @@ test('0.5×：4 秒的低音按住 8 秒牆鐘時間，取樣從頭播、14 秒�
   p.stop();
 });
 
-test('跳到長音中間（第 6 秒）：中音區取樣 8 秒還在，接著對應位置播；以前 5 秒的取樣這裡已經沒聲', async () => {
+test('0.5×：中音區 4 秒的音按住 8 秒，12 秒的取樣在放開前不會播完', async () => {
   const { ctx, p } = setup();
-  await p.play([note(60, 0, 10)], 12, null, 6);
+  p.setRate(0.5);
+  await p.play([note(60, 0, 4)], 10, null, 0);
   assert.equal(ctx.started.length, 1);
-  assert.ok(near(ctx.started[0].offset, ONSET + 6));
+  const s = ctx.started[0];
+  assert.ok(s.buffer!.duration - ONSET > 8);
+  assert.ok(near(s.stopAt, 0.05 + 8 + 0.12 * 6), String(s.stopAt));
+  p.stop();
+});
+
+test('跳到長音中間（第 9 秒）：中音區取樣 12 秒還在，接著對應位置播；以前 5 秒的取樣這裡已經沒聲', async () => {
+  const { ctx, p } = setup();
+  await p.play([note(60, 0, 15)], 16, null, 9);
+  assert.equal(ctx.started.length, 1);
+  assert.ok(near(ctx.started[0].offset, ONSET + 9));
   p.stop();
 });
 
 test('跳到超過取樣長度的位置：不發聲（取樣已衰減完），也不改用合成音', async () => {
   const { ctx, p } = setup();
-  await p.play([note(60, 0, 20)], 25, null, 9);
+  await p.play([note(60, 0, 20)], 25, null, 13);
   assert.equal(ctx.started.length, 0);
   p.stop();
 });

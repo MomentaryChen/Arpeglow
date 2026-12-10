@@ -6,6 +6,8 @@
 // 不要 commit 原始檔），再用 ffmpeg 轉成單聲道、依音區裁長度（piano.ts 的 sampleTrim）、
 // 尾端淡出、48 kbps CBR mp3。需要 PATH 上有 ffmpeg / ffprobe。
 //
+// 產生後記得把 piano.ts 的 SAMPLE_VERSION 加一（瀏覽器會快取舊檔 7 天）。
+//
 // 為什麼是 48 kbps：原始檔本身是約 38 kbps 的立體聲、11 kHz 以上幾乎沒有內容，
 // 轉成單聲道後 48 kbps 已經不會再損失什麼；以前的 80 kbps 只是讓檔案變大。
 import { execFileSync } from 'node:child_process';

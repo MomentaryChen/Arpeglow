@@ -42,31 +42,31 @@ test('repo 裡的取樣檔都在，長度符合 sampleTrim（48 kbps CBR：bytes
     const sec = (statSync(dir + file).size * 8) / 48000;
     const { maxSec } = sampleTrim(pitch);
     assert.ok(sec <= maxSec + 0.3, `${file}: 約 ${sec.toFixed(1)} 秒，超過 ${maxSec}`);
-    // C6 以上原始檔本身就只有 4～7 秒；其他音區要剛好裁到 maxSec
-    if (pitch < 84) assert.ok(sec >= maxSec - 0.3, `${file}: 約 ${sec.toFixed(1)} 秒，應該是 ${maxSec}`);
-    else assert.ok(sec >= 3.5, `${file}: 約 ${sec.toFixed(1)} 秒`);
+    // C6 以上原始檔本身就只有 4～7 秒；A5 以下至少 10 秒（Fs5、A5 的原始檔不到 12 秒）
+    assert.ok(sec >= (pitch < 84 ? 10 : 3.5), `${file}: 約 ${sec.toFixed(1)} 秒`);
   }
 });
 
 test('0.5× 播放：音符按住的牆鐘時間加倍，但取樣仍從頭以原速播，不會因 held 變長而不出聲', () => {
   const piano = fakePiano();
-  // 一個 4 秒的 C2 音，0.5× 時按住 8 秒：從頭開始播，取樣（14 秒）夠長
-  const p = samplePlayback(piano, 36, 0);
-  assert.ok(p);
-  assert.equal(p.sample.pitch, 36);
-  assert.equal(p.rate, 1);
-  assert.equal(p.at, 0.01);
+  // 4 秒的音，0.5× 時按住 8 秒：從頭開始播，低音區（14 秒）與中音區（12 秒）的取樣都夠長
   const held = 4 / 0.5;
-  assert.ok(p.sample.buffer.duration - p.at > held, '低音區取樣比按住的時間長');
+  for (const pitch of [36, 60, 72]) {
+    const p = samplePlayback(piano, pitch, 0);
+    assert.ok(p);
+    assert.equal(p.sample.pitch, pitch);
+    assert.equal(p.rate, 1);
+    assert.equal(p.at, 0.01);
+    assert.ok(p.sample.buffer.duration - p.at > held, `${pitch}: 取樣比按住的時間長`);
+  }
 });
 
 test('從長音中間開始播（跳轉）：offset 是已經按下的秒數，接著取樣對應位置播', () => {
   const piano = fakePiano();
-  const p = samplePlayback(piano, 60, 6); // C4 已經按了 6 秒，取樣 8 秒還沒播完
+  const p = samplePlayback(piano, 60, 9); // C4 已經按了 9 秒，取樣 12 秒還沒播完（以前 5 秒的取樣這裡已經沒聲）
   assert.ok(p);
-  assert.ok(Math.abs(p.at - 6.01) < 1e-9);
-  // 以前 5 秒的取樣這裡已經沒聲音了
-  assert.equal(samplePlayback(piano, 60, 8), null);
+  assert.ok(Math.abs(p.at - 9.01) < 1e-9);
+  assert.equal(samplePlayback(piano, 60, 12), null);
 });
 
 test('長踏板：超過取樣長度的位置回傳 null（取樣已自然衰減完）', () => {
