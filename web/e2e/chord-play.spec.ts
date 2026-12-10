@@ -80,8 +80,9 @@ test('示範曲：預備拍、和弦往前走、暫停', async ({ page }) => {
   await expect(page.getByTestId('cp-current')).toHaveText('G');
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/play-desktop-playing.png` });
 
-  // 空白鍵暫停（焦點不在按鈕上）
-  await page.locator('body').click({ position: { x: 5, y: 300 } });
+  // 點過「快一點」之後，空白鍵還是暫停（不是再按一次那顆按鈕）
+  await page.getByRole('button', { name: '快一點' }).click();
+  await expect(page.getByTestId('cp-tempo')).toContainText('125');
   await page.keyboard.press('Space');
   await expect(player(page)).toHaveAttribute('data-playing', 'false');
   const event = await player(page).getAttribute('data-event');
@@ -103,6 +104,12 @@ test('示範曲：點一行譜就跳到那裡；移調夾與移調改變按法',
   // 第二行歌詞「滿天都是小星星」從 F 開始
   await page.getByRole('button', { name: /滿天/ }).first().click();
   await expect(page.getByTestId('cp-current')).toHaveText('F');
+  // 點完譜，空白鍵就是播放 / 暫停
+  await page.keyboard.press('Space');
+  await expect(player(page)).toHaveAttribute('data-playing', 'true');
+  await page.keyboard.press('Space');
+  await expect(player(page)).toHaveAttribute('data-playing', 'false');
+  await page.getByRole('button', { name: /滿天/ }).first().click();
   await page.getByRole('button', { name: '升半音' }).click();
   await expect(page.getByTestId('cp-transpose')).toContainText('+1');
   await expect(page.getByTestId('cp-current')).toHaveText('Gb');
@@ -191,4 +198,60 @@ test('?id= 的譜裡沒有和弦：說明怎麼寫', async ({ page }) => {
   await page.goto('/chords/play?id=e2e-empty');
   await expect(page.getByTestId('cp-empty')).toBeVisible();
   await expect(page.getByRole('link', { name: '編輯這份和弦譜' })).toHaveAttribute('href', '/chords/edit?id=e2e-empty');
+});
+
+test('360px 播放中：長的譜自動捲動，目前這一行一直在畫面裡', async ({ page }) => {
+  const lines = Array.from({ length: 30 }, (_, i) => `[C]第 ${i + 1} 行[G]歌詞`).join('\n');
+  await seedSheet(page, { id: 'e2e-long', title: '很長的歌', text: `{tempo: 240}\n{beats: 1}\n${lines}`, createdAt: 1, updatedAt: 1 });
+  await page.evaluate(() => localStorage.setItem('yt2midi.chordPlay', JSON.stringify({ countIn: false })));
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto('/chords/play?id=e2e-long');
+  await page.getByTestId('cp-play').click();
+  await expect(player(page)).toHaveClass(/is-compact/);
+  const inView = async () =>
+    page.evaluate(() => {
+      const line = document.querySelector('.cp-line.is-now')?.getBoundingClientRect();
+      const box = document.querySelector('.cp-sheet')?.getBoundingClientRect();
+      if (!line || !box) return false;
+      return line.top >= box.top - 1 && line.bottom <= box.bottom + 1 && line.bottom <= innerHeight && line.top >= 0;
+    });
+  for (const target of [10, 30, 50]) {
+    await expect(player(page)).toHaveAttribute('data-event', new RegExp(`^(${target}|${target + 1}|${target + 2}|${target + 3})$`), { timeout: 10000 });
+    // 平滑捲動需要一點時間
+    await expect.poll(inView, { timeout: 2000 }).toBe(true);
+  }
+  await expect(page.getByTestId('cp-play')).toBeInViewport();
+  await expect(page.getByTestId('cp-current')).toBeInViewport();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/play-360-compact.png` });
+  await page.getByTestId('cp-play').click();
+  await expect(player(page)).not.toHaveClass(/is-compact/);
+});
+
+test('和弦圖：封閉、起始格與手指都寫在說明裡；移調後換按法', async ({ page }) => {
+  await seedSheet(page, { id: 'e2e-shapes', title: '按法', text: '| F |\n| C#m |\n| Bb |', createdAt: 1, updatedAt: 1 });
+  await page.goto('/chords/play?id=e2e-shapes');
+  await expect(page.getByRole('img', { name: /^吉他 F 和弦：食指封閉第 1 格（6 到 1 弦）/ })).toBeVisible();
+  await expect(page.getByRole('img', { name: /^吉他 C#m 和弦：從第 4 格起；/ })).toBeVisible();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/play-desktop-barre.png` });
+  await page.locator('.cp-line', { hasText: 'C#m' }).click();
+  await expect(page.getByTestId('cp-current')).toHaveText('C#m');
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/play-desktop-basefret.png` });
+  await page.goto('/chords/play?demo=twinkle');
+  await page.getByRole('button', { name: '升半音' }).click();
+  await expect(page.getByTestId('cp-current')).toHaveText('Db');
+  await expect(page.getByRole('img', { name: /^吉他 Db 和弦：/ }).first()).toBeVisible();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/play-desktop-db.png` });
+});
+
+test('首頁的三個和弦圖來自和弦庫（吉他 F 用簡單按法）', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('img', { name: /^吉他 C 和弦：6 弦不彈、5 弦第 3 格無名指/ })).toBeVisible();
+  await expect(page.getByRole('img', { name: /^吉他 F 和弦：食指封閉第 1 格（2 到 1 弦）；6 弦不彈、5 弦不彈、4 弦第 3 格無名指/ })).toBeVisible();
+  await expect(page.getByRole('img', { name: /^吉他 G 和弦：6 弦第 3 格/ })).toBeVisible();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/home-guitar.png` });
+  await page.evaluate(() => localStorage.setItem('yt2midi.instrument', 'ukulele'));
+  await page.reload();
+  await expect(page.getByRole('img', { name: /^烏克麗麗 C 和弦：4 弦空弦、3 弦空弦、2 弦空弦、1 弦第 3 格無名指/ })).toBeVisible();
+  await expect(page.getByRole('img', { name: /^烏克麗麗 F 和弦：/ })).toBeVisible();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/home-ukulele.png` });
 });

@@ -32,6 +32,9 @@ export class PlayEngine {
   private timer: ReturnType<typeof setInterval> | null = null;
   private raf = 0;
   private cfg: EngineConfig;
+  /** 每次播放、暫停、關掉都加一；play() 等音訊啟動回來時，發現變了就放棄 */
+  private run = 0;
+  private disposed = false;
 
   constructor(
     cfg: EngineConfig,
@@ -86,7 +89,13 @@ export class PlayEngine {
   /** 從歌曲第 start 拍開始，先數 countIn 拍預備 */
   async play(start: number, countIn: number) {
     this.stopTimers();
+    const run = ++this.run;
     await this.ensureAudio();
+    // 等音訊啟動的時候使用者按了暫停或離開頁面
+    if (run !== this.run || this.disposed) {
+      if (this.disposed) this.closeAudio();
+      return;
+    }
     this.runStart = start;
     this.countIn = countIn;
     this.anchor = { time: this.now() + START_DELAY, beat: start - countIn, bpm: this.cfg.bpm };
@@ -104,6 +113,7 @@ export class PlayEngine {
 
   /** 暫停，回傳停在歌曲第幾拍（預備拍中暫停就是 runStart） */
   pause(): number {
+    this.run++;
     const pos = this.position();
     this.stopTimers();
     this.cancelClicks();
@@ -170,8 +180,18 @@ export class PlayEngine {
     this.cfg.beatsPerBar = beatsPerBar;
   }
 
+  /** 元件掛上時呼叫（React 開發模式會先卸下再掛上一次，dispose 之後要能再用） */
+  attach() {
+    this.disposed = false;
+  }
+
   dispose() {
+    this.disposed = true;
     this.pause();
+    this.closeAudio();
+  }
+
+  private closeAudio() {
     this.ctx?.close().catch(() => {});
     this.ctx = null;
     this.out = null;

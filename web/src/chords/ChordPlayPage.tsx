@@ -200,7 +200,10 @@ function Player({ source }: { source: PlayableSource }) {
   }
   const engine = engineRef.current;
 
-  useEffect(() => () => engineRef.current?.dispose(), []);
+  useEffect(() => {
+    engine.attach();
+    return () => engine.dispose();
+  }, [engine]);
   useEffect(() => engine.setBpm(tempo), [engine, tempo]);
   useEffect(() => engine.setMetronome(settings.metronome), [engine, settings.metronome]);
   useEffect(() => engine.setSheet(totalBeats, beatsPerBar), [engine, totalBeats, beatsPerBar]);
@@ -374,8 +377,12 @@ function Player({ source }: { source: PlayableSource }) {
 
   return (
     <div
-      className={`cp-root cp${full ? ' is-full' : ''}`}
+      className={`cp-root cp${full ? ' is-full' : ''}${mobile && (playing || full) ? ' is-compact' : ''}`}
       ref={rootRef}
+      onClickCapture={(e) => {
+        // 用滑鼠或手指點過的按鈕不要留著焦點，空白鍵才會是播放 / 暫停；用鍵盤操作時（detail = 0）照常
+        if (e.detail > 0) (e.target as HTMLElement).closest('button')?.blur();
+      }}
       data-testid="chord-play"
       data-playing={playing ? 'true' : 'false'}
       data-event={curIndex}

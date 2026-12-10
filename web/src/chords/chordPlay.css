@@ -202,3 +202,29 @@ html.cp-full-open { overflow: hidden; }
 @media (min-width: 901px) {
   .cp-root.is-full .cp-sheet { top: 0; max-height: calc(100vh - 90px); }
 }
+
+/* 手機播放中（或滿版）：整個畫面給跟彈，和弦圖縮小，譜吃掉剩下的高度，目前這一行一直看得到 */
+.cp-root.is-compact {
+  position: fixed; inset: 0; z-index: 200; max-width: none; margin: 0; padding: 8px 10px 10px; background: var(--bg);
+  display: flex; flex-direction: column; overflow: hidden; height: 100vh; height: 100dvh;
+}
+.cp-root.is-compact .cp-head { flex: none; margin: 0 0 6px; }
+.cp-root.is-compact .cp-title { font-size: 18px; }
+.cp-root.is-compact .cp-sub,
+.cp-root.is-compact .cp-warn,
+.cp-root.is-compact .cp-tempo,
+.cp-root.is-compact .cp-status,
+.cp-root.is-compact .cp-strum-pick,
+.cp-root.is-compact .cp-settings { display: none; }
+.cp-root.is-compact .cp-layout { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.cp-root.is-compact .cp-main { flex: none; gap: 6px; }
+.cp-root.is-compact .cp-now, .cp-root.is-compact .cp-next { padding: 6px 8px 8px; }
+.cp-root.is-compact .cp-now-name { font-size: 38px; }
+.cp-root.is-compact .cp-now-diagram { max-width: 128px; }
+.cp-root.is-compact .cp-next-name { font-size: 24px; }
+.cp-root.is-compact .cp-next-diagram { max-width: 76px; }
+.cp-root.is-compact .cp-countdown { font-size: 16px; }
+.cp-root.is-compact .cp-beat { height: 34px; }
+.cp-root.is-compact .cp-stroke { height: 34px; }
+.cp-root.is-compact .cp-transport .cp-btn { min-height: 48px; }
+.cp-root.is-compact .cp-sheet { flex: 1 1 auto; min-height: 96px; max-height: none; position: relative; top: auto; }
