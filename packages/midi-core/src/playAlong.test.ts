@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { parseChordSheet, sheetChords } from '@arpeglow/midi-core/chordSheet';
-import { DEMO_CHORD_SONGS } from '@arpeglow/midi-core/demoChordSongs';
+import { parseChordSheet, sheetChords } from './chordSheet';
+import { DEMO_CHORD_SONGS } from './demoChordSongs';
 import {
   beatAt,
   capoChoices,
@@ -232,20 +232,42 @@ describe('刷法', () => {
 
 describe('設定', () => {
   test('沒有或壞掉的值用預設', () => {
-    assert.deepEqual(parseSettings(null), { countIn: true, metronome: true, chordSound: true, simplify: false, patterns: {} });
+    assert.deepEqual(parseSettings(null), {
+      countIn: true,
+      metronome: true,
+      chordSound: true,
+      simplify: false,
+      patterns: {},
+      headphones: false, tolerance: 'normal', micIntroSeen: false,
+    });
     assert.deepEqual(parseSettings('{oops'), parseSettings(null));
     assert.deepEqual(parseSettings('[1,2]'), parseSettings(null));
   });
 
   test('讀得懂的欄位保留，奇怪的刷法 key 丟掉', () => {
     const s = parseSettings(JSON.stringify({ countIn: false, metronome: 'yes', simplify: true, patterns: { '4/4': 'folk', x: 'y', '3/4': 3 } }));
-    assert.deepEqual(s, { countIn: false, metronome: true, chordSound: true, simplify: true, patterns: { '4/4': 'folk' } });
+    assert.deepEqual(s, {
+      countIn: false,
+      metronome: true,
+      chordSound: true,
+      simplify: true,
+      patterns: { '4/4': 'folk' },
+      headphones: false, tolerance: 'normal', micIntroSeen: false,
+    });
   });
 
   test('和弦聲：舊的設定（沒有這個欄位）當成開著，關掉的會記得', () => {
     assert.equal(parseSettings(JSON.stringify({ countIn: false })).chordSound, true);
     assert.equal(parseSettings(JSON.stringify({ chordSound: false })).chordSound, false);
     assert.equal(parseSettings(JSON.stringify({ chordSound: 0 })).chordSound, true);
+  });
+
+  test('聽我彈：耳機、容許範圍、看過說明；不認得的容許範圍用標準', () => {
+    const s = parseSettings(JSON.stringify({ headphones: true, tolerance: 'strict', micIntroSeen: true }));
+    assert.equal(s.headphones, true);
+    assert.equal(s.tolerance, 'strict');
+    assert.equal(s.micIntroSeen, true);
+    assert.equal(parseSettings(JSON.stringify({ tolerance: 'super' })).tolerance, 'normal');
   });
 });
 

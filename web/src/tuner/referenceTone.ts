@@ -5,7 +5,7 @@
  * 播放期間麥克風分析暫停（pauseListening），否則喇叭的聲音會被當成你撥的弦。
  * 暫停時間 = 排程的提前量 + 音的長度 + 輸出延遲（藍牙耳機可能到 0.2 秒以上）+ 房間殘響的餘量。
  */
-import { playString, type StringInstrumentId, type StringVoiceHandle } from '../audio/stringVoice';
+import { playString, type StringInstrumentId, type StringVoiceHandle } from '@arpeglow/midi-core/stringVoice';
 import { getAudioContext } from '../transcribe/audio';
 import { pauseListening } from './tunerMic';
 

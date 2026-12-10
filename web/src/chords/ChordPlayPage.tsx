@@ -30,9 +30,9 @@ import {
   type Loop,
   type Phase,
   type PlaySettings,
-} from './playAlong';
+} from '@arpeglow/midi-core/playAlong';
 import { PlayEngine } from './playEngine';
-import type { StrumSong } from './strummer';
+import type { StrumSong } from '@arpeglow/midi-core/strummer';
 import { resolveSource, sourceFromSearch, type PlayableSource, type ResolveResult } from './playSource';
 import { sheetStore } from './sheetStore';
 import { ListenPanel, TimingBadge } from './ListenPanel';

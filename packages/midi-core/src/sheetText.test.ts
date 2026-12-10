@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseChordSheet, transposeSheet } from '@arpeglow/midi-core/chordSheet';
+import { parseChordSheet, transposeSheet } from './chordSheet';
 import { exportFileName, formatEdited, isImportableFile, lineViews, sheetTitle, summarize, titleFromFileName, transposeText } from './sheetText';
 
 const FIXTURE = [

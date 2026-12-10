@@ -3,10 +3,11 @@ import type { InstrumentProfile } from '@arpeglow/midi-core/instrumentProfiles';
 import { parseChordSheet, sheetChords } from '@arpeglow/midi-core/chordSheet';
 import { convertChordsOverLyrics, looksLikeChordsOverLyrics } from '@arpeglow/midi-core/chordsOverLyrics';
 import { Link, navigate } from '../router';
-import { sheetStore, type SheetInstrument, type SheetStore } from './sheetStore';
+import type { SheetInstrument, SheetStore } from '@arpeglow/midi-core/chordSheetStore';
+import { sheetStore } from './sheetStore';
 import { SheetPreview } from './SheetPreview';
 import { editHref, playHref } from './ChordHubPage';
-import { exportFileName, IMPORT_ACCEPT, sheetTitle, titleFromFileName, transposeText } from './sheetText';
+import { exportFileName, IMPORT_ACCEPT, sheetTitle, titleFromFileName, transposeText } from '@arpeglow/midi-core/sheetText';
 import './chordLibrary.css';
 
 const LEAVE_PROMPT = '還沒儲存的修改會不見，確定要離開嗎？';

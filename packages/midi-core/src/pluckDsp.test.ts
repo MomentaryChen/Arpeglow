@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { analyzeTunerFrame } from '@arpeglow/midi-core/tunings';
-import { GUITAR, UKULELE } from '@arpeglow/midi-core/instrument';
+import { analyzeTunerFrame } from './tunings';
+import { GUITAR, UKULELE } from './instrument';
 import { pluckSeconds, renderChuck, renderPluck, renderStrum, strumStrokes, targetT60 } from './pluckDsp.ts';
 
 const midiHz = (p: number) => 440 * 2 ** ((p - 69) / 12);

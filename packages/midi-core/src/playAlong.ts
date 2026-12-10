@@ -7,7 +7,7 @@
  * - 「時鐘拍」（raw）：從錨點用音訊時鐘推算出的拍數。預備拍是負的方向：從 runStart − countIn 開始數，
  *   數到 runStart 才進入歌曲。開了重複段落時，raw 超過段落結尾會折回段落開頭（wrapBeat）。
  */
-import { parseChord, simplifyChord, transposeChord } from '@arpeglow/midi-core/chords';
+import { parseChord, simplifyChord, transposeChord } from './chords';
 import {
   chordTimeline,
   eventIndexAtBeat,
@@ -16,9 +16,9 @@ import {
   type ChordEvent,
   type ChordSheet,
   type ChordTimeline,
-} from '@arpeglow/midi-core/chordSheet';
-import { suggestCapo } from '@arpeglow/midi-core/capo';
-import type { ShapeInstrument, StringFret } from '@arpeglow/midi-core/chordShapes';
+} from './chordSheet';
+import { suggestCapo } from './capo';
+import type { ShapeInstrument, StringFret } from './chordShapes';
 
 export const DEFAULT_TEMPO = 80;
 export const MIN_TEMPO = 30;
@@ -357,7 +357,7 @@ export function shapePitches(open: readonly number[], frets: readonly StringFret
 
 // ───────────────────────── 設定 ─────────────────────────
 
-/** 跟彈設定存在 localStorage 的 key（隱私權政策會列出） */
+/** 跟彈設定的 key：網頁存在 localStorage（隱私權政策會列出），App 存在裝置上的設定檔裡 */
 export const SETTINGS_KEY = 'yt2midi.chordPlay';
 
 /** 全站共用的偏好；速度、移調、移調夾跟著每首歌，不存 */

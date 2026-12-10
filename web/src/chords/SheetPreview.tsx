@@ -1,5 +1,5 @@
 import type { Segment, SheetLine } from '@arpeglow/midi-core/chordSheet';
-import { lineViews, summarize } from './sheetText';
+import { lineViews, summarize } from '@arpeglow/midi-core/sheetText';
 
 /** 和弦譜即時預覽：和弦在歌詞上方、小節行畫成格子、看不懂的和弦標出來 */
 export function SheetPreview({ text, label }: { text: string; label?: string }) {

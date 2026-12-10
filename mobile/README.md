@@ -157,24 +157,19 @@ src/
   stage/Stage.tsx         frame loop, Skia canvas, touch layer
   instrumentMode.ts       piano / guitar / ukulele choice (midi-core instrumentProfiles), persisted
   storage/                JSON settings (jsonKV), app storage singletons, expo-file-system text files (native)
-  chords/playAlong.ts     port of web/src/chords/playAlong.ts: sheet prep, beat clock, next chord, strum patterns, capo
   chords/playEngine.ts    beat clock + metronome + strums on the shared AudioContext (injectable clock / timers, tested)
-  chords/strummer.ts      port of web's strummer (+ one-tone-at-a-time warm-up)
-  chords/stringVoice.ts   port of web/src/audio/stringVoice.ts on the structural audio types
-  chords/pluckDsp.ts      port of web/src/audio/pluckDsp.ts (pure Karplus–Strong synthesis)
-  chords/sheetStore.ts    my chord sheets (web's SheetStore + a JSON-file backend)
-  chords/sheetText.ts     port of web/src/chords/sheetText.ts (summary, title, edited time)
+  chords/playSource.ts    which sheet the play-along plays (demo or a saved sheet)
   chords/SheetView.tsx    chords-over-lyrics rendering (editor preview, play-along sheet)
   chords/ChordDiagram.tsx chord diagram drawn with Views
   screens/chords/         ChordHubScreen, ChordEditorScreen, ChordPlayScreen
 ```
 
-- **Ported web logic**: the chord play-along rules, the string voice and the sheet store live in `web/src`, not in
-  midi-core, so `mobile/src/chords` carries copies (each file says where it came from) with the web's tests. Change
-  both when changing one; moving them into midi-core would remove the copies.
 - **Shared logic** comes from `@arpeglow/midi-core` (TypeScript source, resolved by Metro from the workspace):
   MIDI parsing (`midiFile`), practice rules (`practice`: steps, hand split, judging, statistics), `MidiHub` and
-  message parsing (`midiDevice`), timing / key names, MIDI encoding for the demo song.
+  message parsing (`midiDevice`), timing / key names, MIDI encoding for the demo song, and the chord mode's
+  platform-independent parts shared with the web: play-along rules (`playAlong`), strum scheduling (`strummer`),
+  the plucked-string voice (`stringVoice`, `pluckDsp`, on the structural audio types in `audioTypes`), sheet text
+  helpers (`sheetText`) and the sheet store with its JSON-file backend (`chordSheetStore`).
 - **Clock**: in listen mode the audio clock (`AudioContext.currentTime`) drives the position, so what you see is what
   you hear; in practice mode the engine advances the position per frame and holds it at the next step
   (`Practice.advance`), as on the web.

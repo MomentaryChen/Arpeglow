@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import type { AudioNodeLike, BufferContextLike } from '../audio/types';
-import type { ChordEvent } from '@arpeglow/midi-core/chordSheet';
-import { chordShape } from '@arpeglow/midi-core/chordShapes';
+import type { AudioNodeLike, BufferContextLike } from './audioTypes';
+import type { ChordEvent } from './chordSheet';
+import { chordShape } from './chordShapes';
 import { activeStringVoices, soundingStringVoices } from './stringVoice.ts';
 import { strumPattern, type Anchor } from './playAlong.ts';
 import { ChordStrummer, STRUM_GAIN, type StrumSong } from './strummer.ts';

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chordInstrument, INSTRUMENT_KEY, InstrumentStore } from './instrumentMode';
 import { JsonKV } from './storage/jsonKV';
-import type { TextFileLike } from './chords/sheetStore';
+import type { TextFileLike } from '@arpeglow/midi-core/chordSheetStore';
 
 class MemFile implements TextFileLike {
   constructor(public text: string | null = null) {}

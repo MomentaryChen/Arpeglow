@@ -1,10 +1,8 @@
 /**
  * 和弦譜原文的小工具（純邏輯，不碰 DOM）：在原文上移調、整理摘要、逐行解析給預覽用、檔名與時間格式。
- *
- * App 版：從 web/src/chords/sheetText.ts 搬過來（純邏輯照抄，音訊型別改成 audio/types.ts 的結構型別）。改動時兩邊一起改。
  */
-import { keyNamePrefersFlats, parseChord, transposeChord } from '@arpeglow/midi-core/chords';
-import { parseChordSheet, parseWithSources, sheetChords, type SheetLine, type SheetMeta } from '@arpeglow/midi-core/chordSheet';
+import { keyNamePrefersFlats, parseChord, transposeChord } from './chords';
+import { parseChordSheet, parseWithSources, sheetChords, type SheetLine, type SheetMeta } from './chordSheet';
 
 const splitLines = (text: string) => text.replace(/\r\n?/g, '\n').split('\n');
 
