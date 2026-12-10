@@ -29,10 +29,10 @@ export function ChordHome({ profile }: { profile: InstrumentProfile }) {
           ))}
         </div>
         <div className="hero-actions">
-          <Link to="/chords" className="btn primary lg">
+          <Link to="/chords/play?demo=twinkle" className="btn primary lg">
             開始練示範曲〈小星星〉
           </Link>
-          <Link to="/chords" className="btn lg">
+          <Link to="/chords/edit" className="btn lg">
             貼上和弦譜
           </Link>
         </div>
@@ -41,15 +41,13 @@ export function ChordHome({ profile }: { profile: InstrumentProfile }) {
         </p>
       </section>
 
-      <div className="features">
+      <div className="features chord-features">
         <div className="feature">
           <div className="feature-icon" aria-hidden>
             🎸
           </div>
-          <h2>
-            和弦跟彈 <span className="wip-badge">製作中</span>
-          </h2>
-          <p>和弦譜跟著節拍往前走，換和弦前先提示下一個按法，照著刷就好。</p>
+          <h2>和弦跟彈</h2>
+          <p>和弦譜跟著節拍往前走，換和弦前先提示下一個按法，還會照刷法刷給你聽，照著刷就好。</p>
           <Link to="/chords" className="btn">
             開始跟彈 →
           </Link>
@@ -58,12 +56,20 @@ export function ChordHome({ profile }: { profile: InstrumentProfile }) {
           <div className="feature-icon" aria-hidden>
             📝
           </div>
-          <h2>
-            我的和弦譜 <span className="wip-badge">製作中</span>
-          </h2>
+          <h2>我的和弦譜</h2>
           <p>貼上網路上或自己寫的和弦譜，存在這台裝置上，下次打開就能接著練。</p>
-          <Link to="/chords" className="btn">
+          <Link to="/chords/edit" className="btn">
             貼上和弦譜 →
+          </Link>
+        </div>
+        <div className="feature">
+          <div className="feature-icon" aria-hidden>
+            🔍
+          </div>
+          <h2>找譜</h2>
+          <p>還沒有和弦譜？用歌名找一份，帶回來就能跟著彈。</p>
+          <Link to="/chords/find" className="btn">
+            去找譜 →
           </Link>
         </div>
         <div className="feature">
