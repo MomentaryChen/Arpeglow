@@ -84,11 +84,14 @@ test('小節行：原本有 | 照原本分小節，黏在一起的 |C|G| 也看�
 test('移調夾與調的各種寫法', () => {
   assert.equal(convertChordsOverLyrics('移調夾 3'), '{capo: 3}');
   assert.equal(convertChordsOverLyrics('Capo: 1'), '{capo: 1}');
-  assert.equal(convertChordsOverLyrics('capo on 4th'), 'capo on 4th');
+  assert.equal(convertChordsOverLyrics('capo on 1st'), '{capo: 1}');
+  assert.equal(convertChordsOverLyrics('Capo 3rd fret'), '{capo: 3}');
+  assert.equal(convertChordsOverLyrics('移调夹 2'), '{capo: 2}');
   assert.equal(convertChordsOverLyrics('夾第2格'), '{capo: 2}');
   assert.equal(convertChordsOverLyrics('原調：A'), '{key: A}');
   assert.equal(convertChordsOverLyrics('Capo 2, Key: G'), '{capo: 2}\n{key: G}');
-  assert.equal(convertChordsOverLyrics('Capo 2 (彈 G 調)'), 'Capo 2 (彈 G 調)');
+  assert.equal(convertChordsOverLyrics('Capo 2 (彈 G 調)'), '{capo: 2}\n{comment: 彈 G 調}');
+  assert.equal(convertChordsOverLyrics('Capo is fun'), 'Capo is fun');
 });
 
 test('looksLikeChordsOverLyrics：上方和弦是，行內語法、純歌詞、轉換後的結果都不是', () => {
@@ -108,4 +111,13 @@ test('N.C. 與看不懂的記號：N.C. 留下來（解析時標成看不懂）�
 
 test('\\r\\n 換行與 tab 對齊', () => {
   assert.equal(convertChordsOverLyrics('C\tG\r\nabcdefgh'), '[C]abcd[G]efgh');
+});
+
+test('網路上常見的和弦行寫法：分隔號、斜線、黏在一起的重複次數', () => {
+  assert.equal(convertChordsOverLyrics('Intro: Em7 G Dsus4 A7sus4 (x2)'), 'Intro:\n| Em7 | G | Dsus4 | A7sus4 |\n{comment: x2}');
+  assert.equal(convertChordsOverLyrics('||: D - F#m - D - F#m'), '| D - F#m - D - F#m |'.replace(/ - /g, ' '));
+  assert.equal(convertChordsOverLyrics('C // Am //'), '| C | Am |');
+  assert.equal(convertChordsOverLyrics('Amx3 G'), '| Am | G |\n{comment: x3}');
+  assert.equal(convertChordsOverLyrics('G, C, D'), '| G | C | D |');
+  assert.equal(convertChordsOverLyrics('C → G → Am'), '| C | G | Am |');
 });

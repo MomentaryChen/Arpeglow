@@ -15,10 +15,14 @@
  *   全形字（中日韓文字、全形空白與標點）算 2 欄，其他字算 1 欄，這樣用全形空白對齊的中文譜也對得上。
  *   和弦落在一個全形字的中間就放在那個字前面；超過歌詞結尾就接在最後。
  * - 下面沒有歌詞的和弦行 → 小節行 `| C | G |`（原本有 `|` 就照原本分小節，沒有就一個和弦一小節）。
- * - `Capo 2`、`移調夾 2`、`Key: G`、`原調：A` 這類整行的說明 → `{capo: 2}`、`{key: G}`。
+ * - `Capo 2`、`capo on 1st`、`移調夾 2`、`Key: G`、`原調：A` 這類整行的說明 → `{capo: 2}`、`{key: G}`；
+ *   `Capo 2 (彈 G 調)` 後面的字變成註解。
+ * - 和弦行裡的 `-`、`→`、`//`、`,`、`||:` 當成分隔記號；`(x2)`、`Amx3` 的重複次數變成註解。
+ *   以 `|` 開頭但夾著這些記號的行也會轉換，本來就看得懂的 `| C | G |` 不動。
  * - 其他行原樣保留。
  */
 import { isChordName } from './chords';
+import { parseChordSheet } from './chordSheet';
 
 // ───────────────────────── 欄寬 ─────────────────────────
 
@@ -67,7 +71,7 @@ interface Token {
 }
 
 /** 和弦行裡可以出現、但不是和弦的記號 */
-const BAR_RE = /^[|/\\\-–—%.:]+$/;
+const BAR_RE = /^[|/\\\-–—%.:→,，、]+$/;
 const REPEAT_RE = /^\(?[x×]\s*\d+\)?$|^\(?\d+\s*[x×]\)?$/i;
 const NC_RE = /^\(?n\.?\s*c\.?\)?$/i;
 
@@ -96,10 +100,18 @@ function tokenize(line: string): Token[] {
     cur += c.ch;
   }
   if (cur) out.push(classify(cur, curCol));
-  return out;
+  // 黏在和弦後面的重複次數（`Amx3`）拆成和弦加重複記號
+  return out.flatMap((t) => {
+    const m = t.kind === 'other' ? /^(.+?)([x×]\d+)$/i.exec(t.text) : null;
+    return m && isChordName(m[1])
+      ? [{ text: m[1], col: t.col, kind: 'chord' as const }, { text: m[2], col: t.col + m[1].length, kind: 'repeat' as const }]
+      : [t];
+  });
 }
 
-function classify(text: string, col: number): Token {
+function classify(raw: string, col: number): Token {
+  // 黏在和弦後面的逗號（`G, C`）不算
+  const text = raw.length > 1 ? raw.replace(/[,，、]+$/, '') : raw;
   if (isChordName(stripParens(text))) return { text: stripParens(text), col, kind: 'chord' };
   if (BAR_RE.test(text)) return { text, col, kind: 'bar' };
   if (REPEAT_RE.test(text)) return { text, col, kind: 'repeat' };
@@ -141,7 +153,9 @@ function chordLine(line: string): ChordLine | null {
 
 // ───────────────────────── 移調夾、調 ─────────────────────────
 
-const CAPO_RE = /^(?:capo|移調夾|變調夾|移調夾子|夾)\s*[:：]?\s*(?:on\s*)?(?:第\s*)?(\d{1,2})\s*(?:格|品|fret)?$/i;
+const CAPO_RE = /^(?:capo|移調夾|移调夹|變調夾|变调夹|夾|夹)\s*[:：]?\s*(?:on\s*(?:the\s*)?)?(?:第\s*)?(\d{1,2})\s*(?:st|nd|rd|th)?\s*(?:格|品|fret)?$/i;
+/** 以移調夾說明開頭、後面還有別的字（`Capo 2 (彈 G 調)`） */
+const CAPO_PREFIX_RE = /^((?:capo|移調夾|移调夹|變調夾|变调夹)\s*[:：]?\s*(?:on\s*(?:the\s*)?)?(?:第\s*)?\d{1,2}\s*(?:st|nd|rd|th)?\s*(?:格|品|fret)?)\s*[(（,，:：-]\s*(.+?)[)）]?$/i;
 const KEY_RE = /^(?:key|原調|調性|調)\s*[:：=]?\s*([A-G][#b♯♭]?m?)\s*(?:調)?$/i;
 
 /** 整行是移調夾／調的說明（可以兩個寫在一起，例如 `Capo 2, Key: G`）就回傳對應的指令，否則 null */
@@ -153,6 +167,15 @@ function metaLine(line: string): string[] | null {
     .map((p) => p.trim().replace(/[。.]$/, ''))
     .filter(Boolean);
   if (!parts.length) return null;
+  const prefix = CAPO_PREFIX_RE.exec(trimmed);
+  if (prefix && !metaLineParts([prefix[2]])) {
+    const capo = metaLineParts([prefix[1]]);
+    if (capo) return [...capo, `{comment: ${prefix[2].trim()}}`];
+  }
+  return metaLineParts(parts);
+}
+
+function metaLineParts(parts: string[]): string[] | null {
   const out: string[] = [];
   for (const p of parts) {
     const capo = CAPO_RE.exec(p);
@@ -220,6 +243,13 @@ function isLyricLine(line: string | undefined): line is string {
   return true;
 }
 
+/** 以 `|` 開頭、本來就看得懂的小節行（`| C | F G |`）；`||: D - F#m` 這種有記號的要轉換 */
+function isCleanBarLine(line: string): boolean {
+  if (!line.trim().startsWith('|')) return false;
+  const l = parseChordSheet(line).lines[0];
+  return l?.kind === 'bars' && l.segments.every((s) => !s.invalid);
+}
+
 /** 已經是行內和弦語法（有看得懂的 `[C]`）？ */
 function hasInlineChords(text: string): boolean {
   const re = /\[([^\]\n]+)\]/g;
@@ -238,7 +268,7 @@ export function looksLikeChordsOverLyrics(text: string): boolean {
   return text
     .replace(/\r\n?/g, '\n')
     .split('\n')
-    .some((l) => !l.trim().startsWith('|') && chordLine(l) !== null);
+    .some((l) => !isCleanBarLine(l) && chordLine(l) !== null);
 }
 
 /** 把「和弦在歌詞上一行」的譜轉成行內和弦語法。看不懂的行原樣保留；不會丟例外 */
@@ -252,7 +282,7 @@ export function convertChordsOverLyrics(text: string): string {
       out.push(...meta);
       continue;
     }
-    const cl = line.trim().startsWith('|') ? null : chordLine(line);
+    const cl = isCleanBarLine(line) ? null : chordLine(line);
     if (!cl) {
       out.push(line.replace(/\s+$/, ''));
       continue;
