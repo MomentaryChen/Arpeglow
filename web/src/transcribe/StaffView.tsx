@@ -489,7 +489,7 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
       for (const ev of strip.events) {
         if (ev.start > prevStep.waitAt + QUANT_SLACK) break;
         if (ev.start < prevStep.time - QUANT_SLACK) continue;
-        ev.pitches.forEach((pitch, i) => prevStep.pitches.includes(pitch) && burst(ev.ys[i]));
+        ev.pitches.forEach((pitch, i) => practice.playedIn(prevIdx).includes(pitch) && burst(ev.ys[i]));
       }
     } else {
       const d = position - prev;

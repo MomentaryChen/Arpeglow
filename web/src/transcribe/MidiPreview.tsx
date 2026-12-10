@@ -21,6 +21,9 @@ import { loopAroundMiss, loopRange, PLAYBACK_RATES, stepNoteEnd, transposeNotes,
 import { Waterfall, waterfallAutoSimple } from './Waterfall';
 import { FALL_BASE_PX, FALL_SPEEDS, STAGE_ZOOMS, clampStageZoom, loadFallSpeed, saveFallSpeed, loadFallEffects, saveFallEffects, loadNoteNames, saveNoteNames, type NoteNames, loadCountIn, loadListenHand, loadMetronome, loadRate, loadStageZoom, loadTranspose, loadVolume, saveCountIn, saveListenHand, saveMetronome, saveRate, saveStageZoom, saveTranspose, saveVolume, type ListenHand } from './transportPrefs';
 
+/** 節奏模式的預備拍提早這麼多秒交給練習的時鐘：預備拍後第一下嘀嗒要在它響之前排好 */
+const COUNT_IN_HANDOFF_SEC = 0.3;
+
 export function fmtTime(sec: number) {
   const s = Math.floor(sec);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -187,6 +190,15 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   /** 節拍器開著：節奏模式聽得到拍子，按鍵才扣延遲校準 */
   const metroRef = useRef(metro);
   metroRef.current = metro;
+  const hub = useMidiHub();
+  const [outMode, setOutMode] = useState<OutMode>(loadOutMode);
+  // 轉譜頁取消勾選「轉譜結果」（只聽原音）時，琴也不發聲
+  const toPiano = hub.outputId !== null && outMode !== 'internal' && mixSynth;
+  /** 內建音色要不要出聲：只送到琴時關掉 */
+  const synthOn = mixSynth && !(hub.outputId !== null && outMode === 'external');
+  /** 節奏模式的伴奏從喇叭出聲：也是聲音參考，按鍵要扣延遲 */
+  const synthOnRef = useRef(synthOn);
+  synthOnRef.current = synthOn;
   const playerRef = useRef<Player | null>(null);
   /** 跟彈練習：開著時播放位置由練習的時鐘推進，不經過 Player。樂器也在這裡選 */
   const practice = usePractice({
@@ -205,6 +217,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     loopRef,
     countInRef,
     audibleRef: metroRef,
+    synthAudibleRef: synthOnRef,
     // 轉譜頁要跟原音對照，維持鋼琴
     instruments: original === null && !fixedInstrument,
     sourceInstrument,
@@ -256,14 +269,8 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     [noteNames, nameSpelling],
   );
   const keyNames = useMemo(() => (nameLabels && noteNames !== 'off' ? { labels: nameLabels, style: noteNames } : null), [nameLabels, noteNames]);
-  const hub = useMidiHub();
   /** 實體琴（Web MIDI 輸入）正在按的鍵 */
   const live = hub.sounding;
-  const [outMode, setOutMode] = useState<OutMode>(loadOutMode);
-  // 轉譜頁取消勾選「轉譜結果」（只聽原音）時，琴也不發聲
-  const toPiano = hub.outputId !== null && outMode !== 'internal' && mixSynth;
-  /** 內建音色要不要出聲：只送到琴時關掉 */
-  const synthOn = mixSynth && !(hub.outputId !== null && outMode === 'external');
   /** 拖進度條時：先停住、只移動畫面，放開才從新位置接著播（每次 seek 都要重排全部音符） */
   const scrubRef = useRef<{ resume: boolean } | null>(null);
 
@@ -283,6 +290,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     if (!playerRef.current) {
       playerRef.current = new Player(getAudioContext());
       playerRef.current.onEnded = () => {
+        // 節奏模式的伴奏（following）不會走到這裡：播完由練習的時鐘收尾
         const range = loopRef.current;
         const p = playerRef.current;
         if (range && p) {
@@ -368,14 +376,16 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   // notes 改了，正在播的排程就過時了：從目前位置重播（移調也走這裡）
   useEffect(() => {
     const p = playerRef.current;
-    if (p?.playing) void p.play(sounding, duration, original, p.position);
+    // 節奏模式的伴奏另外管（下面），這裡不要把它換成試聽的音
+    if (p?.playing && !p.following) void p.play(sounding, duration, original, p.position);
   }, [sounding, duration, original]);
 
   countInRef.current = countInOn
     ? () => {
         const beats = scoreTiming.meters[0]?.num ?? 4;
         const tempo = scoreTiming.tempos[0]?.bpm ?? 120;
-        return player().countIn(beats, tempo);
+        // 節奏模式：提早回傳，接手的節拍器才來得及排預備拍後的第一下（見 Player.countIn）
+        return player().countIn(beats, tempo, practice.mode === 'rhythm' ? COUNT_IN_HANDOFF_SEC : 0);
       }
     : null;
 
@@ -390,9 +400,23 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     p.setMetronome(metro && !practice.on ? { bpm: bpmNow, beatsPerBar: beats, origin } : null);
     // 節奏模式：嘀嗒對齊樂譜的拍子（練習時鐘的對照）；等待模式照舊從開始時數
     const anchor = practice.pulseAnchor;
-    if (metro && practice.running) p.startPulse(bpmNow, beats, anchor ? { ...anchor, origin } : null);
+    // 節奏模式的對照是用舊速度對的（剛改速度、練習的時鐘還沒重新對好）：先停，等新的對照
+    if (metro && practice.running && !(anchor && anchor.rate !== rate)) p.startPulse(bpmNow, beats, anchor ? { ...anchor, origin } : null);
     else p.stopPulse();
   }, [volume, rate, metro, practice.on, practice.running, practice.pulseAnchor, scoreTiming]);
+
+  // 節奏模式的伴奏：跟著練習的時鐘播（對照換了、暫停、改速度、拖動都重新接上）。判斷仍只看使用者的按鍵
+  const backingNotes = practice.backingNotes;
+  useEffect(() => {
+    const anchor = practice.pulseAnchor;
+    if (!practice.running || !backingNotes || !anchor || anchor.rate !== rate) return;
+    const p = player();
+    void p.play(backingNotes, duration, null, anchor.songAt, anchor);
+    return () => {
+      if (p.following) p.stop();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [practice.running, practice.pulseAnchor, backingNotes, duration, rate]);
   const running = playing || practice.running;
 
   useEffect(() => {

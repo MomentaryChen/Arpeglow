@@ -60,6 +60,11 @@ export class Player {
   /** 內建音色有沒有開（只送到實體琴時，點琴鍵試音也只讓實體琴發聲） */
   private synthOn = true;
   playing = false;
+  /**
+   * 跟著外面的時鐘播（節奏模式的伴奏）：時間對照由練習的時鐘決定。播完不呼叫 onEnded（不會自己循環），
+   * 改速度時先停下，等練習的時鐘重新對好再由呼叫端 play(…, clock) 接上
+   */
+  following = false;
   onEnded: (() => void) | null = null;
 
   constructor(ctx: AudioContext) {
@@ -104,6 +109,8 @@ export class Player {
     }
     this.playing = false;
     this.stop(pos);
+    // 伴奏：舊的時鐘對照已經不準，等練習的時鐘用新速度重新對好再接上
+    if (this.following) return;
     void this.play(this.notes, this.duration, this.original, pos);
   }
 
@@ -128,6 +135,7 @@ export class Player {
   startPulse(bpm: number, beatsPerBar: number, align: PulseAlign | null = null) {
     if (!(bpm > 0)) return;
     const key = align ? `${align.ctxAt}:${align.songAt}:${align.origin}` : '';
+    // 同一個設定就不重排；換了對照時 SteadyPulse.start 會收回已經排好、還沒響的嘀嗒，不會兩串疊在一起
     if (this.pulsing && this.pulseBpm === bpm && this.pulseBeats === beatsPerBar && this.pulseRate === this.rate && this.pulseAlign === key) return;
     this.pulse.start(this.ctx, this.clickBus, bpm, beatsPerBar, this.rate, align ? alignedFirstBeat(this.ctx.currentTime + 0.05, bpm, beatsPerBar, this.rate, align) : null);
     this.pulsing = true;
@@ -146,22 +154,31 @@ export class Player {
   private restartPulse() {
     if (!this.pulsing) return;
     this.pulsing = false;
-    // 速度改了，舊的對照也不準了：先照現在數，節奏模式重新對齊後會再呼叫 startPulse
+    // 節奏模式（有對照）：舊的對照在新速度下不準，先停（收回還沒響的嘀嗒），等練習的時鐘重新對齊後再呼叫 startPulse。
+    // 等待模式：照現在重新數
+    if (this.pulseAlign) {
+      this.pulse.stop();
+      return;
+    }
     this.startPulse(this.pulseBpm, this.pulseBeats, null);
   }
 
   /**
    * 預備拍：先響一個小節，再開始練習。速度沿用目前的播放速度。
    * 回傳預備拍之後的下一拍（小節第一拍）的 ctx 時間：節奏模式把練習的起點對在這一拍上。
+   * @param leadSec 提早這麼多秒回傳（節奏模式）：那一拍的嘀嗒要在它響之前排好，
+   *   等到那一拍才回傳的話，接手的節拍器排程時那一拍已經過了，第一下嘀嗒就聽不到。
+   *   等待模式從回傳的那一刻開始數拍，維持 0。
    */
-  async countIn(beats: number, bpm: number): Promise<number> {
+  async countIn(beats: number, bpm: number, leadSec = 0): Promise<number> {
     const n = Math.max(1, Math.round(beats));
     if (!(bpm > 0)) return this.ctx.currentTime;
     if (this.ctx.state === 'suspended') await this.ctx.resume();
     const interval = 60 / bpm / this.rate;
     const t0 = this.ctx.currentTime + 0.05;
     for (let i = 0; i < n; i++) this.trackClick(t0 + i * interval, i === 0);
-    await new Promise((resolve) => window.setTimeout(resolve, (interval * n + 0.05) * 1000));
+    const lead = Math.min(Math.max(0, leadSec), interval * n);
+    await new Promise((resolve) => window.setTimeout(resolve, (interval * n + 0.05 - lead) * 1000));
     return t0 + n * interval;
   }
 
@@ -250,22 +267,32 @@ export class Player {
    * 從 from 秒開始播。
    * @param duration 歌曲長度，播到這裡就停
    * @param original 原音；沒有就只播 MIDI
+   * @param clock 跟著外面的時鐘播（節奏模式的伴奏）：ctx 時間 ctxAt 是歌曲時間 songAt（from 不用）。
+   *   ctxAt 已經過了就沿著同一條對照，從現在之後一點開始，不會把這段時間的音一次補出來
    */
-  async play(notes: Note[], duration: number, original: AudioBuffer | null, from: number) {
+  async play(notes: Note[], duration: number, original: AudioBuffer | null, from: number, clock?: { ctxAt: number; songAt: number }) {
     this.stop();
     if (this.ctx.state === 'suspended') await this.ctx.resume();
     this.notes = notes;
     this.original = original;
     this.duration = duration;
-    this.startSong = Math.max(0, Math.min(from, duration));
-    this.startCtx = this.ctx.currentTime + 0.05;
+    this.following = !!clock;
+    if (clock) {
+      const soon = this.ctx.currentTime + 0.05;
+      const late = Math.max(0, soon - clock.ctxAt);
+      this.startCtx = clock.ctxAt + late;
+      this.startSong = Math.max(0, Math.min(clock.songAt + late * this.rate, duration));
+    } else {
+      this.startSong = Math.max(0, Math.min(from, duration));
+      this.startCtx = this.ctx.currentTime + 0.05;
+    }
     this.nextClick = this.startSong;
     // 從中間開始播：跳過已經結束的音符（後面零星已結束的音符在 schedule 裡略過）
     this.nextIdx = notes.findIndex((n) => n.start + n.duration > this.startSong);
     if (this.nextIdx < 0) this.nextIdx = notes.length;
 
     // 原音用播放速率會連音高一起變；變速時只播鋼琴，音高才跟原速一樣
-    if (original && this.rate === 1 && this.startSong < original.duration) {
+    if (original && !clock && this.rate === 1 && this.startSong < original.duration) {
       const src = this.ctx.createBufferSource();
       src.buffer = original;
       src.connect(this.origBus);
@@ -281,6 +308,7 @@ export class Player {
   /** 停止播放；at 指定停下後的位置，不給就停在目前位置 */
   stop(at?: number) {
     const pos = at ?? this.position;
+
     if (this.timer !== null) clearInterval(this.timer);
     this.timer = null;
     this.stopMidi();
@@ -346,7 +374,8 @@ export class Player {
     const pos = this.position;
     if (pos >= this.duration) {
       this.stop(this.duration);
-      this.onEnded?.();
+      // 伴奏播完由練習的時鐘收尾，不自己循環
+      if (!this.following) this.onEnded?.();
       return;
     }
     const horizon = pos + LOOKAHEAD_SEC * this.rate;
@@ -355,8 +384,9 @@ export class Player {
       const offset = Math.max(0, this.startSong - n.start); // >0：從中間開始播時，這個音已經按下一段時間
       if (offset >= n.duration) continue; // 已經結束的音不補發，否則每次跳轉都會冒出一堆音頭
       const when = this.songToCtx(Math.max(n.start, this.startSong));
-      // 牆鐘上按住更久，取樣仍用原速，音高不變
-      this.voice(when, n.pitch, n.velocity, (n.duration - offset) / this.rate, offset, this.synthBus, true);
+      // 牆鐘上按住更久，取樣仍用原速，音高不變。取樣的位置要用真實時間：
+      // 歌曲時間已經按下 offset 秒，牆鐘上是 offset ÷ rate 秒（×0.5 時是兩倍長），取樣才接得上
+      this.voice(when, n.pitch, n.velocity, (n.duration - offset) / this.rate, offset / this.rate, this.synthBus, true);
     }
     const metro = this.metro;
     if (metro) {
@@ -370,7 +400,7 @@ export class Player {
   /**
    * 發一個音。
    * @param held 還要按住幾秒
-   * @param offset 這個音已經按下多久：從取樣的對應位置接著播，不重新起音
+   * @param offset 這個音已經按下多久（真實時間的秒，不是歌曲時間）：從取樣的對應位置接著播，不重新起音
    * @param track 是否列入播放中的音（stop() 時一起停掉）
    */
   private voice(

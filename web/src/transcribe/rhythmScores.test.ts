@@ -12,6 +12,7 @@ const score = (id: string, onTime: number, extra: Partial<RhythmScore> = {}): Rh
   songKey: 'song',
   hand: 'right',
   rate: 1,
+  level: 'standard',
   at: 1,
   judged: 4,
   onTime,
@@ -44,4 +45,19 @@ test('一組都沒判不記；壞掉的資料當沒有；最多留 100 筆', () 
   assert.deepEqual(loadRhythmScores(s).map((r) => r.id), ['ok']);
   for (let i = 0; i < MAX_RHYTHM_SCORES + 5; i++) saveRhythmScore(score(`n${i}`, 1), s);
   assert.equal(loadRhythmScores(s).length, MAX_RHYTHM_SCORES);
+});
+
+test('寬嚴等級：之前的紀錄只回傳同等級的（最佳成績不跨等級比）；沒記等級的舊紀錄當標準', () => {
+  const s = mem();
+  saveRhythmScore(score('loose', 4, { level: 'loose' }), s);
+  saveRhythmScore(score('std', 2), s);
+  const { level: _drop, ...old } = score('old', 3);
+  s.setItem(RHYTHM_SCORES_KEY, JSON.stringify([...JSON.parse(s.getItem(RHYTHM_SCORES_KEY)!), old]));
+  assert.equal(loadRhythmScores(s).find((r) => r.id === 'old')?.level, 'standard');
+  const before = saveRhythmScore(score('strict', 1, { level: 'strict' }), s);
+  assert.deepEqual(before, []);
+  const std = saveRhythmScore(score('std2', 1), s);
+  assert.deepEqual(std.map((r) => r.id).sort(), ['old', 'std']);
+  assert.equal(bestRate(std), 0.75);
+  assert.equal(saveRhythmScore(score('loose2', 0, { level: 'loose' }), s).length, 1);
 });
