@@ -210,8 +210,8 @@ interface Options {
    */
   audibleRef?: { current: boolean };
   /**
-   * 內建音色現在會從喇叭出聲（沒有只送到實體琴）。節奏模式有伴奏、而且從喇叭出聲時，伴奏就是你跟著彈的聲音，
-   * 一樣要扣延遲；伴奏只送到實體琴時琴本身幾乎沒有延遲，跟看畫面一樣不扣。沒給就當會出聲
+   * 節奏模式的伴奏會從喇叭出聲（伴奏一律用內建音色、不送到外接琴，見 MidiPreview 的 backingLocal）。
+   * 出聲時伴奏就是你跟著彈的聲音，一樣要扣延遲；不出聲時跟看畫面一樣不扣。沒給就當會出聲
    */
   synthAudibleRef?: { current: boolean };
   /** 有勾預備拍時，開始練習前先響一個小節。回傳預備拍之後那一拍的 AudioContext 時間（節奏模式從那一拍開始走） */
@@ -829,6 +829,9 @@ export function PracticeSetup({ state }: { state: PracticeState }) {
   );
 }
 
+/** 伴奏一律用內建音色：琴若開著 MIDI thru，送出去的伴奏會傳回來被當成你按的鍵 */
+const BACKING_OUT_HINT = '伴奏只從這台裝置的喇叭出聲，不送到外接的琴（琴若會把收到的音再送回來，伴奏會被當成你按的鍵）';
+
 /** 節奏模式的判定寬嚴與伴奏 */
 function RhythmOptions({ state }: { state: PracticeState }) {
   const one = state.hand !== 'both';
@@ -850,8 +853,8 @@ function RhythmOptions({ state }: { state: PracticeState }) {
         </span>
       </span>
       <span className="setup-pair">
-        <span className="tool-label">伴奏</span>
-        <span className="toggle-group" role="radiogroup" aria-label="節奏伴奏">
+        <span className="tool-label" title={BACKING_OUT_HINT}>伴奏</span>
+        <span className="toggle-group" role="radiogroup" aria-label="節奏伴奏" title={BACKING_OUT_HINT}>
           {choices.map(([id, label, hint]) => (
             <label key={id} title={hint}>
               <input type="radio" name="rhythm-backing" checked={state.backing === id} onChange={() => state.chooseBacking(id)} /> {label}
