@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { BLOCK_KINDS, normalizeBlockValue, type BlockKind } from '../moderation.js';
-import { normalizeTimeZone } from '../analytics.js';
+import { isInstrumentId, normalizeTimeZone } from '../analytics.js';
 import { parseVideoId } from '../youtube.js';
 import { actorOf, auditIpOf } from '../admin.js';
 import { AppError, fieldErrors } from '../errors.js';
@@ -25,11 +25,16 @@ export function registerAdminCatalogRoutes(app: FastifyInstance, deps: AdminCata
    * 使用統計。時間戳記一律以 UTC（ISO 8601）回傳；
    * tz 只用來決定「每日」怎麼切，前端會帶使用者瀏覽器的時區，預設 UTC。
    */
-  app.get<{ Querystring: { days?: string; tz?: string } }>('/api/admin/stats', async (req, reply) => {
+  app.get<{ Querystring: { days?: string; tz?: string; instrument?: string } }>('/api/admin/stats', async (req, reply) => {
     const tz = req.query.tz ? normalizeTimeZone(req.query.tz) : 'UTC';
     if (!tz) return reply.code(400).send({ error: 'INVALID_TIMEZONE', message: 'tz 必須是 IANA 時區，例如 Asia/Taipei' });
+    // 關鍵字清單只看某個樂器；沒給 = 全部
+    const instrument = req.query.instrument || null;
+    if (instrument !== null && !isInstrumentId(instrument)) {
+      return reply.code(400).send({ error: 'BAD_INSTRUMENT', message: '不支援的樂器' });
+    }
     const days = Math.max(1, Math.min(365, Number(req.query.days) || 30));
-    const stats = await analytics.stats(days, tz);
+    const stats = await analytics.stats(days, tz, instrument);
     if (!stats) return reply.code(503).send({ error: 'DATABASE_UNAVAILABLE', message: '資料庫未設定或無法連線' });
     return stats;
   });

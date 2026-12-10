@@ -9,43 +9,16 @@
  *   - progression：至少 2 行和弦、6 個和弦（或一行小節線 | C | G |），而不只是「用到的和弦」清單
  *   - list：只有一行和弦（通常是 Chords: G C D Em）
  *
- * 伺服器不依賴 packages/midi-core（那邊匯出的是 .ts 原始碼，dist 的 node 無法直接載入），
- * 所以和弦名稱的判斷照 midi-core chords.ts 的別名表寫一份最小版本。
+ * 和弦名稱的判斷與統一寫法直接用 @arpeglow/midi-core 的 parseChord（網頁、App 用的同一份）。
+ * midi-core 匯出的是 .ts 原始碼，所以後端 build 用 esbuild 把它打包進 dist（見 server/build.mjs），
+ * 正式環境的 image 不需要安裝 midi-core。
  */
 
-/** 與 midi-core QUALITIES 的 aliases 相同（只用來判斷「是不是和弦名稱」與統一寫法） */
-const QUALITY_ALIASES: Record<string, string[]> = {
-  '': ['', 'M', 'maj', 'major'],
-  m: ['m', 'min', 'mi', '-'],
-  '7': ['7', 'dom7'],
-  maj7: ['maj7', 'M7', 'ma7', 'Δ', 'Δ7', 'j7'],
-  m7: ['m7', 'min7', 'mi7', '-7'],
-  '6': ['6', 'M6', 'maj6'],
-  m6: ['m6', 'min6', '-6'],
-  add9: ['add9', 'add2'],
-  '9': ['9'],
-  sus2: ['sus2', '2'],
-  sus4: ['sus4', 'sus'],
-  '7sus4': ['7sus4', '7sus'],
-  dim: ['dim', 'o', '°'],
-  dim7: ['dim7', 'o7', '°7'],
-  m7b5: ['m7b5', 'm7-5', 'min7b5', 'ø', 'ø7'],
-  aug: ['aug', '+', '+5', '#5'],
-  '5': ['5'],
-};
-const ALIAS_TO_SUFFIX = new Map<string, string>();
-for (const [suffix, aliases] of Object.entries(QUALITY_ALIASES)) for (const a of aliases) ALIAS_TO_SUFFIX.set(a, suffix);
-
-const CHORD_RE = /^([A-G])([#b♯♭]?)(.*?)(?:\/([A-G])([#b♯♭]?))?$/;
-const acc = (a: string | undefined) => (a === '♯' ? '#' : a === '♭' ? 'b' : (a ?? ''));
+import { parseChord } from '@arpeglow/midi-core/chords';
 
 /** 和弦名稱的標準寫法（'CM7' → 'Cmaj7'）；不是和弦回傳 null */
 export function chordName(text: string): string | null {
-  const m = CHORD_RE.exec(text.trim());
-  if (!m) return null;
-  const suffix = ALIAS_TO_SUFFIX.get(m[3].replace(/[()]/g, ''));
-  if (suffix === undefined) return null;
-  return m[1] + acc(m[2]) + suffix + (m[4] ? `/${m[4]}${acc(m[5])}` : '');
+  return parseChord(text)?.name ?? null;
 }
 
 /** 全形轉半形、♯/♭ 轉 #/b */

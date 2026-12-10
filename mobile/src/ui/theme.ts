@@ -12,7 +12,14 @@ export const colors = {
   green: '#22c55e',
   red: '#ef4444',
   amber: '#f59e0b',
+  /** 和弦模式（吉他、烏克麗麗）的強調色：琥珀色 */
+  amberSoft: '#3d2a08',
 };
+
+/** 這個模式的強調色：鋼琴是紫色，和弦模式是琥珀色 */
+export function accentFor(chordMode: boolean) {
+  return chordMode ? { accent: colors.amber, soft: colors.amberSoft, onAccent: '#1a1206' } : { accent: colors.accent, soft: colors.accentSoft, onAccent: colors.text };
+}
 
 export const ui = StyleSheet.create({
   btn: {

@@ -19,6 +19,7 @@ import { setInstrument, useInstrument } from './instrumentMode';
 import { getProfile, type ProfileId } from '@arpeglow/midi-core/instrumentProfiles';
 import { InstrumentMenu } from './components/InstrumentMenu';
 import { InstrumentPicker } from './components/InstrumentPicker';
+import { ModeGate } from './components/ModeGate';
 import { ChordHome } from './components/ChordHome';
 import { ChordHubPage } from './chords/ChordHubPage';
 import { ChordEditorPage } from './chords/ChordEditorPage';
@@ -416,6 +417,8 @@ function PublicApp() {
 
       <main className="container page">
         {error && <div className="error">⚠️ {error}</div>}
+        {/* 直接打開別的練習模式的頁面（分享的連結）：照常顯示，上方提示可以切換樂器 */}
+        <ModeGate path={path} notesPaths={NOTES_ONLY_PATHS} chordsPaths={CHORDS_ONLY_PATHS} onSwitch={chooseInstrument} onHome={goHome} />
 
         {standalone ??
           (isHome && chordMode ? (
