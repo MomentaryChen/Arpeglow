@@ -304,6 +304,39 @@ test('伴奏：只練右手時預設播左手（有排程發聲），選「不�
   expect(saved).toEqual({ one: 'other', both: 'all' });
 });
 
+test('伴奏只從內建音色出聲、不送到外接琴（琴的 MIDI thru 會把伴奏送回來當成你按的鍵）', async ({ page }) => {
+  await spyAudio(page);
+  await mockPianoApi(page);
+  await startAsPiano(page);
+  await openWithMidiMock(page);
+  // 也接上輸出：播放音色預設「接上的琴」，內建音色平常是關的
+  await page.getByRole('button', { name: '換一首' }).click();
+  await page.getByRole('tab', { name: /彈奏 \/ 錄音/ }).click();
+  await page.getByRole('region', { name: '連接鋼琴' }).getByLabel('播放到琴（輸出）').selectOption({ label: '模擬音源（開發用）' });
+  await page.getByRole('button', { name: '收合' }).click();
+  const noteOns = () =>
+    page.evaluate(
+      () => (window as unknown as { midiMock: { sent: { data: number[] }[] } }).midiMock.sent.filter((m) => (m.data[0] & 0xf0) === 0x90 && m.data[2] > 0).length,
+    );
+
+  // 先確認輸出接通：一般播放會送到琴
+  const play = page.locator('.song-stage button.play');
+  await play.click();
+  await expect.poll(noteOns, { timeout: 5_000 }).toBeGreaterThan(0);
+  await play.click();
+  await expect(play).toHaveAttribute('aria-label', '播放');
+
+  await page.getByRole('radiogroup', { name: '跟彈模式' }).getByLabel('節奏').check();
+  await expect(page.getByRole('radiogroup', { name: '節奏伴奏' }).getByLabel('另一隻手')).toBeChecked();
+  const sentBefore = await noteOns();
+  await page.getByRole('button', { name: '🎯 跟彈練習' }).click();
+  await bar(page).getByRole('button', { name: '重新開始' }).click();
+  // 左手兩個音用內建音色排出來（只送到琴的設定下也一樣），一個都沒送到琴
+  await expect.poll(() => backingCount(page), { timeout: 8_000 }).toBe(2);
+  expect(await noteOns()).toBe(sentBefore);
+  await bar(page).getByRole('button', { name: '結束練習' }).click();
+});
+
 test('節拍器：拖動、改速度重新對時後，已經排好的嘀嗒收回來，不會兩串嘀嗒疊在一起', async ({ page }) => {
   await spyAudio(page);
   await mockPianoApi(page);

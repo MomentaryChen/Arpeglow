@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.7.1] - 2026-12-10
+
+A fix for rhythm mode: the accompaniment now plays only through the built-in piano sound, so a keyboard with MIDI thru can no longer send it back and have it judged as your playing. No server or database changes.
+
+### Fixed
+
+- **Rhythm mode: the accompaniment is no longer sent to a connected keyboard.** With a MIDI output selected, the rhythm-mode accompaniment (另一隻手 / 整首) was also sent to the keyboard, like normal playback. A keyboard that echoes what it receives back to its output (MIDI thru) then returned those notes as if you had played them, so in 整首 (whole song) they could be judged 「準」 (on time). While rhythm practice runs with an accompaniment, the MIDI output is now paused and the accompaniment plays through the built-in piano sound, even when 播放音色 is set to 接上的琴 (the connected keyboard only); the output comes back when practice stops. The accompaniment hint says so. Latency calibration is subtracted whenever the accompaniment is heard, as before for the built-in sound.
+
 ## [3.7.0] - 2026-12-10
 
 Piano mode gets a rhythm mode for play-along: the song keeps going and each note is judged on time, early or late, with latency calibration, 寬鬆 / 標準 / 嚴格 (lenient / standard / strict) judging and an optional accompaniment. Long piano notes no longer fade after about 3.5 seconds, the keys and the waterfall can show note names (C D E or Do Re Mi), the staff, full score and MusicXML follow transpose when the file has a key signature, and the practice waterfall is lighter to draw, with a simple-effects mode. Chord sheet import reads many more common styles, and beats per chord can change part-way through a sheet. No server or database changes; no re-consent is needed. The mobile app stays at 0.1.0.
