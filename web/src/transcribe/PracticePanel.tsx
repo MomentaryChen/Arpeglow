@@ -308,7 +308,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
 
 export type PracticeState = ReturnType<typeof usePractice>;
 
-/** 開始前在「練習」那一組、練習中在練習列。同一時間只會出現一份 */
+/** 一進試聽就放在畫面列，跟彈前後都是同一組。 */
 export function PracticeChoices({ state }: { state: PracticeState }) {
   const info = instrumentInfo(state.instrument);
   const piano = state.instrument === 'piano';
@@ -366,7 +366,6 @@ export function PracticeBar({ state, inputConnected, tools }: { state: PracticeS
   return (
     <div className="practice-bar" role="group" aria-label="跟彈練習">
       <strong className="practice-title">🎯 跟彈練習</strong>
-      <PracticeChoices state={state} />
       <PlayerPicker players={state.players} />
       <span className="muted small">
         {Math.min(p.idx + 1, p.steps.length)} / {p.steps.length} 組

@@ -6,7 +6,7 @@ import { midiHub } from './midiAccess';
 import type { MidiSink } from '@arpeglow/midi-core/midiOut';
 import { loadPiano } from './piano';
 import { Fretboard } from './Fretboard';
-import { PianoKeyboard } from './PianoKeyboard';
+import { activePitches, PianoKeyboard } from './PianoKeyboard';
 import { PianoRoll } from './PianoRoll';
 import { Player } from './player';
 import { PracticeBar, PracticeChoices, PracticeResult, usePractice } from './PracticePanel';
@@ -440,8 +440,21 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     saveListenHand(next);
   }
 
+  // 吉他、烏克麗麗沒有左右手試聽；切過去時把先前選的手放回雙手，避免沒有開關卻只出一隻手的聲音
+  useEffect(() => {
+    if (practice.instrument !== 'piano' && listenHand !== 'both') chooseListenHand('both');
+  }, [practice.instrument, listenHand]);
+
   /** 弦樂跟彈時譜面、瀑布、卷簾、鍵盤改顯示正在練的音。鋼琴維持原本的 heard */
   const stageNotes = practice.on && practice.instrument !== 'piano' ? practice.practiceNotes : heard;
+  const stringInstrument = practice.instrument === 'guitar' || practice.instrument === 'ukulele' ? practice.instrument : null;
+  /** 還沒跟彈時，指板亮的是這一拍在這把琴上要彈的音 */
+  const fretPitches = !stringInstrument
+    ? []
+    : practice.on
+      ? (practice.practice?.current?.pitches ?? [])
+      : [...activePitches(practice.practiceNotes, bgPosition)];
+  const fretHit = practice.on ? practice.practice?.hit : new Set(fretPitches);
 
   /** 結果卡上的錯音：A–B 圈住那一拍，並跳到循環開頭。練習還開著就走練習的 seek（會重來這一輪） */
   function jumpToMiss(at: number) {
@@ -578,7 +591,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         {piano === 'failed' && <span className="muted small">鋼琴音色載入失敗，改用簡易音色</span>}
         </div>
         <div className="transport-tools">
-          {!practice.on && (
+          {!practice.on && practice.instrument === 'piano' && (
             <span className="tool-group">
               <span className="tool-label">手</span>
               <span className="toggle-group" role="radiogroup" aria-label="試聽哪隻手">
@@ -619,7 +632,6 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
               />{' '}
               預備拍
             </label>
-            {!practice.on && <PracticeChoices state={practice} />}
             <span className="semi-step" title="只改音高，調號維持原樣">
               <span className="tool-label">移調</span>
               <button type="button" onClick={() => chooseSemi(semitones - 1)} disabled={semitones <= -12} aria-label="降一個半音">
@@ -636,6 +648,10 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
       </div>
 
       <div className="view-bar">
+        <span className="tool-group">
+          <span className="tool-label">樂器</span>
+          <PracticeChoices state={practice} />
+        </span>
         <span className="toggle-group" role="group" aria-label="顯示方式（可以多選）">
           {VIEWS.map((v) => (
             <label key={v.id}>
@@ -719,12 +735,12 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           onSpot={jumpToMiss}
         />
       )}
-      {practice.on && (practice.instrument === 'guitar' || practice.instrument === 'ukulele') && (
+      {stringInstrument && (
         <Fretboard
-          instrument={practice.instrument}
-          pitches={practice.practice?.current?.pitches ?? []}
-          hit={practice.practice?.hit}
-          wrong={practice.wrong}
+          instrument={stringInstrument}
+          pitches={fretPitches}
+          hit={fretHit}
+          wrong={practice.on ? practice.wrong : undefined}
         />
       )}
 
