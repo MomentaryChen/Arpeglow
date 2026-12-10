@@ -1,0 +1,784 @@
+{
+ "relevance": {
+  "zh02-guitar:zaUaHJkvr0w": {
+   "tag": "zh02-guitar",
+   "relevant": true
+  },
+  "zh09-guitar:JTUMxW2Ca2Q": {
+   "tag": "zh09-guitar",
+   "relevant": true
+  },
+  "zh05-guitar:4p3cNa0K_1Q": {
+   "tag": "zh05-guitar",
+   "relevant": true
+  },
+  "zh04-guitar:eq74euN_cdE": {
+   "tag": "zh04-guitar",
+   "relevant": true
+  },
+  "zh03-guitar:NQTi9y0g3vc": {
+   "tag": "zh03-guitar",
+   "relevant": true,
+   "note": "short"
+  },
+  "zh03-guitar:vpl0Xz67TjA": {
+   "tag": "zh03-guitar",
+   "relevant": true
+  },
+  "zh07-guitar:EcRb7J01wKM": {
+   "tag": "zh07-guitar",
+   "relevant": false,
+   "note": "label's official clip, not a guitar video"
+  },
+  "zh07-guitar:mghdq0yPiKM": {
+   "tag": "zh07-guitar",
+   "relevant": true
+  },
+  "zh09-guitar:3hoQm1tiIcI": {
+   "tag": "zh09-guitar",
+   "relevant": false,
+   "note": "ukulele video in a guitar search"
+  },
+  "zh05-guitar:5i0N-qIYzck": {
+   "tag": "zh05-guitar",
+   "relevant": true
+  },
+  "zh03-guitar:oE9tWpF_FOE": {
+   "tag": "zh03-guitar",
+   "relevant": true
+  },
+  "zh09-guitar:ZBsbpJqy-YM": {
+   "tag": "zh09-guitar",
+   "relevant": true
+  },
+  "zh10-ukulele:B51l6pWiN2E": {
+   "tag": "zh10-ukulele",
+   "relevant": false,
+   "note": "different song"
+  },
+  "zh02-ukulele:ACAV3JlHzMc": {
+   "tag": "zh02-ukulele",
+   "relevant": false,
+   "note": "different song by the same band"
+  },
+  "zh01-ukulele:EwW8JprkqT4": {
+   "tag": "zh01-ukulele",
+   "relevant": true
+  },
+  "zh01-ukulele:MYFQQAw87Eo": {
+   "tag": "zh01-ukulele",
+   "relevant": true,
+   "note": "short"
+  },
+  "zh03-ukulele:q7QS77NmLoQ": {
+   "tag": "zh03-ukulele",
+   "relevant": false,
+   "note": "different song by the same band"
+  },
+  "zh07-ukulele:14jjoily86c": {
+   "tag": "zh07-ukulele",
+   "relevant": false,
+   "note": "guitar video in a ukulele search"
+  },
+  "zh10-ukulele:viD_l2Cev64": {
+   "tag": "zh10-ukulele",
+   "relevant": true,
+   "note": "short"
+  },
+  "zh05-ukulele:Sb3WWyyUQvw": {
+   "tag": "zh05-ukulele",
+   "relevant": true
+  },
+  "zh10-ukulele:Zc2rnAFy2uA": {
+   "tag": "zh10-ukulele",
+   "relevant": false,
+   "note": "different song"
+  },
+  "zh01-ukulele:0nHLnpiUcRw": {
+   "tag": "zh01-ukulele",
+   "relevant": true
+  },
+  "zh10-ukulele:VHfzWSuk8t0": {
+   "tag": "zh10-ukulele",
+   "relevant": true
+  },
+  "zh01-ukulele:bKbYiVpTGV0": {
+   "tag": "zh01-ukulele",
+   "relevant": false,
+   "note": "guitar video in a ukulele search"
+  },
+  "en05-guitar:8vvAWikDL2I": {
+   "tag": "en05-guitar",
+   "relevant": true
+  },
+  "en04-guitar:CZDjQa_jRos": {
+   "tag": "en04-guitar",
+   "relevant": true,
+   "note": "short"
+  },
+  "en05-guitar:3CSbVxpmM0E": {
+   "tag": "en05-guitar",
+   "relevant": true,
+   "note": "short"
+  },
+  "en05-guitar:eFLJUspLfnk": {
+   "tag": "en05-guitar",
+   "relevant": true
+  },
+  "en06-guitar:LcFcGoQ0c_g": {
+   "tag": "en06-guitar",
+   "relevant": true
+  },
+  "en10-guitar:iCFm9ZnjZtM": {
+   "tag": "en10-guitar",
+   "relevant": true
+  },
+  "en08-guitar:T2gP5ByXCws": {
+   "tag": "en08-guitar",
+   "relevant": true,
+   "note": "short"
+  },
+  "en03-guitar:EXgXON1IquE": {
+   "tag": "en03-guitar",
+   "relevant": true
+  },
+  "en01-guitar:p53ANtbQbBQ": {
+   "tag": "en01-guitar",
+   "relevant": true
+  },
+  "en04-guitar:KBZV62WBlBo": {
+   "tag": "en04-guitar",
+   "relevant": true
+  },
+  "en08-guitar:csNqCXc_Vng": {
+   "tag": "en08-guitar",
+   "relevant": true
+  },
+  "en01-guitar:0kCtontWyzQ": {
+   "tag": "en01-guitar",
+   "relevant": true
+  },
+  "en03-ukulele:Y9r3Rr8d8vA": {
+   "tag": "en03-ukulele",
+   "relevant": true
+  },
+  "en07-ukulele:9xAgrfW6pjA": {
+   "tag": "en07-ukulele",
+   "relevant": true,
+   "note": "short"
+  },
+  "en03-ukulele:s8b2xKBj-ao": {
+   "tag": "en03-ukulele",
+   "relevant": true
+  },
+  "en05-ukulele:nBy8BB_aD0A": {
+   "tag": "en05-ukulele",
+   "relevant": true
+  },
+  "en02-ukulele:fzXHbl_D_2c": {
+   "tag": "en02-ukulele",
+   "relevant": false,
+   "note": "guitar video in a ukulele search"
+  },
+  "en01-ukulele:r7A84ar1qGU": {
+   "tag": "en01-ukulele",
+   "relevant": true
+  },
+  "en05-ukulele:1JkglLUpbUg": {
+   "tag": "en05-ukulele",
+   "relevant": true
+  },
+  "en08-ukulele:EJWTI0-2gd4": {
+   "tag": "en08-ukulele",
+   "relevant": true,
+   "note": "short"
+  },
+  "en07-ukulele:eVqnXCwS324": {
+   "tag": "en07-ukulele",
+   "relevant": true
+  },
+  "en01-ukulele:d6rwEM9hVbU": {
+   "tag": "en01-ukulele",
+   "relevant": true
+  },
+  "en04-ukulele:ZHiOaw13k20": {
+   "tag": "en04-ukulele",
+   "relevant": true,
+   "note": "short"
+  },
+  "en04-ukulele:nKBfOo94R2c": {
+   "tag": "en04-ukulele",
+   "relevant": true
+  }
+ },
+ "quality": {
+  "zh01-guitar:LAxeWJNgc1k:desc": {
+   "source": "desc",
+   "cls": "sheet_lyrics",
+   "correctLooking": true,
+   "capoOrKey": true,
+   "note": "chords above lyrics, aligned with full-width spaces; Capo 2"
+  },
+  "zh02-ukulele:WZwVoqzgvnc:desc": {
+   "source": "desc",
+   "cls": "sheet_lyrics",
+   "correctLooking": true,
+   "capoOrKey": false,
+   "note": "chords above lyrics"
+  },
+  "zh04-guitar:S6aepcLMgwg:desc": {
+   "source": "desc",
+   "cls": "sheet_lyrics",
+   "correctLooking": true,
+   "capoOrKey": true,
+   "note": "section labels (intro/interlude) plus chords above lyrics; Capo 2"
+  },
+  "zh06-guitar:OC-R0IFrLt4:desc": {
+   "source": "desc",
+   "cls": "sheet_lyrics",
+   "correctLooking": true,
+   "capoOrKey": true,
+   "note": "chords above lyrics; Capo 5 (simplified beginner version)"
+  },
+  "en01-guitar:3WIgVWI3vAg:desc": {
+   "source": "desc",
+   "cls": "progression",
+   "correctLooking": true,
+   "capoOrKey": true,
+   "note": "per-section progression lines with repeat counts; capo 2"
+  },
+  "en01-ukulele:VGX_ncEVgtE:desc": {
+   "source": "desc",
+   "cls": "sheet_lyrics",
+   "correctLooking": true,
+   "capoOrKey": true,
+   "note": "chords above lyrics"
+  },
+  "en03-guitar:OCYXDBOZPp8:desc": {
+   "source": "desc",
+   "cls": "sheet_lyrics",
+   "correctLooking": true,
+   "capoOrKey": true,
+   "note": "chords above lyrics; capo 1"
+  },
+  "en04-guitar:-CdQtjH6iug:desc": {
+   "source": "desc",
+   "cls": "progression",
+   "correctLooking": true,
+   "capoOrKey": true,
+   "note": "per-section progression lines; capo 1"
+  },
+  "en04-ukulele:a7XPFjzOcu4:desc": {
+   "source": "desc",
+   "cls": "sheet_lyrics",
+   "correctLooking": true,
+   "capoOrKey": false,
+   "note": "chords above lyrics"
+  },
+  "en05-ukulele:b1UeyVwtnmk:desc": {
+   "source": "desc",
+   "cls": "sheet_lyrics",
+   "correctLooking": true,
+   "capoOrKey": true,
+   "note": "chords above lyrics; states no capo"
+  },
+  "en07-ukulele:5tUI_w7Mj6U:desc": {
+   "source": "desc",
+   "cls": "sheet_lyrics",
+   "correctLooking": true,
+   "capoOrKey": false,
+   "note": "chords above lyrics"
+  },
+  "en08-ukulele:rnSz0wjpFKc:desc": {
+   "source": "desc",
+   "cls": "wrong",
+   "correctLooking": false,
+   "capoOrKey": false,
+   "note": "ukulele tuning G-C-E-A read as chords (detector fixed afterwards)"
+  },
+  "en08-ukulele:qFZaprJQCLs:desc": {
+   "source": "desc",
+   "cls": "sheet_lyrics",
+   "correctLooking": true,
+   "capoOrKey": false,
+   "note": "chords above lyrics, transposed to an easy key"
+  },
+  "en09-guitar:qBzMhQUG0Rw:desc": {
+   "source": "desc",
+   "cls": "sheet_lyrics",
+   "correctLooking": true,
+   "capoOrKey": true,
+   "note": "chords above lyrics; capo 4"
+  },
+  "en10-guitar:ILU8SXGzaDU:desc": {
+   "source": "desc",
+   "cls": "sheet_lyrics",
+   "correctLooking": true,
+   "capoOrKey": true,
+   "note": "chords above lyrics; capo 2"
+  },
+  "en10-ukulele:LpN-uStB7FQ:desc": {
+   "source": "desc",
+   "cls": "progression",
+   "correctLooking": true,
+   "capoOrKey": false,
+   "note": "dash-separated progression with repeat bars, original key"
+  },
+  "en03-ukulele:8QCCcWshG1k:comment": {
+   "source": "comment",
+   "cls": "sheet_lyrics",
+   "correctLooking": true,
+   "capoOrKey": false,
+   "note": "viewer comment, chords above lyrics"
+  },
+  "en03-ukulele:aro5Iw4vxQM:comment": {
+   "source": "comment",
+   "cls": "list",
+   "correctLooking": true,
+   "capoOrKey": false,
+   "note": "viewer comment, two section summaries only, not the whole song"
+  },
+  "en05-ukulele:zsVvdEE6EOA:comment": {
+   "source": "comment",
+   "cls": "sheet_lyrics",
+   "correctLooking": true,
+   "capoOrKey": false,
+   "note": "viewer comment, chords with strum slashes above lyrics"
+  },
+  "en10-guitar:ILU8SXGzaDU:comment": {
+   "source": "comment",
+   "cls": "progression",
+   "correctLooking": true,
+   "capoOrKey": false,
+   "note": "viewer comment, per-section chord lines; matches the video's own simplified C-Am verse"
+  },
+  "en10-ukulele:ViFBCpxzoAE:comment": {
+   "source": "comment",
+   "cls": "progression",
+   "correctLooking": true,
+   "capoOrKey": false,
+   "note": "viewer comment, per-section chord lists with repeat counts"
+  },
+  "en01-guitar:LCv-7esuyPU:desc": {
+   "source": "desc",
+   "cls": "wrong",
+   "correctLooking": false,
+   "capoOrKey": false,
+   "note": "guitar string names read as chords (detector fixed afterwards)"
+  },
+  "en04-ukulele:oGRywmICVYw:comment": {
+   "source": "comment",
+   "cls": "wrong",
+   "correctLooking": false,
+   "capoOrKey": false,
+   "note": "ukulele string names read as chords (detector fixed afterwards)"
+  },
+  "zh02-ukulele:4jUJeSt1i60:desc": {
+   "source": "desc",
+   "cls": "list",
+   "correctLooking": true,
+   "capoOrKey": false,
+   "note": "chords-used line only"
+  },
+  "en02-ukulele:fK8vqoFwUTU:desc": {
+   "source": "desc",
+   "cls": "list",
+   "correctLooking": true,
+   "capoOrKey": false,
+   "note": "chords-used line only"
+  },
+  "en06-ukulele:vNApwA3sdHY:desc": {
+   "source": "desc",
+   "cls": "list",
+   "correctLooking": true,
+   "capoOrKey": false,
+   "note": "chords-used line only"
+  },
+  "en01-ukulele:qzGlkW1SD1g:comment": {
+   "source": "comment",
+   "cls": "list",
+   "correctLooking": true,
+   "capoOrKey": false,
+   "note": "viewer comment, one progression line"
+  },
+  "en07-ukulele:tH8pRw8m47o:comment": {
+   "source": "comment",
+   "cls": "progression",
+   "correctLooking": true,
+   "capoOrKey": false,
+   "note": "viewer comment, two progression lines; heuristic said list"
+  }
+ },
+ "links": {
+  "zh01-guitar:2Jv62yd0EXQ": {
+   "songSpecific": true,
+   "likelyPaid": true,
+   "note": "teacher's shop page for this song"
+  },
+  "zh01-guitar:qew_I_AzAsg": {
+   "songSpecific": true,
+   "likelyPaid": false,
+   "note": "teacher blog post for this song"
+  },
+  "zh01-guitar:Vv5GnHFMuPk": {
+   "songSpecific": true,
+   "likelyPaid": false,
+   "note": "91pu page for this song"
+  },
+  "zh01-guitar:Kuqlzaz6fy8": {
+   "songSpecific": false,
+   "likelyPaid": true,
+   "note": "generic tab store"
+  },
+  "zh01-ukulele:EwW8JprkqT4": {
+   "songSpecific": true,
+   "likelyPaid": false,
+   "note": "Google Drive file for this song"
+  },
+  "zh01-ukulele:0nHLnpiUcRw": {
+   "songSpecific": true,
+   "likelyPaid": false,
+   "note": "Google Drive file for this song"
+  },
+  "zh01-ukulele:cWlEAB23t3g": {
+   "songSpecific": false,
+   "likelyPaid": false,
+   "note": "generic list page on the teacher's site"
+  },
+  "zh02-ukulele:JxOuo2IYVqY": {
+   "songSpecific": true,
+   "likelyPaid": false,
+   "note": "Google Drive file"
+  },
+  "zh03-guitar:QxGVpZyk9gg": {
+   "songSpecific": true,
+   "likelyPaid": false,
+   "note": "teacher site page for this song"
+  },
+  "zh03-ukulele:VAXfsebfJlc": {
+   "songSpecific": false,
+   "likelyPaid": false,
+   "note": "generic list page on the teacher's site"
+  },
+  "zh04-ukulele:JYs2pUt73ts": {
+   "songSpecific": true,
+   "likelyPaid": false,
+   "note": "blog post"
+  },
+  "zh05-guitar:n2TewHAe8Ts": {
+   "songSpecific": false,
+   "likelyPaid": true,
+   "note": "generic tab store"
+  },
+  "zh05-guitar:76xts4JXjyY": {
+   "songSpecific": true,
+   "likelyPaid": false,
+   "note": "teacher site page for this song"
+  },
+  "zh05-ukulele:HK7ApHZD20o": {
+   "songSpecific": false,
+   "likelyPaid": false,
+   "note": "generic list page on the teacher's site"
+  },
+  "zh05-ukulele:_XQjbXSwZwE": {
+   "songSpecific": false,
+   "likelyPaid": false,
+   "note": "blog home page"
+  },
+  "zh06-guitar:HByCxubz5bQ": {
+   "songSpecific": true,
+   "likelyPaid": false,
+   "note": "tab site page for this song"
+  },
+  "zh06-guitar:jKiejqaOlKU": {
+   "songSpecific": false,
+   "likelyPaid": true,
+   "note": "says free sheets stopped; store link"
+  },
+  "zh06-ukulele:KRiZZSfYjMk": {
+   "songSpecific": true,
+   "likelyPaid": false,
+   "note": "blog post"
+  },
+  "zh06-ukulele:DmKWqO5nJp8": {
+   "songSpecific": false,
+   "likelyPaid": false,
+   "note": "generic list page on the teacher's site"
+  },
+  "zh07-guitar:-cPf0Pd-A6A": {
+   "songSpecific": false,
+   "likelyPaid": true,
+   "note": "generic tab store"
+  },
+  "zh07-guitar:Ui_PLLSda2c": {
+   "songSpecific": false,
+   "likelyPaid": true,
+   "note": "generic tab store"
+  },
+  "zh08-guitar:a4_Jmj7OeG4": {
+   "songSpecific": true,
+   "likelyPaid": false,
+   "note": "tab site page for this song"
+  },
+  "zh08-guitar:PPD7dUVjFZ0": {
+   "songSpecific": true,
+   "likelyPaid": false,
+   "note": "teacher site page for this song"
+  },
+  "zh08-ukulele:--Tx9GHDaEg": {
+   "songSpecific": true,
+   "likelyPaid": false,
+   "note": "teacher site page for this song"
+  },
+  "zh09-ukulele:Ds1TCZlBMw8": {
+   "songSpecific": false,
+   "likelyPaid": false,
+   "note": "generic list page on the teacher's site"
+  },
+  "zh10-guitar:T5B4-qJ6EPA": {
+   "songSpecific": true,
+   "likelyPaid": false,
+   "note": "Google Drive file"
+  },
+  "zh10-guitar:QtP5pMvnU-k": {
+   "songSpecific": true,
+   "likelyPaid": false,
+   "note": "91pu page for this song"
+  },
+  "en01-guitar:o8wM8inaqmo": {
+   "songSpecific": false,
+   "likelyPaid": false,
+   "note": "generic e-book lead magnet"
+  },
+  "en01-guitar:LRXRm0eMZZY": {
+   "songSpecific": false,
+   "likelyPaid": false,
+   "note": "generic e-book and tab-editor affiliate"
+  },
+  "en01-guitar:p53ANtbQbBQ": {
+   "songSpecific": true,
+   "likelyPaid": true,
+   "note": "product page for this song's PDF"
+  },
+  "en02-guitar:DM3D4mOnkaM": {
+   "songSpecific": true,
+   "likelyPaid": true,
+   "note": "play-along site page for this song (\"full version at\")"
+  },
+  "en02-guitar:EYmHjJNlv9s": {
+   "songSpecific": false,
+   "likelyPaid": false,
+   "note": "generic e-book lead magnet"
+  },
+  "en02-guitar:67jqdMrf5MU": {
+   "songSpecific": true,
+   "likelyPaid": false,
+   "note": "teacher's chord chart page for this song"
+  },
+  "en02-guitar:E1qyF7KqTao": {
+   "songSpecific": false,
+   "likelyPaid": false,
+   "note": "generic e-book and tab-editor affiliate"
+  },
+  "en02-ukulele:dop5TFecvLs": {
+   "songSpecific": false,
+   "likelyPaid": false,
+   "note": "chord page for a different song"
+  },
+  "en03-guitar:8r0Hi62wFvo": {
+   "songSpecific": true,
+   "likelyPaid": true,
+   "note": "play-along site page for this song (\"full version at\")"
+  },
+  "en03-guitar:Lx5ExrTSMlk": {
+   "songSpecific": false,
+   "likelyPaid": false,
+   "note": "generic e-book lead magnet"
+  },
+  "en03-guitar:OCYXDBOZPp8": {
+   "songSpecific": true,
+   "likelyPaid": false,
+   "note": "cheat sheet for this song (probably e-mail gated)"
+  },
+  "en03-guitar:zsRz8T6c9iI": {
+   "songSpecific": false,
+   "likelyPaid": false,
+   "note": "generic e-book and tab-editor affiliate"
+  },
+  "en03-guitar:Z3KUCrpOyu0": {
+   "songSpecific": false,
+   "likelyPaid": false,
+   "note": "course page"
+  },
+  "en03-ukulele:cX8E23eGFhc": {
+   "songSpecific": false,
+   "likelyPaid": false,
+   "note": "site home page"
+  },
+  "en03-ukulele:DYVTP2q9_po": {
+   "songSpecific": true,
+   "likelyPaid": false,
+   "note": "teacher's PDF page for this song"
+  },
+  "en04-guitar:a8Bi_-VitS0": {
+   "songSpecific": false,
+   "likelyPaid": false,
+   "note": "generic e-book lead magnet"
+  },
+  "en04-guitar:5hPHSTmXBMU": {
+   "songSpecific": false,
+   "likelyPaid": false,
+   "note": "site home page"
+  },
+  "en04-guitar:twmHegxF7Jo": {
+   "songSpecific": false,
+   "likelyPaid": false,
+   "note": "generic e-book and tab-editor affiliate"
+  },
+  "en04-ukulele:II8VlF1nAXA": {
+   "songSpecific": false,
+   "likelyPaid": false,
+   "note": "chord site home page"
+  },
+  "en05-guitar:Mzm1enk7W4Y": {
+   "songSpecific": false,
+   "likelyPaid": false,
+   "note": "generic songs page"
+  },
+  "en05-guitar:P7se9cj39Kw": {
+   "songSpecific": false,
+   "likelyPaid": false,
+   "note": "generic e-book and tab-editor affiliate"
+  },
+  "en05-guitar:6Na3C-Fpsh0": {
+   "songSpecific": true,
+   "likelyPaid": true,
+   "note": "play-along site page for this song (\"full version at\")"
+  },
+  "en05-ukulele:6ix6YtzZQgY": {
+   "songSpecific": false,
+   "likelyPaid": false,
+   "note": "site home page"
+  },
+  "en06-guitar:Oufp71g65m0": {
+   "songSpecific": true,
+   "likelyPaid": true,
+   "note": "play-along site page for this song (\"full version at\")"
+  },
+  "en06-guitar:WHQRyYLCJIE": {
+   "songSpecific": false,
+   "likelyPaid": false,
+   "note": "generic e-book lead magnet"
+  },
+  "en06-guitar:FRNNMNbLcvc": {
+   "songSpecific": false,
+   "likelyPaid": false,
+   "note": "generic e-book and tab-editor affiliate"
+  },
+  "en06-ukulele:kMaXWfruNWc": {
+   "songSpecific": false,
+   "likelyPaid": false,
+   "note": "site home page"
+  },
+  "en06-ukulele:SJssGx0tvFI": {
+   "songSpecific": true,
+   "likelyPaid": false,
+   "note": "Google Doc for this song"
+  },
+  "en06-ukulele:zExpljlccR8": {
+   "songSpecific": true,
+   "likelyPaid": false,
+   "note": "teacher's PDF page for this song"
+  },
+  "en07-guitar:pWIL4N6QZ-Y": {
+   "songSpecific": true,
+   "likelyPaid": false,
+   "note": "Ultimate Guitar page for this song"
+  },
+  "en07-guitar:gp1cdMX5Slo": {
+   "songSpecific": false,
+   "likelyPaid": false,
+   "note": "generic e-book and tab-editor affiliate"
+  },
+  "en07-guitar:oPiTGjqZUWw": {
+   "songSpecific": true,
+   "likelyPaid": true,
+   "note": "play-along site page for this song (\"full version at\")"
+  },
+  "en07-guitar:zoPj5Z80AxA": {
+   "songSpecific": false,
+   "likelyPaid": false,
+   "note": "generic songs page"
+  },
+  "en07-guitar:Y19861v_zM8": {
+   "songSpecific": true,
+   "likelyPaid": false,
+   "note": "teacher's chord chart page for this song"
+  },
+  "en07-ukulele:hX1dE9tvrTI": {
+   "songSpecific": true,
+   "likelyPaid": false,
+   "note": "teacher's chord page for this song"
+  },
+  "en08-guitar:mjwqrQkMLpQ": {
+   "songSpecific": false,
+   "likelyPaid": false,
+   "note": "generic e-book and tab-editor affiliate"
+  },
+  "en08-guitar:fdppb0FCLhI": {
+   "songSpecific": true,
+   "likelyPaid": false,
+   "note": "teacher's chord chart page for this song"
+  },
+  "en09-guitar:6ugeJWAMz6w": {
+   "songSpecific": false,
+   "likelyPaid": false,
+   "note": "generic e-book lead magnet"
+  },
+  "en09-guitar:i8WCu34xe2w": {
+   "songSpecific": true,
+   "likelyPaid": false,
+   "note": "Songsterr tab for this song (tab, not a chord sheet)"
+  },
+  "en09-guitar:UgO89ePjulk": {
+   "songSpecific": true,
+   "likelyPaid": false,
+   "note": "Songsterr tab for this song (tab, not a chord sheet)"
+  },
+  "en09-guitar:SmBq9ill0TY": {
+   "songSpecific": false,
+   "likelyPaid": false,
+   "note": "generic e-book and tab-editor affiliate"
+  },
+  "en09-ukulele:Ailz-IgzeM4": {
+   "songSpecific": false,
+   "likelyPaid": false,
+   "note": "chord site home pages"
+  },
+  "en09-ukulele:EPC51UxrAk4": {
+   "songSpecific": true,
+   "likelyPaid": false,
+   "note": "teacher's PDF page for this song"
+  },
+  "en10-guitar:rb5zeViCJCs": {
+   "songSpecific": false,
+   "likelyPaid": false,
+   "note": "generic e-book and tab-editor affiliate"
+  },
+  "en10-guitar:iH1YQ41yM5k": {
+   "songSpecific": false,
+   "likelyPaid": false,
+   "note": "tab-editor affiliate"
+  },
+  "en10-guitar:FyPqUaDtnIA": {
+   "songSpecific": false,
+   "likelyPaid": false,
+   "note": "generic songs page"
+  },
+  "en10-ukulele:Sr3GAtvsvA0": {
+   "songSpecific": false,
+   "likelyPaid": true,
+   "note": "course and paid songbook"
+  }
+ }
+}
