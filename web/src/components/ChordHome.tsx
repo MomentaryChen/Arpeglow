@@ -64,6 +64,16 @@ export function ChordHome({ profile }: { profile: InstrumentProfile }) {
         </div>
         <div className="feature">
           <div className="feature-icon" aria-hidden>
+            🎼
+          </div>
+          <h2>TAB 指彈</h2>
+          <p>開一份 TAB 譜（Guitar Pro、MusicXML），看著指板和往左走的 TAB 一個音一個音練。</p>
+          <Link to="/tab" className="btn">
+            開始練指彈 →
+          </Link>
+        </div>
+        <div className="feature">
+          <div className="feature-icon" aria-hidden>
             🔍
           </div>
           <h2>找譜</h2>

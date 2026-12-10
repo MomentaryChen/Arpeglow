@@ -97,6 +97,19 @@ export function ChordHubPage({ profile }: { profile: InstrumentProfile }) {
         </div>
       </section>
 
+      <section className="chord-demo chord-tab" aria-labelledby="chord-tab-title">
+        <div className="chord-demo-body">
+          <span className="chord-demo-tag">指彈</span>
+          <h2 id="chord-tab-title">TAB 指彈</h2>
+          <p>開一份 TAB 譜（Guitar Pro、MusicXML），看著指板和 TAB 一個音一個音練。</p>
+        </div>
+        <div className="chord-demo-actions">
+          <Link to="/tab" className="btn primary lg">
+            開始練指彈
+          </Link>
+        </div>
+      </section>
+
       <section className="chord-mine" aria-labelledby="chord-mine-title">
         <div className="chord-mine-head">
           <h2 id="chord-mine-title">我的和弦譜</h2>
