@@ -295,6 +295,7 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 
 /* ---------- 首頁 ---------- */
 .hero { position: relative; isolation: isolate; text-align: center; padding: 56px 0 36px; }
+/* 左右伸出的 20px 剛好是 .container 的左右內距，光暈貼齊畫面兩側；窄螢幕的內距不同，見下方 @media (max-width: 900px) */
 .hero::before { content: ''; position: absolute; inset: -20px -20px auto; height: 360px; background: var(--hero-glow); z-index: -1; pointer-events: none; }
 .hero h1 { margin: 0 0 10px; font-size: clamp(26px, 4.4vw, 40px); line-height: 1.25; letter-spacing: -0.01em; }
 .hero h1 em { font-style: normal; color: var(--accent-text); }
@@ -705,6 +706,8 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
    ========================================================= */
 @media (max-width: 900px) {
   .container { padding: 0 14px; }
+  /* 光暈往左右各伸出的距離要跟著 .container 的左右內距縮成 14px，否則會超出畫面，手機上整頁可以橫向捲動 */
+  .hero::before { inset: -20px -14px auto; }
   .page { padding-top: 14px; }
   .topbar-inner { flex-wrap: wrap; gap: 8px 10px; min-height: 54px; padding: 8px 0; }
   .brand { font-size: 16px; }
