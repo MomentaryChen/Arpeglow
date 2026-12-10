@@ -785,7 +785,7 @@ function ImportPreview({
       >
         <h2>匯入〈{sheet.title}〉</h2>
         <p className="muted small">
-          {sheet.converted ? '已經把「和弦寫在歌詞上一行」的寫法轉成和弦譜。' : '這是影片說明裡的和弦。'}
+          {sheet.converted ? '已經把網路上常見的和弦寫法（例如和弦寫在歌詞上一行）轉成和弦譜。' : '這是影片說明裡的和弦。'}
           {chords.length > 0 ? `用到 ${chords.length} 個和弦。` : '沒有找到看得懂的和弦，存起來後可以先編輯。'}
           存之前看一下，存好之後也能再編輯。
         </p>

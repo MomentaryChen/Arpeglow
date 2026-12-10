@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { convertChordsOverLyrics, displayWidth, looksLikeChordsOverLyrics } from './chordsOverLyrics';
+import { convertChordsOverLyrics, convertMetaLines, displayWidth, looksLikeChordsOverLyrics } from './chordsOverLyrics';
 import { chordTimeline, parseChordSheet, sheetChords } from './chordSheet';
 
 // 範例都是自己編的歌詞，不是真的歌
@@ -200,4 +200,139 @@ test('和弦在上：超過歌詞結尾的兩個和弦接在行尾，時間軸�
   assert.equal(out, '[G7]遠方的鐘聲響起[C][G/B]');
   const tl = chordTimeline(parseChordSheet(out));
   assert.deepEqual(tl.events.map((e) => e.beats), [4, 2, 2]);
+});
+
+// ───────── 說明行、段落標籤（convertMetaLines）─────────
+
+test('convertMetaLines：只轉整行的說明與段落標籤，其他行一個字都不動', () => {
+  const src = 'Time: 6/8\nBPM：72\n| C | G |\n【主歌】\n[C]晚風吹過  \n拍號 3/4 的歌\nChorus\n| Am | F |';
+  assert.equal(convertMetaLines(src), '{time: 6/8}\n{tempo: 72}\n| C | G |\n主歌:\n[C]晚風吹過  \n拍號 3/4 的歌\nChorus:\n| Am | F |');
+  const once = convertMetaLines(src);
+  assert.equal(convertMetaLines(once), once);
+  const sheet = parseChordSheet(once);
+  assert.deepEqual(sheet.meta.time, { num: 6, den: 8 });
+  assert.equal(sheet.meta.tempo, 72);
+  assert.deepEqual(sheetChords(sheet), ['C', 'G', 'C', 'Am', 'F']);
+  // 沒有可以轉的行就原樣
+  assert.equal(convertMetaLines('[C]一閃一閃\n| C |'), '[C]一閃一閃\n| C |');
+});
+
+test('只有小節行或行內和弦加說明行：整份轉換不提議（交給 convertMetaLines）', () => {
+  assert.equal(looksLikeChordsOverLyrics('Time: 6/8\n| C | G |'), false);
+  assert.equal(looksLikeChordsOverLyrics('拍號：3/4\n[C]晚風吹過'), false);
+});
+
+// ───────── 段落標籤 ─────────
+
+test('段落標籤：【主歌】〔副歌〕［間奏］、整行的英文段落名稱 → 標籤行', () => {
+  const pairs: [string, string][] = [
+    ['【主歌】', '主歌:'],
+    ['〔副歌〕', '副歌:'],
+    ['［間奏］', '間奏:'],
+    ['【主歌 2】', '主歌 2:'],
+    ['【副歌B】', '副歌B:'],
+    ['【Chorus】', 'Chorus:'],
+    ['Verse 1', 'Verse 1:'],
+    ['Chorus', 'Chorus:'],
+    ['Pre-Chorus 2', 'Pre-Chorus 2:'],
+    ['intro', 'intro:'],
+    ['Outro', 'Outro:'],
+    ['Bridge', 'Bridge:'],
+  ];
+  for (const [src, want] of pairs) {
+    const out = convertChordsOverLyrics(`${src}\nC       G\n晚風吹過窗`);
+    assert.equal(out.split('\n')[0], want, src);
+    const first = parseChordSheet(out).lines[0];
+    assert.equal(first.kind, 'section', src);
+  }
+});
+
+test('段落標籤：不是段落名稱的不動；和弦行下面的段落標籤不會被當成歌詞', () => {
+  for (const src of ['【歌名】', '【晚風小站】', 'Chorus of birds', 'The bridge', 'Verse one more time']) {
+    assert.equal(convertChordsOverLyrics(`${src}\nC G`), `${src}\n| C | G |`, src);
+  }
+  assert.equal(convertChordsOverLyrics('C   G\n【副歌】'), '| C | G |\n副歌:');
+  assert.equal(convertChordsOverLyrics('C   G\nChorus'), '| C | G |\nChorus:');
+});
+
+// ───────── 沒有方括號的行內和弦 ─────────
+
+test('沒有方括號的行內和弦：C 晚風吹過 G 小小的窗 → [C]晚風吹過 [G]小小的窗', () => {
+  const src = 'C 晚風吹過 G 小小的窗\nAm 燈光亮著 Em 等你回家\nF G 我們一起唱';
+  assert.equal(looksLikeChordsOverLyrics(src), true);
+  const out = convertChordsOverLyrics(src);
+  assert.equal(out, '[C]晚風吹過 [G]小小的窗\n[Am]燈光亮著 [Em]等你回家\n[F] [G]我們一起唱');
+  assert.deepEqual(sheetChords(parseChordSheet(out)), ['C', 'G', 'Am', 'Em', 'F', 'G']);
+  // 連著的兩個和弦中間有空白：各彈一整份，不是共用一小節
+  const tl = chordTimeline(parseChordSheet(out));
+  assert.deepEqual(tl.events.slice(4).map((e) => e.beats), [4, 4]);
+  // 兩段歌詞之間的空白照留
+  assert.equal(convertChordsOverLyrics('C 晚風 吹過 G 小窗\nAm 燈光 Em 等你'), '[C]晚風 吹過 [G]小窗\n[Am]燈光 [Em]等你');
+});
+
+test('沒有方括號的行內和弦：英文、只有一行、字太少、說明文字都不轉', () => {
+  const english = 'Am I dreaming\nA day in the life\nG is for the garden\nC is cold and G is gone';
+  assert.equal(looksLikeChordsOverLyrics(english), false);
+  assert.equal(convertChordsOverLyrics(english), english);
+  // 只有一行：可能只是說明
+  assert.equal(looksLikeChordsOverLyrics('C 晚風吹過 G 小小的窗'), false);
+  assert.equal(convertChordsOverLyrics('C 晚風吹過 G 小小的窗'), 'C 晚風吹過 G 小小的窗');
+  // 中日韓文字太少（A 組、B 棟）
+  const teams = 'A 組 B 組\nC 棟 D 棟';
+  assert.equal(looksLikeChordsOverLyrics(teams), false);
+  assert.equal(convertChordsOverLyrics(teams), teams);
+  // 夾著英文字、只有一個和弦、不是和弦開頭
+  for (const l of ['C 晚風吹過 G hello', 'C 晚風吹過小小的窗', '晚風 C 吹過 G 窗']) {
+    assert.equal(convertChordsOverLyrics(`${l}\n${l}`), `${l}\n${l}`, l);
+  }
+});
+
+// ───────── 全形和弦 ─────────
+
+test('全形英數的和弦：Ｃ　　Ｇ、Ａｍ７、｜ 當半形看，欄位照全形寬度', () => {
+  // Ｃ 佔 0-1 欄，全形空白兩個到第 6 欄，Ｇ 在第 6 欄 → 「晚風吹」(0-5) 的下一個字
+  assert.equal(convertChordsOverLyrics('Ｃ　　Ｇ\n晚風吹過窗'), '[C]晚風吹[G]過窗');
+  assert.equal(convertChordsOverLyrics('Ａｍ７　Ｆ\n燈光亮著了嗎'), '[Am7]燈光亮著[F]了嗎');
+  assert.equal(convertChordsOverLyrics('前奏：｜Ｃ　Ｇ｜Ａｍ　Ｆ｜'), '前奏:\n| C G | Am F |');
+  // 全形的歌詞（ＯＫ）不受影響
+  assert.equal(convertChordsOverLyrics('C     G\nＯＫ的晚風'), '[C]ＯＫ的[G]晚風');
+});
+
+// ───────── 小寫和弦 ─────────
+
+test('小寫和弦行：am em f g 接著歌詞 → 根音大寫', () => {
+  assert.equal(convertChordsOverLyrics('am          em\n晚風吹過　小小的窗'), '[Am]晚風吹過　小[Em]小的窗');
+  assert.equal(convertChordsOverLyrics('am   em   f   g\nwalking down the road'), '[Am]walki[Em]ng do[F]wn t[G]he road');
+  assert.equal(convertChordsOverLyrics('c/e     d/f#    g7\n天空很藍很藍'), '[C/E]天空很藍[D/F#]很藍[G7]');
+  assert.equal(looksLikeChordsOverLyrics('am   em   f   g\n晚風吹過窗'), true);
+});
+
+test('小寫和弦行：英文、沒有性質、只有一個、下面不是歌詞的都不轉', () => {
+  for (const src of [
+    'a b c d e f g\n晚風吹過窗',
+    'e a d g b e\n調弦',
+    'am\n晚風吹過窗',
+    'i am a dreamer\nof the morning',
+    'am em f g',
+    'am em f g\n',
+  ]) {
+    assert.equal(looksLikeChordsOverLyrics(src), false, src);
+  }
+  assert.equal(convertChordsOverLyrics('a b c d e f g\n晚風吹過窗'), 'a b c d e f g\n晚風吹過窗');
+  // 下面是和弦行不是歌詞：小寫那行原樣
+  assert.equal(convertChordsOverLyrics('am em\nC G'), 'am em\n| C | G |');
+});
+
+test('新的寫法轉過一次就不會再提議、再轉也一樣', () => {
+  for (const src of [
+    'C 晚風吹過 G 小小的窗\nAm 燈光亮著 Em 等你回家',
+    'Ｃ　　Ｇ\n晚風吹過窗',
+    'am   em   f   g\n晚風吹過窗',
+    '【主歌】\nC   G\n晚風吹過窗',
+    'Verse 1\nC   G\nwalking home',
+  ]) {
+    const once = convertChordsOverLyrics(src);
+    assert.equal(looksLikeChordsOverLyrics(once), false, src);
+    assert.equal(convertChordsOverLyrics(once), once, src);
+  }
 });

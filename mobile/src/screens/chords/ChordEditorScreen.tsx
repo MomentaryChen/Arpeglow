@@ -143,7 +143,7 @@ export function ChordEditorScreen({
       />
       {offer && (
         <View style={styles.offer}>
-          <Text style={styles.offerText}>這份譜的和弦寫在歌詞上一行。要轉換成和弦譜格式嗎？預覽顯示的是轉換後的樣子。</Text>
+          <Text style={styles.offerText}>這份譜的和弦是網路上常見的寫法（寫在歌詞上一行，或沒有加方括號）。要轉換成和弦譜格式嗎？預覽顯示的是轉換後的樣子。</Text>
           <View style={styles.row}>
             <Button label="轉換成和弦譜格式" primary accent={amber} onPress={() => setText(offer)} />
             <Button label="保持原樣" onPress={() => setDeclined(text)} />
