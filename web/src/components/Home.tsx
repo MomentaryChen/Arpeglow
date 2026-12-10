@@ -14,7 +14,10 @@ export function Hero({
   ready,
   search,
   onExample,
+  top,
 }: {
+  /** 放在主標題上方的內容（第一次來的「你彈什麼？」） */
+  top?: ReactNode;
   compact: boolean;
   ready: boolean;
   search: ReactNode;
@@ -23,6 +26,7 @@ export function Hero({
   return (
     <>
       <section className={`hero${compact ? ' compact' : ''}`}>
+        {top}
         <h1>
           打開琴，<em>跟著彈</em>
         </h1>

@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Pick the instrument you play, and the whole site follows.** The header has an instrument menu (for example 「鋼琴 ▾」, piano) that lists instruments grouped by family. Choosing 吉他 (guitar) or 烏克麗麗 (ukulele) switches the site to the chords practice mode: an amber accent, a navigation of 練習 (practice, `/chords`), 調音器 (tuner, `/tuner`) and 介紹 (intro) with no MIDI items, and a new home page with C, F and G chord diagrams for that instrument, a button for the demo song 〈小星星〉 (Twinkle Twinkle) and a pointer to the tuner. First-time visitors see a small 「你彈什麼？」 (what do you play?) choice above the home page; ignoring it keeps piano. Piano users see the same site as before apart from the new menu. The choice is stored in the browser under `yt2midi.instrument` (listed in the privacy policy). `/chords` is a placeholder page until the chord play-along lands. Instrument profiles (id, family, practice mode, whether MIDI applies, tuning) live in `@arpeglow/midi-core/instrumentProfiles`, so adding an instrument is one entry.
+
 ## [3.4.0] - 2026-12-10
 
 Practice is no longer piano only: play along on guitar or ukulele with a fretboard and a TAB lane, or use a microphone instead of a MIDI keyboard. Guitar MIDI files play as written, and scores export for the chosen instrument. The mobile app stays at 0.1.0 and is not part of this site release.
