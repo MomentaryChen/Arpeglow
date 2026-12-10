@@ -153,3 +153,44 @@ test('括號裡不是和弦的歌詞行不會被當成和弦行', () => {
     assert.equal(convertChordsOverLyrics(src), src);
   }
 });
+
+test('拍號、速度的說明行 → {time}、{tempo}；可以和移調夾寫在同一行', () => {
+  assert.equal(convertChordsOverLyrics('拍號：3/4\nC       G\n小小的窗'), '{time: 3/4}\n[C]小小的窗[G]');
+  assert.equal(convertChordsOverLyrics('Time: 6/8\nC G'), '{time: 6/8}\n| C | G |');
+  assert.equal(convertChordsOverLyrics('Time signature 12/8\nC G'), '{time: 12/8}\n| C | G |');
+  for (const line of ['BPM：72', 'bpm 72', 'Tempo = 72', '速度：72', '速度 72 BPM', '♩=72', '72 bpm']) {
+    assert.equal(convertChordsOverLyrics(`${line}\nC G`), '{tempo: 72}\n| C | G |', line);
+  }
+  assert.equal(convertChordsOverLyrics('Capo 2, 拍號 3/4, ♩=90\nC G'), '{capo: 2}\n{time: 3/4}\n{tempo: 90}\n| C | G |');
+  // 照舊：Capo 後面接的不是說明就變註解
+  assert.equal(convertChordsOverLyrics('Capo 2 (彈 G 調)\nC G'), '{capo: 2}\n{comment: 彈 G 調}\n| C | G |');
+});
+
+test('不是拍號、速度的不轉：只有數字、歌詞裡的分數、不合理的值', () => {
+  for (const line of ['3/4', '我在 1/2 的路上', '拍號：3/5', '速度：5', 'BPM 999']) {
+    assert.equal(convertChordsOverLyrics(`${line}\nC G`), `${line}\n| C | G |`, line);
+  }
+});
+
+test('前後都是 | 的和弦行是一小節：| Am . F . | → | Am F |；| C . . G | 也是一小節（平分）', () => {
+  assert.equal(convertChordsOverLyrics('| C . . . | G . . . |\n| Am . F . |'), '| C | G |\n| Am F |');
+  assert.equal(convertChordsOverLyrics('| C . . G |'), '| C G |');
+  // 開頭是 ||: 而且沒有收尾：照舊一個和弦一小節
+  assert.equal(convertChordsOverLyrics('||: D - F#m - D - F#m'), '| D | F#m | D | F#m |');
+});
+
+test('單獨的 / 是小節線（沒有 | 的時候）；// 和斜線和弦照舊', () => {
+  assert.equal(convertChordsOverLyrics('C G / Am F / Dm G / C'), '| C G | Am F | Dm G | C |');
+  assert.equal(convertChordsOverLyrics('前奏：C / G / Am / F'), '前奏:\n| C | G | Am | F |');
+  assert.equal(convertChordsOverLyrics('C // Am //'), '| C | Am |');
+  assert.equal(convertChordsOverLyrics('C/E G/B Am'), '| C/E | G/B | Am |');
+  // 有 | 就照 |，/ 只是分隔
+  assert.equal(convertChordsOverLyrics('| C / G | Am |'), '| C G | Am |');
+});
+
+test('和弦行裡的括號備註不算看不懂的字：接歌詞時變成上一行的註解，小節行時接在後面', () => {
+  assert.equal(convertChordsOverLyrics('C    G   (輕刷)\n晚風吹過窗'), '{comment: 輕刷}\n[C]晚風[G]吹過窗');
+  assert.equal(convertChordsOverLyrics('前奏：C G Am F （漸強） x2'), '前奏:\n| C | G | Am | F |\n{comment: x2 漸強}');
+  // 只有備註、沒有和弦的行不是和弦行
+  assert.equal(convertChordsOverLyrics('(輕刷)\n晚風吹過窗'), '(輕刷)\n晚風吹過窗');
+});

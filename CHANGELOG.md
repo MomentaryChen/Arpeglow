@@ -17,6 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Intros written as `( Em7 Cadd9 G D/F# ) x 2` were lost on import.** The chords-over-lyrics conversion did not recognise a chord line whose chords are wrapped in brackets (half- or full-width) followed by a repeat count written apart (`x 2`, `) x 2`), so the line stayed as plain text and took no time: play-along skipped the intro. It now becomes a bar line with the repeat as a comment, like `Intro: C G (x2)` already did. Sheets already saved keep the old text; import them again or paste them into the editor again to convert.
+- **More chord sheet styles keep their rhythm on import.** The chords-over-lyrics conversion (used when importing from a video description and by the editor's one-tap conversion) now also:
+  - reads time signature and tempo lines: `拍號：3/4`, `Time: 6/8` become `{time: …}`, and `BPM 72`, `速度：72`, `♩=72` become `{tempo: …}`, also when written on one line with the capo (`Capo 2, 拍號 3/4, ♩=90`). Before, a 3/4 song was played in 4/4, one beat too long per chord;
+  - treats a chord line that starts and ends with `|` as bars, so `| Am . F . |` is one bar of two chords (2 beats each) instead of two bars;
+  - uses a lone `/` as a bar line when the line has no `|`, so `C G / Am F` is two bars of two chords instead of four bars;
+  - keeps a chord line that carries a note in brackets (`C  G  (輕刷)`), turning the note into a comment; before, the note made the whole line unreadable and its chords were dropped.
+  Dots inside a bar are not counted as beats: `| C . . G |` is split evenly (2 + 2).
 
 ## [3.6.0] - 2026-12-10
 
