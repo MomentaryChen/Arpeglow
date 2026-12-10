@@ -1137,14 +1137,28 @@ body:has(.preview.stage-full) { overflow: hidden; }
 .stage-views > .fretboard { margin: 8px 0 0; }
 .toggle-group label.off { opacity: 0.45; cursor: default; }
 /* 滿版：指板照自己的高度，剩下的給譜 */
+/* 滿版：指板吃掉剩下的高度，不留空白。有開譜時兩個分，指板最多一半多一點 */
 .preview.stage-full .stage-views > .fretboard,
-.preview:fullscreen .stage-views > .fretboard { flex: none; margin-top: auto; }
-/* 譜吃掉指板以外的高度 */
+.preview:fullscreen .stage-views > .fretboard {
+  flex: 1 1 0; min-height: 0; margin: 4px 0 0; display: flex; flex-direction: column;
+}
+.preview.stage-full .stage-views > .roll ~ .fretboard,
+.preview:fullscreen .stage-views > .roll ~ .fretboard { max-height: 55%; }
+.preview.stage-full .fretboard-scroll,
+.preview:fullscreen .fretboard-scroll { flex: 1 1 0; min-height: 0; overflow: auto hidden; }
+.preview.stage-full .fretboard-grid,
+.preview:fullscreen .fretboard-grid { height: 100%; align-items: stretch; }
+.preview.stage-full .fretboard-string,
+.preview:fullscreen .fretboard-string,
+.preview.stage-full .fretboard-corner,
+.preview:fullscreen .fretboard-corner { display: flex; align-items: center; justify-content: flex-end; }
+.preview.stage-full .fretboard-fretnum,
+.preview:fullscreen .fretboard-fretnum { align-self: end; }
 .preview.stage-full .stage-views:has(> .fretboard) > .roll,
 .preview:fullscreen .stage-views:has(> .fretboard) > .roll { max-height: none; }
 /* 滿版：指板撐滿寬度，格子跟著螢幕高度變大，點起來比較好按 */
 .preview.stage-full .fretboard-cell,
-.preview:fullscreen .fretboard-cell { width: auto; height: clamp(36px, 6.5vh, 64px); }
+.preview:fullscreen .fretboard-cell { width: auto; height: auto; min-height: 32px; }
 .preview.stage-full .fretboard-cell::after,
 .preview:fullscreen .fretboard-cell::after { width: 22px; height: 22px; }
 .preview.stage-full .fretboard-string,

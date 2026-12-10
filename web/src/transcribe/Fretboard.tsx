@@ -89,7 +89,10 @@ export function Fretboard({ instrument, pitches, next = NONE, hit = EMPTY, wrong
   return (
     <div className="fretboard" role="group" aria-label={label}>
       <div className="fretboard-scroll">
-        <div className="fretboard-grid" style={{ gridTemplateColumns: `auto repeat(${frets + 1}, minmax(42px, 1fr))` }}>
+        <div className="fretboard-grid" style={{
+            gridTemplateColumns: `auto repeat(${frets + 1}, minmax(42px, 1fr))`,
+            gridTemplateRows: `auto repeat(${inst.open.length}, 1fr)`,
+          }}>
           <span className="fretboard-corner" />
           {Array.from({ length: frets + 1 }, (_, fret) => (
             <span key={fret} className={`fretboard-fretnum${INLAYS.includes(fret) ? ' inlay' : ''}`}>
