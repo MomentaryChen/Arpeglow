@@ -6,17 +6,18 @@ import { midiHub } from './midiAccess';
 import type { MidiSink } from '@arpeglow/midi-core/midiOut';
 import { loadPiano } from './piano';
 import { Fretboard } from './Fretboard';
-import { activePitches, PianoKeyboard } from './PianoKeyboard';
+import { PianoKeyboard } from './PianoKeyboard';
 import { PianoRoll } from './PianoRoll';
 import { Player } from './player';
 import { PracticeBar, PracticeResult, PracticeSetup, usePractice } from './PracticePanel';
-import { nextPitches, soundingNotesFor } from './instrumentNotes';
+import { nextPitches, soundingGroupPitches, soundingNotesFor } from './instrumentNotes';
+import { TabLane } from './TabLane';
 import { estimateKey, placeBars } from './analysis';
 import { detectTempo } from '@arpeglow/midi-core/tempo';
 import { assumedTiming, type Timing } from '@arpeglow/midi-core/timing';
 import { loopAroundMiss, loopRange, PLAYBACK_RATES, stepNoteEnd, transposeNotes, type PlaybackRate } from '@arpeglow/midi-core/playback'; // pragma: allowlist secret
 import { Waterfall } from './Waterfall';
-import { STAGE_ZOOMS, clampStageZoom, loadCountIn, loadListenHand, loadMetronome, loadRate, loadStageZoom, loadTranspose, loadVolume, saveCountIn, saveListenHand, saveMetronome, saveRate, saveStageZoom, saveTranspose, saveVolume, type ListenHand } from './transportPrefs';
+import { FALL_BASE_PX, FALL_SPEEDS, STAGE_ZOOMS, clampStageZoom, loadFallSpeed, saveFallSpeed, loadCountIn, loadListenHand, loadMetronome, loadRate, loadStageZoom, loadTranspose, loadVolume, saveCountIn, saveListenHand, saveMetronome, saveRate, saveStageZoom, saveTranspose, saveVolume, type ListenHand } from './transportPrefs';
 
 export function fmtTime(sec: number) {
   const s = Math.floor(sec);
@@ -134,7 +135,8 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   const [markB, setMarkB] = useState<number | null>(null);
   const [piano, setPiano] = useState<PianoState>('loading');
   const [views, setViews] = useState<Set<View>>(loadViews);
-  const [fallPxPerSec, setFallPxPerSec] = useState(120);
+  const [fallSpeed, setFallSpeed] = useState(loadFallSpeed);
+  const fallPxPerSec = FALL_BASE_PX * fallSpeed;
   const [scoreOpen, setScoreOpen] = useState(false);
   /** 沒有由呼叫端控制速度時（上傳 MIDI 的頁面），使用者自己設的速度；null = 用偵測的 */
   const [ownBpm, setOwnBpm] = useState<number | null>(null);
@@ -480,7 +482,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     ? []
     : practice.on
       ? (practice.practice?.current?.pitches ?? [])
-      : [...activePitches(practice.practiceNotes, bgPosition)];
+      : soundingGroupPitches(practice.practiceNotes, bgPosition);
   // 沒跟彈時正在響的音也標成「現在」，綠色只留給跟彈時彈對的音
   const fretHit = practice.on ? practice.practice?.hit : undefined;
   /** 指板上淡淡標出下一組，手可以先移過去（瀑布看得到後面，指板只看得到現在） */
@@ -514,7 +516,15 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     if (next !== undefined) changeZoom(next);
   }
 
+  function stepFall(dir: -1 | 1) {
+    const next = FALL_SPEEDS[FALL_SPEEDS.indexOf(fallSpeed) + dir];
+    if (next === undefined) return;
+    setFallSpeed(next);
+    saveFallSpeed(next);
+  }
+
   const rateIdx = PLAYBACK_RATES.indexOf(rate);
+  const fallIdx = FALL_SPEEDS.indexOf(fallSpeed);
   const zoomIdx = STAGE_ZOOMS.indexOf(stageZoom);
 
   const metroToggle = (
@@ -538,6 +548,12 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
       className={`preview${scoreOpen ? ' score-open' : ''}${full ? ' stage-full' : ''}`}
       style={{ ['--stage-zoom' as string]: String(stageZoom) }}
     >
+      {practice.instruments && (
+        // 樂器會換掉整個舞台，放在最上面自己一列：切換時這一列和下面的按鈕都不會跑位
+        <div className="practice-pick">
+          <PracticeSetup state={practice} />
+        </div>
+      )}
       <div className="player-bar">
         <div className="player-main">
         <button className="play" onClick={togglePlay} aria-label={running ? '暫停' : '播放'}>
@@ -673,16 +689,17 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
       <div className="view-bar">
         <span className="toggle-group" role="group" aria-label="顯示方式（可以多選）">
           {VIEWS.map((v) => {
-            const off = v.id === 'fall' && stringInstrument !== null;
+            // 吉他、烏克麗麗：同一個開關換成 TAB 捲軸（瀑布對著琴鍵畫，TAB 對著弦）
+            const tab = v.id === 'fall' && stringInstrument !== null;
             return (
-              <label key={v.id} className={off ? 'off' : undefined} title={off ? '吉他、烏克麗麗看下面的指板，瀑布只對得上鋼琴鍵盤' : undefined}>
-                <input type="checkbox" checked={views.has(v.id) && !off} disabled={off} onChange={() => toggleView(v.id)} /> {v.label}
+              <label key={v.id} title={tab ? '音符沿著弦往左走，數字是第幾品' : undefined}>
+                <input type="checkbox" checked={views.has(v.id)} onChange={() => toggleView(v.id)} /> {tab ? 'TAB 捲軸' : v.label}
               </label>
             );
           })}
         </span>
         <span className="view-bar-end">
-        <PracticeSetup state={practice} />
+        {!practice.instruments && <PracticeSetup state={practice} />}
         {!practice.on && (
           <button
             className="btn practice-btn"
@@ -732,11 +749,23 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           </button>
         </span>
         {rate !== 1 && original && <span className="muted small">變速不播原音</span>}
-        {views.has('fall') && !stringInstrument && (
-          <span className="roll-zoom" title="瀑布落下的速度">
-            <span className="muted small">瀑布</span>
-            <button onClick={() => setFallPxPerSec((v) => Math.max(30, v / 1.4))} aria-label="瀑布看遠一點">－</button>
-            <button onClick={() => setFallPxPerSec((v) => Math.min(480, v * 1.4))} aria-label="瀑布看細一點">＋</button>
+        {views.has('fall') && (
+          <span
+            className="stage-controls fall-speed"
+            role="group"
+            aria-label={stringInstrument ? 'TAB 捲軸移動速度' : '瀑布落下速度'}
+            title={`${stringInstrument ? 'TAB 捲軸' : '瀑布'}在畫面上走的速度：越快音符間距越開、看得越細，越慢一次看得越遠。只改畫面，不改播放快慢（播放快慢請用「速度」）`}
+          >
+            <span className="stage-step">
+              <span className="fall-label">{stringInstrument ? '捲軸' : '瀑布'}</span>
+              <button type="button" onClick={() => stepFall(-1)} disabled={fallIdx <= 0} aria-label="走慢一點，看得更遠">
+                －
+              </button>
+              <span className="step-value">×{fallSpeed}</span>
+              <button type="button" onClick={() => stepFall(1)} disabled={fallIdx >= FALL_SPEEDS.length - 1} aria-label="走快一點，看得更細">
+                ＋
+              </button>
+            </span>
           </span>
         )}
         </span>
@@ -778,8 +807,19 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
       )}
       {views.has('roll') && <PianoRoll notes={stageNotes} duration={duration} position={bgPosition} follow={running} onSeek={seek} />}
 
+      {stringInstrument && views.has('fall') && (
+        // 吉他、烏克麗麗：TAB 捲軸在瀑布的位置，指板在鍵盤的位置
+        <TabLane
+          instrument={stringInstrument}
+          notes={stageNotes}
+          position={bgPosition}
+          pxPerSec={fallPxPerSec}
+          practice={practice.practice}
+          waiting={practice.waiting}
+          paused={scoreOpen}
+        />
+      )}
       {stringInstrument ? (
-        // 吉他、烏克麗麗：指板取代鋼琴鍵盤。瀑布是對著琴鍵畫的，跟鍵盤一起收起來
         <Fretboard
           instrument={stringInstrument}
           pitches={fretPitches}
