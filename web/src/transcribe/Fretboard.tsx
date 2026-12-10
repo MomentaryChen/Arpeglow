@@ -3,7 +3,9 @@
  * 跟六線譜一樣，最細（最高）的弦在最上面：吉他由上而下 E4 B3 G3 D3 A2 E2，烏克麗麗 A4 E4 C4 G4。
  */
 import { Fragment, useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { pitchAt, placeOnFretboard, stringInstrument, type FretSpot } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
+import { pitchAt, placeOnFretboard, stringInstrument } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
+import { fingerName } from '@arpeglow/midi-core/fingerNumbers'; // pragma: allowlist secret
+import type { SpotLike } from './instrumentNotes';
 import { pressScreenKey, releaseScreenKey } from './screenPiano';
 
 const NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
@@ -24,12 +26,14 @@ interface Props {
   pitches?: number[];
   /** 下一組的音：淡淡標出來，手可以先移過去 */
   next?: number[];
-  /** 目前這一組已經找好的位置（整首一起找的指法，跟 TAB 捲軸一樣）。給了就不看 pitches */
-  spots?: FretSpot[];
+  /** 目前這一組已經找好的位置（整首一起找的指法，跟 TAB 捲軸一樣）。給了就不看 pitches。有手指就寫在圓點裡 */
+  spots?: SpotLike[];
   /** 下一組已經找好的位置。給了就不看 next */
-  nextSpots?: FretSpot[];
+  nextSpots?: SpotLike[];
   hit?: Set<number>;
   wrong?: Set<number>;
+  /** 手指有些是 TAB 檔寫的（說明文字跟著改） */
+  fileFingers?: boolean;
 }
 
 const EMPTY = new Set<number>();
@@ -37,12 +41,18 @@ const NONE: number[] = [];
 /** 指板上有記號的品，數字加粗方便找位置 */
 const INLAYS = [3, 5, 7, 9, 12, 15];
 
-export function Fretboard({ instrument, pitches = NONE, next = NONE, spots: given, nextSpots, hit = EMPTY, wrong = EMPTY }: Props) {
+export function Fretboard({ instrument, pitches = NONE, next = NONE, spots: given, nextSpots, hit = EMPTY, wrong = EMPTY, fileFingers = false }: Props) {
   const inst = stringInstrument(instrument);
-  const spots = given ?? (inst ? placeOnFretboard(pitches, instrument) : []);
-  const spotKey = new Set(spots.map((s) => `${s.string}:${s.fret}`));
-  const nexts = nextSpots ?? (inst && next.length ? placeOnFretboard(next, instrument) : []);
-  const nextKey = new Set(nexts.map((s) => `${s.string}:${s.fret}`));
+  const spots: SpotLike[] = given ?? (inst ? placeOnFretboard(pitches, instrument) : []);
+  const spotAt = new Map(spots.map((s) => [`${s.string}:${s.fret}`, s]));
+  const nexts: SpotLike[] = nextSpots ?? (inst && next.length ? placeOnFretboard(next, instrument) : []);
+  const nextAt = new Map(nexts.map((s) => [`${s.string}:${s.fret}`, s]));
+  /** 有程式推算的手指（整首一起找的指法）才顯示手指與把位 */
+  const fingered = spots.some((s) => s.finger !== undefined) || nexts.some((s) => s.finger !== undefined);
+  // 把位：這一組有按弦才標；要換把位時寫「移到」。這一組都彈完了（spots 空）就看下一組
+  const lead = spots.find((s) => s.fret > 0 && s.position !== undefined) ?? (spots.length ? undefined : nexts.find((s) => s.fret > 0 && s.position !== undefined));
+  const position = lead?.position;
+  const shift = lead?.shiftTo !== undefined;
   const pointers = useRef(new Map<number, number>());
   const keys = useRef(new Set<number>());
 
@@ -93,6 +103,12 @@ export function Fretboard({ instrument, pitches = NONE, next = NONE, spots: give
 
   return (
     <div className="fretboard" role="group" aria-label={label}>
+      {fingered && (
+        // 一直留著這一列（全部空弦時是空的），換組時指板不會上下跳
+        <div className={`fretboard-position${shift ? ' shift' : ''}`} role="status">
+          {position !== undefined && <span>{shift ? `移到第 ${position} 把位` : `第 ${position} 把位`}</span>}
+        </div>
+      )}
       <div className="fretboard-scroll">
         <div className="fretboard-grid" style={{
             gridTemplateColumns: `auto repeat(${frets + 1}, minmax(42px, 1fr))`,
@@ -112,11 +128,16 @@ export function Fretboard({ instrument, pitches = NONE, next = NONE, spots: give
               <span className="fretboard-string">{pitchName(open)}</span>
               {Array.from({ length: frets + 1 }, (_, fret) => {
                 const pitch = pitchAt(instrument, stringIndex, fret)!;
-                const spot = spotKey.has(`${stringIndex}:${fret}`);
+                const here = spotAt.get(`${stringIndex}:${fret}`);
+                const spot = here !== undefined;
                 const isWrong = wrong.has(pitch);
                 const isHit = spot && hit.has(pitch);
                 const isTarget = spot && !hit.has(pitch);
-                const isNext = !spot && nextKey.has(`${stringIndex}:${fret}`);
+                const nextHere = spot ? undefined : nextAt.get(`${stringIndex}:${fret}`);
+                const isNext = nextHere !== undefined;
+                // 圓點裡的手指：要彈、彈對了、下一個都寫；空弦（0）跟按錯不寫
+                const finger = isWrong ? undefined : (here ?? nextHere)?.finger;
+                const showFinger = finger !== undefined && finger > 0;
                 const mark = isWrong ? 'wrong' : isHit ? 'hit' : isTarget ? 'target' : isNext ? 'next' : '';
                 const cls = ['fretboard-cell', fret === 0 ? 'open' : '', mark]
                   .filter(Boolean)
@@ -127,6 +148,7 @@ export function Fretboard({ instrument, pitches = NONE, next = NONE, spots: give
                     type="button"
                     className={cls}
                     aria-label={fretSpotLabel(open, fret)}
+                    title={showFinger ? `${fretSpotLabel(open, fret)}，${fingerName(finger)}（${(here ?? nextHere)?.fromFile ? '檔案寫的' : '程式推算'}）` : undefined}
                     onPointerDown={(e) => pointerDown(e, pitch)}
                     onPointerUp={pointerEnd}
                     onPointerLeave={pointerEnd}
@@ -136,7 +158,13 @@ export function Fretboard({ instrument, pitches = NONE, next = NONE, spots: give
                     onBlur={() => {
                       if (keys.current.delete(pitch)) releaseScreenKey(pitch, 'keys');
                     }}
-                  />
+                  >
+                    {showFinger && (
+                      <span className="fret-finger" aria-hidden="true">
+                        {finger}
+                      </span>
+                    )}
+                  </button>
                 );
               })}
             </Fragment>
@@ -148,6 +176,7 @@ export function Fretboard({ instrument, pitches = NONE, next = NONE, spots: give
         <span><i className="fl-mark next" /> 下一個（先把手移過去）</span>
         <span><i className="fl-mark hit" /> 彈對了</span>
         <span><i className="fl-mark wrong" /> 按錯</span>
+        {fingered && <span>圓點裡的數字＝手指：1 食指、2 中指、3 無名指、4 小指（{fileFingers ? '照檔案寫的手指，檔案沒寫的由程式推算' : '指法由程式推算'}）</span>}
         <span className="muted">最上面是最細的弦，跟六線譜一樣。格子可以直接點</span>
       </div>
     </div>

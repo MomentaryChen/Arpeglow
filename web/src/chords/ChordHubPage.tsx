@@ -3,6 +3,8 @@ import type { InstrumentProfile } from '@arpeglow/midi-core/instrumentProfiles';
 import { Link } from '../router';
 import { sheetStore, type ChordSheetRecord, type SheetStore } from './sheetStore';
 import { formatEdited, summarize } from './sheetText';
+import { PracticeLine, PracticeRecordsFooter, usePracticeSummaries } from './PracticeHistory';
+import type { SourceSummary } from './practiceRecords';
 import './chordLibrary.css';
 
 const PREVIEW_CHORDS = 6;
@@ -26,6 +28,7 @@ export function ChordHubPage({ profile }: { profile: InstrumentProfile }) {
   const [error, setError] = useState<string | null>(null);
   const [deleted, setDeleted] = useState<ChordSheetRecord | null>(null);
   const undoTimer = useRef<number | undefined>(undefined);
+  const practice = usePracticeSummaries();
 
   async function reload(s: SheetStore) {
     try {
@@ -81,6 +84,7 @@ export function ChordHubPage({ profile }: { profile: InstrumentProfile }) {
           <span className="chord-demo-tag">示範曲</span>
           <h2 id="chord-demo-title">〈小星星〉</h2>
           <p>只用三個和弦，適合第一次跟彈。</p>
+          <PracticeLine summary={practice?.get('demo:twinkle')} />
           <ul className="chord-chips" aria-label="用到的和弦">
             {['C', 'F', 'G'].map((c) => (
               <li key={c}>{c}</li>
@@ -93,6 +97,19 @@ export function ChordHubPage({ profile }: { profile: InstrumentProfile }) {
           </Link>
           <Link to={DEMO_HREF} className="btn primary lg">
             開始練示範曲
+          </Link>
+        </div>
+      </section>
+
+      <section className="chord-demo chord-tab" aria-labelledby="chord-tab-title">
+        <div className="chord-demo-body">
+          <span className="chord-demo-tag">指彈</span>
+          <h2 id="chord-tab-title">TAB 指彈</h2>
+          <p>開一份 TAB 譜（Guitar Pro、MusicXML），看著指板和 TAB 一個音一個音練。</p>
+        </div>
+        <div className="chord-demo-actions">
+          <Link to="/tab" className="btn primary lg">
+            開始練指彈
           </Link>
         </div>
       </section>
@@ -140,16 +157,18 @@ export function ChordHubPage({ profile }: { profile: InstrumentProfile }) {
         ) : (
           <ul className="sheet-list">
             {sheets.map((s) => (
-              <SheetItem key={s.id} sheet={s} onDelete={() => remove(s)} />
+              <SheetItem key={s.id} sheet={s} onDelete={() => remove(s)} practice={practice?.get(`sheet:${s.id}`)} />
             ))}
           </ul>
         )}
       </section>
+
+      <PracticeRecordsFooter />
     </div>
   );
 }
 
-function SheetItem({ sheet, onDelete }: { sheet: ChordSheetRecord; onDelete: () => void }) {
+function SheetItem({ sheet, onDelete, practice }: { sheet: ChordSheetRecord; onDelete: () => void; practice?: SourceSummary }) {
   const { meta, chords } = summarize(sheet.text);
   const info = [
     meta.key ? `${meta.key} 調` : null,
@@ -173,6 +192,7 @@ function SheetItem({ sheet, onDelete }: { sheet: ChordSheetRecord; onDelete: () 
           )}
         </span>
         <span className="sheet-time">編輯於 {formatEdited(sheet.updatedAt)}</span>
+        <PracticeLine summary={practice} />
       </Link>
       <div className="sheet-actions">
         <Link to={playHref(sheet.id)} className="btn primary">

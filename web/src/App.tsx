@@ -19,6 +19,7 @@ import { setInstrument, useInstrument } from './instrumentMode';
 import { getProfile, type ProfileId } from '@arpeglow/midi-core/instrumentProfiles';
 import { InstrumentMenu } from './components/InstrumentMenu';
 import { InstrumentPicker } from './components/InstrumentPicker';
+import { ModeGate } from './components/ModeGate';
 import { ChordHome } from './components/ChordHome';
 import { ChordHubPage } from './chords/ChordHubPage';
 import { ChordEditorPage } from './chords/ChordEditorPage';
@@ -29,11 +30,12 @@ const TranscribePage = lazy(() => import('./transcribe/TranscribePage'));
 const MidiPreviewPage = lazy(() => import('./transcribe/MidiPreviewPage'));
 const TunerPage = lazy(() => import('./tuner/TunerPage'));
 const ChordPlayPage = lazy(() => import('./chords/ChordPlayPage'));
+const TabPracticePage = lazy(() => import('./tab/TabPracticePage'));
 
 /** 只屬於鋼琴（MIDI）模式的頁面；換到別的練習模式時離開這些頁面 */
 const NOTES_ONLY_PATHS = ['/midi', '/practice', '/transcribe'];
 /** 只屬於和弦模式的頁面（含底下的子頁面，例如 /chords/edit） */
-const CHORDS_ONLY_PATHS = ['/chords', '/tuner'];
+const CHORDS_ONLY_PATHS = ['/chords', '/tuner', '/tab'];
 
 const underAny = (path: string, roots: readonly string[]) => roots.some((r) => path === r || path.startsWith(`${r}/`));
 
@@ -326,6 +328,10 @@ function PublicApp() {
       <ChordEditorPage profile={profile} />
     ) : path === '/chords/find' ? (
       <FindSheetsPage profile={profile} />
+    ) : path === '/tab' ? (
+      <Suspense fallback={<div className="empty">載入 TAB 指彈…</div>}>
+        <TabPracticePage />
+      </Suspense>
     ) : path === '/tuner' ? (
       <Suspense fallback={<div className="empty">載入調音器…</div>}>
         <TunerPage />
@@ -416,6 +422,8 @@ function PublicApp() {
 
       <main className="container page">
         {error && <div className="error">⚠️ {error}</div>}
+        {/* 直接打開別的練習模式的頁面（分享的連結）：照常顯示，上方提示可以切換樂器 */}
+        <ModeGate path={path} notesPaths={NOTES_ONLY_PATHS} chordsPaths={CHORDS_ONLY_PATHS} onSwitch={chooseInstrument} onHome={goHome} />
 
         {standalone ??
           (isHome && chordMode ? (

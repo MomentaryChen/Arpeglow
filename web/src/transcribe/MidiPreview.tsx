@@ -10,7 +10,7 @@ import { PianoKeyboard } from './PianoKeyboard';
 import { PianoRoll } from './PianoRoll';
 import { Player } from './player';
 import { PracticeBar, PracticeResult, PracticeSetup, usePractice } from './PracticePanel';
-import { fretSpotsFor, nextGroupSpots, nextPitches, soundingGroup, soundingNotesFor } from './instrumentNotes';
+import { fretSpotsFor, nextGroupSpots, nextPitches, soundingGroup, soundingNotesFor, type Fingering } from './instrumentNotes';
 import { instrumentInfo, type InstrumentId } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
 import { TabLane } from './TabLane';
 import { estimateKey, placeBars } from './analysis';
@@ -50,6 +50,10 @@ interface Props {
   practiceKey?: string | null;
   /** 原曲樂器：上傳的 MIDI 從音色猜（parseMidiBytes 的 sourceInstrument），我的曲子裡的轉譜用轉譜時選的來源樂器。吉他預設用吉他照原譜彈 */
   sourceInstrument?: InstrumentId | null;
+  /** TAB 指彈頁：固定用這把琴照原譜練，不顯示樂器與練法的選擇 */
+  fixedInstrument?: 'guitar' | 'ukulele' | null;
+  /** TAB 檔自己的指法；回 null（例如移調後對不上）就用程式推算的 */
+  fingeringFor?: ((notes: Note[]) => Fingering | null) | null;
 }
 
 type PianoState = 'loading' | 'ready' | 'failed';
@@ -98,7 +102,7 @@ function loadViews(): Set<View> {
  * MIDI 試聽：播放列 + 可各自開關的檢視（五線譜、瀑布、卷簾）+ 88 鍵鍵盤。轉譜結果和使用者上傳的 MIDI 共用。
  * 換一首曲子請用 key 讓元件重新掛載；notes 在播放中改變（例如調轉譜參數）會從目前位置接著播。
  */
-export function MidiPreview({ notes, duration, original = null, timing, title, bpm: bpmProp, onBpm, bpmEstimated = false, practiceKey, sourceInstrument = null }: Props) {
+export function MidiPreview({ notes, duration, original = null, timing, title, bpm: bpmProp, onBpm, bpmEstimated = false, practiceKey, sourceInstrument = null, fixedInstrument = null, fingeringFor = null }: Props) {
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(0);
   const [mixSynth, setMixSynth] = useState(true);
@@ -184,8 +188,10 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     loopRef,
     countInRef,
     // 轉譜頁要跟原音對照，維持鋼琴
-    instruments: original === null,
+    instruments: original === null && !fixedInstrument,
     sourceInstrument,
+    fixedInstrument,
+    fingeringFor,
   });
   /** 換樂器後整頁同一份音符：鋼琴是移調後的原曲，吉他、烏克麗麗是編好的旋律或和弦 */
   const stageNotes = practice.practiceNotes;
@@ -591,6 +597,22 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           )}
         </div>
       )}
+      {fixedInstrument && (
+        <div className="practice-pick">
+          <span className="muted small fingering-source" role="status">
+            {practice.fileFingering
+              ? practice.fileFingers
+                ? '弦、品和手指照檔案'
+                : '弦與品照檔案，手指由程式推算'
+              : fingeringFor && semitones !== 0 ? '已移調，指法由程式推算' : '指法由程式推算'}
+          </span>
+          {unplacedCount > 0 && (
+            <span className="muted small" role="status">
+              有 {unplacedCount} 個音跟同時的音在{instrumentName}上一起按不下去，TAB 上用 ✕ 標出（照樣要彈，可以分開按）。
+            </span>
+          )}
+        </div>
+      )}
       <div className="player-bar">
         <div className="player-main">
         <button className="play" onClick={togglePlay} aria-label={running ? '暫停' : '播放'}>
@@ -855,6 +877,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           practice={practice.practice}
           waiting={practice.waiting}
           paused={scoreOpen}
+          method={practice.method}
         />
       )}
       {stringInstrument ? (
@@ -864,6 +887,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           nextSpots={fretNext}
           hit={fretHit}
           wrong={practice.on ? practice.wrong : undefined}
+          fileFingers={practice.fileFingers}
         />
       ) : (
       <PianoKeyboard

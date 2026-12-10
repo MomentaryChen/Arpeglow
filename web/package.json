@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@arpeglow/midi-core": "*",
+    "@coderline/alphatab": "^1.9.0",
     "@spotify/basic-pitch": "^1.0.1",
     "@tensorflow/tfjs-backend-cpu": "^3.21.0",
     "@tensorflow/tfjs-backend-webgl": "^3.21.0",
@@ -33,5 +34,5 @@
     "typescript": "^5.7.0",
     "vite": "^7.0.0"
   },
-  "version": "3.5.0"
+  "version": "3.6.0"
 }

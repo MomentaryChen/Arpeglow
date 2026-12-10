@@ -4,6 +4,7 @@ import { demoMediaUrl } from '../demoMedia';
 import { useInstrument } from '../instrumentMode';
 import { Link } from '../router';
 import type { SiteConfig } from '../types';
+import { InstrumentIcon } from './InstrumentIcon';
 
 /** 原始碼位置（與 NOTICE 一致） */
 export const REPO_URL = 'https://github.com/MomentaryChen/Arpeglow';
@@ -15,6 +16,12 @@ const THIRD_PARTY: { name: string; url: string; use: string; license: string }[]
   { name: 'React', url: 'https://react.dev/', use: '前端介面', license: 'MIT' },
   { name: 'VexFlow', url: 'https://www.vexflow.com/', use: '五線譜與全譜排版', license: 'MIT' },
   { name: '@tonejs/midi', url: 'https://github.com/Tonejs/Midi', use: '讀寫 MIDI 檔', license: 'MIT' },
+  {
+    name: 'alphaTab',
+    url: 'https://github.com/CoderLine/alphaTab',
+    use: 'TAB 指彈讀取 Guitar Pro 與 MusicXML 檔（只用匯入功能，未修改原始碼）',
+    license: 'MPL-2.0',
+  },
   { name: 'node-qrcode', url: 'https://github.com/soldair/node-qrcode', use: '管理後台兩步驟驗證的 QR Code', license: 'MIT' },
   { name: 'Fastify', url: 'https://fastify.dev/', use: '後端 API 伺服器', license: 'MIT' },
   { name: 'node-postgres', url: 'https://node-postgres.com/', use: 'PostgreSQL 連線', license: 'MIT' },
@@ -519,7 +526,7 @@ function ChordIntro({ name, profile }: { name: string; profile: InstrumentProfil
         </p>
         <div className="intro-actions">
           <Link to="/chords" className="btn primary lg">
-            🎸 開始練習
+            <InstrumentIcon id={profile.id} fallback={profile.icon} /> 開始練習
           </Link>
           <Link to="/tuner" className="btn lg">
             🎚 調音器
@@ -542,7 +549,7 @@ function ChordIntro({ name, profile }: { name: string; profile: InstrumentProfil
         <div className="intro-features">
           <div className="feature">
             <div className="feature-icon" aria-hidden>
-              🎸
+              <InstrumentIcon id={profile.id} fallback={profile.icon} />
             </div>
             <h3>和弦跟彈</h3>
             <p>
@@ -577,7 +584,9 @@ function ChordIntro({ name, profile }: { name: string; profile: InstrumentProfil
       </section>
 
       <section id="start">
-        <h2>🎸 怎麼開始</h2>
+        <h2>
+          <InstrumentIcon id={profile.id} fallback={profile.icon} /> 怎麼開始
+        </h2>
         <Steps
           items={[
             [

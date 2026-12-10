@@ -141,4 +141,23 @@ describe('scoreToMusicXml：吉他、烏克麗麗', () => {
     assert.deepEqual(tuning, ['1G4', '2C4', '3E4', '4A4']);
     assertTabMatches(xml, UKULELE, uke.length);
   });
+
+  test('TAB 音寫上程式推算的手指：按弦的音 1–4，空弦不寫', () => {
+    // 1 弦 E4 空弦、F4 1 品、G4 3 品：第 1 把位 0 1 3
+    const run = [note(64, 0), note(65, 0.5), note(67, 1)];
+    const xml = scoreToMusicXml(run, assumedTiming(120), 'x', 'guitar');
+    const tab = [...xml.matchAll(/<note>([\s\S]*?)<\/note>/g)]
+      .map((m) => m[1])
+      .filter((b) => b.includes('<staff>2</staff>') && b.includes('<pitch>'))
+      .map((b) => ({ fret: Number(/<fret>(\d+)<\/fret>/.exec(b)![1]), finger: /<fingering>(\d)<\/fingering>/.exec(b)?.[1] }));
+    assert.deepEqual(tab, [
+      { fret: 0, finger: undefined },
+      { fret: 1, finger: '1' },
+      { fret: 3, finger: '3' },
+    ]);
+    // 手指跟弦、品放在同一個 <technical> 裡
+    assert.match(xml, /<technical>\s*<fingering>1<\/fingering>\s*<string>1<\/string>\s*<fret>1<\/fret>\s*<\/technical>/);
+    // 鋼琴沒有
+    assert.equal(scoreToMusicXml(run, assumedTiming(120), 'x', 'piano').includes('<fingering>'), false);
+  });
 });

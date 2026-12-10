@@ -3,6 +3,7 @@
  */
 import { AudioContext } from 'react-native-audio-api';
 import type { AudioContextLike } from './types';
+import type { ChordAudioContext } from '../chords/playEngine';
 import { loadPiano } from './pianoAssets';
 import type { PianoSamples } from './samples';
 
@@ -25,3 +26,6 @@ export async function pianoSamples(): Promise<PianoSamples | null> {
     return null;
   }
 }
+
+/** The context for chord play-along (metronome + plucked strings); shared, never closed */
+export const chordContext = (): ChordAudioContext => audioContext() as unknown as ChordAudioContext;

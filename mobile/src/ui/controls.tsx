@@ -2,28 +2,64 @@ import { useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type GestureResponderEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { colors, ui } from './theme';
 
-export function Button({ label, onPress, primary, disabled, style, accessibilityLabel }: { label: ReactNode; onPress: () => void; primary?: boolean; disabled?: boolean; style?: StyleProp<ViewStyle>; accessibilityLabel?: string }) {
+export function Button({
+  label,
+  onPress,
+  primary,
+  disabled,
+  style,
+  accessibilityLabel,
+  accent,
+}: {
+  label: ReactNode;
+  onPress: () => void;
+  primary?: boolean;
+  disabled?: boolean;
+  style?: StyleProp<ViewStyle>;
+  accessibilityLabel?: string;
+  /** 強調色（和弦模式傳琥珀色）；沒給就是預設的紫色 */
+  accent?: { accent: string; onAccent: string };
+}) {
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      style={({ pressed }) => [ui.btn, primary && ui.btnPrimary, { opacity: disabled ? 0.4 : pressed ? 0.7 : 1 }, style]}
+      style={({ pressed }) => [
+        ui.btn,
+        primary && ui.btnPrimary,
+        primary && accent && { backgroundColor: accent.accent, borderColor: accent.accent },
+        { opacity: disabled ? 0.4 : pressed ? 0.7 : 1 },
+        style,
+      ]}
     >
-      {typeof label === 'string' ? <Text style={ui.btnText}>{label}</Text> : label}
+      {typeof label === 'string' ? <Text style={[ui.btnText, primary && accent && { color: accent.onAccent }]}>{label}</Text> : label}
     </Pressable>
   );
 }
 
 /** A row of mutually exclusive options */
-export function Segmented<T extends string | number>({ options, value, onChange, label }: { options: { id: T; label: string }[]; value: T; onChange: (v: T) => void; label?: string }) {
+export function Segmented<T extends string | number>({
+  options,
+  value,
+  onChange,
+  label,
+  accent,
+}: {
+  options: { id: T; label: string }[];
+  value: T;
+  onChange: (v: T) => void;
+  label?: string;
+  /** 選中的底色（和弦模式傳琥珀色的淡色） */
+  accent?: { soft: string };
+}) {
   return (
     <View style={styles.seg} accessibilityRole="radiogroup" accessibilityLabel={label}>
       {options.map((o) => {
         const on = o.id === value;
         return (
-          <Pressable key={String(o.id)} onPress={() => onChange(o.id)} accessibilityRole="radio" accessibilityState={{ selected: on }} style={[styles.segItem, on && styles.segOn]}>
+          <Pressable key={String(o.id)} onPress={() => onChange(o.id)} accessibilityRole="radio" accessibilityState={{ selected: on }} style={[styles.segItem, on && styles.segOn, on && accent && { backgroundColor: accent.soft }]}>
             <Text style={[styles.segText, on && styles.segTextOn]}>{o.label}</Text>
           </Pressable>
         );

@@ -284,11 +284,12 @@ createServer(async (req, res) => {
     if (NO_DB) return fail(res, 503, 'DATABASE_UNAVAILABLE', '資料庫未設定或無法連線');
     return send(res, 200, {
       timezone: url.searchParams.get('tz') ?? 'UTC', days: Number(url.searchParams.get('days')) || 30,
+      instrument: url.searchParams.get('instrument') || null,
       totals: { generated_at: now(), visitors_all_time: 1234, visitors_today: 56, searches_today: 78, youtube_search_calls_quota_day: 12 },
       // 最近 N 天的假資料（新 → 舊，故意跳過幾天，模擬沒有事件的日子）
       daily: mockDaily(Number(url.searchParams.get('days')) || 30, url.searchParams.get('tz') ?? 'UTC'),
-      topQueries: ['canon in d', 'river flows in you', '夜曲', 'kiss the rain', 'interstellar', '青花瓷', 'merry christmas mr lawrence', 'summer'].map((query, i) => ({ query, count: 40 - i * 4, visitors: 30 - i * 3, last_searched_at: ago(5 + i * 37) })),
-      zeroResultQueries: [{ query: 'asdfgh', count: 4 }, { query: 'cannon in dd', count: 2 }, { query: 'qwerty piano', count: 1 }],
+      topQueries: ['canon in d', 'river flows in you', '夜曲', 'kiss the rain', 'interstellar', '青花瓷', 'merry christmas mr lawrence', 'summer'].map((query, i) => ({ query, instrument: i === 0 ? null : ['piano', 'guitar', 'ukulele'][i % 3], count: 40 - i * 4, visitors: 30 - i * 3, last_searched_at: ago(5 + i * 37) })),
+      zeroResultQueries: [{ query: 'asdfgh', instrument: 'guitar', count: 4 }, { query: 'cannon in dd', instrument: 'piano', count: 2 }, { query: 'qwerty piano', instrument: null, count: 1 }],
       topVideos: [{ video_id: 'M7lc1UVf-VE', title: 'Some video', selects: 9 }, { video_id: 'zzzzzzzzzzz', title: null, selects: 2 }],
     });
   }

@@ -369,9 +369,24 @@ export interface PlaySettings {
   simplify: boolean;
   /** 每個拍號選的刷法 id，例如 { '4/4': 'folk' } */
   patterns: Record<string, string>;
+  /** 「聽我彈」：使用者說他戴著耳機（和弦聲不會漏進麥克風，聽的時候不用關掉和弦聲） */
+  headphones: boolean;
+  /** 「聽我彈」的容許範圍 */
+  tolerance: 'loose' | 'normal' | 'strict';
+  /** 已經看過「聽我彈」的說明（只說明一次） */
+  micIntroSeen: boolean;
 }
 
-export const DEFAULT_SETTINGS: PlaySettings = { countIn: true, metronome: true, chordSound: true, simplify: false, patterns: {} };
+export const DEFAULT_SETTINGS: PlaySettings = {
+  countIn: true,
+  metronome: true,
+  chordSound: true,
+  simplify: false,
+  patterns: {},
+  headphones: false,
+  tolerance: 'normal',
+  micIntroSeen: false,
+};
 
 /** 讀設定：格式不對的欄位用預設值，不丟例外 */
 export function parseSettings(raw: string | null | undefined): PlaySettings {
@@ -395,6 +410,9 @@ export function parseSettings(raw: string | null | undefined): PlaySettings {
     chordSound: bool(v.chordSound, DEFAULT_SETTINGS.chordSound),
     simplify: bool(v.simplify, DEFAULT_SETTINGS.simplify),
     patterns,
+    headphones: bool(v.headphones, DEFAULT_SETTINGS.headphones),
+    tolerance: v.tolerance === 'loose' || v.tolerance === 'strict' || v.tolerance === 'normal' ? v.tolerance : DEFAULT_SETTINGS.tolerance,
+    micIntroSeen: bool(v.micIntroSeen, DEFAULT_SETTINGS.micIntroSeen),
   };
 }
 

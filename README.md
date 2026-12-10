@@ -122,6 +122,7 @@ npm run build
 npm start          # Fastify serves both the API and the frontend static files
 ```
 
+The backend build type-checks with `tsc --noEmit` and bundles `server/src/index.ts` and `server/src/cli.ts` with esbuild (`server/build.mjs`), so the parts of `@arpeglow/midi-core` the server uses (the chord-name parser) end up inside `server/dist`; runtime packages such as `fastify` and `pg` stay external.
 `npm run build` also writes `.br` / `.gz` copies next to the frontend files (`web/scripts/compress.mjs`), and Fastify sends them based on `Accept-Encoding`.
 Hashed files under `/assets/` are cached for a year (`immutable`), `/models/` and `/samples/` for 7 days, and `index.html` uses `no-cache`, so a new deploy shows up on the next page load.
 
@@ -194,7 +195,7 @@ Even so, it leaves two major versions in `node_modules`, and the TensorFlow.js c
 
 ## Guitar and ukulele: chords mode
 
-The instrument menu in the header (for example 「鋼琴 ▾」, piano) sets the practice mode for the whole site. Piano uses the notes mode described in the rest of this README. Guitar and ukulele use the **chords** mode, which never uses MIDI: the header, home page, footer and introduction page (`/intro`) only show chord features. The choice is stored as `yt2midi.instrument` in `localStorage`.
+The instrument menu in the header (for example 「鋼琴 ▾」, piano) sets the practice mode for the whole site. Piano uses the notes mode described in the rest of this README. Guitar and ukulele use the **chords** mode, which has no MIDI search, transcription or MIDI practice (the TAB page can still open a MIDI file): the header, home page, footer and introduction page (`/intro`) only show chord features. The choice is stored as `yt2midi.instrument` in `localStorage`.
 
 | Feature | Status |
 |---|---|
@@ -202,6 +203,7 @@ The instrument menu in the header (for example 「鋼琴 ▾」, piano) sets the
 | Chord diagrams | Available on the chords home page (C, F, G for the chosen instrument) |
 | Chord play-along (`/chords/play`) | Available. The chord sheet moves with the beat, shows the next chord shape and a strumming pattern, strums the current chord along with the pattern in a synthesised guitar or ukulele sound (「和弦聲」, chord sound, can be turned off), and can simplify chords or suggest a capo. 「試聽」 (listen, `?listen=1`) just plays the chord accompaniment without a count-in (chords only, no melody). Player settings are stored as `yt2midi.chordPlay` |
 | My chord sheets (`/chords`, `/chords/edit`) | Available. Paste or write a chord sheet and keep it on this device only (IndexedDB `arpeglow-chord-sheets`); it is never uploaded |
+| TAB fingerstyle practice (`/tab`) | Available. Open a Guitar Pro (`.gp`, `.gp3`–`.gp5`, `.gpx`) or MusicXML (`.musicxml`, `.xml`, `.mxl`) file, or a MIDI file, and practise it with the fretboard and the scrolling TAB lane. The file's own strings and frets are used when it has them in standard tuning for the chosen instrument; otherwise the fingering is worked out by the app and labelled 「指法由程式推算」 (fingering worked out by the app). Files are read with [alphaTab](https://github.com/CoderLine/alphaTab) (MPL-2.0, import only, loaded only when a TAB file is opened) and the recently opened files are kept on this device only (IndexedDB `arpeglow-tab-files`) |
 
 Chord sheets are plain text, a small subset of ChordPro (full syntax in `packages/midi-core/src/chordSheet.ts`):
 
@@ -707,10 +709,14 @@ chords); other input gets `<q> guitar chords` / `<q> ukulele chords`. A word the
 (吉他, guitar, 烏克麗麗, ukulele, uke, 和弦, chords) is not added again. The templates are one table,
 `CHORD_TEMPLATES`, so they can be swapped after a real-query check. The cache key is
 `v5:<instrument>:<query>|<pageToken>`; piano keys have no instrument part. Usage events log the
-user's own text, as for piano.
+user's own text, as for piano, plus the instrument (`events.instrument`, migration
+`005_events_instrument.sql`): search events record the instrument profile the search used, page views
+the site's instrument mode at the time. Rows from before the column are `NULL`, shown as 「未記錄」
+(not recorded). The admin overview shows the instrument under each top and zero-result query and
+can filter both lists by instrument.
 
 **Sheet tiers** (`server/src/sheetTiers.ts`, `server/src/chordText.ts`), from the description only;
-linked pages are never fetched:
+linked pages are never fetched. Chord names are recognised with `parseChord` from `@arpeglow/midi-core/chords`, the same parser the web app uses:
 
 | Tier | Meaning |
 |---|---|
@@ -755,6 +761,6 @@ From v3.0.0 on, this project's code is **source-available** under the [Functiona
 - When you redistribute the code or a modified version, include `LICENSE` (or a link to it) and keep the copyright notices.
 - Code published before the switch (up to and including v2.0.0) remains available under Apache-2.0; v1.0.0 and v1.1.0 also remain available under MIT.
 - If you use this project, a credit such as "Based on Arpeglow (formerly yt2MIDI)" with a link to this repository is appreciated. This is a request, not a license requirement.
-- Third-party packages are used under their own licenses; `@spotify/basic-pitch` and `@tensorflow/tfjs` are Apache-2.0, so keep their license notices when distributing the bundled frontend.
+- Third-party packages are used under their own licenses; `@spotify/basic-pitch` and `@tensorflow/tfjs` are Apache-2.0, so keep their license notices when distributing the bundled frontend. `@coderline/alphatab` is MPL-2.0 and is used unmodified as a dependency; its source is available from its own repository.
 - Use of the YouTube Data API is still subject to the [YouTube API Services Terms of Service](https://developers.google.com/youtube/terms/api-services-terms-of-service).
 - This license covers only this project's code, not the videos or MIDI files listed on the site.

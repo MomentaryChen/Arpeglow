@@ -34,7 +34,13 @@ import {
 import { PlayEngine } from './playEngine';
 import type { StrumSong } from './strummer';
 import { resolveSource, sourceFromSearch, type PlayableSource, type ResolveResult } from './playSource';
+import { ListenPanel, TimingBadge } from './ListenPanel';
+import { usePracticeListen } from './practiceListen';
+import { onTimePct } from './listenTiming';
+import { notifyPracticeChange, practiceStore } from './practiceRecords';
+import { PracticeHistory } from './PracticeHistory';
 import './chordPlay.css';
+import { InstrumentIcon } from '../components/InstrumentIcon';
 
 const INSTRUMENT_LABEL: Record<ShapeInstrument, string> = { guitar: '吉他', ukulele: '烏克麗麗' };
 const TEMPO_STEP = 5;
@@ -157,7 +163,9 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
   const [listening, setListening] = useState(initialListen);
   const [listenMetronome, setListenMetronome] = useState(false);
   const metronomeOn = listening ? listenMetronome : settings.metronome;
-  const chordSoundOn = listening || settings.chordSound;
+  // 「聽我彈」開著又沒戴耳機：先關掉和弦聲（喇叭的和弦聲會被麥克風當成你在刷）
+  const [micMutesChords, setMicMutesChords] = useState(false);
+  const chordSoundOn = listening || (settings.chordSound && !micMutesChords);
 
   const [tempo, setTempo] = useState(() => clampTempo(base.meta.tempo ?? DEFAULT_TEMPO));
   const [transpose, setTranspose] = useState(0);
@@ -183,9 +191,29 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
   const engineRef = useRef<PlayEngine | null>(null);
   const perBeat = Math.max(4, pattern.perBeat);
 
+  // 換和弦的判斷（聽我彈）：每一畫面看目前是第幾個和弦，換了就把那一拍的時間交給判斷
+  const eventsRef = useRef(events);
+  eventsRef.current = events;
+  /** 上一畫面的和弦；null 表示剛跳拍、這一次不算換和弦 */
+  const lastIdx = useRef<number | null>(null);
+  /** 這一輪從第幾拍開始（中途開始時，第一個和弦從那一拍算） */
+  const runFrom = useRef(0);
+  /** 這個時間（音訊時鐘）之前的換和弦不判斷：剛按播放沒有預備拍、剛跳拍 */
+  const guardUntil = useRef(0);
+  const changeRef = useRef<(index: number, beat: number) => void>(() => {});
   // 畫面只在拍子格（每拍 4 格）或預備拍變了才更新，不是每一畫面都重畫
   const onFrame = useCallback(
     (phase: Phase) => {
+      if (phase.kind === 'play') {
+        const idx = currentEventIndex(eventsRef.current, phase.beat);
+        if (lastIdx.current === null) lastIdx.current = idx;
+        else if (idx !== lastIdx.current) {
+          lastIdx.current = idx;
+          if (idx >= 0) changeRef.current(idx, Math.max(eventsRef.current[idx].startBeat, runFrom.current));
+          // 只有這一輪的第一個和弦要從開始的那一拍算；之後（包括重複段落繞回來）都照和弦自己的拍
+          runFrom.current = -Infinity;
+        }
+      }
       const next: Display =
         phase.kind === 'countIn'
           ? { beat: 0, countIn: phase.left }
@@ -201,7 +229,9 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
     setPlaying(false);
     setFinished(true);
     setDisplay({ beat: 0, countIn: null });
+    sessionEndRef.current(true);
   }, []);
+  const sessionEndRef = useRef<(finished: boolean) => void>(() => {});
 
   const frameRef = useRef(onFrame);
   frameRef.current = onFrame;
@@ -215,6 +245,93 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
     );
   }
   const engine = engineRef.current;
+
+  // 「聽我彈」：只在練習模式、按了才開麥克風
+  const pauseRef = useRef<() => void>(() => {});
+  const listener = usePracticeListen({
+    engine,
+    listening,
+    tolerance: settings.tolerance,
+    bpm: tempo,
+    perBeat: Math.max(1, pattern.perBeat),
+    pausePlayback: () => pauseRef.current(),
+  });
+  const micOn = listener.status !== 'off';
+  useEffect(() => setMicMutesChords(micOn && !settings.headphones), [micOn, settings.headphones]);
+  useEffect(() => engine.setSafeClick(micOn), [engine, micOn]);
+  changeRef.current = (index, beat) => {
+    if (listening) return;
+    const t = engine.timeOfSongBeat(beat);
+    if (t === null) return;
+    // 換和弦都算次數；有沒有開麥克風、在不在保護時間內由判斷自己決定
+    if (t < guardUntil.current) {
+      listener.registerChange(index, Number.NaN);
+      return;
+    }
+    listener.registerChange(index, t);
+  };
+  /** 跳拍、換速度、暫停之後：還沒判斷的不算，下一個畫面的和弦當成起點 */
+  const rearm = (guard = 0.25) => {
+    listener.resetJudge();
+    lastIdx.current = null;
+    guardUntil.current = (engine.audioTime() ?? 0) + guard;
+  };
+  useEffect(() => {
+    rearm();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tempo]);
+
+  // 練習紀錄：一次練習從按播放開始，暫停再繼續算同一次；彈完、換到試聽、離開頁面時存起來
+  const session = useRef<{ startedAt: number; playedMs: number; since: number | null } | null>(null);
+  const tempoRef = useRef(tempo);
+  tempoRef.current = tempo;
+  const sessionPause = () => {
+    const s = session.current;
+    if (s && s.since !== null) {
+      s.playedMs += performance.now() - s.since;
+      s.since = null;
+    }
+  };
+  const sessionEnd = () => {
+    sessionPause();
+    const s = session.current;
+    session.current = null;
+    // 先問這一輪有沒有開過麥克風（takeTally 會把它重設成「現在開著沒有」）
+    const mic = listener.usedMic();
+    const t = listener.takeTally();
+    if (!s) return;
+    const record = {
+      ...(source.kind === 'sheet' ? { sheetId: source.id } : { demoId: source.id }),
+      title: source.title || '未命名的和弦譜',
+      instrument,
+      startedAt: s.startedAt,
+      durationSec: Math.round(s.playedMs / 100) / 10,
+      tempo: tempoRef.current,
+      mic,
+      tolerance: mic ? settings.tolerance : undefined,
+      onTimePct: mic ? onTimePct(t) : undefined,
+      changes: t.changes,
+      onTime: t.onTime,
+      early: t.early,
+      late: t.late,
+      missed: t.missed,
+    };
+    void practiceStore()
+      .then((st) => st.add(record))
+      .then((saved) => saved && notifyPracticeChange())
+      .catch((e) => console.warn('[chord-practice] save failed', e));
+  };
+  sessionEndRef.current = () => sessionEnd();
+  const sessionEndLatest = useRef(sessionEnd);
+  sessionEndLatest.current = sessionEnd;
+  useEffect(() => {
+    const onHide = () => sessionEndLatest.current();
+    window.addEventListener('pagehide', onHide);
+    return () => {
+      window.removeEventListener('pagehide', onHide);
+      sessionEndLatest.current();
+    };
+  }, []);
 
   useEffect(() => {
     engine.attach();
@@ -243,6 +360,7 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
   const setLoop = (l: Loop | null) => {
     engine.setLoop(l);
     setLoopState(l);
+    rearm();
   };
   // 換了移調、簡化之類，時間軸不變；但換了譜就取消重複段落
   useEffect(() => {
@@ -263,12 +381,28 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
     const countIn = countInFor(listen);
     setPlaying(true);
     setDisplay({ beat: start, countIn: countIn ? countIn : null });
+    if (!listen) {
+      session.current ??= { startedAt: Date.now(), playedMs: 0, since: null };
+      session.current.since = performance.now();
+    }
+    beginRun(start, countIn);
     await engine.play(start, countIn);
   };
+  /** 新的一輪：有預備拍時第一個和弦也要判斷（你知道什麼時候開始）；沒有就從下一個換和弦開始 */
+  const beginRun = (start: number, countIn: number) => {
+    runFrom.current = start;
+    rearm(countIn ? 0 : 0.35);
+    if (countIn) lastIdx.current = -1;
+  };
   const pause = () => {
+    sessionPause();
+    rearm();
     const pos = engine.pause();
     setPlaying(false);
     setDisplay({ beat: Math.floor(pos * perBeat + 1e-6) / perBeat, countIn: null });
+  };
+  pauseRef.current = () => {
+    if (engine.playing || playing) pause();
   };
   const toggle = () => (engine.playing || playing ? pause() : void play());
   /** 換成試聽就直接開始聽（從目前的位置，不數預備拍）；換回練習先停下來，照平常的設定 */
@@ -279,6 +413,8 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
     }
     const wasPlaying = engine.playing || playing;
     if (wasPlaying) pause();
+    // 換到試聽：這一次練習到這裡為止（試聽不留紀錄）
+    if (listen) sessionEnd();
     setListening(listen);
     engine.setMetronome(listen ? listenMetronome : settings.metronome);
     engine.setChordSound(listen || settings.chordSound);
@@ -302,6 +438,7 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
     if (wasPlaying) {
       const countIn = countInFor(listening);
       setDisplay({ beat: start, countIn: countIn || null });
+      beginRun(start, countIn);
       void engine.play(start, countIn);
     } else setPlaying(false);
   };
@@ -309,6 +446,8 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
     setFinished(false);
     if (loop && (beat < loop.start || beat >= loop.end)) setLoop(null);
     engine.seek(beat);
+    runFrom.current = beat;
+    rearm();
     if (!engine.playing) setDisplay({ beat, countIn: null });
   };
 
@@ -398,7 +537,7 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
       />
       <Toggle
         label="和弦聲"
-        hint={listening ? '試聽時一定開著' : '照刷法刷出目前的和弦'}
+        hint={listening ? '試聽時一定開著' : micMutesChords && settings.chordSound ? '聽你彈的時候先關掉（沒戴耳機）' : '照刷法刷出目前的和弦'}
         on={chordSoundOn}
         disabled={listening}
         onChange={(v) => updateSettings({ chordSound: v })}
@@ -463,6 +602,7 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
       }}
       data-testid="chord-play"
       data-mode={listening ? 'listen' : 'practice'}
+      data-mic={listener.status}
       data-playing={playing ? 'true' : 'false'}
       data-event={curIndex}
       data-beat={counting ? '' : String(display.beat)}
@@ -525,6 +665,7 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
                     {display.countIn}
                   </div>
                 )}
+                {listener.status === 'on' && listener.last && !counting && <TimingBadge last={listener.last} />}
               </div>
               <div className="cp-next">
                 <div className="cp-next-label">下一個</div>
@@ -591,7 +732,7 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
             <div className="cp-mode">
               <div className="cp-switch" role="radiogroup" aria-label="練習或試聽">
                 <button type="button" role="radio" aria-checked={!listening} className={!listening ? 'active' : ''} onClick={() => chooseMode(false)}>
-                  🎸 練習
+                  <InstrumentIcon id={instrument} /> 練習
                 </button>
                 <button
                   type="button"
@@ -610,6 +751,7 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
                 </p>
               )}
             </div>
+
 
             <div className="cp-transport">
               <button type="button" className="cp-btn" onClick={restart} aria-label={loop ? '回到這段開頭' : '從頭開始'}>
@@ -657,11 +799,27 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
               {status}
             </p>
 
+            {/* 聽我彈：放在播放鍵下面，手機的第一個畫面留給和弦與播放鍵 */}
+            {!listening && (
+              <ListenPanel
+                listen={listener}
+                headphones={settings.headphones}
+                tolerance={settings.tolerance}
+                introSeen={settings.micIntroSeen}
+                chordSoundWanted={settings.chordSound}
+                onHeadphones={(v) => updateSettings({ headphones: v })}
+                onTolerance={(v) => updateSettings({ tolerance: v })}
+                onIntroSeen={() => updateSettings({ micIntroSeen: true })}
+              />
+            )}
+
             {!mobile && (
               <section className="cp-settings" aria-label="設定">
                 {settingsPanel}
               </section>
             )}
+
+            <PracticeHistory source={source.kind === 'sheet' ? { sheetId: source.id } : { demoId: source.id }} />
           </div>
 
           <div className="cp-sheet" ref={sheetRef} aria-label="和弦譜" role="region" tabIndex={0}>

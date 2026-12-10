@@ -1,0 +1,22 @@
+/* TAB 指彈頁（/tab） */
+.tab-page .tab-rights { margin-top: 8px; color: var(--muted); }
+.tab-mode-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.tab-open { display: grid; gap: 12px; }
+.tab-open.with-recent { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.tab-open.with-recent .dropzone { display: flex; align-items: center; justify-content: center; }
+.tab-recent { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg); }
+.tab-recent-title { margin: 0; font-size: 15px; }
+.tab-recent ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 240px; overflow-y: auto; }
+.tab-recent li { display: flex; align-items: center; gap: 6px; }
+.tab-recent li.current .tab-recent-open { border-color: var(--accent); }
+.tab-recent-open { flex: 1; min-width: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.tab-recent-open:hover { border-color: var(--accent); }
+.tab-recent-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab-recent-del { min-height: 34px; padding: 0 10px; }
+.tab-track { display: flex; align-items: center; gap: 8px; margin: 10px 0; flex-wrap: wrap; }
+.tab-track select { max-width: 100%; min-height: 34px; }
+.tab-note { margin: 8px 0; padding: 8px 12px; border-radius: 10px; background: var(--accent-soft); }
+@media (max-width: 640px) {
+  .tab-open.with-recent { grid-template-columns: minmax(0, 1fr); }
+}
+.tab-mic { margin-top: 14px; }

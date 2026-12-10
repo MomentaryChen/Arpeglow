@@ -2,6 +2,7 @@ import type { InstrumentProfile } from '@arpeglow/midi-core/instrumentProfiles';
 import { Link } from '../router';
 import { chordShape, type ChordShape } from '@arpeglow/midi-core/chordShapes';
 import { ChordDiagram } from './ChordDiagram';
+import { InstrumentIcon } from './InstrumentIcon';
 
 /** 首頁示範的三個入門和弦；吉他 F 用簡單按法（xx3211） */
 function starterShapes(instrument: 'guitar' | 'ukulele'): ChordShape[] {
@@ -44,7 +45,7 @@ export function ChordHome({ profile }: { profile: InstrumentProfile }) {
       <div className="features chord-features">
         <div className="feature">
           <div className="feature-icon" aria-hidden>
-            🎸
+            <InstrumentIcon id={profile.id} fallback={profile.icon} />
           </div>
           <h2>和弦跟彈</h2>
           <p>和弦譜跟著節拍往前走，換和弦前先提示下一個按法，還會照刷法刷給你聽，照著刷就好。</p>
@@ -60,6 +61,16 @@ export function ChordHome({ profile }: { profile: InstrumentProfile }) {
           <p>貼上網路上或自己寫的和弦譜，存在這台裝置上，下次打開就能接著練。</p>
           <Link to="/chords/edit" className="btn">
             貼上和弦譜 →
+          </Link>
+        </div>
+        <div className="feature">
+          <div className="feature-icon" aria-hidden>
+            🎼
+          </div>
+          <h2>TAB 指彈</h2>
+          <p>開一份 TAB 譜（Guitar Pro、MusicXML），看著指板和往左走的 TAB 一個音一個音練。</p>
+          <Link to="/tab" className="btn">
+            開始練指彈 →
           </Link>
         </div>
         <div className="feature">
