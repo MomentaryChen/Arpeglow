@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-10
+
+Guitar and ukulele get their own way to practise, without MIDI. Pick the instrument you play and the whole site switches to a chords mode: tune with the tuner, find chord sheets on YouTube or paste your own, keep them on your device, and play along with large chord diagrams, the beat and a strumming pattern, or just listen to the strummed chords. Piano mode is unchanged. The terms of service now describe these tools; no re-consent is needed. The mobile app stays at 0.1.0 and is not part of this site release.
+
 ### Added
 
 - **Finger numbers when practising a MIDI on guitar or ukulele.** The string and fret chosen for each note now come with a left-hand finger (1 index, 2 middle, 3 ring, 4 pinky; open strings 0), worked out by the app: single notes use one finger per fret inside the current hand position, which is kept as long as the music fits and changes only when needed (a one-fret pinky stretch is preferred over a shift and back); chords that match a shape in the chord library, or part of one, including its moved barre forms, use that shape's fingers, and other chords are fingered by fret with an index barre where the lowest fret spans adjacent strings. The fretboard writes the finger inside each lit dot and shows 「第 n 把位」 (position n), or 「移到第 n 把位」 (move to position n) when the hand has to shift. The TAB lane has a 「顯示手指」 (show fingers) toggle that puts a small finger badge next to each fret number; it is on by default for 旋律 (melody) and off for 和弦 (chords) and 照原譜 (as written), and the choice is remembered in this browser under `yt2midi.tabFingers`. Both say the fingering is computed (「指法由程式推算」). MusicXML export adds `<fingering>` next to `<string>` and `<fret>` for fretted notes. The logic lives in `@arpeglow/midi-core/fingerNumbers`; it works from strings and frets only, so it covers high-G and low-G ukulele alike.
