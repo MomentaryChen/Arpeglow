@@ -77,7 +77,7 @@ export function PracticeHistory({ source }: { source: { sheetId?: string; demoId
               {s.onTimePct !== undefined
                 ? `・準 ${s.onTimePct}%（準 ${s.onTime}、早 ${s.early}、晚 ${s.late}）`
                 : s.mic
-                  ? '・聽到的換和弦太少，沒有算準確率'
+                  ? '・判斷到的換和弦太少（或還沒校準），沒有算準確率'
                   : '・沒開麥克風'}
             </span>
             <button type="button" className="btn" onClick={() => void remove(s.id)} aria-label={`刪除 ${formatEdited(s.startedAt)} 的練習紀錄`}>

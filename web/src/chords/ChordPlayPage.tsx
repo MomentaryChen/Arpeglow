@@ -293,9 +293,10 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
     sessionPause();
     const s = session.current;
     session.current = null;
+    // 先問這一輪有沒有開過麥克風（takeTally 會把它重設成「現在開著沒有」）
+    const mic = listener.usedMic();
     const t = listener.takeTally();
     if (!s) return;
-    const mic = listener.usedMic();
     const record = {
       ...(source.kind === 'sheet' ? { sheetId: source.id } : { demoId: source.id }),
       title: source.title || '未命名的和弦譜',
@@ -748,18 +749,6 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
               )}
             </div>
 
-            {!listening && (
-              <ListenPanel
-                listen={listener}
-                headphones={settings.headphones}
-                tolerance={settings.tolerance}
-                introSeen={settings.micIntroSeen}
-                chordSoundWanted={settings.chordSound}
-                onHeadphones={(v) => updateSettings({ headphones: v })}
-                onTolerance={(v) => updateSettings({ tolerance: v })}
-                onIntroSeen={() => updateSettings({ micIntroSeen: true })}
-              />
-            )}
 
             <div className="cp-transport">
               <button type="button" className="cp-btn" onClick={restart} aria-label={loop ? '回到這段開頭' : '從頭開始'}>
@@ -806,6 +795,20 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
             <p className="cp-status" role="status" data-testid="cp-status">
               {status}
             </p>
+
+            {/* 聽我彈：放在播放鍵下面，手機的第一個畫面留給和弦與播放鍵 */}
+            {!listening && (
+              <ListenPanel
+                listen={listener}
+                headphones={settings.headphones}
+                tolerance={settings.tolerance}
+                introSeen={settings.micIntroSeen}
+                chordSoundWanted={settings.chordSound}
+                onHeadphones={(v) => updateSettings({ headphones: v })}
+                onTolerance={(v) => updateSettings({ tolerance: v })}
+                onIntroSeen={() => updateSettings({ micIntroSeen: true })}
+              />
+            )}
 
             {!mobile && (
               <section className="cp-settings" aria-label="設定">

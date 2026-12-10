@@ -281,3 +281,9 @@ html.cp-full-open { overflow: hidden; }
 .cp-history-when { font-weight: 700; }
 .cp-history-info { color: var(--muted); flex: 1 1 200px; }
 .cp-history .btn { min-height: 44px; }
+/* 手機播放中（精簡版面）：「聽我彈」只留開關與統計，最近練習收起來，譜才有空間 */
+.cp-root.is-compact .cp-history,
+.cp-root.is-compact .cp-listen-options,
+.cp-root.is-compact .cp-listen .cp-listen-note,
+.cp-root.is-compact[data-playing='true'] .cp-calib { display: none; }
+.cp-root.is-compact .cp-listen { padding: 6px 8px; gap: 4px; }

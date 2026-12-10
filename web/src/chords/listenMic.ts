@@ -9,7 +9,8 @@
  *
  * 聲音只在這台裝置上即時分析：不錄成檔案、不存、不上傳。麥克風不接到喇叭。
  */
-import captureUrl from './listenCapture.worklet.js?url';
+// 一定要是獨立的檔案（不要被內嵌成 data: 網址）：AudioWorklet 從同一個網站載入最穩
+import captureUrl from './listenCapture.worklet.js?url&no-inline';
 import { OnsetDetector, type Onset } from './listenOnset';
 
 export type ListenMode = 'worklet' | 'analyser';
