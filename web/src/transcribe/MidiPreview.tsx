@@ -5,10 +5,11 @@ import { useMidiHub } from './MidiDevicePanel';
 import { midiHub } from './midiAccess';
 import type { MidiSink } from '@arpeglow/midi-core/midiOut';
 import { loadPiano } from './piano';
-import { PianoKeyboard } from './PianoKeyboard';
+import { Fretboard } from './Fretboard';
+import { activePitches, PianoKeyboard } from './PianoKeyboard';
 import { PianoRoll } from './PianoRoll';
 import { Player } from './player';
-import { PracticeBar, PracticeResult, usePractice } from './PracticePanel';
+import { PracticeBar, PracticeChoices, PracticeResult, usePractice } from './PracticePanel';
 import { estimateKey, placeBars } from './analysis';
 import { detectTempo } from '@arpeglow/midi-core/tempo';
 import { assumedTiming, type Timing } from '@arpeglow/midi-core/timing';
@@ -80,12 +81,6 @@ function loadOutMode(): OutMode {
   return 'external';
 }
 const DEFAULT_VIEWS: View[] = ['fall'];
-const LISTEN_HANDS: { id: ListenHand; label: string }[] = [
-  { id: 'both', label: '雙手' },
-  { id: 'right', label: '右手' },
-  { id: 'left', label: '左手' },
-];
-
 /** 檢視開關記在 localStorage：換一首曲子（元件重新掛載）或下次再來都維持 */
 function loadViews(): Set<View> {
   try {
@@ -461,13 +456,35 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     saveListenHand(next);
   }
 
+  // 右上角那一組就是換手：鋼琴試聽跟跟彈用同一隻手。吉他、烏克麗麗沒有左右手，聽全部。
+  useEffect(() => {
+    if (practice.instrument !== 'piano') {
+      if (listenHand !== 'both') chooseListenHand('both');
+      return;
+    }
+    if (practice.method === 'both' || practice.method === 'right' || practice.method === 'left') {
+      if (listenHand !== practice.method) chooseListenHand(practice.method);
+    }
+  }, [practice.instrument, practice.method, listenHand]);
+
+  /** 弦樂跟彈時譜面、瀑布、卷簾、鍵盤改顯示正在練的音。鋼琴維持原本的 heard */
+  const stageNotes = practice.on && practice.instrument !== 'piano' ? practice.practiceNotes : heard;
+  const stringInstrument = practice.instrument === 'guitar' || practice.instrument === 'ukulele' ? practice.instrument : null;
+  /** 還沒跟彈時，指板亮的是這一拍在這把琴上要彈的音 */
+  const fretPitches = !stringInstrument
+    ? []
+    : practice.on
+      ? (practice.practice?.current?.pitches ?? [])
+      : [...activePitches(practice.practiceNotes, bgPosition)];
+  const fretHit = practice.on ? practice.practice?.hit : new Set(fretPitches);
+
   /** 結果卡上的錯音：A–B 圈住那一拍，並跳到循環開頭。練習還開著就走練習的 seek（會重來這一輪） */
   function jumpToMiss(at: number) {
     const steps = practice.practice?.steps ?? [];
     const i = steps.findIndex((s) => Math.abs(s.waitAt - at) < 1e-4);
     const step = i >= 0 ? steps[i] : null;
     const next = step && i + 1 < steps.length ? steps[i + 1].time : null;
-    const noteEnd = step ? stepNoteEnd(heard, step) : at;
+    const noteEnd = step ? stepNoteEnd(stageNotes, step) : at;
     const range = loopAroundMiss(step?.waitAt ?? at, next, noteEnd, duration);
     setMarkA(range.a);
     setMarkB(range.b);
@@ -596,18 +613,10 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         {piano === 'failed' && <span className="muted small">鋼琴音色載入失敗，改用簡易音色</span>}
         </div>
         <div className="transport-tools">
-          {!practice.on && (
-            <span className="tool-group">
-              <span className="tool-label">手</span>
-              <span className="toggle-group" role="radiogroup" aria-label="試聽哪隻手">
-                {LISTEN_HANDS.map((h) => (
-                  <label key={h.id}>
-                    <input type="radio" name="listen-hand" checked={listenHand === h.id} onChange={() => chooseListenHand(h.id)} /> {h.label}
-                  </label>
-                ))}
-              </span>
-            </span>
-          )}
+          <span className="tool-group">
+            <span className="tool-label">樂器</span>
+            <PracticeChoices state={practice} part="instrument" />
+          </span>
           <span className="tool-group">
             <span className="tool-label">循環</span>
             <span className="loop-marks">
@@ -660,6 +669,11 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
             </label>
           ))}
         </span>
+        <span className="view-bar-end">
+        <span className="tool-group">
+          <span className="tool-label">{practice.instrument === 'piano' ? '手' : '練法'}</span>
+          <PracticeChoices state={practice} part="method" />
+        </span>
         {!practice.on && (
           <button
             className="btn practice-btn"
@@ -667,7 +681,13 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
               player().unlock();
               practice.start();
             }}
-            title={practice.counting ? '取消這次預備拍' : '播放會停在下一組音，等你在琴上（或用滑鼠點下方鍵盤）彈對才繼續'}
+            title={
+              practice.counting
+                ? '取消這次預備拍'
+                : practice.instrument === 'piano'
+                  ? '播放會停在下一組音，等你在琴上（或用滑鼠點下方鍵盤）彈對才繼續'
+                  : '播放會停在下一組，等你在指板上彈對才繼續。'
+            }
           >
             {practice.counting ? '取消預備拍' : '🎯 跟彈練習'}
           </button>
@@ -710,6 +730,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
             <button onClick={() => setFallPxPerSec((v) => Math.min(480, v * 1.4))} aria-label="瀑布看細一點">＋</button>
           </span>
         )}
+        </span>
       </div>
 
       <div className="stage-slot">
@@ -731,12 +752,20 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           onSpot={jumpToMiss}
         />
       )}
+      {stringInstrument && (
+        <Fretboard
+          instrument={stringInstrument}
+          pitches={fretPitches}
+          hit={fretHit}
+          wrong={practice.on ? practice.wrong : undefined}
+        />
+      )}
 
       <div className="stage-views">
       {views.has('staff') && (
         <Suspense fallback={<div className="roll staff staff-loading muted small">載入五線譜…</div>}>
           <StaffView
-            notes={heard}
+            notes={stageNotes}
             timing={scoreTiming}
             duration={duration}
             position={bgPosition}
@@ -747,17 +776,17 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           />
         </Suspense>
       )}
-      {views.has('roll') && <PianoRoll notes={heard} duration={duration} position={bgPosition} follow={running} onSeek={seek} />}
+      {views.has('roll') && <PianoRoll notes={stageNotes} duration={duration} position={bgPosition} follow={running} onSeek={seek} />}
 
       <PianoKeyboard
-        notes={heard}
+        notes={stageNotes}
         position={bgPosition}
         live={live}
         wrong={practice.wrong}
         above={
           views.has('fall') ? (
             <Waterfall
-              notes={heard}
+              notes={stageNotes}
               position={bgPosition}
               pxPerSec={fallPxPerSec}
               live={live}

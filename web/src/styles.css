@@ -704,6 +704,9 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 .seekbar::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--midi); border: 2px solid var(--panel); }
 .vol-slider::-moz-range-track { height: 6px; background: transparent; border: 0; }
 .view-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.view-bar-end { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+.view-bar-end .practice-btn,
+.view-bar-end .score-btn { margin-left: 0; }
 .stage-controls { display: inline-flex; align-items: center; flex: none; gap: 2px; padding: 3px; border-radius: 10px; background: var(--surface-2); white-space: nowrap; }
 .stage-step { display: inline-flex; align-items: center; flex: none; gap: 2px; }
 .stage-step .tool-label { padding: 0 2px 0 6px; white-space: nowrap; }
@@ -1091,3 +1094,34 @@ body:has(.preview.stage-full) { overflow: hidden; }
 .os-table th, .os-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
 .os-table th { color: var(--muted); font-weight: 600; font-size: 13px; }
 .os-table td:last-child { white-space: nowrap; }
+
+/* 吉他 / 烏克麗麗指板（跟彈練習）。第 0 列是最低的顯示弦，空弦在最左 */
+.fretboard { margin: 0 0 10px; }
+.fretboard-scroll { overflow-x: auto; padding-bottom: 4px; }
+.fretboard-grid { display: grid; width: max-content; min-width: 100%; align-items: center; }
+.fretboard-corner { position: sticky; left: 0; z-index: 1; background: var(--bg); }
+.fretboard-fretnum { font-size: 11px; color: var(--text); text-align: center; line-height: 1.4; }
+.fretboard-string {
+  position: sticky; left: 0; z-index: 1; padding: 0 8px 0 2px; min-width: 36px;
+  font-size: 12px; font-weight: 700; color: var(--text); text-align: right; background: var(--bg);
+}
+.fretboard-cell {
+  position: relative; width: 42px; height: 34px; margin: 0; padding: 0; border: 0;
+  border-right: 2px solid var(--border); background: var(--surface-2); color: var(--text); cursor: pointer;
+  touch-action: manipulation;
+}
+.fretboard-cell.open { border-right-width: 4px; border-right-color: var(--text); }
+.fretboard-cell::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--border); pointer-events: none;
+}
+.fretboard-cell.target::after,
+.fretboard-cell.hit::after,
+.fretboard-cell.wrong::after {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 16px; height: 16px;
+  transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
+}
+.fretboard-cell.target::after { background: var(--accent); }
+.fretboard-cell.hit::after { background: var(--ok-text); }
+.fretboard-cell.wrong { background: var(--danger-solid); }
+.fretboard-cell.wrong::after { background: var(--text); }
+.practice-local { margin: 8px 0 0; line-height: 1.6; }
