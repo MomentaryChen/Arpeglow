@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Ukulele has its own icon.** Guitar and ukulele both showed 🎸 (there is no ukulele emoji). The web now draws its own icons for piano, guitar and ukulele: the ukulele is a smaller instrument with two tuning pegs a side, the guitar has a bigger body and three. They appear in the instrument menu, the 「你彈什麼？」 picker, the chord-mode home, intro, find-sheets and play-along pages. The mobile app, which shows text only, uses 🪕 for the ukulele.
+
 ### Added
 
 - **Chord mode in the mobile app (first version).** The app (still 0.1.0) gets the instrument choice: a 「🎹 鋼琴 / 🎸 吉他 / 🎸 烏克麗麗」 (piano / guitar / ukulele) picker on the home screen, remembered on the device. Guitar and ukulele switch the app to chord mode with the amber accent and no MIDI items: a hub with the demo 〈小星星〉 (Twinkle Twinkle) and 「我的和弦譜」 (my chord sheets, saved in a JSON file in the app's documents folder, with delete and undo); an editor with title, sheet text, a live preview, unknown-chord warnings and the one-tap chords-over-lyrics conversion; and a play-along with the current and next chord diagrams, a beat countdown, beat dots, the strumming pattern, an auto-scrolling sheet (tap a chord to jump), tempo, count-in, metronome, capo (easiest positions marked), transpose, simplify, loop the current line, 練習 / 🎧 試聽 (practise / listen), and the screen kept awake while playing. The play-along strums the chords with the same synthesised plucked-string voice as the web, rendered one note at a time in the background so the screen does not stall. It reuses the midi-core chord modules directly; the web's play-along logic, sheet store, string voice and strummer are ported into `mobile/src/chords` with their tests. Not run on a device or emulator yet. Sheet search, the tuner, microphone feedback and TAB are not in the app yet.

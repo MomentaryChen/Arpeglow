@@ -1321,3 +1321,6 @@ body:has(.preview.stage-full) { overflow: hidden; }
   .stage-controls .tool-label { display: none; }
   .stage-controls .step-value { min-width: 2.8em; }
 }
+
+/* 樂器圖示（InstrumentIcon）：跟文字基線對齊 */
+.inst-icon { display: inline-block; vertical-align: -0.22em; flex: none; }

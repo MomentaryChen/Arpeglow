@@ -12,6 +12,7 @@ import { sheetStore } from '../../storage/appStorage';
 import { Button } from '../../ui/controls';
 import { InstrumentPicker } from '../../ui/InstrumentPicker';
 import { accentFor, colors, ui } from '../../ui/theme';
+import { getProfile } from '@arpeglow/midi-core/instrumentProfiles';
 
 const PREVIEW_CHORDS = 6;
 const UNDO_MS = 8000;
@@ -85,7 +86,7 @@ export function ChordHubScreen({
         <Text style={styles.cardTitle}>〈{demo.title}〉</Text>
         <Text style={ui.small}>只用三個和弦，適合第一次跟彈。</Text>
         <View style={styles.actions}>
-          <Button label="🎸 開始跟彈" primary accent={amber} onPress={() => onPlay(demoSource, false)} />
+          <Button label={`${getProfile(instrument).icon} 開始跟彈`} primary accent={amber} onPress={() => onPlay(demoSource, false)} />
           <Button label="🎧 試聽" onPress={() => onPlay(demoSource, true)} accessibilityLabel="試聽示範曲的和弦伴奏" />
         </View>
       </View>
