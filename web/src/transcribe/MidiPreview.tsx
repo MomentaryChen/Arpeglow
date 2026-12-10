@@ -196,9 +196,12 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   const toPiano = hub.outputId !== null && outMode !== 'internal' && mixSynth;
   /** 內建音色要不要出聲：只送到琴時關掉 */
   const synthOn = mixSynth && !(hub.outputId !== null && outMode === 'external');
-  /** 節奏模式的伴奏從喇叭出聲：也是聲音參考，按鍵要扣延遲 */
-  const synthOnRef = useRef(synthOn);
-  synthOnRef.current = synthOn;
+  /**
+   * 節奏模式的伴奏會不會出聲：伴奏一律從內建音色（喇叭）出聲、不送到外接琴（見 backingLocal），
+   * 所以只看有沒有關掉「轉譜結果」。從喇叭出聲時伴奏也是聲音參考，按鍵要扣延遲
+   */
+  const backingAudibleRef = useRef(mixSynth);
+  backingAudibleRef.current = mixSynth;
   const playerRef = useRef<Player | null>(null);
   /** 跟彈練習：開著時播放位置由練習的時鐘推進，不經過 Player。樂器也在這裡選 */
   const practice = usePractice({
@@ -217,13 +220,18 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     loopRef,
     countInRef,
     audibleRef: metroRef,
-    synthAudibleRef: synthOnRef,
+    synthAudibleRef: backingAudibleRef,
     // 轉譜頁要跟原音對照，維持鋼琴
     instruments: original === null && !fixedInstrument,
     sourceInstrument,
     fixedInstrument,
     fingeringFor,
   });
+  /**
+   * 節奏模式正在放伴奏：伴奏只從內建音色出聲，不送到外接琴。琴開著 MIDI thru（把收到的音再從輸出送回來）時，
+   * 送出去的伴奏會被當成你按的鍵、判成「準」。所以這段時間 MIDI 輸出先關掉，內建音色打開（「只送到琴」也一樣）
+   */
+  const backingLocal = practice.running && practice.backingNotes !== null;
   /** 換樂器後整頁同一份音符：鋼琴是移調後的原曲，吉他、烏克麗麗是編好的旋律或和弦 */
   const stageNotes = practice.practiceNotes;
   // 試聽要出聲的音：鋼琴可以只聽一隻手（樂譜的分法），弦樂器聽編好的那一份
@@ -330,13 +338,13 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => player().setMix(synthOn, mixOrig), [synthOn, mixOrig]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => player().setMix(synthOn || (backingLocal && mixSynth), mixOrig), [synthOn, mixOrig, backingLocal, mixSynth]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 播放到實體琴：換裝置、拔掉或關掉時，Player 會先讓舊裝置全部停下
   useEffect(() => {
-    player().setMidiOut(toPiano ? (midiHub().getOutput() as MidiSink | null) : null);
+    player().setMidiOut(toPiano && !backingLocal ? (midiHub().getOutput() as MidiSink | null) : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [toPiano, hub.outputId]);
+  }, [toPiano, hub.outputId, backingLocal]);
 
   // 關分頁、重新整理、離開網站：讓琴上還按著的音放開（站內換頁時元件卸載，dispose 會處理）
   useEffect(() => {
