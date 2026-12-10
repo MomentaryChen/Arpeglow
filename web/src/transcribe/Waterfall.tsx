@@ -340,8 +340,9 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
         if (p.idx === f.prevIdx) {
           for (const x of p.hit) if (!f.prevHit.has(x)) burst(x, c.on);
         } else if (p.idx === f.prevIdx + 1 && p.advancedByPlaying) {
-          // 這一組彈完了（hit 已經清空）：上一格還沒亮的音補上
-          for (const x of f.prevStep) if (!f.prevHit.has(x)) burst(x, c.on);
+          // 這一組彈完了（hit 已經清空）：上一格還沒亮的音補上。節奏模式和弦沒彈齊也會前進，只補真的彈到的音
+          const played = p.playedIn(f.prevIdx);
+          for (const x of f.prevStep) if (!f.prevHit.has(x) && played.includes(x)) burst(x, c.on);
         }
         for (const x of p.wrong) if (!f.prevWrong.has(x)) burst(x, c.wrong);
       }

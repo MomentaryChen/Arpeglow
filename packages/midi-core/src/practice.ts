@@ -156,6 +156,14 @@ export class Practice {
     return true;
   }
 
+  /**
+   * 第 i 組實際彈到的音。等待模式一定整組彈齊才前進，所以是整組；
+   * 節奏模式和弦沒彈齊也會往下走，只回彈到的那幾個。瀑布、五線譜只替這些音放「彈對了」的火花。
+   */
+  playedIn(i: number): readonly number[] {
+    return this.steps[i]?.pitches ?? [];
+  }
+
   /** 從 sec 秒開始練（拖動進度、重新開始）：統計歸零 */
   seek(sec: number) {
     this.idx = this.steps.findIndex((s) => s.waitAt >= sec - 1e-6);

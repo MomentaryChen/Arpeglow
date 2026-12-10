@@ -22,6 +22,9 @@ class Param {
   linearRampToValueAtTime(v: number, t: number) {
     this.events.push(['ramp', v, t]);
   }
+  exponentialRampToValueAtTime(v: number, t: number) {
+    this.events.push(['exp', v, t]);
+  }
   cancelScheduledValues(t: number) {
     this.events.push(['cancel', t]);
   }
@@ -43,7 +46,10 @@ class FakeSource extends FakeNode {
   offset: number | undefined;
   stopAt: number | undefined;
   onended: (() => void) | null = null;
-  constructor(private log: FakeSource[]) {
+  constructor(
+    private log: FakeSource[],
+    private ctx: { currentTime: number },
+  ) {
     super();
   }
   start(when = 0, offset?: number) {
@@ -51,8 +57,13 @@ class FakeSource extends FakeNode {
     this.offset = offset;
     this.log.push(this);
   }
+  /** 跟 Web Audio 一樣：不給時間就是現在；可以叫好幾次，最後一次算數 */
   stop(when?: number) {
-    this.stopAt = when;
+    this.stopAt = when ?? this.ctx.currentTime;
+  }
+  /** 真的會出聲：停的時間在開始之後 */
+  get audible() {
+    return this.stopAt === undefined || this.stopAt > this.when;
   }
 }
 
@@ -69,10 +80,10 @@ class FakeContext {
     return new FakeNode();
   }
   createBufferSource() {
-    return new FakeSource(this.started);
+    return new FakeSource(this.started, this);
   }
   createOscillator() {
-    return new FakeSource(this.started);
+    return new FakeSource(this.started, this);
   }
 }
 
@@ -154,4 +165,178 @@ test('實體琴長按／踩踏板：低音區整段 14 秒取樣都播得到，�
   ctx.currentTime = 12;
   p.liveOff(21);
   assert.ok(near(s.stopAt, 12 + 0.12 * 6), String(s.stopAt));
+});
+
+// ───────── 變速時從音符中間接上：取樣的位置用真實時間 ─────────
+
+test('0.5×：跳到 10 秒長音的第 4 秒（歌曲時間），已經按了 8 秒真實時間，取樣從第 8 秒接', async () => {
+  const { ctx, p } = setup();
+  p.setRate(0.5);
+  await p.play([note(60, 0, 10)], 12, null, 4);
+  assert.equal(ctx.started.length, 1);
+  const s = ctx.started[0];
+  assert.ok(near(s.offset, ONSET + 8), String(s.offset));
+  // 還要按住 6 秒歌曲時間 = 12 秒真實時間
+  assert.ok(near(s.stopAt, 0.05 + 12 + 0.12 * 6), String(s.stopAt));
+  p.stop();
+});
+
+test('2×：跳到第 4 秒（歌曲時間），真實時間只按了 2 秒，取樣從第 2 秒接', async () => {
+  const { ctx, p } = setup();
+  p.setRate(2);
+  await p.play([note(60, 0, 10)], 12, null, 4);
+  assert.equal(ctx.started.length, 1);
+  assert.ok(near(ctx.started[0].offset, ONSET + 2), String(ctx.started[0].offset));
+  p.stop();
+});
+
+test('2×：不是取樣本身的音（C#4 用 C4 升半音）中途接上，位置 = 真實秒 × 升半音的速率', async () => {
+  const { ctx, p } = setup();
+  p.setRate(2);
+  await p.play([note(61, 0, 10)], 12, null, 4);
+  assert.equal(ctx.started.length, 1);
+  const s = ctx.started[0];
+  const r = 2 ** (1 / 12);
+  assert.ok(near(s.playbackRate.value, r));
+  assert.ok(near(s.offset, ONSET + 2 * r), String(s.offset));
+  p.stop();
+});
+
+test('沒聲的界線跟著真實時間：0.5× 跳到第 7 秒（真實 14 秒）已經衰減完；2× 跳到第 13 秒（真實 6.5 秒）還有聲', async () => {
+  {
+    const { ctx, p } = setup();
+    p.setRate(0.5);
+    await p.play([note(60, 0, 20)], 25, null, 7);
+    assert.equal(ctx.started.length, 0);
+    p.stop();
+  }
+  {
+    const { ctx, p } = setup();
+    p.setRate(2);
+    await p.play([note(60, 0, 20)], 25, null, 13);
+    assert.equal(ctx.started.length, 1);
+    assert.ok(near(ctx.started[0].offset, ONSET + 6.5));
+    p.stop();
+  }
+});
+
+test('播放中改速度（2× → 0.5×）：從目前位置重排，取樣位置照新速度換成真實時間', async () => {
+  const { ctx, p } = setup();
+  p.setRate(2);
+  await p.play([note(60, 0, 10)], 12, null, 0);
+  ctx.currentTime = 1.05; // 真實 1 秒 = 歌曲 2 秒
+  p.setRate(0.5);
+  await new Promise((r) => setTimeout(r, 0));
+  const last = ctx.started[ctx.started.length - 1];
+  // 歌曲第 2 秒、×0.5 → 真實 4 秒
+  assert.ok(near(last.offset, ONSET + 4), String(last.offset));
+  p.stop();
+});
+
+// ───────── 節奏模式：伴奏跟著練習的時鐘、預備拍、嘀嗒收回 ─────────
+
+test('伴奏（clock）：對在練習的時鐘上；時鐘的起點還沒到就等到那時候', async () => {
+  const { ctx, p } = setup();
+  ctx.currentTime = 10;
+  await p.play([note(48, 2, 1), note(50, 3, 1)], 8, null, 0, { ctxAt: 10.2, songAt: 2 });
+  assert.equal(p.following, true);
+  assert.equal(ctx.started.length, 1);
+  assert.ok(near(ctx.started[0].when, 10.2));
+  assert.ok(near(ctx.started[0].offset, ONSET), '從頭起音');
+  p.stop();
+});
+
+test('伴奏（clock）：時鐘的起點已經過了，沿同一條對照從現在之後接上，不把錯過的音一次冒出來', async () => {
+  const { ctx, p } = setup();
+  p.setRate(0.5);
+  ctx.currentTime = 10;
+  // 對照：ctx 9 秒 = 歌曲 2 秒，×0.5。現在（10.05）是歌曲 2.525 秒：2 秒的音已經按了 1.05 秒真實時間
+  await p.play([note(60, 2, 4), note(62, 2.2, 0.1)], 8, null, 0, { ctxAt: 9, songAt: 2 });
+  assert.equal(ctx.started.length, 1, '已經結束的短音不補');
+  const s = ctx.started[0];
+  assert.ok(near(s.when, 10.05));
+  assert.ok(near(s.offset, ONSET + 1.05), String(s.offset));
+  p.stop();
+});
+
+test('伴奏：播完不呼叫 onEnded（不會自己循環）；改速度時先停，等時鐘重新對好', async () => {
+  const { ctx, p } = setup();
+  let ended = 0;
+  p.onEnded = () => ended++;
+  await p.play([note(60, 0, 1)], 1, null, 0, { ctxAt: 0.05, songAt: 0 });
+  const n = ctx.started.length;
+  p.setRate(0.5);
+  assert.equal(p.playing, false);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(ctx.started.length, n, '沒有自己用舊的對照重播');
+  await p.play([note(60, 0, 1)], 1, null, 0, { ctxAt: 0.05, songAt: 0 });
+  ctx.currentTime = 5;
+  await new Promise((r) => setTimeout(r, 130));
+  assert.equal(p.playing, false);
+  assert.equal(ended, 0);
+  p.stop();
+});
+
+const clicks = (ctx: FakeContext) => ctx.started.filter((s) => s.type === 'square');
+
+/** 讓 ctx 時間走到 t，等節拍器的計時器（80 ms）跑一次 */
+async function tick(ctx: FakeContext, t: number) {
+  ctx.currentTime = t;
+  await new Promise((r) => setTimeout(r, 100));
+}
+
+test('預備拍（節奏模式提早交棒）：預備拍後的第一下嘀嗒排得到', async () => {
+  const { ctx, p } = setup();
+  // 120 BPM：一拍 0.5 秒。預備拍 4 下在 0.05、0.55、1.05、1.55，下一拍 2.05
+  const pending = p.countIn(4, 120, 0.3);
+  // 提早 0.3 秒交棒：計時器在 2.05 − 0.3 時回來
+  ctx.currentTime = 1.75;
+  const downbeat = await pending;
+  assert.ok(near(downbeat, 2.05));
+  p.startPulse(120, 4, { ctxAt: downbeat, songAt: 0, origin: 0 });
+  await tick(ctx, 1.83);
+  const after = clicks(ctx).filter((c) => c.when > 1.6);
+  assert.ok(after.length >= 1 && near(after[0].when, 2.05), `第一下在 ${after[0]?.when}`);
+  assert.equal(after[0].audible, true);
+  p.stopPulse();
+});
+
+test('重新對時（拖動）：已經排好、還沒響的嘀嗒收回來，不會兩串疊在一起', async () => {
+  const { ctx, p } = setup();
+  ctx.currentTime = 10;
+  p.startPulse(120, 4, { ctxAt: 9.75, songAt: 0, origin: 0 });
+  const old = clicks(ctx).slice();
+  assert.deepEqual(old.map((c) => c.when), [10.25]);
+  // 新的對照差了 0.13 秒
+  ctx.currentTime = 10.02;
+  p.startPulse(120, 4, { ctxAt: 9.88, songAt: 0, origin: 0 });
+  await tick(ctx, 10.1);
+  assert.equal(old[0].audible, false, '舊的那一下收回了');
+  const live = clicks(ctx).filter((c) => c.audible).map((c) => c.when);
+  assert.ok(live.length >= 1);
+  for (let i = 1; i < live.length; i++) assert.ok(live[i] - live[i - 1] > 0.4, `相鄰兩下只差 ${live[i] - live[i - 1]}：${live}`);
+  assert.ok(near(live[0], 10.38));
+  p.stopPulse();
+});
+
+test('停掉節拍器：還沒響的收回，正在響的那一下不切', () => {
+  const { ctx, p } = setup();
+  ctx.currentTime = 0;
+  p.startPulse(300, 4); // 一拍 0.2 秒：0.3 秒內排了 0.05、0.25
+  const all = clicks(ctx).slice();
+  assert.equal(all.length, 2);
+  ctx.currentTime = 0.06;
+  p.stopPulse();
+  assert.equal(all[0].audible, true);
+  assert.equal(all[1].audible, false);
+});
+
+test('節奏模式改速度：用舊對照排的嘀嗒先收掉，等新的對照', () => {
+  const { ctx, p } = setup();
+  ctx.currentTime = 0;
+  p.startPulse(120, 4, { ctxAt: 0.1, songAt: 0, origin: 0 });
+  const before = clicks(ctx).length;
+  p.setRate(0.5);
+  assert.equal(clicks(ctx).length, before, '沒有用舊的對照照現在重新數');
+  assert.ok(clicks(ctx).every((c) => !c.audible || c.when <= ctx.currentTime));
 });

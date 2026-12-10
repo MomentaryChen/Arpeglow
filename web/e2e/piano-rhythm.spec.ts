@@ -189,3 +189,157 @@ test('延遲校準：跟著嘀嗒在琴上按，存在 yt2midi.pianoLatency，�
   await expect(box.getByRole('button', { name: '重新校準' })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('yt2midi.chordLatency'))).toBe(chord);
 });
+
+/**
+ * 記下每個發聲節點（OscillatorNode / AudioBufferSourceNode）排在什麼時候響、什麼時候停。
+ * 節拍器的嘀嗒是方波；伴奏是鋼琴取樣（buffer），取樣沒載好時是三角波。停的時間不晚於開始的就是收回了（不會出聲）。
+ */
+async function spyAudio(page: Page) {
+  await page.addInitScript(() => {
+    type Rec = { kind: string; when: number; stop: number };
+    const log: Rec[] = [];
+    (window as unknown as { __audioLog: Rec[] }).__audioLog = log;
+    for (const C of [OscillatorNode, AudioBufferSourceNode] as const) {
+      const proto = C.prototype as unknown as {
+        start(when?: number, ...rest: unknown[]): void;
+        stop(when?: number): void;
+      };
+      const start = proto.start;
+      const stop = proto.stop;
+      proto.start = function (this: AudioScheduledSourceNode & { __rec?: Rec }, when = 0, ...rest: unknown[]) {
+        const now = this.context.currentTime;
+        (window as unknown as { __audioCtx: BaseAudioContext }).__audioCtx = this.context;
+        const rec = { kind: this instanceof OscillatorNode ? this.type : 'buffer', when: Math.max(when, now), stop: Infinity };
+        this.__rec = rec;
+        log.push(rec);
+        return start.call(this, when, ...rest);
+      };
+      proto.stop = function (this: AudioScheduledSourceNode & { __rec?: Rec }, when?: number) {
+        if (this.__rec) this.__rec.stop = Math.max(when ?? 0, this.context.currentTime);
+        return stop.call(this, when);
+      };
+    }
+  });
+}
+
+type AudioRec = { kind: string; when: number; stop: number };
+const audioLog = (page: Page) => page.evaluate(() => (window as unknown as { __audioLog: AudioRec[] }).__audioLog.slice());
+const audible = (r: AudioRec) => r.stop > r.when + 1e-6;
+const backingCount = async (page: Page) => (await audioLog(page)).filter((r) => r.kind !== 'square' && audible(r)).length;
+
+test('判定「嚴格」：標準下算準的 +65 ms 變成晚了、−65 ms 變成早了；等級記在本機，成績也記下等級', async ({ page }) => {
+  await mockPianoApi(page);
+  await startAsPiano(page);
+  await openWithMidiMock(page);
+  await page.getByRole('radiogroup', { name: '跟彈模式' }).getByLabel('節奏').check();
+  const level = page.getByRole('radiogroup', { name: '節奏判定' });
+  await expect(level.getByLabel('標準')).toBeChecked();
+  await level.getByLabel('嚴格').check();
+  expect(await page.evaluate(() => localStorage.getItem('yt2midi.pianoRhythmLevel'))).toBe('strict');
+
+  await page.getByRole('button', { name: '🎯 跟彈練習' }).click();
+  await expect(bar(page)).toContainText('跟彈練習（節奏）');
+  const shown = await playAt(page, [
+    [60, 0, 65],
+    [62, 0.5, -65],
+    [64, 1, 30],
+  ]);
+  expectShown(shown[0], '晚了', 65);
+  expectShown(shown[1], '早了', -65);
+  expectShown(shown[2], '準', 30);
+
+  await expect(result(page)).toBeVisible({ timeout: 10_000 });
+  const stat = (name: string) => result(page).locator('dl > div').filter({ has: page.locator('dt', { hasText: new RegExp(`^${name}$`) }) }).locator('dd');
+  await expect(stat('判定')).toHaveText('嚴格');
+  const local = await page.evaluate(() => JSON.parse(localStorage.getItem('yt2midi.pianoRhythmScores') ?? '[]'));
+  expect(local.at(-1)).toMatchObject({ level: 'strict', onTime: 1, early: 1, late: 1 });
+
+  // 換回標準：同樣 +65 ms 算準
+  await bar(page).getByRole('button', { name: '結束練習' }).click();
+  await level.getByLabel('標準').check();
+  await page.getByRole('button', { name: '🎯 跟彈練習' }).click();
+  await bar(page).getByRole('button', { name: '重新開始' }).click();
+  const again = await playAt(page, [[60, 0, 65]]);
+  expectShown(again[0], '準', 65);
+});
+
+test('伴奏：只練右手時預設播左手（有排程發聲），選「不播」就沒有；兩手都練預設不播', async ({ page }) => {
+  await spyAudio(page);
+  await mockPianoApi(page);
+  await startAsPiano(page);
+  await openWithMidiMock(page);
+  await page.getByRole('radiogroup', { name: '跟彈模式' }).getByLabel('節奏').check();
+  const backing = page.getByRole('radiogroup', { name: '節奏伴奏' });
+  await expect(backing.getByLabel('另一隻手')).toBeChecked();
+
+  // 不播：不按任何鍵（按鍵本身會用內建音色發聲），練習時鐘走過左手的兩個音也沒有發聲
+  await backing.getByLabel('不播').check();
+  await page.getByRole('button', { name: '🎯 跟彈練習' }).click();
+  await expect(bar(page)).toContainText('跟彈練習（節奏）');
+  await page.waitForFunction(() => {
+    const w = window as unknown as { __rhythmClock: { songToPerf(sec: number): number | null } };
+    const t = w.__rhythmClock.songToPerf(1.3);
+    return t !== null && performance.now() > t;
+  });
+  expect(await backingCount(page)).toBe(0);
+  await bar(page).getByRole('button', { name: '結束練習' }).click();
+
+  // 另一隻手：從頭練，左手 C3（0 秒）、G2（1 秒）跟著練習的時鐘排出來
+  await backing.getByLabel('另一隻手').check();
+  await page.getByRole('button', { name: '🎯 跟彈練習' }).click();
+  await bar(page).getByRole('button', { name: '重新開始' }).click();
+  await expect.poll(() => backingCount(page), { timeout: 8_000 }).toBe(2);
+  await bar(page).getByRole('button', { name: '結束練習' }).click();
+
+  // 兩手都練：沒有「另一隻手」，預設不播；選整首就兩手都播
+  await page.getByRole('radiogroup', { name: '練習哪隻手' }).getByLabel('雙手').check();
+  await expect(backing.getByLabel('另一隻手')).toHaveCount(0);
+  await expect(backing.getByLabel('不播')).toBeChecked();
+  await backing.getByLabel('整首').check();
+  const before = await backingCount(page);
+  await page.getByRole('button', { name: '🎯 跟彈練習' }).click();
+  await bar(page).getByRole('button', { name: '重新開始' }).click();
+  await expect.poll(async () => (await backingCount(page)) - before, { timeout: 8_000 }).toBeGreaterThanOrEqual(5);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('yt2midi.pianoRhythmBacking') ?? 'null'));
+  expect(saved).toEqual({ one: 'other', both: 'all' });
+});
+
+test('節拍器：拖動、改速度重新對時後，已經排好的嘀嗒收回來，不會兩串嘀嗒疊在一起', async ({ page }) => {
+  await spyAudio(page);
+  await mockPianoApi(page);
+  await startAsPiano(page);
+  await openWithMidiMock(page);
+  await page.getByRole('radiogroup', { name: '跟彈模式' }).getByLabel('節奏').check();
+  await page.getByRole('radiogroup', { name: '節奏伴奏' }).getByLabel('不播').check();
+  const metro = page.getByLabel('節拍器').first();
+  if (!(await metro.isChecked())) await metro.check();
+
+  await page.getByRole('button', { name: '🎯 跟彈練習' }).click();
+  await expect(bar(page)).toContainText('跟彈練習（節奏）');
+  await page.waitForTimeout(1200);
+  const ctxNow = () => page.evaluate(() => (window as unknown as { __audioCtx: BaseAudioContext }).__audioCtx.currentTime);
+  // 每次重新對時之後的一段：對時前已經響過的那一下跟新的第一下可以很近（拍子對到新的位置），
+  // 但對時之後不該同時有舊的一串（對時當下還沒響的）跟新的一串
+  const marks: number[] = [];
+  for (const sec of ['6.3', '9.1', '4.7']) {
+    await page.getByLabel('播放位置').fill(sec);
+    marks.push((await ctxNow()) + 0.05);
+    await page.waitForTimeout(1300);
+  }
+  await page.getByRole('group', { name: '播放速度' }).getByRole('button', { name: '放慢' }).click();
+  marks.push((await ctxNow()) + 0.05);
+  await page.waitForTimeout(1500);
+  marks.push(Infinity);
+
+  const clicks = (await audioLog(page)).filter((r) => r.kind === 'square' && audible(r)).map((r) => r.when).sort((a, b) => a - b);
+  let checked = 0;
+  for (let k = 0; k + 1 < marks.length; k++) {
+    const seg = clicks.filter((t) => t > marks[k] && t < marks[k + 1]);
+    expect(seg.length, `第 ${k + 1} 段沒有嘀嗒：${clicks.join(', ')}`).toBeGreaterThan(0);
+    // 120 BPM 一拍 0.5 秒（放慢後更長）；兩串疊在一起時會有相差不到 0.3 秒的兩下
+    for (let i = 1; i < seg.length; i++, checked++) expect(seg[i] - seg[i - 1], `第 ${k + 1} 段：${seg.join(', ')}`).toBeGreaterThan(0.3);
+  }
+  expect(checked).toBeGreaterThan(3);
+  // 收回的嘀嗒真的有（不然這個測試沒測到東西）
+  expect((await audioLog(page)).some((r) => r.kind === 'square' && !audible(r))).toBe(true);
+});
