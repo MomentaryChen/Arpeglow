@@ -92,6 +92,8 @@ function PreviewLine({ line }: { line: SheetLine }) {
       return <div className="pv-comment">{line.text}</div>;
     case 'directive':
       return <div className="pv-directive">{line.raw}</div>;
+    case 'beats':
+      return <div className="pv-beats">以下每個和弦 {line.beats} 拍</div>;
     case 'lyrics': {
       const hasChord = line.segments.some((s) => s.chord !== undefined);
       if (!hasChord) return <div className="pv-lyrics plain">{line.segments.map((s) => s.text).join('')}</div>;

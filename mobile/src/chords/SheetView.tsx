@@ -65,6 +65,8 @@ function Line({
       return <Text style={[styles.comment, fs(14)]}>{line.text}</Text>;
     case 'directive':
       return <Text style={[styles.comment, fs(13)]}>{line.raw}</Text>;
+    case 'beats':
+      return <Text style={[styles.beats, fs(12)]}>以下每個和弦 {line.beats} 拍</Text>;
     case 'lyrics': {
       if (!line.segments.some((s) => s.chord !== undefined))
         return <Text style={[styles.text, fs(17)]}>{line.segments.map((s) => s.text).join('')}</Text>;
@@ -120,6 +122,7 @@ function SegmentBox({ s, on, press, fs }: { s: Segment; on: boolean; press?: () 
 const styles = StyleSheet.create({
   section: { color: colors.amber, fontWeight: '800', marginTop: 10, marginBottom: 2 },
   comment: { color: colors.muted, fontStyle: 'italic' },
+  beats: { color: colors.muted },
   text: { color: colors.text },
   textOn: { color: colors.amber },
   lyrics: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', marginVertical: 3 },

@@ -151,6 +151,7 @@ details.cp-settings[open] { padding-bottom: 12px; }
 .cp-sheet-inner { display: flex; flex-direction: column; gap: 2px; }
 .cp-sec { margin: 10px 6px 2px; font-size: 13px; font-weight: 700; color: var(--muted); }
 .cp-sec:first-child { margin-top: 0; }
+.cp-beats-mark { margin: 2px 6px; font-size: 12px; color: var(--muted); }
 .cp-comment { margin: 2px 6px; font-size: 13px; color: var(--muted); font-style: italic; }
 .cp-blank { height: 8px; }
 .cp-line {

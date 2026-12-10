@@ -138,3 +138,18 @@ test('轉換後不會再提議：含 N.C. 或看不懂的字的小節行', () =>
     assert.equal(convertChordsOverLyrics(once), once, src);
   }
 });
+
+test('用括號包起來的和弦加重複次數：( C G ) x 2、全形括號、×2，都轉成小節行', () => {
+  for (const src of ['前奏：( Em7　Cadd9　G　D/F# ) x 2', '前奏: (Em7 Cadd9 G D/F#) x2', '前奏: ( Em7 Cadd9 G D/F# )x 2']) {
+    assert.equal(convertChordsOverLyrics(src), '前奏:\n| Em7 | Cadd9 | G | D/F# |\n{comment: x2}', src);
+  }
+  // 全形括號、× 照原樣留在註解
+  assert.equal(convertChordsOverLyrics('前奏：（ Em7 Cadd9 G D/F# ）×2'), '前奏:\n| Em7 | Cadd9 | G | D/F# |\n{comment: ×2}');
+  assert.equal(convertChordsOverLyrics('( C G Am F )'), '| C | G | Am | F |');
+});
+
+test('括號裡不是和弦的歌詞行不會被當成和弦行', () => {
+  for (const src of ['(啦啦啦 啦啦)', '(Oh baby baby) x 2', '（合）我們一起唱']) {
+    assert.equal(convertChordsOverLyrics(src), src);
+  }
+});

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { parseChordSheet, type ChordSheet, type Segment, type SheetLine } from '@arpeglow/midi-core/chordSheet';
+import { blockBeats, chordTimeline, parseChordSheet, setBlockBeats, type ChordSheet, type Segment, type SheetLine } from '@arpeglow/midi-core/chordSheet';
 import { chordShape, type ShapeInstrument } from '@arpeglow/midi-core/chordShapes';
 import { Link } from '../router';
 import { setInstrument, useInstrument } from '../instrumentMode';
@@ -34,6 +34,7 @@ import {
 import { PlayEngine } from './playEngine';
 import type { StrumSong } from './strummer';
 import { resolveSource, sourceFromSearch, type PlayableSource, type ResolveResult } from './playSource';
+import { sheetStore } from './sheetStore';
 import { ListenPanel, TimingBadge } from './ListenPanel';
 import { usePracticeListen } from './practiceListen';
 import { onTimePct } from './listenTiming';
@@ -142,7 +143,9 @@ interface Display {
 function Player({ source, initialListen }: { source: PlayableSource; initialListen: boolean }) {
   const { profile } = useInstrument();
   const mobile = useMediaQuery(MOBILE_QUERY);
-  const base: ChordSheet = useMemo(() => parseChordSheet(source.text), [source.text]);
+  // 譜的原文：「這一段每個和弦幾拍」會改它（存回我的和弦譜）
+  const [text, setText] = useState(source.text);
+  const base: ChordSheet = useMemo(() => parseChordSheet(text), [text]);
   const modeInstrument: ShapeInstrument | null = profile.mode === 'chords' ? (profile.id === 'ukulele' ? 'ukulele' : 'guitar') : null;
   const [localInstrument, setLocalInstrument] = useState<ShapeInstrument>(source.instrument ?? 'guitar');
   const instrument = modeInstrument ?? localInstrument;
@@ -501,6 +504,54 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
   }, [curLine, playing]);
 
   const loopLine = cur ? cur.line : -1;
+
+  // 這一段每個和弦幾拍：譜通常沒寫長度，預設一個和弦一小節；主歌常常是兩拍換一個，讓使用者一段一段改
+  const beatsLine = cur ? cur.line : (events[0]?.line ?? -1);
+  const curBlockBeats = beatsLine >= 0 ? blockBeats(base, beatsLine) : null;
+  const beatChoices = useMemo(() => {
+    const out = [beatsPerBar * 2, beatsPerBar];
+    if (beatsPerBar % 2 === 0) out.push(beatsPerBar / 2);
+    out.push(1);
+    if (curBlockBeats !== null) out.push(curBlockBeats);
+    return [...new Set(out)].sort((a, b) => b - a);
+  }, [beatsPerBar, curBlockBeats]);
+  const [beatsError, setBeatsError] = useState<string | null>(null);
+  const changeBlockBeats = (n: number) => {
+    if (source.kind !== 'sheet' || beatsLine < 0) return;
+    const next = setBlockBeats(text, beatsLine, n);
+    if (next === text) return;
+    if (engine.playing || playing) pause();
+    if (loop) setLoop(null);
+    // 拍數變了，後面的和弦都會移位：回到這一行的開頭（{beats} 行會讓行號變，用「第幾個有和弦的行」對回去）
+    const chordLines = (sheet: ChordSheet) =>
+      sheet.lines.flatMap((l, i) => ((l.kind === 'lyrics' || l.kind === 'bars') && l.segments.some((g) => g.chord !== undefined && !g.invalid) ? [i] : []));
+    const ordinal = chordLines(base).indexOf(beatsLine);
+    const nextSheet = parseChordSheet(next);
+    const nextLine = chordLines(nextSheet)[ordinal];
+    const start = chordTimeline(nextSheet).events.find((e) => e.line === nextLine)?.startBeat ?? 0;
+    setText(next);
+    pendingSeek.current = start;
+    setBeatsError(null);
+    void sheetStore()
+      .then(async (st) => {
+        const old = await st.get(source.id);
+        if (!old) throw new Error('not found');
+        await st.save({ id: old.id, title: old.title, text: next, instrument: old.instrument });
+      })
+      .catch((e) => {
+        console.warn('[chord-play] save beats failed', e);
+        setBeatsError('沒辦法存回我的和弦譜，這次練習仍然照新的拍數。');
+      });
+  };
+  // 新的時間軸排好、播放器也換了總拍數之後才跳過去
+  const pendingSeek = useRef<number | null>(null);
+  useEffect(() => {
+    if (pendingSeek.current === null) return;
+    const beat = pendingSeek.current;
+    pendingSeek.current = null;
+    seekTo(Math.min(beat, Math.max(0, totalBeats - 1)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [events, totalBeats]);
   const toggleLoop = () => {
     if (loop) setLoop(null);
     else if (loopLine >= 0) setLoop(lineLoop(events, loopLine));
@@ -570,6 +621,31 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
           ))}
         </select>
       </label>
+      {source.kind === 'sheet' && (
+        <label className="cp-field">
+          <span className="cp-field-label">這一段每個和弦</span>
+          <select
+            className="cp-select"
+            value={curBlockBeats ?? ''}
+            disabled={curBlockBeats === null}
+            onChange={(e) => changeBlockBeats(Number(e.target.value))}
+            data-testid="cp-block-beats"
+          >
+            {curBlockBeats === null && <option value="">照小節線</option>}
+            {beatChoices.map((n) => (
+              <option key={n} value={n}>
+                {n} 拍{n === beatsPerBar ? '（一小節）' : n === beatsPerBar * 2 ? '（兩小節）' : n * 2 === beatsPerBar ? '（半小節）' : ''}
+              </option>
+            ))}
+          </select>
+          <small>
+            {beatsError ??
+              (curBlockBeats === null
+                ? '這一段是用小節線寫的，拍數照小節線'
+                : '改的是現在這一段（用空行或段落標題分段），點譜上的一行可以換段')}
+          </small>
+        </label>
+      )}
       <div className="cp-field">
         <span className="cp-field-label" id="cp-inst-label">和弦圖</span>
         <div className="cp-switch" role="radiogroup" aria-labelledby="cp-inst-label">
@@ -909,6 +985,13 @@ function SheetView({
         return;
       case 'blank':
         out.push(<div key={i} className="cp-blank" />);
+        return;
+      case 'beats':
+        out.push(
+          <div key={i} className="cp-beats-mark">
+            以下每個和弦 {line.beats} 拍
+          </div>,
+        );
         return;
       case 'lyrics':
       case 'bars': {

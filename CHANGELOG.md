@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Beats per chord can change part-way through a chord sheet.** `{beats: N}` written after the first chord now applies from that line on, until the next `{beats}`, so a sheet can say 2 beats per chord in the verse and 4 in the chorus (previously the last `{beats}` applied to the whole song). A `{beats}` before the first chord is still the whole song's default. Bar lines (`| C G |`) still follow their bar lines. On `/chords/play`, sheets from 「我的和弦譜」 (my chord sheets) get a 「這一段每個和弦」 (each chord in this part) setting: pick 8, 4, 2 or 1 beats (in 4/4) for the part being played, where parts are separated by blank lines or section labels; the sheet text gets the matching `{beats}` lines, other parts keep their timing, and the change is saved back to the sheet. The sheet, preview and the mobile app show these lines as 「以下每個和弦 N 拍」 (each chord N beats from here). The mobile app has no setting for it yet. The editor's 「和弦譜怎麼寫？」 (how to write a sheet) help explains `{beats}`. The logic is `setBlockBeats` / `blockBeats` in `@arpeglow/midi-core/chordSheet`.
+
+### Fixed
+
+- **Intros written as `( Em7 Cadd9 G D/F# ) x 2` were lost on import.** The chords-over-lyrics conversion did not recognise a chord line whose chords are wrapped in brackets (half- or full-width) followed by a repeat count written apart (`x 2`, `) x 2`), so the line stayed as plain text and took no time: play-along skipped the intro. It now becomes a bar line with the repeat as a comment, like `Intro: C G (x2)` already did. Sheets already saved keep the old text; import them again or paste them into the editor again to convert.
+
 ## [3.6.0] - 2026-12-10
 
 TAB fingerstyle practice joins chord practice for guitar and ukulele: open a Guitar Pro, MusicXML or MIDI file at `/tab` and practise it on the fretboard and TAB lane, with the file's own strings, frets and fingers where it has them. Fretboard practice now shows left-hand finger numbers. In chord practice you can turn on the microphone for on-time / early / late feedback on chord changes after a short calibration, and practice records are kept on this device. Pages from the other instrument mode say so, the ukulele has its own icon, and the privacy policy covers all of this; no re-consent is needed. The mobile app (still 0.1.0) gets a first version of chord mode, shipped separately from this site release.

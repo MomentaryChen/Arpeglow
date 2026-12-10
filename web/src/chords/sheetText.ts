@@ -2,11 +2,14 @@
  * 和弦譜原文的小工具（純邏輯，不碰 DOM）：在原文上移調、整理摘要、逐行解析給預覽用、檔名與時間格式。
  */
 import { keyNamePrefersFlats, parseChord, transposeChord } from '@arpeglow/midi-core/chords';
-import { parseChordSheet, sheetChords, type SheetLine, type SheetMeta } from '@arpeglow/midi-core/chordSheet';
+import { parseChordSheet, parseWithSources, sheetChords, type SheetLine, type SheetMeta } from '@arpeglow/midi-core/chordSheet';
 
 const splitLines = (text: string) => text.replace(/\r\n?/g, '\n').split('\n');
 
-/** 一行原文和它的解析結果（parseChordSheet 對單一行的判斷和前後文無關，所以可以逐行解析） */
+/**
+ * 一行原文和它的解析結果。整份一起解析再對回原文的行號：`{beats: N}` 寫在和弦之前是整首的設定（進 meta），
+ * 寫在和弦之後是一行（從那裡起改拍數），要看前後文才知道。
+ */
 export interface LineView {
   /** 第幾行（從 1 開始） */
   lineNo: number;
@@ -15,7 +18,10 @@ export interface LineView {
 }
 
 export function lineViews(text: string): LineView[] {
-  return splitLines(text).map((raw, i) => ({ lineNo: i + 1, line: parseChordSheet(raw).lines[0] ?? null }));
+  const { lines, sources } = parseWithSources(text);
+  const byRaw = new Map<number, SheetLine>();
+  sources.forEach((raw, i) => byRaw.set(raw, lines[i]));
+  return splitLines(text).map((_, i) => ({ lineNo: i + 1, line: byRaw.get(i) ?? null }));
 }
 
 export interface InvalidChord {

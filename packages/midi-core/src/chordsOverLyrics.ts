@@ -17,7 +17,8 @@
  * - 下面沒有歌詞的和弦行 → 小節行 `| C | G |`（原本有 `|` 就照原本分小節，沒有就一個和弦一小節）。
  * - `Capo 2`、`capo on 1st`、`移調夾 2`、`Key: G`、`原調：A` 這類整行的說明 → `{capo: 2}`、`{key: G}`；
  *   `Capo 2 (彈 G 調)` 後面的字變成註解。
- * - 和弦行裡的 `-`、`→`、`//`、`,`、`||:` 當成分隔記號；`(x2)`、`Amx3` 的重複次數變成註解。
+ * - 和弦行裡的 `-`、`→`、`//`、`,`、`||:`、把和弦包起來的括號 `( … )` 當成分隔記號；
+ *   `(x2)`、`Amx3`、`( C G ) x 2` 的重複次數變成註解。
  *   以 `|` 開頭但夾著這些記號的行也會轉換，本來就看得懂的 `| C | G |` 不動。
  * - 其他行原樣保留。
  */
@@ -100,8 +101,20 @@ function tokenize(line: string): Token[] {
     cur += c.ch;
   }
   if (cur) out.push(classify(cur, curCol));
+  // 分開寫的重複次數（`) x 2`、`(x 2)`）併成一個重複記號
+  const merged: Token[] = [];
+  for (let i = 0; i < out.length; i++) {
+    const t = out[i];
+    const next = out[i + 1];
+    if (t.kind === 'other' && /^[()]?[x×]$/i.test(t.text) && next && /^\d+[)）]?$/.test(next.text)) {
+      merged.push({ text: `x${next.text.replace(/[)）]$/, '')}`, col: t.col, kind: 'repeat' });
+      i++;
+      continue;
+    }
+    merged.push(t);
+  }
   // 黏在和弦後面的重複次數（`Amx3`）拆成和弦加重複記號
-  return out.flatMap((t) => {
+  return merged.flatMap((t) => {
     const m = t.kind === 'other' ? /^(.+?)([x×]\d+)$/i.exec(t.text) : null;
     return m && isChordName(m[1])
       ? [{ text: m[1], col: t.col, kind: 'chord' as const }, { text: m[2], col: t.col + m[1].length, kind: 'repeat' as const }]
@@ -110,9 +123,16 @@ function tokenize(line: string): Token[] {
 }
 
 function classify(raw: string, col: number): Token {
-  // 黏在和弦後面的逗號（`G, C`）不算
-  const text = raw.length > 1 ? raw.replace(/[,，、]+$/, '') : raw;
+  // 黏在和弦後面的逗號（`G, C`）不算；全形括號當半形
+  const text = (raw.length > 1 ? raw.replace(/[,，、]+$/, '') : raw).replace(/（/g, '(').replace(/）/g, ')');
   if (isChordName(stripParens(text))) return { text: stripParens(text), col, kind: 'chord' };
+  // 把一串和弦包起來的括號：`(`、`)`，或黏在第一個、最後一個和弦上的 `(Em7`、`D/F#)`
+  if (/^[()]+$/.test(text)) return { text, col, kind: 'bar' };
+  const open = /^\((.+)$/.exec(text);
+  if (open && !open[1].includes(')') && isChordName(open[1])) return { text: open[1], col, kind: 'chord' };
+  const close = /^(.+)\)$/.exec(text);
+  if (close && !close[1].includes('(') && isChordName(close[1])) return { text: close[1], col, kind: 'chord' };
+  if (/^\)[x×]\d+$/i.test(text)) return { text: text.slice(1), col, kind: 'repeat' };
   if (BAR_RE.test(text)) return { text, col, kind: 'bar' };
   if (REPEAT_RE.test(text)) return { text, col, kind: 'repeat' };
   if (NC_RE.test(text)) return { text: 'N.C.', col, kind: 'other' };

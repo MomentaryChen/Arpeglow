@@ -100,6 +100,7 @@
 .pv-blank { height: 0.8em; }
 .pv-section { margin: 10px 0 4px; font-size: 13px; font-weight: 700; color: var(--accent-text); }
 .pv-comment { color: var(--muted); font-style: italic; font-size: 14px; }
+.pv-beats { color: var(--muted); font-size: 13px; }
 .pv-directive { color: var(--muted); font-size: 13px; font-family: ui-monospace, Menlo, Consolas, monospace; }
 .pv-lyrics { display: flex; flex-wrap: wrap; align-items: flex-end; margin: 2px 0; }
 .pv-lyrics.plain { display: block; white-space: pre-wrap; }
