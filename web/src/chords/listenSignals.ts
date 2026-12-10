@@ -1,10 +1,10 @@
 /**
- * 測試用的合成訊號：用跟和弦聲同一套撥弦合成（audio/pluckDsp.ts）刷出已知時間點的和弦，
+ * 測試用的合成訊號：用跟和弦聲同一套撥弦合成（@arpeglow/midi-core/pluckDsp）刷出已知時間點的和弦，
  * 再疊上底噪、喇叭漏進來的節拍器嘀嗒或和弦聲。單元測試與端對端測試的假麥克風都用它。
  * 純計算，沒有 DOM；正式頁面不會 import 這個檔。
  */
 import { GUITAR, UKULELE } from '@arpeglow/midi-core/instrument';
-import { renderStrum, type StringInstrumentId, type StrumDirection } from '../audio/pluckDsp';
+import { renderStrum, type StringInstrumentId, type StrumDirection } from '@arpeglow/midi-core/pluckDsp';
 import { renderSafeClick } from './listenClick';
 
 /** 幾個常用和弦的按法（index 0 是朝向自己那根弦） */

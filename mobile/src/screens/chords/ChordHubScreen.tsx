@@ -5,8 +5,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { DEMO_CHORD_SONGS } from '@arpeglow/midi-core/demoChordSongs';
-import type { ChordSheetRecord } from '../../chords/sheetStore';
-import { formatEdited, summarize } from '../../chords/sheetText';
+import type { ChordSheetRecord } from '@arpeglow/midi-core/chordSheetStore';
+import { formatEdited, summarize } from '@arpeglow/midi-core/sheetText';
 import type { PlaySource } from '../../chords/playSource';
 import { sheetStore } from '../../storage/appStorage';
 import { Button } from '../../ui/controls';

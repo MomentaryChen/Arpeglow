@@ -4,9 +4,9 @@ import { parseChordSheet } from '@arpeglow/midi-core/chordSheet';
 import { chordShape } from '@arpeglow/midi-core/chordShapes';
 import { DEMO_CHORD_SONGS } from '@arpeglow/midi-core/demoChordSongs';
 import { FakeContext, FakeTimers, type FakeOscillator } from '../testing/fakeAudio';
-import { prepareSheet, strumPattern, type Phase } from './playAlong';
+import { prepareSheet, strumPattern, type Phase } from '@arpeglow/midi-core/playAlong';
 import { PlayEngine, type EngineConfig } from './playEngine';
-import type { StrumSong } from './strummer';
+import type { StrumSong } from '@arpeglow/midi-core/strummer';
 
 const twinkle = prepareSheet(parseChordSheet(DEMO_CHORD_SONGS[0].sheet), { transpose: 0, capo: 0, simplify: false });
 const { events, totalBeats, beatsPerBar } = twinkle.timeline;

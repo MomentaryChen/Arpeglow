@@ -1,9 +1,12 @@
 /**
- * 我的和弦譜：存在這台裝置上（App 的文件資料夾裡一個 JSON 檔），不會上傳。
+ * 我的和弦譜（網頁與 App 共用）：紀錄格式、清單邏輯（SheetStore）與可替換的底層儲存（SheetBackend）。
+ * 資料只在這台裝置上，不會上傳。
  *
- * SheetStore 與紀錄格式從 web/src/chords/sheetStore.ts 搬過來（網頁版存在 IndexedDB），欄位一樣，
- * 之後要在網頁與 App 之間搬譜可以直接用。底層換成「讀寫一個文字檔」：JsonSheetBackend 只依賴
- * TextFileLike，單元測試給記憶體版，App 給 expo-file-system 的檔案（sheetFile.ts）。
+ * 底層由各平台注入，格式不要任意改（改了就要搬使用者的資料）：
+ * - 網頁：IndexedDB（web/src/chords/sheetStore.ts 的 IdbSheetBackend），每筆紀錄原樣存一筆。
+ * - App：一個 JSON 檔（下面的 JsonSheetBackend，檔案由 mobile/src/storage 用 expo-file-system 提供）。
+ * - 測試、或存不了的時候：MemorySheetBackend。
+ * 兩邊紀錄欄位一樣，之後要在網頁與 App 之間搬譜可以直接用。
  */
 
 export type SheetInstrument = 'guitar' | 'ukulele';
@@ -34,7 +37,7 @@ export interface SheetBackend {
   delete(id: string): Promise<void>;
 }
 
-/** 存檔的檔名（App 文件資料夾裡） */
+/** App 存檔的檔名（文件資料夾裡） */
 export const SHEETS_FILE = 'chord-sheets.json';
 /** 檔案格式版本：之後改格式時用來判斷 */
 export const SHEETS_FILE_VERSION = 1;
@@ -49,7 +52,7 @@ function newId(): string {
 export class SheetStore {
   constructor(
     private readonly backend: SheetBackend,
-    /** 記憶體版：關掉 App 就不見，頁面要提醒使用者 */
+    /** 記憶體版：重新整理（網頁）或關掉 App 就不見，頁面要提醒使用者 */
     readonly persistent: boolean,
     private readonly now: () => number = Date.now,
     private readonly makeId: () => string = newId,
@@ -93,7 +96,7 @@ export class SheetStore {
   }
 }
 
-/** 記憶體版：測試、或檔案讀寫失敗時 */
+/** 記憶體版：測試、或打不開 IndexedDB／檔案讀寫失敗時 */
 export class MemorySheetBackend implements SheetBackend {
   readonly records = new Map<string, ChordSheetRecord>();
   async getAll() {

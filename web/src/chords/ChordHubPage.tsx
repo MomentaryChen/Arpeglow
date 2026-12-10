@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { InstrumentProfile } from '@arpeglow/midi-core/instrumentProfiles';
 import { Link } from '../router';
-import { sheetStore, type ChordSheetRecord, type SheetStore } from './sheetStore';
-import { formatEdited, summarize } from './sheetText';
+import type { ChordSheetRecord, SheetStore } from '@arpeglow/midi-core/chordSheetStore';
+import { sheetStore } from './sheetStore';
+import { formatEdited, summarize } from '@arpeglow/midi-core/sheetText';
 import { PracticeLine, PracticeRecordsFooter, usePracticeSummaries } from './PracticeHistory';
 import type { SourceSummary } from './practiceRecords';
 import './chordLibrary.css';

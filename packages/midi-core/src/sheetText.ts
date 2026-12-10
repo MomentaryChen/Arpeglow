@@ -1,8 +1,8 @@
 /**
  * 和弦譜原文的小工具（純邏輯，不碰 DOM）：在原文上移調、整理摘要、逐行解析給預覽用、檔名與時間格式。
  */
-import { keyNamePrefersFlats, parseChord, transposeChord } from '@arpeglow/midi-core/chords';
-import { parseChordSheet, sheetChords, type SheetLine, type SheetMeta } from '@arpeglow/midi-core/chordSheet';
+import { keyNamePrefersFlats, parseChord, transposeChord } from './chords';
+import { parseChordSheet, sheetChords, type SheetLine, type SheetMeta } from './chordSheet';
 
 const splitLines = (text: string) => text.replace(/\r\n?/g, '\n').split('\n');
 

@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Chord play-along code is shared through midi-core instead of copied into the app.** The platform-independent parts of chord mode moved from `web/src` and `mobile/src/chords` into `@arpeglow/midi-core`: `playAlong` (play-along rules and settings), `strummer` (strum scheduling), `stringVoice` and `pluckDsp` (the plucked-string voice), `audioTypes` (the structural Web Audio types they run on), `sheetText` (sheet text helpers) and `chordSheetStore` (the chord sheet record, `SheetStore` over an injected backend, and the app's JSON-file backend). The web keeps only its IndexedDB backend (`web/src/chords/sheetStore.ts`, database `arpeglow-chord-sheets` unchanged) and its play engine; the app keeps its play engine and file storage (`chord-sheets.json` unchanged). Where the copies had drifted, the shared code keeps both sides' additions: the app's one-tone-at-a-time warm-up in the strummer, and the web's microphone settings in the play-along settings (in the app they are stored with their defaults and not used). No visible change in either app.
+
 ## [3.6.0] - 2026-12-10
 
 TAB fingerstyle practice joins chord practice for guitar and ukulele: open a Guitar Pro, MusicXML or MIDI file at `/tab` and practise it on the fretboard and TAB lane, with the file's own strings, frets and fingers where it has them. Fretboard practice now shows left-hand finger numbers. In chord practice you can turn on the microphone for on-time / early / late feedback on chord changes after a short calibration, and practice records are kept on this device. Pages from the other instrument mode say so, the ukulele has its own icon, and the privacy policy covers all of this; no re-consent is needed. The mobile app (still 0.1.0) gets a first version of chord mode, shipped separately from this site release.

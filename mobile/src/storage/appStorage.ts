@@ -2,7 +2,7 @@
  * App 存在裝置上的東西：小設定（樂器、跟彈偏好）與我的和弦譜。打開 App 時 loadAppStorage() 一次。
  * 讀寫檔案失敗時退回記憶體版（這次還能用，關掉 App 就沒了）。
  */
-import { JsonSheetBackend, MemorySheetBackend, SHEETS_FILE, SheetStore } from '../chords/sheetStore';
+import { JsonSheetBackend, MemorySheetBackend, SHEETS_FILE, SheetStore } from '@arpeglow/midi-core/chordSheetStore';
 import { instrumentStore } from '../instrumentMode';
 import { documentFile } from './documentFile';
 import { JsonKV } from './jsonKV';

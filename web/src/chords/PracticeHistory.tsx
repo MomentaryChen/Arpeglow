@@ -3,7 +3,7 @@
  * 紀錄只在這台裝置的 IndexedDB（practiceRecords.ts）。
  */
 import { useCallback, useEffect, useState } from 'react';
-import { formatEdited } from './sheetText';
+import { formatEdited } from '@arpeglow/midi-core/sheetText';
 import {
   notifyPracticeChange,
   onPracticeChange,

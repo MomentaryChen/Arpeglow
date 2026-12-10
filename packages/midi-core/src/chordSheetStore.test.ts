@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { JsonSheetBackend, MemorySheetBackend, parseSheetsFile, serializeSheetsFile, SheetStore, type TextFileLike } from './sheetStore';
+import { JsonSheetBackend, MemorySheetBackend, parseSheetsFile, serializeSheetsFile, SheetStore, type TextFileLike } from './chordSheetStore';
 
 function makeStore() {
   let t = 1000;

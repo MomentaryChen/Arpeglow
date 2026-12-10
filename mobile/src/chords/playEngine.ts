@@ -9,8 +9,8 @@
  * - 時鐘、計時器、畫面更新都可以注入，單元測試不用真的等。
  */
 import type { AudioContextLike, BufferContextLike, GainNodeLike, OscillatorLike } from '../audio/types';
-import { ChordStrummer, type StrumSong } from './strummer';
-import { beatAt, clickAccent, clickBeats, phaseAt, reanchor, timeAtBeat, wrapBeat, type Anchor, type Loop, type Phase } from './playAlong';
+import { ChordStrummer, type StrumSong } from '@arpeglow/midi-core/strummer';
+import { beatAt, clickAccent, clickBeats, phaseAt, reanchor, timeAtBeat, wrapBeat, type Anchor, type Loop, type Phase } from '@arpeglow/midi-core/playAlong';
 
 /** 往前預排多久的節拍器（秒）；手機的計時器比較不準，比網頁多留一點 */
 const LOOKAHEAD = 0.2;

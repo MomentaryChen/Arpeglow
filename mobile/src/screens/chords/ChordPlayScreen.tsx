@@ -1,7 +1,7 @@
 /**
  * 和弦跟彈：目前與下一個和弦（和弦圖）、換和弦倒數、拍子與刷法、自動捲動的譜、速度、預備拍、
  * 移調夾 / 移調 / 簡化、練習 / 試聽，播放中螢幕不關。對應網頁的 /chords/play（web/src/chords/ChordPlayPage.tsx），
- * 規則都在 chords/playAlong.ts（從網頁搬過來的純邏輯）。
+ * 規則都在 @arpeglow/midi-core/playAlong（跟網頁共用的純邏輯）。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
@@ -36,11 +36,11 @@ import {
   type Loop,
   type Phase,
   type PlaySettings,
-} from '../../chords/playAlong';
+} from '@arpeglow/midi-core/playAlong';
 import { PlayEngine } from '../../chords/playEngine';
 import type { PlaySource } from '../../chords/playSource';
 import { SheetView } from '../../chords/SheetView';
-import type { StrumSong } from '../../chords/strummer';
+import type { StrumSong } from '@arpeglow/midi-core/strummer';
 import { chordInstrument, setInstrument, useInstrument } from '../../instrumentMode';
 import { appSettings } from '../../storage/appStorage';
 import { Button, Segmented } from '../../ui/controls';
