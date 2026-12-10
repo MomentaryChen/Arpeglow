@@ -42,7 +42,7 @@ const MUSICXML = `<?xml version="1.0" encoding="UTF-8"?>
 <part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time>
 <clef><sign>TAB</sign><line>5</line></clef><staff-details><staff-lines>6</staff-lines>${TUNING}</staff-details></attributes>
 <direction><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>60</per-minute></metronome></direction-type><sound tempo="60"/></direction>
-${tabNote('C', 4, 3, 5, '<fingering>3</fingering>')}${tabNote('D', 4, 3, 7)}${tabNote('E', 4, 2, 5)}${tabNote('C', 3, 5, 3)}
+${tabNote('C', 4, 3, 5, '<fingering>2</fingering>')}${tabNote('D', 4, 3, 7)}${tabNote('E', 4, 2, 5)}${tabNote('C', 3, 5, 3)}
 </measure></part></score-partwise>`;
 
 function midiBytes(): Buffer {
@@ -74,7 +74,7 @@ test.describe('TAB 指彈', () => {
     await expect(page.getByRole('link', { name: '開始練指彈' })).toHaveAttribute('href', '/tab');
   });
 
-  test('MusicXML TAB：TAB 與指板照檔案的弦與品', async ({ page }) => {
+  test('MusicXML TAB：TAB 與指板照檔案的弦、品和手指', async ({ page }) => {
     await setup(page);
     await page.goto('/tab');
     await expect(page.getByText('請只開你有權使用的檔案')).toBeVisible();
@@ -83,10 +83,14 @@ test.describe('TAB 指彈', () => {
 
     await openFile(page, 'practice.musicxml', 'application/xml', Buffer.from(MUSICXML));
     await expect(page.locator('.song-stage .count')).toHaveText('小練習');
-    await expect(page.locator('.fingering-source')).toHaveText('指法照檔案寫的弦與品');
+    await expect(page.locator('.fingering-source')).toHaveText('弦、品和手指照檔案');
+    await expect(page.locator('.tab-fingers-hint')).toContainText('檔案有寫左手手指');
     // 第一個音 C4：檔案寫 3 弦（G3）5 品；程式自己找會是 2 弦（B3）1 品
     await expect(page.locator('.fretboard-cell.target')).toHaveCount(1);
     await expect(page.locator('.fretboard-cell.target')).toHaveAttribute('aria-label', 'G3弦 5品');
+    // 手指照檔案的 <fingering>2</fingering>（程式自己推算是 3，見下一個測試）
+    await expect(page.locator('.fretboard-cell.target .fret-finger')).toHaveText('2');
+    await expect(page.locator('.fretboard-cell.target')).toHaveAttribute('title', /中指（檔案寫的）/);
     await expect(page.locator('.fretboard-cell.next')).toHaveAttribute('aria-label', 'G3弦 7品');
     await expect(page.locator('.tab-lane, canvas').first()).toBeVisible();
     // 跟彈練習的提示也用檔案的位置
@@ -99,6 +103,18 @@ test.describe('TAB 指彈', () => {
     await page.reload();
     await page.getByRole('button', { name: 'practice.musicxml TAB' }).click();
     await expect(page.locator('.fretboard-cell.target')).toHaveAttribute('aria-label', 'G3弦 5品');
+  });
+
+  test('MusicXML TAB 沒寫手指：弦與品照檔案，手指由程式推算', async ({ page }) => {
+    await setup(page);
+    await page.goto('/tab');
+    await openFile(page, 'nofingers.musicxml', 'application/xml', Buffer.from(MUSICXML.replace('<fingering>2</fingering>', '')));
+    await expect(page.locator('.fingering-source')).toHaveText('弦與品照檔案，手指由程式推算');
+    await expect(page.locator('.tab-fingers-hint')).toHaveCount(0);
+    await expect(page.locator('.fretboard-cell.target')).toHaveAttribute('aria-label', 'G3弦 5品');
+    // 程式推算：第 3 把位（C3 在 3 品），5 品用無名指
+    await expect(page.locator('.fretboard-cell.target .fret-finger')).toHaveText('3');
+    await expect(page.locator('.fretboard-cell.target')).toHaveAttribute('title', /無名指（程式推算）/);
   });
 
   test('MIDI 檔：指法由程式推算', async ({ page }) => {

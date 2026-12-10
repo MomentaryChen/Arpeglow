@@ -328,6 +328,8 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
     fingering,
     /** 指法是外面給的（TAB 檔自己的），不是程式推算的 */
     fileFingering: given !== null,
+    /** 檔案的指法裡有檔案自己寫的手指 */
+    fileFingers: given?.fileFingers === true,
     fixedInstrument,
     suggested: instruments && suggested,
     /** 檔案看起來是吉他譜，但使用者之前自己選了別的樂器或練法：提示可以換成吉他照原譜 */

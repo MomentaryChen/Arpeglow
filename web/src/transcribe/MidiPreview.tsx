@@ -600,7 +600,11 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
       {fixedInstrument && (
         <div className="practice-pick">
           <span className="muted small fingering-source" role="status">
-            {practice.fileFingering ? '指法照檔案寫的弦與品' : fingeringFor && semitones !== 0 ? '已移調，指法由程式推算' : '指法由程式推算'}
+            {practice.fileFingering
+              ? practice.fileFingers
+                ? '弦、品和手指照檔案'
+                : '弦與品照檔案，手指由程式推算'
+              : fingeringFor && semitones !== 0 ? '已移調，指法由程式推算' : '指法由程式推算'}
           </span>
           {unplacedCount > 0 && (
             <span className="muted small" role="status">
@@ -883,6 +887,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           nextSpots={fretNext}
           hit={fretHit}
           wrong={practice.on ? practice.wrong : undefined}
+          fileFingers={practice.fileFingers}
         />
       ) : (
       <PianoKeyboard

@@ -171,7 +171,7 @@ export default function TabPracticePage() {
         <h1>TAB 指彈</h1>
         <p>
           開一份 TAB 譜，看著指板和往左走的 TAB 一個音一個音練。支援 Guitar Pro（.gp、.gp3–.gp5、.gpx）與 MusicXML（.musicxml、.xml、.mxl）；也可以開 MIDI 檔。
-          檔案有寫弦與品就照檔案，沒有的話由程式推算指法。
+          檔案有寫弦、品和手指就照檔案，沒寫的由程式推算。
         </p>
         <span className="privacy-pill">🔒 檔案只在這台裝置上讀取與儲存，不會上傳</span>
         <p className="tab-rights small">請只開你有權使用的檔案（自己寫的、或作者允許你使用的譜）。</p>
@@ -274,6 +274,9 @@ export default function TabPracticePage() {
                 <p className="tab-note small" role="note">
                   {problem}這一軌改用程式推算的指法{track?.tuning && !track.tuning.standard ? '，音照檔案' : ''}。
                 </p>
+              )}
+              {useFile && track?.hasFingers && (
+                <p className="muted small tab-fingers-hint">檔案有寫左手手指（1 食指、2 中指、3 無名指、4 小指）：指板圓點和 TAB 的手指照檔案，沒寫的由程式推算。</p>
               )}
               {notes.length > 0 && (
                 <MidiPreview
