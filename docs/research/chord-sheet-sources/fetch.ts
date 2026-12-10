@@ -1,7 +1,11 @@
 /**
  * Fetch step: search.list → videos.list → commentThreads.list, cached on disk.
  *
- *   npx tsx docs/research/chord-sheet-sources/fetch.ts [--only zh01-guitar] [--budget 4500]
+ *   npx tsx docs/research/chord-sheet-sources/fetch.ts [--only zh01-guitar] [--budget 4500] [--allow-network]
+ *
+ * Cache-only by default: without --allow-network a missing cache entry throws (CacheMiss) before
+ * the API key is read, so a run can only verify the cache, never spend quota by accident.
+ * analyze.ts and coverage.ts only read the cache and fail on a missing search or videos entry.
  *
  * Env:
  *   ENV_FILE   path of the .env holding YOUTUBE_API_KEY (default: server/.env of this checkout)
@@ -24,6 +28,8 @@ export const CACHE_DIR = process.env.CACHE_DIR ?? '';
 if (!CACHE_DIR) throw new Error('Set CACHE_DIR to a folder outside the repository');
 const BUDGET = Number(argValue('--budget') ?? 4500);
 const ONLY = argValue('--only');
+/** Network calls need an explicit opt-in; everything else reads the cache only */
+const ALLOW_NETWORK = process.argv.includes('--allow-network');
 const COMMENT_VIDEOS = 5;
 
 function argValue(name: string): string | undefined {
@@ -59,16 +65,25 @@ export function readCached(path: string, params: Record<string, string>): any | 
 }
 
 class QuotaStop extends Error {}
+export class CacheMiss extends Error {}
 
-async function api(path: string, params: Record<string, string>, key: string): Promise<any> {
+/** Cached body, or throw: for scripts that must never fetch */
+export function requireCached(path: string, params: Record<string, string>): any {
+  const body = readCached(path, params);
+  if (body === undefined) throw new CacheMiss(`missing cache entry: ${path} ${params.q ?? params.id?.slice(0, 40) ?? params.videoId ?? ''}`);
+  return body;
+}
+
+async function api(path: string, params: Record<string, string>, key: () => string): Promise<any> {
   const cached = readCached(path, params);
   if (cached !== undefined) return cached;
+  if (!ALLOW_NETWORK) throw new CacheMiss(`cache miss for ${path} and --allow-network not given; not fetching`);
   const ledger = loadLedger();
   const cost = COST[path];
   if (ledger.used + cost > BUDGET) throw new QuotaStop(`budget: ${ledger.used} used, ${cost} more would exceed ${BUDGET}`);
   const url = new URL(`https://www.googleapis.com/youtube/v3/${path}`);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
-  url.searchParams.set('key', key);
+  url.searchParams.set('key', key());
   let status = 0;
   let body: any;
   try {
@@ -110,11 +125,12 @@ export function searchArgs(song: Song, inst: Instrument): Record<string, string>
 export const videosArgs = (ids: string[]) => ({ part: 'snippet,contentDetails,statistics', id: ids.join(',') });
 export const commentArgs = (videoId: string) => ({ part: 'snippet', videoId, order: 'relevance', maxResults: '20', textFormat: 'plainText' });
 
-/** Video details from the cache (all chunks), keyed by id */
-export function cachedVideos(ids: string[]): Map<string, any> {
+/** Video details from the cache (all chunks), keyed by id; `strict` throws on a missing chunk */
+export function cachedVideos(ids: string[], strict = false): Map<string, any> {
   const out = new Map<string, any>();
   for (let i = 0; i < ids.length; i += 50) {
-    const body = readCached('videos', videosArgs(ids.slice(i, i + 50)));
+    const args = videosArgs(ids.slice(i, i + 50));
+    const body = strict ? requireCached('videos', args) : readCached('videos', args);
     for (const v of body?.items ?? []) out.set(v.id, v);
   }
   return out;
@@ -122,7 +138,9 @@ export function cachedVideos(ids: string[]): Map<string, any> {
 
 async function main() {
   mkdirSync(CACHE_DIR, { recursive: true });
-  const key = readKey();
+  let cachedKey: string | undefined;
+  // read lazily: a cache-only run never touches the .env file
+  const key = () => (cachedKey ??= readKey());
   const jobs = SONGS.flatMap((s) => INSTRUMENTS.map((inst) => ({ song: s, inst, tag: `${s.id}-${inst}` }))).filter((j) => !ONLY || ONLY.split(',').includes(j.tag));
   try {
     for (const { song, inst, tag } of jobs) {
@@ -139,6 +157,7 @@ async function main() {
     }
   } catch (e) {
     if (e instanceof QuotaStop) console.error(`STOP: ${e.message}`);
+    else if (e instanceof CacheMiss) console.error(`STOP: ${e.message}`);
     else console.error(`failed: ${(e as Error).name}`);
     process.exitCode = 1;
   }

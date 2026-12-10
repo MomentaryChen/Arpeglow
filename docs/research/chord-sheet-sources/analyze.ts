@@ -12,7 +12,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { INSTRUMENTS, SONGS, type Instrument, type Lang, type Song } from './songs';
 import { analyzeChords, classifyLinks, importable, isShort, isoSeconds, relevance, SITE_MENTION_RE, type ChordReport, type LinkInfo } from './detect';
-import { CACHE_DIR, cachedVideos, commentArgs, readCached, searchArgs } from './fetch';
+import { CACHE_DIR, cachedVideos, commentArgs, readCached, requireCached, searchArgs } from './fetch';
 
 /** Link classes that may hold a free sheet (not paid, not an opaque shortener) */
 const FREE = ['chord_library', 'file', 'creator_site'];
@@ -52,10 +52,10 @@ const dump: string[] = [];
 for (const song of SONGS) {
   for (const inst of INSTRUMENTS) {
     const tag = `${song.id}-${inst}`;
-    const search = readCached('search', searchArgs(song, inst));
-    if (!search) { console.error(`missing cache: ${tag}`); continue; }
+    // never fetch: a missing search or videos entry stops the run (comments are optional beyond the top 5)
+    const search = requireCached('search', searchArgs(song, inst));
     const ids: string[] = (search.items ?? []).map((it: any) => it.id?.videoId).filter(Boolean);
-    const details = cachedVideos(ids);
+    const details = cachedVideos(ids, true);
     let relRank = 0;
     ids.forEach((id, rank) => {
       const v = details.get(id);
