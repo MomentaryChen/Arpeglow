@@ -21,6 +21,7 @@ Imported per module, e.g. `import { Practice } from '@arpeglow/midi-core/practic
 | `score` | Quantising and hand splitting for the staff and full score |
 | `tempo` | Tempo and beat-phase detection from note onsets |
 | `practice` | Play-along practice state and stats |
+| `instrument` | Piano, guitar, and ukulele practice: tunings and playable melody or chord arrangement |
 | `recording` | Recording what you play, sustain pedal, recording → MIDI file |
 | `midiExport` | Writing MIDI files (tempo, two hands, optional quantising) |
 | `midiFile` | Parsing MIDI files into notes |
