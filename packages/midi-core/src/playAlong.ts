@@ -357,7 +357,7 @@ export function shapePitches(open: readonly number[], frets: readonly StringFret
 
 // ───────────────────────── 設定 ─────────────────────────
 
-/** 跟彈設定存在 localStorage 的 key（隱私權政策會列出） */
+/** 跟彈設定的 key：網頁存在 localStorage（隱私權政策會列出），App 存在裝置上的設定檔裡 */
 export const SETTINGS_KEY = 'yt2midi.chordPlay';
 
 /** 全站共用的偏好；速度、移調、移調夾跟著每首歌，不存 */
