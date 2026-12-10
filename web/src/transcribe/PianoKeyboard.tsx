@@ -2,6 +2,7 @@ import { memo, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import type { Note } from './engine';
 import { attachComputerKeys, labelsFor, MAX_OCTAVE, MIN_OCTAVE, rangeText, setComputerKeysEnabled, shiftOctave, useComputerKeys } from './computerKeys';
 import { pressScreenKey, releaseAllScreenKeys, releaseScreenKey } from './screenPiano';
+import { octaveOf, type NoteNameStyle } from '@arpeglow/midi-core/noteNames'; // pragma: allowlist secret
 
 const LOW = 21; // A0
 const HIGH = 108; // C8
@@ -55,6 +56,13 @@ interface Props {
   live?: Set<number>;
   /** 練習時彈錯的鍵（標紅） */
   wrong?: Set<number>;
+  /** 琴鍵上標音名：12 個音級（C 開始）的名字與寫法；null = 不標（只有 C 標八度，跟以前一樣） */
+  names?: KeyNames | null;
+}
+
+export interface KeyNames {
+  labels: readonly string[];
+  style: NoteNameStyle;
 }
 
 const EMPTY = new Set<number>();
@@ -66,7 +74,7 @@ function useStableSet(set: Set<number>): Set<number> {
 }
 
 /** 88 鍵鍵盤：播放時亮起正在按的鍵 */
-export function PianoKeyboard({ notes, position, above, live = EMPTY, wrong = EMPTY }: Props) {
+export function PianoKeyboard({ notes, position, above, live = EMPTY, wrong = EMPTY, names = null }: Props) {
   // 只有亮起的鍵改變時才重畫 88 個鍵
   const activeSet = useStableSet(activePitches(notes, position));
   const liveSet = useStableSet(live);
@@ -113,7 +121,7 @@ export function PianoKeyboard({ notes, position, above, live = EMPTY, wrong = EM
     <>
       <div className={`kbd-scroll${above ? ' with-fall' : ''}`} ref={scrollRef}>
         {above}
-        <Keys active={activeSet} live={liveSet} wrong={wrongSet} labels={labels} />
+        <Keys active={activeSet} live={liveSet} wrong={wrongSet} labels={labels} names={names?.labels ?? null} style={names?.style ?? null} />
       </div>
       <div className="kbd-legend small">
         {ck.enabled ? (
@@ -155,12 +163,46 @@ interface KeysProps {
   wrong: Set<number>;
   /** 音高 → 電腦鍵盤的鍵帽字 */
   labels: Map<number, string>;
+  /** 12 個音級的音名；null = 不標 */
+  names: readonly string[] | null;
+  style: NoteNameStyle | null;
 }
 
-const Keys = memo(function Keys({ active, live, wrong, labels }: KeysProps) {
+/** 黑鍵窄，升降記號放到第二行：「C♯」→ ['C', '♯'] */
+function splitAccidental(name: string): [string, string] {
+  const last = name.slice(-1);
+  return last === '♯' || last === '♭' ? [name.slice(0, -1), last] : [name, ''];
+}
+
+/**
+ * 琴鍵上的音名。哪些鍵標、哪些不標由 CSS 依鍵盤寬度決定（styles.css 的 .kbd 容器查詢）：
+ * 白鍵放在最底下（電腦鍵盤提示的下面），黑鍵放在提示的上面，兩者不重疊。C 加上八度數字。
+ */
+function KeyName({ pitch, black, name }: { pitch: number; black: boolean; name: string }) {
+  const c = pitch % 12 === 0;
+  const oct = c ? <span className="kbd-oct">{octaveOf(pitch)}</span> : null;
+  if (!black) {
+    return (
+      <span className={`kbd-name${c ? ' kbd-name-c' : ''}`}>
+        {name}
+        {oct}
+      </span>
+    );
+  }
+  const [base, acc] = splitAccidental(name);
+  return (
+    <span className="kbd-name">
+      {base}
+      <br />
+      {acc}
+    </span>
+  );
+}
+
+const Keys = memo(function Keys({ active, live, wrong, labels, names, style }: KeysProps) {
   const w = 100 / WHITE_COUNT;
   return (
-    <div className="kbd" role="group" aria-label="鋼琴鍵盤，可以用滑鼠或觸控按住琴鍵彈奏">
+    <div className="kbd" role="group" aria-label="鋼琴鍵盤，可以用滑鼠或觸控按住琴鍵彈奏" data-names={style ?? undefined}>
       {KEYS.map((k) => (
         <button
           key={k.pitch}
@@ -180,10 +222,10 @@ const Keys = memo(function Keys({ active, live, wrong, labels }: KeysProps) {
           onPointerLeave={() => releaseScreenKey(k.pitch)}
           onPointerUp={() => releaseScreenKey(k.pitch)}
           tabIndex={-1}
-          aria-label={`MIDI ${k.pitch}${labels.has(k.pitch) ? `，電腦鍵盤 ${labels.get(k.pitch)}` : ''}`}
+          aria-label={`MIDI ${k.pitch}${names ? `，${names[k.pitch % 12]}${octaveOf(k.pitch)}` : ''}${labels.has(k.pitch) ? `，電腦鍵盤 ${labels.get(k.pitch)}` : ''}`}
         >
           {labels.has(k.pitch) && <kbd className="kbd-hint">{labels.get(k.pitch)}</kbd>}
-          {k.pitch % 12 === 0 && <span>C{k.pitch / 12 - 1}</span>}
+          {names ? <KeyName pitch={k.pitch} black={k.black} name={names[k.pitch % 12]} /> : k.pitch % 12 === 0 && <span>C{k.pitch / 12 - 1}</span>}
         </button>
       ))}
     </div>

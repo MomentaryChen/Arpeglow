@@ -159,3 +159,22 @@ export function firstSounding(notes: readonly Timed[], position: number): number
   }
   return lo;
 }
+
+/** 瀑布音符上的音名只用這兩種字級（CSS px），sprite 數量固定：12 個音名 × 2 種字級 */
+export const LABEL_SIZES = [10, 8] as const;
+/** 音名左右至少留的空間（px，兩邊合計） */
+export const LABEL_PAD = 2;
+/** 音名上下至少留的空間（px，兩邊合計） */
+export const LABEL_VPAD = 5;
+
+/**
+ * 音名要用第幾種字級（LABEL_SIZES 的索引）：先試大的，放不下換小的；都放不下回 -1（不標）。
+ * textW[i] 是這個音名用 LABEL_SIZES[i] 畫出來的寬（px）。
+ * 放得下 = 寬 ≥ 字寬 + LABEL_PAD，而且高 ≥ 字級 + LABEL_VPAD（瀑布 ×1 時 8 px 字約 0.1 秒長的音）。
+ */
+export function pickLabelSize(noteW: number, noteH: number, textW: readonly number[]): number {
+  for (let i = 0; i < LABEL_SIZES.length; i++) {
+    if (textW[i] + LABEL_PAD <= noteW && LABEL_SIZES[i] + LABEL_VPAD <= noteH) return i;
+  }
+  return -1;
+}

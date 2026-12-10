@@ -14,11 +14,12 @@ import { fretSpotsFor, nextGroupSpots, nextPitches, soundingGroup, soundingNotes
 import { instrumentInfo, type InstrumentId } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
 import { TabLane } from './TabLane';
 import { estimateKey, placeBars } from './analysis';
+import { pitchClassLabels, spellingForKey, transposeFifths } from '@arpeglow/midi-core/noteNames'; // pragma: allowlist secret
 import { detectTempo } from '@arpeglow/midi-core/tempo';
 import { assumedTiming, type Timing } from '@arpeglow/midi-core/timing';
 import { loopAroundMiss, loopRange, PLAYBACK_RATES, stepNoteEnd, transposeNotes, type PlaybackRate } from '@arpeglow/midi-core/playback'; // pragma: allowlist secret
 import { Waterfall, waterfallAutoSimple } from './Waterfall';
-import { FALL_BASE_PX, FALL_SPEEDS, STAGE_ZOOMS, clampStageZoom, loadFallSpeed, saveFallSpeed, loadFallEffects, saveFallEffects, loadCountIn, loadListenHand, loadMetronome, loadRate, loadStageZoom, loadTranspose, loadVolume, saveCountIn, saveListenHand, saveMetronome, saveRate, saveStageZoom, saveTranspose, saveVolume, type ListenHand } from './transportPrefs';
+import { FALL_BASE_PX, FALL_SPEEDS, STAGE_ZOOMS, clampStageZoom, loadFallSpeed, saveFallSpeed, loadFallEffects, saveFallEffects, loadNoteNames, saveNoteNames, type NoteNames, loadCountIn, loadListenHand, loadMetronome, loadRate, loadStageZoom, loadTranspose, loadVolume, saveCountIn, saveListenHand, saveMetronome, saveRate, saveStageZoom, saveTranspose, saveVolume, type ListenHand } from './transportPrefs';
 
 export function fmtTime(sec: number) {
   const s = Math.floor(sec);
@@ -88,6 +89,13 @@ function loadOutMode(): OutMode {
   } catch {}
   return 'external';
 }
+/** 音名開關：[值, 按鈕上的字, 給螢幕閱讀器的名字] */
+const NOTE_NAME_OPTIONS: [NoteNames, string, string][] = [
+  ['off', '關', '不標音名'],
+  ['letter', 'C D E', '字母（C D E）'],
+  ['solfege', 'Do Re Mi', '唱名（Do Re Mi）'],
+];
+
 const DEFAULT_VIEWS: View[] = ['fall'];
 /** 檢視開關記在 localStorage：換一首曲子（元件重新掛載）或下次再來都維持 */
 function loadViews(): Set<View> {
@@ -149,6 +157,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   const [fallAutoSimple, setFallAutoSimple] = useState(waterfallAutoSimple);
   const onFallAutoSimple = useCallback(() => setFallAutoSimple(true), []);
   const fallSimple = fallFx === 'simple' || (fallFx === 'auto' && fallAutoSimple);
+  const [noteNames, setNoteNames] = useState<NoteNames>(loadNoteNames);
   const [scoreOpen, setScoreOpen] = useState(false);
   /** 沒有由呼叫端控制速度時（上傳 MIDI 的頁面），使用者自己設的速度；null = 用偵測的 */
   const [ownBpm, setOwnBpm] = useState<number | null>(null);
@@ -230,6 +239,19 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     }
     return keyGuess !== null ? { ...t, fifths: keyGuess } : t;
   }, [timing, bpm, estimated, bars, keyGuess]);
+  // 鍵盤、瀑布上的音名。音高是移調後的（stageNotes），標的就是實際要按的鍵。
+  // 黑鍵的升降記號跟著曲子的調：檔案寫了調號就照檔案（再跟著移調），沒寫就從移調後的音猜（analysis.ts）；
+  // 降記號調（F、B♭、E♭…）寫成 D♭ E♭…，其他（含猜不出來）寫成 C♯ D♯…
+  const nameSpelling = useMemo(() => {
+    if (noteNames === 'off') return 'sharp';
+    const fifths = timing && !timing.keyAssumed ? transposeFifths(timing.fifths, semitones) : estimateKey(heard);
+    return spellingForKey(fifths);
+  }, [noteNames, timing, semitones, heard]);
+  const nameLabels = useMemo(
+    () => (noteNames === 'off' ? null : pitchClassLabels({ style: noteNames, spelling: nameSpelling })),
+    [noteNames, nameSpelling],
+  );
+  const keyNames = useMemo(() => (nameLabels && noteNames !== 'off' ? { labels: nameLabels, style: noteNames } : null), [nameLabels, noteNames]);
   const hub = useMidiHub();
   /** 實體琴（Web MIDI 輸入）正在按的鍵 */
   const live = hub.sounding;
@@ -853,6 +875,31 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
             )}
           </span>
         )}
+        {!stringInstrument && (
+          <span
+            className="stage-controls note-names"
+            role="group"
+            aria-label="音名"
+            title="在琴鍵和瀑布的音符上標音名。移調後標的是實際要按的鍵；黑鍵的升降記號跟著曲子的調"
+          >
+            <span className="names-label">音名</span>
+            {NOTE_NAME_OPTIONS.map(([value, text, label]) => (
+              <button
+                key={value}
+                type="button"
+                className={noteNames === value ? 'on' : ''}
+                aria-pressed={noteNames === value}
+                aria-label={label}
+                onClick={() => {
+                  setNoteNames(value);
+                  saveNoteNames(value);
+                }}
+              >
+                {text}
+              </button>
+            ))}
+          </span>
+        )}
         </span>
       </div>
 
@@ -921,6 +968,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         position={bgPosition}
         live={live}
         wrong={practice.wrong}
+        names={keyNames}
         above={
           views.has('fall') ? (
             <Waterfall
@@ -935,6 +983,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
               running={running}
               effects={fallFx}
               onAutoSimple={onFallAutoSimple}
+              labels={nameLabels}
             />
           ) : undefined
         }
