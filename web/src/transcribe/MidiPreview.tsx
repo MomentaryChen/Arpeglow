@@ -6,11 +6,11 @@ import { midiHub } from './midiAccess';
 import type { MidiSink } from '@arpeglow/midi-core/midiOut';
 import { loadPiano } from './piano';
 import { Fretboard } from './Fretboard';
-import { activePitches, PianoKeyboard } from './PianoKeyboard';
+import { PianoKeyboard } from './PianoKeyboard';
 import { PianoRoll } from './PianoRoll';
 import { Player } from './player';
 import { PracticeBar, PracticeResult, PracticeSetup, usePractice } from './PracticePanel';
-import { nextPitches, soundingNotesFor } from './instrumentNotes';
+import { nextPitches, soundingGroupPitches, soundingNotesFor } from './instrumentNotes';
 import { TabLane } from './TabLane';
 import { estimateKey, placeBars } from './analysis';
 import { detectTempo } from '@arpeglow/midi-core/tempo';
@@ -481,7 +481,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     ? []
     : practice.on
       ? (practice.practice?.current?.pitches ?? [])
-      : [...activePitches(practice.practiceNotes, bgPosition)];
+      : soundingGroupPitches(practice.practiceNotes, bgPosition);
   // 沒跟彈時正在響的音也標成「現在」，綠色只留給跟彈時彈對的音
   const fretHit = practice.on ? practice.practice?.hit : undefined;
   /** 指板上淡淡標出下一組，手可以先移過去（瀑布看得到後面，指板只看得到現在） */

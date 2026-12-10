@@ -4,7 +4,7 @@ import { transposeNotes } from '@arpeglow/midi-core/playback';
 import type { Note } from './engine';
 import type { InstrumentId, PracticeMethod } from '@arpeglow/midi-core/instrument';
 import type { ListenHand } from './transportPrefs';
-import { fingerNotes, nextPitches, soundingNotesFor, stageNotesFor } from './instrumentNotes';
+import { fingerNotes, nextPitches, soundingGroupPitches, soundingNotesFor, stageNotesFor } from './instrumentNotes';
 import { pitchAt, placeOnFretboard } from '@arpeglow/midi-core/instrument';
 
 function instrumentNotes(heard: Note[], instrument: InstrumentId, method: PracticeMethod, listenHand: ListenHand) {
@@ -76,4 +76,12 @@ test('fingerNotes puts every playable note on a string and fret that sounds its 
 test('fingerNotes leaves out notes the instrument cannot reach', () => {
   const spots = fingerNotes([n(30, 0), n(64, 1)], 'guitar');
   assert.equal(spots.size, 1);
+});
+
+test('soundingGroupPitches keeps only the newest group that is still sounding', () => {
+  const notes = [n(48, 0, 3), n(60, 1, 0.5), n(64, 1.02, 0.5)];
+  assert.deepEqual(soundingGroupPitches(notes, 0.5), [48]);
+  assert.deepEqual(soundingGroupPitches(notes, 1.2), [60, 64]); // 48 還在響，但不是最新的一組
+  assert.deepEqual(soundingGroupPitches(notes, 2), []); // 最新那組已經放開
+  assert.deepEqual(soundingGroupPitches(notes, -1), []);
 });

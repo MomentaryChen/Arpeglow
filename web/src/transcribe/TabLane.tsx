@@ -68,10 +68,24 @@ export function TabLane({ instrument, notes, position, pxPerSec, practice = null
   const [size, setSize] = useState({ w: 720, h: 220 });
   const theme = useTheme();
   const spots = useMemo(() => fingerNotes(notes, instrument), [notes, instrument]);
+  /** 一根弦一次只響一個音：下一個音在同一根弦上開始時，前一個的延音就畫到那裡為止 */
+  const ends = useMemo(() => {
+    const out = new Map<Note, number>();
+    const last = new Map<number, Note>();
+    for (const n of notes) {
+      const spot = spots.get(n);
+      if (!spot) continue;
+      const prev = last.get(spot.string);
+      if (prev && prev.start < n.start) out.set(prev, Math.min(out.get(prev)!, n.start));
+      out.set(n, n.start + n.duration);
+      last.set(spot.string, n);
+    }
+    return out;
+  }, [notes, spots]);
   const inst = stringInstrument(instrument);
 
-  const latest = useRef({ notes, position, pxPerSec, practice, waiting, paused, size, theme, spots });
-  latest.current = { notes, position, pxPerSec, practice, waiting, paused, size, theme, spots };
+  const latest = useRef({ notes, position, pxPerSec, practice, waiting, paused, size, theme, spots, ends });
+  latest.current = { notes, position, pxPerSec, practice, waiting, paused, size, theme, spots, ends };
   const raf = useRef(0);
 
   useEffect(() => {
@@ -150,10 +164,10 @@ export function TabLane({ instrument, notes, position, pxPerSec, practice = null
 
     for (const n of s.notes) {
       if (n.start > tRight + 0.5) break; // notes 依開始時間排序
-      const end = n.start + n.duration;
-      if (end < tLeft) continue;
       const spot = s.spots.get(n);
       if (!spot) continue;
+      const end = s.ends.get(n) ?? n.start + n.duration;
+      if (end < tLeft) continue;
       const y = yOfString(spot.string);
       const x0 = xOf(n.start);
       const x1 = Math.max(x0 + 4, xOf(end));
