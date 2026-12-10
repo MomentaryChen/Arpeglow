@@ -51,7 +51,21 @@ function setup(over: Partial<EngineConfig> = {}, withAudio = true) {
     const fs = frames.splice(0);
     fs.forEach((f) => f());
   };
-  return { e, ctx, timers, phases, step, ended: () => ended };
+  /** 時間往前走但計時器不動（模擬 JS 被卡住） */
+  const block = (sec: number) => {
+    ctx.currentTime += sec;
+    clock += sec;
+  };
+  return { e, ctx, timers, phases, step, block, ended: () => ended };
+}
+
+/** 讓每算一個音都卡住 JS cost 秒（手機上算一個音約 0.1–0.5 秒） */
+function slowRender(ctx: FakeContext, block: (sec: number) => void, cost: number) {
+  const make = ctx.createBuffer.bind(ctx);
+  ctx.createBuffer = (ch, length, rate) => {
+    block(cost);
+    return make(ch, length, rate);
+  };
 }
 
 const clicks = (ctx: FakeContext) => ctx.started.filter((s): s is FakeOscillator => s.kind === 'osc');
@@ -137,4 +151,34 @@ test('離開頁面：停下來、拔掉輸出，不碰共用的 AudioContext', a
   e.dispose();
   assert.equal(e.playing, false);
   assert.equal(ctx.state, 'running');
+});
+
+test('算音很慢時：算完一個音先休息一樣久，觸控與畫面才有機會跑（不一個接一個算到全部算完）', () => {
+  const { e, ctx, step, block } = setup({ chordSound: true });
+  slowRender(ctx, block, 0.3);
+  e.prime();
+  e.setStrumSong(song());
+  step(0.03);
+  assert.equal(ctx.buffersMade, 1);
+  // 上一個音花了 0.3 秒：接下來 0.3 秒內不再算
+  for (let i = 0; i < 9; i++) step(0.03);
+  assert.equal(ctx.buffersMade, 1);
+  step(0.03);
+  step(0.03);
+  assert.equal(ctx.buffersMade, 2);
+});
+
+test('播放中背景算音卡住 JS：節拍器先排好那段時間，嘀嗒不會晚到', async () => {
+  const { e, ctx, step, block } = setup({ chordSound: true, bpm: 120 });
+  slowRender(ctx, block, 0.3);
+  e.prime();
+  e.setStrumSong(song());
+  step(0.03);
+  await e.play(0, 0);
+  for (let i = 0; i < 120; i++) step(0.03);
+  assert.ok(e.warming > 0, '還在算');
+  const ticks = clicks(ctx).map((c) => c.when);
+  assert.ok(ticks.length >= 6, `clicks ${ticks.length}`);
+  // 120 BPM：每一下剛好隔 0.5 秒（晚排的嘀嗒會被往後推，間隔就不對）
+  for (let i = 1; i < ticks.length; i++) assert.ok(Math.abs(ticks[i] - ticks[i - 1] - 0.5) < 1e-6, `click ${i}: ${ticks[i] - ticks[i - 1]}`);
 });

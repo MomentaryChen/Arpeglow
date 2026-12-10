@@ -449,6 +449,8 @@ export function ChordPlayScreen({ source, initialListen, onBack }: { source: Pla
             <Button label="+" onPress={() => setTempo((t) => clampTempo(Math.min(MAX_TEMPO, t + TEMPO_STEP)))} accessibilityLabel="快一點" />
             <Button label={showSettings ? '收起設定' : '⚙ 設定'} onPress={() => setShowSettings((v) => !v)} />
           </View>
+          {/* 設定就開在按鈕下面：放在最後的話，手機直拿時控制區只露出一小條，要往下捲才看得到 */}
+          {showSettings && settingsPanel}
           <View style={styles.chordPair}>
             <View style={styles.chordBox}>
               <Text style={ui.small}>{counting ? '準備' : '現在'}</Text>
@@ -477,7 +479,6 @@ export function ChordPlayScreen({ source, initialListen, onBack }: { source: Pla
           <Text style={styles.status}>{status}</Text>
           {chordSoundOn && warming > 0 && <Text style={ui.small}>和弦聲準備中…（還有 {warming} 個音）</Text>}
           {view.invalid.length > 0 && <Text style={styles.warn}>看不懂的和弦會跳過：{view.invalid.join('、')}</Text>}
-          {showSettings && settingsPanel}
         </ScrollView>
 
         <ScrollView ref={scrollRef} style={styles.sheet} contentContainerStyle={{ padding: 14, paddingBottom: height * 0.4 }} onLayout={(e) => setSheetH(e.nativeEvent.layout.height)}>
