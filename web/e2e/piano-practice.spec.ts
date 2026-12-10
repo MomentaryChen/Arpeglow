@@ -61,7 +61,8 @@ test('用滑鼠點螢幕鍵盤跟彈右手：彈錯一個音，成績 80%，存�
   // 彈完最後一組就出成績（不必等曲子播完）
   await expect(result(page)).toBeVisible();
   await expect(result(page)).toContainText('練習完成');
-  const stat = (name: string) => result(page).locator('dl > div').filter({ has: page.locator('dt', { hasText: name }) }).locator('dd');
+  // dt 要整個相同：存完之後下面的歷史會多一個「最佳正確率」
+  const stat = (name: string) => result(page).locator('dl > div').filter({ has: page.locator('dt', { hasText: new RegExp(`^${name}$`) }) }).locator('dd');
   await expect(stat('正確率')).toHaveText('80%');
   await expect(stat('一次就彈對')).toHaveText('3 / 4 組');
   await expect(stat('彈對的音')).toHaveText('4');
