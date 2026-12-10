@@ -7,11 +7,15 @@ import {
   classify,
   estimateLatency,
   parseCalibration,
+  parseRhythmLevel,
   PIANO_CALIBRATION,
   PIANO_LATENCY_OPTIONS,
   PIANO_LATENCY_RANGE,
+  DEFAULT_RHYTHM,
+  RHYTHM_LEVELS,
   rhythmWindow,
   RhythmPractice,
+  type RhythmLevel,
 } from './rhythm.ts';
 
 const n = (pitch: number, start: number, duration = 0.4): Note => ({ pitch, start, duration, velocity: 0.8 });
@@ -118,6 +122,18 @@ describe('RhythmPractice', () => {
     assert.equal(r.deltaMs, 25);
     assert.equal(p.hit.size, 0);
     assert.equal(p.rhythmStats().partial, 1);
+    // 火花只放彈到的音：沒彈的 G4 不算
+    assert.deepEqual([...p.playedIn(0)].sort(), [60, 64]);
+  });
+
+  test('playedIn：彈齊是整組、漏彈是空的；等待模式（Practice）一定是整組', () => {
+    const p = rhythm(MELODY);
+    p.play(60, 0);
+    assert.deepEqual(p.playedIn(0), [60]);
+    p.poll(0.9);
+    assert.deepEqual(p.playedIn(1), []);
+    const w = new Practice(buildSteps([n(60, 0), n(64, 0)], 'both'), 'both');
+    assert.deepEqual(w.playedIn(0), [60, 64]);
   });
 
   test('附近沒有這個音算錯音，標紅到放開；重複按同一個已經彈到的音不算', () => {
@@ -179,6 +195,72 @@ describe('RhythmPractice', () => {
     p.setRate(0.5);
     assert.equal(p.window(1).windowMs, 350);
     assert.equal(p.play(60, 0.05).result?.deltaMs, 100);
+  });
+});
+
+describe('判定的寬嚴（寬鬆／標準／嚴格）', () => {
+  const level = (notes: Note[], lv: RhythmLevel, rate = 1) => {
+    const p = new RhythmPractice(buildSteps(notes, 'both'), 'both', notes, lv, rate);
+    p.seek(0);
+    return p;
+  };
+  test('標準就是原本的設定（預設不變）', () => {
+    assert.deepEqual(RHYTHM_LEVELS.standard, DEFAULT_RHYTHM);
+    assert.equal(rhythm(MELODY).level, 'standard');
+    const steps = buildSteps(MELODY, 'both');
+    for (const i of [0, 1, 3]) assert.deepEqual(rhythmWindow(steps, i, 1, RHYTHM_LEVELS.standard), rhythmWindow(steps, i, 1));
+  });
+  test('同樣晚 65 ms：寬鬆、標準算準，嚴格算晚了；晚 100 ms 只有寬鬆算準', () => {
+    const verdict = (lv: RhythmLevel, ms: number) => level(MELODY, lv).play(60, ms / 1000).result?.verdict;
+    assert.equal(verdict('loose', 65), 'onTime');
+    assert.equal(verdict('standard', 65), 'onTime');
+    assert.equal(verdict('strict', 65), 'late');
+    assert.equal(verdict('strict', -65), 'early');
+    assert.equal(verdict('strict', 50), 'onTime');
+    assert.equal(verdict('loose', 100), 'onTime');
+    assert.equal(verdict('standard', 100), 'late');
+    assert.equal(verdict('loose', 121), 'late');
+  });
+  test('容許範圍永遠小於配對範圍（早／晚判得出來）；很密的段落寬鬆仍比標準鬆', () => {
+    const dense = buildSteps([n(60, 0), n(62, 0.1), n(64, 0.2)], 'both');
+    const sparse = buildSteps(MELODY, 'both');
+    for (const lv of ['loose', 'standard', 'strict'] as const) {
+      for (const steps of [dense, sparse]) {
+        for (const rate of [0.5, 1, 2]) {
+          for (let i = 0; i < steps.length; i++) {
+            const w = rhythmWindow(steps, i, rate, RHYTHM_LEVELS[lv]);
+            assert.ok(w.toleranceMs <= w.windowMs * 0.8 + 1e-9, `${lv} ${rate} ${i}`);
+          }
+        }
+      }
+    }
+    const loose = rhythmWindow(dense, 1, 1, RHYTHM_LEVELS.loose);
+    const std = rhythmWindow(dense, 1, 1, RHYTHM_LEVELS.standard);
+    assert.equal(loose.windowMs, 80);
+    assert.ok(Math.abs(loose.toleranceMs - 64) < 1e-9);
+    assert.ok(loose.toleranceMs > std.toleranceMs);
+    // 稀疏（相距 0.5 秒）的段落：三級都是各自的 ±120 / ±80 / ±50
+    assert.equal(rhythmWindow(sparse, 1, 1, RHYTHM_LEVELS.loose).toleranceMs, 120);
+    assert.equal(rhythmWindow(sparse, 1, 1, RHYTHM_LEVELS.strict).toleranceMs, 50);
+  });
+  test('配對範圍的上限：晚 380 ms 寬鬆算晚了，標準、嚴格算錯音', () => {
+    const one = [n(60, 0), n(64, 2)];
+    assert.equal(level(one, 'loose').play(60, 0.38).result?.verdict, 'late');
+    assert.equal(level(one, 'standard').play(60, 0.38).kind, 'wrong');
+    assert.equal(level(one, 'strict').play(60, 0.32).kind, 'wrong');
+    assert.equal(level(one, 'strict').play(60, 0.28).result?.verdict, 'late');
+  });
+  test('放慢到 ×0.5：嚴格仍是你手上的 ±50 ms', () => {
+    const p = level(MELODY, 'strict', 0.5);
+    // 歌曲時間晚 30 ms = 真實時間晚 60 ms
+    assert.equal(p.play(60, 0.03).result?.verdict, 'late');
+  });
+  test('讀存下的等級：看不懂就是標準', () => {
+    assert.equal(parseRhythmLevel('loose'), 'loose');
+    assert.equal(parseRhythmLevel('strict'), 'strict');
+    assert.equal(parseRhythmLevel('standard'), 'standard');
+    assert.equal(parseRhythmLevel(null), 'standard');
+    assert.equal(parseRhythmLevel('hard'), 'standard');
   });
 });
 

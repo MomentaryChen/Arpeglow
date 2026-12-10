@@ -3,7 +3,7 @@
  * 伺服器的練習分數（/api/practice）是等待模式的「正確率」，欄位（彈對的音、錯音、一次就彈對的組數）
  * 跟節奏模式的準 / 早 / 晚 / 漏彈對不上，混進去會把兩種成績算在一起，所以分開放。
  */
-import type { RhythmStats } from '@arpeglow/midi-core/rhythm';
+import { parseRhythmLevel, type RhythmLevel, type RhythmStats } from '@arpeglow/midi-core/rhythm';
 
 export const RHYTHM_SCORES_KEY = 'yt2midi.pianoRhythmScores';
 /** 最多留幾筆，超過時最舊的先刪 */
@@ -16,6 +16,8 @@ export interface RhythmScore {
   hand: 'both' | 'right' | 'left';
   /** 練的時候的速度 */
   rate: number;
+  /** 判定的寬嚴。這個欄位加進來之前記的成績都是標準 */
+  level: RhythmLevel;
   /** epoch ms */
   at: number;
   judged: number;
@@ -46,7 +48,8 @@ export function loadRhythmScores(s: StorageLike | null = storage()): RhythmScore
   try {
     const v = JSON.parse(s?.getItem(RHYTHM_SCORES_KEY) ?? '[]') as unknown;
     if (!Array.isArray(v)) return [];
-    return v.filter(
+    return v
+      .filter(
       (r): r is RhythmScore =>
         !!r &&
         typeof r === 'object' &&
@@ -54,20 +57,21 @@ export function loadRhythmScores(s: StorageLike | null = storage()): RhythmScore
         typeof (r as RhythmScore).songKey === 'string' &&
         ['both', 'right', 'left'].includes((r as RhythmScore).hand) &&
         ['rate', 'at', 'judged', 'onTime', 'early', 'late', 'missed', 'wrong'].every((k) => num((r as unknown as Record<string, unknown>)[k])),
-    );
+      )
+      .map((r) => ({ ...r, level: parseRhythmLevel(r.level) }));
   } catch {
     return [];
   }
 }
 
-export function scoreFrom(id: string, songKey: string, hand: RhythmScore['hand'], rate: number, s: RhythmStats, at = Date.now()): RhythmScore {
-  return { id, songKey, hand, rate, at, judged: s.judged, onTime: s.onTime, early: s.early, late: s.late, missed: s.missed, wrong: s.wrong, meanOffsetMs: s.meanOffsetMs };
+export function scoreFrom(id: string, songKey: string, hand: RhythmScore['hand'], rate: number, level: RhythmLevel, s: RhythmStats, at = Date.now()): RhythmScore {
+  return { id, songKey, hand, rate, level, at, judged: s.judged, onTime: s.onTime, early: s.early, late: s.late, missed: s.missed, wrong: s.wrong, meanOffsetMs: s.meanOffsetMs };
 }
 
-/** 記一筆（同一個 id 不重複記）。回傳記之前、同一首同一隻手的紀錄 */
+/** 記一筆（同一個 id 不重複記）。回傳記之前、同一首同一隻手同一個寬嚴等級的紀錄（最佳成績只跟同等級比） */
 export function saveRhythmScore(score: RhythmScore, s: StorageLike | null = storage()): RhythmScore[] {
   const all = loadRhythmScores(s);
-  const before = all.filter((r) => r.songKey === score.songKey && r.hand === score.hand && r.id !== score.id);
+  const before = all.filter((r) => r.songKey === score.songKey && r.hand === score.hand && r.level === score.level && r.id !== score.id);
   if (score.judged > 0 && !all.some((r) => r.id === score.id)) {
     const next = [...all, score].slice(-MAX_RHYTHM_SCORES);
     try {

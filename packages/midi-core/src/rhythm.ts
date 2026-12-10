@@ -153,6 +153,34 @@ export interface RhythmOptions {
 }
 export const DEFAULT_RHYTHM: RhythmOptions = { toleranceMs: 80, minWindowMs: 60, maxWindowMs: 350 };
 
+/** 判定的寬嚴：寬鬆／標準（預設，跟以前一樣）／嚴格 */
+export type RhythmLevel = 'loose' | 'standard' | 'strict';
+export const RHYTHM_LEVEL_IDS: readonly RhythmLevel[] = ['loose', 'standard', 'strict'];
+/** 存在 localStorage 的 key（隱私權政策會列出） */
+export const PIANO_RHYTHM_LEVEL_KEY = 'yt2midi.pianoRhythmLevel';
+
+/**
+ * 各等級的判定窗口（真實時間 ms）。
+ * - 「準」：寬鬆 ±120、標準 ±80、嚴格 ±50。
+ * - 配對範圍的下限：容許範圍最多是配對範圍的 0.8 倍，很密的段落（兩組相距不到兩倍下限）會被這條壓住。
+ *   標準、嚴格維持 60（48 ms 的上限，嚴格的 50 本來就差不多）；寬鬆拉到 80，密的段落還有 ±64 ms，
+ *   不會跟標準一樣緊。80 比兩組相距 100 ms 時的一半（50）大，配對範圍會跟鄰組重疊一點，
+ *   play() 挑最近的那一組，所以不會配錯組。
+ * - 配對範圍的上限：寬鬆 400（晚到 0.4 秒還算「晚了」，不變成錯音＋漏彈）、標準 350、
+ *   嚴格 300（差太遠就當彈錯）。上限也決定漏彈多久才判出來，嚴格的回饋快一點。
+ *   三個上限都遠大於各自的「準」，稀疏的段落早／晚永遠判得出來。
+ */
+export const RHYTHM_LEVELS: Record<RhythmLevel, RhythmOptions> = {
+  loose: { toleranceMs: 120, minWindowMs: 80, maxWindowMs: 400 },
+  standard: DEFAULT_RHYTHM,
+  strict: { toleranceMs: 50, minWindowMs: 60, maxWindowMs: 300 },
+};
+
+/** 讀存下的等級；沒存過或看不懂就是標準 */
+export function parseRhythmLevel(raw: string | null | undefined): RhythmLevel {
+  return raw === 'loose' || raw === 'strict' ? raw : 'standard';
+}
+
 /** 某一組在速度 rate 下的配對範圍與容許範圍（都是真實時間，毫秒） */
 export function rhythmWindow(steps: readonly Step[], i: number, rate: number, o: RhythmOptions = DEFAULT_RHYTHM): { windowMs: number; toleranceMs: number } {
   const r = rate > 0 ? rate : 1;
@@ -233,11 +261,19 @@ export class RhythmPractice extends Practice {
   private wrongPitches: number[] = [];
   /** 最近一次 idx 前進是不是因為漏彈（瀑布、五線譜看這個決定要不要放「彈對了」的火花） */
   private lastAdvanceMissed = false;
+  /** 用的等級（只給呼叫端記成績；判定看 opts） */
+  readonly level: RhythmLevel;
 
-  constructor(steps: Step[], hand: Hand, notes?: Note[], opts: Partial<RhythmOptions> = {}, rate = 1) {
+  /** opts 給等級就用那一級的窗口；給物件就在標準之上改 */
+  constructor(steps: Step[], hand: Hand, notes?: Note[], opts: Partial<RhythmOptions> | RhythmLevel = {}, rate = 1) {
     super(steps, hand, notes);
-    this.opts = { ...DEFAULT_RHYTHM, ...opts };
+    this.level = typeof opts === 'string' ? opts : 'standard';
+    this.opts = typeof opts === 'string' ? RHYTHM_LEVELS[opts] : { ...DEFAULT_RHYTHM, ...opts };
     this.setRate(rate);
+  }
+
+  override playedIn(i: number): readonly number[] {
+    return [...(this.played.get(i)?.keys() ?? [])];
   }
 
   /** 速度改了：配對範圍與容許範圍跟著重算（已經判完的不動） */
