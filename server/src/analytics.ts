@@ -1,10 +1,15 @@
 import type { Db } from './db.js';
 import { QUOTA_COUNTED_SQL } from './limits.js';
+import { PROFILES, type InstrumentId } from './searchProfiles.js';
 
 /** 使用紀錄：訪客、搜尋、點擊（時間一律以 UTC 寫入） */
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isVisitorId = (v: unknown): v is string => typeof v === 'string' && UUID_RE.test(v);
+
+/** 使用紀錄裡的樂器（events.instrument）；只接受認得的值，其他一律當沒給 */
+export const isInstrumentId = (v: unknown): v is InstrumentId =>
+  typeof v === 'string' && Object.prototype.hasOwnProperty.call(PROFILES, v);
 
 export type ClientEventType = 'page_view' | 'video_select' | 'link_click';
 export const CLIENT_EVENT_TYPES = new Set<ClientEventType>(['page_view', 'video_select', 'link_click']);
@@ -13,6 +18,8 @@ export interface SearchLog {
   visitorId?: string;
   userAgent?: string;
   query: string;
+  /** 這次搜尋用的樂器設定（searchProfiles.ts） */
+  instrument: InstrumentId;
   page: number;
   resultCount?: number;
   midiCount?: number;
@@ -25,6 +32,8 @@ export interface ClientEvent {
   visitorId?: string;
   userAgent?: string;
   type: ClientEventType;
+  /** 網站目前的樂器模式（前端只在進站事件帶） */
+  instrument?: InstrumentId;
   videoId?: string;
   url?: string;
 }
@@ -92,9 +101,19 @@ export class Analytics {
     this.db.write(async (pool) => {
       const vid = await this.touchVisitor(pool, e.visitorId, e.userAgent);
       await pool.query(
-        `INSERT INTO events (visitor_id, type, query, page, result_count, midi_count, cached, error_code, duration_ms)
-         VALUES ($1, 'search', $2, $3, $4, $5, $6, $7, $8)`,
-        [vid, e.query, e.page, e.resultCount ?? null, e.midiCount ?? null, e.cached ?? null, e.errorCode ?? null, e.durationMs],
+        `INSERT INTO events (visitor_id, type, query, instrument, page, result_count, midi_count, cached, error_code, duration_ms)
+         VALUES ($1, 'search', $2, $3, $4, $5, $6, $7, $8, $9)`,
+        [
+          vid,
+          e.query,
+          e.instrument,
+          e.page,
+          e.resultCount ?? null,
+          e.midiCount ?? null,
+          e.cached ?? null,
+          e.errorCode ?? null,
+          e.durationMs,
+        ],
       );
     });
   }
@@ -104,10 +123,10 @@ export class Analytics {
       const vid = await this.touchVisitor(pool, e.visitorId, e.userAgent);
       // YouTube 政策：「為兒童打造」的影片必須關閉追蹤，所以不記錄與它相關的互動
       await pool.query(
-        `INSERT INTO events (visitor_id, type, video_id, url)
-         SELECT $1, $2, $3, $4
+        `INSERT INTO events (visitor_id, type, video_id, url, instrument)
+         SELECT $1, $2, $3, $4, $5
           WHERE $3::text IS NULL OR NOT EXISTS (SELECT 1 FROM videos WHERE id = $3 AND made_for_kids)`,
-        [vid, e.type, e.videoId ?? null, e.url ?? null],
+        [vid, e.type, e.videoId ?? null, e.url ?? null, e.instrument ?? null],
       );
     });
   }
@@ -115,8 +134,10 @@ export class Analytics {
   /**
    * 統計報表。時間戳記以 UTC 回傳；「每日」的切日依 tz（預設 UTC），
    * 前端會帶使用者瀏覽器的時區進來。
+   * instrument：熱門 / 沒有結果的關鍵字只看這個樂器的搜尋（null = 全部）；兩份清單都依「關鍵字 + 樂器」分組，
+   * 加 instrument 欄位以前的舊紀錄 instrument 是 null。
    */
-  stats(days: number, tz = 'UTC') {
+  stats(days: number, tz = 'UTC', instrument: InstrumentId | null = null) {
     return this.db.read(async (p) => {
       const [totals, daily, topQueries, zeroQueries, topVideos] = await Promise.all([
         p.query(
@@ -145,17 +166,19 @@ export class Analytics {
           [tz, days],
         ),
         p.query(
-          `SELECT lower(query) AS query, count(*)::int AS count, count(DISTINCT visitor_id)::int AS visitors,
+          `SELECT lower(query) AS query, instrument, count(*)::int AS count, count(DISTINCT visitor_id)::int AS visitors,
                   max(created_at) AS last_searched_at
              FROM events WHERE type = 'search' AND page = 1 AND created_at >= now() - make_interval(days => $1)
-            GROUP BY 1 ORDER BY 2 DESC LIMIT 20`,
-          [days],
+              AND ($2::text IS NULL OR instrument = $2)
+            GROUP BY 1, 2 ORDER BY 3 DESC, 1 LIMIT 20`,
+          [days, instrument],
         ),
         p.query(
-          `SELECT lower(query) AS query, count(*)::int AS count
+          `SELECT lower(query) AS query, instrument, count(*)::int AS count
              FROM events WHERE type = 'search' AND result_count = 0 AND created_at >= now() - make_interval(days => $1)
-            GROUP BY 1 ORDER BY 2 DESC LIMIT 20`,
-          [days],
+              AND ($2::text IS NULL OR instrument = $2)
+            GROUP BY 1, 2 ORDER BY 3 DESC, 1 LIMIT 20`,
+          [days, instrument],
         ),
         p.query(
           `SELECT e.video_id, v.title, count(*)::int AS selects
@@ -168,6 +191,7 @@ export class Analytics {
       return {
         timezone: tz,
         days,
+        instrument,
         totals: totals.rows[0],
         daily: daily.rows,
         topQueries: topQueries.rows,

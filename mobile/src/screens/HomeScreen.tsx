@@ -8,6 +8,7 @@ import { demoSong, DEMO_NAME } from '../demoSong';
 import type { Song } from '../engine';
 import { MidiPanel } from '../midi/MidiPanel';
 import { Button } from '../ui/controls';
+import { InstrumentPicker } from '../ui/InstrumentPicker';
 import { colors, ui } from '../ui/theme';
 
 const stripExt = (name: string) => name.replace(/\.(mid|midi|kar)$/i, '');
@@ -52,6 +53,7 @@ export function HomeScreen({ onOpen }: { onOpen: (song: Song) => void }) {
           <Text style={ui.small}>打開 MIDI 檔，看著瀑布音符跟著彈</Text>
         </View>
       </View>
+      <InstrumentPicker />
       <View style={styles.actions}>
         <Button label="打開 MIDI 檔…" onPress={() => void pick()} primary disabled={busy} />
         <Button label="試試示範曲（歡樂頌）" onPress={demo} disabled={busy} />

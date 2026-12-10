@@ -51,3 +51,17 @@ export interface AudioContextLike {
   createBufferSource(): BufferSourceLike;
   createOscillator(): OscillatorLike;
 }
+
+/** An AudioBuffer the app fills itself (the plucked-string voice renders its waveforms in JS) */
+export interface PcmBufferLike extends AudioBufferLike {
+  copyToChannel(source: Float32Array<ArrayBuffer>, channelNumber: number): void;
+}
+
+/** What the plucked-string voice needs: make buffers, play them through a gain */
+export interface BufferContextLike {
+  readonly currentTime: number;
+  readonly sampleRate: number;
+  createBuffer(numberOfChannels: number, length: number, sampleRate: number): PcmBufferLike;
+  createBufferSource(): BufferSourceLike;
+  createGain(): GainNodeLike;
+}

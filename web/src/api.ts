@@ -1,3 +1,4 @@
+import { currentInstrument } from './instrumentMode';
 import type { Dashboard, LinkCheck, ReportReason, SearchResponse, SheetInstrumentParam, SiteConfig, VideoChords } from './types';
 
 export class ApiError extends Error {
@@ -164,7 +165,8 @@ export function giveConsent(version: string): void {
 export const CONSENT_EVENT = 'yt2midi:consent';
 
 export type TrackEvent =
-  | { type: 'page_view' }
+  /** instrument：樂器 id（piano / guitar / ukulele），後端只收認得的值 */
+  | { type: 'page_view'; instrument?: string }
   | { type: 'video_select'; videoId: string }
   | { type: 'link_click'; videoId: string; url: string };
 
@@ -183,5 +185,6 @@ let pageViewSent = false;
 export function trackPageView(): void {
   if (pageViewSent) return;
   pageViewSent = true;
-  track({ type: 'page_view' });
+  // 記下進站時網站的樂器模式（沒選過 = 鋼琴），後台用來看各樂器的使用量
+  track({ type: 'page_view', instrument: currentInstrument().profile.id });
 }

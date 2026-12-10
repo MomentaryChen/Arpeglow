@@ -224,6 +224,23 @@ test('POST /api/track：先檢查 visitorId 再檢查 type；選填欄位格式�
     { visitorId: event.visitorId, type: event.type, videoId: event.videoId, url: event.url },
     { visitorId: V, type: 'link_click', videoId: undefined, url: undefined },
   );
+  assert.equal(event.instrument, undefined);
+  // 樂器：認得的才記，其他（大小寫不同、陣列、__proto__）當沒給，不回錯誤
+  const instruments: Array<[unknown, string | undefined]> = [
+    ['guitar', 'guitar'],
+    ['ukulele', 'ukulele'],
+    ['piano', 'piano'],
+    ['Guitar', undefined],
+    [['guitar'], undefined],
+    ['__proto__', undefined],
+    [7, undefined],
+  ];
+  for (const [instrument, want] of instruments) {
+    const res = await post(app, '/api/track', { visitorId: V, type: 'page_view', instrument });
+    assert.equal(res.status, 204, JSON.stringify(instrument));
+    const calls2 = calls['analytics.recordClientEvent'];
+    assert.equal((calls2[calls2.length - 1][0] as Record<string, unknown>).instrument, want, JSON.stringify(instrument));
+  }
 });
 
 test('GET /api/search、/api/link-check：手寫檢查的錯誤不變', async () => {
@@ -308,10 +325,19 @@ test('管理 API 的手寫驗證與 schema 驗證', async () => {
     400,
     { error: 'INVALID_TIMEZONE', message: 'tz 必須是 IANA 時區，例如 Asia/Taipei' },
   ]);
+  for (const bad of ['bass', 'Guitar', '__proto__']) {
+    const r = await app.inject({ method: 'GET', url: `/api/admin/stats?instrument=${bad}` });
+    assert.deepEqual([r.statusCode, JSON.parse(r.body)], [400, { error: 'BAD_INSTRUMENT', message: '不支援的樂器' }], bad);
+  }
   const stats = await app.inject({ method: 'GET', url: '/api/admin/stats' });
   assert.deepEqual([stats.statusCode, JSON.parse(stats.body)], [
     503,
     { error: 'DATABASE_UNAVAILABLE', message: '資料庫未設定或無法連線' },
+  ]);
+  await app.inject({ method: 'GET', url: '/api/admin/stats?days=7&instrument=ukulele' });
+  assert.deepEqual(calls['analytics.stats'].slice(-2), [
+    [30, 'UTC', null],
+    [7, 'UTC', 'ukulele'],
   ]);
   const del = await app.inject({ method: 'DELETE', url: '/api/admin/featured/abcdefghijk' });
   assert.deepEqual([del.statusCode, JSON.parse(del.body)], [404, { error: 'NOT_FOUND' }]);
@@ -553,6 +579,11 @@ describe('吉他 / 烏克麗麗搜尋與從說明匯入和弦', () => {
     assert.equal(t.saved.length, 1, '鋼琴照樣寫入 videos 表');
     const b = await t.get('/api/search?q=Perfect&instrument=piano');
     assert.equal(b.body.cacheSource, 'memory', 'instrument=piano 與沒帶共用同一筆快取');
+    assert.deepEqual(
+      t.searches.map((e) => e.instrument),
+      ['piano', 'piano'],
+      '使用紀錄：沒帶 instrument 也記成鋼琴',
+    );
     assert.deepEqual(t.ytSearchQueries(), ['Perfect midi']);
   });
 
@@ -595,6 +626,7 @@ describe('吉他 / 烏克麗麗搜尋與從說明匯入和弦', () => {
     assert.equal(t.saved.length, 0);
     assert.equal(t.spent(), 1);
     assert.equal(t.searches[0].query, 'Perfect');
+    assert.equal(t.searches[0].instrument, 'guitar', '使用紀錄記下樂器');
   });
 
   test('快取：吉他、烏克麗麗、鋼琴各自一筆', async () => {
