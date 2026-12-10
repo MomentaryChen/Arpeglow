@@ -233,3 +233,51 @@ html.cp-full-open { overflow: hidden; }
 .cp-root.is-compact .cp-stroke { height: 34px; }
 .cp-root.is-compact .cp-transport .cp-btn { min-height: 48px; }
 .cp-root.is-compact .cp-sheet { flex: 1 1 auto; min-height: 96px; max-height: none; position: relative; top: auto; }
+
+/* ───── 聽我彈（麥克風）：準 / 早了 / 晚了 ───── */
+.cp-listen {
+  display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 14px;
+  background: var(--panel);
+}
+.cp-listen-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.cp-listen-options { align-items: stretch; }
+.cp-mic { font-size: 16px; }
+.cp-listen-state { font-size: 13px; color: var(--muted); }
+.cp-heard { color: var(--accent); font-size: 14px; animation: cp-heard 0.5s ease-out both; }
+@keyframes cp-heard { from { transform: scale(1.8); opacity: 1; } to { transform: scale(1); opacity: 0.35; } }
+.cp-listen-intro {
+  padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); border: 1px solid var(--accent); font-size: 14px; line-height: 1.7;
+}
+.cp-listen-intro p { margin: 0 0 6px; }
+.cp-listen-actions, .cp-calib { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.cp-calib-status { font-size: 14px; }
+.cp-calib-run { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 14px; }
+.cp-calib-heard { color: var(--muted); font-size: 13px; }
+.cp-calib-result { margin: 0; width: 100%; font-size: 14px; color: var(--accent-text); }
+.cp-calib-result.is-fail { color: var(--warn-text); }
+.cp-tally { margin: 0; font-size: 14px; color: var(--muted); }
+.cp-listen .btn { min-height: 44px; }
+
+/* 目前和弦卡片上的標示：亮一下再淡掉；顏色以外也有文字 */
+.cp-timing {
+  position: absolute; top: 8px; right: 8px; padding: 4px 10px; border-radius: 999px; font-weight: 800; font-size: 18px;
+  display: inline-flex; align-items: baseline; gap: 6px; border: 2px solid currentColor; background: var(--panel);
+  animation: cp-timing 1.6s ease-out both; pointer-events: none;
+}
+.cp-timing small { font-size: 12px; font-weight: 600; }
+.cp-timing.is-onTime { color: #2f9e5b; }
+.cp-timing.is-early { color: #3d7bd9; }
+.cp-timing.is-late { color: #d9553d; }
+.cp-timing.is-missed { color: var(--muted); }
+@keyframes cp-timing { 0% { transform: scale(1.25); opacity: 1; } 15% { transform: scale(1); } 100% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .cp-timing, .cp-heard { animation: none; } }
+
+/* 最近練習 */
+.cp-history { border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; background: var(--panel); }
+.cp-history h2 { margin: 0 0 6px; font-size: 16px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.cp-history h2 small { font-size: 13px; font-weight: 600; color: var(--accent-text); }
+.cp-history ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.cp-history li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 14px; }
+.cp-history-when { font-weight: 700; }
+.cp-history-info { color: var(--muted); flex: 1 1 200px; }
+.cp-history .btn { min-height: 44px; }
