@@ -24,9 +24,11 @@ export interface TunerMicState {
   rms: number;
   /** 正在聽到清楚的音（不是撥完弦後保留的讀數） */
   live: boolean;
+  /** 正在播參考音：暫停分析，免得把喇叭的聲音當成你撥的弦 */
+  paused: boolean;
 }
 
-const OFF: TunerMicState = { status: 'off', error: null, hz: null, rms: 0, live: false };
+const OFF: TunerMicState = { status: 'off', error: null, hz: null, rms: 0, live: false, paused: false };
 let state: TunerMicState = OFF;
 const listeners = new Set<() => void>();
 
@@ -49,6 +51,7 @@ const smoother = new TunerSmoother();
 
 /** 一段取樣進來：估頻率、平滑、更新畫面。真的麥克風和開發用的假音都走這裡 */
 function analyze(samples: Float32Array, sampleRate: number, nowMs: number) {
+  if (state.paused) return;
   const frame = analyzeTunerFrame(samples, sampleRate);
   const r = smoother.push(frame, nowMs);
   if (r.hz !== state.hz || r.live !== state.live || Math.abs(r.rms - state.rms) > 0.002) {
@@ -89,7 +92,7 @@ export async function startTuner() {
   if (live || state.status === 'requesting') return;
   if (tunerMockEnabled()) {
     smoother.reset();
-    patch({ ...OFF, status: 'on' });
+    patch({ ...OFF, status: 'on', paused: state.paused });
     return;
   }
   if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
@@ -140,7 +143,7 @@ export async function startTuner() {
     };
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pagehide', stopTuner);
-    patch({ ...OFF, status: 'on' });
+    patch({ ...OFF, status: 'on', paused: state.paused });
     session.raf = requestAnimationFrame(tick);
   } catch (e) {
     stream?.getTracks().forEach((t) => t.stop());
@@ -169,7 +172,33 @@ export function stopTuner() {
   token++;
   stopMockTone();
   teardown();
-  if (state !== OFF) patch(OFF);
+  // 參考音還在播的話，暫停照舊（計時器會恢復）；重新開麥克風也不會聽到它
+  if (state !== OFF) patch({ ...OFF, paused: state.paused });
+}
+
+// ───────────────────── 播參考音時暫停聆聽 ─────────────────────
+
+let pauseTimer: number | null = null;
+
+/**
+ * 從現在起 ms 毫秒內不分析麥克風（播參考音用）。讀數清掉、平滑器重來，
+ * 時間到自動恢復（麥克風沒開、沒有幀進來也一樣會恢復）。再呼叫一次會改成新的結束時間。
+ */
+export function pauseListening(ms: number) {
+  if (pauseTimer != null) window.clearTimeout(pauseTimer);
+  smoother.reset();
+  pauseTimer = window.setTimeout(resumeListening, Math.max(0, ms));
+  patch({ paused: true, hz: null, live: false, rms: 0 });
+}
+
+/** 馬上恢復分析（參考音提早停、換定弦、離開頁面） */
+export function resumeListening() {
+  if (pauseTimer != null) window.clearTimeout(pauseTimer);
+  pauseTimer = null;
+  if (!state.paused) return;
+  // 暫停前後的讀數不要接在一起
+  smoother.reset();
+  patch({ paused: false, hz: null, live: false });
 }
 
 /**
@@ -194,7 +223,7 @@ if (tunerMockEnabled()) {
     /** 合成撥弦 ms 毫秒（含漸弱），amp 是起音的大小；之後送安靜的幀 */
     tone(hz: number, ms = 1500, amp = 0.15) {
       stopMockTone();
-      if (state.status !== 'on') patch({ ...OFF, status: 'on' });
+      if (state.status !== 'on') patch({ ...OFF, status: 'on', paused: state.paused });
       const t0 = performance.now();
       const buf = new Float32Array(FFT);
       mockTimer = window.setInterval(() => {
