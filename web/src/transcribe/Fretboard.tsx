@@ -1,6 +1,6 @@
 /**
  * 吉他 / 烏克麗麗指板。一格一個音，點下去跟螢幕鍵盤一樣發聲並送進跟彈判定。
- * 第 0 列是 stringInstrument().open[0]（吉他低音 E、烏克麗麗高音 G）。
+ * 跟六線譜一樣，最細（最高）的弦在最上面：吉他由上而下 E4 B3 G3 D3 A2 E2，烏克麗麗 A4 E4 C4 G4。
  */
 import { Fragment, useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { pitchAt, placeOnFretboard, stringInstrument } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
@@ -22,16 +22,22 @@ interface Props {
   instrument: 'guitar' | 'ukulele';
   /** 目前這一組要彈的音 */
   pitches: number[];
+  /** 下一組的音：淡淡標出來，手可以先移過去 */
+  next?: number[];
   hit?: Set<number>;
   wrong?: Set<number>;
 }
 
 const EMPTY = new Set<number>();
+const NONE: number[] = [];
+/** 指板上有記號的品，數字加粗方便找位置 */
+const INLAYS = [3, 5, 7, 9, 12, 15];
 
-export function Fretboard({ instrument, pitches, hit = EMPTY, wrong = EMPTY }: Props) {
+export function Fretboard({ instrument, pitches, next = NONE, hit = EMPTY, wrong = EMPTY }: Props) {
   const inst = stringInstrument(instrument);
   const spots = inst ? placeOnFretboard(pitches, instrument) : [];
   const spotKey = new Set(spots.map((s) => `${s.string}:${s.fret}`));
+  const nextKey = new Set(inst && next.length ? placeOnFretboard(next, instrument).map((s) => `${s.string}:${s.fret}`) : []);
   const pointers = useRef(new Map<number, number>());
   const keys = useRef(new Set<number>());
 
@@ -86,11 +92,14 @@ export function Fretboard({ instrument, pitches, hit = EMPTY, wrong = EMPTY }: P
         <div className="fretboard-grid" style={{ gridTemplateColumns: `auto repeat(${frets + 1}, 42px)` }}>
           <span className="fretboard-corner" />
           {Array.from({ length: frets + 1 }, (_, fret) => (
-            <span key={fret} className="fretboard-fretnum">
+            <span key={fret} className={`fretboard-fretnum${INLAYS.includes(fret) ? ' inlay' : ''}`}>
               {fret === 0 ? '空' : fret}
             </span>
           ))}
-          {inst.open.map((open, stringIndex) => (
+          {inst.open
+            .map((open, stringIndex) => ({ open, stringIndex }))
+            .reverse()
+            .map(({ open, stringIndex }) => (
             <Fragment key={stringIndex}>
               <span className="fretboard-string">{pitchName(open)}</span>
               {Array.from({ length: frets + 1 }, (_, fret) => {
@@ -99,7 +108,9 @@ export function Fretboard({ instrument, pitches, hit = EMPTY, wrong = EMPTY }: P
                 const isWrong = wrong.has(pitch);
                 const isHit = spot && hit.has(pitch);
                 const isTarget = spot && !hit.has(pitch);
-                const cls = ['fretboard-cell', fret === 0 ? 'open' : '', isWrong ? 'wrong' : isHit ? 'hit' : isTarget ? 'target' : '']
+                const isNext = !spot && nextKey.has(`${stringIndex}:${fret}`);
+                const mark = isWrong ? 'wrong' : isHit ? 'hit' : isTarget ? 'target' : isNext ? 'next' : '';
+                const cls = ['fretboard-cell', fret === 0 ? 'open' : '', mark]
                   .filter(Boolean)
                   .join(' ');
                 return (

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Play with the microphone.** On the practice page, turn the microphone on and hum, whistle, or play one note at a time. A steady pitch becomes a key: it lights up, the built-in piano can sound it, and recording and play-along count it. Safari and iPhone / iPad can use this where Web MIDI is missing. Chords are still one note at a time. The mobile app (still 0.1.0) has the same control on the player; a new development build is required so the microphone permission is in the native project.
+- **Practice on guitar or ukulele.** Next to 「跟彈練習」, pick 鋼琴 / 吉他 / 烏克麗麗 and then the hand (piano) or 旋律 / 和弦 (guitar, ukulele). The whole player follows the instrument, not only play-along: the preview sound, staff, waterfall, piano roll, keyboard and full score all use the guitar or ukulele version. A fretboard, highest string on top like tab, shows where to play now and marks the next notes with a dashed ring. Transpose is applied before the notes are arranged. The transcribe page stays on piano so it lines up with the original audio. The sound is still the piano. Guitar and ukulele scores are not saved to practice records yet.
 
 ## [3.3.0] - 2026-12-09
 

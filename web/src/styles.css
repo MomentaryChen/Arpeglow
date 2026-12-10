@@ -1124,4 +1124,16 @@ body:has(.preview.stage-full) { overflow: hidden; }
 .fretboard-cell.hit::after { background: var(--ok-text); }
 .fretboard-cell.wrong { background: var(--danger-solid); }
 .fretboard-cell.wrong::after { background: var(--text); }
+.fretboard-cell.next::after {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 14px; height: 14px;
+  transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
+  border: 2px dashed var(--accent); opacity: 0.75;
+}
+.fretboard-fretnum.inlay { font-weight: 700; color: var(--accent); }
+.practice-setup .toggle-group + .tool-label { margin-left: 6px; }
+/* 滿版：指板照自己的高度，剩下的給譜和瀑布 */
+.preview.stage-full .stage-fit > .fretboard,
+.preview:fullscreen .stage-fit > .fretboard { flex: none; margin-bottom: 6px; }
+.preview.stage-full .fretboard-cell,
+.preview:fullscreen .fretboard-cell { height: 26px; }
 .practice-local { margin: 8px 0 0; line-height: 1.6; }
