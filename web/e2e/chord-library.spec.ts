@@ -55,6 +55,7 @@ test('新增、預覽（含看不懂的和弦）、儲存、出現在清單、�
   await expect(page.getByTestId('invalid-chords')).toContainText('第 5 行的「Xyz」');
   await expect(page.getByTestId('chord-summary')).toContainText('用到 4 個和弦');
   await expect(page.getByText('有還沒儲存的修改')).toBeVisible();
+  await expectNoMidi(page);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/editor-1280.png`, fullPage: true });
 
   // 移調：直接改原文
@@ -178,6 +179,8 @@ test('360px 手機版：不會橫向捲動，按鈕至少 44px', async ({ page }
   await sheetBox(page).fill('{key: G}\n副歌:\n[G]很長很長很長的一行歌詞[D]一直寫下去[Em]還沒結束[C]最後\n| G | D | Em | C |\n[Bad]錯');
   await expect(page.getByTestId('invalid-chords')).toBeVisible();
   expect(await noOverflow()).toBe(true);
+  const crumb = await page.getByRole('link', { name: '和弦練習' }).boundingBox();
+  expect(crumb!.height).toBeGreaterThanOrEqual(44);
   for (const name of ['取消', '儲存', '儲存並練習', '升半音', '降半音', '匯入檔案']) {
     const box = await page.getByRole('button', { name, exact: true }).boundingBox();
     expect(box!.height, name).toBeGreaterThanOrEqual(44);

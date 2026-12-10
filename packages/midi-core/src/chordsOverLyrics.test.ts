@@ -115,9 +115,26 @@ test('\\r\\n 換行與 tab 對齊', () => {
 
 test('網路上常見的和弦行寫法：分隔號、斜線、黏在一起的重複次數', () => {
   assert.equal(convertChordsOverLyrics('Intro: Em7 G Dsus4 A7sus4 (x2)'), 'Intro:\n| Em7 | G | Dsus4 | A7sus4 |\n{comment: x2}');
-  assert.equal(convertChordsOverLyrics('||: D - F#m - D - F#m'), '| D - F#m - D - F#m |'.replace(/ - /g, ' '));
+  assert.equal(convertChordsOverLyrics('||: D - F#m - D - F#m'), '| D | F#m | D | F#m |');
+  assert.equal(convertChordsOverLyrics('||: C G | Am F :||'), '| C G | Am F |');
   assert.equal(convertChordsOverLyrics('C // Am //'), '| C | Am |');
   assert.equal(convertChordsOverLyrics('Amx3 G'), '| Am | G |\n{comment: x3}');
   assert.equal(convertChordsOverLyrics('G, C, D'), '| G | C | D |');
   assert.equal(convertChordsOverLyrics('C → G → Am'), '| C | G | Am |');
+});
+
+test('「用到的和弦」與調弦不是要彈的小節，原樣保留', () => {
+  assert.equal(convertChordsOverLyrics('Chords: G C D Em'), 'Chords: G C D Em');
+  assert.equal(convertChordsOverLyrics('使用和弦：G C D Em'), '使用和弦：G C D Em');
+  assert.equal(convertChordsOverLyrics('Tuning: E A D G B E'), 'Tuning: E A D G B E');
+  assert.equal(convertChordsOverLyrics('E A D G B E'), 'E A D G B E');
+  assert.equal(looksLikeChordsOverLyrics('Chords: G C D Em\nE A D G B E'), false);
+});
+
+test('轉換後不會再提議：含 N.C. 或看不懂的字的小節行', () => {
+  for (const src of ['N.C. C G', 'C G Am Foo', 'Intro: C G (x2)', '||: D - F#m']) {
+    const once = convertChordsOverLyrics(src);
+    assert.equal(looksLikeChordsOverLyrics(once), false, src);
+    assert.equal(convertChordsOverLyrics(once), once, src);
+  }
 });

@@ -5,7 +5,7 @@
 .chord-lib-head h1 { margin: 6px 0 8px; font-size: 28px; }
 .chord-lib-lead { margin: 0 0 20px; color: var(--muted); line-height: 1.7; }
 .chord-crumb { margin: 0; font-size: 14px; color: var(--muted); }
-.chord-crumb a { color: var(--accent-text); display: inline-block; padding: 10px 0; }
+.chord-crumb a { color: var(--accent-text); display: inline-flex; align-items: center; min-height: 44px; }
 .chord-notice { margin: 0 0 16px; padding: 10px 14px; border-radius: 10px; background: var(--accent-soft); color: var(--text); font-size: 14px; line-height: 1.6; }
 .chord-note { margin: 12px 0; padding: 10px 14px; border-radius: 10px; font-size: 14px; line-height: 1.6; }
 .chord-note.warn { background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-border); }

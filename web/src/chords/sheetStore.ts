@@ -74,7 +74,9 @@ export class SheetStore {
       createdAt: old?.createdAt ?? t,
       updatedAt: t,
     };
-    if (draft.instrument) record.instrument = draft.instrument;
+    // 在鋼琴模式下編輯：沿用原本記的樂器
+    const instrument = draft.instrument ?? old?.instrument;
+    if (instrument) record.instrument = instrument;
     await this.backend.put(record);
     return record;
   }

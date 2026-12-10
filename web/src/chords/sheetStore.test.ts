@@ -61,3 +61,10 @@ test('讀不到的 id 回 undefined', async () => {
   const { store } = makeStore();
   assert.equal(await store.get('nope'), undefined);
 });
+
+test('更新時沒給樂器：沿用原本的', async () => {
+  const { store } = makeStore();
+  const a = await store.save({ title: 'a', text: '', instrument: 'ukulele' });
+  const b = await store.save({ id: a.id, title: 'a', text: 'x' });
+  assert.equal(b.instrument, 'ukulele');
+});

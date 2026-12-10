@@ -124,6 +124,10 @@ interface ChordLine {
   tokens: Token[];
 }
 
+/** 「用到的和弦」「調弦」這種標籤後面的和弦不是要彈的段落，整行當文字 */
+const NOT_PLAYED_LABEL = /^(?:chords?|chords used|tuning|和弦|使用和弦|用到的和弦|和弦表|調弦|定弦|调弦|調音|调音)$/i;
+const TUNING_LINES = new Set(['E A D G B E', 'G C E A', 'D A D G B E', 'D G B E']);
+
 const LABEL_RE = /^(\s*)([^\s:：|[\]{}]{1,12})\s*[:：]\s*(.*)$/;
 
 /**
@@ -134,6 +138,8 @@ const LABEL_RE = /^(\s*)([^\s:：|[\]{}]{1,12})\s*[:：]\s*(.*)$/;
 function chordLine(line: string): ChordLine | null {
   if (!line.trim() || /[[\]{}]/.test(line) || line.trim().startsWith('#')) return null;
   const tokens = tokenize(line);
+  // 調弦（E A D G B E、G C E A）不是和弦
+  if (TUNING_LINES.has(tokens.map((t) => t.text).join(' '))) return null;
   const check = (ts: Token[]) => {
     const chords = ts.filter((t) => t.kind === 'chord').length;
     const others = ts.filter((t) => t.kind === 'other' && t.text !== 'N.C.').length;
@@ -143,6 +149,7 @@ function chordLine(line: string): ChordLine | null {
   };
   // 帶標籤：`前奏: C G Am F`、`Intro：| C | G |`（先看標籤，不然標籤會被當成一個看不懂的字）
   const m = LABEL_RE.exec(line);
+  if (m && NOT_PLAYED_LABEL.test(m[2])) return null;
   if (m && !isChordName(m[2]) && m[3].trim()) {
     // 標籤行只會變成小節行，欄位不重要
     const rest = tokenize(m[3]);
@@ -210,7 +217,11 @@ function mergeIntoLyrics(chords: Token[], lyric: string): string {
 /** 沒有歌詞的和弦行 → 小節行（加上重複記號的註解） */
 function toBars(line: ChordLine): string[] {
   const bars: string[][] = [[]];
-  const hasPipes = line.tokens.some((t) => t.text === '|');
+  // 只有夾在和弦之間的 | 才算分小節（開頭的 `||:`、結尾的 `|` 不算）
+  const isChord = (t: Token) => t.kind === 'chord' || t.kind === 'other';
+  const hasPipes = line.tokens.some(
+    (t, i) => t.text === '|' && line.tokens.slice(0, i).some(isChord) && line.tokens.slice(i + 1).some(isChord),
+  );
   const repeats: string[] = [];
   for (const t of line.tokens) {
     if (t.text === '|') {
@@ -260,15 +271,15 @@ function hasInlineChords(text: string): boolean {
 
 /**
  * 這段文字看起來是「和弦在歌詞上一行」的寫法嗎？
- * 條件：沒有行內和弦 `[C]`，而且至少有一行不是以 `|` 開頭的和弦行。
+ * 條件：沒有行內和弦 `[C]`、至少有一行和弦行（不算本來就看得懂的小節行），而且轉換真的會改變內容。
  * 轉換後的結果一定回傳 false。
  */
 export function looksLikeChordsOverLyrics(text: string): boolean {
   if (hasInlineChords(text)) return false;
-  return text
-    .replace(/\r\n?/g, '\n')
-    .split('\n')
-    .some((l) => !isCleanBarLine(l) && chordLine(l) !== null);
+  const lines = text.replace(/\r\n?/g, '\n').split('\n');
+  if (!lines.some((l) => !isCleanBarLine(l) && chordLine(l) !== null)) return false;
+  // 轉換後完全一樣（例如已經轉過、只剩 `| N.C. | C |`）就不用再提議
+  return convertChordsOverLyrics(text) !== lines.map((l) => l.replace(/\s+$/, '')).join('\n');
 }
 
 /** 把「和弦在歌詞上一行」的譜轉成行內和弦語法。看不懂的行原樣保留；不會丟例外 */
