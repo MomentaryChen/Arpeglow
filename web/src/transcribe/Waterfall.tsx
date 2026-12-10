@@ -3,8 +3,8 @@ import type { Note } from './engine';
 import { keyRect } from './PianoKeyboard';
 import { HAND_SPLIT, type Practice } from '@arpeglow/midi-core/practice'; // pragma: allowlist secret
 import { useTheme } from '../theme';
-import { FrameBudget, firstSounding, fxLevel, quantizeBlur, type FxPref } from './waterfallFx';
-import { clearGlowSprites, drawDot, drawFadeUp, drawGlow, drawRadialUp } from './waterfallSprites';
+import { FrameBudget, LABEL_SIZES, firstSounding, fxLevel, pickLabelSize, quantizeBlur, type FxPref } from './waterfallFx';
+import { clearGlowSprites, drawDot, drawFadeUp, drawGlow, drawRadialUp, LabelAtlas, type LabelSlot } from './waterfallSprites';
 
 /** 一種狀態的顏色：base 音符本體、hi 高光、rgb 光暈、spark 火花（後兩個是 "r,g,b"，方便配不同透明度）；fill 是 rgb(...)，先組好不用每格拼字串 */
 interface Tone {
@@ -80,6 +80,8 @@ interface Props {
   effects?: FxPref;
   /** auto 模式下因為畫面太慢自動改成簡潔特效時呼叫一次 */
   onAutoSimple?: () => void;
+  /** 音符上標的音名：12 個音級（C 開始）的名字；null = 不標。音高已經是移調後的，標的就是要按的鍵 */
+  labels?: readonly string[] | null;
 }
 
 /** 這次開網頁已經自動降級過：換一首曲子（元件重新掛載）不用再卡兩秒重新判斷。不寫進 localStorage */
@@ -153,6 +155,11 @@ interface Fx {
   prevWrong: Set<number>;
   animating: boolean;
   raf: number;
+  /** 音名：labels 或像素倍率變了就換新的 atlas；用到哪個音級才取。labelTable[音級][字級] */
+  labelKey: readonly string[] | null;
+  atlas: LabelAtlas | null;
+  labelTable: (LabelSlot[] | undefined)[];
+  labelW: (number[] | undefined)[];
 }
 
 type Kind = 'plain' | 'lit' | 'target';
@@ -186,7 +193,7 @@ const reduceMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-red
  * 效能：每格不建漸層、不用 shadowBlur（手機上很慢），光都是預先畫好的 sprite 用 drawImage 貼；
  * 粒子、閃光用固定的池子；只看畫面內的音符。effects 是 auto 時，連續兩秒一格超過 20 ms 就自動改簡潔特效。
  */
-export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice = null, waiting = false, paused = false, quiet = null, running = false, effects = 'auto', onAutoSimple }: Props) {
+export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice = null, waiting = false, paused = false, quiet = null, running = false, effects = 'auto', onAutoSimple, labels = null }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ w: 720, h: 320 });
@@ -195,8 +202,8 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
   const level = fxLevel(effects, autoSimple, !!reduceMotion?.matches);
 
   // 每一格都讀最新的值（Practice 的 hit / wrong 是原地修改的，不能當 effect 的依賴）
-  const latest = useRef({ notes, position, pxPerSec, live, practice, waiting, paused, quiet, size, theme, running, effects, autoSimple, onAutoSimple });
-  latest.current = { notes, position, pxPerSec, live, practice, waiting, paused, quiet, size, theme, running, effects, autoSimple, onAutoSimple };
+  const latest = useRef({ notes, position, pxPerSec, live, practice, waiting, paused, quiet, size, theme, running, effects, autoSimple, onAutoSimple, labels });
+  latest.current = { notes, position, pxPerSec, live, practice, waiting, paused, quiet, size, theme, running, effects, autoSimple, onAutoSimple, labels };
   const fx = useRef<Fx>({
     particles: Array.from({ length: MAX_PARTICLES }, newParticle),
     nParticles: 0,
@@ -222,6 +229,10 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
     prevWrong: new Set(),
     animating: false,
     raf: 0,
+    labelKey: null,
+    atlas: null,
+    labelTable: [],
+    labelW: [],
   });
 
   useEffect(() => {
@@ -270,6 +281,15 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
       f.dpr = dpr;
       clearGlowSprites();
     }
+    // 音名：每個音級第一次用到時畫進 atlas，之後畫音符只查表，不組字串、不量字
+    const labels = s.labels;
+    if (labels !== f.labelKey || (labels && f.atlas?.dpr !== dpr)) {
+      f.labelTable = [];
+      f.labelW = [];
+      f.labelKey = labels;
+      f.atlas = labels ? new LabelAtlas(LABEL_SIZES, dpr) : null;
+    }
+    const atlas = f.atlas;
     const g = cv.getContext('2d')!;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.globalCompositeOperation = 'source-over';
@@ -456,6 +476,24 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
           g.beginPath();
           g.roundRect(x - 1, y - 1, w + 2, h + 2, rad + 1);
           g.stroke();
+        }
+        // 音名：貼在最先碰到琴鍵的那一頭；太窄（黑鍵上的長唱名）或太短的音不標
+        if (labels && atlas) {
+          const pc = n.pitch % 12;
+          let row = f.labelTable[pc];
+          if (!row) {
+            row = f.labelTable[pc] = LABEL_SIZES.map((_, i) => atlas.slot(pc, i, labels[pc]));
+            f.labelW[pc] = row.map((sp) => sp.w);
+          }
+          const li = pickLabelSize(w, h, f.labelW[pc]!);
+          if (li >= 0) {
+            const sp = row[li];
+            g.globalAlpha = Math.max(alpha, 0.55);
+            // 對齊裝置像素：貼上去不用重新取樣，字也比較銳利
+            const dx = Math.round((x + (w - sp.w) / 2) * dpr) / dpr;
+            const dy = Math.round((yBottom - sp.h - 2) * dpr) / dpr;
+            g.drawImage(atlas.cv, sp.sx, sp.sy, sp.sw, sp.sh, dx, dy, sp.w, sp.h);
+          }
         }
         g.globalAlpha = 1;
 

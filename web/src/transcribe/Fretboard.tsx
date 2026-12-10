@@ -5,13 +5,13 @@
 import { Fragment, useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { pitchAt, placeOnFretboard, stringInstrument } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
 import { fingerName } from '@arpeglow/midi-core/fingerNumbers'; // pragma: allowlist secret
+import { noteLabel } from '@arpeglow/midi-core/noteNames'; // pragma: allowlist secret
 import type { SpotLike } from './instrumentNotes';
 import { pressScreenKey, releaseScreenKey } from './screenPiano';
 
-const NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
-
+/** 音名（升降取常見寫法：C♯ E♭ F♯ A♭ B♭），例如 E2、B♭3 */
 export function pitchName(pitch: number): string {
-  return `${NAMES[pitch % 12]}${Math.floor(pitch / 12) - 1}`;
+  return noteLabel(pitch, { spelling: 'common' });
 }
 
 /** `E2弦 空弦`、`B3弦 1品`。名字是空弦音高，不是這一格按下去的音 */

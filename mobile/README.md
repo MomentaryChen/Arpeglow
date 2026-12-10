@@ -229,6 +229,6 @@ Also mocked / not yet done:
 ## Credits
 
 Piano samples: **Salamander Grand Piano V3** by Alexander Holm, licensed under
-[CC BY 3.0](http://creativecommons.org/licenses/by/3.0/) — downmixed to mono, trimmed to 5 s and re-encoded for this
+[CC BY 3.0](http://creativecommons.org/licenses/by/3.0/) — downmixed to mono, trimmed by register (14 s in the bass, up to 12 s in the middle, the whole recording at the top) and re-encoded for this
 project (see `web/public/samples/piano/LICENSE.txt`; the app bundles those same files). The credit is also shown on
 the app's home screen.

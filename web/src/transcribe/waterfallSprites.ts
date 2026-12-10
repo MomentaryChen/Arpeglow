@@ -140,3 +140,68 @@ export function drawGlow(g: CanvasRenderingContext2D, rgb: string, blur: number,
 export function clearGlowSprites() {
   glows.clear();
 }
+
+/** 音名在 atlas 裡的位置：來源（裝置像素）與貼上去的大小（CSS px） */
+export interface LabelSlot {
+  sx: number;
+  sy: number;
+  sw: number;
+  sh: number;
+  w: number;
+  h: number;
+}
+
+/** 一格的寬（CSS px）：最長的 Sol♯ 10 px 字也放得下 */
+const SLOT_W = 40;
+const labelFont = (size: number) => `600 ${size}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+
+/**
+ * 音名 atlas：12 個音級 × 每種字級，全部畫在同一張 canvas 上（一列一種字級），
+ * 每格只貼這一張的一小塊，不用切換幾十張小圖。白字加深色描邊，深淺色主題、亮著的音上都看得清楚。
+ * 用到哪個音名才畫那一格；音名或像素倍率變了就換一張新的。
+ */
+export class LabelAtlas {
+  readonly cv: Sprite;
+  private readonly g: CanvasRenderingContext2D;
+  private readonly slots: (LabelSlot | undefined)[] = [];
+  private readonly rowY: number[] = [];
+
+  constructor(
+    private readonly sizes: readonly number[],
+    readonly dpr: number,
+  ) {
+    let y = 0;
+    for (const size of sizes) {
+      this.rowY.push(y);
+      y += size + 3;
+    }
+    [this.cv, this.g] = makeCanvas(SLOT_W * 12 * dpr, y * dpr);
+  }
+
+  /** 音級 pc、第 sizeIdx 種字級的音名 text；第一次用到時才畫 */
+  slot(pc: number, sizeIdx: number, text: string): LabelSlot {
+    const k = sizeIdx * 12 + pc;
+    let s = this.slots[k];
+    if (s) return s;
+    const { g, dpr } = this;
+    const size = this.sizes[sizeIdx];
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.font = labelFont(size);
+    const w = Math.min(SLOT_W, Math.ceil(g.measureText(text).width) + 3);
+    const h = size + 3;
+    const x0 = pc * SLOT_W;
+    const y0 = this.rowY[sizeIdx];
+    g.clearRect(x0, y0, SLOT_W, h);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    g.lineWidth = 2.5;
+    g.strokeStyle = 'rgba(0,0,0,0.6)';
+    g.strokeText(text, x0 + w / 2, y0 + h / 2 + 0.5);
+    g.fillStyle = '#fff';
+    g.fillText(text, x0 + w / 2, y0 + h / 2 + 0.5);
+    s = { sx: x0 * dpr, sy: y0 * dpr, sw: w * dpr, sh: h * dpr, w, h };
+    this.slots[k] = s;
+    return s;
+  }
+}

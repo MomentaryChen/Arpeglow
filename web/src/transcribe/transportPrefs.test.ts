@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { clampStageZoom, loadFallEffects, saveFallEffects, loadListenHand, loadRate, loadStageZoom, loadTranspose, loadVolume, saveListenHand } from './transportPrefs.ts';
+import { clampStageZoom, loadFallEffects, saveFallEffects, loadListenHand, loadRate, loadStageZoom, loadTranspose, loadVolume, saveListenHand, loadNoteNames, saveNoteNames } from './transportPrefs.ts';
 
 test('沒記過速度、音量、移調時用原速、原音量、原調', () => {
   assert.equal(loadRate(), 1);
@@ -65,6 +65,36 @@ test('瀑布特效：沒記過是 auto，只認 full / simple', () => {
     assert.equal(loadFallEffects(), 'full');
     store.set('yt2midi.fallEffects', 'fancy');
     assert.equal(loadFallEffects(), 'auto');
+  } finally {
+    if (prev === undefined) {
+      Reflect.deleteProperty(globalThis, 'localStorage');
+    } else {
+      Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: prev });
+    }
+  }
+});
+
+test('音名：沒記過是 off，只認 letter / solfege', () => {
+  assert.equal(loadNoteNames(), 'off');
+  const store = new Map<string, string>();
+  const prev = globalThis.localStorage;
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (k: string) => (store.has(k) ? store.get(k)! : null),
+      setItem: (k: string, v: string) => void store.set(k, v),
+    },
+  });
+  try {
+    saveNoteNames('letter');
+    assert.equal(store.get('yt2midi.noteNames'), 'letter');
+    assert.equal(loadNoteNames(), 'letter');
+    saveNoteNames('solfege');
+    assert.equal(loadNoteNames(), 'solfege');
+    saveNoteNames('off');
+    assert.equal(loadNoteNames(), 'off');
+    store.set('yt2midi.noteNames', 'roman');
+    assert.equal(loadNoteNames(), 'off');
   } finally {
     if (prev === undefined) {
       Reflect.deleteProperty(globalThis, 'localStorage');
