@@ -2,6 +2,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import { TtlCache } from './cache.js';
 import type { Db } from './db.js';
 import { buildQuery, type SearchResponse } from './youtube.js';
+import { PROFILES, type SearchProfile } from './searchProfiles.js';
 
 /**
  * 搜尋結果快取（兩層）
@@ -59,9 +60,18 @@ export function normalizeQuery(q: string): string {
   return q.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
+/**
+ * 快取看的樂器設定：key 的命名空間與查詢字串。
+ * 鋼琴的 cacheNamespace 是 null，key 與以前逐字相同；其他樂器的 key 多一段「樂器:」。
+ */
+export type CacheScope = Pick<SearchProfile, 'cacheNamespace' | 'buildQuery'>;
+
+/** 沒指定樂器 = 鋼琴（原本的行為） */
+const PIANO_SCOPE: CacheScope = { cacheNamespace: null, buildQuery };
+
 /** 快取 key 與 search_cache.query 欄位用的查詢字串：實際送給 YouTube 的查詢，再正規化 */
-export function cacheQuery(input: string): string {
-  return normalizeQuery(buildQuery(input));
+export function cacheQuery(input: string, scope: CacheScope = PIANO_SCOPE): string {
+  return normalizeQuery(scope.buildQuery(input));
 }
 
 export class SearchCache {
@@ -89,8 +99,9 @@ export class SearchCache {
    */
   static readonly VERSION = 'v5';
 
-  key(query: string, pageToken?: string) {
-    return `${SearchCache.VERSION}:${cacheQuery(query)}|${pageToken ?? ''}`;
+  key(query: string, pageToken?: string, scope: CacheScope = PIANO_SCOPE) {
+    const ns = scope.cacheNamespace ? `${scope.cacheNamespace}:` : '';
+    return `${SearchCache.VERSION}:${ns}${cacheQuery(query, scope)}|${pageToken ?? ''}`;
   }
 
   /**
@@ -101,6 +112,7 @@ export class SearchCache {
    * L2 只剩過期資料時直接回傳（source = 'stale'），並在背景更新；背景更新只呼叫 refresh.beforeRefresh。
    * local（只用在第一頁）：L1/L2/in-flight 都沒有時，打 YouTube 之前先試站內目錄；
    * 有結果就回傳（source = 'catalog'），不寫入 L1/L2（目錄資料的 30 天期限以 videos.updated_at 為準，不能被重設）。
+   * scope：樂器的搜尋設定（見 searchProfiles.ts），決定 key 的命名空間；沒給 = 鋼琴。
    */
   async get(
     query: string,
@@ -109,8 +121,10 @@ export class SearchCache {
     beforeFetch?: () => void,
     refresh?: RefreshHooks,
     local?: LocalLookup,
+    scope: CacheScope = PIANO_SCOPE,
   ): Promise<{ value: CachedSearch; source: CacheSource }> {
-    const key = this.key(query, pageToken);
+    const key = this.key(query, pageToken, scope);
+    const storedQuery = cacheQuery(query, scope);
 
     const mem = this.l1.get(key);
     if (mem) {
@@ -125,7 +139,7 @@ export class SearchCache {
     }
     if (fromDb) {
       // 過期但還在保存上限內：先回舊資料，背景更新（舊資料不放進 L1，下一個請求才會再檢查是否已更新）
-      this.revalidate(key, query, pageToken, fetcher, refresh);
+      this.revalidate(key, storedQuery, pageToken, fetcher, refresh);
       return { value: fromDb.value, source: 'stale' };
     }
 
@@ -150,7 +164,7 @@ export class SearchCache {
       const pending = fetcher()
         .then((value) => {
           this.l1.set(key, value);
-          this.writeL2(key, cacheQuery(query), pageToken, value);
+          this.writeL2(key, storedQuery, pageToken, value);
           return value;
         })
         .finally(() => this.inflight.delete(key));
@@ -165,7 +179,7 @@ export class SearchCache {
    */
   private revalidate(
     key: string,
-    query: string,
+    storedQuery: string,
     pageToken: string | undefined,
     fetcher: () => Promise<CachedSearch>,
     hooks: RefreshHooks | undefined,
@@ -179,7 +193,7 @@ export class SearchCache {
     const pending = fetcher()
       .then((value) => {
         this.l1.set(key, value);
-        this.writeL2(key, cacheQuery(query), pageToken, value);
+        this.writeL2(key, storedQuery, pageToken, value);
         try {
           hooks?.onRefresh?.(value);
         } catch (err) {
@@ -270,14 +284,16 @@ export class SearchCache {
     );
   }
 
-  /** 清除快取：給 query 只清該關鍵字（所有分頁），不給則全部清除 */
+  /** 清除快取：給 query 只清該關鍵字（所有樂器、所有分頁），不給則全部清除 */
   async purge(query?: string): Promise<{ memory: number; database: number | null }> {
-    const nq = query ? cacheQuery(query) : null;
-    const prefix = `${SearchCache.VERSION}:${nq}|`;
-    const memory = this.l1.deleteWhere((k) => nq === null || k.startsWith(prefix));
+    const scopes: CacheScope[] = Object.values(PROFILES);
+    const queries = query ? [...new Set(scopes.map((s) => cacheQuery(query, s)))] : null;
+    // key 的結尾是「|分頁 token」，第一頁的 key 就是所有分頁共用的前綴
+    const prefixes = query ? scopes.map((s) => this.key(query, undefined, s)) : null;
+    const memory = this.l1.deleteWhere((k) => prefixes === null || prefixes.some((pre) => k.startsWith(pre)));
     const database = await this.db.read(async (p) => {
-      const r = nq
-        ? await p.query(`DELETE FROM search_cache WHERE query = $1`, [nq])
+      const r = queries
+        ? await p.query(`DELETE FROM search_cache WHERE query = ANY($1)`, [queries])
         : await p.query(`DELETE FROM search_cache`);
       return r.rowCount ?? 0;
     });

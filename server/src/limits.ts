@@ -112,9 +112,18 @@ export const QUOTA_COUNTED_SQL = `type = 'search' AND cached = false
                  OR (left(error_code, ${YOUTUBE_CODE_PREFIX.length}) = '${YOUTUBE_CODE_PREFIX}'
                      AND error_code NOT IN (${sqlList(QUOTA_NOT_REACHED_CODES)})))`;
 
+/**
+ * 單支影片查詢（videos.list，1 unit）折合成「一次搜尋」的次數。
+ * 每日預算以搜尋次數計（一次搜尋 ≈ search.list 100 units + videos.list 1 unit），
+ * 所以每 100 次單支查詢算一次搜尋。
+ */
+export const LOOKUPS_PER_SEARCH = 100;
+
 export class QuotaGuard {
   private day = ptDay();
   private used = 0;
+  /** 今天的單支影片查詢次數（「從說明匯入和弦」，見 routes/search.ts）；只在記憶體，重啟歸零 */
+  private lookups = 0;
   private exhaustedDay: string | null = null;
 
   constructor(private budget: number) {}
@@ -145,6 +154,7 @@ export class QuotaGuard {
     if (d !== this.day) {
       this.day = d;
       this.used = 0;
+      this.lookups = 0;
       this.exhaustedDay = null;
     }
   }
@@ -169,6 +179,16 @@ export class QuotaGuard {
     return this.day;
   }
 
+  /**
+   * 記一次 1 unit 的單支影片查詢（已經送到 YouTube 才呼叫）；每 LOOKUPS_PER_SEARCH 次算進一次搜尋。
+   * 不寫 events 表，所以重啟後 seed() 讀不回來（最多少算 LOOKUPS_PER_SEARCH 次以內的零頭與當天的查詢）。
+   */
+  spendLookup(): void {
+    this.roll();
+    this.lookups++;
+    if (this.lookups % LOOKUPS_PER_SEARCH === 0) this.used++;
+  }
+
   /** 打 YouTube 的結果依 countsAgainstQuota 不算時退回；已經跨日就不退（新的一天沒扣過） */
   refund(day: string): void {
     this.roll();
@@ -186,6 +206,7 @@ export class QuotaGuard {
     return {
       day: this.day,
       used: this.used,
+      lookups: this.lookups,
       budget: this.budget,
       exhausted: this.exhaustedDay === this.day,
       resetsInSec: secondsUntilPtMidnight(),
