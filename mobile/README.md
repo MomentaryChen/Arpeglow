@@ -53,7 +53,7 @@ the amber accent, and no MIDI on any of its screens.
   line, 練習 / 🎧 試聽 (practise / listen), restart. The screen stays awake while playing (expo-keep-awake).
 - **Sound**: the metronome and the strums use the web's synthesised plucked-string voice (Karplus–Strong, no samples),
   ported onto `react-native-audio-api`. Tones are rendered in JS, one per timer tick in the background (「和弦聲準備中」),
-  because Hermes renders much slower than a browser; a strum that needs a tone not rendered yet renders it on the spot.
+  because Hermes renders much slower than a browser; until all tones of the song are ready only the metronome plays.
 - **Storage**: sheets are a JSON file (`chord-sheets.json`) and small settings (`settings.json`: the instrument under
   `arpeglow.instrument`, play-along preferences under `yt2midi.chordPlay`) in the app's documents folder
   (expo-file-system). The sheet record has the same fields as the web's IndexedDB record. If the file system fails the

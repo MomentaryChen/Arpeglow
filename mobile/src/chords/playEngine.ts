@@ -351,8 +351,8 @@ export class PlayEngine {
     }
     if (this.scheduled.length > 32) this.scheduled.splice(0, this.scheduled.length - 32);
     if (this.strummer) {
-      if (this.cfg.chordSound) this.strummer.pump(this.anchor, horizon, this.runStart, this.cfg.totalBeats, this.cfg.loop);
-      // 關著的時候游標也往前走，打開時才不會補刷一堆
+      // 和弦聲還在背景準備時先不刷（不在這裡同步算音，免得卡住節拍器）；關著的時候游標也往前走，打開時才不會補刷一堆
+      if (this.cfg.chordSound && this.strummer.warming === 0) this.strummer.pump(this.anchor, horizon, this.runStart, this.cfg.totalBeats, this.cfg.loop);
       else this.strummer.reset(to);
     }
   }

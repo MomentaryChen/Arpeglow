@@ -32,9 +32,9 @@ export default function App() {
   }, []);
   // connect to MIDI right away (the fake access today; the native module later asks no permission on iOS / Android)
   useEffect(() => void connectMidi(), []);
-  // Android 返回鍵：回首頁（和弦編輯頁自己會問要不要存，這裡先回首頁的清單）
+  // Android 返回鍵：回首頁（和弦編輯頁自己處理，先問要不要存）
   useEffect(() => {
-    if (route.name === 'home') return;
+    if (route.name === 'home' || route.name === 'chordEdit') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       setRoute({ name: 'home' });
       return true;

@@ -73,6 +73,8 @@ export function ChordPlayScreen({ source, initialListen, onBack }: { source: Pla
   const { profile } = useInstrument();
   const { width, height } = useWindowDimensions();
   const wide = width >= 900;
+  /** 控制區放左邊、譜放右邊：橫放（手機橫拿也是）或夠寬的螢幕 */
+  const side = wide || width > height;
   const base: ChordSheet = useMemo(() => parseChordSheet(source.text), [source.text]);
   const modeInstrument = chordInstrument(profile);
   const [localInstrument, setLocalInstrument] = useState<ShapeInstrument>(source.instrument ?? 'guitar');
@@ -279,6 +281,10 @@ export function ChordPlayScreen({ source, initialListen, onBack }: { source: Pla
     [events, loop],
   );
 
+  // 同一個和弦時傳同一個物件，譜才不會每一拍整份重畫
+  const curSegment = cur?.segment ?? -1;
+  const cursor = useMemo(() => (curLine >= 0 && !counting ? { line: curLine, segment: curSegment } : null), [curLine, curSegment, counting]);
+
   const loopLine = cur ? cur.line : -1;
   const toggleLoop = () => {
     if (loop) setLoop(null);
@@ -302,7 +308,7 @@ export function ChordPlayScreen({ source, initialListen, onBack }: { source: Pla
             : listening
               ? '按播放開始試聽。'
               : '按播放開始，會先數預備拍、刷出和弦聲；只想聽聽看就選「試聽」。';
-  const diagramSize = wide ? 1.5 : width < 420 ? 1 : 1.2;
+  const diagramSize = wide && height >= 700 ? 1.5 : height < 500 || width < 420 ? 0.9 : 1.2;
 
   const settingsPanel = (
     <View style={styles.settings}>
@@ -362,8 +368,20 @@ export function ChordPlayScreen({ source, initialListen, onBack }: { source: Pla
         />
       </View>
 
-      <View style={[styles.stage, wide && { flexDirection: 'row' }]}>
-        <View style={[styles.now, wide && { width: 460 }]}>
+      <View style={[styles.stage, side && { flexDirection: 'row' }]}>
+        <ScrollView style={[side ? { width: Math.min(460, width * 0.48), flexGrow: 0 } : { maxHeight: height * 0.55, flexGrow: 0 }]} contentContainerStyle={styles.now}>
+          <View style={styles.row}>
+            <Button label={playing ? '❚❚ 暫停' : '▶ 播放'} primary accent={amber} onPress={toggle} disabled={!events.length} style={{ minWidth: 104 }} />
+            <Button label="⏮" onPress={restart} accessibilityLabel="從頭開始" />
+            <Button label={loop ? '🔁 重複中' : '🔁 重複這一行'} onPress={toggleLoop} disabled={!loop && loopLine < 0} accessibilityLabel={loop ? '取消重複' : '重複目前這一行'} />
+          </View>
+          <View style={styles.row}>
+            <Text style={styles.fieldLabel}>速度</Text>
+            <Button label="−" onPress={() => setTempo((t) => clampTempo(Math.max(MIN_TEMPO, t - TEMPO_STEP)))} accessibilityLabel="慢一點" />
+            <Text style={styles.value}>{tempo} BPM</Text>
+            <Button label="+" onPress={() => setTempo((t) => clampTempo(Math.min(MAX_TEMPO, t + TEMPO_STEP)))} accessibilityLabel="快一點" />
+            <Button label={showSettings ? '收起設定' : '⚙ 設定'} onPress={() => setShowSettings((v) => !v)} />
+          </View>
           <View style={styles.chordPair}>
             <View style={styles.chordBox}>
               <Text style={ui.small}>{counting ? '準備' : '現在'}</Text>
@@ -392,23 +410,11 @@ export function ChordPlayScreen({ source, initialListen, onBack }: { source: Pla
           <Text style={styles.status}>{status}</Text>
           {chordSoundOn && warming > 0 && <Text style={ui.small}>和弦聲準備中…（還有 {warming} 個音）</Text>}
           {view.invalid.length > 0 && <Text style={styles.warn}>看不懂的和弦會跳過：{view.invalid.join('、')}</Text>}
-          <View style={styles.row}>
-            <Button label={playing ? '❚❚ 暫停' : '▶ 播放'} primary accent={amber} onPress={toggle} disabled={!events.length} style={{ minWidth: 104 }} />
-            <Button label="⏮" onPress={restart} accessibilityLabel="從頭開始" />
-            <Button label={loop ? '🔁 重複中' : '🔁 重複這一行'} onPress={toggleLoop} disabled={!loop && loopLine < 0} accessibilityLabel={loop ? '取消重複' : '重複目前這一行'} />
-          </View>
-          <View style={styles.row}>
-            <Text style={styles.fieldLabel}>速度</Text>
-            <Button label="−" onPress={() => setTempo((t) => clampTempo(Math.max(MIN_TEMPO, t - TEMPO_STEP)))} accessibilityLabel="慢一點" />
-            <Text style={styles.value}>{tempo} BPM</Text>
-            <Button label="+" onPress={() => setTempo((t) => clampTempo(Math.min(MAX_TEMPO, t + TEMPO_STEP)))} accessibilityLabel="快一點" />
-            <Button label={showSettings ? '收起設定' : '⚙ 設定'} onPress={() => setShowSettings((v) => !v)} />
-          </View>
           {showSettings && settingsPanel}
-        </View>
+        </ScrollView>
 
         <ScrollView ref={scrollRef} style={styles.sheet} contentContainerStyle={{ padding: 14, paddingBottom: height * 0.4 }} onLayout={(e) => setSheetH(e.nativeEvent.layout.height)}>
-          <SheetView lines={view.sheet.lines} current={cur && !counting ? { line: cur.line, segment: cur.segment } : null} loopLine={loop?.line ?? null} onLineLayout={onLineLayout} onPressSegment={onPressSegment} scale={wide ? 1.15 : 1} />
+          <SheetView lines={view.sheet.lines} current={cursor} loopLine={loop?.line ?? null} onLineLayout={onLineLayout} onPressSegment={onPressSegment} scale={wide ? 1.15 : 1} />
         </ScrollView>
       </View>
     </View>

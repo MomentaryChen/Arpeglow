@@ -119,6 +119,17 @@ test('和弦聲：一次算一個音，不在換歌時一口氣算完；播放�
   assert.equal(ctx.buffersMade, made);
 });
 
+test('和弦聲還沒準備好：先只有節拍器，不在播放中同步算音', async () => {
+  const { e, ctx, step } = setup({ chordSound: true, bpm: 120 });
+  e.prime();
+  e.setStrumSong(song());
+  await e.play(0, 0);
+  step(0.025);
+  assert.equal(ctx.started.filter((s) => s.kind === 'buffer').length, 0);
+  assert.ok(ctx.started.some((s) => s.kind === 'osc'));
+  assert.ok(ctx.buffersMade <= 1);
+});
+
 test('離開頁面：停下來、拔掉輸出，不碰共用的 AudioContext', async () => {
   const { e, ctx, step } = setup();
   await e.play(0, 0);

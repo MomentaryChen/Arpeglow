@@ -2,8 +2,8 @@
  * 新增 / 編輯和弦譜：貼上原文、即時預覽、「和弦在歌詞上一行」的譜提議轉換、存在這台裝置上。
  * 對應網頁的 /chords/edit（web/src/chords/ChordEditorPage.tsx）。
  */
-import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, BackHandler, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { parseChordSheet } from '@arpeglow/midi-core/chordSheet';
 import { convertChordsOverLyrics, looksLikeChordsOverLyrics } from '@arpeglow/midi-core/chordsOverLyrics';
 import type { ChordSheetRecord } from '../../chords/sheetStore';
@@ -37,6 +37,7 @@ export function ChordEditorScreen({
   const [declined, setDeclined] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [savedNote, setSavedNote] = useState(false);
   const { width } = useWindowDimensions();
   const wide = width >= 900;
 
@@ -77,6 +78,17 @@ export function ChordEditorScreen({
     ]);
   };
 
+  // Android 返回鍵：跟「‹ 和弦譜」一樣，有沒存的修改先問
+  const backRef = useRef(back);
+  backRef.current = back;
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      backRef.current();
+      return true;
+    });
+    return () => sub.remove();
+  }, []);
+
   async function save(play: boolean) {
     if (!text.trim()) {
       setError('先貼上或輸入和弦譜。');
@@ -88,6 +100,10 @@ export function ChordEditorScreen({
       const record = await store.save({ id: id ?? undefined, title: sheetTitle(title, text), text, instrument });
       setSaved({ title: record.title, text: record.text });
       setTitle(record.title);
+      if (!play) {
+        setSavedNote(true);
+        setTimeout(() => setSavedNote(false), 2000);
+      }
       onSaved(record, play);
     } catch (e) {
       console.warn('[chord-sheets] save failed', e);
@@ -160,6 +176,7 @@ export function ChordEditorScreen({
         </Text>
         <View style={{ flex: 1 }} />
         {busy && <ActivityIndicator color={colors.amber} />}
+        {savedNote && !dirty && <Text style={styles.saved}>已儲存</Text>}
         <Button label="儲存" onPress={() => void save(false)} disabled={busy} />
         <Button label="儲存並跟彈" primary accent={amber} onPress={() => void save(true)} disabled={busy} />
       </View>
@@ -187,5 +204,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   invalid: { color: colors.red, fontSize: 14 },
   chords: { color: colors.amber, fontSize: 14, fontWeight: '700' },
+  saved: { color: colors.green, fontSize: 14, fontWeight: '700' },
   error: { color: colors.red, fontSize: 14, paddingHorizontal: 16 },
 });
