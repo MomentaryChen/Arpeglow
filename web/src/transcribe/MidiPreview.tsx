@@ -671,11 +671,14 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
 
       <div className="view-bar">
         <span className="toggle-group" role="group" aria-label="顯示方式（可以多選）">
-          {VIEWS.map((v) => (
-            <label key={v.id}>
-              <input type="checkbox" checked={views.has(v.id)} onChange={() => toggleView(v.id)} /> {v.label}
-            </label>
-          ))}
+          {VIEWS.map((v) => {
+            const off = v.id === 'fall' && stringInstrument !== null;
+            return (
+              <label key={v.id} className={off ? 'off' : undefined} title={off ? '吉他、烏克麗麗看下面的指板，瀑布只對得上鋼琴鍵盤' : undefined}>
+                <input type="checkbox" checked={views.has(v.id) && !off} disabled={off} onChange={() => toggleView(v.id)} /> {v.label}
+              </label>
+            );
+          })}
         </span>
         <span className="view-bar-end">
         <PracticeSetup state={practice} />
@@ -728,7 +731,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           </button>
         </span>
         {rate !== 1 && original && <span className="muted small">變速不播原音</span>}
-        {views.has('fall') && (
+        {views.has('fall') && !stringInstrument && (
           <span className="roll-zoom" title="瀑布落下的速度">
             <span className="muted small">瀑布</span>
             <button onClick={() => setFallPxPerSec((v) => Math.max(30, v / 1.4))} aria-label="瀑布看遠一點">－</button>
@@ -757,16 +760,6 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           onSpot={jumpToMiss}
         />
       )}
-      {stringInstrument && (
-        <Fretboard
-          instrument={stringInstrument}
-          pitches={fretPitches}
-          next={fretNext}
-          hit={fretHit}
-          wrong={practice.on ? practice.wrong : undefined}
-        />
-      )}
-
       <div className="stage-views">
       {views.has('staff') && (
         <Suspense fallback={<div className="roll staff staff-loading muted small">載入五線譜…</div>}>
@@ -784,6 +777,16 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
       )}
       {views.has('roll') && <PianoRoll notes={stageNotes} duration={duration} position={bgPosition} follow={running} onSeek={seek} />}
 
+      {stringInstrument ? (
+        // 吉他、烏克麗麗：指板取代鋼琴鍵盤。瀑布是對著琴鍵畫的，跟鍵盤一起收起來
+        <Fretboard
+          instrument={stringInstrument}
+          pitches={fretPitches}
+          next={fretNext}
+          hit={fretHit}
+          wrong={practice.on ? practice.wrong : undefined}
+        />
+      ) : (
       <PianoKeyboard
         notes={stageNotes}
         position={bgPosition}
@@ -804,6 +807,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           ) : undefined
         }
       />
+      )}
       </div>
       </div>
       </div>

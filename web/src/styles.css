@@ -1133,9 +1133,14 @@ body:has(.preview.stage-full) { overflow: hidden; }
 /* 窄螢幕只在「樂器」和「手／練法」之間換行，標籤跟選項不拆開 */
 .practice-setup { gap: 6px 12px; }
 .setup-pair { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-/* 滿版：指板照自己的高度，剩下的給譜和瀑布 */
-.preview.stage-full .stage-fit > .fretboard,
-.preview:fullscreen .stage-fit > .fretboard { flex: none; margin-bottom: 6px; }
+/* 指板在鋼琴鍵盤的位置（舞台最下面） */
+.stage-views > .fretboard { margin: 8px 0 0; }
+.toggle-group label.off { opacity: 0.45; cursor: default; }
+/* 滿版：指板照自己的高度，剩下的給譜 */
+.preview.stage-full .stage-views > .fretboard,
+.preview:fullscreen .stage-views > .fretboard { flex: none; }
+.preview.stage-full .stage-views:has(> .fretboard) > .roll,
+.preview:fullscreen .stage-views:has(> .fretboard) > .roll { max-height: calc(100% - 210px); }
 .preview.stage-full .fretboard-cell,
 .preview:fullscreen .fretboard-cell { height: 26px; }
 .practice-local { margin: 8px 0 0; line-height: 1.6; }
