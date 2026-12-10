@@ -6,10 +6,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.4.0] - 2026-12-10
+
+Practice is no longer piano only: play along on guitar or ukulele with a fretboard and a TAB lane, or use a microphone instead of a MIDI keyboard. Guitar MIDI files play as written, and scores export for the chosen instrument. The mobile app stays at 0.1.0 and is not part of this site release.
+
 ### Added
 
 - **Play with the microphone.** On the practice page, turn the microphone on and hum, whistle, or play one note at a time. A steady pitch becomes a key: it lights up, the built-in piano can sound it, and recording and play-along count it. Safari and iPhone / iPad can use this where Web MIDI is missing. Chords are still one note at a time. The mobile app (still 0.1.0) has the same control on the player; a new development build is required so the microphone permission is in the native project.
-- **Practice on guitar or ukulele.** Next to 「跟彈練習」, pick 鋼琴 / 吉他 / 烏克麗麗 and then the hand (piano) or 旋律 / 和弦 (guitar, ukulele). The whole player follows the instrument, not only play-along: the preview sound, staff, piano roll and full score all use the guitar or ukulele version. A fretboard takes the place of the piano keyboard and waterfall (the waterfall is drawn against piano keys). Like tab, the highest string is on top. It shows where to play now and marks the next notes with a dashed ring. Transpose is applied before the notes are arranged. The transcribe page stays on piano so it lines up with the original audio. The sound is still the piano. Guitar and ukulele scores are not saved to practice records yet.
+- **Practice on guitar or ukulele.** Next to 「跟彈練習」, pick 鋼琴 / 吉他 / 烏克麗麗 and then the hand (piano) or 旋律 / 和弦 (guitar, ukulele). The whole player follows the instrument, not only play-along: the preview sound, staff, piano roll and full score all use the guitar or ukulele version. A fretboard takes the place of the piano keyboard, and a TAB lane takes the place of the waterfall (the waterfall is drawn against piano keys). Like tab, the highest string is on top. It shows where to play now and marks the next notes with a dashed ring. Transpose is applied before the notes are arranged. The transcribe page stays on piano so it lines up with the original audio. The preview sound is still the piano. Guitar and ukulele scores are not saved to practice records yet.
+- **TAB lane for guitar and ukulele.** In the waterfall's place, notes move left along their string to the play line with the fret number on them, and the 「TAB 捲軸」 (TAB scroll) toggle shows or hides it. A band above the top string reads 「數字＝第幾品，0＝空弦」 (the number is the fret, 0 is an open string). One string rings one note at a time, and the lane, the fretboard and the 「等你彈」 (waiting for you) hint all use the same fingering. A legend under the fretboard explains its marks: a solid dot is the note to play now, a dashed ring is the next one, green is a correct note and red is a wrong key.
+- **Guitar MIDI files play as written.** A new 「照原譜」 (as written) method keeps every note of a guitar MIDI and only moves out-of-range pitches by an octave. Notes that cannot be held together are kept and marked ✕ on the TAB lane, with a count above the stage. A MIDI file whose notes are mostly guitar opens as guitar / 照原譜 unless you already chose an instrument; otherwise a button offers to switch. The fingering is planned over the whole song so the hand stays in position.
+- **Export for guitar and ukulele.** With guitar or ukulele chosen, the full score's MusicXML has one part with a notation staff (guitar sounds an octave lower) and a TAB staff with the string and fret of each note, and a 「下載 MIDI」 (download MIDI) button exports the arranged notes as a single guitar or ukulele track. Piano export is unchanged.
+- **Say which instrument is in the source audio.** The Audio to MIDI page has a 「影片裡的樂器」 (instrument in the video) choice: piano, guitar or other. It switches the clean-up settings without running the model again; guitar filters overtones more strictly. The choice is saved with the song and kept in backups, and a guitar transcription opened from 「我的曲子」 (my songs) practises on guitar unless you already picked an instrument. Older songs read as piano.
+- **Copyright notice for transcriptions.** The Audio to MIDI page says that a MIDI transcribed from a copyrighted song is for personal practice, next to the introduction and the download button. The terms have a new section 4 on transcription: the tool runs in your browser and fetches nothing from YouTube, you vouch for the audio you use, and you are responsible for how the result is used. Later sections are renumbered.
+
+### Changed
+
+- **Steady practice layout.** The instrument and hand / method picker has its own row at the top of the player, so switching instruments does not move the play-along button, and the stage keeps about the same height for all three instruments. At 390px wide the toolbar buttons wrap instead of being cut off.
+- **Waterfall and TAB lane speed as a multiplier.** The speed steps from x0.25 to x4, shows the current level, and is remembered in this browser. It only changes the picture, not the playback speed; the introduction page explains the difference.
+- **New header mark.** The header and the browser tab icon show four glowing notes, cyan to pink, climbing a dashed arc on a dark tile.
+- The introduction page explains guitar, ukulele and the TAB lane.
+- Developers can run headless Playwright end-to-end tests with `npm run test:e2e -w web`; CI runs them too.
+
+### Fixed
+
+- **Fullscreen practice fits the screen.** With the staff and the waterfall both on, they share the height left above the keyboard instead of running past the page, and a staff taller than its box shrinks to fit. In fullscreen the fretboard fills the width and every string stays visible with the staff open.
 
 ## [3.3.0] - 2026-12-09
 
