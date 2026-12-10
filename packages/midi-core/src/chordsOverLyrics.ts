@@ -1,0 +1,271 @@
+/**
+ * 「和弦寫在歌詞上一行」的和弦譜 → 本專案的行內和弦譜語法（見 chordSheet.ts）。純邏輯。
+ *
+ * 網路上（YouTube 說明欄、和弦譜網站）的譜幾乎都是這種寫法：
+ *
+ * ```
+ * Capo 2
+ * C           G
+ * 晚風吹過　小小的窗
+ * ```
+ *
+ * 轉換規則：
+ * - 和弦行：去掉 `|`、`x2` 之類的記號後，全部（或絕大多數）是看得懂的和弦。可以帶一個標籤，例如 `前奏: C G`。
+ * - 和弦行下面接著一行歌詞：照欄位把和弦插進歌詞（`[C]晚風吹過…`）。
+ *   全形字（中日韓文字、全形空白與標點）算 2 欄，其他字算 1 欄，這樣用全形空白對齊的中文譜也對得上。
+ *   和弦落在一個全形字的中間就放在那個字前面；超過歌詞結尾就接在最後。
+ * - 下面沒有歌詞的和弦行 → 小節行 `| C | G |`（原本有 `|` 就照原本分小節，沒有就一個和弦一小節）。
+ * - `Capo 2`、`移調夾 2`、`Key: G`、`原調：A` 這類整行的說明 → `{capo: 2}`、`{key: G}`。
+ * - 其他行原樣保留。
+ */
+import { isChordName } from './chords';
+
+// ───────────────────────── 欄寬 ─────────────────────────
+
+/** 全形（佔 2 欄）的字：中日韓文字、注音、假名、韓文、全形空白與標點、全形英數 */
+function isWide(cp: number): boolean {
+  return (
+    (cp >= 0x1100 && cp <= 0x115f) ||
+    (cp >= 0x2e80 && cp <= 0x303e) ||
+    (cp >= 0x3040 && cp <= 0xa4cf) ||
+    (cp >= 0xac00 && cp <= 0xd7a3) ||
+    (cp >= 0xf900 && cp <= 0xfaff) ||
+    (cp >= 0xfe30 && cp <= 0xfe4f) ||
+    (cp >= 0xff00 && cp <= 0xff60) ||
+    (cp >= 0xffe0 && cp <= 0xffe6) ||
+    (cp >= 0x20000 && cp <= 0x3fffd)
+  );
+}
+
+const TAB = 4;
+
+/** 一行裡每個字（以 code point 計）開始與結束的欄位 */
+function columns(line: string): { ch: string; start: number; end: number }[] {
+  const out: { ch: string; start: number; end: number }[] = [];
+  let col = 0;
+  for (const ch of line) {
+    const cp = ch.codePointAt(0)!;
+    const w = ch === '\t' ? TAB - (col % TAB) : isWide(cp) ? 2 : 1;
+    out.push({ ch, start: col, end: col + w });
+    col += w;
+  }
+  return out;
+}
+
+/** 這行的顯示寬度（欄數） */
+export function displayWidth(line: string): number {
+  const cols = columns(line);
+  return cols.length ? cols[cols.length - 1].end : 0;
+}
+
+// ───────────────────────── 和弦行 ─────────────────────────
+
+interface Token {
+  text: string;
+  col: number;
+  kind: 'chord' | 'bar' | 'repeat' | 'other';
+}
+
+/** 和弦行裡可以出現、但不是和弦的記號 */
+const BAR_RE = /^[|/\\\-–—%.:]+$/;
+const REPEAT_RE = /^\(?[x×]\s*\d+\)?$|^\(?\d+\s*[x×]\)?$/i;
+const NC_RE = /^\(?n\.?\s*c\.?\)?$/i;
+
+function stripParens(t: string): string {
+  return /^\(.+\)$/.test(t) ? t.slice(1, -1) : t;
+}
+
+function tokenize(line: string): Token[] {
+  const out: Token[] = [];
+  let cur = '';
+  let curCol = 0;
+  for (const c of columns(line)) {
+    if (/\s/.test(c.ch)) {
+      if (cur) out.push(classify(cur, curCol));
+      cur = '';
+      continue;
+    }
+    // `|` 自己就是一個記號，即使和和弦黏在一起（|C|G|）
+    if (c.ch === '|') {
+      if (cur) out.push(classify(cur, curCol));
+      out.push({ text: '|', col: c.start, kind: 'bar' });
+      cur = '';
+      continue;
+    }
+    if (!cur) curCol = c.start;
+    cur += c.ch;
+  }
+  if (cur) out.push(classify(cur, curCol));
+  return out;
+}
+
+function classify(text: string, col: number): Token {
+  if (isChordName(stripParens(text))) return { text: stripParens(text), col, kind: 'chord' };
+  if (BAR_RE.test(text)) return { text, col, kind: 'bar' };
+  if (REPEAT_RE.test(text)) return { text, col, kind: 'repeat' };
+  if (NC_RE.test(text)) return { text: 'N.C.', col, kind: 'other' };
+  return { text, col, kind: 'other' };
+}
+
+interface ChordLine {
+  label: string | null;
+  tokens: Token[];
+}
+
+const LABEL_RE = /^(\s*)([^\s:：|[\]{}]{1,12})\s*[:：]\s*(.*)$/;
+
+/**
+ * 判斷是不是和弦行。看不懂的字（不是和弦、也不是 | 或 x2）不能超過 1/4，
+ * 而且至少要有 2 個和弦才容許有看不懂的字——所以 `Am I dreaming` 不算和弦行。
+ * 只有一個和弦的行（例如 `G`）算和弦行。
+ */
+function chordLine(line: string): ChordLine | null {
+  if (!line.trim() || /[[\]{}]/.test(line) || line.trim().startsWith('#')) return null;
+  const tokens = tokenize(line);
+  const check = (ts: Token[]) => {
+    const chords = ts.filter((t) => t.kind === 'chord').length;
+    const others = ts.filter((t) => t.kind === 'other' && t.text !== 'N.C.').length;
+    if (chords === 0) return false;
+    if (others === 0) return true;
+    return chords >= 2 && others / (chords + others) <= 0.25;
+  };
+  // 帶標籤：`前奏: C G Am F`、`Intro：| C | G |`（先看標籤，不然標籤會被當成一個看不懂的字）
+  const m = LABEL_RE.exec(line);
+  if (m && !isChordName(m[2]) && m[3].trim()) {
+    // 標籤行只會變成小節行，欄位不重要
+    const rest = tokenize(m[3]);
+    if (check(rest)) return { label: m[2], tokens: rest };
+  }
+  return check(tokens) ? { label: null, tokens } : null;
+}
+
+// ───────────────────────── 移調夾、調 ─────────────────────────
+
+const CAPO_RE = /^(?:capo|移調夾|變調夾|移調夾子|夾)\s*[:：]?\s*(?:on\s*)?(?:第\s*)?(\d{1,2})\s*(?:格|品|fret)?$/i;
+const KEY_RE = /^(?:key|原調|調性|調)\s*[:：=]?\s*([A-G][#b♯♭]?m?)\s*(?:調)?$/i;
+
+/** 整行是移調夾／調的說明（可以兩個寫在一起，例如 `Capo 2, Key: G`）就回傳對應的指令，否則 null */
+function metaLine(line: string): string[] | null {
+  const trimmed = line.trim();
+  if (!trimmed) return null;
+  const parts = trimmed
+    .split(/[,，;；/、｜]|\s{2,}|　/)
+    .map((p) => p.trim().replace(/[。.]$/, ''))
+    .filter(Boolean);
+  if (!parts.length) return null;
+  const out: string[] = [];
+  for (const p of parts) {
+    const capo = CAPO_RE.exec(p);
+    const key = KEY_RE.exec(p);
+    if (capo) out.push(`{capo: ${Number(capo[1])}}`);
+    else if (key && isChordName(key[1])) out.push(`{key: ${key[1]}}`);
+    else return null;
+  }
+  return out;
+}
+
+// ───────────────────────── 轉換 ─────────────────────────
+
+/** 把和弦依欄位插進歌詞。和弦落在全形字中間就放在那個字前面；超過結尾就接在最後 */
+function mergeIntoLyrics(chords: Token[], lyric: string): string {
+  const cols = columns(lyric);
+  const inserts = new Map<number, string[]>();
+  for (const t of chords) {
+    let idx = cols.findIndex((c) => t.col < c.end);
+    if (idx < 0) idx = cols.length;
+    if (!inserts.has(idx)) inserts.set(idx, []);
+    inserts.get(idx)!.push(`[${t.text}]`);
+  }
+  let out = '';
+  cols.forEach((c, i) => {
+    out += (inserts.get(i) ?? []).join('') + c.ch;
+  });
+  out += (inserts.get(cols.length) ?? []).join('');
+  return out.replace(/\s+$/, '');
+}
+
+/** 沒有歌詞的和弦行 → 小節行（加上重複記號的註解） */
+function toBars(line: ChordLine): string[] {
+  const bars: string[][] = [[]];
+  const hasPipes = line.tokens.some((t) => t.text === '|');
+  const repeats: string[] = [];
+  for (const t of line.tokens) {
+    if (t.text === '|') {
+      if (bars[bars.length - 1].length) bars.push([]);
+      continue;
+    }
+    if (t.kind === 'repeat') {
+      repeats.push(t.text.replace(/[()]/g, ''));
+      continue;
+    }
+    if (t.kind === 'bar') continue;
+    if (hasPipes) bars[bars.length - 1].push(t.text);
+    else bars.push([t.text]);
+  }
+  const filled = bars.filter((b) => b.length);
+  const out: string[] = [];
+  if (filled.length) out.push('| ' + filled.map((b) => b.join(' ')).join(' | ') + ' |');
+  if (repeats.length) out.push(`{comment: ${repeats.join(' ')}}`);
+  return out;
+}
+
+/** 可以當成「和弦下面那行歌詞」的行 */
+function isLyricLine(line: string | undefined): line is string {
+  if (line === undefined || !line.trim()) return false;
+  const t = line.trim();
+  if (t.startsWith('{') || t.startsWith('#') || t.startsWith('|')) return false;
+  if (/^\[[^\]]*\]$/.test(t)) return false;
+  if (/^[^[\]{}|:：]{1,12}[:：]$/.test(t)) return false;
+  if (chordLine(line) || metaLine(line)) return false;
+  return true;
+}
+
+/** 已經是行內和弦語法（有看得懂的 `[C]`）？ */
+function hasInlineChords(text: string): boolean {
+  const re = /\[([^\]\n]+)\]/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text))) if (isChordName(m[1])) return true;
+  return false;
+}
+
+/**
+ * 這段文字看起來是「和弦在歌詞上一行」的寫法嗎？
+ * 條件：沒有行內和弦 `[C]`，而且至少有一行不是以 `|` 開頭的和弦行。
+ * 轉換後的結果一定回傳 false。
+ */
+export function looksLikeChordsOverLyrics(text: string): boolean {
+  if (hasInlineChords(text)) return false;
+  return text
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .some((l) => !l.trim().startsWith('|') && chordLine(l) !== null);
+}
+
+/** 把「和弦在歌詞上一行」的譜轉成行內和弦語法。看不懂的行原樣保留；不會丟例外 */
+export function convertChordsOverLyrics(text: string): string {
+  const lines = text.replace(/\r\n?/g, '\n').split('\n');
+  const out: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const meta = metaLine(line);
+    if (meta) {
+      out.push(...meta);
+      continue;
+    }
+    const cl = line.trim().startsWith('|') ? null : chordLine(line);
+    if (!cl) {
+      out.push(line.replace(/\s+$/, ''));
+      continue;
+    }
+    if (cl.label) out.push(`${cl.label}:`);
+    const next = lines[i + 1];
+    const chords = cl.tokens.filter((t) => t.kind === 'chord' || t.kind === 'other');
+    if (!cl.label && chords.length && isLyricLine(next)) {
+      out.push(mergeIntoLyrics(chords, next));
+      i++;
+      continue;
+    }
+    out.push(...toBars(cl));
+  }
+  return out.join('\n');
+}

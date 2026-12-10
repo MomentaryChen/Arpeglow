@@ -68,10 +68,10 @@ test('選吉他：導覽列與首頁換成和弦模式，沒有任何 MIDI，重
   await expectChordNav(page);
   await expectNoMidi(page);
 
-  // 練習連到 /chords 的佔位頁，也沒有 MIDI、也沒有找 MIDI 的搜尋框
+  // 練習連到 /chords 的和弦練習入口，也沒有 MIDI、也沒有找 MIDI 的搜尋框
   await nav(page).getByRole('link', { name: '練習', exact: true }).click();
   await expect(page).toHaveURL(/\/chords$/);
-  await expect(page.getByRole('heading', { level: 1, name: '和弦跟彈正在製作中' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '和弦練習' })).toBeVisible();
   await expect(page.getByRole('search')).toHaveCount(0);
   await expectNoMidi(page);
 });
