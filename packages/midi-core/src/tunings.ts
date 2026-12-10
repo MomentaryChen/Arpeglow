@@ -136,13 +136,15 @@ export interface TunerReading {
 
 /**
  * 把一幀一幀的頻率收成穩定的讀數：最近幾幀取中位數，偶爾跳一下的錯幀不會讓指針亂跳；
- * 換弦（差超過 jumpCents）時立刻重新開始，不必等舊的幀淡出。
+ * 換弦（連續兩幀都差超過 jumpCents）時重新開始，不必等舊的幀淡出。
  */
 export class TunerSmoother {
   private readonly size: number;
   private readonly jumpCents: number;
   private readonly holdMs: number;
   private recent: number[] = [];
+  /** 跳很遠的那一幀，等下一幀確認 */
+  private pending: number | null = null;
   private lastVoicedMs = -Infinity;
   private value: number | null = null;
   private rms = 0;
@@ -157,16 +159,22 @@ export class TunerSmoother {
   push(frame: { hz: number | null; rms: number }, nowMs: number): TunerReading {
     this.rms = frame.rms;
     if (frame.hz != null && frame.hz > 0) {
-      if (this.value != null && Math.abs(1200 * Math.log2(frame.hz / this.value)) > this.jumpCents) {
-        this.recent = [];
+      this.lastVoicedMs = nowMs;
+      this.live = true;
+      if (this.value != null && cents(frame.hz, this.value) > this.jumpCents) {
+        // 跳很遠：要連續兩幀都在新的位置才算換弦，單獨一幀錯的（八度誤判、撥弦瞬間）直接丟掉
+        const pending = this.pending;
+        this.pending = frame.hz;
+        if (pending == null || cents(frame.hz, pending) > this.jumpCents) return this.reading();
+        this.recent = [pending];
       }
+      this.pending = null;
       this.recent.push(frame.hz);
       if (this.recent.length > this.size) this.recent.shift();
       this.value = median(this.recent);
-      this.lastVoicedMs = nowMs;
-      this.live = true;
     } else {
       this.live = false;
+      this.pending = null;
       if (nowMs - this.lastVoicedMs > this.holdMs) {
         this.value = null;
         this.recent = [];
@@ -181,11 +189,16 @@ export class TunerSmoother {
 
   reset() {
     this.recent = [];
+    this.pending = null;
     this.value = null;
     this.rms = 0;
     this.live = false;
     this.lastVoicedMs = -Infinity;
   }
+}
+
+function cents(a: number, b: number): number {
+  return Math.abs(1200 * Math.log2(a / b));
 }
 
 function median(values: number[]): number {

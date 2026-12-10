@@ -47,7 +47,6 @@
 .tuner-note-name sub { font-size: 30px; font-weight: 600; vertical-align: baseline; margin-left: 2px; letter-spacing: 0; }
 .tuner-mark { font-size: 34px; font-weight: 700; margin-top: 8px; color: var(--muted); }
 .is-in .tuner-mark { color: var(--ok-text); }
-.is-low .tuner-mark, .is-high .tuner-mark { color: var(--dl-text); }
 .tuner-hz { min-height: 1.2em; font-variant-numeric: tabular-nums; }
 
 .tuner-meter { width: 100%; max-width: 560px; margin-top: 4px; }

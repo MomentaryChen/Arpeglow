@@ -42,7 +42,6 @@ function centsText(cents: number, verdict: TuneVerdict): string {
   return cents < 0 ? `偏低 ${n} 音分` : `偏高 ${n} 音分`;
 }
 
-const VERDICT_MARK: Record<TuneVerdict, string> = { in: '✓', low: '♭', high: '♯' };
 
 export default function TunerPage() {
   const s = useTunerMic();
@@ -54,7 +53,11 @@ export default function TunerPage() {
   useEffect(() => stopTuner, []);
 
   useEffect(() => {
+    const prev = document.title;
     document.title = '調音器 — Arpeglow';
+    return () => {
+      document.title = prev;
+    };
   }, []);
 
   function pickTuning(t: Tuning) {
@@ -161,7 +164,12 @@ export default function TunerPage() {
             {target != null ? pitchName(target).replace(/\d+$/, '') : '–'}
             {target != null && <sub>{Math.floor(target / 12) - 1}</sub>}
           </span>
-          {verdict && <span className="tuner-mark" aria-hidden>{VERDICT_MARK[verdict]}</span>}
+          {/* 準了才在音名旁打勾；偏高偏低不放 ♯ ♭，免得看成升降記號 */}
+          {verdict === 'in' && (
+            <span className="tuner-mark" aria-hidden>
+              ✓
+            </span>
+          )}
         </div>
         <div className="tuner-hz muted small">{hz != null ? `${hz.toFixed(1)} Hz` : ' '}</div>
 

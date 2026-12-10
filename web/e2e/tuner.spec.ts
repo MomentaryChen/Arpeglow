@@ -49,10 +49,6 @@ test.describe('調音器（micmock）', () => {
     await expect(page.getByTestId('tuner-verdict')).toHaveText(/準/);
     await expect(page.getByTestId('tuner-display')).toHaveClass(/is-in/);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/tuner-desktop-in-tune.png`, fullPage: true });
-    if (SHOTS) {
-      await page.getByRole('button', { name: /切換為深色主題/ }).click();
-      await page.screenshot({ path: `${SHOTS}/tuner-desktop-in-tune-dark.png`, fullPage: true });
-    }
 
     // 停了以後回到「沒有聲音」
     await expect(page.getByTestId('tuner-hint')).toContainText('沒有聲音', { timeout: 5000 });
@@ -82,6 +78,21 @@ test.describe('調音器（micmock）', () => {
     await expect(page.getByTestId('tuner-note')).toHaveText('G3');
     await expect(page.getByTestId('tuner-verdict')).toHaveText(/偏高 (19|20|21) 音分/);
     await expect(page.getByRole('button', { name: /4 弦 G3/ })).toHaveClass(/detected/);
+  });
+
+  test('半音階：任何音都認得，沒有弦可選', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.goto('/tuner?micmock');
+    await page.getByRole('radio', { name: /半音階/ }).click();
+    await expect(page.getByRole('group', { name: '弦' })).toHaveCount(0);
+    await page.getByRole('button', { name: /開啟麥克風/ }).click();
+    await tone(page, cents(440, 10), 3000);
+    await expect(page.getByTestId('tuner-note')).toHaveText('A4');
+    await expect(page.getByTestId('tuner-verdict')).toHaveText(/偏高 (9|10|11) 音分/);
+    await tone(page, cents(277.18, -2), 3000);
+    await expect(page.getByTestId('tuner-note')).toHaveText('C#4');
+    await expect(page.getByTestId('tuner-verdict')).toHaveText(/準/);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/tuner-chromatic-dark.png`, fullPage: true });
   });
 
   test('手機 360px：不會橫向捲動，按鈕至少 44px', async ({ page }) => {
@@ -150,6 +161,7 @@ test.describe('調音器（假的麥克風）', () => {
       dispatchEvent(new PopStateEvent('popstate'));
     });
     await expect(page.getByRole('heading', { level: 1, name: '調音器' })).toHaveCount(0);
+    await expect(page).not.toHaveTitle(/調音器/);
     expect(await ended()).toEqual(['ended']);
   });
 });

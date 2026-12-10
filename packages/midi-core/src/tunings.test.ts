@@ -134,20 +134,30 @@ describe('analyzeTunerFrame', () => {
 });
 
 describe('TunerSmoother', () => {
-  test('median ignores a single stray frame', () => {
+  test('a single stray frame (octave slip) never reaches the reading', () => {
     const s = new TunerSmoother();
     let t = 0;
-    for (const hz of [110, 110.2, 220, 109.9, 110.1]) s.push({ hz, rms: 0.05 }, (t += 40));
+    for (const hz of [110, 110.2]) s.push({ hz, rms: 0.05 }, (t += 40));
+    const stray = s.push({ hz: 220, rms: 0.05 }, (t += 40));
+    assert.ok(stray.hz != null && Math.abs(stray.hz - 110.1) < 0.2, String(stray.hz));
+    for (const hz of [109.9, 110.1]) s.push({ hz, rms: 0.05 }, (t += 40));
     const r = s.reading();
-    assert.ok(r.hz != null && Math.abs(r.hz - 110.1) < 0.2, String(r.hz));
+    assert.ok(r.hz != null && Math.abs(r.hz - 110.05) < 0.2, String(r.hz));
   });
 
-  test('a new string starts fresh instead of averaging with the old one', () => {
+  test('median of the window smooths small jitter', () => {
+    const s = new TunerSmoother();
+    let t = 0;
+    for (const hz of [110, 110.6, 109.5, 110.1, 110.2]) s.push({ hz, rms: 0.05 }, (t += 40));
+    assert.equal(s.reading().hz, 110.1);
+  });
+
+  test('a new string starts fresh once a second frame confirms it', () => {
     const s = new TunerSmoother();
     let t = 0;
     for (let i = 0; i < 5; i++) s.push({ hz: 82.4, rms: 0.05 }, (t += 40));
-    const r = s.push({ hz: 110, rms: 0.05 }, (t += 40));
-    assert.equal(r.hz, 110);
+    assert.equal(s.push({ hz: 110, rms: 0.05 }, (t += 40)).hz, 82.4);
+    assert.equal(s.push({ hz: 110.2, rms: 0.05 }, (t += 40)).hz, 110.1);
   });
 
   test('holds the reading while a plucked string fades, then clears', () => {
