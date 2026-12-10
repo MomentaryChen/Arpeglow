@@ -13,7 +13,8 @@ import { transposeNotes } from '@arpeglow/midi-core/playback'; // pragma: allowl
 import { loadTranspose } from './transportPrefs';
 import { applySustain, encodeRecording, type Recording } from '@arpeglow/midi-core/recording';
 import { hashBytes, notesSongKey } from '@arpeglow/midi-core/songKey';
-import { MAX_SONGS, type SaveInput, type SongMeta } from '@arpeglow/midi-core/songLibrary';
+import { MAX_SONGS, practiceInstrumentForSource, sourceInstrumentOf, type SaveInput, type SongMeta } from '@arpeglow/midi-core/songLibrary';
+import type { InstrumentId } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
 import { notifySongsChanged, songLibrary } from './songStore';
 import { detectTempo } from '@arpeglow/midi-core/tempo';
 import { assumedTiming } from '@arpeglow/midi-core/timing';
@@ -32,6 +33,8 @@ interface Loaded extends ParsedMidi {
    * MIDI 檔用檔案內容、錄音用錄到的音算，直接開檔或從「我的曲子」開都一樣，紀錄才不會分開。
    */
   practiceKey: string;
+  /** 使用者沒選過練習樂器時的預設：從「我的曲子」開吉他轉譜的曲子時是 'guitar' */
+  defaultInstrument?: InstrumentId;
 }
 
 /** 錄音的檔名：Arpeglow-錄音-20261207-1530 */
@@ -187,7 +190,8 @@ export default function MidiPreviewPage() {
       const { meta, data } = got;
       const base = data.recording ? fromRecording(data.recording.rec, data.recording.bpm, meta.name) : { ...parseMidiBytes(data.bytes), name: meta.name, practiceKey: hashBytes(data.bytes) };
       if (boot && userChose.current) return false;
-      setMidi({ ...base, id: ++seq.current, songKey: key });
+      const defaultInstrument = practiceInstrumentForSource(sourceInstrumentOf(meta)) ?? undefined;
+      setMidi({ ...base, id: ++seq.current, songKey: key, defaultInstrument });
       setLibNotice(null);
       notifySongsChanged();
       return true;
@@ -463,6 +467,7 @@ export default function MidiPreviewPage() {
             timing={midi.timing}
             title={midi.name.replace(/\.midi?$/i, '')}
             practiceKey={midi.practiceKey}
+            defaultInstrument={midi.defaultInstrument}
           />
         )}
       </section>

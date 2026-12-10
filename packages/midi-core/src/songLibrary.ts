@@ -7,9 +7,30 @@
  * - 純邏輯（SongLibrary）和儲存（SongStore）分開：測試用記憶體版，瀏覽器用 IndexedDB 版
  *   （IdbSongStore，在 web/src/transcribe/songStore.ts，不在這個套件裡）。
  */
+import type { InstrumentId } from './instrument';
 import type { Recording } from './recording';
 
 export type SongSource = 'file' | 'recording' | 'transcription';
+
+/** 轉譜時使用者說的「影片裡的樂器」：決定後處理參數，也決定打開練習時預設的樂器 */
+export type SourceInstrument = 'piano' | 'guitar' | 'other';
+
+export const SOURCE_INSTRUMENTS: readonly SourceInstrument[] = ['piano', 'guitar', 'other'];
+
+export const isSourceInstrument = (v: unknown): v is SourceInstrument =>
+  v === 'piano' || v === 'guitar' || v === 'other';
+
+/** 舊資料（或不是轉譜來的曲子）沒有這個欄位，一律當成鋼琴 */
+export const sourceInstrumentOf = (meta: Pick<SongMeta, 'sourceInstrument'>): SourceInstrument =>
+  isSourceInstrument(meta.sourceInstrument) ? meta.sourceInstrument : 'piano';
+
+/**
+ * 打開練習時依來源樂器預設的練習樂器；null = 沿用一般預設（鋼琴）。
+ * 只有吉他有對應的練習樂器；「其他（人聲、混合）」沒有，維持鋼琴。
+ */
+export function practiceInstrumentForSource(source: SourceInstrument): InstrumentId | null {
+  return source === 'guitar' ? 'guitar' : null;
+}
 
 export interface SongMeta {
   /** 內容雜湊（songKey） */
@@ -30,6 +51,8 @@ export interface SongMeta {
   pinned?: boolean;
   /** 釘選的時間（epoch ms），最近釘的排更前面 */
   pinnedAt?: number;
+  /** 轉譜來源的樂器（只有轉譜結果才寫）；舊資料沒有，讀取時用 sourceInstrumentOf 當成鋼琴 */
+  sourceInstrument?: SourceInstrument;
 }
 
 export interface SongData {
@@ -83,6 +106,8 @@ export interface SaveInput {
   noteCount: number;
   duration: number;
   recording?: SongData['recording'];
+  /** 轉譜來源的樂器；同一個檔案再存一次時也會更新 */
+  sourceInstrument?: SourceInstrument;
 }
 
 export type SaveResult = { status: 'added' | 'updated'; meta: SongMeta } | { status: 'full' };
@@ -105,6 +130,7 @@ export class SongLibrary {
     const old = await this.store.getMeta(key);
     if (old) {
       const meta: SongMeta = { ...old, name: input.name, openedAt: t };
+      if (input.sourceInstrument) meta.sourceInstrument = input.sourceInstrument;
       await this.store.put(meta);
       return { status: 'updated', meta };
     }
@@ -119,6 +145,7 @@ export class SongLibrary {
       addedAt: t,
       openedAt: t,
     };
+    if (input.sourceInstrument) meta.sourceInstrument = input.sourceInstrument;
     const data: SongData = { key, bytes: input.bytes };
     if (input.recording) data.recording = input.recording;
     await this.store.put(meta, data);

@@ -6,7 +6,7 @@
  * { "format": "arpeglow-songs", "version": 1, "exportedAt": "<ISO>", "songs": [ ... ] } // pragma: allowlist secret
  * 每首包含曲庫裡已有的內容欄位；bytes 以 base64 存放。key 與 size 由內容決定，不另外寫進檔案。
  */
-import type { SongData, SongLibrary, SongSource } from './songLibrary.ts';
+import { isSourceInstrument, type SongData, type SongLibrary, type SongSource, type SourceInstrument } from './songLibrary';
 
 export const SONG_BACKUP_FORMAT = 'arpeglow-songs'; // pragma: allowlist secret
 export const SONG_BACKUP_VERSION = 1;
@@ -36,6 +36,8 @@ export interface SongBackupSong {
   /** 有釘選才寫；舊備份沒有這個欄位 */
   pinned?: boolean;
   pinnedAt?: number;
+  /** 轉譜來源的樂器；只有轉譜結果才寫，舊備份沒有這個欄位（當成鋼琴） */
+  sourceInstrument?: SourceInstrument;
 }
 
 export interface SongBackup {
@@ -186,6 +188,7 @@ function readSong(v: unknown): SongBackupSong {
   if (recording) song.recording = recording;
   if (v.pinned === true) song.pinned = true;
   if (isFiniteNumber(v.pinnedAt)) song.pinnedAt = v.pinnedAt;
+  if (isSourceInstrument(v.sourceInstrument)) song.sourceInstrument = v.sourceInstrument;
   return song;
 }
 
@@ -207,6 +210,7 @@ export async function exportSongBackup(lib: SongLibrary, now: Date = new Date())
       song.pinned = true;
       if (row.meta.pinnedAt !== undefined) song.pinnedAt = row.meta.pinnedAt;
     }
+    if (row.meta.sourceInstrument) song.sourceInstrument = row.meta.sourceInstrument;
     songs.push(song);
   }
   return { format: SONG_BACKUP_FORMAT, version: SONG_BACKUP_VERSION, exportedAt: now.toISOString(), songs };
@@ -260,6 +264,7 @@ export async function importSongBackup(lib: SongLibrary, backup: SongBackup): Pr
       noteCount: song.noteCount,
       duration: song.duration,
       ...(song.recording ? { recording: copyRecording(song.recording) } : {}),
+      ...(song.sourceInstrument ? { sourceInstrument: song.sourceInstrument } : {}),
     });
     if (result.status === 'added') imported++;
     else if (result.status === 'updated') skippedDuplicate++;

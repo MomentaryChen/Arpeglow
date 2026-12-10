@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { MemorySongStore, SongLibrary, songKey, sortSongs, type SaveInput, type SongMeta } from './songLibrary.ts';
+import {
+  MemorySongStore,
+  practiceInstrumentForSource,
+  SongLibrary,
+  songKey,
+  sortSongs,
+  sourceInstrumentOf,
+  type SaveInput,
+  type SongMeta,
+} from './songLibrary.ts';
 
 const bytes = (...xs: number[]) => new Uint8Array(xs);
 const input = (b: Uint8Array, name = 'a.mid', extra: Partial<SaveInput> = {}): SaveInput => ({
@@ -120,4 +129,45 @@ test('togglePin 切換釘選，再存同一首不會把釘選清掉', async () =
   const off = await lib.togglePin(saved.meta.key);
   assert.equal(off?.pinned, false);
   assert.equal((await lib.list())[0].pinned, false);
+});
+
+describe('轉譜來源樂器', () => {
+  test('舊資料沒有 sourceInstrument：當成鋼琴', async () => {
+    const { store, lib } = setup();
+    // 模擬改版前存進 IndexedDB 的一筆（沒有 sourceInstrument 欄位）
+    const old: SongMeta = { key: 'old', name: 'old.mid', source: 'transcription', size: 3, noteCount: 1, duration: 1, addedAt: 1, openedAt: 1 };
+    await store.put(old, { key: 'old', bytes: bytes(1, 2, 3) });
+    const got = await lib.open('old');
+    assert.equal(got?.meta.sourceInstrument, undefined);
+    assert.equal(sourceInstrumentOf(got!.meta), 'piano');
+  });
+
+  test('不認得的值也當成鋼琴', () => {
+    assert.equal(sourceInstrumentOf({ sourceInstrument: 'banjo' as never }), 'piano');
+  });
+
+  test('存入時寫入；沒給就不寫這個欄位', async () => {
+    const { lib } = setup();
+    const g = await lib.save(input(bytes(1), 'g.mid', { source: 'transcription', sourceInstrument: 'guitar' }));
+    assert.equal(g.status === 'full' ? null : g.meta.sourceInstrument, 'guitar');
+    const f = await lib.save(input(bytes(2), 'f.mid'));
+    assert.ok(f.status !== 'full' && !('sourceInstrument' in f.meta));
+    assert.equal(sourceInstrumentOf((await lib.open(g.status === 'full' ? '' : g.meta.key))!.meta), 'guitar');
+  });
+
+  test('同一個檔案再存一次：有給就更新，沒給就保留', async () => {
+    const { lib } = setup();
+    const b = bytes(5, 6);
+    await lib.save(input(b, 'x.mid', { source: 'transcription', sourceInstrument: 'guitar' }));
+    const again = await lib.save(input(b, 'x.mid', { source: 'transcription', sourceInstrument: 'other' }));
+    assert.equal(again.status === 'full' ? null : again.meta.sourceInstrument, 'other');
+    const kept = await lib.save(input(b, 'x.mid'));
+    assert.equal(kept.status === 'full' ? null : kept.meta.sourceInstrument, 'other');
+  });
+
+  test('練習預設樂器：只有吉他來源預設吉他', () => {
+    assert.equal(practiceInstrumentForSource('guitar'), 'guitar');
+    assert.equal(practiceInstrumentForSource('piano'), null);
+    assert.equal(practiceInstrumentForSource('other'), null);
+  });
 });

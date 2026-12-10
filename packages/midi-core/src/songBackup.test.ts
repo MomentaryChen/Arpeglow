@@ -230,4 +230,31 @@ describe('曲子備份', () => {
     assert.equal((await lib.list()).length, 1);
     assert.equal(store.datas.size, 1);
   });
+  test('轉譜來源樂器跟著備份走；舊備份沒有這個欄位時不寫', async () => {
+    const first = setup();
+    await first.lib.save(input(bytes(4, 4), 'g.mid', { source: 'transcription', sourceInstrument: 'guitar' }));
+    await first.lib.save(input(bytes(5, 5), 'p.mid', { source: 'transcription' }));
+    const json = songBackupToJson(await exportSongBackup(first.lib));
+    const raw = JSON.parse(json) as { songs: Record<string, unknown>[] };
+    const g = raw.songs.find((s) => s.name === 'g.mid')!;
+    const p = raw.songs.find((s) => s.name === 'p.mid')!;
+    assert.equal(g.sourceInstrument, 'guitar');
+    assert.ok(!('sourceInstrument' in p));
+
+    const next = setup();
+    await importSongBackup(next.lib, parseSongBackup(json));
+    const list = await next.lib.list();
+    assert.equal(list.find((m) => m.name === 'g.mid')?.sourceInstrument, 'guitar');
+    assert.equal(list.find((m) => m.name === 'p.mid')?.sourceInstrument, undefined);
+  });
+
+  test('備份裡不認得的來源樂器略過', () => {
+    const text = JSON.stringify({
+      format: 'arpeglow-songs', // pragma: allowlist secret
+      version: 1,
+      exportedAt: '2026-06-01T00:00:00.000Z',
+      songs: [{ name: 'a.mid', source: 'transcription', bytes: 'AQID', noteCount: 1, duration: 1, sourceInstrument: 'banjo' }],
+    });
+    assert.ok(!('sourceInstrument' in parseSongBackup(text).songs[0]));
+  });
 });

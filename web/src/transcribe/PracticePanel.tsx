@@ -48,12 +48,13 @@ function loadHand(): Hand {
   return 'both';
 }
 
-function loadInstrument(): InstrumentId {
+/** 使用者自己選過的樂器優先；沒選過才用 fallback（例如吉他轉譜的曲子預設吉他） */
+function loadInstrument(fallback: InstrumentId = 'piano'): InstrumentId {
   try {
     const v = localStorage.getItem(INSTRUMENT_KEY);
     if (v === 'piano' || v === 'guitar' || v === 'ukulele') return v;
   } catch {}
-  return 'piano';
+  return fallback;
 }
 
 function loadStringMethod(): 'melody' | 'chords' {
@@ -85,18 +86,20 @@ interface Options {
   countInRef: { current: (() => Promise<void>) | null };
   /** false：這一頁只練鋼琴（轉譜頁要跟原音對照）。記住的樂器不動，回到練習頁照舊 */
   instruments?: boolean;
+  /** 使用者沒選過樂器時的預設（不會被記住）；吉他轉譜的曲子給 'guitar' */
+  defaultInstrument?: InstrumentId;
 }
 
 /**
  * 跟彈練習的狀態與時鐘：播放位置由這裡推進（不經過 Player，不發聲），停在下一組音等使用者在琴上彈對。
  * 輸入來自 midiHub 的 MIDI 輸入裝置。
  */
-export function usePractice({ notes, duration, position, setPosition, stopPlayback, rateRef, loopRef, countInRef, instruments = true }: Options) {
+export function usePractice({ notes, duration, position, setPosition, stopPlayback, rateRef, loopRef, countInRef, instruments = true, defaultInstrument }: Options) {
   const [on, setOn] = useState(false);
   const [running, setRunning] = useState(false);
   const [counting, setCounting] = useState(false);
   const [hand, setHand] = useState<Hand>(loadHand);
-  const [chosenInstrument, setInstrument] = useState<InstrumentId>(loadInstrument);
+  const [chosenInstrument, setInstrument] = useState<InstrumentId>(() => loadInstrument(defaultInstrument));
   const instrument: InstrumentId = instruments ? chosenInstrument : 'piano';
   const [stringMethod, setStringMethod] = useState<'melody' | 'chords'>(loadStringMethod);
   const handRef = useRef(hand);

@@ -503,6 +503,9 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 .dropzone .main u { color: var(--accent-text); }
 .dropzone.has-file { padding: 18px 16px; }
 
+/* 轉譜頁「影片裡的樂器」：一行放不下時整組換行，選項本身也可以換行（手機寬度） */
+.tx-source { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 12px; }
+.tx-source .toggle-group { flex-wrap: wrap; }
 .progress-row { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 14px; }
 .progress { flex: 1; height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; position: relative; }
 .progress > div { height: 100%; background: var(--accent); transition: width 0.2s; }
