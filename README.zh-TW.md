@@ -122,6 +122,7 @@ npm run build
 npm start          # 由 Fastify 同時提供 API 與前端靜態檔
 ```
 
+後端 build 先用 `tsc --noEmit` 做型別檢查，再用 esbuild（`server/build.mjs`）打包 `server/src/index.ts` 與 `server/src/cli.ts`，後端用到的 `@arpeglow/midi-core`（和弦名稱解析）會打包進 `server/dist`；`fastify`、`pg` 等執行時套件維持外部相依。
 `npm run build` 也會在前端檔案旁產生 `.br` / `.gz`（`web/scripts/compress.mjs`），Fastify 依 `Accept-Encoding` 直接送壓縮檔。
 `/assets/` 下帶 hash 的檔案快取一年（`immutable`），`/models/`、`/samples/` 快取 7 天，`index.html` 為 `no-cache`，部署後重新整理就會拿到新版。
 
@@ -704,7 +705,7 @@ GROUP BY 1 ORDER BY 2 DESC;
 範本集中在 `CHORD_TEMPLATES` 一張表，實測後可以直接替換。快取 key 是 `v5:<樂器>:<查詢>|<pageToken>`，
 鋼琴的 key 沒有樂器這一段。使用紀錄跟鋼琴一樣只記使用者自己打的字。
 
-**譜的等級（tier）**（`server/src/sheetTiers.ts`、`server/src/chordText.ts`），只看說明，不開啟連結：
+**譜的等級（tier）**（`server/src/sheetTiers.ts`、`server/src/chordText.ts`），只看說明，不開啟連結。和弦名稱用 `@arpeglow/midi-core/chords` 的 `parseChord` 判斷，跟網頁用的是同一份：
 
 | Tier | 意思 |
 |---|---|

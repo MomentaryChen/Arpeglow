@@ -122,6 +122,7 @@ npm run build
 npm start          # Fastify serves both the API and the frontend static files
 ```
 
+The backend build type-checks with `tsc --noEmit` and bundles `server/src/index.ts` and `server/src/cli.ts` with esbuild (`server/build.mjs`), so the parts of `@arpeglow/midi-core` the server uses (the chord-name parser) end up inside `server/dist`; runtime packages such as `fastify` and `pg` stay external.
 `npm run build` also writes `.br` / `.gz` copies next to the frontend files (`web/scripts/compress.mjs`), and Fastify sends them based on `Accept-Encoding`.
 Hashed files under `/assets/` are cached for a year (`immutable`), `/models/` and `/samples/` for 7 days, and `index.html` uses `no-cache`, so a new deploy shows up on the next page load.
 
@@ -710,7 +711,7 @@ chords); other input gets `<q> guitar chords` / `<q> ukulele chords`. A word the
 user's own text, as for piano.
 
 **Sheet tiers** (`server/src/sheetTiers.ts`, `server/src/chordText.ts`), from the description only;
-linked pages are never fetched:
+linked pages are never fetched. Chord names are recognised with `parseChord` from `@arpeglow/midi-core/chords`, the same parser the web app uses:
 
 | Tier | Meaning |
 |---|---|

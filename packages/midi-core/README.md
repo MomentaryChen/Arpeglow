@@ -12,7 +12,7 @@ DOM-free MIDI and practice logic, shared by the web app (`web/`) and the future 
 
 ## Modules
 
-Imported per module, e.g. `import { Practice } from '@arpeglow/midi-core/practice'`. The package exports its TypeScript source (`./src/*.ts`); the consuming bundler (Vite, Metro) compiles it.
+Imported per module, e.g. `import { Practice } from '@arpeglow/midi-core/practice'`. The package exports its TypeScript source (`./src/*.ts`); the consuming bundler (Vite, Metro) compiles it. The server bundles the modules it imports (currently `chords`) into `server/dist` with esbuild (`server/build.mjs`); the server's `tsc` check uses Node-style resolution, so a module the server imports must not use extensionless relative imports.
 
 | Module | Contents |
 | --- | --- |
