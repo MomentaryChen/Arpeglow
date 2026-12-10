@@ -1105,6 +1105,21 @@ body:has(.preview.stage-full) { overflow: hidden; }
 .practice-misses p { margin: 0 0 6px; font-size: 13px; }
 .practice-misses ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .practice-misses button { font: inherit; font-size: 13px; font-variant-numeric: tabular-nums; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel); color: inherit; cursor: pointer; }
+/* 跟彈練習的節奏模式：準綠、早藍、晚橘、漏彈紅（文字另有「準／早了／晚了／漏彈」，不只靠顏色） */
+.rhythm-feedback { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.rhythm-last { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 7em; }
+.rhythm-last.verdict-onTime { color: var(--ok-text); }
+.rhythm-last.verdict-early { color: var(--accent-text); }
+.rhythm-last.verdict-late { color: var(--warn-text); }
+.rhythm-last.verdict-missed { color: var(--danger-text); }
+.rhythm-recent { display: inline-flex; gap: 3px; }
+.rhythm-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border); }
+.rhythm-dot.verdict-onTime { background: #22c55e; }
+.rhythm-dot.verdict-early { background: #3b82f6; }
+.rhythm-dot.verdict-late { background: #f59e0b; }
+.rhythm-dot.verdict-missed { background: var(--danger-solid); }
+.rhythm-tally { font-variant-numeric: tabular-nums; }
+.rhythm-latency .calibration-status:empty { display: none; }
 
 /* 跟彈練習的分數紀錄 */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

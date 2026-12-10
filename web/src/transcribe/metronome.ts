@@ -53,13 +53,14 @@ export class SteadyPulse {
   private next = 0;
   private index = 0;
 
-  start(ctx: AudioContext, dest: AudioNode, bpm: number, beatsPerBar: number, rate: number) {
+  /** first：第一下的 ctx 時間與它在小節裡是第幾拍（節奏模式對齊樂譜的拍子）；沒給就從現在開始、第一下重音 */
+  start(ctx: AudioContext, dest: AudioNode, bpm: number, beatsPerBar: number, rate: number, first: { at: number; index: number } | null = null) {
     this.stop();
     if (!(bpm > 0) || !(rate > 0)) return;
     const interval = 60 / bpm / rate;
     const bars = Math.max(1, Math.round(beatsPerBar));
-    this.next = ctx.currentTime + 0.05;
-    this.index = 0;
+    this.next = first ? first.at : ctx.currentTime + 0.05;
+    this.index = first ? first.index : 0;
     const pump = () => {
       const horizon = ctx.currentTime + 0.3;
       while (this.next < horizon) {
