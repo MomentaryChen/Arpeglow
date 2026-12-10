@@ -45,6 +45,7 @@ import { chordInstrument, setInstrument, useInstrument } from '../../instrumentM
 import { appSettings } from '../../storage/appStorage';
 import { Button, Segmented } from '../../ui/controls';
 import { accentFor, colors, ui } from '../../ui/theme';
+import { getProfile } from '@arpeglow/midi-core/instrumentProfiles';
 
 const amber = accentFor(true);
 const TEMPO_STEP = 5;
@@ -359,7 +360,7 @@ export function ChordPlayScreen({ source, initialListen, onBack }: { source: Pla
         <Segmented
           label="練習或試聽"
           options={[
-            { id: 'practice', label: '🎸 練習' },
+            { id: 'practice', label: `${getProfile(instrument).icon} 練習` },
             { id: 'listen', label: '🎧 試聽' },
           ]}
           value={listening ? 'listen' : 'practice'}

@@ -2,6 +2,7 @@ import type { InstrumentProfile } from '@arpeglow/midi-core/instrumentProfiles';
 import { Link } from '../router';
 import { chordShape, type ChordShape } from '@arpeglow/midi-core/chordShapes';
 import { ChordDiagram } from './ChordDiagram';
+import { InstrumentIcon } from './InstrumentIcon';
 
 /** 首頁示範的三個入門和弦；吉他 F 用簡單按法（xx3211） */
 function starterShapes(instrument: 'guitar' | 'ukulele'): ChordShape[] {
@@ -44,7 +45,7 @@ export function ChordHome({ profile }: { profile: InstrumentProfile }) {
       <div className="features chord-features">
         <div className="feature">
           <div className="feature-icon" aria-hidden>
-            🎸
+            <InstrumentIcon id={profile.id} fallback={profile.icon} />
           </div>
           <h2>和弦跟彈</h2>
           <p>和弦譜跟著節拍往前走，換和弦前先提示下一個按法，還會照刷法刷給你聽，照著刷就好。</p>

@@ -4,6 +4,7 @@ import { demoMediaUrl } from '../demoMedia';
 import { useInstrument } from '../instrumentMode';
 import { Link } from '../router';
 import type { SiteConfig } from '../types';
+import { InstrumentIcon } from './InstrumentIcon';
 
 /** 原始碼位置（與 NOTICE 一致） */
 export const REPO_URL = 'https://github.com/MomentaryChen/Arpeglow';
@@ -525,7 +526,7 @@ function ChordIntro({ name, profile }: { name: string; profile: InstrumentProfil
         </p>
         <div className="intro-actions">
           <Link to="/chords" className="btn primary lg">
-            🎸 開始練習
+            <InstrumentIcon id={profile.id} fallback={profile.icon} /> 開始練習
           </Link>
           <Link to="/tuner" className="btn lg">
             🎚 調音器
@@ -548,7 +549,7 @@ function ChordIntro({ name, profile }: { name: string; profile: InstrumentProfil
         <div className="intro-features">
           <div className="feature">
             <div className="feature-icon" aria-hidden>
-              🎸
+              <InstrumentIcon id={profile.id} fallback={profile.icon} />
             </div>
             <h3>和弦跟彈</h3>
             <p>
@@ -583,7 +584,9 @@ function ChordIntro({ name, profile }: { name: string; profile: InstrumentProfil
       </section>
 
       <section id="start">
-        <h2>🎸 怎麼開始</h2>
+        <h2>
+          <InstrumentIcon id={profile.id} fallback={profile.icon} /> 怎麼開始
+        </h2>
         <Steps
           items={[
             [
