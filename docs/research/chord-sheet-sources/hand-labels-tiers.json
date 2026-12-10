@@ -1,0 +1,240 @@
+{
+ "_about": "Blind hand labels for the tier classifier: links of relevant videos ranked 11-50, seeded sample stratified by predicted tier, labelled from URL and link text only before comparing. Key: search tag, video ID, first 10 hex of SHA-1 of the URL. tier: 2 free chord sheet, 3 free TAB, 4 paid or gated, null not a sheet for this song.",
+ "links": {
+  "en09-guitar:ZrIq3E4TTsc:55757432eb": {
+   "host": "guitarlegend.co.uk",
+   "tier": null,
+   "note": "members-only lessons, no sheet"
+  },
+  "en09-guitar:N9Yqh7y9fNc:44c7e5d26f": {
+   "host": "mymusic5.com",
+   "tier": 4,
+   "note": "tab store"
+  },
+  "zh08-guitar:A7XOI75TmAE:a6629bd743": {
+   "host": "guitarhk.com",
+   "tier": 2,
+   "note": "teacher page for this song"
+  },
+  "zh07-guitar:3zWAKL6IWe0:1bb22d5786": {
+   "host": "redworld0810.pixnet.net",
+   "tier": 2,
+   "note": "blog post with the sheet"
+  },
+  "en05-ukulele:y9Xhd1UdjVw:a710439915": {
+   "host": "go.ukulelecheats.com",
+   "tier": null,
+   "note": "tutorial blurb only"
+  },
+  "en05-ukulele:Plkp8ufcTeE:c84a081abf": {
+   "host": "pledgemusic.com",
+   "tier": null,
+   "note": "crowdfunding"
+  },
+  "en08-guitar:3cBneJP3s_4:e5f3109936": {
+   "host": "musicnotes.com",
+   "tier": 4,
+   "note": "sheet store"
+  },
+  "en04-guitar:Ls-KLbR6DKg:6d48b50d52": {
+   "host": "mymusic5.com",
+   "tier": 4,
+   "note": "tab store"
+  },
+  "zh04-guitar:mvuqxJGP1-I:99dc8ccbff": {
+   "host": "reurl.cc",
+   "tier": null,
+   "note": "lesson link"
+  },
+  "zh05-guitar:U9iEyP10oG4:5e21c7c87c": {
+   "host": "drive.google.com",
+   "tier": 3,
+   "note": "tab PDF on Drive"
+  },
+  "zh10-guitar:gy3-DGw2RW8:ef61ffd242": {
+   "host": "mymusic5.com",
+   "tier": 4,
+   "note": "tab store"
+  },
+  "zh01-guitar:lLTZeP9mFK8:71bf140355": {
+   "host": "reurl.cc",
+   "tier": 2,
+   "note": "shortener; label names the song and a full sheet"
+  },
+  "en09-ukulele:sFbR7MSAgq8:0f787f9a55": {
+   "host": "chordhouse.com.mx",
+   "tier": 2,
+   "note": "chord page for this song"
+  },
+  "en10-guitar:S6XXDw0Mrck:f18c3528a9": {
+   "host": "smarturl.it",
+   "tier": null,
+   "note": "streaming"
+  },
+  "en01-ukulele:_soC2w8WAKI:7cc7b00ba9": {
+   "host": "gazzlele.com",
+   "tier": 4,
+   "note": "membership club with sheets"
+  },
+  "en02-ukulele:xUBnILjSPFs:cd03afdc61": {
+   "host": "lele-musicstudio.com",
+   "tier": null,
+   "note": "teacher home page"
+  },
+  "en04-guitar:uCuz7YULoos:f0aadb5a20": {
+   "host": "stream.sydneyoperahouse.com",
+   "tier": null,
+   "note": "unrelated"
+  },
+  "zh06-guitar:17WYydv77ts:fc4ec78649": {
+   "host": "91pu.com.tw",
+   "tier": 2,
+   "note": "chord site page for this song"
+  },
+  "zh06-guitar:oNAgb0yOrz0:c72d467b84": {
+   "host": "shushurock.com",
+   "tier": 2,
+   "note": "teacher page for this song"
+  },
+  "zh07-guitar:aVW04mrF3MA:a1eac8d451": {
+   "host": "mymusic.st",
+   "tier": 4,
+   "note": "sheet subscription"
+  },
+  "en02-ukulele:xUBnILjSPFs:da1d644afd": {
+   "host": "store.piascore.com",
+   "tier": 4,
+   "note": "sheet store"
+  },
+  "en08-ukulele:emtxHYLHgOg:31746d4b28": {
+   "host": "tabs.ultimate-guitar.com",
+   "tier": 2,
+   "note": "chord site page for this song"
+  },
+  "en03-guitar:JCGINhtFy3Q:0b109dbda1": {
+   "host": "laurenbateman.com",
+   "tier": 2,
+   "note": "teacher chord chart for this song"
+  },
+  "en08-guitar:ts2W_Q1Q9o0:ed77691c66": {
+   "host": "guitarjamz.com",
+   "tier": null,
+   "note": "generic chord book"
+  },
+  "en07-guitar:cZFvQcTLkhE:68d4ff3804": {
+   "host": "musicnotes.com",
+   "tier": 4,
+   "note": "sheet store"
+  },
+  "en05-guitar:DMB5zRxka2E:ce8d2f5274": {
+   "host": "thomasfriedt.ch",
+   "tier": 4,
+   "note": "free PDF by e-mail request"
+  },
+  "en01-guitar:wMhS66UScAk:398521e812": {
+   "host": "get.guitarzero2hero.com",
+   "tier": null,
+   "note": "premium membership, no sheet named"
+  },
+  "en08-guitar:-QrtO3ceXxM:418d15e847": {
+   "host": "guitarintensivechord.blogspot.com",
+   "tier": 2,
+   "note": "blog chord page for this song"
+  },
+  "zh04-guitar:mvuqxJGP1-I:05f6ff5325": {
+   "host": "reurl.cc",
+   "tier": null,
+   "note": "lesson link"
+  },
+  "zh04-ukulele:y9rr1oGpqCY:2c38d8be0f": {
+   "host": "reurl.cc",
+   "tier": 4,
+   "note": "buy the tab"
+  },
+  "en05-ukulele:NDHQlPVdvKY:41111b8acd": {
+   "host": "patreon.com",
+   "tier": 4,
+   "note": "Patreon chord chart"
+  },
+  "en02-guitar:P1ccI09IOq8:826ca504c1": {
+   "host": "marinmusic.com",
+   "tier": null,
+   "note": "course"
+  },
+  "en05-guitar:1viNQlgLG8A:1d7a087f63": {
+   "host": "martinguitar.com",
+   "tier": null,
+   "note": "gear"
+  },
+  "en04-guitar:no4u0CTAR_Q:66a9113f0d": {
+   "host": "musicnotes.com",
+   "tier": 4,
+   "note": "sheet store"
+  },
+  "en10-guitar:eypUbeooCGo:b52eee98a2": {
+   "host": "distrokid.com",
+   "tier": null,
+   "note": "sponsor"
+  },
+  "en01-guitar:wMhS66UScAk:13cbb18276": {
+   "host": "patreon.com",
+   "tier": 4,
+   "note": "Patreon tab perks"
+  },
+  "en02-guitar:YiQW5ZyQyjw:2350f22766": {
+   "host": "skool.com",
+   "tier": null,
+   "note": "course community"
+  },
+  "en01-ukulele:mP-QCfUJ0W4:f5e1493b76": {
+   "host": "app.box.com",
+   "tier": 2,
+   "note": "lyrics and chords file"
+  },
+  "en08-ukulele:cRWO7Z8JmWY:db87629ddc": {
+   "host": "rockclass101.com",
+   "tier": 3,
+   "note": "tab page for this song"
+  },
+  "en01-guitar:Ti91kS5CAfY:972c2195ab": {
+   "host": "mymusic5.com",
+   "tier": 4,
+   "note": "tab store"
+  },
+  "en04-ukulele:5bwpWckMpg0:cbb4bf6a5f": {
+   "host": "bit.ly",
+   "tier": null,
+   "note": "streaming"
+  },
+  "en04-ukulele:9ZRtlL2tCQs:1ac0deab34": {
+   "host": "linktr.ee",
+   "tier": null,
+   "note": "link hub"
+  },
+  "en07-ukulele:yJGLF_9IWPU:182b4dd13b": {
+   "host": "ukulelelovers.com",
+   "tier": null,
+   "note": "tab for a different song"
+  },
+  "en02-ukulele:JaZD50VkWg4:726f648a04": {
+   "host": "ukulelecheats.com",
+   "tier": 2,
+   "note": "chord site page for this song"
+  },
+  "en01-guitar:9YqU4PEJqHU:3cbc7eb8db": {
+   "host": "goodguitarist.com",
+   "tier": null,
+   "note": "course"
+  },
+  "en10-guitar:EP3BY_YxfmY:70e7aa4eac": {
+   "host": "sixstringfingerpicking.com",
+   "tier": 3,
+   "note": "tab page for this song"
+  },
+  "en05-guitar:1viNQlgLG8A:26bf91c4bf": {
+   "host": "bernadetteteachesmusic.org",
+   "tier": 4,
+   "note": "generic PDF shop"
+  }
+ }
+}

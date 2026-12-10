@@ -14,6 +14,10 @@ Patreon, shop, or own site. **Recommendation: show tutorial videos with their sh
 build one-click import from YouTube as the main path.** Details are under
 [Recommendation](#recommendation).
 
+A follow-up ranks each video by how easily a sheet can be obtained from it. With that ranking,
+31 of 40 searches have a free sheet or importable chords in the top 10, and the first one is at a
+median position of 5. See [Follow-up: ranking videos by sheet tier](#follow-up-ranking-videos-by-sheet-tier).
+
 ## Method
 
 ### Songs and queries
@@ -95,15 +99,26 @@ only for the top 5.
 | `analyze.ts` | Builds `results.json` and prints the tables, offline, from the cache |
 | `hand-labels.json` | Hand labels for relevance, chord quality and sheet links |
 | `results.json` | Aggregate counts (no titles, descriptions or comments) |
+| `tiers.ts` | Follow-up: sorts each link and video into sheet tiers 1–4 |
+| `coverage.ts` | Follow-up: coverage by tier, link precision, query sensitivity; writes `coverage-results.json` |
+| `hand-labels-tiers.json` | Follow-up: blind hand labels for 47 links (video ID, URL hash, host, tier) |
+| `coverage-results.json` | Follow-up: aggregate counts only |
 
 ```bash
 # Needs YOUTUBE_API_KEY in ENV_FILE (default: server/.env of this checkout); the key is never printed.
 # CACHE_DIR is required and must be outside the repository.
 export CACHE_DIR=/path/outside/repo/chord-sources-raw ENV_FILE=/path/to/server/.env
-npx tsx docs/research/chord-sheet-sources/fetch.ts            # stops before 4,500 units
+npx tsx docs/research/chord-sheet-sources/fetch.ts            # cache only: checks the cache, fails on a miss
+npx tsx docs/research/chord-sheet-sources/fetch.ts --allow-network   # fetches what is missing; stops before 4,500 units
 npx tsx docs/research/chord-sheet-sources/analyze.ts          # offline, writes results.json
 npx tsx docs/research/chord-sheet-sources/analyze.ts --dump <dir-outside-repo>   # per-video detail for hand checks
+npx tsx docs/research/chord-sheet-sources/coverage.ts         # offline, writes coverage-results.json
+npx tsx docs/research/chord-sheet-sources/coverage.ts --sample <dir-outside-repo>  # blind link sample for hand labels
 ```
+
+The scripts never call the API unless `fetch.ts` gets `--allow-network`. Without it, a cache
+miss stops the run before the API key is read. `analyze.ts` and `coverage.ts` stop if a search or
+a `videos.list` entry is missing from the cache.
 
 ## Results
 
@@ -281,3 +296,215 @@ the main path.**
 - Comments: only the top 5 relevant videos per search, the top 20 threads by relevance, and no
   replies. The API does not mark pinned comments, so the "creator" figures mean comments written
   by the video's channel.
+
+## Follow-up: ranking videos by sheet tier
+
+Done on 2026-12-10 from the same cache, with **no new API calls**. The product question changed.
+In guitar/ukulele mode, the YouTube search should help users *find a sheet*, the way piano mode
+finds MIDI. So each video is ranked by how easily a sheet can be obtained from it:
+
+| Tier | Meaning | Examples |
+|------|---------|----------|
+| 1 | Chords importable from the description | `sheet_lyrics` or `progression` (see [What was measured](#what-was-measured)) |
+| 2 | A free chord sheet for this song | 91pu, Ultimate Guitar, a teacher's chord-chart page, a blog post, a PDF, Google Drive / Docs, Dropbox, Box, Notion |
+| 3 | A free TAB or Guitar Pro file for this song | Songsterr, gtp.tw, `.gp` / `.gpx` / `.gp5` files, links labelled only "TAB" |
+| 4 | A paid or gated sheet, shown with a 「付費」 (paid) label and ranked last | Patreon, Musicnotes, mymusic5, paidtabs, shops, courses, memberships, "buy", e-mail sign-ups |
+
+This does not reverse the [Recommendation](#recommendation) above. It is the same product, made
+concrete: the search shows tutorial videos, puts the ones with an obtainable sheet first, and
+labels paid ones. One-click import stays a bonus for tier 1, which covers 15 of 40 searches.
+
+### How a link gets a tier
+
+[`tiers.ts`](tiers.ts) looks at each link's URL and its label (the description line it sits on).
+It never opens the link. The rules run in this order:
+
+1. **Not a sheet.** Social, streaming, gear and affiliate hosts, tip jars and tab-editor
+   affiliates (`guitar-pro.com`) are dropped. So is a link with no sheet signal. A sheet signal
+   is a chord or TAB host, a sheet store, a `.pdf` / `.gp*` file, or a word in the label or path:
+   chord, 和弦 (chords), 譜 (sheet), sheet, chart, PDF, print, tab, acordes.
+2. **Paid or gated → tier 4.** This covers paid hosts and paid words in the label or path:
+   付費 / 購買 / 買譜 (paid / buy / buy the sheet), 會員 (member), 課程 (course), 賣場 (shop),
+   buy, shop, store, course, membership, premium, Patreon, `/products/`, 🛒. It also covers
+   e-mail gates ("enter your email", newsletter, 寄出 (sent by mail)) and funnel subdomains
+   such as `go.` and `get.`.
+3. **Song-specific, or nothing.** Home pages, list and catalogue pages, e-books, course pages
+   and English paths that name a different song are dropped. So is a URL that appears under two
+   or more different songs: it is a funnel, not this song's sheet. A shortened link (bit.ly,
+   reurl.cc and so on) hides its path, so it counts only if its label names the song or says
+   "this song", 完整樂譜 (full sheet), "here" or 下載 (download). Catalogue words ("songbook",
+   中文歌 (Mandarin songs)) rule it out.
+4. **TAB or chords.** TAB hosts, `.gp*` files, and labels that say TAB with no chord word
+   (chord, 和弦, chart, lyrics) give tier 3. Everything else gives tier 2. A Mandarin link
+   labelled 曲譜TAB (sheet, TAB) is therefore tier 3, and one labelled only 吉他譜 (guitar
+   sheet) is tier 2.
+
+A video takes its best link's tier, or tier 1 when its description is importable. Comments are
+not used: the product would not fetch them.
+
+### Coverage
+
+Counts are searches (one song × one instrument, 10 per scenario). The top 10 relevant results
+are counted, in YouTube's order.
+
+| Searches (of 10) | zh guitar | zh ukulele | en guitar | en ukulele | All (of 40) |
+|---|---|---|---|---|---|
+| **At least one tier 1–3 video** | **9** | **5** | **8** | **9** | **31** |
+| ... counting no shortened links | 7 | 5 | 8 | 9 | 29 |
+| Best tier is 1 (importable description) | 3 | 1 | 5 | 6 | 15 |
+| Best tier is 2 (free chord sheet) | 6 | 3 | 3 | 3 | 15 |
+| Best tier is 3 (free TAB) | 0 | 1 | 0 | 0 | 1 |
+| Only paid or gated (tier 4) | 0 | 2 | 2 | 1 | 5 |
+| Nothing | 1 | 3 | 0 | 0 | 4 |
+| Has any tier 2 video | 8 | 4 | 3 | 6 | 21 |
+| Has any tier 4 video | 7 | 5 | 10 | 6 | 28 |
+| Median position of the first tier 1–3 video¹ | 3 | 4 | 4.5 | 6 | 5 |
+| First tier 1–3 video within the top 3 | 5 | 2 | 2 | 0 | 9 |
+| No tier 1–3 video in the top 10 | 1 | 5 | 2 | 1 | 9 |
+| Tier 1–3 videos per search (mean) | 1.9 | 0.7 | 1.1 | 1.4 | 1.3 |
+
+¹ The median is over the searches that have one (9, 5, 8, 9 and 31). Counting YouTube's raw
+positions (with irrelevant results) gives the same medians, because YouTube put those lower. Without shortened
+links the medians are 4, 4, 4.5, 8 and 5.
+
+Every one of the 20 songs is covered by at least one of its two searches (guitar or ukulele).
+
+Among the 394 relevant top-10 videos, 15 are tier 1, 30 tier 2, 6 tier 3, 49 tier 4 and 294
+have nothing. More videos offer only a paid or gated sheet (49) than a free one (36).
+
+**So, without re-ranking, a user scrolls to about the 5th video before one offers a sheet. With
+re-ranking, that video moves to the top in 31 of 40 searches.** Mandarin ukulele is the weak
+spot: 5 of 10 searches have nothing free in the top 10.
+
+**Agreement with the earlier hand read.** The [bottom line](#bottom-line-per-scenario) row
+"importable progression or free song-specific sheet link" was 70 / 50 / 80 / 90%. The classifier
+gives 7 / 5 / 8 / 9 of 10 without shortened links, which is the same. The gap in Mandarin
+guitar (9 with shortened links) comes from one teacher's 完整樂譜 (full sheet) links. They go
+through reurl.cc, and their destination is unknown: it may be a free 91pu page or the teacher's
+shop. On the 74 videos whose links were hand-read earlier, the classifier agrees on 72. One of
+the other two is a "cheat sheet for this song" on a `go.` funnel page, which the earlier note
+already called "probably e-mail gated". The other is a shortened "Download the I'M YOURS chord
+chart" link, which the earlier read skipped because it looked at unshortened links only.
+
+### Classifier precision
+
+47 links were drawn by a seeded sample from relevant videos ranked 11–50. The rules were written
+while reading the top-10 links, so the top 10 were left out of the sample. The sample was
+stratified by predicted tier and labelled by hand from URL and label only, before looking at the
+predictions. The labels are in [`hand-labels-tiers.json`](hand-labels-tiers.json).
+
+| Predicted | Links | Hand label agrees |
+|---|---|---|
+| Tier 2 (free chord sheet) | 14 | 11 |
+| Tier 3 (free TAB) | 5 | 3 |
+| Tier 4 (paid or gated) | 14 | 13 |
+| Not a sheet | 14 | 14 |
+| **All** | **47** | **41 (87%)** |
+
+Of the 19 links predicted free (tier 2 or 3), 14 are free sheets for the song by hand (74%).
+None of the 14 hand-labelled free sheets were missed. The sample is stratified, though, so that
+is not a recall figure. In the full frame, 788 of 987 links are "not a sheet", and most of them
+are obvious (gear, social).
+
+The six errors:
+- a funnel link on a chord-site host whose label is only a tutorial blurb (predicted tier 2);
+- a Japanese membership club, and a Japanese store whose label says 購入 (purchase) in Japanese
+  wording that the rules miss (predicted tiers 2 and 3, really tier 4);
+- a generic "Free Chord book" page (predicted tier 2);
+- a free TAB for a different song, whose one-word path the other-song check cannot read
+  (predicted tier 3);
+- a course page that mentions chords (predicted tier 4, not a sheet).
+
+A few sampled URLs also appear in the top 10 of other searches (the same teachers reuse links),
+so the sample is not fully independent of the rules.
+
+### How the study's queries differ from the product's
+
+The study sent `<title> <artist> 吉他 和弦` with `regionCode` and `relevanceLanguage`. The
+product would send only what the user types plus the instrument words. From the cache:
+
+| Relevant top-10 videos | zh guitar | zh ukulele | en guitar | en ukulele |
+|---|---|---|---|---|
+| Relevant videos | 99 | 95 | 100 | 100 |
+| Song title in the video title | 99 | 95 | 100 | 100 |
+| Artist in the video title | 74 | 66 | 91 | 81 |
+| Song title but no artist in the video title | 25 | 29 | 9 | 19 |
+| Tier 1–3 videos | 19 | 7 | 11 | 14 |
+| ... with the artist in the title | 18 | 6 | 8 | 11 |
+| Raw top 10: artist but not the song in the title | 7 | 6 | 0 | 0 |
+
+- Every relevant result names the song in its title, so a title-only relevance check does not
+  need the artist.
+- But 79% of relevant titles also name the artist, and so do 43 of the 51 tier 1–3 videos (84%).
+  The artist word very likely helped them rank. Songs with common titles would suffer most
+  without it: Perfect, Hallelujah, Let It Be, Stand By Me, 晴天 (sunny day), 再見 (goodbye).
+  The results would mix in other songs with the same title.
+- The artist word also costs a little. In the Mandarin searches, 7 and 6 of the 100 raw top-10
+  results (guitar and ukulele) name the artist but not the song: mostly other songs by the same
+  artist.
+- Without `relevanceLanguage=zh-Hant` and `regionCode=TW`, Mandarin results may lean more on
+  Simplified-Chinese channels. The cache cannot show this.
+
+**The cache cannot tell what would replace these results.** The coverage figures above are an
+upper bound for title-only queries, until new searches are run.
+
+### Query templates
+
+The cache holds exactly one template per language and instrument, so no template has been
+compared with another. The only evidence is which *video-title* words go with a tier 1–3 video,
+among all 1,476 relevant results (ranks 1–50):
+
+| Title word | Mandarin videos | ... tier 1–3 | English videos | ... tier 1–3 |
+|---|---|---|---|---|
+| (all) | 642 | 68 (11%) | 834 | 110 (13%) |
+| 譜 / 谱 (sheet) | 150 | 24 (16%) | | |
+| 教學 (lesson) | 178 | 20 (11%) | | |
+| 彈唱 (strum and sing) | 140 | 10 (7%) | | |
+| tab | 64 | 5 (8%) | 73 | 4 (5%) |
+| chords / 和弦 | 29 | 5 (17%) | 286 | 40 (14%) |
+| easy / beginner / 簡單 | 97 | 8 (8%) | 311 | 50 (16%) |
+| play along | | | 128 | 26 (20%) |
+
+These are weak signals from titles, not from queries. Recommendations:
+
+| Mode | Tested template (keep as the default) | Worth testing (untested) | Avoid |
+|---|---|---|---|
+| Mandarin guitar | `<input> 吉他 和弦` | `<input> 吉他譜` (guitar sheet): 譜 in a title goes with a sheet more often | `tab`, 指彈 (fingerstyle): fingerstyle TAB, rarely chords |
+| Mandarin ukulele | `<input> 烏克麗麗 和弦` | `<input> 烏克麗麗 譜` | the same |
+| English guitar | `<input> guitar chords` | `<input> easy guitar chords` | `tab`: 5% of TAB-titled videos have a free sheet |
+| English ukulele | `<input> ukulele chords` | `<input> easy ukulele chords` | `tab` |
+
+The language of the template could follow the input script (Han characters → Mandarin words).
+That is also untested.
+
+### Quota plan for a real check (not run)
+
+`search.list` costs 100 units and `videos.list` 1 unit per 50 IDs, so a search costs 101.
+Comments are not needed (tiers use descriptions only). The daily quota of 10,000 units is shared
+with the piano search in production.
+
+- **Minimal (4,040 units, one day).** 10 songs × 2 instruments × 2 templates = 40 searches.
+  Each search sends only the title, with no artist and no region or language parameters.
+  - Songs: the ambiguous titles 晴天, 再見, Perfect, Hallelujah, Let It Be and Stand By Me, and as
+    controls 小幸運, 愛人錯過, 倔強 and Wonderwall.
+  - Templates: the tested one, and the "worth testing" one above.
+  - Compare with the cache: overlap of top-10 video IDs, relevance, coverage, and the position
+    of the first tier 1–3 video.
+- **Full (8,080 units, two days).** The same two templates for all 20 songs, run on two days so
+  production keeps headroom.
+
+Run it with `fetch.ts --allow-network --budget <n>` and a new query builder. Cache the results
+in a separate folder so the two sets never mix.
+
+### Caveats for this follow-up
+
+- Tiers come from link text and URL only. A tier 2 link may still lead to an e-mail gate or a
+  shop, and a shortened link may lead anywhere. The table shows both counts, with and without
+  shortened links.
+- Tier 4 does not need to be song-specific: a channel's Patreon home page labelled "TABS" counts.
+  So "only paid" means "the creator sells sheets", not "this song's sheet is for sale".
+- Tier 1 is the heuristic from the first study, which was right in 19 of 20 hand checks. It was
+  not hand-checked again here.
+- One person labelled the precision sample, and n = 47. Japanese paid words and one-word paths
+  are known gaps.
+- The same 20 popular songs, one snapshot, and queries that included the artist (see above).
