@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { blockBeats, chordTimeline, parseChordSheet, setBlockBeats, type ChordSheet, type Segment, type SheetLine } from '@arpeglow/midi-core/chordSheet';
+import { blockBeats, parseChordSheet, type ChordSheet, type Segment, type SheetLine } from '@arpeglow/midi-core/chordSheet';
 import { chordShape, type ShapeInstrument } from '@arpeglow/midi-core/chordShapes';
 import { Link } from '../router';
 import { setInstrument, useInstrument } from '../instrumentMode';
 import { MOBILE_QUERY, useMediaQuery } from '../useMediaQuery';
 import { ChordDiagram } from '../components/ChordDiagram';
 import {
+  blockBeatChoices,
+  blockBeatsHint,
   capoChoices,
   clampTempo,
   countdownText,
@@ -19,6 +21,7 @@ import {
   nextEvent,
   parseSettings,
   prepareSheet,
+  rebeatBlock,
   SETTINGS_KEY,
   sheetCapo,
   soundingKey,
@@ -508,29 +511,18 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
   // 這一段每個和弦幾拍：譜通常沒寫長度，預設一個和弦一小節；主歌常常是兩拍換一個，讓使用者一段一段改
   const beatsLine = cur ? cur.line : (events[0]?.line ?? -1);
   const curBlockBeats = beatsLine >= 0 ? blockBeats(base, beatsLine) : null;
-  const beatChoices = useMemo(() => {
-    const out = [beatsPerBar * 2, beatsPerBar];
-    if (beatsPerBar % 2 === 0) out.push(beatsPerBar / 2);
-    out.push(1);
-    if (curBlockBeats !== null) out.push(curBlockBeats);
-    return [...new Set(out)].sort((a, b) => b - a);
-  }, [beatsPerBar, curBlockBeats]);
+  const beatChoices = useMemo(() => blockBeatChoices(beatsPerBar, curBlockBeats), [beatsPerBar, curBlockBeats]);
   const [beatsError, setBeatsError] = useState<string | null>(null);
   const changeBlockBeats = (n: number) => {
     if (source.kind !== 'sheet' || beatsLine < 0) return;
-    const next = setBlockBeats(text, beatsLine, n);
-    if (next === text) return;
+    // 拍數變了，後面的和弦都會移位：回到這一行的開頭（rebeatBlock 算好新的原文跟要跳的拍）
+    const r = rebeatBlock(text, beatsLine, n);
+    if (!r) return;
+    const next = r.text;
     if (engine.playing || playing) pause();
     if (loop) setLoop(null);
-    // 拍數變了，後面的和弦都會移位：回到這一行的開頭（{beats} 行會讓行號變，用「第幾個有和弦的行」對回去）
-    const chordLines = (sheet: ChordSheet) =>
-      sheet.lines.flatMap((l, i) => ((l.kind === 'lyrics' || l.kind === 'bars') && l.segments.some((g) => g.chord !== undefined && !g.invalid) ? [i] : []));
-    const ordinal = chordLines(base).indexOf(beatsLine);
-    const nextSheet = parseChordSheet(next);
-    const nextLine = chordLines(nextSheet)[ordinal];
-    const start = chordTimeline(nextSheet).events.find((e) => e.line === nextLine)?.startBeat ?? 0;
     setText(next);
-    pendingSeek.current = start;
+    pendingSeek.current = r.seekBeat;
     setBeatsError(null);
     void sheetStore()
       .then(async (st) => {
@@ -634,7 +626,7 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
             {curBlockBeats === null && <option value="">照小節線</option>}
             {beatChoices.map((n) => (
               <option key={n} value={n}>
-                {n} 拍{n === beatsPerBar ? '（一小節）' : n === beatsPerBar * 2 ? '（兩小節）' : n * 2 === beatsPerBar ? '（半小節）' : ''}
+                {n} 拍{blockBeatsHint(n, beatsPerBar)}
               </option>
             ))}
           </select>

@@ -50,7 +50,11 @@ the amber accent, and no MIDI on any of its screens.
 - **Play-along**: the current chord with its diagram (midi-core `chordShape`), the next chord with a countdown, beat
   dots, the strumming pattern with the current stroke lit, the sheet that scrolls to the current line (tap a chord to
   jump), tempo, count-in, metronome, chord sound, capo (easiest positions starred), transpose, simplify, loop the current
-  line, 練習 / 🎧 試聽 (practise / listen), restart. The screen stays awake while playing (expo-keep-awake).
+  line, 練習 / 🎧 試聽 (practise / listen), restart. The screen stays awake while playing (expo-keep-awake). For saved
+  sheets (not the demo), the settings have 「這一段每個和弦」 (each chord in this part): 8 / 4 / 2 / 1 beats in 4/4 for
+  the part being played (parts are split by blank lines or section labels; bar-line parts follow their bar lines). It
+  rewrites that part's `{beats}` lines (midi-core `rebeatBlock` / `setBlockBeats`), saves the sheet back and jumps to
+  the start of the same line in the new timing.
 - **Sound**: the metronome and the strums use the web's synthesised plucked-string voice (Karplus–Strong, no samples),
   ported onto `react-native-audio-api`. Tones are rendered in JS, one per timer tick in the background (「和弦聲準備中」),
   because Hermes renders much slower than a browser; until all tones of the song are ready only the metronome plays.

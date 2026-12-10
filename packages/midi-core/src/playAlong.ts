@@ -11,6 +11,8 @@ import { parseChord, simplifyChord, transposeChord } from './chords';
 import {
   chordTimeline,
   eventIndexAtBeat,
+  parseChordSheet,
+  setBlockBeats,
   sheetChords,
   transposeSheet,
   type ChordEvent,
@@ -233,6 +235,51 @@ export function lineLoop(events: readonly ChordEvent[], line: number): Loop | nu
   if (!inLine.length) return null;
   const last = inLine[inLine.length - 1];
   return { start: inLine[0].startBeat, end: last.startBeat + last.beats, line };
+}
+
+// ───────────────────────── 這一段每個和弦幾拍 ─────────────────────────
+
+/** 「這一段每個和弦」的選項：兩小節、一小節、半小節（一小節拍數是偶數時）、一拍，再加上目前的值；多的在前 */
+export function blockBeatChoices(beatsPerBar: number, current: number | null): number[] {
+  const out = [beatsPerBar * 2, beatsPerBar];
+  if (beatsPerBar % 2 === 0) out.push(beatsPerBar / 2);
+  out.push(1);
+  if (current !== null) out.push(current);
+  return [...new Set(out)].sort((a, b) => b - a);
+}
+
+/** 選項旁邊的說明：「（一小節）」「（兩小節）」「（半小節）」，其他沒有 */
+export function blockBeatsHint(beats: number, beatsPerBar: number): string {
+  return beats === beatsPerBar ? '（一小節）' : beats === beatsPerBar * 2 ? '（兩小節）' : beats * 2 === beatsPerBar ? '（半小節）' : '';
+}
+
+/** 有看得懂的和弦的歌詞行、小節線行的行號（照順序） */
+function chordLineIndexes(sheet: ChordSheet): number[] {
+  return sheet.lines.flatMap((l, i) =>
+    (l.kind === 'lyrics' || l.kind === 'bars') && l.segments.some((g) => g.chord !== undefined && !g.invalid) ? [i] : [],
+  );
+}
+
+export interface Rebeat {
+  /** 改好的和弦譜原文 */
+  text: string;
+  /** 新的時間軸裡，同一行和弦的開頭拍（改完要跳回這裡） */
+  seekBeat: number;
+}
+
+/**
+ * 把第 line 行所在那一段改成每個和弦 beats 拍（setBlockBeats），並算出改完之後要跳到哪一拍。
+ * 拍數變了，後面的和弦都會移位，所以回到這一行的開頭；插入或拿掉的 {beats} 行會讓行號變，
+ * 用「第幾個有和弦的行」對回去。原文沒變（同樣的拍數、那一段只有小節線）回傳 null。
+ */
+export function rebeatBlock(text: string, line: number, beats: number): Rebeat | null {
+  const next = setBlockBeats(text, line, beats);
+  if (next === text) return null;
+  const ordinal = chordLineIndexes(parseChordSheet(text)).indexOf(line);
+  const nextSheet = parseChordSheet(next);
+  const nextLine = ordinal >= 0 ? chordLineIndexes(nextSheet)[ordinal] : undefined;
+  const seekBeat = chordTimeline(nextSheet).events.find((e) => e.line === nextLine)?.startBeat ?? 0;
+  return { text: next, seekBeat };
 }
 
 // ───────────────────────── 刷法 ─────────────────────────
