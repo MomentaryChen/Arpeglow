@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { convertChordsOverLyrics, displayWidth, looksLikeChordsOverLyrics } from './chordsOverLyrics';
-import { parseChordSheet, sheetChords } from './chordSheet';
+import { chordTimeline, parseChordSheet, sheetChords } from './chordSheet';
 
 // 範例都是自己編的歌詞，不是真的歌
 
@@ -193,4 +193,11 @@ test('和弦行裡的括號備註不算看不懂的字：接歌詞時變成上�
   assert.equal(convertChordsOverLyrics('前奏：C G Am F （漸強） x2'), '前奏:\n| C | G | Am | F |\n{comment: x2 漸強}');
   // 只有備註、沒有和弦的行不是和弦行
   assert.equal(convertChordsOverLyrics('(輕刷)\n晚風吹過窗'), '(輕刷)\n晚風吹過窗');
+});
+
+test('和弦在上：超過歌詞結尾的兩個和弦接在行尾，時間軸共用一小節', () => {
+  const out = convertChordsOverLyrics('G7                  C   G/B\n遠方的鐘聲響起');
+  assert.equal(out, '[G7]遠方的鐘聲響起[C][G/B]');
+  const tl = chordTimeline(parseChordSheet(out));
+  assert.deepEqual(tl.events.map((e) => e.beats), [4, 2, 2]);
 });

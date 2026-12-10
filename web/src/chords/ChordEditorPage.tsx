@@ -295,6 +295,12 @@ export function ChordEditorPage({ profile }: { profile: InstrumentProfile }) {
               </dt>
               <dd>和弦放在方括號裡，寫在它開始的那個字前面。</dd>
               <dt>
+                <code>鐘聲響起[C][G/B]</code>
+              </dt>
+              <dd>
+                兩個和弦緊貼在一起（中間沒有字也沒有空白）＝同一小節，各彈一半；要各彈一整個就在中間加空白：<code>[C] [G/B]</code>。
+              </dd>
+              <dt>
                 <code>| C | F G | C |</code>
               </dt>
               <dd>小節行：以 | 開頭，| 分小節；一小節兩個和弦就各彈一半，空小節＝延續前一個和弦。</dd>

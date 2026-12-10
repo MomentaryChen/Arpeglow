@@ -6,6 +6,7 @@
  * | 寫法 | 意思 |
  * |------|------|
  * | `[C]一閃一閃[F]亮晶晶` | 歌詞行：和弦放在方括號裡，接在它開始的那個字前面（中英文都可以） |
+| `響起[C][G/B]` | 歌詞行裡剛好兩個和弦緊貼在一起：共用一個和弦的拍數，各一半（要各彈一整份就在中間加空白：`[C] [G/B]`） |
  * | `\| C \| F G \| \| C \|` | 小節行：以 `\|` 開頭，`\|` 分小節，小節裡用空白分開和弦；空小節＝前一個和弦延續 |
  * | `{title: 小星星}` | 資訊：title(t)、artist(subtitle, st)、key、tempo、time（例如 3/4）、capo、beats（每個歌詞和弦幾拍） |
 | `{beats: 2}` 寫在和弦之後 | 從這一行起，歌詞行每個和弦幾拍（第一個和弦之前的 `{beats}` 是整首的預設，進 meta）。小節行不受影響 |
@@ -370,6 +371,7 @@ export interface ChordTimeline {
  * - 小節行：每個小節 beatsPerBar 拍，小節裡的和弦平分（`| C G |` 各 2 拍）；空小節讓前一個和弦多一小節。
  * - 歌詞行：每個和弦 beatsPerChord 拍（預設一小節，可用 `{beats: 2}` 或 opts 改）；
  *   和弦之後的 `{beats: N}` 從那一行起改成 N 拍，直到下一個 `{beats}`。
+ *   有歌詞的行裡，剛好兩個和弦緊貼在一起（`響起[C][G/B]`，中間沒有字也沒有空白）就共用這段拍數、各一半。
  * - 和弦之前的歌詞、沒有和弦的歌詞行、段落、註解都不佔時間。
  * - 看不懂的和弦跳過，不佔時間。
  */
@@ -383,10 +385,12 @@ export function chordTimeline(sheet: ChordSheet, opts: TimelineOptions = {}): Ch
     if (line.kind === 'beats') {
       perChord = positive(line.beats) ?? perChord;
     } else if (line.kind === 'lyrics') {
+      const shared = sharedPairs(line.segments);
       line.segments.forEach((s, segment) => {
         if (s.chord === undefined || s.invalid) return;
-        events.push({ chord: s.chord, startBeat: beat, beats: perChord, line: lineIndex, segment, bar: null, section: line.section });
-        beat += perChord;
+        const beats = shared.has(segment) ? perChord / 2 : perChord;
+        events.push({ chord: s.chord, startBeat: beat, beats, line: lineIndex, segment, bar: null, section: line.section });
+        beat += beats;
       });
     } else if (line.kind === 'bars') {
       const bars = new Map<number, number[]>();
@@ -413,6 +417,33 @@ export function chordTimeline(sheet: ChordSheet, opts: TimelineOptions = {}): Ch
     }
   });
   return { events, totalBeats: beat, beatsPerBar, beatsPerChord };
+}
+
+/**
+ * 歌詞行裡「剛好兩個和弦緊貼在一起」的 segment 索引（兩個都在裡面）。
+ * 網路上的譜常把同一小節的兩個和弦寫在一起（`響起 [C][G/B]`），各彈一小節會多出一小節。
+ * 只算：中間一個字（包括空白）都沒有、兩個都看得懂、前後沒有再接別的和弦、這一行有歌詞。
+ * 三個以上連在一起、整行只有和弦（行內寫的前奏）、`[C] [G]` 中間有空白的都照舊。
+ */
+function sharedPairs(segments: readonly Segment[]): Set<number> {
+  const out = new Set<number>();
+  if (!segments.some((s) => s.text.trim() !== '')) return out;
+  let i = 0;
+  while (i < segments.length) {
+    if (segments[i].chord === undefined) {
+      i++;
+      continue;
+    }
+    // 連在一起的一串和弦：前一個的文字是空字串，下一個就是和弦
+    let j = i;
+    while (j + 1 < segments.length && segments[j].text === '' && segments[j + 1].chord !== undefined) j++;
+    if (j === i + 1 && !segments[i].invalid && !segments[j].invalid) {
+      out.add(i);
+      out.add(j);
+    }
+    i = j + 1;
+  }
+  return out;
 }
 
 function positive(n: number | undefined): number | undefined {
