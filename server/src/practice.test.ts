@@ -81,7 +81,7 @@ describe('storedMisses', () => {
 
 /** 只實作練習分數會碰到的 SQL，用來確認寫入與讀回是同一筆錯音 */
 function memoryPracticeDb() {
-  type Player = { id: string; visitor_id: string };
+  type Player = { id: string; visitor_id: string; account_id: string | null };
   type Session = {
     id: string;
     player_id: string;
@@ -106,15 +106,16 @@ function memoryPracticeDb() {
     sqls.push(sql);
     const done = (rows: unknown[], rowCount = rows.length) => ({ rows, rowCount });
     if (sql.includes('pg_advisory_xact_lock')) return done([]);
-    if (sql.startsWith('SELECT visitor_id FROM practice_players')) {
+    if (sql.startsWith('SELECT visitor_id, account_id FROM practice_players')) {
       const p = players.get(String(params[0]));
       return done(p ? [p] : []);
     }
+    // 這個 fake 只模擬沒登入（visitor_id = $1 AND account_id IS NULL）
     if (sql.includes('count(*)::int AS n FROM practice_players')) {
-      return done([{ n: [...players.values()].filter((p) => p.visitor_id === params[0]).length }]);
+      return done([{ n: [...players.values()].filter((p) => p.visitor_id === params[0] && p.account_id === null).length }]);
     }
     if (sql.startsWith('INSERT INTO practice_players')) {
-      players.set(String(params[0]), { id: String(params[0]), visitor_id: String(params[1]) });
+      players.set(String(params[0]), { id: String(params[0]), visitor_id: String(params[1]), account_id: (params[2] as string | null) ?? null });
       return done([], 1);
     }
     if (sql.startsWith('INSERT INTO practice_sessions')) {
@@ -141,7 +142,7 @@ function memoryPracticeDb() {
     if (sql.startsWith('DELETE FROM practice_sessions')) return done([], 0);
     if (sql.startsWith('SELECT 1 FROM practice_players')) {
       const p = players.get(String(params[0]));
-      return done(p && p.visitor_id === params[1] ? [{ ok: 1 }] : []);
+      return done(p && p.visitor_id === params[1] && p.account_id === null ? [{ ok: 1 }] : []);
     }
     if (sql.includes('SELECT id, hand') && sql.includes('misses')) {
       const rows = sessions
@@ -158,8 +159,8 @@ function memoryPracticeDb() {
   return { db, sqls };
 }
 
-const VISITOR = '123e4567-e89b-12d3-a456-426614174000';
-const OTHER = '123e4567-e89b-12d3-a456-426614174099';
+const VISITOR = { visitorId: '123e4567-e89b-12d3-a456-426614174000', accountId: null };
+const OTHER = { visitorId: '123e4567-e89b-12d3-a456-426614174099', accountId: null };
 
 describe('PracticeStore 錯音', () => {
   test('寫入後讀回同一串音高；沒帶是 []；重送不覆蓋；別人的練習人看不到', async () => {
