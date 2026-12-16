@@ -1,0 +1,639 @@
+# Optional sign-in and cloud sync: design
+
+Status: **draft, not implemented** (2026-12-16).
+
+This document is the shared contract for every group that builds this feature. Groups work in
+parallel against it. **API shapes, table names, cookie attributes, env variables and migration
+numbers are fixed here.** If a group needs to change one, it changes this document first, in its
+own PR, and says so in the commit message. The pattern follows `docs/admin-design.md`.
+
+## 1. Goals and non-goals
+
+### Goals
+
+- The site stays fully usable **without signing in**. Nothing that works today starts asking for an
+  account.
+- Signing in is optional. It is offered as a way to **sync between devices** and to **keep data when
+  the browser is cleared**.
+- Sign-in is through **OAuth / OpenID Connect only**: Google first, Microsoft later. There are no
+  passwords, no sign-up form and no e-mail sending.
+- After sign-in, these are synced:
+  - piano practice records (already on the server, keyed by the anonymous visitor ID)
+  - 「我的和弦譜」 (my chord sheets)
+  - chord practice records
+  - 「我的曲子」 (my songs: MIDI files and own recordings)
+  - recently opened TAB files
+  - a new **personal history** (recently opened videos, sheets and songs)
+
+### Non-goals (v1)
+
+- Sharing anything with other users, public profiles, or links to synced content. This is out of
+  scope **on purpose**: see [Copyright](#10-privacy-and-copyright). A future sharing feature needs its
+  own design and review.
+- Merging two existing accounts.
+- Real-time sync (websockets). Sync runs on events and on a timer.
+- Syncing device-specific settings: latency calibration, MIDI device choice, theme, monitor toggles.
+- Storing audio. Only MIDI bytes, note data and text are stored.
+
+## 2. Decisions at a glance
+
+| Topic | Decision |
+|---|---|
+| Identity | `(provider, sub)` from the ID token. **Never** e-mail. Scope is `openid` only, so no e-mail or name is received |
+| Token checks | Code flow with PKCE and a confidential client. The ID token comes straight from the token endpoint over TLS, so claims are checked but there is no JWKS signature check (OIDC Core 3.1.3.7 (6)). No new backend packages |
+| Web session | `arpeglow_session` cookie, server-side `account_sessions` table storing only the SHA-256 of the token |
+| Android | **Out of scope for v1** (decided 2026-12-16). The design leaves room for it: see §5.3 |
+| Sync model | Per-account monotonic version counter, items with tombstones, pull by cursor, push one item per request |
+| Conflicts | Optimistic concurrency (`baseVersion`). Only chord sheets can really conflict; they resolve into a copy |
+| Content model | Private locker: only the owner can read an item, and content is never deduplicated across accounts |
+| Feature flag | Off unless `PUBLIC_ORIGIN` and at least one provider are configured. `/api/config` tells the UI which providers are on |
+| Backups | Daily `pg_dump` off the VM, with a restore drill, **before** the feature is switched on in production |
+
+## 3. Prerequisites and open questions
+
+These need the owner's decision or manual console work. Development can go ahead without them by
+using the stub provider ([§5.8](#58-provider-interface-and-the-stub-provider)).
+
+| # | Question | Proposal | Blocks |
+|---|---|---|---|
+| Q1 | **Public hostname.** | **Decided 2026-12-16:** stay on the demo host `free-vm.tail0aa9e3.ts.net` (Tailscale Funnel). No domain move, so local data stays where it is. G5 confirms in the Google console that this host is accepted for the redirect URI and the consent screen; if Google refuses it, sign-in stays off and we come back to this question | Google production setup |
+| Q2 | Android app in v1? | **Decided 2026-12-16: no.** Web only. See §5.3 for how it can be added later | – |
+| Q3 | Retention of inactive accounts. With `openid` only there is no e-mail, so users cannot be warned before deletion | No automatic deletion in v1. State this in the privacy policy, and offer account deletion and export | Legal text (G4) |
+| Q4 | Sync TAB files? They may be purchased Guitar Pro files | Yes, private only, counted against the quota | G3 |
+| Q5 | Personal history default | On, stored locally; synced only when signed in; one-click clear and an off switch | G6 |
+
+Manual setup the owner does (checklist written by G5):
+
+- **Google Cloud Console:** OAuth consent screen (brand 「Arpeglow」, privacy-policy URL, authorized
+  domain), a "Web application" client, and redirect URI `{PUBLIC_ORIGIN}/api/auth/google/callback`.
+  With only the `openid` scope, no sensitive-scope verification is needed.
+- **Microsoft Entra** (wave 2): an app registration with "accounts in any organizational directory
+  and personal Microsoft accounts", a web redirect URI `{PUBLIC_ORIGIN}/api/auth/microsoft/callback`,
+  and a client secret (note its expiry date).
+- **GCS bucket** for backups ([§11](#11-backups)).
+
+## 4. Data model
+
+Migrations follow `server/src/migrate.ts`: one new file per change, and applied files are never
+edited. **Numbers are pre-assigned so parallel groups do not collide:**
+
+| File | Owner group | Content |
+|---|---|---|
+| `006_accounts.sql` | G0 | accounts, identities, sessions, login flows, hand-offs, `practice_players.account_id` |
+| `007_sync.sql` | G2 | `accounts.sync_seq`, `sync_items` |
+| `008_*` | reserved for G6 (only if needed) | |
+| `009_*` | reserved for G7 (only if needed) | |
+
+### 4.1 `006_accounts.sql` (G0)
+
+```sql
+CREATE TABLE accounts (
+  id            uuid PRIMARY KEY,
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  last_seen_at  timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE account_identities (
+  account_id    uuid NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  provider      text NOT NULL,          -- 'google' | 'microsoft' | 'stub'; checked in code, no CHECK
+  subject       text NOT NULL,          -- ID token `sub`
+  tenant        text,                   -- Microsoft `tid` (informational); NULL otherwise
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  last_used_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (provider, subject)
+);
+CREATE INDEX account_identities_account_idx ON account_identities (account_id);
+
+CREATE TABLE account_sessions (
+  token_hash    bytea PRIMARY KEY,      -- SHA-256 of the 32-byte random token
+  account_id    uuid NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  client        text NOT NULL,          -- 'web' (other clients may come later)
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  last_seen_at  timestamptz NOT NULL DEFAULT now(),
+  expires_at    timestamptz NOT NULL    -- absolute expiry
+);
+CREATE INDEX account_sessions_account_idx ON account_sessions (account_id);
+
+-- One row per sign-in attempt, deleted on use or after 10 minutes
+CREATE TABLE account_login_flows (
+  id               uuid PRIMARY KEY,    -- value of the arpeglow_login cookie
+  provider         text NOT NULL,
+  state            text NOT NULL,
+  nonce            text NOT NULL,
+  pkce_verifier    text NOT NULL,
+  return_to        text,                -- same-origin path only
+  link_account_id  uuid REFERENCES accounts(id) ON DELETE CASCADE, -- set when linking a 2nd provider
+  created_at       timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE practice_players ADD COLUMN account_id uuid REFERENCES accounts(id) ON DELETE CASCADE;
+CREATE INDEX practice_players_account_idx ON practice_players (account_id) WHERE account_id IS NOT NULL;
+```
+
+Following the existing privacy rule (visitor IPs only live in memory), **no IP address or user
+agent is stored** for accounts or sessions.
+
+### 4.2 `007_sync.sql` (G2)
+
+```sql
+ALTER TABLE accounts ADD COLUMN sync_seq bigint NOT NULL DEFAULT 0;
+ALTER TABLE accounts ADD COLUMN sync_bytes bigint NOT NULL DEFAULT 0;   -- data + blob bytes in use
+ALTER TABLE accounts ADD COLUMN sync_purged_seq bigint NOT NULL DEFAULT 0; -- highest version of a removed tombstone (resync watermark)
+
+CREATE TABLE sync_items (
+  account_id   uuid NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  collection   text NOT NULL,          -- see §7.1; checked in code
+  item_id      text NOT NULL,          -- text, not uuid: sheet ids can be 's-…', song ids are content hashes
+  version      bigint NOT NULL,        -- value of accounts.sync_seq at the last write
+  deleted      boolean NOT NULL DEFAULT false,
+  data         jsonb,                  -- NULL when deleted
+  blob         bytea,                  -- songs and TAB files only; NULL otherwise or when deleted
+  size         integer NOT NULL DEFAULT 0, -- bytes of data + blob, for the quota
+  updated_at   timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (account_id, collection, item_id)
+);
+CREATE INDEX sync_items_changes_idx ON sync_items (account_id, version);
+```
+
+- Items are always scoped by `account_id`. **The same content hash in two accounts is two rows.**
+  Nothing is ever served across accounts.
+- Tombstones (`deleted = true`) keep `collection`, `item_id` and `version` only. They are kept for
+  400 days and then removed by a daily job. A device whose cursor is older than the oldest removed
+  tombstone does a full resync ([§7.3](#73-pull)).
+
+## 5. Authentication
+
+### 5.1 Endpoints
+
+All responses are JSON unless stated otherwise. Errors use the existing `AppError` shape
+(`{ error: { code, message } }`).
+
+| Method and path | Auth | Purpose |
+|---|---|---|
+| `GET /api/auth/:provider/start?returnTo=/path` | none | Starts the web sign-in and redirects (302) to the provider |
+| `GET /api/auth/:provider/start?link=1&returnTo=…` | session | Links a second provider to the current account (G7) |
+| `GET /api/auth/:provider/callback?code&state` | login-flow cookie or `state` | Finishes sign-in (see §5.2 and §5.3) |
+| `GET /api/account/me` | session | `{ account: { id, createdAt, identities: [{ provider, createdAt }] }, usage: { bytes, quota } }`, or 401 `UNAUTHORIZED` |
+| `POST /api/account/logout` | session | Deletes this session. 204 |
+| `POST /api/account/claim` with header `X-Visitor-Id` | session | Attaches this visitor's anonymous piano practice players to the account ([§6](#6-claiming-anonymous-data)). `{ practicePlayers: n }` |
+| `DELETE /api/account/identities/:provider` | session | Unlinks a provider. 409 `LAST_IDENTITY` if it is the only one (G7) |
+| `POST /api/account/delete` `{ confirm: "DELETE" }` | session | Deletes the account and everything owned by it. 204 |
+| `GET /api/account/export` | session | Streams all synced items **and the account's piano practice players and sessions** as NDJSON (`Content-Disposition: attachment`). Blobs are base64. It must stream row by row (see the memory limit in §7.6) |
+
+`:provider` is one of the enabled providers. Unknown or disabled providers get 404.
+
+### 5.2 Web flow
+
+1. `start` checks that `returnTo` is a same-origin path (it starts with `/` and not `//`); anything
+   else becomes `/`. It creates an `account_login_flows` row with random `state`, `nonce` and PKCE
+   verifier, sets the `arpeglow_login` cookie to the flow id, and redirects to the provider with
+   `response_type=code`, `scope=openid`, `code_challenge_method=S256` and
+   `redirect_uri={PUBLIC_ORIGIN}/api/auth/{provider}/callback`.
+2. `callback` loads the flow by the cookie and checks that `state` matches. It deletes the flow row
+   (single use, and rejects rows older than 10 minutes) and exchanges the code (§5.4). Then:
+   - It finds the identity `(provider, sub)`. If none exists, it creates an account and the identity
+     in one transaction.
+   - It creates a session, sets `arpeglow_session`, clears `arpeglow_login`, and redirects to
+     `returnTo` with `#signin=ok`. On any failure it redirects to `returnTo` with
+     `#signin=error&code=<CODE>` and gives no detail about the provider's error.
+3. After returning, the web app calls `POST /api/account/claim` and then starts the first sync
+   ([§7.5](#75-client-engine-midi-core)).
+
+### 5.3 Android (not in v1)
+
+Android is out of scope for v1. If it is added later, the intended shape is a brokered flow:
+- the app opens the system browser on the same `start` endpoint, with its own PKCE challenge;
+- `callback` redirects to an app deep link with a one-time code;
+- the app exchanges the code plus its verifier for a bearer token.
+
+This needs a new table (one-time codes), a bearer path in `optionalAccount`, and `expo-web-browser`
+and `expo-secure-store`. None of it is built in v1, but nothing in v1 should rule it out. In
+particular, the sync engine stays in `midi-core` with injected adapters.
+
+### 5.4 Code exchange and ID token checks
+
+The server posts to the provider's token endpoint with `client_id`, `client_secret`, `code`,
+`code_verifier` and `redirect_uri`. From the `id_token` in the response it decodes the payload (no
+signature check, see §2) and rejects it unless every check passes:
+
+| Claim | Google | Microsoft |
+|---|---|---|
+| `iss` | `https://accounts.google.com` or `accounts.google.com` | `https://login.microsoftonline.com/{tid}/v2.0`, with `{tid}` equal to the token's `tid` claim (endpoint `common`) |
+| `aud` | equals our client id (a string, or an array containing it) | same |
+| `exp` | later than now − 60 s | same |
+| `iat` | earlier than now + 60 s | same |
+| `nonce` | equals the flow's nonce | same |
+| `sub` | non-empty, at most 255 characters | same; store `tid` in `tenant` |
+
+The access token is discarded, and no provider API is called.
+
+### 5.5 Account and identity rules
+
+- An identity always belongs to exactly one account. A first sign-in creates the account.
+- Accounts are **never** linked or merged by e-mail; there is no e-mail.
+- Linking (G7): `start?link=1` while signed in stores `link_account_id` on the flow. If the identity
+  already belongs to another account, the callback fails with `IDENTITY_IN_USE`. There is no merge
+  in v1.
+
+### 5.6 Sessions and cookies
+
+| Cookie | Path | Attributes | Max-Age |
+|---|---|---|---|
+| `arpeglow_session` | `/api` | HttpOnly; Secure; SameSite=Lax | 1 year (the server enforces expiry) |
+| `arpeglow_login` | `/api/auth` | HttpOnly; Secure; SameSite=Lax | 600 s |
+
+- `SameSite=Lax` is required for `arpeglow_login`: the callback is a cross-site top-level GET coming
+  back from the provider, and a Strict cookie would not be sent. (The admin cookies stay Strict.)
+- Sessions expire after **90 days idle** or **1 year absolute**. `last_seen_at` is written at most
+  once per hour.
+- `COOKIE_SECURE` and the cookie parsing helpers are shared with the admin code. No `@fastify/cookie`.
+- CSRF on POST, PUT, PATCH and DELETE under `/api/account` and `/api/sync`
+  follows the admin rule: a cookie-authenticated request must have an `Origin` equal to
+  `PUBLIC_ORIGIN` (dev: `ACCOUNT_ALLOWED_ORIGINS`), and a body request must have
+  `Content-Type: application/json` (or `application/octet-stream` for blob uploads).
+- Deleting the account deletes all of its sessions. Unlinking a provider keeps sessions.
+
+### 5.7 Middleware
+
+G0 provides, in `server/src/account/`:
+
+```ts
+/** Resolves the session from the cookie; null when absent or expired. Never throws for "no session". */
+optionalAccount(req): Promise<{ accountId: string } | null>;
+/** Same, but throws AppError(401, 'UNAUTHORIZED'). */
+requireAccount(req): Promise<{ accountId: string }>;
+```
+
+Other groups use only these two functions. They do not read cookies or tokens themselves.
+
+### 5.7.1 Web seam (G0)
+
+G0 also ships `web/src/account/session.ts`. It is the only place where the web app learns about
+sign-in state, so G1, G3, G4 and G6 can be built in parallel without importing each other:
+
+```ts
+getAccount(): AccountState;                       // { status: 'off' | 'signedOut' | 'signedIn', accountId?, providers }
+useAccount(): AccountState;                       // React hook over the same state
+onAccountChange(fn: (next: AccountState, prev: AccountState) => void): () => void;
+/** Called by the sign-out dialog when the user picks "clear this device". Each store registers its own cleaner. */
+registerDeviceCleaner(name: string, fn: () => Promise<void>): void;
+clearDevice(): Promise<void>;
+signIn(provider: string): void;                   // navigates to /api/auth/:provider/start?returnTo=<current path>
+signOut(opts: { clearDevice: boolean }): Promise<void>;
+```
+
+- On load it reads `/api/config` and `/api/account/me`, and handles the `#signin=` fragment (it
+  removes the fragment from the URL).
+- On every account change (sign-in, sign-out, a different account) it removes
+  `PRACTICE_PLAYER_KEY` from localStorage. The practice UI then picks again from the list it is
+  allowed to see. As today, a player that is not visible gets 404, and the client also drops the
+  key on 404.
+- G4 subscribes to call `POST /api/account/claim` after sign-in. G3 subscribes to start sync. G1
+  builds the UI on top of it.
+
+### 5.8 Provider interface and the stub provider
+
+```ts
+interface OidcProvider {
+  id: 'google' | 'microsoft' | 'stub';
+  authorizeUrl(p: { state: string; nonce: string; codeChallenge: string; redirectUri: string }): string;
+  /** Exchanges the code and validates claims (§5.4). Throws AuthError on any failure. */
+  exchange(p: { code: string; verifier: string; redirectUri: string; nonce: string }): Promise<{ subject: string; tenant?: string }>;
+}
+```
+
+- `google` (G1) and `microsoft` (G7) call the real endpoints, with `fetch` injectable for tests.
+- `stub` (G0) is enabled only when `AUTH_STUB=1` **and** `NODE_ENV !== 'production'`. The server
+  refuses to start if `AUTH_STUB=1` is set in production. Its `authorizeUrl` points at
+  `/api/auth/stub/authorize?state=…&subject=<name>`, which redirects straight back to the callback
+  with `code=stub:<subject>`. Route tests and the headless Playwright e2e tests use it.
+
+### 5.9 Rate limits
+
+These use the existing in-memory `RateLimiter`:
+
+| Limiter | Limit |
+|---|---|
+| `authStart` (per IP) | 20 / 15 min |
+| `authCallback` (per IP) | 20 / 15 min |
+| `syncWrite` (per account) | 1,200 / 10 min |
+| `syncBlob` (per account, uploads and downloads) | 300 / 10 min |
+| `syncRead` (per account) | 600 / 10 min |
+
+- The global per-IP `/api` limiter (`RATE_LIMIT_API_PER_MIN`, default 120 per minute in `index.ts`)
+  **skips `/api/sync/*` for requests that carry a valid session**. Those requests are limited per
+  account instead.
+- Every 429 carries `Retry-After`.
+
+## 6. Claiming anonymous data
+
+- Piano practice records are already on the server under `practice_players.visitor_id`.
+- `POST /api/account/claim` runs
+  `UPDATE practice_players SET account_id = $acc WHERE visitor_id = $visitor AND account_id IS NULL`.
+  It is **idempotent** and safe to call on every sign-in.
+- A player already owned by **another** account is left alone. If a second person signs in on the
+  same browser, only players created while nobody was signed in are claimed.
+- Ownership in the practice routes:
+  - **Signed in:** a player is visible when `account_id = $acc`. New players get `account_id`
+    directly. The player cap (`MAX_PLAYERS = 20`) counts per account.
+  - **Signed out:** a player is visible when `visitor_id = $visitor AND account_id IS NULL`, exactly
+    as today. After signing out, account-owned players are **not** visible on that browser, which is
+    what a shared computer needs.
+- Retention: the 365-day purge in `practice.ts` `startRetention` applies only to
+  `account_id IS NULL`. Account-owned players live until the account is deleted (Q3).
+- `POST /api/privacy/delete` (「刪除我的使用紀錄」, delete my usage data) deletes events and
+  **anonymous** players for the visitor, as today. It does not touch account data; account data is
+  removed with account deletion. The UI text must say so.
+- Content stored in the browser (sheets, songs, TAB files, chord practice, history) is claimed by
+  the first sync ([§7.5](#75-client-engine-midi-core)), not by this endpoint.
+
+## 7. Sync protocol
+
+### 7.1 Collections
+
+| `collection` | `item_id` | `data` (JSON) | `blob` | Mutability | Item limits |
+|---|---|---|---|---|---|
+| `chordSheet` | sheet `id` (≤ 64 chars) | `ChordSheetRecord` minus `id` | – | mutable | `data` ≤ 128 KB; 1,000 items |
+| `chordPractice` | session `id` | `PracticeSession` minus `id` | – | create or delete only | `data` ≤ 4 KB; newest 5,000 kept |
+| `song` | `songKey` | `SongMeta` minus `key`, `size` and per-open fields; plus `recording` if present | MIDI bytes | blob immutable; meta last-writer-wins | `data` ≤ 512 KB; blob ≤ 2 MB; 200 items (`MAX_SONGS`) |
+| `tabFile` | file `id` (content hash) | `{ name, kind, track, addedAt }` | file bytes | blob immutable; meta last-writer-wins | blob ≤ 10 MB; 200 items |
+| `history` | uuid | `{ kind, ref, title, openedAt }` | – | create or delete only | `data` ≤ 2 KB; newest 500 kept |
+
+- **Fields that change on every open (`openedAt` on songs and TAB files) stay local** and are not
+  synced, or every open would cost a write and a version bump.
+- For `song` and `tabFile`, the server recomputes the content hash and rejects a blob whose hash
+  does not match `item_id` (400 `HASH_MISMATCH`). It uses the same functions the web app uses:
+  `songKey()` from `@arpeglow/midi-core/songLibrary` for songs, and `hashBytes()` from
+  `@arpeglow/midi-core/songKey` for TAB files.
+- Collections are a closed list in `packages/midi-core/src/sync/types.ts` (G0). The server rejects
+  unknown collections with 404.
+
+### 7.2 Write
+
+| Method and path | Body | Result |
+|---|---|---|
+| `PUT /api/sync/items/:collection/:id` | `{ baseVersion: number, data: object }` (JSON) | 200 `{ version }` / 409 `{ error: { code: 'CONFLICT' }, current: Item }` |
+| `PUT /api/sync/blobs/:collection/:id` | raw bytes (`application/octet-stream`) | 200 `{ version }`. Idempotent: an existing identical blob is a no-op |
+| `DELETE /api/sync/items/:collection/:id?baseVersion=n` | – | 200 `{ version }` (tombstone) / 409 as above |
+
+- `baseVersion` is the version the client last saw, or `0` for "I think it does not exist".
+- A write is accepted when any of these holds:
+  - the stored version equals `baseVersion`;
+  - the item does not exist and `baseVersion = 0`;
+  - the stored item is a **tombstone** and `baseVersion = 0`. This brings it back, for example when
+    a song deleted earlier is imported again (same content hash).
+
+  Otherwise the result is 409 with the current item. For blob-carrying
+  collections the meta item is written first and the blob after it. Pull reports `hasBlob`, so
+  other devices know when the blob has arrived.
+- Each accepted write runs in one transaction:
+  `UPDATE accounts SET sync_seq = sync_seq + 1, sync_bytes = sync_bytes + $delta RETURNING sync_seq`,
+  then the item gets that number as its `version`.
+- **One item per request.** Each route sets its own `bodyLimit` from the table in §7.1.
+
+### 7.3 Pull
+
+`GET /api/sync/changes?since=<cursor>&limit=200` returns:
+
+```json
+{
+  "items": [
+    { "collection": "chordSheet", "id": "…", "version": 42, "deleted": false,
+      "updatedAt": "2026-12-16T08:00:00Z", "data": { … }, "hasBlob": false, "blobSize": 0 }
+  ],
+  "cursor": 42,
+  "more": false,
+  "resync": false
+}
+```
+
+- Items come in `version` order, and `cursor` is the highest version returned.
+- Blobs are fetched separately: `GET /api/sync/blobs/:collection/:id` (only when the user opens the
+  item or the device has room, see §7.4).
+- `resync: true` when `since < accounts.sync_purged_seq`, which means tombstones the device has not
+  seen were already removed. The client then drops its
+  cursor and pulls everything from 0, comparing against local data instead of applying deletes.
+
+### 7.4 Conflicts, deletes and local eviction
+
+- **`chordSheet` conflict:** if `title`, `text` and `instrument` are equal, the conflict is resolved.
+  Otherwise the server copy keeps the original id, and the local copy is saved under a new id with
+  「（衝突副本）」 (conflict copy) appended to the title, then pushed. Nothing is lost.
+- **Meta conflicts** (`song`, `tabFile`): last writer wins. The client re-reads, re-applies its
+  change and retries once.
+- **Create/delete collections** (`chordPractice`, `history`) never conflict.
+- **Deletes come only from the user's own action.** Local eviction (`MAX_TAB_FILES = 20` in
+  `tabFiles.ts`, or a full device) **never** sends a DELETE. An evicted item keeps its meta locally,
+  marked 「雲端」 (in the cloud), and its blob is downloaded again when opened.
+- A pulled tombstone deletes the local copy.
+
+### 7.5 Client engine (`midi-core`)
+
+G0 defines the types, and G3 implements `packages/midi-core/src/sync/engine.ts`. It is pure logic
+with injected adapters, so another client (such as Android, later) can reuse it:
+
+```ts
+interface SyncApi {            // HTTP, injected: web uses fetch with the session cookie
+  changes(since: number): Promise<ChangesPage>;
+  put(c: Collection, id: string, baseVersion: number, data: unknown): Promise<PutResult>;
+  putBlob(c: Collection, id: string, bytes: Uint8Array): Promise<PutResult>;
+  getBlob(c: Collection, id: string): Promise<Uint8Array>;
+  remove(c: Collection, id: string, baseVersion: number): Promise<PutResult>;
+}
+interface LocalCollection {    // one adapter per collection per platform
+  list(): Promise<LocalItem[]>;          // id, data, hasBlob, knownVersion
+  apply(item: RemoteItem): Promise<void>;
+  removeLocal(id: string): Promise<void>;
+}
+interface SyncState {          // per device: cursor, accountId, pending-op queue, known versions
+  load(): Promise<StateSnapshot>; save(s: StateSnapshot): Promise<void>;
+}
+```
+
+- **Web state** goes in a new IndexedDB database, `arpeglow-sync`. It never touches the existing
+  store schemas (`arpeglow-chord-sheets`, `yt2midi`, `arpeglow-tab-files`, `arpeglow-chord-practice`):
+  their versions stay at 1.
+- **Triggers:** sign-in, page load, `visibilitychange` to visible, 2 s after a local write
+  (debounced), and every 5 minutes while visible. Only one sync runs at a time, and the pending
+  queue survives reloads.
+- **First sync on a device (adoption): pull first, then push.**
+  1. Pull everything from 0.
+  2. Push the local items with no known version, with `baseVersion = 0`:
+     - The server has a live item with the same id: the conflict rules apply.
+     - The server has a tombstone: the local copy wins and is brought back (§7.2). A device that
+       never synced did not see that delete, so keeping the data is the safer choice.
+  3. After adoption, a pulled tombstone deletes the local copy as usual.
+- **Pacing.** Adoption can mean hundreds of requests, for example 200 songs and their blobs. The
+  engine sends one request at a time. On 429 it waits for `Retry-After` (or 30 s) and continues. The
+  progress (「同步中 37 / 412」, syncing 37 of 412) is exposed for the UI.
+- **Signing out** asks the user to choose:
+  - 「登出，保留這台裝置上的資料」 (sign out, keep data on this device). The local data becomes
+    anonymous again, and the next sign-in of any account adopts it, after a dialog showing the
+    counts.
+  - 「登出並清除這台裝置上的資料」 (sign out and clear this device), for shared computers. It
+    clears the stores listed above, `arpeglow-sync` and the practice player key.
+
+### 7.6 Quotas and server limits
+
+- Per account: `SYNC_ACCOUNT_QUOTA_MB` (default 50) across `data` and `blob`. Over quota, the
+  server returns 413 `QUOTA_EXCEEDED`. The item limits in §7.1 apply too, and for create/delete
+  collections the oldest items are pruned instead of refused.
+- Whole server: when the total of `sync_bytes` would pass `SYNC_TOTAL_QUOTA_MB` (default 500), new
+  blob uploads get 507 `STORAGE_FULL`. Metadata writes still work.
+- The container has 256 MB with a 128 MB heap:
+  - At most **2 blob uploads or downloads run at once** across the server (a semaphore).
+  - Export streams one row at a time.
+  - No endpoint loads more than one blob into memory.
+
+## 8. Personal history (G6)
+
+- This is a new local store, independent of the `events` table. The analytics events keep their
+  current anonymous purpose and retention, so the privacy policy can describe the two separately.
+- Entry: `{ id, kind: 'video' | 'chordSheet' | 'demo' | 'song' | 'tab', ref, title, openedAt }`.
+  Entries are deduplicated by `kind + ref`, keeping the newest. The cap is 500, the same locally and
+  on the server.
+- Web: IndexedDB `arpeglow-history`. It is on by default, with 「清除瀏覽紀錄」 (clear history) and
+  an off switch in settings. Turning it off clears it.
+- When signed in it syncs as the `history` collection. Clearing locally also deletes it on the
+  server.
+- UI: a 「最近看過」 (recently viewed) section. Its placement is decided in G6.
+
+## 9. Feature flag and configuration
+
+`/api/config` gains:
+
+```json
+{ "account": { "providers": ["google"] } }
+```
+
+`providers` is empty when the feature is off. The UI shows nothing account-related when it is
+empty. This lets every group merge into `develop` without anything going live.
+
+| Env | Default | Meaning |
+|---|---|---|
+| `PUBLIC_ORIGIN` | – | For example `https://free-vm.tail0aa9e3.ts.net`. Redirect URIs and the CSRF Origin check use it. **Never derived from `Host`.** Unset means the feature is off |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | – | Enable the `google` provider |
+| `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | – | Enable the `microsoft` provider |
+| `AUTH_STUB` | `0` | `1` enables the stub provider. Refused when `NODE_ENV=production` |
+| `ACCOUNT_ALLOWED_ORIGINS` | – | Extra allowed Origins for development (`http://localhost:5173`) |
+| `SYNC_ACCOUNT_QUOTA_MB` | `50` | Per-account quota |
+| `SYNC_TOTAL_QUOTA_MB` | `500` | Whole-server cap on synced bytes (sized for the free backup tier, see §11) |
+
+New variables are added to `infra/.env.example` and the README (G5 owns the docs; each group adds
+its own variables to the example file).
+
+## 10. Privacy and copyright
+
+### Principles (binding for all groups)
+
+1. **Private locker.** Synced content is readable only by its owner's sessions. There are no share
+   links, no public URLs, no search indexing, and no cross-account deduplication.
+2. **No audio.** Only MIDI bytes, note data (`recording`) and text are stored.
+3. **Minimal identity.** Only `openid`: no e-mail, name or picture. No IP or user agent on accounts
+   or sessions.
+4. **Notice and takedown.** The terms say:
+   - the user confirms they may keep the content they sync;
+   - the operator removes content on a valid notice from a rights holder and tells the user;
+   - repeat infringers' accounts are closed.
+
+   The existing report and takedown contact (`CONTACT_EMAIL`, the 「檢舉」 (report) dialog) is the
+   channel. These are the conditions for the hosting-provider safe harbour in Taiwan's Copyright Act,
+   Chapter VI-1. A US DMCA agent registration is optional, if US users matter. **Have the final terms
+   reviewed by someone who knows Taiwanese copyright law before launch.**
+5. **User control.** Users can export, delete their account, and clear their history.
+
+### Wording checklist (owner: G4 unless noted)
+
+Every place that promises 「不會上傳」 (never uploaded) or that nothing is stored must be
+reworded to "only on this device unless you sign in and turn on sync; then kept privately for you":
+
+| Location | Kind |
+|---|---|
+| `web/src/App.tsx` (about text: 「本站不儲存任何音樂檔案…」) | UI text |
+| `web/src/components/Legal.tsx`: privacy policy (localStorage list, account data, OAuth, history, retention, export, deletion) and terms (user content, takedown, repeat infringers) | UI text |
+| `web/src/chords/ChordHubPage.tsx` (private-mode warning) | UI text, check only |
+| `web/src/chords/sheetStore.ts`, `web/src/chords/practiceRecords.ts`, `web/src/tab/tabFiles.ts`, `web/src/transcribe/songStore.ts` | code comments (G3) |
+| `packages/midi-core/src/chordSheetStore.ts`, `packages/midi-core/src/songBackup.ts` | code comments (G3) |
+| `README.md` and `README.zh-TW.md` (TAB section, privacy section, env table) | docs |
+| `CONSENT_VERSION` | bump it when the new policy ships, so users re-consent |
+
+## 11. Backups (G5; required before launch)
+
+Once synced data lives on the server, losing the VM loses users' data. Before `PUBLIC_ORIGIN` is set
+in production:
+
+- `infra/backup/pg-backup.sh`: `pg_dump -Fc` from the database container, then upload to a GCS
+  bucket in an Always Free region (`us-west1`). It runs daily from a systemd timer
+  (`infra/backup/*.service`, `*.timer`).
+- **Size it to stay at $0.** The free tier is about 5 GB-months of storage. The dump is roughly the
+  synced bytes (MIDI and TAB files barely compress) plus a small rest of the database. With
+  `SYNC_TOTAL_QUOTA_MB = 500`, keeping **7 daily dumps** (lifecycle: delete after 7 days) is at most
+  about 7 × 0.6 GB ≈ 4.2 GB. If usage grows, raise the cap and either keep fewer dumps or accept a
+  few cents a month. G5 checks the current free-tier numbers when writing the runbook.
+- Check that the IPv6-only VM can reach `storage.googleapis.com`. If not, note the workaround.
+- `docs/runbooks/restore.md`: how to restore into a fresh database. **Do the drill once** and record
+  the date.
+- G5 writes the scripts and docs only. Installing them on `free-vm` is done by the owner, or on the
+  owner's explicit request.
+
+## 12. Testing
+
+- Server: `node --test` route tests in the `routes-inject` style, using the stub provider and the
+  local dev Postgres. They cover:
+  - every ID-token check in §5.4 (one test per rejected claim);
+  - CSRF, cookie attributes, and session idle/absolute expiry;
+  - claim idempotency and the second-account case;
+  - sync versions, 409 paths, tombstones and resync;
+  - quotas, `HASH_MISMATCH`, and the blob semaphore.
+- `midi-core`: engine tests against an in-memory fake `SyncApi`. They cover adoption, conflict copy,
+  eviction-is-not-delete, retry after a failed request, and two devices interleaving.
+- Web e2e (Playwright, **headless**): two browser contexts signed in as the same stub subject. A sheet
+  created in one appears in the other; deleting it propagates; sign-out with clear empties the
+  device.
+
+## 13. Work groups
+
+Each group is one agent in its own git worktree, with one PR into `develop`. File ownership below
+avoids most conflicts. Shared registration files (`server/src/index.ts`, `server/src/routes/deps.ts`,
+`web/src/api.ts`) only get small additions, and the later PR rebases.
+
+### Wave 0: foundation (serial, must merge first)
+
+**G0: contract, schema, sessions and the stub provider**
+- This document.
+- `006_accounts.sql`.
+- `server/src/account/`: sessions, cookies, `optionalAccount` and `requireAccount`, the provider
+  interface, the `stub` provider, `start`, `callback`, `me` and `logout` routes, and the
+  `/api/config` flag.
+- `packages/midi-core/src/sync/types.ts`: collections, item shapes, API request and response types.
+- `web/src/account/session.ts`: the web seam (§5.7.1).
+- Tests for all of the above.
+
+### Wave 1: parallel, after G0 merges
+
+| Group | Scope | Owns | Migration |
+|---|---|---|---|
+| **G1** Google + web account UI | `google` provider. Web: sign-in button, account menu, `#signin=` handling, sign-out dialog (keep or clear), account page (identities, export, delete account) | `server/src/account/providers/google.ts`, `web/src/account/**` except `session.ts` | – |
+| **G2** Server sync API | `/api/sync/*`, versions, tombstones and their cleanup job, quotas, global cap, hash check, blob semaphore, export endpoint | `server/src/sync/**`, `server/src/routes/sync.ts` | `007` |
+| **G3** Sync engine + web adapters | `midi-core` engine; web adapters for `chordSheet`, `chordPractice`, `song`, `tabFile`; `arpeglow-sync` state; adoption; eviction marking 「雲端」; code-comment wording | `packages/midi-core/src/sync/engine.ts`, `web/src/sync/**`, small hooks in the four stores | – |
+| **G4** Practice claim, account deletion, legal text | `/api/account/claim`, practice-route ownership, retention change, `/api/privacy/delete` semantics, `/api/account/delete`, `Legal.tsx`, `App.tsx`, README and README.zh-TW, `CONSENT_VERSION` note | `server/src/practice.ts`, `server/src/routes/practice.ts`, `server/src/account/delete.ts`, `web/src/components/Legal.tsx` | – |
+| **G5** Ops (no deployment) | Backup scripts and systemd units, restore runbook, OAuth console setup checklist, `.env.example` | `infra/backup/**`, `docs/runbooks/**`, `docs/oauth-setup.md` | – |
+
+G3 builds against a fake `SyncApi` until G2 merges, then runs the e2e test against the real server
+in a follow-up commit on its own branch.
+
+### Wave 2: after wave 1 merges
+
+| Group | Scope | Migration |
+|---|---|---|
+| **G6** Personal history | Local store, `history` collection adapter, 「最近看過」 UI, settings switch, privacy text paragraph | `008` if needed |
+| **G7** Microsoft + linking | `microsoft` provider (issuer per `tid`), `link=1`, unlink, `IDENTITY_IN_USE`, `LAST_IDENTITY` | `009` if needed |
+| **G8** End-to-end hardening | Full Playwright suite (headless) across sign-in, sync, sign-out, deletion; load check of blob limits on the 256 MB container | – |
+
+### Launch checklist
+
+1. Waves 0–2 merged; e2e green.
+2. Google consent screen in production for `free-vm.tail0aa9e3.ts.net` (Q1).
+3. Backups installed and one restore drill done.
+4. Legal text reviewed; `CONSENT_VERSION` bumped.
+5. Set `PUBLIC_ORIGIN` and `GOOGLE_*` in production; release as a minor version (3.8.0).
