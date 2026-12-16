@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from '../router';
 import { signIn, useAccount, type SigninResult } from './session';
 import { signinMessage, signInLabel } from './messages';
@@ -11,6 +12,7 @@ import './account.css';
  * - 已登入：「帳號」選單（帳號與資料、登出）
  * - 登入導回來時（state.signin）顯示一次提示
  * 首頁入口 JS 有大小預算，登出對話框另外打包，按下「登出」才下載。
+ * 對話框與提示用 portal 放到 body：.topbar 有 backdrop-filter，裡面的 position: fixed 會以導覽列為準而不是整個畫面。
  */
 
 const SignOutDialog = lazy(() => import('./SignOutDialog'));
@@ -48,6 +50,7 @@ export function AccountMenu() {
         aria-haspopup="true"
         aria-expanded={open}
         aria-controls={open ? popId : undefined}
+        aria-label={signedIn ? '帳號' : '登入'}
         title={signedIn ? '帳號' : '登入（選用）'}
         onClick={() => setOpen((o) => !o)}
       >
@@ -55,7 +58,7 @@ export function AccountMenu() {
           <circle cx="12" cy="8" r="4" />
           <path d="M4 21c0-4 4-6 8-6s8 2 8 6" />
         </svg>
-        <span>{signedIn ? '帳號' : '登入'}</span>
+        <span className="acct-btn-label">{signedIn ? '帳號' : '登入'}</span>
       </button>
       {open && (
         <div
@@ -100,12 +103,14 @@ export function AccountMenu() {
           )}
         </div>
       )}
-      {signingOut && (
-        <Suspense fallback={null}>
-          <SignOutDialog onClose={() => setSigningOut(false)} />
-        </Suspense>
-      )}
-      {account.signin && <SigninToast result={account.signin} />}
+      {signingOut &&
+        createPortal(
+          <Suspense fallback={null}>
+            <SignOutDialog onClose={() => setSigningOut(false)} />
+          </Suspense>,
+          document.body,
+        )}
+      {account.signin && createPortal(<SigninToast result={account.signin} />, document.body)}
     </div>
   );
 }

@@ -4,7 +4,6 @@
  */
 import { randomBytes } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import pg from 'pg';
 
 const DATABASE_URL = process.env.TEST_DATABASE_URL || process.env.DATABASE_URL;
 const RUN = randomBytes(4).toString('hex');
@@ -14,6 +13,8 @@ test.skip(!DATABASE_URL, '沒有 TEST_DATABASE_URL / DATABASE_URL');
 
 test.afterAll(async () => {
   if (!DATABASE_URL || subjects.length === 0) return;
+  // pg 是 server 的相依套件（npm workspaces 裝在根目錄），只在清理時載入
+  const { default: pg } = await import('pg');
   const client = new pg.Client({ connectionString: DATABASE_URL });
   await client.connect();
   try {
@@ -43,7 +44,11 @@ async function signInWithStub(page: Page) {
   await expect(page.getByText('登入是選用的，只用來在不同裝置之間同步你的資料')).toBeVisible();
   await page.getByRole('button', { name: '使用 測試帳號 登入' }).click();
   // 導回原本的頁面，#signin=ok 被拿掉並顯示提示
-  await expect(page.getByRole('status')).toHaveText(/已登入/);
+  const toast = page.getByRole('status');
+  await expect(toast).toHaveText(/已登入/);
+  // 提示在畫面底部（不是卡在導覽列裡：.topbar 有 backdrop-filter，fixed 要用 portal 放到 body）
+  const box = (await toast.boundingBox())!;
+  expect(box.y + box.height).toBeGreaterThan(page.viewportSize()!.height - 80);
   await expect(page.getByRole('button', { name: '帳號', exact: true })).toBeVisible();
 }
 
@@ -69,6 +74,12 @@ test('登入 → 帳號選單 → 登出並保留這台裝置上的資料', asyn
   await page.getByRole('button', { name: '登出…' }).first().click();
   const dialog = page.getByRole('dialog', { name: '登出' });
   await expect(dialog).toBeVisible();
+  // 遮罩蓋住整個畫面
+  const backdrop = (await page.locator('.modal-backdrop').boundingBox())!;
+  const vp = page.viewportSize()!;
+  expect(backdrop).toMatchObject({ x: 0, y: 0, height: vp.height });
+  // 寬度少的只是捲軸
+  expect(backdrop.width).toBeGreaterThan(vp.width - 30);
   await dialog.getByRole('button', { name: /登出，保留這台裝置上的資料/ }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('button', { name: '登入', exact: true })).toBeVisible();
@@ -124,22 +135,32 @@ test('刪除帳號：要輸入「刪除」才能按，送出 {confirm:"DELETE"} 
   expect(await page.evaluate(() => localStorage.getItem('yt2midi.practicePlayer'))).toBeNull();
 });
 
-test.describe('手機 360px 寬', () => {
-  test.use({ viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true });
-  const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+for (const width of [360, 412]) {
+  test.describe(`手機 ${width}px 寬`, () => {
+    test.use({ viewport: { width, height: 800 }, isMobile: true, hasTouch: true });
+    const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-  test('登入按鈕與帳號按鈕不會讓頁面橫向捲動', async ({ page }) => {
-    await useSubject(page, 'mobile');
-    for (const inst of ['piano', 'guitar']) {
+    test('登入按鈕與帳號按鈕不會讓頁面橫向捲動', async ({ page }) => {
+      await useSubject(page, `mobile${width}`);
+      for (const inst of ['piano', 'guitar']) {
+        await page.goto('/intro');
+        await page.evaluate((i) => localStorage.setItem('yt2midi.instrument', i), inst);
+        await page.reload();
+        await expect(page.getByRole('button', { name: /^(登入|帳號)$/ })).toBeVisible();
+        expect(await overflow(page), `${inst}`).toBeLessThanOrEqual(0);
+        if (width >= 412) {
+          // 帳號按鈕在手機上只有圖示：412px（Pixel 7）寬時導覽列不會因為它多一行。360px 寬時會多一行（已知限制）
+          const headerHeight = () => page.locator('.topbar').evaluate((el) => el.getBoundingClientRect().height);
+          const withMenu = await headerHeight();
+          await page.locator('.acct-menu').evaluate((el) => ((el as HTMLElement).style.display = 'none'));
+          expect(withMenu, `${inst} 導覽列變高`).toBe(await headerHeight());
+        }
+      }
       await page.goto('/intro');
-      await page.evaluate((i) => localStorage.setItem('yt2midi.instrument', i), inst);
-      await page.reload();
-      await expect(page.getByRole('button', { name: /^(登入|帳號)$/ })).toBeVisible();
-      expect(await overflow(page), `${inst}`).toBeLessThanOrEqual(0);
-    }
-    await signInWithStub(page);
-    expect(await overflow(page)).toBeLessThanOrEqual(0);
-    await page.getByRole('button', { name: '帳號', exact: true }).click();
-    await expect(page.getByRole('link', { name: '帳號與資料' })).toBeInViewport();
+      await signInWithStub(page);
+      expect(await overflow(page)).toBeLessThanOrEqual(0);
+      await page.getByRole('button', { name: '帳號', exact: true }).click();
+      await expect(page.getByRole('link', { name: '帳號與資料' })).toBeInViewport();
+    });
   });
-});
+}

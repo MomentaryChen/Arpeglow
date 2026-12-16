@@ -48,6 +48,8 @@
 .acct-identities { list-style: none; padding-left: 0; }
 .acct-identities li { padding: 6px 0; }
 
+/* 手機：只顯示圖示（名稱在 aria-label），導覽列才不會多擠出一行 */
 @media (max-width: 600px) {
-  .acct-btn { padding: 0 10px; }
+  .acct-btn { width: 38px; padding: 0; justify-content: center; }
+  .acct-btn-label { display: none; }
 }
