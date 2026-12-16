@@ -620,6 +620,13 @@ in production:
 - Web e2e (Playwright, **headless**): two browser contexts signed in as the same stub subject. A sheet
   created in one appears in the other; deleting it propagates; sign-out with clear empties the
   device.
+- The sign-in e2e tests need a real server and database, so they have their own config,
+  `web/playwright.account.config.ts` (tests in `web/e2e-account/`, run with
+  `npm run test:e2e:account -w web` and `TEST_DATABASE_URL`). It starts the API server with
+  `AUTH_STUB=1` and `PUBLIC_ORIGIN` set to its own Vite origin, on ports apart from the normal e2e
+  run. The default `npm run test:e2e` keeps mocking `/api` and needs no database (CI). Tests pick a
+  random stub subject by rewriting `GET /api/auth/stub/start` with `page.route`, and delete their
+  own accounts afterwards. G3 and G8 add their sync tests there.
 
 ## 13. Work groups
 
