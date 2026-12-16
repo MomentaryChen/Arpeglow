@@ -3,6 +3,7 @@ import type { Note } from './engine';
 import { midiHub } from './midiAccess';
 import { uuid } from '../api';
 import { buildSteps, Practice, type Hand, type PracticeStats } from '@arpeglow/midi-core/practice';
+import { carryAcrossWrap, CARRY_WINDOW_SEC } from '@arpeglow/midi-core/practiceLoop';
 import {
   calibrationClicks,
   estimateLatency,
@@ -224,13 +225,22 @@ interface Options {
   fixedInstrument?: 'guitar' | 'ukulele' | null;
   /** 外面給的指法（TAB 檔自己的弦與品）。回 null 就用程式推算的 */
   fingeringFor?: ((notes: Note[]) => Fingering | null) | null;
+  /**
+   * 一輪結束（回到 A、練完、或拖動／重新開始／結束前）時呼叫，統計還沒清掉：段落熟練度與自動加速看這一輪的結果（practiceLoop.ts）。
+   * 每一輪只呼叫一次。range 是當時的 A–B
+   */
+  onPassEnd?: { current: PassEndHandler | null };
 }
+
+/** loop：播到 B 回到 A；end：練完最後一組；leave：拖動、重新開始、換手換模式、結束練習 */
+export type PassEndReason = 'loop' | 'end' | 'leave';
+export type PassEndHandler = (p: Practice, reason: PassEndReason, range: { a: number; b: number } | null) => void;
 
 /**
  * 跟彈練習的狀態與時鐘：播放位置由這裡推進（不經過 Player，不發聲），停在下一組音等使用者在琴上彈對。
  * 輸入來自 midiHub 的 MIDI 輸入裝置。
  */
-export function usePractice({ notes, duration, position, setPosition, stopPlayback, rateRef, loopRef, countInRef, instruments = true, sourceInstrument = null, fixedInstrument = null, fingeringFor = null, audibleRef, synthAudibleRef }: Options) {
+export function usePractice({ notes, duration, position, setPosition, stopPlayback, rateRef, loopRef, countInRef, instruments = true, sourceInstrument = null, fixedInstrument = null, fingeringFor = null, audibleRef, synthAudibleRef, onPassEnd }: Options) {
   const [on, setOn] = useState(false);
   const [running, setRunning] = useState(false);
   const [counting, setCounting] = useState(false);
@@ -284,6 +294,10 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
   const ref = useRef<Practice | null>(null);
   /** 每次開始（含重新開始、換手、拖動進度）一個新的 id：練完存分數時用來去重 */
   const sessionRef = useRef('');
+  /** 已經回報過結束的那一輪（sessionRef 的 id） */
+  const passReported = useRef('');
+  /** 節奏模式最近按的鍵（ctx 是減掉延遲後的 AudioContext 秒）：循環回到 A 時帶進新的一輪 */
+  const recentPresses = useRef<{ pitch: number; ctx: number }[]>([]);
   const players = usePlayers(on);
   const [, bump] = useReducer((x: number) => x + 1, 0);
   const posRef = useRef(position);
@@ -321,6 +335,19 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
     setPulseAnchor({ ctxAt: at, songAt, rate });
   }
 
+  /**
+   * 節奏模式回到 A：剛好在回去之前按、循環裡的組用不到的鍵（例如 A 的第一組提早一點彈）換到新的時鐘，交給新的一輪。
+   * old 是回到 A 之前的時鐘對照；呼叫前新的一輪已經 seek、anchor 好
+   */
+  function carryPresses(p: RhythmPractice, old: RhythmClock, range: { a: number; b: number }, now: number) {
+    const c = clockRef.current;
+    const recent = recentPresses.current.filter((x) => now - x.ctx <= CARRY_WINDOW_SEC);
+    recentPresses.current = [];
+    if (!c || !recent.length) return;
+    const olds = recent.map((x) => ({ ...x, song: old.songAt + (x.ctx - old.ctxAt) * old.rate }));
+    for (const x of carryAcrossWrap(p, olds, range)) p.play(x.pitch, c.songAt + (x.ctx - c.ctxAt) * c.rate, false);
+  }
+
   /** 按鍵的 timeStamp → 歌曲時間（減掉延遲）。時鐘還沒開始走時可以是負的差，照樣算早 */
   function stampToSong(stamp: number): number | null {
     const c = clockRef.current;
@@ -342,7 +369,16 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
     };
   }
 
+  /** 這一輪結束：統計清掉之前交給 onPassEnd（同一輪只一次） */
+  function endPass(reason: PassEndReason) {
+    const p = ref.current;
+    if (!p || passReported.current === sessionRef.current) return;
+    passReported.current = sessionRef.current;
+    onPassEnd?.current?.(p, reason, loopRef.current);
+  }
+
   function begin(from: number, downbeat?: number) {
+    endPass('leave');
     const cur = latest.current;
     cur.stopPlayback();
     const start = from >= cur.duration - 0.1 ? 0 : from;
@@ -397,6 +433,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
   }
 
   function stop() {
+    endPass('leave');
     countToken.current++;
     setCounting(false);
     setOn(false);
@@ -557,6 +594,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
   function seek(sec: number) {
     const p = ref.current;
     if (!p) return;
+    endPass('leave');
     p.seek(sec);
     sessionRef.current = uuid();
     posRef.current = sec;
@@ -582,6 +620,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
     const loop = (now: number) => {
       const p = ref.current;
       if (!p) return;
+      if (p.finished) endPass('end');
       const dt = Math.max(0, (now - last) / 1000) * Math.max(0.25, rateRef.current);
       last = now;
       let pos = p.advance(posRef.current, dt);
@@ -589,6 +628,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
       const range = loopRef.current;
       // 回到 A 會清掉這一輪的統計；沒練完的循環不存分數
       if (range && pos >= range.b - 1e-3) {
+        endPass('loop');
         p.seek(range.a);
         sessionRef.current = uuid();
         pos = range.a;
@@ -628,16 +668,21 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
       const end = latest.current.duration;
       const range = loopRef.current;
       if (p.poll(pos - (latencyRef.current / 1000 + RHYTHM_POLL_MARGIN_SEC) * c.rate).length) bump();
+      if (p.finished) endPass('end');
       if (range && pos >= range.b - 1e-3) {
-        // 回到 A：這一輪的統計清掉重來，時鐘接著走（不再等）
+        // 回到 A：這一輪的統計清掉重來，時鐘接著走（不再等）。自動加速可能在這裡改速度，anchor 用改過的
+        endPass('loop');
+        const old = c;
         p.seek(range.a);
         sessionRef.current = uuid();
         pos = range.a;
         anchor(range.a, now);
+        carryPresses(p, old, range, now);
         bump();
       } else if (pos >= end) {
         pos = end;
         p.finish();
+        endPass('end');
         setRunning(false);
         bump();
       }
@@ -668,6 +713,8 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
           if (!runningRef.current) return;
           const t = stampToSong(stamp);
           if (t === null) return;
+          const ctxT = stampToCtx(getAudioContext(), stamp) - latencyRef.current / 1000;
+          recentPresses.current = [...recentPresses.current.filter((x) => ctxT - x.ctx <= CARRY_WINDOW_SEC), { pitch: e.pitch, ctx: ctxT }];
           if (p.play(e.pitch, t).kind !== 'ignored') bump();
         } else if (e.type === 'noteoff') {
           if (p.release(e.pitch)) bump();
@@ -685,6 +732,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
         }
         // 暫停中彈對了：繼續
         if (r !== 'wrong' && !p.finished) setRunning(true);
+        if (p.finished) endPass('end');
         bump();
       } else if (e.type === 'noteoff') {
         if (p.release(e.pitch)) bump();
