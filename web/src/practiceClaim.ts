@@ -7,7 +7,8 @@ import { peekVisitorId } from './api';
  * 把這個瀏覽器（匿名訪客 ID）沒登入時建立的練習人掛到帳號上。伺服器端可以重複呼叫，不會重複認領。
  *
  * - 只用 peekVisitorId：還沒同意隱私權政策就沒有訪客 ID，也就沒有東西可認領，不能在這裡產生 ID
- * - 練習 API（practiceApi.ts）每個請求前先等認領完成，避免先列出空清單、又建立一個重複的練習人
+ * - 練習 API（practiceApi.ts）每個請求前先等「登入狀態載入完」再等認領完成，避免先列出空清單、又建立一個重複的練習人。
+ *   要先等登入狀態：從登入導回來時，頁面可能在 /api/account/me 回來（也就是開始認領）之前就要讀練習人
  * - 失敗不影響其他功能（下次登入或重新載入會再試）
  */
 
@@ -21,6 +22,7 @@ export interface PracticeClaimEnv {
 
 export function createPracticeClaim(env: PracticeClaimEnv) {
   let inflight: Promise<void> = Promise.resolve();
+  let ready: Promise<void> = Promise.resolve();
 
   const stop = env.onAccountChange((next, prev) => {
     if (next.status !== 'signedIn' || !next.accountId || next.accountId === prev.accountId) return;
@@ -37,8 +39,16 @@ export function createPracticeClaim(env: PracticeClaimEnv) {
   });
 
   return {
-    /** 目前的認領（如果有）結束後 resolve；不會 reject */
-    settled: () => inflight,
+    /** 登入狀態的載入（initAccount）；載入時觸發的認領會在它 resolve 之前開始 */
+    waitFor(init: Promise<void>) {
+      ready = init.catch(() => {});
+    },
+    /** 登入狀態載入完、而且目前的認領（如果有）結束後 resolve；不會 reject */
+    async settled() {
+      await ready;
+      // 等完 ready 才讀：載入時的認領是在 ready 期間才開始的
+      await inflight;
+    },
     stop,
   };
 }
@@ -47,9 +57,15 @@ export function createPracticeClaim(env: PracticeClaimEnv) {
 
 let instance: ReturnType<typeof createPracticeClaim> | null = null;
 
-/** main.tsx 在 initAccount() 之前呼叫一次，第一次載入就已登入的狀態也收得到 */
-export function startPracticeClaim() {
+/**
+ * main.tsx 呼叫一次：先訂閱、再開始載入登入狀態（init 就是 initAccount），第一次載入就已登入的狀態也收得到。
+ * 練習 API 會等 init 完成。
+ */
+export function startPracticeClaim(init: () => Promise<void>): Promise<void> {
   instance ??= createPracticeClaim({ onAccountChange, peekVisitorId, fetch: (input, init) => fetch(input, init) });
+  const p = init();
+  instance.waitFor(p);
+  return p;
 }
 
 /** 練習 API 每個請求前呼叫：等進行中的認領結束 */

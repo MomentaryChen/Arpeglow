@@ -79,3 +79,22 @@ test('失敗不往外丟', async () => {
     }
   }
 });
+
+test('登入狀態還沒載入完就呼叫練習 API：等載入完、再等載入時開始的認領', async () => {
+  const { claim, calls, emit, release } = setup();
+  let finishInit: () => void = () => {};
+  claim.waitFor(new Promise<void>((r) => (finishInit = r)));
+  let done = false;
+  const wait = claim.settled().then(() => (done = true));
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(done, false, '登入狀態還沒載入完');
+  // 載入時發現已登入 → 開始認領，然後載入完成
+  emit(IN('a'), { status: 'off', providers: [] });
+  finishInit();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(calls.length, 1);
+  assert.equal(done, false, '認領還沒回來');
+  release();
+  await wait;
+  assert.equal(done, true);
+});
