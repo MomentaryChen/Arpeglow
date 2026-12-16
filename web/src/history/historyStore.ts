@@ -1,4 +1,4 @@
-import { cleanTitle, isExpired, overCap, planRecord, sortNewest, type HistoryEntry } from '@arpeglow/midi-core/history';
+import { cleanTitle, dedupeNewest, isExpired, overCap, planRecord, type HistoryEntry } from '@arpeglow/midi-core/history';
 import type { HistoryKind } from '@arpeglow/midi-core/sync/types';
 import { noteLocalWrite } from '../sync/hooks';
 
@@ -98,7 +98,8 @@ export class HistoryStore {
     const live = all.filter((e) => !isExpired(e, t));
     const evict = new Set(overCap(live));
     for (const id of evict) await this.backend.delete(id);
-    return sortNewest(live.filter((e) => !evict.has(e.id)));
+    // 只留在這台的紀錄（合併時選了只留在這台）可能跟雲端來的同一個項目並存：顯示時只列最新的
+    return dedupeNewest(live.filter((e) => !evict.has(e.id)));
   }
 
   /** 刪一筆（有同步時雲端上的也刪） */

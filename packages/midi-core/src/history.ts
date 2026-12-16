@@ -33,6 +33,17 @@ export function isNewer(a: HistoryEntry, b: HistoryEntry): boolean {
   return a.openedAt !== b.openedAt ? a.openedAt > b.openedAt : a.id > b.id;
 }
 
+/** 同一個 kind + ref 只留最新的（顯示用，不刪資料） */
+export function dedupeNewest(list: readonly HistoryEntry[]): HistoryEntry[] {
+  const seen = new Set<string>();
+  return sortNewest(list).filter((e) => {
+    const k = historyKey(e);
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
 /** 由新到舊 */
 export function sortNewest(list: readonly HistoryEntry[]): HistoryEntry[] {
   return [...list].sort((a, b) => (isNewer(a, b) ? -1 : isNewer(b, a) ? 1 : 0));
@@ -41,7 +52,9 @@ export function sortNewest(list: readonly HistoryEntry[]): HistoryEntry[] {
 /** 標題去掉多餘空白並截短 */
 export function cleanTitle(title: string): string {
   const t = title.replace(/\s+/g, ' ').trim();
-  return t.length > MAX_TITLE ? `${t.slice(0, MAX_TITLE - 1)}…` : t;
+  // 依字元（code point）截，不會切斷 emoji 等 surrogate pair
+  const chars = Array.from(t);
+  return chars.length > MAX_TITLE ? `${chars.slice(0, MAX_TITLE - 1).join('')}…` : t;
 }
 
 /** 檢查（雲端來的）資料的形狀；不對回 null。標題太長的截短 */

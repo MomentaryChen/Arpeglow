@@ -81,7 +81,8 @@ async function openDemo(page: Page) {
   await page.goto('/intro');
   await page.evaluate(() => localStorage.setItem('yt2midi.instrument', 'guitar'));
   await page.goto('/chords/play?demo=twinkle');
-  await expect(page).toHaveTitle(/小星星/);
+  // 第一次開這頁時 Vite 開發伺服器要先編譯，等久一點
+  await expect(page).toHaveTitle(/小星星/, { timeout: 30_000 });
   await expect.poll(() => localHistory(page)).toBe(1);
 }
 
@@ -97,7 +98,7 @@ test('瀏覽紀錄：開過的示範曲記下來，合併進帳號後同步到�
   await expect(dialog.getByTestId('adopt-counts')).toHaveText('瀏覽紀錄 1 筆');
   await dialog.getByRole('button', { name: /併進這個帳號/ }).click();
   await expect(dialog).toBeHidden();
-  await expect.poll(async () => (await serverItems(page, 'history')).map((i) => `${i.data?.kind}:${i.data?.ref}`)).toEqual(['demo:twinkle']);
+  await expect.poll(async () => (await serverItems(page, 'history')).map((i) => `${i.data?.kind}:${i.data?.ref}`), { timeout: 20_000 }).toEqual(['demo:twinkle']);
 
   // 另一個瀏覽器（同一個帳號）：沒有本機資料，不問；首頁的「最近看過」拉下來了
   const ctx = await browser.newContext();
@@ -108,7 +109,7 @@ test('瀏覽紀錄：開過的示範曲記下來，合併進帳號後同步到�
   await other.goto('/');
   await signIn(other);
   const recent = other.getByRole('region', { name: '最近看過' });
-  await expect(recent).toBeVisible();
+  await expect(recent).toBeVisible({ timeout: 20_000 });
   await expect(recent.getByRole('link', { name: /小星星/ })).toHaveAttribute('href', '/chords/play?demo=twinkle');
   await expect(other.getByRole('dialog')).toHaveCount(0);
 
@@ -116,7 +117,7 @@ test('瀏覽紀錄：開過的示範曲記下來，合併進帳號後同步到�
   other.once('dialog', (d) => void d.accept());
   await recent.getByRole('button', { name: '清除瀏覽紀錄' }).click();
   await expect(recent).toBeHidden();
-  await expect.poll(async () => (await serverItems(other, 'history')).length).toBe(0);
+  await expect.poll(async () => (await serverItems(other, 'history')).length, { timeout: 20_000 }).toBe(0);
   await ctx.close();
 });
 
@@ -147,12 +148,15 @@ test('合併資料的對話框：選「只留在這台裝置」，原有的不�
   // 之後開的照常同步：開這份譜 → 「最近看過」多一筆和弦譜，推上去
   await page.goto('/chords/play?id=g6-local-sheet');
   await expect(page).toHaveTitle(/原有的譜/);
-  await expect.poll(async () => (await serverItems(page, 'history')).map((i) => `${i.data?.kind}:${i.data?.ref}`)).toEqual(['chordSheet:g6-local-sheet']);
+  await expect.poll(async () => (await serverItems(page, 'history')).map((i) => `${i.data?.kind}:${i.data?.ref}`), { timeout: 20_000 }).toEqual(['chordSheet:g6-local-sheet']);
 
-  // 重新整理（完整同步）：不再問，原有的譜和示範曲的紀錄還是沒上傳
+  // 重新整理（完整同步）：不再問，原有的譜和示範曲的紀錄還是沒上傳。
+  // 重新整理會再記一次這份譜（新的 id）：等它推上去，確定同步跑過了再檢查
+  const before = (await serverItems(page, 'history'))[0].id;
   await page.reload();
   await expect(page).toHaveTitle(/原有的譜/);
-  await page.waitForTimeout(1500);
+  await expect.poll(async () => (await serverItems(page, 'history')).map((i) => i.id), { timeout: 20_000 }).not.toContain(before);
+  await expect.poll(async () => (await serverItems(page, 'history')).length, { timeout: 20_000 }).toBe(1);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(await serverItems(page, 'chordSheet')).toEqual([]);
   expect((await serverItems(page, 'history')).map((i) => i.data?.kind)).toEqual(['chordSheet']);

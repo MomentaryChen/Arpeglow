@@ -163,6 +163,34 @@ describe('瀏覽紀錄的同步 adapter', () => {
     assert.equal(B.b.records.size, 0);
   });
 
+  test('只留在這台的紀錄比帳號裡的新：不刪帳號裡的那筆，顯示時只列一筆', async () => {
+    const server = new FakeSyncServer();
+    assert.ok(server.put('history', 'from-a', 0, { kind: 'demo', ref: 'twinkle', title: '小星星', openedAt: 5 }).ok);
+    const b = new MemoryHistoryBackend();
+    await b.put({ id: 'mine', kind: 'demo', ref: 'twinkle', title: '小星星', openedAt: 9 });
+    let engine: SyncEngine | null = null;
+    const adapter = historyAdapter(b, () => true, async () => engine!.localOnlyIds('history'));
+    const e = new SyncEngine({ api: fakeApi(server), state: new MemorySyncState(), collections: [adapter], accountId: 'acc' });
+    engine = e;
+    setSyncSink({ write: (c, i, ops) => void e.enqueue(c, i, ops), inCloud: async () => false, download: async () => null });
+    await e.keepLocalOnly();
+    await e.sync();
+    await e.sync();
+    assert.deepEqual(server.live('history').map((i) => i.id), ['from-a']);
+    assert.equal(server.item('history', 'mine'), undefined);
+    const list = await new HistoryStore(b, true, () => 10, () => 'x', () => true).list();
+    assert.deepEqual(list.map((x) => x.id), ['mine']);
+  });
+
+  test('雲端來的影片紀錄過了 30 天：不存，並從雲端刪掉', async () => {
+    const writes = recordSink();
+    const b = new MemoryHistoryBackend();
+    const a = historyAdapter(b, () => true, async () => new Set(), () => VIDEO_TTL_MS + 10);
+    await a.apply(remote('old-video', { kind: 'video', ref: 'v', title: 't', openedAt: 1 }));
+    assert.equal(b.records.size, 0);
+    assert.deepEqual(writes, ['history/old-video:remove']);
+  });
+
   test('伺服器刪掉最舊的（超過 500 筆的 tombstone）：本機跟著刪', async () => {
     const server = new FakeSyncServer();
     assert.ok(server.put('history', 'old', 0, { kind: 'song', ref: 'k', title: 't', openedAt: 1 }).ok);

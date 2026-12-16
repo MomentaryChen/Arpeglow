@@ -3,7 +3,7 @@ import type { Collection, LocalCollection, StateSnapshot } from '@arpeglow/midi-
 import { refreshAccount } from '../account/session';
 import { notifyPracticeChange, practiceBackend } from '../chords/practiceRecords';
 import { sheetBackend } from '../chords/sheetStore';
-import { historyBackend, notifyHistoryChange } from '../history/historyStore';
+import { historyBackend, historyStore, isHistoryEnabled, notifyHistoryChange } from '../history/historyStore';
 import { tabFileBackend } from '../tab/tabFiles';
 import { notifySongsChanged, songBackend } from '../transcribe/songStore';
 import { dropCloudOnlyTabs, historyAdapter, practiceAdapter, sheetAdapter, songAdapter, tabAdapter, tabBlobMatches } from './adapters';
@@ -33,7 +33,7 @@ async function collections(): Promise<LocalCollection[]> {
   if (practice.persistent) out.push(practiceAdapter(practice.backend) as LocalCollection);
   if (songs) out.push(songAdapter(songs) as LocalCollection);
   if (tabs.persistent) out.push(tabAdapter(tabs.backend) as LocalCollection);
-  if (history.persistent) out.push(historyAdapter(history.backend) as LocalCollection);
+  if (history.persistent) out.push(historyAdapter(history.backend, isHistoryEnabled, async () => (engine ? engine.localOnlyIds('history') : new Set())) as LocalCollection);
   return out;
 }
 
@@ -120,6 +120,11 @@ export async function startSync(accountId: string, gate?: AdoptionGate | null): 
       return bytes;
     },
   });
+
+  // 過了 30 天的影片紀錄：同步一開始就刪掉（也刪雲端的），不必等有人打開首頁
+  void historyStore()
+    .then((s) => s.list())
+    .catch((err) => console.warn('[history] expiry failed', err));
 
   const onVisible = () => {
     if (document.visibilityState === 'visible') run();

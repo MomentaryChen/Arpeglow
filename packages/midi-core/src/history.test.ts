@@ -48,6 +48,10 @@ describe('history', () => {
     assert.equal(toHistoryData({ kind: 'video', ref: '', title: 't', openedAt: 1 }), null);
     assert.equal(toHistoryData({ kind: 'video', ref: 'x', title: 't', openedAt: 'now' }), null);
     assert.deepEqual(toHistoryData({ kind: 'song', ref: 'k', title: '  a   b ', openedAt: 1, extra: 1 }), { kind: 'song', ref: 'k', title: 'a b', openedAt: 1 });
+    // 依字元截，不切斷 emoji
+    const emoji = cleanTitle('🎹'.repeat(300));
+    assert.equal(Array.from(emoji).length, MAX_TITLE);
+    assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(emoji));
     const long = cleanTitle('字'.repeat(1000));
     assert.equal(long.length, MAX_TITLE);
     assert.ok(new TextEncoder().encode(JSON.stringify({ kind: 'video', ref: 'r'.repeat(200), title: long, openedAt: Date.now() })).length < 2048);

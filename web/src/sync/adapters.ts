@@ -1,5 +1,5 @@
 import type { ChordSheetRecord, SheetBackend } from '@arpeglow/midi-core/chordSheetStore';
-import { planApply, toHistoryData, type HistoryEntry } from '@arpeglow/midi-core/history';
+import { isExpired, planApply, toHistoryData, type HistoryEntry } from '@arpeglow/midi-core/history';
 import { songKey, type SongData, type SongMeta, type SongStore } from '@arpeglow/midi-core/songLibrary';
 import { hashBytes } from '@arpeglow/midi-core/songKey';
 import type {
@@ -204,8 +204,15 @@ export function historyData(e: HistoryEntry): HistoryData {
  * 瀏覽紀錄：只能新增或刪除。同一個 kind + ref 只留最新的一筆：雲端來的比本機舊就不存，比本機新就換掉本機的；
  * 比下去的那筆排進同步刪除（兩台裝置的結論一樣，雲端才不會留重複的佔掉 500 筆的上限）。
  * 這台關閉了瀏覽紀錄時：不列出、不存雲端來的。
+ * localOnly：標成只留在這台的紀錄（§7.5）不參與去重，免得為了它刪掉帳號裡的那筆；兩筆並存，顯示時才合併。
+ * 過了 30 天的影片紀錄不存，並從雲端刪掉。
  */
-export function historyAdapter(b: HistoryBackend, enabled: () => boolean = isHistoryEnabled): LocalCollection<'history'> {
+export function historyAdapter(
+  b: HistoryBackend,
+  enabled: () => boolean = isHistoryEnabled,
+  localOnly: () => Promise<Set<string>> = async () => new Set(),
+  now: () => number = Date.now,
+): LocalCollection<'history'> {
   const item = (e: HistoryEntry): LocalItem<'history'> => ({ id: e.id, data: historyData(e), hasBlob: false });
   return {
     collection: 'history',
@@ -221,7 +228,12 @@ export function historyAdapter(b: HistoryBackend, enabled: () => boolean = isHis
       const d = toHistoryData(r.data);
       if (!d) return;
       const incoming: HistoryEntry = { ...d, id: r.id };
-      const plan = planApply(await b.getAll(), incoming);
+      if (isExpired(incoming, now())) {
+        noteLocalWrite('history', incoming.id, 'remove');
+        return;
+      }
+      const skip = await localOnly();
+      const plan = planApply((await b.getAll()).filter((e) => !skip.has(e.id)), incoming);
       for (const id of plan.remove) {
         if (id !== incoming.id) await b.delete(id);
         noteLocalWrite('history', id, 'remove');

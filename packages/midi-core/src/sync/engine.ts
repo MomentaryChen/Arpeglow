@@ -334,6 +334,12 @@ export class SyncEngine {
     });
   }
 
+  /** 標成只留在這台的項目 id（adapter 去重時要避開它們，§7.5） */
+  async localOnlyIds(c: Collection): Promise<Set<string>> {
+    const s = await this.snapshot();
+    return new Set(Object.keys(s.localOnly?.[c] ?? {}));
+  }
+
   /** 伺服器上的 blob（打開只在雲端的 TAB 檔時） */
   getBlob(c: Collection, id: string): Promise<Uint8Array> {
     return this.call(() => this.api.getBlob(c, id));
@@ -343,6 +349,7 @@ export class SyncEngine {
   reset(): Promise<void> {
     return this.mutate((s) => {
       Object.assign(s, emptyState(this.opts.accountId));
+      delete s.localOnly;
     });
   }
 
