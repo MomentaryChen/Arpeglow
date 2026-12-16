@@ -572,3 +572,92 @@ describe('blob 有沒有真的在雲端', () => {
     assert.ok(server.item('chordSheet', 'a'));
   });
 });
+
+describe('adoption：只留在這台裝置（keepLocalOnly，§7.5）', () => {
+  test('本機原有的不上傳（重新整理、resync 後也不會），帳號的照常拉下來，之後新增的照常推', async () => {
+    const server = new FakeSyncServer();
+    seed(server, 'chordSheet', 'remote', sheet('帳號裡的'));
+    const d = device(server);
+    d.sheets.items.set('mine', { data: sheet('這台原有的') });
+    d.songs.items.set('k1', { data: song('原有的曲子'), blob: bytes(1, 2) });
+
+    assert.equal(await d.engine.keepLocalOnly(), 2);
+    await d.engine.sync({ full: true });
+    assert.equal(d.sheets.items.get('remote')?.data.title, '帳號裡的');
+    assert.equal(server.item('chordSheet', 'mine'), undefined);
+    assert.equal(server.item('song', 'k1'), undefined);
+    assert.equal(d.state.saved?.adopted, true);
+
+    // 改了原有的：也不送
+    await d.engine.enqueue('chordSheet', 'mine', ['put']);
+    // 新增的：照常推
+    d.sheets.items.set('new', { data: sheet('登入後新增的') });
+    await d.engine.enqueue('chordSheet', 'new', ['put']);
+    await d.engine.sync();
+    assert.equal(server.item('chordSheet', 'mine'), undefined);
+    assert.ok(server.item('chordSheet', 'new'));
+
+    // 重新整理（新的引擎、同一份狀態）+ 完整同步：還是不送
+    const again = d.make();
+    await again.sync({ full: true });
+    assert.equal(server.item('chordSheet', 'mine'), undefined);
+    assert.equal(server.item('song', 'k1'), undefined);
+
+    // resync（伺服器清掉了 tombstone）：重新 adoption 也不送
+    seed(server, 'chordSheet', 'tmp', sheet('暫時'));
+    server.remove('chordSheet', 'tmp', server.item('chordSheet', 'tmp')!.version);
+    server.purgeTombstones();
+    await again.sync();
+    assert.equal(server.item('chordSheet', 'mine'), undefined);
+    assert.equal(server.count('put chordSheet/mine'), 0);
+    assert.equal(server.count('put song/k1'), 0);
+  });
+
+  test('雲端同一個 id 的不會蓋掉或刪掉只留在這台的項目', async () => {
+    const server = new FakeSyncServer();
+    const d = device(server);
+    d.songs.items.set('k1', { data: song('這台的名字'), blob: bytes(1, 2) });
+    d.sheets.items.set('s1', { data: sheet('這台的譜') });
+    await d.engine.keepLocalOnly();
+    await d.engine.sync();
+    // 別台推了同一首（內容雜湊一樣）、同一個 id 的譜，之後又刪了譜
+    seed(server, 'song', 'k1', song('別台的名字'), bytes(1, 2));
+    seed(server, 'chordSheet', 's1', sheet('別台的譜'));
+    await d.engine.sync();
+    assert.equal(d.songs.items.get('k1')?.data.name, '這台的名字');
+    assert.equal(d.sheets.items.get('s1')?.data.title, '這台的譜');
+    server.remove('chordSheet', 's1', server.item('chordSheet', 's1')!.version);
+    await d.engine.sync();
+    assert.equal(d.sheets.items.get('s1')?.data.title, '這台的譜');
+  });
+
+  test('只留在這台的項目在本機刪掉後，同一個 id 再出現就照常同步', async () => {
+    const server = new FakeSyncServer();
+    const d = device(server);
+    d.sheets.items.set('s1', { data: sheet('原有的') });
+    await d.engine.keepLocalOnly();
+    await d.engine.sync();
+    d.sheets.items.delete('s1');
+    await d.engine.enqueue('chordSheet', 's1', ['remove']);
+    assert.equal(server.count('remove'), 0);
+    d.sheets.items.set('s1', { data: sheet('重新建立') });
+    await d.engine.enqueue('chordSheet', 's1', ['put']);
+    await d.engine.sync();
+    assert.equal((server.item('chordSheet', 's1')?.data as ChordSheetData).title, '重新建立');
+  });
+
+  test('換帳號：只留在這台的標記跟著狀態作廢', async () => {
+    const server = new FakeSyncServer();
+    const state = new MemorySyncState();
+    const d = device(server, { state });
+    d.sheets.items.set('s1', { data: sheet('原有的') });
+    await d.engine.keepLocalOnly();
+    await d.engine.sync();
+    assert.ok(state.saved?.localOnly?.chordSheet?.s1);
+    const other = device(server, { state }, 'acc-2');
+    other.sheets.items.set('s1', { data: sheet('原有的') });
+    await other.engine.sync();
+    assert.equal(state.saved?.localOnly, undefined);
+    assert.ok(server.item('chordSheet', 's1'));
+  });
+});
