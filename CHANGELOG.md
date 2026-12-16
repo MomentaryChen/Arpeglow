@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Piano play-along: compare your take with the song after a run (「看對照」, compare), and sustain pedal display.** On `/midi` (piano), the notes you play during a run (pitch, song time after latency calibration, length, velocity) and your sustain pedal (CC64) are recorded in memory. The result card gets a 「看對照」 (compare) button that opens a read-only piano-roll canvas: the song's notes (the hand you practise, the groups you played) are drawn as outlined bars and your notes as solid bars on top, coloured like rhythm mode's dots: 準 (on time) green, 早了 (early) blue, 晚了 (late) orange, 漏彈 (missed) dashed red, and 多彈 (extra, wrong notes) magenta; a legend gives the counts per note. Colours come from the practice engine's own group verdicts, so they match the result card. Wait mode works too: correct notes are green and wrong ones magenta (no early / late, since playback waits). Two rows at the bottom show the song's pedal and yours. Clicking the canvas sets the A–B loop around the nearest group and jumps there, like the missed-notes list. Nothing is stored or uploaded; there are no server or schema changes. When the song has pedal data, the waterfall draws pedal-down spans as a thin grey bar along its right edge (a few `fillRect` calls per frame for the visible spans only). While practising with a connected keyboard, the practice bar shows 「踏板踩著」 / 「踏板放開」 (pedal down / up) from the keyboard. Logic: `TakeRecorder` / `compareTake` in `@arpeglow/midi-core/takeCompare`; `pedalSpans` in `@arpeglow/midi-core/recording` (now also used by `applySustain`).
+
 ## [3.7.1] - 2026-12-10
 
 A fix for rhythm mode: the accompaniment now plays only through the built-in piano sound, so a keyboard with MIDI thru can no longer send it back and have it judged as your playing. No server or database changes.

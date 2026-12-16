@@ -5,6 +5,8 @@ import { HAND_SPLIT, type Practice } from '@arpeglow/midi-core/practice'; // pra
 import { useTheme } from '../theme';
 import { FrameBudget, LABEL_SIZES, firstSounding, fxLevel, pickLabelSize, quantizeBlur, type FxPref } from './waterfallFx';
 import { clearGlowSprites, drawDot, drawFadeUp, drawGlow, drawRadialUp, LabelAtlas, type LabelSlot } from './waterfallSprites';
+import { drawPedalLane } from './pedalLane';
+import type { PedalSpan } from '@arpeglow/midi-core/recording';
 
 /** 一種狀態的顏色：base 音符本體、hi 高光、rgb 光暈、spark 火花（後兩個是 "r,g,b"，方便配不同透明度）；fill 是 rgb(...)，先組好不用每格拼字串 */
 interface Tone {
@@ -82,6 +84,8 @@ interface Props {
   onAutoSimple?: () => void;
   /** 音符上標的音名：12 個音級（C 開始）的名字；null = 不標。音高已經是移調後的，標的就是要按的鍵 */
   labels?: readonly string[] | null;
+  /** 曲子的延音踏板（踩著的區間，依時間排序）：畫在最右邊一條細條。沒有就不畫 */
+  pedal?: readonly PedalSpan[] | null;
 }
 
 /** 這次開網頁已經自動降級過：換一首曲子（元件重新掛載）不用再卡兩秒重新判斷。不寫進 localStorage */
@@ -193,7 +197,7 @@ const reduceMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-red
  * 效能：每格不建漸層、不用 shadowBlur（手機上很慢），光都是預先畫好的 sprite 用 drawImage 貼；
  * 粒子、閃光用固定的池子；只看畫面內的音符。effects 是 auto 時，連續兩秒一格超過 20 ms 就自動改簡潔特效。
  */
-export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice = null, waiting = false, paused = false, quiet = null, running = false, effects = 'auto', onAutoSimple, labels = null }: Props) {
+export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice = null, waiting = false, paused = false, quiet = null, running = false, effects = 'auto', onAutoSimple, labels = null, pedal = null }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ w: 720, h: 320 });
@@ -202,8 +206,8 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
   const level = fxLevel(effects, autoSimple, !!reduceMotion?.matches);
 
   // 每一格都讀最新的值（Practice 的 hit / wrong 是原地修改的，不能當 effect 的依賴）
-  const latest = useRef({ notes, position, pxPerSec, live, practice, waiting, paused, quiet, size, theme, running, effects, autoSimple, onAutoSimple, labels });
-  latest.current = { notes, position, pxPerSec, live, practice, waiting, paused, quiet, size, theme, running, effects, autoSimple, onAutoSimple, labels };
+  const latest = useRef({ notes, position, pxPerSec, live, practice, waiting, paused, quiet, size, theme, running, effects, autoSimple, onAutoSimple, labels, pedal });
+  latest.current = { notes, position, pxPerSec, live, practice, waiting, paused, quiet, size, theme, running, effects, autoSimple, onAutoSimple, labels, pedal };
   const fx = useRef<Fx>({
     particles: Array.from({ length: MAX_PARTICLES }, newParticle),
     nParticles: 0,
@@ -382,6 +386,9 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
         g.fillText(`${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`, 4, y - 3);
       }
     }
+
+    // 曲子的延音踏板：最右邊一條細條，跟音符一起落下
+    if (s.pedal) drawPedalLane(g, s.pedal, position, pxPerSec, W, H, c.label);
 
     // 要彈的音的呼吸：0–1
     const pulse = lv.pulse ? 0.5 + 0.5 * Math.sin((now / 1000) * TAU * 1.5) : 1;
@@ -606,7 +613,7 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
   );
 
   return (
-    <div className="fall" ref={boxRef} data-quality={level.quality}>
+    <div className="fall" ref={boxRef} data-quality={level.quality} data-pedal-spans={pedal?.length || undefined}>
       <canvas ref={canvasRef} />
     </div>
   );
