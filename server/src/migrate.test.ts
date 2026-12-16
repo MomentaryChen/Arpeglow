@@ -58,9 +58,20 @@ test('loadMigrations：檔名不符規則 → MigrationError（不會被默默�
   });
 });
 
-test('server/migrations 目錄本身可以正確載入，且從 001 開始連號', () => {
+/**
+ * 平行開發時預先保留、可能還沒有檔案的編號（docs/account-sync-design.md §4：008 給 G6、009 給 G7，「需要時才用」）。
+ * 只有這些編號可以跳過；其他缺號一律當成打錯字
+ */
+const RESERVED_GAPS = new Set([8, 9]);
+
+test('server/migrations 目錄本身可以正確載入，且從 001 開始連號（保留的編號可以先空著）', () => {
   const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../migrations');
   const list = loadMigrations(dir);
   assert.ok(list.length >= 1);
-  list.forEach((m, i) => assert.equal(m.version, i + 1, `${m.file} 應該是第 ${i + 1} 號`));
+  let expected = 1;
+  for (const m of list) {
+    while (expected < m.version && RESERVED_GAPS.has(expected)) expected++;
+    assert.equal(m.version, expected, `${m.file} 應該是第 ${expected} 號`);
+    expected++;
+  }
 });

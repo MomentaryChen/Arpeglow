@@ -571,7 +571,7 @@ Related behavior:
 
 Sign-in is optional and off until `PUBLIC_ORIGIN` and a provider are configured (`docs/account-sync-design.md`). The privacy policy and terms already describe it, phrased as "if you sign in":
 - **Identity**: OpenID Connect with the `openid` scope only. The site gets a provider subject, never an e-mail, name or picture. No IP address or user agent is stored on accounts or sessions.
-- **Private locker**: chord sheets, chord practice records, 「我的曲子」 (my songs: MIDI bytes and note data, never audio), TAB files and history sync to the account and are readable only by its owner. No sharing, no public URLs, no cross-account deduplication. Without sign-in all of it stays on the device as before.
+- **Private locker**: chord sheets, chord practice records, 「我的曲子」 (my songs: MIDI bytes and note data, never audio), TAB files and history sync to the account and are readable only by its owner. To act on a rights holder's notice, an admin can look up one account by its exact id and see the titles, sizes and dates of its chord sheets, songs and TAB files, never their content. No sharing, no public URLs, no cross-account deduplication. Without sign-in all of it stays on the device as before.
 - **Piano practice**: after sign-in the browser's anonymous players are claimed by the account. Signed in, players are owned by the account (the 20-player cap counts per account); signed out, only the browser's anonymous players are visible.
 - **Retention**: account data has no automatic deletion in v1 (there is no e-mail to warn users first); the 365-day practice purge applies only to anonymous players. Daily database backups are kept off the VM for 7 days.
 - **User control**: export, and account deletion (`POST /api/account/delete`), which removes the account, its sessions, identities, synced items and practice players in one transaction. 「刪除我的使用紀錄」 (delete my usage records) removes anonymous data only.
@@ -687,6 +687,8 @@ GROUP BY 1 ORDER BY 2 DESC;
 | POST | `/api/privacy/delete` | User deletes their own anonymous usage records (not account data) |
 | POST | `/api/account/claim` | Header `X-Visitor-Id`. Attaches this browser's anonymous practice players to the signed-in account; idempotent. Returns `{practicePlayers}` |
 | POST | `/api/account/delete` | Body `{"confirm":"DELETE"}`. Deletes the signed-in account and everything it owns, clears the session cookie; 204. 400 `CONFIRM_REQUIRED` without the confirmation |
+| GET | `/api/account/notices` | In-app notices for the signed-in account (takedowns), `{items, unread}` |
+| POST | `/api/account/notices/:id/read` | Mark one of your own notices read; 204 |
 | GET | `/api/admin/reports?status=open` | Report list 🔒 |
 | POST | `/api/admin/reports/:id/resolve` | Resolve (block or dismiss) 🔒 |
 | GET / POST | `/api/admin/blocklist` | Blocklist / block directly 🔒 |
@@ -697,6 +699,8 @@ GROUP BY 1 ORDER BY 2 DESC;
 | GET / POST | `/api/admin/users`… | Admin accounts 🔒 |
 | GET | `/api/admin/audit` | Audit log 🔒 |
 | GET / PUT / DELETE | `/api/admin/settings/:key` | Live settings 🔒 |
+| GET | `/api/admin/accounts/:id` | Look up a user account by exact id: metadata of synced chord sheets, songs and TAB files (never content), takedowns, notices 🔒 |
+| POST | `/api/admin/accounts/:id/takedown`, `lift`, `close` | Remove items after a rights holder's notice (user gets an in-app notice), lift a removal, close a repeat infringer's account 🔒 |
 
 🔒 = requires an admin console session cookie (`docs/admin-design.md`)
 

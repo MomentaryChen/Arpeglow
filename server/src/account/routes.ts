@@ -9,6 +9,7 @@ import { isProviderId } from './config.js';
 import { isStubProvider, STUB_PROVIDER_IDS, STUB_SUBJECT_RE } from './providers/stub.js';
 import { AccountStore } from './store.js';
 import { SyncStore } from '../sync/store.js';
+import { TakedownStore } from './takedown.js';
 
 export type AccountRouteDeps = Pick<RouteDeps, 'db' | 'account' | 'limits'>;
 
@@ -35,6 +36,8 @@ export const SIGNIN_ERROR_CODES = [
   'IDENTITY_IN_USE', // 這個身分已經屬於另一個帳號（不合併）
   'ALREADY_LINKED', // 這個帳號已經連結了同一個 provider 的另一個身分
   'SESSION_EXPIRED', // 開始或導回時已經沒有登入
+  // 帳號因重複侵權被停用（§10.1）：同一個登入身分不能再登入
+  'ACCOUNT_CLOSED',
 ] as const;
 export type SigninErrorCode = (typeof SIGNIN_ERROR_CODES)[number];
 
@@ -172,8 +175,10 @@ export function registerAccountRoutes(app: FastifyInstance, deps: AccountRouteDe
         }
         const token = await db.tx(async (c) => {
           const { accountId } = await AccountStore.findOrCreateAccount(c, provider.id, identity.subject, identity.tenant ?? null);
+          if (await AccountStore.isClosed(c, accountId)) return null;
           return AccountStore.createSession(c, accountId, 'web');
         });
+        if (!token) return fail('ACCOUNT_CLOSED');
         return reply.header('Set-Cookie', [cookies.session(token), cookies.clearLogin()]).redirect(`${origin}${returnTo}#signin=ok`, 302);
       } catch (err) {
         req.log.error({ err: (err as Error).message }, '[account] 登入時發生錯誤');
@@ -200,7 +205,9 @@ export function registerAccountRoutes(app: FastifyInstance, deps: AccountRouteDe
     const info = await db.exec((p) => AccountStore.accountInfo(p, accountId));
     if (!info) throw new AppError(401, 'UNAUTHORIZED', '請先登入');
     const bytes = await db.exec((p) => SyncStore.usageBytes(p, accountId));
-    return { account: info, usage: { bytes, quota: account.config.accountQuotaBytes } };
+    // 未讀的站內通知（下架等，§10.1）：帳號選單顯示提示用
+    const unread = await db.exec((p) => TakedownStore.unreadCount(p, accountId));
+    return { account: info, usage: { bytes, quota: account.config.accountQuotaBytes }, notices: { unread } };
   });
 
   /**

@@ -4,6 +4,7 @@ import { clearDevice, refreshAccount, signIn, useAccount } from './session';
 import { DELETE_CONFIRM_WORD, formatBytes, formatDate, signInLabel } from './messages';
 import IdentityList from './IdentityList';
 import SignOutDialog from './SignOutDialog';
+import { AccountNotices } from './Notices';
 
 /**
  * 帳號頁（/account，另外打包）：登入方式、雲端空間、匯出資料、登出、刪除帳號。
@@ -95,6 +96,8 @@ export default function AccountPage() {
           </p>
         </>
       )}
+
+      {me && <AccountNotices accountId={me.account.id} />}
 
       <h2>匯出資料</h2>
       <p>下載這個帳號在雲端上的所有資料（同步的和弦譜、曲子、練習紀錄等），格式是 NDJSON。</p>

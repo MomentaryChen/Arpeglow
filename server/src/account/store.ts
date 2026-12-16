@@ -100,6 +100,12 @@ export const AccountStore = {
     return { accountId: again.rows[0].account_id, created: false };
   },
 
+  /** 帳號已被停用（重複侵權，§10.1）：同一個登入身分不能再登入 */
+  async isClosed(q: Queryable, accountId: string): Promise<boolean> {
+    const r = await q.query(`SELECT closed_at IS NOT NULL AS closed FROM accounts WHERE id = $1`, [accountId]);
+    return Boolean(r.rows[0]?.closed);
+  },
+
   /**
    * 把 (provider, subject) 連結到既有帳號（§5.5，同一個 transaction 內呼叫）。不合併帳號：
    *   - 'linked'：新連結
@@ -172,13 +178,14 @@ export const AccountStore = {
     return token;
   },
 
-  /** 有效的 session（未過絕對期限、未閒置 90 天）→ 帳號 id；last_seen_at 每小時最多寫一次 */
+  /** 有效的 session（未過絕對期限、未閒置 90 天、帳號沒被停用）→ 帳號 id；last_seen_at 每小時最多寫一次 */
   async resolveSession(q: Queryable, token: string): Promise<{ accountId: string } | null> {
     const hash = tokenHash(token);
     const r = await q.query(
-      `SELECT account_id, last_seen_at <= now() - $3 * interval '1 millisecond' AS stale
-         FROM account_sessions
-        WHERE token_hash = $1 AND expires_at > now() AND last_seen_at > now() - $2 * interval '1 millisecond'`,
+      `SELECT s.account_id, s.last_seen_at <= now() - $3 * interval '1 millisecond' AS stale
+         FROM account_sessions s JOIN accounts a ON a.id = s.account_id
+        WHERE s.token_hash = $1 AND s.expires_at > now() AND s.last_seen_at > now() - $2 * interval '1 millisecond'
+          AND a.closed_at IS NULL`,
       [hash, ACCOUNT_SESSION_IDLE_MS, ACCOUNT_SESSION_TOUCH_MS],
     );
     const row = r.rows[0];

@@ -165,7 +165,9 @@ export type SyncErrorCode =
   | 'UNAUTHORIZED'
   | 'RATE_LIMITED'
   | 'SERVER_BUSY'
-  | 'NOT_FOUND';
+  | 'NOT_FOUND'
+  /** 451：這一筆已依權利人通知下架（§10.1），不論 baseVersion 都不能再寫；引擎把它停放 */
+  | 'TAKEN_DOWN';
 
 // ---------- 引擎的注入介面（§7.5）----------
 

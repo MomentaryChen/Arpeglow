@@ -75,10 +75,11 @@ export function missingItem(collection: Collection, id: string): RemoteItem {
   return { collection, id, version: 0, deleted: true, updatedAt: new Date().toISOString(), data: null, hasBlob: false, blobSize: 0 };
 }
 
-/** 鎖住帳號並讀目前的計數；帳號不存在（剛被刪除）就當成沒登入 */
+/** 鎖住帳號並讀目前的計數；帳號不存在（剛被刪除）或已停用就當成沒登入 */
 async function lockAccount(c: pg.PoolClient, accountId: string): Promise<{ seq: number; bytes: number }> {
-  const r = await c.query(`SELECT sync_seq, sync_bytes FROM accounts WHERE id = $1 FOR UPDATE`, [accountId]);
-  if (!r.rows[0]) throw new AppError(401, 'UNAUTHORIZED', '請先登入');
+  const r = await c.query(`SELECT sync_seq, sync_bytes, closed_at FROM accounts WHERE id = $1 FOR UPDATE`, [accountId]);
+  // 已停用（§10.1）也一樣：停用前就通過 session 檢查、還在排隊等鎖的寫入，不能把內容寫進已停用的帳號
+  if (!r.rows[0] || r.rows[0].closed_at) throw new AppError(401, 'UNAUTHORIZED', '請先登入');
   return { seq: num(r.rows[0].sync_seq), bytes: num(r.rows[0].sync_bytes) };
 }
 
@@ -107,6 +108,15 @@ export function writeAccepted(existing: { version: number; deleted: boolean } | 
   return existing.deleted && baseVersion === 0;
 }
 
+/**
+ * 這一筆被管理者依權利人通知下架過（sync_takedowns，docs/account-sync-design.md §10.1）：不論 baseVersion 一律拒絕，
+ * 舊裝置在 adoption 時才不會用 baseVersion 0 把它默默傳回來。451 不是 401 / 409 / 429，引擎會把它停放（parked）。
+ */
+async function assertNotTakenDown(q: Queryable, accountId: string, collection: Collection, id: string) {
+  const r = await q.query(`SELECT 1 FROM sync_takedowns WHERE account_id = $1 AND collection = $2 AND item_id = $3`, [accountId, collection, id]);
+  if (r.rows[0]) throw new AppError(451, 'TAKEN_DOWN', '這個項目已依權利人通知從雲端移除，不能再同步');
+}
+
 function assertAccountQuota(current: number, delta: number, q: Quotas) {
   if (delta > 0 && current + delta > q.accountBytes) {
     throw new AppError(413, 'QUOTA_EXCEEDED', '雲端空間已滿，請刪除一些曲子或檔案');
@@ -125,6 +135,7 @@ export const SyncStore = {
     const { accountId, collection, id } = p;
     const rule = COLLECTION_RULES[collection];
     const acc = await lockAccount(c, accountId);
+    await assertNotTakenDown(c, accountId, collection, id);
     const existing = await getItem(c, accountId, collection, id);
     const cur = existing && { version: num(existing.version), deleted: existing.deleted };
     // 只能新增或刪除的 collection：已存在的項目再送一次 baseVersion 0（回應遺失後重送）不算衝突，原樣回目前的 version
@@ -191,6 +202,7 @@ export const SyncStore = {
     p: { accountId: string; collection: Collection; id: string; bytes: Buffer; quotas: Quotas },
   ): Promise<{ version: number } | null> {
     const acc = await lockAccount(c, p.accountId);
+    await assertNotTakenDown(c, p.accountId, p.collection, p.id);
     const existing = await getItem(c, p.accountId, p.collection, p.id);
     if (!existing || existing.deleted) return null;
     if (existing.has_blob) return { version: num(existing.version) };
@@ -290,8 +302,8 @@ export const SyncStore = {
   },
 };
 
-/** 把一筆變成 tombstone（data、blob 清掉，size 歸零），回傳新的 version */
-async function tombstone(c: pg.PoolClient, accountId: string, collection: Collection, id: string, oldSize: number): Promise<number> {
+/** 把一筆變成 tombstone（data、blob 清掉，size 歸零），回傳新的 version。管理者下架（account/takedown.ts）也用這個 */
+export async function tombstone(c: pg.PoolClient, accountId: string, collection: Collection, id: string, oldSize: number): Promise<number> {
   const version = await bump(c, accountId, -oldSize);
   await c.query(
     `UPDATE sync_items SET deleted = true, data = NULL, blob = NULL, size = 0, version = $4, updated_at = now()

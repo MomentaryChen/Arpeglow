@@ -1,4 +1,5 @@
 import type {
+  AdminAccountView,
   AdminUser,
   AuditPage,
   BlockEntry,
@@ -15,6 +16,7 @@ import type {
   SettingsResponse,
   Stats,
   StatsInstrument,
+  TakedownCollection,
   TrustedDevice,
 } from './types';
 
@@ -59,6 +61,11 @@ const ERROR_TEXT: Record<string, string> = {
   INVALID_VALUE: '設定值不正確',
   BAD_ORIGIN: '請求來源不正確，請重新整理頁面',
   UNSUPPORTED_MEDIA_TYPE: '請求格式不正確',
+  INVALID_ACCOUNT_ID: '帳號代號格式不正確（應為 UUID）',
+  ACCOUNT_NOT_FOUND: '找不到這個帳號',
+  ACCOUNT_CLOSED: '這個帳號已經停用',
+  ITEM_NOT_FOUND: '有項目不在這個帳號的雲端上',
+  REASON_REQUIRED: '請填寫原因',
 };
 
 interface Opts {
@@ -151,6 +158,15 @@ export const adminApi = {
   updateSetting: (key: string, value: string | number) =>
     request<SettingItem>('PUT', `/api/admin/settings/${enc(key)}`, { value }),
   resetSetting: (key: string) => request<SettingItem>('DELETE', `/api/admin/settings/${enc(key)}`),
+
+  // ---- 使用者帳號：下架通知與停用（docs/account-sync-design.md §10.1）----
+  account: (id: string) => request<AdminAccountView>('GET', `/api/admin/accounts/${enc(id)}`),
+  takedown: (id: string, items: Array<{ collection: TakedownCollection; id: string }>, reason: string) =>
+    request<{ noticeId: number; removed: number }>('POST', `/api/admin/accounts/${enc(id)}/takedown`, { items, reason }),
+  liftTakedown: (id: string, collection: string, itemId: string, reason: string) =>
+    request<void>('POST', `/api/admin/accounts/${enc(id)}/lift`, { collection, id: itemId, reason }),
+  closeAccount: (id: string, reason: string) =>
+    request<{ closedAt: string; removedItems: number }>('POST', `/api/admin/accounts/${enc(id)}/close`, { reason, confirm: 'CLOSE' }),
 
   // ---- 既有 ----
   /** instrument：關鍵字清單只看這個樂器（null = 全部） */

@@ -571,7 +571,7 @@ SSRF 防護：
 
 登入是選用的，要設定 `PUBLIC_ORIGIN` 與登入方式才會開啟（`docs/account-sync-design.md`）。隱私權政策與服務條款已經寫進去，用「如果你登入」的說法：
 - **身分**：OpenID Connect，只要求 `openid` 權限。本站只拿到登入服務的帳號識別碼，不會收到 Email、姓名或大頭貼。帳號與 session 都不存 IP 或 User-Agent。
-- **私人空間**：和弦譜、和弦練習紀錄、「我的曲子」（MIDI 與音符資料，不存聲音）、TAB 檔與瀏覽紀錄會同步到帳號，只有本人讀得到。沒有分享、沒有公開網址、不跨帳號去重。沒登入時一切照舊只在裝置上。
+- **私人空間**：和弦譜、和弦練習紀錄、「我的曲子」（MIDI 與音符資料，不存聲音）、TAB 檔與瀏覽紀錄會同步到帳號，只有本人讀得到。處理權利人通知時，管理者只能用完整的帳號代號查一個帳號，看到和弦譜、曲子、TAB 檔的標題、大小與時間，看不到內容。沒有分享、沒有公開網址、不跨帳號去重。沒登入時一切照舊只在裝置上。
 - **鋼琴跟彈**：登入後，這個瀏覽器的匿名練習人會歸到帳號。登入時練習人屬於帳號（20 個上限以帳號計）；沒登入時只看得到這個瀏覽器的匿名練習人。
 - **保存期限**：v1 帳號資料不會自動刪除（沒有 Email 可以事先通知）；365 天的跟彈練習清除只套用在匿名練習人。資料庫每天備份到 VM 以外，保留 7 天。
 - **使用者自主**：匯出，以及刪除帳號（`POST /api/account/delete`）：在一個 transaction 裡刪除帳號、session、登入方式、同步資料與練習人。「刪除我的使用紀錄」只刪匿名的資料。
@@ -687,6 +687,8 @@ GROUP BY 1 ORDER BY 2 DESC;
 | POST | `/api/privacy/delete` | 使用者刪除自己的匿名使用紀錄（不含帳號資料） |
 | POST | `/api/account/claim` | Header `X-Visitor-Id`。把這個瀏覽器的匿名練習人歸到登入的帳號；可重複呼叫。回傳 `{practicePlayers}` |
 | POST | `/api/account/delete` | Body `{"confirm":"DELETE"}`。刪除登入的帳號與它擁有的一切，清掉 session cookie；204。沒帶確認字樣回 400 `CONFIRM_REQUIRED` |
+| GET | `/api/account/notices` | 登入帳號的站內通知（下架等），`{items, unread}` |
+| POST | `/api/account/notices/:id/read` | 把自己的一則通知標成已讀；204 |
 | GET | `/api/admin/reports?status=open` | 檢舉清單 🔒 |
 | POST | `/api/admin/reports/:id/resolve` | 結案（封鎖或駁回）🔒 |
 | GET / POST | `/api/admin/blocklist` | 封鎖清單 / 直接封鎖 🔒 |
@@ -697,6 +699,8 @@ GROUP BY 1 ORDER BY 2 DESC;
 | GET / POST | `/api/admin/users`… | 管理者帳號 🔒 |
 | GET | `/api/admin/audit` | 稽核紀錄 🔒 |
 | GET / PUT / DELETE | `/api/admin/settings/:key` | 線上設定 🔒 |
+| GET | `/api/admin/accounts/:id` | 用完整的帳號代號查一個使用者帳號：同步的和弦譜、曲子、TAB 檔的 metadata（看不到內容）、下架紀錄、通知 🔒 |
+| POST | `/api/admin/accounts/:id/takedown`、`lift`、`close` | 依權利人通知移除項目（使用者會收到站內通知）、解除移除、停用重複侵權的帳號 🔒 |
 
 🔒 = 需要管理後台登入後的 session cookie（`docs/admin-design.md`）
 
