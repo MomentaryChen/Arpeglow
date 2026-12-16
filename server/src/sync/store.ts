@@ -75,10 +75,11 @@ export function missingItem(collection: Collection, id: string): RemoteItem {
   return { collection, id, version: 0, deleted: true, updatedAt: new Date().toISOString(), data: null, hasBlob: false, blobSize: 0 };
 }
 
-/** 鎖住帳號並讀目前的計數；帳號不存在（剛被刪除）就當成沒登入 */
+/** 鎖住帳號並讀目前的計數；帳號不存在（剛被刪除）或已停用就當成沒登入 */
 async function lockAccount(c: pg.PoolClient, accountId: string): Promise<{ seq: number; bytes: number }> {
-  const r = await c.query(`SELECT sync_seq, sync_bytes FROM accounts WHERE id = $1 FOR UPDATE`, [accountId]);
-  if (!r.rows[0]) throw new AppError(401, 'UNAUTHORIZED', '請先登入');
+  const r = await c.query(`SELECT sync_seq, sync_bytes, closed_at FROM accounts WHERE id = $1 FOR UPDATE`, [accountId]);
+  // 已停用（§10.1）也一樣：停用前就通過 session 檢查、還在排隊等鎖的寫入，不能把內容寫進已停用的帳號
+  if (!r.rows[0] || r.rows[0].closed_at) throw new AppError(401, 'UNAUTHORIZED', '請先登入');
   return { seq: num(r.rows[0].sync_seq), bytes: num(r.rows[0].sync_bytes) };
 }
 

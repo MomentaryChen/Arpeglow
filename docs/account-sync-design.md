@@ -659,7 +659,9 @@ its own variables to the example file).
 
 ### Principles (binding for all groups)
 
-1. **Private locker.** Synced content is readable only by its owner's sessions. There are no share
+1. **Private locker.** Synced content is readable only by its owner's sessions. The one exception is
+   the takedown tool (§10.1): an admin can see the **metadata** (title or file name, size, dates) of one
+   account's chord sheets, songs and TAB files, by exact account id, never their content. There are no share
    links, no public URLs, no search indexing, and no cross-account deduplication.
 2. **No audio.** Only MIDI bytes, note data (`recording`) and text are stored.
 3. **Minimal identity.** Only `openid`: no e-mail, name or picture. No IP or user agent on accounts
@@ -745,8 +747,9 @@ still recorded, so it cannot come back.
 would normally bring the item back with `baseVersion = 0`. For a taken-down item the server answers
 451 `TAKEN_DOWN` to item PUTs and blob PUTs, whatever the `baseVersion`. The engine treats it like
 any other 4xx: the op is **parked**, the local copy stays on the device (it is the user's own
-device), the rest of the queue continues, and the sync status reads 「已依權利人通知從雲端移除」 (removed
-after a rights holder's notice). The parked op is retried once per page load, which is what lets a
+device) and the rest of the queue continues. The user learns about it from the takedown notice;
+`syncStatusText` also has a 「已依權利人通知從雲端移除」 (removed after a rights holder's notice) text
+for when the last error was `TAKEN_DOWN`, but no UI shows the sync status text yet. The parked op is retried once per page load, which is what lets a
 **lifted** takedown (for example after a counter-notice that the rights holder did not follow up)
 re-upload without user action. The block is keyed by `(account, collection, item id)`: songs and TAB
 files are content hashes, so the same file is blocked; a chord sheet copied into a new sheet gets a
@@ -776,8 +779,10 @@ count is a separate store (`web/src/account/noticeBadge.ts`) so it does not coun
 change for sync.
 
 **Retention.** Notices and takedown records live as long as the account. User account deletion
-removes them with everything else (so deleting and recreating an account starts clean; repeat
-infringement is then judged on new notices). Admin audit rows follow `AUDIT_RETENTION_DAYS`.
+removes them with everything else. **Known gap:** deleting the account and signing in again with
+the same identity creates a fresh account without the takedown markers, so an old device's adoption
+can re-upload a removed item and the repeat-infringer history starts over. Closing that needs a table
+that survives account deletion (a later migration). Admin audit rows follow `AUDIT_RETENTION_DAYS`.
 
 ### Wording checklist (owner: G4 unless noted)
 

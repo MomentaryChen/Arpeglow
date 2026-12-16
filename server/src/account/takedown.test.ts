@@ -327,6 +327,17 @@ describe('下架通知與停用帳號（PostgreSQL）', { skip: DB_URL ? false :
     assert.deepEqual(notices.map((n) => n.kind), ['account_closed']);
     assert.ok((await auditRows(`account:${u.accountId}`)).some((a) => a.action === 'account.close' && a.detail.reason === '三次權利人通知'));
 
+    // 停用前就通過 session 檢查、在等鎖的寫入：拿到鎖時帳號已停用，一樣 401，不會寫進去
+    const quotas = { accountBytes: 50 * 1024 * 1024, totalBytes: Number.MAX_SAFE_INTEGER };
+    await assert.rejects(
+      db.tx((c) => SyncStore.putItem(c, { accountId: u.accountId, collection: 'chordSheet', id: 's-late', baseVersion: 0, dataJson: '{"title":"x"}', quotas })),
+      (e: any) => e.status === 401,
+    );
+    await assert.rejects(
+      db.tx((c) => SyncStore.putBlob(c, { accountId: u.accountId, collection: 'song', id: 'x', bytes: Buffer.from('x'), quotas })),
+      (e: any) => e.status === 401,
+    );
+
     // 已停用：不能再下架或停用一次
     assert.equal((await admin('POST', `/api/admin/accounts/${u.accountId}/close`, { reason: 'x', confirm: 'CLOSE' })).statusCode, 409);
     const view = (await admin('GET', `/api/admin/accounts/${u.accountId}`)).json();
