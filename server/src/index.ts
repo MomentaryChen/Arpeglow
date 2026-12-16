@@ -104,7 +104,9 @@ settings.onChange((key, value) => {
 });
 
 app.addHook('onRequest', async (req, reply) => {
-  if (!req.url.startsWith('/api/') || req.url.startsWith('/api/health')) return;
+  // 看比對到的路由，不看原始網址：/%61pi/... 解碼後一樣會進到 API 路由（見 admin.ts 的驗證 hook）
+  const path = req.routeOptions.url ?? req.url;
+  if (!path.startsWith('/api/') || path.startsWith('/api/health')) return;
   limits.api.hit(req.ip, 'RATE_LIMITED', '請求太頻繁，請稍後再試');
 });
 
