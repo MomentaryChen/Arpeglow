@@ -7,6 +7,7 @@
 export { loadAccountConfig, AccountConfigError, type AccountConfig, type ProviderId } from './config.js';
 export { createAccountService, type AccountAuth, type AccountService } from './service.js';
 export { registerAccountRoutes } from './routes.js';
+export { registerAccountDeleteRoute } from './delete.js';
 export { AuthError, verifyIdToken, validateIdTokenClaims, decodeJwtPayload, type IdTokenCheck } from './idToken.js';
 export type { OidcProvider, AuthorizeParams } from './providers/index.js';
 export { originAllowed, sanitizeReturnTo } from './http.js';
