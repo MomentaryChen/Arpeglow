@@ -23,7 +23,7 @@ import {
  *   拉的時候不會蓋掉本機還沒同步過的項目；內容一樣就只記下 version，不一樣就交給推送時的衝突規則。
  * - 刪除只來自使用者自己的動作（佇列裡的 remove）。本機淘汰（TAB 檔上限、裝置滿了）不會送出 DELETE：
  *   引擎從不因為「本機少了一筆」而刪伺服器的資料。
- * - 429：等 Retry-After（沒有就 30 秒）再送同一個請求；網路錯誤、5xx、401：停下來，佇列留著下次再送；
+ * - 429 RATE_LIMITED、503 SERVER_BUSY：等 Retry-After（沒有就 30 秒）再送同一個請求；網路錯誤、5xx、401：停下來，佇列留著下次再送；
  *   其他 4xx（太大、配額滿了…）：這筆先停放（parked），不擋住後面的，下次載入頁面再試。
  * - 狀態每改一次就讀出來改完再寫回（不在記憶體留整份），同步途中排進來的修改才不會被覆蓋。
  */
@@ -410,7 +410,7 @@ export class SyncEngine {
       try {
         return await fn();
       } catch (e) {
-        if (e instanceof SyncHttpError && e.status === 429) {
+        if (e instanceof SyncHttpError && (e.status === 429 || (e.status === 503 && (e.code === 'SERVER_BUSY' || e.retryAfterMs !== undefined)))) {
           this.emit({ phase: 'waiting' });
           await this.sleep(e.retryAfterMs ?? DEFAULT_RETRY_AFTER_MS);
           this.checkStop();
@@ -644,12 +644,18 @@ export class SyncEngine {
     const c = op.collection;
     const k = SyncEngine.known(s, c, op.id);
     if (k === undefined) return this.finish(op); // 從沒同步過：伺服器上沒有可刪的
-    const r = await this.call(() => this.api.remove(c, op.id, k));
     const gone = async () =>
       this.mutate((s) => {
         SyncEngine.setKnown(s, c, op.id, undefined);
         s.pending = s.pending.filter((p) => !(sameOp(p, op) && p.queuedAt === op.queuedAt));
       });
+    let r: PutResult;
+    try {
+      r = await this.call(() => this.api.remove(c, op.id, k));
+    } catch (e) {
+      if (e instanceof SyncHttpError && e.status === 404) return gone(); // 伺服器上沒有這筆（tombstone 也清掉了）：已經算刪了
+      throw e;
+    }
     if (r.ok) return gone();
     const current = r.conflict;
     if (current.deleted) return gone();

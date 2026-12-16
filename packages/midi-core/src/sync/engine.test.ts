@@ -278,6 +278,19 @@ describe('一般同步', () => {
     assert.equal(await d.engine.isInCloud('tabFile', 'nope'), false);
   });
 
+  test('刪除時伺服器上已經沒有這筆（404）：算刪掉了', async () => {
+    const server = new FakeSyncServer();
+    const d = device(server);
+    d.sheets.items.set('s', { data: sheet('A') });
+    await d.engine.sync();
+    server.rows.clear();
+    d.sheets.items.delete('s');
+    await d.engine.enqueue('chordSheet', 's', ['remove']);
+    const st = await d.engine.sync();
+    assert.equal(st.pending, 0);
+    assert.equal(st.parked, 0);
+  });
+
   test('從沒同步過的刪除不發請求', async () => {
     const server = new FakeSyncServer();
     const d = device(server);
@@ -306,7 +319,7 @@ describe('失敗與節流', () => {
     await d.engine.sync();
     d.sheets.items.set('s', { data: sheet('A') });
     await d.engine.enqueue('chordSheet', 's', ['put']);
-    server.faults.push(new SyncHttpError(503));
+    server.faults.push(new SyncHttpError(500));
     let st = await d.engine.sync();
     assert.equal(st.phase, 'error');
     assert.equal(st.pending, 1);
@@ -326,9 +339,10 @@ describe('失敗與節流', () => {
     for (let i = 0; i < 3; i++) d.sheets.items.set(`s${i}`, { data: sheet(`#${i}`) });
     server.faults.push(new SyncHttpError(429, 'RATE_LIMITED', 5000));
     server.faults.push(new SyncHttpError(429, 'RATE_LIMITED'));
+    server.faults.push(new SyncHttpError(503, 'SERVER_BUSY', 2000));
     const st = await d.engine.sync();
     assert.equal(st.phase, 'idle');
-    assert.deepEqual(d.slept, [5000, 30_000]);
+    assert.deepEqual(d.slept, [5000, 30_000, 2000]);
     assert.equal(server.live('chordSheet').length, 3);
   });
 

@@ -77,7 +77,8 @@ export class FakeSyncServer {
     this.gate(`put ${c}/${id} ${baseVersion}`);
     const cur = this.rows.get(this.key(c, id));
     const ok = (cur && cur.version === baseVersion) || (!cur && baseVersion === 0) || (cur?.deleted && baseVersion === 0);
-    if (!ok) return { ok: false, conflict: this.toItem(cur!) };
+    // 沒有這筆但 baseVersion > 0：伺服器回一個代替的 tombstone（version 0）
+    if (!ok) return { ok: false, conflict: cur ? this.toItem(cur) : { collection: c, id, version: 0, deleted: true, updatedAt: '', data: null, hasBlob: false, blobSize: 0 } };
     const version = ++this.seq;
     this.rows.set(this.key(c, id), {
       collection: c,
@@ -112,6 +113,7 @@ export class FakeSyncServer {
     this.gate(`remove ${c}/${id} ${baseVersion}`);
     const cur = this.rows.get(this.key(c, id));
     if (!cur) throw new SyncHttpError(404, 'NOT_FOUND');
+    if (cur.deleted) return { ok: true, version: cur.version };
     if (cur.version !== baseVersion) return { ok: false, conflict: this.toItem(cur) };
     cur.version = ++this.seq;
     cur.deleted = true;
