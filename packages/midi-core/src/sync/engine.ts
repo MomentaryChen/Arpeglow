@@ -24,7 +24,7 @@ import {
  * - 刪除只來自使用者自己的動作（佇列裡的 remove）。本機淘汰（TAB 檔上限、裝置滿了）不會送出 DELETE：
  *   引擎從不因為「本機少了一筆」而刪伺服器的資料。
  * - 429 RATE_LIMITED、503 SERVER_BUSY：等 Retry-After（沒有就 30 秒）再送同一個請求；網路錯誤、5xx、401：停下來，佇列留著下次再送；
- *   其他 4xx（太大、配額滿了…）：這筆先停放（parked），不擋住後面的，下次載入頁面再試。
+ *   其他 4xx、507（太大、配額滿了…）：這筆先停放（parked），不擋住後面的，下次載入頁面再試。
  * - 狀態每改一次就讀出來改完再寫回（不在記憶體留整份），同步途中排進來的修改才不會被覆蓋。
  */
 
@@ -75,6 +75,8 @@ export interface SyncEngineOptions {
   onStatus?: (s: SyncStatus) => void;
   /** 跨分頁只讓一個同步在跑（網頁用 navigator.locks）；不給就只在這個引擎內單一執行 */
   lock?: <T>(fn: () => Promise<T>) => Promise<T>;
+  /** 跨分頁保護狀態的讀改寫（名稱要和 lock 不同，不然同步途中會卡住）；不給就只在這個引擎內一個接一個 */
+  stateLock?: <T>(fn: () => Promise<T>) => Promise<T>;
   /** 401：session 過期或被登出 */
   onUnauthorized?: () => void;
   /** 不是 HTTP 的意外錯誤（adapter 讀寫失敗等），給平台記 log */
@@ -148,6 +150,7 @@ export class SyncEngine {
   private readonly sleep: (ms: number) => Promise<void>;
   private readonly makeId: () => string;
   private readonly lock: <T>(fn: () => Promise<T>) => Promise<T>;
+  private readonly stateLock: <T>(fn: () => Promise<T>) => Promise<T>;
   /** 狀態的讀改寫一個接一個 */
   private chain: Promise<unknown> = Promise.resolve();
   private running: Promise<SyncStatus> | null = null;
@@ -167,6 +170,7 @@ export class SyncEngine {
     this.sleep = opts.sleep ?? ((ms) => new Promise((r) => (globalThis as unknown as { setTimeout(f: () => void, ms: number): unknown }).setTimeout(r, ms)));
     this.makeId = opts.makeId ?? defaultId;
     this.lock = opts.lock ?? ((fn) => fn());
+    this.stateLock = opts.stateLock ?? ((fn) => fn());
   }
 
   get accountId() {
@@ -190,19 +194,21 @@ export class SyncEngine {
 
   /** 讀、改、寫，一次一個 */
   private mutate<T>(fn: (s: StateSnapshot) => T): Promise<T> {
-    const run = this.chain.then(async () => {
-      const s = await this.read();
-      const r = fn(s);
-      await this.store.save(s);
-      this.setCounts(s);
-      return r;
-    });
+    const run = this.chain.then(() =>
+      this.stateLock(async () => {
+        const s = await this.read();
+        const r = fn(s);
+        await this.store.save(s);
+        this.setCounts(s);
+        return r;
+      }),
+    );
     this.chain = run.catch(() => {});
     return run;
   }
 
   private snapshot(): Promise<StateSnapshot> {
-    const run = this.chain.then(() => this.read());
+    const run = this.chain.then(() => this.stateLock(() => this.read()));
     this.chain = run.catch(() => {});
     return run;
   }
@@ -234,8 +240,20 @@ export class SyncEngine {
 
   private static setKnown(s: StateSnapshot, c: Collection, id: string, v: number | undefined) {
     const m = (s.known[c] ??= {});
-    if (v === undefined) delete m[id];
-    else m[id] = Math.max(v, m[id] ?? 0);
+    if (v === undefined) {
+      delete m[id];
+      SyncEngine.setBlob(s, c, id, false);
+    } else m[id] = Math.max(v, m[id] ?? 0);
+  }
+
+  private static hasBlob(s: StateSnapshot, c: Collection, id: string): boolean {
+    return !!s.blobs?.[c]?.[id];
+  }
+
+  private static setBlob(s: StateSnapshot, c: Collection, id: string, on: boolean) {
+    if (!COLLECTION_RULES[c].hasBlob) return;
+    if (on) ((s.blobs ??= {})[c] ??= {})[id] = true;
+    else if (s.blobs?.[c]) delete s.blobs[c]![id];
   }
 
   // ---------- 佇列 ----------
@@ -278,6 +296,7 @@ export class SyncEngine {
   async isInCloud(c: Collection, id: string): Promise<boolean> {
     const s = await this.snapshot();
     if (SyncEngine.known(s, c, id) === undefined) return false;
+    if (COLLECTION_RULES[c].hasBlob && !SyncEngine.hasBlob(s, c, id)) return false;
     return ![...s.pending, ...(s.parked ?? [])].some((p) => p.collection === c && p.id === id);
   }
 
@@ -386,7 +405,13 @@ export class SyncEngine {
       this.checkStop();
       const rule = COLLECTION_RULES[a.collection];
       for (const item of await a.list()) {
-        if (SyncEngine.known(s, a.collection, item.id) !== undefined) continue;
+        if (SyncEngine.known(s, a.collection, item.id) !== undefined) {
+          // 伺服器上有 meta、還沒確定有 blob（之前 blob 沒送成功）：本機有內容就再送一次
+          if (rule.hasBlob && item.hasBlob && !SyncEngine.hasBlob(s, a.collection, item.id) && !s.pending.some((p) => p.collection === a.collection && p.id === item.id)) {
+            add.push({ c: a.collection, id: item.id, ops: ['putBlob'] });
+          }
+          continue;
+        }
         if (s.pending.some((p) => p.collection === a.collection && p.id === item.id)) continue;
         if (s.parked?.some((p) => p.collection === a.collection && p.id === item.id)) continue;
         add.push({ c: a.collection, id: item.id, ops: rule.hasBlob && item.hasBlob ? ['put', 'putBlob'] : ['put'] });
@@ -493,9 +518,13 @@ export class SyncEngine {
     if (!local) {
       if (pending) return; // 本機剛刪掉、還沒送出：交給 remove 的衝突處理
       const blob = await this.maybeBlob(a, item, false);
+      this.checkStop();
       await a.apply(item, blob);
       this.opts.onApplied?.(c);
-      await this.mutate((s) => SyncEngine.setKnown(s, c, item.id, item.version));
+      await this.mutate((s) => {
+        SyncEngine.setKnown(s, c, item.id, item.version);
+        SyncEngine.setBlob(s, c, item.id, item.hasBlob);
+      });
       return;
     }
 
@@ -505,6 +534,7 @@ export class SyncEngine {
       const needBlob = COLLECTION_RULES[c].hasBlob && local.hasBlob && !item.hasBlob;
       await this.mutate((s) => {
         SyncEngine.setKnown(s, c, item.id, item.version);
+        SyncEngine.setBlob(s, c, item.id, item.hasBlob);
         s.pending = s.pending.filter((p) => !(p.collection === c && p.id === item.id && p.op === 'put'));
         if (needBlob && !s.pending.some((p) => sameOp(p, { op: 'putBlob', collection: c, id: item.id }))) {
           s.pending.push({ op: 'putBlob', collection: c, id: item.id, queuedAt: this.now() });
@@ -514,9 +544,13 @@ export class SyncEngine {
     }
 
     const blob = await this.maybeBlob(a, item, local.hasBlob);
+    this.checkStop();
     await a.apply(item, blob);
     this.opts.onApplied?.(c);
-    await this.mutate((s) => SyncEngine.setKnown(s, c, item.id, item.version));
+    await this.mutate((s) => {
+      SyncEngine.setKnown(s, c, item.id, item.version);
+      SyncEngine.setBlob(s, c, item.id, item.hasBlob);
+    });
   }
 
   private async maybeBlob(a: LocalCollection, item: RemoteItem, haveBlob: boolean): Promise<Uint8Array | undefined> {
@@ -580,9 +614,10 @@ export class SyncEngine {
     await this.resolvePutConflict(op, a, local, r.conflict);
   }
 
-  private async accept(op: PendingOp, version: number) {
+  private async accept(op: PendingOp, version: number, blob?: boolean) {
     await this.mutate((s) => {
       SyncEngine.setKnown(s, op.collection, op.id, version);
+      if (blob !== undefined) SyncEngine.setBlob(s, op.collection, op.id, blob);
       s.pending = s.pending.filter((p) => !(sameOp(p, op) && p.queuedAt === op.queuedAt));
     });
   }
@@ -594,7 +629,7 @@ export class SyncEngine {
       // 伺服器上被刪了，但這台有（沒看過那次刪除、或刪除後又改了）：本機的贏，用 baseVersion 0 帶回來
       const r = await this.call(() => this.api.put(c, op.id, 0, local.data));
       if (!r.ok) return; // 又衝突：留在佇列，下次再試
-      await this.accept(op, r.version);
+      await this.accept(op, r.version, false); // 從 tombstone 帶回來的沒有 blob
       if (rule.hasBlob && local.hasBlob) await this.enqueue(c, op.id, ['putBlob']);
       return;
     }
@@ -604,7 +639,7 @@ export class SyncEngine {
         await a.apply(current);
         this.opts.onApplied?.(c);
       }
-      await this.accept(op, current.version);
+      await this.accept(op, current.version, current.hasBlob);
       if (rule.hasBlob && local.hasBlob && !current.hasBlob) await this.enqueue(c, op.id, ['putBlob']);
       return;
     }
@@ -624,19 +659,24 @@ export class SyncEngine {
     // meta 後寫的贏：以伺服器現在的 version 再送一次本機的內容（只重試一次）
     const r = await this.call(() => this.api.put(c, op.id, current.version, local.data));
     if (!r.ok) return; // 又衝突：留在佇列
-    await this.accept(op, r.version);
+    await this.accept(op, r.version, current.hasBlob);
     if (rule.hasBlob && local.hasBlob && !current.hasBlob) await this.enqueue(c, op.id, ['putBlob']);
   }
 
   private async pushBlob(op: PendingOp, a: LocalCollection, s: StateSnapshot) {
     const c = op.collection;
-    // meta 要先在伺服器上（§7.2）；不在就是 meta 沒送成功，blob 也不送
-    if (SyncEngine.known(s, c, op.id) === undefined || !COLLECTION_RULES[c].hasBlob) return this.finish(op);
+    if (!COLLECTION_RULES[c].hasBlob) return this.finish(op);
+    // meta 要先在伺服器上（§7.2）。meta 還在佇列：先留著；meta 被停放：blob 也一起停放（之後一起重試）
+    if (SyncEngine.known(s, c, op.id) === undefined) {
+      if (s.parked?.some((p) => p.op === 'put' && p.collection === c && p.id === op.id)) return this.park(op, 'META_PARKED');
+      if (s.pending.some((p) => p.op === 'put' && p.collection === c && p.id === op.id)) return;
+      return this.finish(op);
+    }
     const bytes = await a.readBlob?.(op.id);
     if (!bytes) return this.finish(op); // 本機已經沒有內容（被淘汰或刪了）
     if (bytes.byteLength > COLLECTION_RULES[c].maxBlobBytes) return this.park(op, 'TOO_LARGE');
     const r: PutResult = await this.call(() => this.api.putBlob(c, op.id, bytes));
-    if (r.ok) return this.accept(op, r.version);
+    if (r.ok) return this.accept(op, r.version, true);
     return this.finish(op);
   }
 

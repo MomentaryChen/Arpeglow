@@ -439,8 +439,8 @@ These use the existing in-memory `RateLimiter`:
   item or the device has room, see §7.4).
 - An accepted blob upload bumps the item's `version` like any other write, so the item shows up in
   `changes` again with `hasBlob: true`. That is how other devices learn that the blob has arrived.
-- A pull from `since=0` cannot miss a tombstone, so the client ignores `resync` on it. (The server may
-  still set it when `0 < sync_purged_seq`.)
+- A pull from `since=0` cannot miss a tombstone, so it never gets `resync`; the client also ignores
+  `resync` there.
 - `resync: true` when `since < accounts.sync_purged_seq`, which means tombstones the device has not
   seen were already removed. The client then drops its
   cursor and pulls everything from 0, comparing against local data instead of applying deletes.
@@ -490,9 +490,15 @@ interface SyncState {          // per device: cursor, accountId, pending-op queu
   engine applies are not queued again. Local writes reach the engine through `web/src/sync/hooks.ts`,
   which does nothing while signed out.
 - **Queue and errors.** Pending ops are coalesced per item (`remove` replaces `put`/`putBlob`, `put`
-  replaces `remove`). 429 waits and retries the same request. A network error, 5xx or 401 stops the
-  run and keeps the queue. Any other 4xx, 507, or an item over its §7.1 limit is **parked**
-  (`StateSnapshot.parked`): it does not block the queue and is retried on the next page load.
+  replaces `remove`). 429 `RATE_LIMITED` and 503 `SERVER_BUSY` wait for `Retry-After` (or 30 s) and
+  retry the same request. A network error, any other 5xx, or 401 stops the run and keeps the queue.
+  A DELETE that gets 404 counts as done. Any other 4xx, 507, or an item over its §7.1 limit is **parked**
+  (`StateSnapshot.parked`): it does not block the queue and is retried on the next page load. A blob
+  upload waits for its meta write and is parked with it.
+- **Blob presence.** `StateSnapshot.blobs` records items whose blob is confirmed on the server (a
+  successful upload, or a pulled `hasBlob: true`). Only those count as "in the cloud" for TAB eviction.
+  The full sync on page load re-queues uploads for known items that have local bytes but no confirmed
+  blob.
 - **Conflict details** beyond §7.4. A `put` that meets a tombstone it did not see is sent again with
   `baseVersion 0` (local wins, as in adoption). A `remove` of a chord sheet that was edited elsewhere
   keeps the other device's edit and restores it locally. For other collections the delete is retried

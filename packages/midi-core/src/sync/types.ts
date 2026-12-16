@@ -226,6 +226,8 @@ export interface StateSnapshot {
   pending: PendingOp[];
   /** 被伺服器拒絕的修改（配額滿了、太大…）：不擋住佇列，下次載入頁面時再試一次 */
   parked?: PendingOp[];
+  /** collection → item id → 確定伺服器上有 blob（上傳成功或拉到 hasBlob）；TAB 檔淘汰前要確認 */
+  blobs?: Partial<Record<Collection, Record<string, true>>>;
 }
 
 export interface SyncState {

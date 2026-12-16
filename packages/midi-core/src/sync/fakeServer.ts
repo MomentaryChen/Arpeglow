@@ -63,13 +63,15 @@ export class FakeSyncServer {
 
   changes(since: number): ChangesPage {
     this.gate(`changes ${since}`);
+    // G2 的規則：0 < since < 清掉的 tombstone，或 since 比目前的 version 還新（例如資料庫還原）→ 只回 resync
+    if ((since > 0 && since < this.purgedSeq) || since > this.seq) return { items: [], cursor: 0, more: false, resync: true };
     const all = [...this.rows.values()].filter((r) => r.version > since).sort((a, b) => a.version - b.version);
     const page = all.slice(0, this.pageLimit);
     return {
       items: page.map((r) => this.toItem(r)),
       cursor: page.length ? page[page.length - 1].version : since,
       more: all.length > page.length,
-      resync: since < this.purgedSeq,
+      resync: false,
     };
   }
 

@@ -169,9 +169,11 @@ export function tabAdapter(b: TabFileBackend): LocalCollection<'tabFile'> {
       const track = typeof d.track === 'number' ? d.track : null;
       const old = await b.get(item.id);
       if (old) {
-        await b.put({ ...old, name: d.name, kind: d.kind, track, addedAt: num(d.addedAt, old.addedAt) });
+        await b.put({ ...old, name: d.name, kind: d.kind, track, addedAt: num(d.addedAt, old.addedAt), ...(old.cloud ? { size: item.blobSize } : {}) });
         return;
       }
+      // 內容還沒傳上去的：打不開，先不列（之後內容到了 version 會變，會再拉一次）
+      if (!item.hasBlob) return;
       // 別台開過的檔案：先只存 meta（雲端），打開時才下載內容（§7.4）
       const addedAt = num(d.addedAt, Date.now());
       await b.put({ id: item.id, name: d.name, kind: d.kind, size: item.blobSize, bytes: new ArrayBuffer(0), track, addedAt, openedAt: addedAt, cloud: true });

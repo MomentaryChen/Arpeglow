@@ -177,8 +177,10 @@ describe('web adapter + 引擎 + 假伺服器', () => {
     const server = new FakeSyncServer();
     server.put('chordSheet', 'bad', 0, { title: 3 });
     server.put('song', 'nokey', 0, { name: 'x' });
+    server.put('tabFile', 'noblob', 0, { name: 'x.gp', kind: 'tab', track: null, addedAt: 1 });
     const d = webDevice(server);
     assert.equal((await d.engine.sync()).phase, 'idle');
+    assert.equal(await d.tabs.get('noblob'), undefined); // 內容還沒上傳的 TAB 檔不列
     assert.equal(await d.sheets.get('bad'), undefined);
     assert.equal(await d.songs.getMeta('nokey'), undefined);
   });

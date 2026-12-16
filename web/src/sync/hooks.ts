@@ -1,4 +1,5 @@
 import type { Collection } from '@arpeglow/midi-core/sync/types';
+import { ACCOUNT_KEY } from '../account/session';
 
 /**
  * 本機儲存與雲端同步之間的接點（docs/account-sync-design.md §7.5）。
@@ -19,14 +20,39 @@ export interface SyncSink {
 
 let sink: SyncSink | null = null;
 
+/**
+ * 有登入過（記下的帳號還在）但同步還沒接上時的修改：先放在記憶體，接上後補送。
+ * 涵蓋頁面剛載入、同步程式還在下載、合併資料的對話框開著、/api/account/me 暫時連不上的時候。
+ */
+const MAX_BUFFER = 1000;
+let buffer: Array<[Collection, string, LocalWriteOp[]]> = [];
+
+function signedInBefore(): boolean {
+  try {
+    return typeof localStorage !== 'undefined' && !!localStorage.getItem(ACCOUNT_KEY);
+  } catch {
+    return false;
+  }
+}
+
 export function setSyncSink(s: SyncSink | null) {
   sink = s;
+  if (!s || !buffer.length) return;
+  const queued = buffer;
+  buffer = [];
+  for (const [c, id, ops] of queued) noteLocalWrite(c, id, ...ops);
+}
+
+/** 真的登出了：還沒送的修改不要併進下一個登入的帳號（下次登入的 adoption 會處理本機資料） */
+export function clearPendingWrites() {
+  buffer = [];
 }
 
 /** 使用者自己改了本機資料（新增、修改、刪除）。只開啟、本機淘汰不要呼叫 */
 export function noteLocalWrite(c: Collection, id: string, ...ops: LocalWriteOp[]) {
   try {
-    sink?.write(c, id, ops);
+    if (sink) sink.write(c, id, ops);
+    else if (buffer.length < MAX_BUFFER && signedInBefore()) buffer.push([c, id, ops]);
   } catch (e) {
     console.warn('[sync] enqueue failed', e);
   }

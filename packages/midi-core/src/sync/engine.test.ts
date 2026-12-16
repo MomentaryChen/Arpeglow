@@ -507,3 +507,68 @@ describe('resync、單一執行、狀態保存', () => {
     assert.equal(server.log.length, 0);
   });
 });
+
+describe('blob 有沒有真的在雲端', () => {
+  test('meta 被拒絕（配額）時 blob 也停放；之後 meta 成功，blob 跟著送；送上去之前不算在雲端', async () => {
+    const server = new FakeSyncServer();
+    const d = device(server);
+    await d.engine.sync();
+    d.tabs.items.set('t', { data: tab('a.gp'), blob: bytes(1, 2) });
+    await d.engine.enqueue('tabFile', 't', ['put', 'putBlob']);
+    server.faults.push(new SyncHttpError(413, 'TOO_MANY_ITEMS'));
+    let st = await d.engine.sync();
+    assert.equal(st.parked, 2);
+    assert.equal(await d.engine.isInCloud('tabFile', 't'), false);
+    st = await d.engine.sync({ full: true });
+    assert.equal(st.parked, 0);
+    assert.equal(server.item('tabFile', 't')?.hasBlob, true);
+    assert.equal(await d.engine.isInCloud('tabFile', 't'), true);
+  });
+
+  test('blob 上傳失敗（伺服器空間滿）：meta 在雲端但不算在雲端，下次載入頁面補送', async () => {
+    const server = new FakeSyncServer();
+    const d = device(server);
+    await d.engine.sync();
+    d.tabs.items.set('t', { data: tab('a.gp'), blob: bytes(3) });
+    await d.engine.enqueue('tabFile', 't', ['put', 'putBlob']);
+    const api = fakeApi(server);
+    let full = true;
+    const e = d.make({
+      api: { ...api, putBlob: async (...a: Parameters<typeof api.putBlob>) => (full ? Promise.reject(new SyncHttpError(507, 'STORAGE_FULL')) : api.putBlob(...a)) },
+    });
+    await e.sync();
+    assert.ok(server.item('tabFile', 't'));
+    assert.equal(server.item('tabFile', 't')?.hasBlob, false);
+    assert.equal(await e.isInCloud('tabFile', 't'), false);
+    full = false;
+    await e.sync({ full: true });
+    assert.equal(server.item('tabFile', 't')?.hasBlob, true);
+    assert.equal(await e.isInCloud('tabFile', 't'), true);
+  });
+
+  test('從 tombstone 帶回來的曲子要重送 blob', async () => {
+    const server = new FakeSyncServer();
+    seed(server, 'song', 'k', song('s'), bytes(1));
+    server.remove('song', 'k', server.item('song', 'k')!.version);
+    const d = device(server);
+    d.songs.items.set('k', { data: song('s'), blob: bytes(1) });
+    await d.engine.sync();
+    assert.equal(server.item('song', 'k')?.hasBlob, true);
+  });
+
+  test('伺服器說 resync（例如資料庫還原後 cursor 比伺服器新）：從 0 重來', async () => {
+    const server = new FakeSyncServer();
+    const d = device(server);
+    d.sheets.items.set('a', { data: sheet('A') });
+    await d.engine.sync();
+    await d.engine.sync(); // cursor 跟上自己寫的 version
+    assert.equal(d.state.saved?.cursor, 1);
+    // 資料庫還原到空的
+    server.rows.clear();
+    server.seq = 0;
+    server.log.length = 0;
+    await d.engine.sync();
+    assert.ok(server.log.includes('changes 0'));
+    assert.ok(server.item('chordSheet', 'a'));
+  });
+});

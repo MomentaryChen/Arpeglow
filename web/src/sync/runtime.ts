@@ -7,7 +7,7 @@ import { tabFileBackend } from '../tab/tabFiles';
 import { notifySongsChanged, songBackend } from '../transcribe/songStore';
 import { dropCloudOnlyTabs, practiceAdapter, sheetAdapter, songAdapter, tabAdapter, tabBlobMatches } from './adapters';
 import { createFetchSyncApi } from './api';
-import { setSyncSink } from './hooks';
+import { clearPendingWrites, setSyncSink } from './hooks';
 import { resetSyncState, syncState } from './idbState';
 import { emitSyncApplied, setSyncStatus } from './status';
 
@@ -35,10 +35,15 @@ async function collections(): Promise<LocalCollection[]> {
   return out;
 }
 
-const lock = <T>(fn: () => Promise<T>): Promise<T> => {
-  const locks = typeof navigator !== 'undefined' ? (navigator as Navigator & { locks?: LockManager }).locks : undefined;
-  return locks ? (locks.request('arpeglow-sync', fn) as Promise<T>) : fn();
-};
+/** 跨分頁的鎖：'arpeglow-sync' 一次只有一個分頁在同步；'arpeglow-sync-state' 保護同步狀態的每一次讀改寫 */
+const named =
+  (name: string) =>
+  <T>(fn: () => Promise<T>): Promise<T> => {
+    const locks = typeof navigator !== 'undefined' ? (navigator as Navigator & { locks?: LockManager }).locks : undefined;
+    return locks ? (locks.request(name, fn) as Promise<T>) : fn();
+  };
+const lock = named('arpeglow-sync');
+const stateLock = named('arpeglow-sync-state');
 
 function applied(c: Collection) {
   if (c === 'chordPractice') notifyPracticeChange();
@@ -58,8 +63,14 @@ export async function startSync(accountId: string, gate?: AdoptionGate | null): 
     return;
   }
   stopSync();
+  const prev = await (await syncState()).load();
+  // 直接換成另一個帳號（沒經過登出）：上一個帳號只在雲端的 TAB 檔這台打不開，先拿掉
+  if (prev.accountId && prev.accountId !== accountId) {
+    await dropCloudOnlyTabs((await tabFileBackend()).backend);
+    emitSyncApplied('tabFile');
+  }
   if (gate) {
-    const s = await (await syncState()).load();
+    const s = prev;
     if (s.accountId !== accountId || !s.adopted) {
       const counts = await localCounts();
       if (Object.values(counts).some((n) => (n ?? 0) > 0) && !(await gate(counts))) return;
@@ -71,6 +82,7 @@ export async function startSync(accountId: string, gate?: AdoptionGate | null): 
     collections: await collections(),
     accountId,
     lock,
+    stateLock,
     onStatus: (s) => {
       if (engine === e) setSyncStatus({ active: true, ...s });
     },
@@ -132,6 +144,7 @@ export function stopSync() {
  */
 export async function signedOut(): Promise<void> {
   stopSync();
+  clearPendingWrites();
   await resetSyncState();
   const tabs = await tabFileBackend();
   await dropCloudOnlyTabs(tabs.backend);
