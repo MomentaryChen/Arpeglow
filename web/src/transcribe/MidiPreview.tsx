@@ -9,7 +9,8 @@ import { Fretboard } from './Fretboard';
 import { PianoKeyboard } from './PianoKeyboard';
 import { PianoRoll } from './PianoRoll';
 import { Player } from './player';
-import { PracticeBar, PracticeResult, PracticeSetup, usePractice } from './PracticePanel';
+import { PracticeBar, PracticeResult, PracticeSetup, usePractice, type PassEndHandler } from './PracticePanel';
+import { CoachStatus, CoachToggle, SectionStrip, rateText, usePracticeLoop } from './PracticeLoop';
 import { fretSpotsFor, nextGroupSpots, nextPitches, soundingGroup, soundingNotesFor, type Fingering } from './instrumentNotes';
 import { instrumentInfo, type InstrumentId } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
 import { TabLane } from './TabLane';
@@ -181,7 +182,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   const estimated = bpmProp !== undefined ? bpmEstimated : ownBpm === null && autoBpm !== null;
   const heard = useMemo(() => transposeNotes(notes, semitones), [notes, semitones]);
   const loop = loopRange(markA, markB);
-  const rateRef = useRef(rate);
+  const rateRef = useRef<number>(rate);
   rateRef.current = rate;
   const loopRef = useRef(loop);
   loopRef.current = loop;
@@ -206,6 +207,8 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   const backingAudibleRef = useRef(mixSynth);
   backingAudibleRef.current = mixSynth;
   const playerRef = useRef<Player | null>(null);
+  /** 一輪練完（回到 A 等）時：段落熟練度、自動加速（PracticeLoop.tsx） */
+  const passRef = useRef<PassEndHandler | null>(null);
   /** 跟彈練習：開著時播放位置由練習的時鐘推進，不經過 Player。樂器也在這裡選 */
   const practice = usePractice({
     notes: heard,
@@ -229,7 +232,12 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     sourceInstrument,
     fixedInstrument,
     fingeringFor,
+    onPassEnd: passRef,
   });
+  /** 自動加速與段落熟練度。自動加速開著時實際的速度是 playRate（不存成播放列的速度） */
+  const practiceLoop = usePracticeLoop({ notes, duration, timing, songKey: practiceKey, practice, loop, baseRate: rate, rateRef, passRef });
+  const playRate = practiceLoop.playRate;
+  rateRef.current = playRate;
   /**
    * 節奏模式正在放伴奏：伴奏只從內建音色出聲，不送到外接琴。琴開著 MIDI thru（把收到的音再從輸出送回來）時，
    * 送出去的伴奏會被當成你按的鍵、判成「準」。所以這段時間 MIDI 輸出先關掉，內建音色打開（「只送到琴」也一樣）
@@ -412,7 +420,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   useEffect(() => {
     const p = player();
     p.setVolume(volume);
-    p.setRate(rate);
+    p.setRate(playRate);
     const tempo = scoreTiming.tempos[0];
     const beats = scoreTiming.meters[0]?.num ?? 4;
     const bpmNow = tempo?.bpm ?? 120;
@@ -421,22 +429,22 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     // 節奏模式：嘀嗒對齊樂譜的拍子（練習時鐘的對照）；等待模式照舊從開始時數
     const anchor = practice.pulseAnchor;
     // 節奏模式的對照是用舊速度對的（剛改速度、練習的時鐘還沒重新對好）：先停，等新的對照
-    if (metro && practice.running && !(anchor && anchor.rate !== rate)) p.startPulse(bpmNow, beats, anchor ? { ...anchor, origin } : null);
+    if (metro && practice.running && !(anchor && anchor.rate !== playRate)) p.startPulse(bpmNow, beats, anchor ? { ...anchor, origin } : null);
     else p.stopPulse();
-  }, [volume, rate, metro, practice.on, practice.running, practice.pulseAnchor, scoreTiming]);
+  }, [volume, playRate, metro, practice.on, practice.running, practice.pulseAnchor, scoreTiming]);
 
   // 節奏模式的伴奏：跟著練習的時鐘播（對照換了、暫停、改速度、拖動都重新接上）。判斷仍只看使用者的按鍵
   const backingNotes = practice.backingNotes;
   useEffect(() => {
     const anchor = practice.pulseAnchor;
-    if (!practice.running || !backingNotes || !anchor || anchor.rate !== rate) return;
+    if (!practice.running || !backingNotes || !anchor || anchor.rate !== playRate) return;
     const p = player();
     void p.play(backingNotes, duration, null, anchor.songAt, anchor);
     return () => {
       if (p.following) p.stop();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [practice.running, practice.pulseAnchor, backingNotes, duration, rate]);
+  }, [practice.running, practice.pulseAnchor, backingNotes, duration, playRate]);
   const running = playing || practice.running;
 
   useEffect(() => {
@@ -608,6 +616,13 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     seek(range.a);
   }
 
+  /** 熱度條上點一段：A–B 設在那一段，跳到開頭 */
+  function loopSection(s: { start: number; end: number }) {
+    setMarkA(s.start);
+    setMarkB(s.end);
+    seek(s.start);
+  }
+
   function stepRate(dir: -1 | 1) {
     const next = PLAYBACK_RATES[PLAYBACK_RATES.indexOf(rate) + dir];
     if (next !== undefined) chooseRate(next);
@@ -698,7 +713,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         <span className="time">
           {fmtTime(position)} / {fmtTime(duration)}
         </span>
-        <div className="seek-wrap">
+        <div className={`seek-wrap${practiceLoop.mastery.length ? ' has-sections' : ''}`}>
           {duration > 0 && markA !== null && (
             <span className="seek-mark" style={{ left: `${(markA / duration) * 100}%` }}>
               A
@@ -730,6 +745,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
             onPointerCancel={endScrub}
             onBlur={endScrub}
           />
+          <SectionStrip loop={practiceLoop} duration={duration} range={loop} onPick={loopSection} />
         </div>
         <label className="vol small">
           音量
@@ -807,6 +823,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
               />{' '}
               預備拍
             </label>
+            <CoachToggle loop={practiceLoop} />
             <span className="semi-step" title="只改音高，調號維持原樣">
               <span className="tool-label">移調</span>
               <button type="button" onClick={() => chooseSemi(semitones - 1)} disabled={semitones <= -12} aria-label="降一個半音">
@@ -864,7 +881,9 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
             <button type="button" onClick={() => stepRate(-1)} disabled={rateIdx <= 0} aria-label="放慢">
               －
             </button>
-            <span className="step-value">{rate === 1 ? '原速' : `×${rate}`}</span>
+            <span className={`step-value${playRate !== rate ? ' auto' : ''}`} title={playRate !== rate ? '自動加速中' : undefined}>
+              {rateText(playRate)}
+            </span>
             <button type="button" onClick={() => stepRate(1)} disabled={rateIdx >= PLAYBACK_RATES.length - 1} aria-label="加快">
               ＋
             </button>
@@ -884,7 +903,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
             {full ? '離開滿版' : '滿版'}
           </button>
         </span>
-        {rate !== 1 && original && <span className="muted small">變速不播原音</span>}
+        {playRate !== 1 && original && <span className="muted small">變速不播原音</span>}
         {views.has('fall') && (
           <span
             className="stage-controls fall-speed"
@@ -975,11 +994,17 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         <PracticeBar
           state={practice}
           inputConnected={hub.inputId !== null}
-          tools={metroToggle}
           fingers={pianoFingers}
+          tools={
+            <>
+              {metroToggle}
+              <CoachStatus loop={practiceLoop} />
+            </>
+          }
         />
       )}
-      {practice.practice?.finished && (
+      {/* 自動加速循環時不出成績卡（循環包含最後一組時每一輪都會練完，不要每一輪都記一筆） */}
+      {practice.practice?.finished && !practiceLoop.engaged && (
         <PracticeResult
           state={practice}
           stats={practice.practice.stats(performance.now())}
