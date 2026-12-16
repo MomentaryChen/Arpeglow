@@ -179,7 +179,7 @@ route; `server/src/errors.ts`).
 | `POST /api/account/claim` with header `X-Visitor-Id` | session | Attaches this visitor's anonymous piano practice players to the account ([§6](#6-claiming-anonymous-data)). `{ practicePlayers: n }` |
 | `DELETE /api/account/identities/:provider` | session | Unlinks a provider. 409 `LAST_IDENTITY` if it is the only one (G7) |
 | `POST /api/account/delete` `{ confirm: "DELETE" }` | session | Deletes the account and everything owned by it. 204 |
-| `GET /api/account/export` | session | Streams all synced items **and the account's piano practice players and sessions** as NDJSON (`Content-Disposition: attachment`). Blobs are base64. It must stream row by row (see the memory limit in §7.6) |
+| `GET /api/account/export` | session | Streams all synced items **and the account's piano practice players and sessions** as NDJSON (`Content-Disposition: attachment`). Blobs are base64. It must stream row by row (see the memory limit in §7.6). Line types, in order: one `{"type":"account",…}`, then `syncItem` (live items only, `"blob": "<base64>"` or `null`), `practicePlayer`, `practiceSession` (columns in camelCase). Limited by `syncRead` |
 
 `:provider` is one of the enabled providers. Unknown or disabled providers get 404.
 
@@ -347,7 +347,9 @@ These use the existing in-memory `RateLimiter`:
 
 - The global per-IP `/api` limiter (`RATE_LIMIT_API_PER_MIN`, default 120 per minute in `index.ts`)
   **skips `/api/sync/*` for requests that carry a valid session**. Those requests are limited per
-  account instead.
+  account instead (`apiRateLimitHook` in `server/src/sync/index.ts`).
+- `syncWrite` covers item PUT and DELETE, `syncBlob` covers blob PUT and GET, `syncRead` covers
+  `GET /api/sync/changes` and `GET /api/account/export`.
 - Every 429 carries `Retry-After`.
 
 ## 6. Claiming anonymous data
@@ -410,13 +412,31 @@ These use the existing in-memory `RateLimiter`:
   - the stored item is a **tombstone** and `baseVersion = 0`. This brings it back, for example when
     a song deleted earlier is imported again (same content hash).
 
-  Otherwise the result is 409 with the current item. For blob-carrying
+  Otherwise the result is 409 with the current item. When the server has no row at all (never
+  created, or its tombstone was already purged) and `baseVersion > 0`, `current` is a synthetic
+  tombstone with `version: 0`, so the client can re-create it with `baseVersion = 0`. For blob-carrying
   collections the meta item is written first and the blob after it. Pull reports `hasBlob`, so
   other devices know when the blob has arrived.
+- **Blob upload rules** (`PUT /api/sync/blobs/…`, `song` and `tabFile` only; other collections 404):
+  - no meta item, or the item is a tombstone: 404 `NOT_FOUND` (write the meta first);
+  - the hash of the bytes does not equal the id: 400 `HASH_MISMATCH` (checked before anything else
+    in the database);
+  - the item already has a blob: 200 with the item's current version, nothing changes;
+  - otherwise the blob is stored and the item gets a **new version**, so `hasBlob` reaches other
+    devices through pull. There is no `baseVersion` on blob uploads.
+  - A meta update keeps the stored blob. An item brought back from a tombstone has no blob; upload it
+    again.
+- **Delete rules:** the item is already a tombstone: 200 with the tombstone's version, whatever
+  `baseVersion` is (so a retried DELETE succeeds). No row at all: 404 `NOT_FOUND`. A live item with
+  another version: 409 as above.
 - Each accepted write runs in one transaction:
   `UPDATE accounts SET sync_seq = sync_seq + 1, sync_bytes = sync_bytes + $delta RETURNING sync_seq`,
   then the item gets that number as its `version`.
-- **One item per request.** Each route sets its own `bodyLimit` from the table in §7.1.
+- **One item per request.** Each route sets its own `bodyLimit` from the table in §7.1. Because one
+  route serves several collections, the route limit is the largest rule (items: 2 × 512 KB + 4 KB of
+  JSON; blobs: 10 MB) and the per-collection limit is checked again in the handler: `data` is
+  measured as the server's own `JSON.stringify(data)` in UTF-8 bytes, a blob by its length (and by
+  `Content-Length` before the body is read). Over the limit: 413 `PAYLOAD_TOO_LARGE`.
 
 ### 7.3 Pull
 
@@ -434,12 +454,18 @@ These use the existing in-memory `RateLimiter`:
 }
 ```
 
-- Items come in `version` order, and `cursor` is the highest version returned.
+- Items come in `version` order, and `cursor` is the highest version returned (or `since` when the
+  page is empty). Every write gets its own version, so a cursor never splits a version.
+- `limit` defaults to 200 and is capped at 500. A page also stops after about 4 MB of `data` (always
+  at least one item), because song data can be 512 KB each; `more: true` then asks for the next page.
 - Blobs are fetched separately: `GET /api/sync/blobs/:collection/:id` (only when the user opens the
   item or the device has room, see §7.4).
-- `resync: true` when `since < accounts.sync_purged_seq`, which means tombstones the device has not
-  seen were already removed. The client then drops its
+- `resync: true` when `0 < since < accounts.sync_purged_seq`, which means tombstones the device has not
+  seen were already removed, **or** when `since > accounts.sync_seq` (the cursor is newer than the
+  server, for example after a database restore). A resync answer is always
+  `{ items: [], cursor: 0, more: false, resync: true }`. The client then drops its
   cursor and pulls everything from 0, comparing against local data instead of applying deletes.
+  `since = 0` never answers `resync`, so this cannot loop.
 
 ### 7.4 Conflicts, deletes and local eviction
 
@@ -503,14 +529,45 @@ interface SyncState {          // per device: cursor, accountId, pending-op queu
 ### 7.6 Quotas and server limits
 
 - Per account: `SYNC_ACCOUNT_QUOTA_MB` (default 50) across `data` and `blob`. Over quota, the
-  server returns 413 `QUOTA_EXCEEDED`. The item limits in §7.1 apply too, and for create/delete
-  collections the oldest items are pruned instead of refused.
+  server returns 413 `QUOTA_EXCEEDED`. The item limits in §7.1 apply too: creating an item past the
+  limit of `chordSheet`, `song` or `tabFile` returns 413 `TOO_MANY_ITEMS` (updates of existing items
+  still work). For create/delete collections the oldest items are pruned instead of refused: they
+  become **tombstones with new versions**, so other devices delete them too. "Oldest" is by
+  `data.startedAt` (`chordPractice`) or `data.openedAt` (`history`). The new item is compared as
+  well; if it is itself the oldest it becomes a tombstone right away.
 - Whole server: when the total of `sync_bytes` would pass `SYNC_TOTAL_QUOTA_MB` (default 500), new
   blob uploads get 507 `STORAGE_FULL`. Metadata writes still work.
 - The container has 256 MB with a 128 MB heap:
-  - At most **2 blob uploads or downloads run at once** across the server (a semaphore).
+  - At most **2 blob uploads or downloads run at once** across the server (a semaphore). A slot is
+    taken before the body is read, after the session and rate-limit checks. Other requests wait in a
+    queue (at most 16, up to 10 s); after that they get 503 `SERVER_BUSY` with `Retry-After: 5`. The
+    export takes a slot for each blob chunk it reads.
   - Export streams one row at a time.
-  - No endpoint loads more than one blob into memory.
+  - No endpoint loads more than one blob into memory. Blob downloads and the export read blobs from
+    the database in chunks.
+- Tombstones older than 400 days are removed by a daily job (first run 1 minute after start), which
+  also raises `accounts.sync_purged_seq` to the highest removed version in the same statement.
+
+### 7.7 Error codes
+
+Every error is `{ error: "<CODE>", message?: "…" }` (409 also carries `current`). The type is
+`SyncErrorCode` in `packages/midi-core/src/sync/types.ts`.
+
+| Status | Code | Meaning | Retry? |
+|---|---|---|---|
+| 400 | `INVALID_ITEM_ID` | id fails `isValidItemId` | no |
+| 400 | `INVALID_REQUEST` | bad body (`baseVersion` not a non-negative integer, `data` not an object, `\u0000` in data, empty blob) or bad query (`since`, `limit`, `baseVersion`) | no |
+| 400 | `HASH_MISMATCH` | blob bytes do not hash to the id | no |
+| 401 | `UNAUTHORIZED` | no valid session | after sign-in |
+| 403 | `BAD_ORIGIN` / 415 `UNSUPPORTED_MEDIA_TYPE` | CSRF checks (§5.6) | no |
+| 404 | `NOT_FOUND` | unknown collection, blob route on a collection without blobs, blob upload without a live meta item, DELETE of a row that does not exist, missing blob | no |
+| 409 | `CONFLICT` | `baseVersion` does not match; `current` is the server item | after merging |
+| 413 | `PAYLOAD_TOO_LARGE` | `data` or blob over its §7.1 limit | no |
+| 413 | `TOO_MANY_ITEMS` | collection is at its item limit | no |
+| 413 | `QUOTA_EXCEEDED` | account quota | no |
+| 429 | `RATE_LIMITED` | per-account limiter (§5.9); `Retry-After` | yes, after `Retry-After` |
+| 503 | `SERVER_BUSY` | blob semaphore queue full or wait too long; `Retry-After` | yes, after `Retry-After` |
+| 507 | `STORAGE_FULL` | whole-server cap, blob uploads only | later |
 
 ## 8. Personal history (G6)
 
