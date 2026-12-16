@@ -3,6 +3,7 @@ import type { Note } from './engine';
 import { midiHub } from './midiAccess';
 import { uuid } from '../api';
 import { buildSteps, Practice, type Hand, type PracticeStats } from '@arpeglow/midi-core/practice';
+import { carryAcrossWrap, CARRY_WINDOW_SEC } from '@arpeglow/midi-core/practiceLoop';
 import {
   calibrationClicks,
   estimateLatency,
@@ -295,6 +296,8 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
   const sessionRef = useRef('');
   /** 已經回報過結束的那一輪（sessionRef 的 id） */
   const passReported = useRef('');
+  /** 節奏模式最近按的鍵（ctx 是減掉延遲後的 AudioContext 秒）：循環回到 A 時帶進新的一輪 */
+  const recentPresses = useRef<{ pitch: number; ctx: number }[]>([]);
   const players = usePlayers(on);
   const [, bump] = useReducer((x: number) => x + 1, 0);
   const posRef = useRef(position);
@@ -330,6 +333,19 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
     }
     clockRef.current = { ctxAt: at, songAt, rate };
     setPulseAnchor({ ctxAt: at, songAt, rate });
+  }
+
+  /**
+   * 節奏模式回到 A：剛好在回去之前按、循環裡的組用不到的鍵（例如 A 的第一組提早一點彈）換到新的時鐘，交給新的一輪。
+   * old 是回到 A 之前的時鐘對照；呼叫前新的一輪已經 seek、anchor 好
+   */
+  function carryPresses(p: RhythmPractice, old: RhythmClock, range: { a: number; b: number }, now: number) {
+    const c = clockRef.current;
+    const recent = recentPresses.current.filter((x) => now - x.ctx <= CARRY_WINDOW_SEC);
+    recentPresses.current = [];
+    if (!c || !recent.length) return;
+    const olds = recent.map((x) => ({ ...x, song: old.songAt + (x.ctx - old.ctxAt) * old.rate }));
+    for (const x of carryAcrossWrap(p, olds, range)) p.play(x.pitch, c.songAt + (x.ctx - c.ctxAt) * c.rate, false);
   }
 
   /** 按鍵的 timeStamp → 歌曲時間（減掉延遲）。時鐘還沒開始走時可以是負的差，照樣算早 */
@@ -656,10 +672,12 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
       if (range && pos >= range.b - 1e-3) {
         // 回到 A：這一輪的統計清掉重來，時鐘接著走（不再等）。自動加速可能在這裡改速度，anchor 用改過的
         endPass('loop');
+        const old = c;
         p.seek(range.a);
         sessionRef.current = uuid();
         pos = range.a;
         anchor(range.a, now);
+        carryPresses(p, old, range, now);
         bump();
       } else if (pos >= end) {
         pos = end;
@@ -695,6 +713,8 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
           if (!runningRef.current) return;
           const t = stampToSong(stamp);
           if (t === null) return;
+          const ctxT = stampToCtx(getAudioContext(), stamp) - latencyRef.current / 1000;
+          recentPresses.current = [...recentPresses.current.filter((x) => ctxT - x.ctx <= CARRY_WINDOW_SEC), { pitch: e.pitch, ctx: ctxT }];
           if (p.play(e.pitch, t).kind !== 'ignored') bump();
         } else if (e.type === 'noteoff') {
           if (p.release(e.pitch)) bump();

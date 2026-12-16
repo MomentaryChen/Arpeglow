@@ -101,6 +101,26 @@ export function judgeLoopPass(p: Practice, range: { a: number; b: number }): 'cl
   return 'clean';
 }
 
+/** 節奏模式回到 A 之前多久（真實秒）內按的鍵，要帶進新的一輪 */
+export const CARRY_WINDOW_SEC = 0.4;
+
+/**
+ * 節奏模式的循環回到 A 的那一刻，剛好在之前按的鍵（例如 A 的第一組提早一點點彈）：
+ * 舊的一輪配不到循環裡的組（只會被當錯音或配到 B 之後的組），回到 A 又清掉了，新的一輪就判成漏彈。
+ * 這裡挑出「循環裡的組用不到」的那些（song 是舊時鐘的歌曲秒），呼叫端用新時鐘換算後再交給新的一輪（play 的 countWrong = false）。
+ */
+export function carryAcrossWrap<T extends { pitch: number; song: number }>(p: RhythmPractice, presses: readonly T[], range: { a: number; b: number }): T[] {
+  return presses.filter(
+    (x) =>
+      !p.steps.some(
+        (s, i) =>
+          stepInRange(s, range.a, range.b) &&
+          s.pitches.includes(x.pitch) &&
+          Math.abs(((x.song - s.time) / p.playbackRate) * 1000) <= (p.window(i)?.windowMs ?? 0),
+      ),
+  );
+}
+
 // ───────────────────────── 自動加速 ─────────────────────────
 
 /** 每次加快或放慢多少（播放速度） */

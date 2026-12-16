@@ -4,6 +4,7 @@ import type { Note } from './note.ts';
 import { buildSteps, Practice } from './practice.ts';
 import { RhythmPractice } from './rhythm.ts';
 import {
+  carryAcrossWrap,
   CLOSE_FACTOR,
   cleanOutcome,
   coachPass,
@@ -203,5 +204,29 @@ describe('sectionPassScores', () => {
     assert.deepEqual(sectionPassScores([], steps, passOutcomes(waitPass(0, 4)), false), []);
     const right = buildSteps(melody.slice(0, 4), 'both');
     assert.deepEqual(sectionPassScores(sections, right, passOutcomes(new Practice(right, 'both')), false), []);
+  });
+});
+
+describe('carryAcrossWrap', () => {
+  test('回到 A 前按的鍵：循環裡的組用得到的不帶，用不到的（A 的第一組提早彈）帶進新的一輪', () => {
+    const p = new RhythmPractice(steps, 'both', melody, 'standard', 1);
+    p.seek(0);
+    // 循環 [0, 2)：C4 在 0 秒、D4 在 1 秒（配對範圍 ±350 ms）
+    const presses = [
+      { pitch: 62, song: 1.1 }, // 晚一點的 D4：循環裡用得到
+      { pitch: 60, song: 1.97 }, // A 的 C4 提早 30 ms
+      { pitch: 64, song: 1.98 }, // B 之後的 E4
+    ];
+    assert.deepEqual(carryAcrossWrap(p, presses, { a: 0, b: 2 }).map((x) => x.pitch), [60, 64]);
+  });
+
+  test('play 不算錯音：配不到就當沒按；配得到照常判', () => {
+    const p = new RhythmPractice(steps, 'both', melody, 'standard', 1);
+    p.seek(0);
+    assert.equal(p.play(62, -0.03, false).kind, 'ignored');
+    assert.equal(p.rhythmStats().wrong, 0);
+    const r = p.play(60, -0.03, false);
+    assert.equal(r.kind, 'step');
+    assert.equal(r.kind === 'step' && r.result.verdict, 'onTime');
   });
 });

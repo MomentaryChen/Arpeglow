@@ -152,3 +152,152 @@ test('自動加速：原速連續兩輪沒錯就「這段練好了」', async ({
   await playSection1(page);
   await expect(coach(page)).toContainText('這段練好了！原速連續 2 輪都沒錯', { timeout: 10_000 });
 });
+
+test('自動加速：循環包含最後一組時，每一輪練完不出成績卡、不存分數，照樣判下一輪', async ({ page }) => {
+  const calls = await mockPianoApi(page);
+  await startAsPiano(page);
+  await openSong(page);
+  await page.getByRole('checkbox', { name: '自動加速' }).check();
+  await cell(page, 2).click();
+  await page.getByRole('button', { name: '🎯 跟彈練習' }).click();
+  await expect(coach(page)).toContainText('連續 0 / 2 輪沒錯');
+  for (const [pitch, name] of [
+    [67, 'G4'],
+    [69, 'A4'],
+    [71, 'B4'],
+    [72, 'C5'],
+  ] as const) {
+    await expect(bar(page).locator('.practice-hint')).toContainText(`等你彈：${name}`, { timeout: 10_000 });
+    await key(page, pitch).click();
+  }
+  await expect(coach(page)).toContainText('連續 1 / 2 輪沒錯', { timeout: 10_000 });
+  await expect(bar(page).locator('.practice-hint')).toContainText('等你彈：G4', { timeout: 10_000 });
+  await expect(page.locator('.practice-result')).toHaveCount(0);
+  expect(calls.sessions).toHaveLength(0);
+});
+
+/**
+ * 節奏模式：用開發用的假琴（?midimock）在指定的時間送音（同 piano-rhythm.spec.ts：延遲先存成 0 ms，
+ * window.__rhythmClock.songToPerf 給出練習時鐘上那一刻的 performance.now()）。
+ */
+async function openRhythm(page: Page) {
+  await page.addInitScript(() => {
+    try {
+      if (sessionStorage.getItem('e2e.latency')) return;
+      sessionStorage.setItem('e2e.latency', '1');
+      localStorage.setItem('yt2midi.pianoLatency', JSON.stringify({ ms: 0, spreadMs: 0, used: 8, at: 1 }));
+    } catch {}
+  });
+  await page.goto('/midi?midimock');
+  await expect(page.locator('.song-stage .midi-info .count')).toContainText('歡樂頌');
+  await page.getByRole('button', { name: '換一首' }).click();
+  await page.locator('#midi-panel-file .dropzone input[type=file]').setInputFiles({ name: `${TITLE}.mid`, mimeType: 'audio/midi', buffer: sectionsFixture() });
+  await expect(page.locator('.song-stage .midi-info .count')).toHaveText(TITLE);
+  await page.getByRole('button', { name: '換一首' }).click();
+  await page.getByRole('tab', { name: /彈奏 \/ 錄音/ }).click();
+  await page.getByRole('button', { name: '連接鋼琴 / 電子琴' }).click();
+  await page.getByRole('region', { name: '連接鋼琴' }).getByLabel('從琴彈進來（輸入）').selectOption({ label: '模擬鋼琴（開發用）' });
+  await expect(page.locator('.midi-status-chip.on')).toContainText('已連接：模擬鋼琴（開發用）');
+  await page.getByRole('button', { name: '收合' }).click();
+  await page.getByRole('radiogroup', { name: '練習哪隻手' }).getByLabel('右手').check();
+  await page.getByRole('radiogroup', { name: '跟彈模式' }).getByLabel('節奏').check();
+}
+
+/**
+ * 彈幾輪第 1 段（循環 0–2 秒：C4 D4 E4 F4 在 0、0.5、1、1.5 秒）。每一輪 [第一個音差多少 ms, 不彈的音]。
+ * 第二輪起，第一個音（A 上的 C4）照舊時鐘在 B 的那一刻按（提早就是回到 A 之前按的），之後等時鐘回到 A 再彈其他音。
+ * 每一輪回到 A 之後記下自動加速的狀態、「最近一組」的字和第 1 段的熟練度（之後沒彈的輪會繼續記成 0%，所以在這裡記）。
+ */
+async function rhythmPasses(page: Page, passes: [number, number | null][]): Promise<{ coach: string; last: string; section: string }[]> {
+  return page.evaluate(async (passes) => {
+    const w = window as unknown as {
+      __rhythmClock: { songToPerf(sec: number): number | null };
+      midiMock: { send(d: number[], ts?: number): void };
+    };
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const until = async (t: number) => {
+      while (performance.now() < t) await sleep(4);
+    };
+    const perf = (sec: number) => {
+      const t = w.__rhythmClock.songToPerf(sec);
+      if (t === null) throw new Error('節奏模式的時鐘還沒開始');
+      return t;
+    };
+    const press = async (pitch: number, t: number) => {
+      await until(t);
+      w.midiMock.send([0x90, pitch, 100], t);
+      w.midiMock.send([0x80, pitch, 0], t + 60);
+    };
+    const notes: [number, number][] = [
+      [60, 0],
+      [62, 0.5],
+      [64, 1],
+      [65, 1.5],
+    ];
+    const snaps: { coach: string; last: string; section: string }[] = [];
+    const snap = () => ({
+      coach: document.querySelector('.coach-status')?.textContent ?? '',
+      last: document.querySelector('.rhythm-last')?.textContent ?? '',
+      section: document.querySelector('.section-cell')?.getAttribute('aria-label') ?? '',
+    });
+    for (let k = 0; k < passes.length; k++) {
+      const [firstMs, skip] = passes[k];
+      let rest = notes;
+      if (k > 0) {
+        // 上一輪的時鐘：B（2 秒）就是這一輪的 A
+        const anchor0 = perf(0);
+        await press(60, perf(2) + firstMs);
+        while (perf(0) < anchor0 + 500) await sleep(4);
+        await sleep(150);
+        snaps.push(snap());
+        rest = notes.slice(1);
+      }
+      for (const [pitch, sec] of rest) {
+        if (pitch === skip) continue;
+        await press(pitch, perf(sec) + (k === 0 && sec === 0 ? firstMs : 0));
+      }
+    }
+    // 最後一輪：等回到 A
+    const anchor0 = perf(0);
+    while (perf(0) < anchor0 + 500) await sleep(4);
+    await sleep(150);
+    snaps.push(snap());
+    return snaps;
+  }, passes);
+}
+
+test('節奏模式的自動加速：提早一點彈 A 上的第一個音也算準；兩輪沒錯快到 ×0.8，漏彈一輪慢回 ×0.75', async ({ page }) => {
+  const calls = await mockPianoApi(page);
+  await startAsPiano(page);
+  await openRhythm(page);
+  await page.getByRole('group', { name: '播放速度' }).getByRole('button', { name: '放慢' }).click();
+  await expect(speed(page)).toHaveText('×0.75');
+  await page.getByRole('checkbox', { name: '節拍器' }).check();
+  await page.getByRole('checkbox', { name: '自動加速' }).check();
+  await cell(page, 1).click();
+  await expect(strip(page)).toHaveAttribute('aria-label', '段落熟練度（節奏模式的準時率）');
+  await page.getByRole('button', { name: '🎯 跟彈練習' }).click();
+  await expect(coach(page)).toContainText('自動加速 ×0.75');
+
+  const snaps = await rhythmPasses(page, [
+    [0, null],
+    [-40, null],
+    [0, null],
+    [-40, 64],
+  ]);
+  // 第二輪的 C4 在回到 A 之前 40 ms 按：帶進新的一輪，判「準」
+  expect(snaps[0].coach).toContain('連續 1 / 2 輪沒錯');
+  expect(snaps[1].last).toMatch(/^準 /);
+  expect(snaps[1].coach).toContain('加快到 ×0.8');
+  // ×0.8 照新的時鐘彈，一樣準
+  expect(snaps[2].coach).toContain('自動加速 ×0.8');
+  expect(snaps[2].coach).toContain('連續 1 / 2 輪沒錯');
+  expect(snaps[3].coach).toContain('彈錯了，放慢到 ×0.75');
+  await expect(speed(page)).toHaveText('×0.75');
+
+  // 最近 3 輪的準時率：100%、100%、75% → 92%
+  expect(snaps[3].section).toContain('準時率 92%（最近 3 次平均）');
+  await bar(page).getByRole('button', { name: '結束練習' }).click();
+  await expect(page.locator('.practice-result')).toHaveCount(0);
+  expect(calls.sessions).toHaveLength(0);
+});
