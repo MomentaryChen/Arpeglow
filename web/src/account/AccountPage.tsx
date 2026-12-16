@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { navigate } from '../router';
 import { clearDevice, refreshAccount, signIn, useAccount } from './session';
-import { DELETE_CONFIRM_WORD, formatBytes, formatDate, providerName, signInLabel } from './messages';
+import { DELETE_CONFIRM_WORD, formatBytes, formatDate, signInLabel } from './messages';
+import IdentityList from './IdentityList';
 import SignOutDialog from './SignOutDialog';
 
 /**
@@ -21,11 +22,14 @@ export default function AccountPage() {
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [signingOut, setSigningOut] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  /** 取消連結後重新讀取 /me */
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     if (account.status !== 'signedIn') return;
     let alive = true;
-    setLoad({ state: 'loading' });
+    // 取消連結後重新讀取時保留目前的畫面（提示訊息在清單元件裡，不能被卸載）
+    setLoad((l) => (reload > 0 && l.state === 'ok' ? l : { state: 'loading' }));
     fetch('/api/account/me', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
       .then(async (r) => {
         if (r.status === 401) {
@@ -41,7 +45,7 @@ export default function AccountPage() {
     return () => {
       alive = false;
     };
-  }, [account.status, account.accountId]);
+  }, [account.status, account.accountId, reload]);
 
   if (account.status === 'off') {
     return (
@@ -80,14 +84,7 @@ export default function AccountPage() {
       {me && (
         <>
           <h2>登入方式</h2>
-          <ul className="acct-identities" data-testid="acct-identities">
-            {me.account.identities.map((i) => (
-              <li key={i.provider}>
-                <strong>{providerName(i.provider)}</strong>
-                {formatDate(i.createdAt) && <span className="muted small">　{formatDate(i.createdAt)} 連結</span>}
-              </li>
-            ))}
-          </ul>
+          <IdentityList identities={me.account.identities} providers={account.providers} onChanged={() => setReload((n) => n + 1)} />
           <p className="muted small">
             帳號建立於 {formatDate(me.account.createdAt)}。本站只向登入服務取得一組代號，不會取得你的 e-mail、名字或大頭貼。
           </p>

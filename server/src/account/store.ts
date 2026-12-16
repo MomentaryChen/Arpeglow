@@ -100,6 +100,67 @@ export const AccountStore = {
     return { accountId: again.rows[0].account_id, created: false };
   },
 
+  /**
+   * 把 (provider, subject) 連結到既有帳號（§5.5，同一個 transaction 內呼叫）。不合併帳號：
+   *   - 'linked'：新連結
+   *   - 'already'：這個身分本來就在這個帳號上（什麼都不改，只更新 last_used_at / tenant）
+   *   - 'in_use'：這個身分屬於另一個帳號 → IDENTITY_IN_USE
+   *   - 'provider_taken'：這個帳號已經連結了同一個 provider 的另一個身分（每個 provider 最多一個，取消連結是以 provider 為單位）
+   *   - 'no_account'：帳號已經不存在
+   * 先鎖住帳號那一列：同一個帳號的連結、取消連結一個一個來，不會兩個並行的請求都以為「不是最後一個」。
+   */
+  async linkIdentity(
+    c: pg.PoolClient,
+    accountId: string,
+    provider: string,
+    subject: string,
+    tenant: string | null,
+  ): Promise<'linked' | 'already' | 'in_use' | 'provider_taken' | 'no_account'> {
+    const acc = await c.query(`SELECT 1 FROM accounts WHERE id = $1 FOR UPDATE`, [accountId]);
+    if (!acc.rows[0]) return 'no_account';
+    const owner = async () =>
+      (await c.query(`SELECT account_id FROM account_identities WHERE provider = $1 AND subject = $2`, [provider, subject])).rows[0]
+        ?.account_id as string | undefined;
+    const existing = await owner();
+    if (existing) {
+      if (existing !== accountId) return 'in_use';
+      await c.query(
+        `UPDATE account_identities SET last_used_at = now(), tenant = COALESCE($3, tenant) WHERE provider = $1 AND subject = $2`,
+        [provider, subject, tenant],
+      );
+      return 'already';
+    }
+    const same = await c.query(`SELECT 1 FROM account_identities WHERE account_id = $1 AND provider = $2`, [accountId, provider]);
+    if (same.rows[0]) return 'provider_taken';
+    const ins = await c.query(
+      `INSERT INTO account_identities (account_id, provider, subject, tenant) VALUES ($1, $2, $3, $4)
+       ON CONFLICT (provider, subject) DO NOTHING RETURNING account_id`,
+      [accountId, provider, subject, tenant],
+    );
+    if (ins.rows[0]) return 'linked';
+    // 同時有人用這個身分第一次登入（建立了別的帳號）
+    return (await owner()) === accountId ? 'already' : 'in_use';
+  },
+
+  /**
+   * 取消連結這個帳號的某個 provider（§5.5）。session 不動。
+   *   - 'removed'；'not_found'：這個帳號沒有連結這個 provider；'last'：這是唯一的登入方式 → 409 LAST_IDENTITY
+   */
+  async unlinkIdentity(c: pg.PoolClient, accountId: string, provider: string): Promise<'removed' | 'not_found' | 'last'> {
+    const acc = await c.query(`SELECT 1 FROM accounts WHERE id = $1 FOR UPDATE`, [accountId]);
+    if (!acc.rows[0]) return 'not_found';
+    const r = await c.query(
+      `SELECT count(*)::int AS total, count(*) FILTER (WHERE provider = $2)::int AS mine
+         FROM account_identities WHERE account_id = $1`,
+      [accountId, provider],
+    );
+    const { total, mine } = r.rows[0] as { total: number; mine: number };
+    if (mine === 0) return 'not_found';
+    if (total - mine <= 0) return 'last';
+    await c.query(`DELETE FROM account_identities WHERE account_id = $1 AND provider = $2`, [accountId, provider]);
+    return 'removed';
+  },
+
   async createSession(q: Queryable, accountId: string, client = 'web'): Promise<string> {
     const token = newSessionToken();
     await q.query(
