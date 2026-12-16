@@ -47,6 +47,7 @@
 .acct-page .btn { text-decoration: none; }
 .acct-identities { list-style: none; padding-left: 0; }
 .acct-identities li { padding: 6px 0; }
+.acct-identities .acct-identity { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 
 /* 手機：只顯示圖示（名稱在 aria-label），導覽列才不會多擠出一行 */
 @media (max-width: 600px) {

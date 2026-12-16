@@ -18,6 +18,8 @@ export type AccountStatus = 'off' | 'signedOut' | 'signedIn';
 export interface SigninResult {
   ok: boolean;
   code?: string;
+  /** 連結第二個登入方式（start?link=1）導回來時是那個 provider 的 id */
+  link?: string;
 }
 
 export interface AccountState {
@@ -45,13 +47,15 @@ export interface AccountEnv {
 
 const OFF: AccountState = Object.freeze({ status: 'off', providers: Object.freeze([]) as readonly string[] });
 
-/** #signin=ok、#signin=error&code=XXX → 結果；不是登入導回來的回 null */
+/** #signin=ok、#signin=error&code=XXX（連結時再加 &link=<provider>）→ 結果；不是登入導回來的回 null */
 export function parseSigninHash(hash: string): SigninResult | null {
   if (!hash.startsWith('#signin=')) return null;
   const p = new URLSearchParams(hash.slice(1));
-  if (p.get('signin') === 'ok') return { ok: true };
+  const link = (p.get('link') ?? '').replace(/[^a-z0-9]/g, '').slice(0, 20);
+  const extra = link ? { link } : {};
+  if (p.get('signin') === 'ok') return { ok: true, ...extra };
   const code = (p.get('code') ?? '').replace(/[^A-Z_]/g, '').slice(0, 40);
-  return { ok: false, code: code || 'UNKNOWN' };
+  return { ok: false, code: code || 'UNKNOWN', ...extra };
 }
 
 export function sameState(a: AccountState, b: AccountState): boolean {
@@ -61,7 +65,8 @@ export function sameState(a: AccountState, b: AccountState): boolean {
     a.providers.length === b.providers.length &&
     a.providers.every((p, i) => p === b.providers[i]) &&
     a.signin?.ok === b.signin?.ok &&
-    a.signin?.code === b.signin?.code
+    a.signin?.code === b.signin?.code &&
+    a.signin?.link === b.signin?.link
   );
 }
 

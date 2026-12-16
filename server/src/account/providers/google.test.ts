@@ -162,7 +162,7 @@ describe('buildProviders：google', () => {
     assert.deepEqual(ids({ PUBLIC_ORIGIN: 'https://a.test', GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 's' }), ['google']);
   });
   test('google 排在 stub 前面', () => {
-    assert.deepEqual(ids({ PUBLIC_ORIGIN: 'https://a.test', GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 's', AUTH_STUB: '1' }), ['google', 'stub']);
+    assert.deepEqual(ids({ PUBLIC_ORIGIN: 'https://a.test', GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 's', AUTH_STUB: '1' }), ['google', 'stub', 'stub2']);
   });
   test('只有 id 沒有 secret、或沒有 PUBLIC_ORIGIN：不啟用', () => {
     assert.deepEqual(ids({ PUBLIC_ORIGIN: 'https://a.test', GOOGLE_CLIENT_ID: 'id' }), []);

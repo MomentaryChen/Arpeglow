@@ -19,7 +19,7 @@ test.afterAll(async () => {
   await client.connect();
   try {
     await client.query(
-      `DELETE FROM accounts WHERE id IN (SELECT account_id FROM account_identities WHERE provider = 'stub' AND subject = ANY($1))`,
+      `DELETE FROM accounts WHERE id IN (SELECT account_id FROM account_identities WHERE provider IN ('stub', 'stub2') AND subject = ANY($1))`,
       [subjects],
     );
   } finally {

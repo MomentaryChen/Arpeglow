@@ -50,7 +50,7 @@ describe('功能開關', () => {
     assert.deepEqual(providerIds({ AUTH_STUB: '1' }), []);
   });
   test('PUBLIC_ORIGIN + AUTH_STUB=1（非正式環境）：stub', () => {
-    assert.deepEqual(providerIds({ AUTH_STUB: '1', PUBLIC_ORIGIN: 'https://a.test' }), ['stub']);
+    assert.deepEqual(providerIds({ AUTH_STUB: '1', PUBLIC_ORIGIN: 'https://a.test' }), ['stub', 'stub2']);
   });
   test('PUBLIC_ORIGIN 但沒有任何 provider：關閉', () => {
     assert.deepEqual(providerIds({ PUBLIC_ORIGIN: 'https://a.test' }), []);
@@ -58,7 +58,7 @@ describe('功能開關', () => {
   test('沒有資料庫：關閉', () => {
     const config = loadAccountConfig({ AUTH_STUB: '1', PUBLIC_ORIGIN: 'https://a.test' });
     assert.deepEqual(createAccountService({ db: { enabled: false } as Db, config, cookieSecure: true }).providers, []);
-    assert.deepEqual(createAccountService({ db: { enabled: true } as Db, config, cookieSecure: true }).providers, ['stub']);
+    assert.deepEqual(createAccountService({ db: { enabled: true } as Db, config, cookieSecure: true }).providers, ['stub', 'stub2']);
   });
 });
 

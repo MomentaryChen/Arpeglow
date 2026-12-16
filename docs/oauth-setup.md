@@ -171,7 +171,9 @@ sign-in (or a small edit) at least every few months, or create it close to launc
 Not needed for the first launch. Steps 1–5 follow Microsoft's docs
 ([register an app](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app),
 [credentials](https://learn.microsoft.com/en-us/entra/identity-platform/how-to-add-credentials),
-checked 2026-12-16). Step 6 is **not checked** against current docs: G7 verifies it. Portal: <https://entra.microsoft.com> → Applications → App
+checked 2026-12-16). Step 6 is **not checked** against current docs or the portal: G7 had no
+Entra tenant, so check it while registering. The endpoints the code uses (`common/oauth2/v2.0/authorize`
+and `/token`) were checked against the `common/v2.0` discovery document on 2026-12-16. Portal: <https://entra.microsoft.com> → Applications → App
 registrations → **New registration**.
 
 1. Name: `Arpeglow`.
