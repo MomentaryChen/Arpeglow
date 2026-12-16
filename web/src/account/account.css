@@ -1,0 +1,55 @@
+/* ---------- 帳號（選用登入，G1） ---------- */
+.acct-menu { position: relative; flex: none; }
+.acct-btn {
+  position: relative; display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px;
+  border-radius: 10px; border: 1px solid var(--border); background: var(--panel); color: var(--text);
+  font-size: 14px; font-weight: 600; white-space: nowrap;
+}
+/* 和旁邊的按鈕一樣高；放在最右邊，不用 ::before 放大點擊範圍（會超出畫面邊緣讓手機橫向捲動） */
+.acct-btn:hover { border-color: var(--border-strong); background: var(--surface-2); }
+.acct-btn.signed-in { color: var(--accent-text); }
+.acct-btn[aria-expanded='true'] { border-color: var(--accent); background: var(--accent-soft); }
+.acct-pop {
+  position: absolute; z-index: 6; top: calc(100% + 8px); right: 0; width: 260px; max-width: calc(100vw - 28px);
+  display: flex; flex-direction: column; gap: 2px; padding: 8px;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-lg);
+}
+.acct-pop-hint { margin: 2px 8px 6px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.acct-item {
+  display: flex; align-items: center; min-height: 44px; padding: 0 10px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--text); font-size: 15px; text-align: left; text-decoration: none;
+}
+.acct-item:hover, .acct-item:focus-visible { background: var(--surface-2); }
+.acct-provider { border: 1px solid var(--border); justify-content: center; font-weight: 600; }
+
+.acct-toast {
+  position: fixed; z-index: 20; left: 50%; bottom: 24px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 32px); padding: 10px 10px 10px 16px;
+  background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-lg);
+  font-size: 14px; animation: fade-in 0.15s ease-out;
+}
+.acct-toast.error { color: var(--danger-text); border-color: var(--danger-border); background: var(--danger-bg); }
+.acct-toast-close { border: 0; background: transparent; color: inherit; min-width: 32px; min-height: 32px; border-radius: 8px; }
+.acct-toast-close:hover { background: var(--surface-2); }
+
+.acct-dialog .acct-choices { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.acct-choice {
+  display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; text-align: left;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--bg); color: var(--text); line-height: 1.5;
+}
+.acct-choice:hover:not(:disabled) { border-color: var(--accent); background: var(--surface-2); }
+.acct-choice.danger:hover:not(:disabled) { border-color: var(--danger-border); }
+.acct-choice:disabled { opacity: 0.6; }
+.acct-dialog .actions button.acct-danger-solid { background: var(--danger-solid); border-color: var(--danger-solid); color: #fff; font-weight: 600; }
+.acct-dialog .actions button.acct-danger-solid:disabled { opacity: 0.5; }
+
+.acct-page .acct-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.acct-page .btn { text-decoration: none; }
+.acct-identities { list-style: none; padding-left: 0; }
+.acct-identities li { padding: 6px 0; }
+
+/* 手機：只顯示圖示（名稱在 aria-label），導覽列才不會多擠出一行 */
+@media (max-width: 600px) {
+  .acct-btn { width: 38px; padding: 0; justify-content: center; }
+  .acct-btn-label { display: none; }
+}

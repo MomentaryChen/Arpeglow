@@ -27,6 +27,7 @@ import { getProfile, type ProfileId } from '@arpeglow/midi-core/instrumentProfil
 import { InstrumentMenu } from './components/InstrumentMenu';
 import { InstrumentPicker } from './components/InstrumentPicker';
 import { ModeGate } from './components/ModeGate';
+import { AccountMenu } from './account/AccountMenu';
 
 /** lazy() 再加上 preload()：滑鼠移到連結上就先開始下載，點下去時多半已經載好 */
 type PreloadPage<T extends ComponentType<any>> = LazyExoticComponent<T> & { preload: () => void };
@@ -56,6 +57,8 @@ const FindSheetsPage = lazyPage(() => import('./chords/FindSheetsPage').then((m)
 const ChordPlayPage = lazyPage(() => import('./chords/ChordPlayPage'));
 const TunerPage = lazyPage(() => import('./tuner/TunerPage'));
 const TabPracticePage = lazyPage(() => import('./tab/TabPracticePage'));
+// 帳號頁（選用登入）：只有登入的人會打開
+const AccountPage = lazyPage(() => import('./account/AccountPage'));
 
 /** 頂端選單的連結：滑鼠移上去或用鍵盤移到時先下載該頁 */
 const preloadOn = (page: { preload: () => void }) => ({ onPointerEnter: page.preload, onFocus: page.preload });
@@ -385,6 +388,10 @@ function PublicApp() {
       <Loading label="載入調音器…">
         <TunerPage />
       </Loading>
+    ) : path === '/account' ? (
+      <Loading label="載入帳號…">
+        <AccountPage />
+      </Loading>
     ) : null);
   // 首頁空閒時是練習的正門，不把「取得曲子」標成使用中；有搜尋結果才算在找曲子
   const findingSong = !standalone && !!query;
@@ -465,6 +472,7 @@ function PublicApp() {
               <GitHubIcon size={18} />
             </a>
             <ThemeToggle />
+            <AccountMenu />
           </div>
         </div>
       </header>
