@@ -97,7 +97,7 @@ export default function IdentityList({
         />
       )}
       {toast && (
-        <div className={`acct-toast${toast.ok ? '' : ' error'}`} role={toast.ok ? 'status' : 'alert'}>
+        <div className={`acct-toast acct-toast-page${toast.ok ? '' : ' error'}`} role={toast.ok ? 'status' : 'alert'}>
           <span>{toast.text}</span>
           <button type="button" className="acct-toast-close" aria-label="關閉提示" onClick={() => setToast(null)}>
             ✕

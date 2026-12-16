@@ -359,8 +359,8 @@ interface OidcProvider {
 - `stub2` (G7) is a second, identical stub provider (`/api/auth/stub2/authorize`), enabled together
   with `stub` under the same rule (`AUTH_STUB=1`, not production), so linking can be tested end to
   end. With `AUTH_STUB=1`, `/api/config` lists `["stub", "stub2"]` after any real providers, and the
-  web labels it 「另一個測試帳號」 (not an extension of 「測試帳號」, so e2e button names do not
-  match each other). Cleanup queries in tests should cover `provider IN ('stub', 'stub2')`.
+  web labels it 「另一個測試帳號」 (another test account), not an extension of 「測試帳號」 (test account), so e2e button names do not
+  match each other. Cleanup queries in tests should cover `provider IN ('stub', 'stub2')`.
 - The claim checks of §5.4 are a pure function, `verifyIdToken(idToken, { issuer: 'google' |
   'microsoft', clientId, nonce, now })` in `server/src/account/idToken.ts`, so G1 and G7 only add
   the token-endpoint request. New providers are registered in `buildProviders()` in
