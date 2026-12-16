@@ -1,9 +1,11 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext",
-    // 只做型別檢查；輸出由 build.mjs（esbuild）負責，會把用到的 @arpeglow/midi-core 一起打包
+    // 只做型別檢查；輸出由 build.mjs（esbuild）負責，會把用到的 @arpeglow/midi-core 一起打包。
+    // 所以用 bundler 解析：midi-core 的原始碼用不帶副檔名的相對 import（網頁 Vite、App Metro 都這樣吃），
+    // NodeNext 會拒絕它們（例如 sync/types.ts）。後端自己的 import 仍然寫 .js，bundler 解析也接受
+    "module": "Preserve",
+    "moduleResolution": "Bundler",
     "noEmit": true,
     "strict": true,
     "esModuleInterop": true,

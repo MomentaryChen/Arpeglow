@@ -147,15 +147,24 @@ export interface ConflictResponse {
 /** 引擎看到的寫入結果 */
 export type PutResult = { ok: true; version: number } | { ok: false; conflict: RemoteItem };
 
-/** 同步 API 的錯誤代碼（{ error: code } 的 code） */
+/**
+ * 同步 API 的錯誤代碼（{ error: code } 的 code），HTTP 狀態見 docs/account-sync-design.md §7.7：
+ *   409 CONFLICT；400 HASH_MISMATCH、INVALID_ITEM_ID、INVALID_REQUEST；
+ *   413 QUOTA_EXCEEDED、TOO_MANY_ITEMS、PAYLOAD_TOO_LARGE（都是「放不下」，重試沒用）；507 STORAGE_FULL；
+ *   401 UNAUTHORIZED；429 RATE_LIMITED、503 SERVER_BUSY（都有 Retry-After）；404 NOT_FOUND
+ */
 export type SyncErrorCode =
   | 'CONFLICT'
   | 'HASH_MISMATCH'
   | 'QUOTA_EXCEEDED'
   | 'STORAGE_FULL'
   | 'TOO_MANY_ITEMS'
+  | 'PAYLOAD_TOO_LARGE'
+  | 'INVALID_ITEM_ID'
+  | 'INVALID_REQUEST'
   | 'UNAUTHORIZED'
   | 'RATE_LIMITED'
+  | 'SERVER_BUSY'
   | 'NOT_FOUND';
 
 // ---------- 引擎的注入介面（§7.5）----------
