@@ -244,6 +244,25 @@ describe('同步路由（PostgreSQL）', { skip: DB_URL ? false : '沒有 TEST_D
     assert.deepEqual([cur.id, cur.version, cur.deleted, cur.data], ['s-2', 0, true, null]);
   });
 
+  test('只能新增或刪除的 collection：重送 baseVersion 0 回 200 與原本的 version，內容不變；jsonb 不接受的內容 400', async () => {
+    const u = await newAccount();
+    const data = { kind: 'video', ref: 'r', title: 'first', openedAt: 1 };
+    const v = version(await put(u, 'history', 'h-retry', 0, data));
+    assert.equal(version(await put(u, 'history', 'h-retry', 0, { ...data, title: 'second' })), v);
+    const page = await changes(u);
+    assert.equal(page.items.length, 1);
+    assert.equal((page.items[0].data as { title: string }).title, 'first');
+    // chordSheet 不一樣：已存在送 0 是衝突（上面的測試）
+    const bad = await app.inject({
+      method: 'PUT',
+      url: '/api/sync/items/chordSheet/s-sur',
+      headers: { cookie: u.cookie, origin: ORIGIN, 'content-type': 'application/json' },
+      payload: '{"baseVersion":0,"data":{"title":"\\ud83d"}}',
+    });
+    assert.equal(bad.statusCode, 400, bad.body);
+    assert.equal(bad.json().error, 'INVALID_REQUEST');
+  });
+
   test('changes：依 version、cursor、limit 與 more；帳號之間互不可見（同一個 id 是兩列）', async () => {
     const u = await newAccount();
     const other = await newAccount();
@@ -439,6 +458,8 @@ describe('同步路由（PostgreSQL）', { skip: DB_URL ? false : '沒有 TEST_D
     assert.deepEqual(full.items.map((i) => i.id), ['s-r2']);
     assert.equal((await changes(u, vDel)).resync, false);
     assert.equal((await changes(u, vDel + 100)).resync, true, 'cursor 比 sync_seq 新（資料庫還原）');
+    // 每日工作的預設呼叫（不限帳號、400 天）：跑得起來；共用資料庫裡不會有這麼舊的資料
+    assert.ok((await db.exec((p) => SyncStore.purgeTombstones(p))) >= 0);
   });
 
   test('blob 閘門：兩個名額都被佔用時回 503 SERVER_BUSY + Retry-After；請求結束後放掉名額', async () => {
@@ -550,5 +571,14 @@ describe('同步路由（PostgreSQL）', { skip: DB_URL ? false : '沒有 TEST_D
     assert.ok(chunks >= 8, `chunks ${chunks}`);
     assert.ok(max <= Math.ceil(BLOB_EXPORT_CHUNK / 3) * 4, `最大一段 ${max}`);
     assert.equal(gate.inUse, 0);
+
+    // 閘門滿、隊伍也滿（acquire 立刻回 null）：匯出要真的等，不能卡死事件迴圈；名額放出來後完成
+    const full = new Semaphore(1, { waitMs: 10_000, maxQueue: 0 });
+    const held = (await full.acquire())!;
+    setTimeout(held, 300);
+    let n = 0;
+    for await (const _ of exportLines(db, u.accountId, full)) n++;
+    assert.ok(n >= 8);
+    assert.equal(full.inUse, 0);
   });
 });

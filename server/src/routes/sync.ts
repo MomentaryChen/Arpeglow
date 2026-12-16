@@ -114,7 +114,15 @@ export function registerSyncRoutes(app: FastifyInstance, deps: SyncRouteDeps, op
       if (Buffer.byteLength(dataJson) > COLLECTION_RULES[collection].maxDataBytes) {
         throw new AppError(413, 'PAYLOAD_TOO_LARGE', '這個項目太大，無法同步');
       }
-      const r = await db.tx((c) => SyncStore.putItem(c, { accountId, collection, id, baseVersion: baseVersion as number, dataJson, quotas }));
+      const r = await db
+        .tx((c) => SyncStore.putItem(c, { accountId, collection, id, baseVersion: baseVersion as number, dataJson, quotas }))
+        .catch((err) => {
+          // jsonb 不接受的內容（例如落單的 surrogate \ud83d）：是請求的問題，不是伺服器錯誤
+          if (['22P02', '22P05', '22025'].includes((err as { code?: string }).code ?? '')) {
+            throw new AppError(400, 'INVALID_REQUEST', '內容含有不支援的字元');
+          }
+          throw err;
+        });
       return sendWrite(reply, r);
     },
   );

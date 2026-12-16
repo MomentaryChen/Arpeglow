@@ -108,8 +108,9 @@ export async function* exportLines(db: Db, accountId: string, gate: Semaphore): 
 async function* blobBase64(db: Db, gate: Semaphore, accountId: string, collection: string, id: string, size: number): AsyncGenerator<string> {
   for (let offset = 0; offset < size; offset += BLOB_EXPORT_CHUNK) {
     let release: (() => void) | null = null;
-    // 閘門滿了就一直等（匯出不急，不能中途回錯誤：回應已經開始送了）
-    while (!release) release = await gate.acquire();
+    // 閘門滿了就一直等（匯出不急，不能中途回錯誤：回應已經開始送了）。
+    // 隊伍滿時 acquire 立刻回 null：一定要真的睡一下，否則只跑 microtask 的迴圈會卡死整個程式
+    while (!(release = await gate.acquire())) await new Promise((r) => setTimeout(r, 250));
     let piece: string;
     try {
       const chunk = await db.exec((p) => SyncStore.blobChunk(p, accountId, collection as never, id, offset, BLOB_EXPORT_CHUNK));

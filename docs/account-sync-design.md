@@ -417,6 +417,9 @@ These use the existing in-memory `RateLimiter`:
   tombstone with `version: 0`, so the client can re-create it with `baseVersion = 0`. For blob-carrying
   collections the meta item is written first and the blob after it. Pull reports `hasBlob`, so
   other devices know when the blob has arrived.
+- **Create/delete collections** (`chordPractice`, `history`): a `baseVersion = 0` PUT on an item that
+  is already live returns 200 with its current version and changes nothing, so a retried create
+  never conflicts.
 - **Blob upload rules** (`PUT /api/sync/blobs/…`, `song` and `tabFile` only; other collections 404):
   - no meta item, or the item is a tombstone: 404 `NOT_FOUND` (write the meta first);
   - the hash of the bytes does not equal the id: 400 `HASH_MISMATCH` (checked before anything else

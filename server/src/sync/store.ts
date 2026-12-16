@@ -127,6 +127,8 @@ export const SyncStore = {
     const acc = await lockAccount(c, accountId);
     const existing = await getItem(c, accountId, collection, id);
     const cur = existing && { version: num(existing.version), deleted: existing.deleted };
+    // 只能新增或刪除的 collection：已存在的項目再送一次 baseVersion 0（回應遺失後重送）不算衝突，原樣回目前的 version
+    if (cur && !cur.deleted && p.baseVersion === 0 && rule.mutability === 'createDelete') return { ok: true, version: cur.version };
     if (!writeAccepted(cur, p.baseVersion)) return { ok: false, current: existing ? toRemoteItem(existing) : missingItem(collection, id) };
 
     const live = existing && !existing.deleted;
