@@ -179,12 +179,28 @@ export interface LocalItem<C extends Collection = Collection> {
   knownVersion?: number;
 }
 
-/** 每個平台、每個 collection 一個 adapter */
+/**
+ * 每個平台、每個 collection 一個 adapter。
+ * adapter 直接寫底層儲存，不經過「本機修改要排進佇列」的 hook，引擎套用的變更才不會又被送回伺服器。
+ */
 export interface LocalCollection<C extends Collection = Collection> {
   readonly collection: C;
   list(): Promise<LocalItem<C>[]>;
-  apply(item: RemoteItem<C>): Promise<void>;
+  /**
+   * 套用伺服器的一筆（不會是 tombstone）。blob：引擎已經下載好的內容（eagerBlob 的 collection 才會給）。
+   * 有 blob 的 collection 在本機沒有這筆、也沒給 blob 時，可以不建立（之後 blob 到了 version 會再變，會再拉一次）
+   */
+  apply(item: RemoteItem<C>, blob?: Uint8Array): Promise<void>;
+  /** 刪掉本機的一筆（伺服器上已經刪了）。不能用來做本機淘汰：淘汰不是刪除（§7.4） */
   removeLocal(id: string): Promise<void>;
+  /** 讀一筆；沒實作時引擎用 list() 找 */
+  get?(id: string): Promise<LocalItem<C> | undefined>;
+  /** 讀本機的 blob（上傳用）；沒有（被淘汰、只在雲端）回 undefined */
+  readBlob?(id: string): Promise<Uint8Array | undefined>;
+  /** 用新的 id 存一筆本機資料（衝突副本用；mutable 的 collection 要實作） */
+  putLocal?(id: string, data: CollectionData[C]): Promise<void>;
+  /** true：拉到有 blob 的項目時順便下載 blob（曲子）；false：只存 meta，打開時才下載（TAB 檔，§7.4） */
+  readonly eagerBlob?: boolean;
 }
 
 /** 還沒送出的本機修改（重新整理後還在） */
@@ -192,8 +208,10 @@ export interface PendingOp {
   op: 'put' | 'putBlob' | 'remove';
   collection: Collection;
   id: string;
-  /** epoch ms */
+  /** epoch ms；同一筆又改了會更新，送出途中又改的那次才不會被當成已送出 */
   queuedAt: number;
+  /** 被伺服器拒絕（400、413、507…）而暫停的原因（錯誤代碼）；只出現在 StateSnapshot.parked */
+  error?: string;
 }
 
 /** 每台裝置的同步狀態 */
@@ -206,6 +224,8 @@ export interface StateSnapshot {
   /** collection → item id → 已知的伺服器 version */
   known: Partial<Record<Collection, Record<string, number>>>;
   pending: PendingOp[];
+  /** 被伺服器拒絕的修改（配額滿了、太大…）：不擋住佇列，下次載入頁面時再試一次 */
+  parked?: PendingOp[];
 }
 
 export interface SyncState {
