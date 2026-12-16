@@ -5,8 +5,9 @@
  * 功能開關：PUBLIC_ORIGIN 有設定、資料庫有設定、而且至少一個 provider 可用時才開；否則 providers 是空的，前端什麼都不顯示。
  */
 
-export type ProviderId = 'google' | 'microsoft' | 'stub';
-export const PROVIDER_IDS: readonly ProviderId[] = ['google', 'microsoft', 'stub'];
+/** stub、stub2 只在 AUTH_STUB=1（非正式環境）；stub2 是第二個假 provider，用來測試連結（§5.8） */
+export type ProviderId = 'google' | 'microsoft' | 'stub' | 'stub2';
+export const PROVIDER_IDS: readonly ProviderId[] = ['google', 'microsoft', 'stub', 'stub2'];
 export const isProviderId = (v: unknown): v is ProviderId => typeof v === 'string' && (PROVIDER_IDS as readonly string[]).includes(v);
 
 export interface AccountConfig {
@@ -17,7 +18,7 @@ export interface AccountConfig {
   /** 有設定 client id / secret 的 provider（實作由各組加進 providers/index.ts） */
   google: { clientId: string; clientSecret: string } | null;
   microsoft: { clientId: string; clientSecret: string } | null;
-  /** AUTH_STUB=1 而且不是正式環境 */
+  /** AUTH_STUB=1 而且不是正式環境（啟用 stub 與 stub2） */
   stub: boolean;
   /** 每個帳號的同步容量（bytes） */
   accountQuotaBytes: number;
