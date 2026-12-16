@@ -120,6 +120,8 @@ function PublicApp() {
   const { profile, chosen } = useInstrument();
   const chordMode = profile.mode === 'chords';
   const [config, setConfig] = useState<SiteConfig | null>(null);
+  /** 有開放登入（頁尾的說法跟著變） */
+  const signinOffered = (config?.account?.providers?.length ?? 0) > 0;
   const [consented, setConsented] = useState(false);
   /** 尚未同意就按了搜尋：先記住關鍵字，同意後自動搜尋 */
   const [pendingQuery, setPendingQuery] = useState<string | null>(null);
@@ -652,12 +654,19 @@ function PublicApp() {
 
       <footer className="footer">
         <div className="container">
+          {/* 開放登入時（/api/config 有 provider）才提到登入與同步；關閉時維持原本的說法 */}
           {chordMode ? (
-            <p>本站不儲存任何音樂檔案。和弦圖與練習都在你的瀏覽器裡進行。</p>
+            signinOffered ? (
+              <p>和弦圖與練習都在你的瀏覽器裡進行。你的譜只存在這台裝置；登入後才會同步到你的帳號，只有你看得到。</p>
+            ) : (
+              <p>本站不儲存任何音樂檔案。和弦圖與練習都在你的瀏覽器裡進行。</p>
+            )
           ) : (
             <p>
-              本站為搜尋與導連工具，不儲存任何 MIDI 或音樂檔案。連結來自第三方公開資訊，本站不保證其授權狀態。影片與搜尋結果由
-              YouTube 提供。
+              {signinOffered
+                ? '本站為搜尋與導連工具，不託管、不轉載任何 MIDI 或音樂檔案；你的檔案只存在這台裝置，登入後才會同步到你的帳號，只有你看得到。'
+                : '本站為搜尋與導連工具，不儲存任何 MIDI 或音樂檔案。'}
+              連結來自第三方公開資訊，本站不保證其授權狀態。影片與搜尋結果由 YouTube 提供。
             </p>
           )}
           <nav>

@@ -21,7 +21,7 @@ import { registerPublicRoutes } from './routes/public.js';
 import { registerPracticeRoutes } from './routes/practice.js';
 import { PracticeStore } from './practice.js';
 import { registerAdminCatalogRoutes } from './routes/adminCatalog.js';
-import { createAccountService, loadAccountConfig, registerAccountRoutes } from './account/index.js';
+import { createAccountService, loadAccountConfig, registerAccountDeleteRoute, registerAccountRoutes } from './account/index.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const envFile = path.resolve(here, '../.env');
@@ -152,6 +152,7 @@ registerLinkCheckRoutes(app, routeDeps);
 registerPublicRoutes(app, routeDeps);
 registerPracticeRoutes(app, routeDeps);
 registerAccountRoutes(app, routeDeps);
+registerAccountDeleteRoute(app, routeDeps);
 
 // ---------- 管理 API：只接受 session（帳密 + TOTP）；修改類另外檢查 Origin / Content-Type。ADMIN_TOKEN 只當初始化金鑰 ----------
 registerAdmin(app, {

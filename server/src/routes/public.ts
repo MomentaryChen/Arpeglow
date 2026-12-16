@@ -67,7 +67,7 @@ export function registerPublicRoutes(app: FastifyInstance, deps: PublicRouteDeps
       const { visitorId } = req.body;
       const id = visitorId.toLowerCase();
       const result = await analytics.deleteVisitor(id);
-      // 跟彈練習的分數也一起刪（練習人與暱稱）
+      // 跟彈練習的分數也一起刪（練習人與暱稱）；只刪匿名的，帳號的練習人要刪除帳號才會刪（docs/account-sync-design.md §6）
       const practicePlayers = await practice.deleteVisitor(id);
       return { ok: true, ...result, practicePlayers };
     },

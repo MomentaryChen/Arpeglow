@@ -3,10 +3,16 @@ import type { Db } from './db.js';
 import { AppError } from './errors.js';
 
 /**
- * 跟彈練習的分數紀錄（server/migrations/003_practice.sql、004_practice_misses.sql）
+ * 跟彈練習的分數紀錄（server/migrations/003_practice.sql、004_practice_misses.sql、006_accounts.sql）
  *
  * - 不需要登入：擁有者是匿名訪客 ID（前端放在 X-Visitor-Id header）。訪客 ID 就是唯一的憑證，
  *   所以每個讀寫都要比對 visitor_id，不是自己的一律當作不存在（404），不透露別人的資料是否存在
+ * - 選用登入（docs/account-sync-design.md §6）：
+ *   - 登入時：看得到 account_id = 這個帳號的練習人；新的練習人直接記上 account_id；上限以帳號計
+ *   - 沒登入：看得到 visitor_id = 這個訪客、而且 account_id IS NULL 的練習人（跟以前一樣）。
+ *     登出後這台瀏覽器看不到帳號的練習人（共用電腦需要這樣）
+ *   - POST /api/account/claim 把這個訪客的匿名練習人掛到帳號上（claim）
+ *   - 保存期限與 /api/privacy/delete 只處理匿名的練習人；帳號的練習人隨刪除帳號一起刪
  * - 練習人（player）由前端產生 UUID，暱稱選填；存第一筆分數時自動建立
  * - 暱稱只回給擁有者本人，沒有排行榜
  */
@@ -14,7 +20,7 @@ import { AppError } from './errors.js';
 export const HANDS = ['both', 'right', 'left'] as const;
 export type Hand = (typeof HANDS)[number];
 
-/** 一個訪客最多幾個練習人 */
+/** 一個訪客（沒登入時）或一個帳號（登入時）最多幾個練習人 */
 export const MAX_PLAYERS = 20;
 /** 一個練習人的一首曲子最多保留幾筆（超過刪最舊的） */
 export const MAX_SESSIONS_PER_SONG = 500;
@@ -134,18 +140,38 @@ export function storedMisses(v: unknown): number[] {
 
 const ISO = (d: Date | string) => (d instanceof Date ? d.toISOString() : d);
 
+/**
+ * 練習資料的擁有者：一定有訪客 ID（X-Visitor-Id）；登入時另有帳號 ID。
+ * accountId 有值時以帳號判斷擁有權，否則以「這個訪客的匿名練習人」判斷。
+ */
+export interface PracticeOwner {
+  visitorId: string;
+  accountId: string | null;
+}
+
+/**
+ * 「這個練習人屬於 owner」的 SQL 條件（欄位前綴 alias，例如 'pl.'）與參數。
+ * 參數從 $start 開始編號。
+ */
+export function ownerClause(o: PracticeOwner, start: number, alias = ''): { sql: string; params: string[] } {
+  return o.accountId
+    ? { sql: `${alias}account_id = $${start}`, params: [o.accountId] }
+    : { sql: `${alias}visitor_id = $${start} AND ${alias}account_id IS NULL`, params: [o.visitorId] };
+}
+
 export class PracticeStore {
   constructor(private db: Db) {}
 
-  async listPlayers(visitorId: string): Promise<PlayerRow[]> {
+  async listPlayers(owner: PracticeOwner): Promise<PlayerRow[]> {
+    const w = ownerClause(owner, 1, 'pl.');
     return this.db.exec(async (p) => {
       const r = await p.query(
         `SELECT pl.id, pl.nickname, pl.created_at, pl.last_practiced_at,
                 (SELECT count(*) FROM practice_sessions s WHERE s.player_id = pl.id)::int AS sessions
            FROM practice_players pl
-          WHERE pl.visitor_id = $1
+          WHERE ${w.sql}
           ORDER BY pl.created_at`,
-        [visitorId],
+        w.params,
       );
       return r.rows.map((x) => ({
         id: x.id,
@@ -158,32 +184,32 @@ export class PracticeStore {
   }
 
   /**
-   * 建立練習人或改暱稱。id 已經屬於別的訪客 → null（路由回 404）。
+   * 建立練習人或改暱稱。id 已經屬於別人（別的訪客、別的帳號，或登入狀態不同） → null（路由回 404）。
    */
-  async savePlayer(visitorId: string, id: string, nickname: string | null): Promise<{ id: string; nickname: string | null } | null> {
+  async savePlayer(owner: PracticeOwner, id: string, nickname: string | null): Promise<{ id: string; nickname: string | null } | null> {
     return this.db.tx(async (c) => {
-      const owner = await ensurePlayer(c, visitorId, id, nickname);
-      if (!owner) return null;
+      if (!(await ensurePlayer(c, owner, id, nickname))) return null;
       await c.query(`UPDATE practice_players SET nickname = $2 WHERE id = $1`, [id, nickname]);
       return { id, nickname };
     });
   }
 
   /** 刪除練習人（連同所有分數）；不是自己的 → false */
-  async deletePlayer(visitorId: string, id: string): Promise<boolean> {
+  async deletePlayer(owner: PracticeOwner, id: string): Promise<boolean> {
+    const w = ownerClause(owner, 2);
     return this.db.exec(async (p) => {
-      const r = await p.query(`DELETE FROM practice_players WHERE id = $1 AND visitor_id = $2`, [id, visitorId]);
+      const r = await p.query(`DELETE FROM practice_players WHERE id = $1 AND ${w.sql}`, [id, ...w.params]);
       return (r.rowCount ?? 0) > 0;
     });
   }
 
   /**
    * 存一次練習。練習人不存在就順便建立（沒有暱稱）。同一個 id 重送不會重複（回 created: false）。
-   * 練習人屬於別的訪客 → null（路由回 404）。
+   * 練習人屬於別人 → null（路由回 404）。
    */
-  async saveSession(visitorId: string, s: SessionInput): Promise<{ created: boolean } | null> {
+  async saveSession(owner: PracticeOwner, s: SessionInput): Promise<{ created: boolean } | null> {
     return this.db.tx(async (c) => {
-      if (!(await ensurePlayer(c, visitorId, s.playerId, null))) return null;
+      if (!(await ensurePlayer(c, owner, s.playerId, null))) return null;
       const misses = cleanMisses(s.misses);
       if (typeof misses === 'string') throw new AppError(400, 'INVALID_PRACTICE', misses);
       const r = await c.query(
@@ -222,9 +248,10 @@ export class PracticeStore {
   }
 
   /** 一個練習人一首曲子的紀錄（舊 → 新）；練習人不是自己的 → null */
-  async listSessions(visitorId: string, playerId: string, songKey: string): Promise<SessionRow[] | null> {
+  async listSessions(owner: PracticeOwner, playerId: string, songKey: string): Promise<SessionRow[] | null> {
+    const w = ownerClause(owner, 2);
     return this.db.exec(async (p) => {
-      const own = await p.query(`SELECT 1 FROM practice_players WHERE id = $1 AND visitor_id = $2`, [playerId, visitorId]);
+      const own = await p.query(`SELECT 1 FROM practice_players WHERE id = $1 AND ${w.sql}`, [playerId, ...w.params]);
       if (!own.rowCount) return null;
       const r = await p.query(
         `SELECT id, hand, start_step, steps, total_steps, clean_steps, correct, wrong, elapsed_ms, misses, created_at
@@ -251,8 +278,9 @@ export class PracticeStore {
     });
   }
 
-  /** 這個訪客所有練習人、所有曲子的總覽（最近練的在前） */
-  async summary(visitorId: string): Promise<SummaryRow[]> {
+  /** 看得到的所有練習人、所有曲子的總覽（最近練的在前） */
+  async summary(owner: PracticeOwner): Promise<SummaryRow[]> {
+    const w = ownerClause(owner, 1, 'pl.');
     return this.db.exec(async (p) => {
       const r = await p.query(
         `SELECT s.player_id, s.song_key,
@@ -264,10 +292,10 @@ export class PracticeStore {
                 max(s.created_at) AS last_at
            FROM practice_sessions s
            JOIN practice_players pl ON pl.id = s.player_id
-          WHERE pl.visitor_id = $1
+          WHERE ${w.sql}
           GROUP BY s.player_id, s.song_key
           ORDER BY last_at DESC`,
-        [visitorId],
+        w.params,
       );
       return r.rows.map((x) => ({
         playerId: x.player_id,
@@ -281,36 +309,70 @@ export class PracticeStore {
     });
   }
 
-  /** 隱私：刪除這個訪客所有練習人與分數（隨 /api/privacy/delete） */
-  async deleteVisitor(visitorId: string): Promise<number> {
+  /**
+   * 認領：把這個訪客的匿名練習人掛到帳號上（POST /api/account/claim）。
+   * 可以重複呼叫；已經屬於帳號（不論哪一個）的練習人不動。回傳這次認領了幾個。
+   */
+  async claim(visitorId: string, accountId: string): Promise<number> {
     return this.db.exec(async (p) => {
-      const r = await p.query(`DELETE FROM practice_players WHERE visitor_id = $1`, [visitorId]);
+      const r = await p.query(`UPDATE practice_players SET account_id = $1 WHERE visitor_id = $2 AND account_id IS NULL`, [
+        accountId,
+        visitorId,
+      ]);
       return r.rowCount ?? 0;
     });
   }
 
-  /** 每天清除超過 RETENTION_DAYS 沒練習的練習人（分數跟著刪） */
-  startRetention(intervalMs = 24 * 60 * 60_000) {
-    const run = () =>
-      this.db.write((p) =>
-        p.query(`DELETE FROM practice_players WHERE last_practiced_at < now() - make_interval(days => $1)`, [RETENTION_DAYS]),
+  /**
+   * 隱私：刪除這個訪客的匿名練習人與分數（隨 /api/privacy/delete）。
+   * 帳號的練習人不動：那些要刪除帳號才會刪。
+   */
+  async deleteVisitor(visitorId: string): Promise<number> {
+    return this.db.exec(async (p) => {
+      const r = await p.query(`DELETE FROM practice_players WHERE visitor_id = $1 AND account_id IS NULL`, [visitorId]);
+      return r.rowCount ?? 0;
+    });
+  }
+
+  /** 清除超過 RETENTION_DAYS 沒練習的匿名練習人（分數跟著刪）；帳號的練習人保留到刪除帳號為止 */
+  async purgeExpired(): Promise<number> {
+    return this.db.exec(async (p) => {
+      const r = await p.query(
+        `DELETE FROM practice_players WHERE account_id IS NULL AND last_practiced_at < now() - make_interval(days => $1)`,
+        [RETENTION_DAYS],
       );
+      return r.rowCount ?? 0;
+    });
+  }
+
+  /** 每天執行一次 purgeExpired */
+  startRetention(intervalMs = 24 * 60 * 60_000) {
+    const run = () => this.db.write(() => this.purgeExpired());
     run();
     setInterval(run, intervalMs).unref();
   }
 }
 
 /**
- * 確認練習人屬於這個訪客；不存在就建立（檢查數量上限）。
- * 回傳 false：id 已被別的訪客使用。
+ * 確認練習人屬於 owner；不存在就建立（檢查數量上限）。登入時新的練習人直接記上 account_id。
+ * 回傳 false：id 已被別人使用（別的訪客、別的帳號，或登入狀態不同，例如登出後的帳號練習人）。
  */
-async function ensurePlayer(c: pg.PoolClient, visitorId: string, id: string, nickname: string | null): Promise<boolean> {
-  // 同一個訪客同時送兩個請求時，鎖住這個訪客避免數量上限被繞過
-  await c.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [visitorId]);
-  const cur = await c.query(`SELECT visitor_id FROM practice_players WHERE id = $1`, [id]);
-  if (cur.rowCount) return cur.rows[0].visitor_id === visitorId;
-  const n = await c.query(`SELECT count(*)::int AS n FROM practice_players WHERE visitor_id = $1`, [visitorId]);
+async function ensurePlayer(c: pg.PoolClient, owner: PracticeOwner, id: string, nickname: string | null): Promise<boolean> {
+  // 同一個擁有者同時送兩個請求時（登入時可能來自不同裝置），鎖住擁有者避免數量上限被繞過
+  await c.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [owner.accountId ? `account:${owner.accountId}` : owner.visitorId]);
+  const cur = await c.query(`SELECT visitor_id, account_id FROM practice_players WHERE id = $1`, [id]);
+  if (cur.rowCount) {
+    const row = cur.rows[0];
+    return owner.accountId ? row.account_id === owner.accountId : row.account_id === null && row.visitor_id === owner.visitorId;
+  }
+  const w = ownerClause(owner, 1);
+  const n = await c.query(`SELECT count(*)::int AS n FROM practice_players WHERE ${w.sql}`, w.params);
   if (n.rows[0].n >= MAX_PLAYERS) throw new AppError(409, 'TOO_MANY_PLAYERS', `最多 ${MAX_PLAYERS} 個練習人`);
-  await c.query(`INSERT INTO practice_players (id, visitor_id, nickname) VALUES ($1, $2, $3)`, [id, visitorId, nickname]);
+  await c.query(`INSERT INTO practice_players (id, visitor_id, account_id, nickname) VALUES ($1, $2, $3, $4)`, [
+    id,
+    owner.visitorId,
+    owner.accountId,
+    nickname,
+  ]);
   return true;
 }
