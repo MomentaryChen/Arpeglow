@@ -1147,6 +1147,9 @@ body:has(.preview.stage-full) { overflow: hidden; }
 .take-swatch.hollow { border: 1.5px dashed; }
 .take-scroll { overflow-x: auto; overflow-y: hidden; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
 .take-scroll canvas { position: sticky; left: 0; display: block; }
+/* 滿版時成績卡只佔 28%：打開對照時放寬，不然對照圖擠在小捲動框裡 */
+.preview.stage-full .practice-result:has(.take-view),
+.preview:fullscreen .practice-result:has(.take-view) { max-height: 60%; }
 .pedal-indicator { padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted, inherit); white-space: nowrap; }
 .pedal-indicator.on { border-color: var(--warn-text); color: var(--warn-text); font-weight: 700; }
 

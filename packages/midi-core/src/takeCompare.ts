@@ -4,12 +4,13 @@
  *
  * 顏色跟成績卡一致：不重算判定，直接讀練習引擎的結果。
  * - 節奏模式：原曲的音照那一組的結果（RhythmPractice.result），那個音高沒彈到就是漏彈；
- *   你彈的音照它配到的那一組（playedIn 裡有這個音高、時間最近的那一組）。
+ *   你彈的音照它配到的那一組（playedIn 裡有這個音高、時間最近、還沒被別的按鍵配走的那一組）。
+ * - 顏色是一組的判定（彈到的音平均差多少），不是每個音各自的早晚。
  * - 等待模式：播放會停下來等，沒有早晚可言，彈對的音一律是「彈對」（hit）。
  * - 按到附近沒有的音（引擎回 wrong）是多彈；只屬於另一隻手、重複按（ignored）不算錯，標成不判（other）。
  */
 import type { Note } from './note';
-import type { Practice, PressResult } from './practice';
+import type { Practice, PressResult, Step } from './practice';
 import { pedalSpans, type PedalEvent, type PedalSpan } from './recording';
 import { RhythmPractice, type TimingVerdict } from './rhythm';
 
@@ -147,6 +148,37 @@ function lowerBound(notes: readonly Note[], t: number): number {
   return lo;
 }
 
+/** 往前後找這麼多秒（歌曲時間）以內的組；配對範圍最寬 0.4 秒真實時間，快速播放也遠小於這個 */
+const MATCH_SEC = 2;
+
+/** [first, last) 裡離 t 最近、這個音高還能配的組；沒有是 -1 */
+function nearestClaimable(steps: readonly Step[], claimable: Map<number, Set<number>>, first: number, last: number, pitch: number, t: number): number {
+  // 第一個 time ≥ t 的組
+  let lo = first;
+  let hi = last;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (steps[mid].time < t) lo = mid + 1;
+    else hi = mid;
+  }
+  let best = -1;
+  let bestD = Infinity;
+  for (let i = lo; i < last && steps[i].time - t <= MATCH_SEC; i++) {
+    if (claimable.get(i)?.has(pitch)) {
+      const d = steps[i].time - t;
+      if (d < bestD) (bestD = d), (best = i);
+      break;
+    }
+  }
+  for (let i = lo - 1; i >= first && t - steps[i].time <= MATCH_SEC; i--) {
+    if (claimable.get(i)?.has(pitch)) {
+      if (t - steps[i].time < bestD) best = i;
+      break;
+    }
+  }
+  return best;
+}
+
 /**
  * 練完之後，把這一輪彈的音跟原曲對在一起。
  * @param practice 剛練完的那一個（不要在 seek 之後才呼叫，結果會被清掉）
@@ -184,7 +216,10 @@ export function compareTake(practice: Practice, notes: readonly Note[], take: Ta
     }
   }
 
-  // 你彈的音配回組：時間最近、playedIn 裡有這個音高的那一組
+  // 你彈的音配回組：時間最近、playedIn 裡有這個音高、還沒被別的按鍵配走的那一組。
+  // 每組彈到的音先算一次；只往前後找 MATCH_SEC 秒以內（配對範圍再寬也遠小於這個），長曲子也不會慢
+  const claimable = new Map<number, Set<number>>();
+  if (rhythm) for (let i = first; i < last; i++) claimable.set(i, new Set(rhythm.playedIn(i)));
   const played: CompareNote[] = [];
   const playedCounts = zero();
   for (const n of take.notes) {
@@ -193,15 +228,8 @@ export function compareTake(practice: Practice, notes: readonly Note[], take: Ta
     else if (n.kind === 'ignored') verdict = 'other';
     else if (!rhythm) verdict = 'hit';
     else {
-      let best = -1;
-      let bestD = Infinity;
-      for (let i = first; i < last; i++) {
-        const d = Math.abs(steps[i].time - n.start);
-        if (d < bestD && rhythm.playedIn(i).includes(n.pitch)) {
-          bestD = d;
-          best = i;
-        }
-      }
+      const best = nearestClaimable(steps, claimable, first, last, n.pitch, n.start);
+      if (best >= 0) claimable.get(best)!.delete(n.pitch);
       verdict = best >= 0 ? (rhythm.result(best)?.verdict ?? 'other') : 'other';
     }
     played.push({ pitch: n.pitch, start: n.start, duration: n.duration, verdict });

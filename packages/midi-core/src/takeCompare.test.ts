@@ -163,6 +163,43 @@ describe('compareTake（節奏模式）', () => {
   });
 });
 
+describe('compareTake：快速同音連彈', () => {
+  test('同一個音高的兩組靠得很近：每一下各配一組，不會兩下都算成第一組', () => {
+    const notes = [n(60, 0, 0.05), n(60, 0.1, 0.05)];
+    const p = new RhythmPractice(buildSteps(notes, 'both'), 'both', notes, 'standard', 1);
+    p.seek(0);
+    const r = new TakeRecorder();
+    // 第一下準；第二下在 0.045 秒：離第一組比較近，但第一組已經彈到，引擎配給第二組（早 55 ms）
+    r.press(S, 60, 0, 0.8, p.play(60, 0).kind, 0);
+    r.press(S, 60, 0.045, 0.8, p.play(60, 0.045).kind, 45);
+    p.finish();
+    const c = compareTake(p, notes, r.take(S));
+    assert.deepEqual(c.expected.map((x) => x.verdict), [p.result(0)!.verdict, p.result(1)!.verdict]);
+    assert.deepEqual(c.played.map((x) => x.verdict), [p.result(0)!.verdict, p.result(1)!.verdict]);
+    assert.equal(p.result(1)!.verdict, 'early', '第二下比第二組早 55 ms，引擎判早');
+  });
+
+  test('長曲子很快：4000 下對 3000 組', () => {
+    const notes: Note[] = [];
+    for (let i = 0; i < 3000; i++) notes.push(n(60 + (i % 12), i * 0.15, 0.1));
+    const p = new RhythmPractice(buildSteps(notes, 'both'), 'both', notes, 'standard', 1);
+    p.seek(0);
+    const r = new TakeRecorder();
+    for (let i = 0; i < 3000; i++) {
+      const t = i * 0.15 + 0.01;
+      r.press(S, 60 + (i % 12), t, 0.8, p.play(60 + (i % 12), t).kind, i);
+      if (i % 3 === 0) r.press(S, 30, t + 0.05, 0.8, p.play(30, t + 0.05).kind, i); // 錯音
+    }
+    p.finish();
+    const t0 = performance.now();
+    const c = compareTake(p, notes, r.take(S));
+    const ms = performance.now() - t0;
+    assert.equal(c.playedCounts.onTime, 3000);
+    assert.equal(c.playedCounts.extra, 1000);
+    assert.ok(ms < 500, `花了 ${ms} ms`);
+  });
+});
+
 describe('compareTake（等待模式）', () => {
   test('彈對的是 hit，錯音是多彈；只列彈過的組', () => {
     const p = new Practice(buildSteps(SONG, 'right'), 'right', SONG);
