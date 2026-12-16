@@ -101,6 +101,9 @@ Deployment files live in `infra/`:
 | `infra/docker-compose.yml` | Production: app + PostgreSQL. The database exposes no public port |
 | `infra/docker-compose.dev.yml` | Local development: PostgreSQL only |
 | `infra/.env.example` | Deployment settings template |
+| `infra/backup/` | Daily `pg_dump` to Cloud Storage (script + systemd timer). Setup: [docs/runbooks/backup.md](docs/runbooks/backup.md), restore: [docs/runbooks/restore.md](docs/runbooks/restore.md) |
+
+Optional sign-in: Google / Microsoft console setup and the env variables are in [docs/oauth-setup.md](docs/oauth-setup.md). Install backups and do one restore drill before turning it on.
 
 ```bash
 cd infra

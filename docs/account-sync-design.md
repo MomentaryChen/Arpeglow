@@ -62,7 +62,9 @@ using the stub provider ([§5.8](#58-provider-interface-and-the-stub-provider)).
 | Q4 | Sync TAB files? They may be purchased Guitar Pro files | Yes, private only, counted against the quota | G3 |
 | Q5 | Personal history default | On, stored locally; synced only when signed in; one-click clear and an off switch | G6 |
 
-Manual setup the owner does (checklist written by G5):
+Manual setup the owner does (checklists written by G5: [oauth-setup.md](oauth-setup.md) for the
+provider consoles, [runbooks/backup.md](runbooks/backup.md) for the bucket). Whether Google accepts
+the `ts.net` host is an **open check** recorded in oauth-setup.md:
 
 - **Google Cloud Console:** OAuth consent screen (brand 「Arpeglow」, privacy-policy URL, authorized
   domain), a "Web application" client, and redirect URI `{PUBLIC_ORIGIN}/api/auth/google/callback`.
@@ -598,7 +600,15 @@ in production:
   `SYNC_TOTAL_QUOTA_MB = 500`, keeping **7 daily dumps** (lifecycle: delete after 7 days) is at most
   about 7 × 0.6 GB ≈ 4.2 GB. If usage grows, raise the cap and either keep fewer dumps or accept a
   few cents a month. G5 checks the current free-tier numbers when writing the runbook.
+  - Checked 2026-12-16 ([runbooks/backup.md](runbooks/backup.md)): 5 GB-months of Standard storage,
+    summed over `us-west1`, `us-central1` and `us-east1`. The bucket **must have soft delete off**
+    (default is 7 days, and soft-deleted objects are billed, which would double the 4.2 GB). Uploads
+    from the VM to a bucket in the same region are not charged.
+  - The VM writes with a dedicated service account that has only `roles/storage.objectCreator` on
+    the bucket: it cannot read, overwrite or delete dumps. Restores download with the owner's account.
 - Check that the IPv6-only VM can reach `storage.googleapis.com`. If not, note the workaround.
+  Google's docs say a VM with an external IPv6 address reaches Google APIs without special DNS;
+  the runbook has an on-VM check and an untested fallback.
 - `docs/runbooks/restore.md`: how to restore into a fresh database. **Do the drill once** and record
   the date.
 - G5 writes the scripts and docs only. Installing them on `free-vm` is done by the owner, or on the

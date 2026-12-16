@@ -101,6 +101,9 @@ npm run test:e2e -w web           # 無視窗執行；HTML 報告在 web/playwri
 | `infra/docker-compose.yml` | 正式部署：app + PostgreSQL。資料庫不對外開 port |
 | `infra/docker-compose.dev.yml` | 本機開發：只啟動 PostgreSQL |
 | `infra/.env.example` | 部署設定範本 |
+| `infra/backup/` | 每天 `pg_dump` 備份到 Cloud Storage（腳本 + systemd timer）。設定：[docs/runbooks/backup.md](docs/runbooks/backup.md)，還原：[docs/runbooks/restore.md](docs/runbooks/restore.md) |
+
+選用登入：Google / Microsoft 主控台的設定步驟與環境變數見 [docs/oauth-setup.md](docs/oauth-setup.md)。開啟前先裝好備份，並做過一次還原演練。
 
 ```bash
 cd infra
