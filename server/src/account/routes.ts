@@ -7,6 +7,7 @@ import { AuthError } from './idToken.js';
 import { accountCookies, accountCsrfHook, ACCOUNT_SESSION_COOKIE, LOGIN_COOKIE, sanitizeReturnTo } from './http.js';
 import { STUB_SUBJECT_RE } from './providers/stub.js';
 import { AccountStore } from './store.js';
+import { SyncStore } from '../sync/store.js';
 
 export type AccountRouteDeps = Pick<RouteDeps, 'db' | 'account' | 'limits'>;
 
@@ -165,8 +166,8 @@ export function registerAccountRoutes(app: FastifyInstance, deps: AccountRouteDe
     const { accountId } = await account.requireAccount(req);
     const info = await db.exec((p) => AccountStore.accountInfo(p, accountId));
     if (!info) throw new AppError(401, 'UNAUTHORIZED', '請先登入');
-    // usage.bytes 由 G2（同步）補上
-    return { account: info, usage: { bytes: 0, quota: account.config.accountQuotaBytes } };
+    const bytes = await db.exec((p) => SyncStore.usageBytes(p, accountId));
+    return { account: info, usage: { bytes, quota: account.config.accountQuotaBytes } };
   });
 
   /** 登出：刪掉這個 session。已經沒登入也回 204（前端重試或多個分頁同時登出都不會出錯） */
