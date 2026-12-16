@@ -156,7 +156,9 @@ SQL
 ```
 
 The counts should equal the live database's counts at the time of the dump, give or take writes
-since then. `accounts_with_wrong_sync_bytes` must be `0`.
+since then. `accounts_with_wrong_sync_bytes` should be `0` if `sync_bytes` counts exactly the sum of
+`size` as the design says (§4.2, §7.2). This query follows the design, not tested code: check it
+against G2's implementation before treating a non-zero result as a bad restore.
 
 A quick functional check after a real restore (2a): open the site, sign in, and confirm that synced
 chord sheets and songs appear.

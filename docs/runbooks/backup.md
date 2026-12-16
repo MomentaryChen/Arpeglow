@@ -37,7 +37,7 @@ Cloud Storage Always Free, from the
 
 | Resource | Free per month | Our use |
 |---|---|---|
-| Standard storage | **5 GB-months**, only in `us-west1`, `us-central1`, `us-east1`, **summed across those regions** (per billing account) | ≤ 4.2 GB-months (below) |
+| Standard storage | **5 GB-months**, only in `us-west1`, `us-central1`, `us-east1`, **summed across those regions** | ≤ 4.2 GB-months (below) |
 | Class A operations | 5,000 | about 30 uploads, a few operations each |
 | Class B operations | 50,000 | almost none (the VM never reads) |
 | Data transfer out | 100 GB from North America (China and Australia excluded) | only when the owner downloads a dump to restore |
@@ -144,7 +144,8 @@ SA=arpeglow-backup@${PROJECT}.iam.gserviceaccount.com
 # Current service account and scopes of the VM: keep a copy of this output
 gcloud compute instances describe free-vm --zone=$ZONE --project=$PROJECT --format="yaml(serviceAccounts)"
 
-# Other buckets share the 5 GB free tier
+# Other buckets in the three free regions share the 5 GB free tier (check other projects on the
+# same billing account too)
 gcloud storage buckets list --project=$PROJECT --format="table(name,location,default_storage_class)"
 gcloud storage du --summarize --readable-sizes gs://<each-bucket-in-a-free-region>
 ```

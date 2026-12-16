@@ -70,9 +70,21 @@ sync (G4).
 1. In Branding, add the authorized domain **`tail0aa9e3.ts.net`**. Do not upload a logo (a logo
    starts brand verification).
 2. Create the Web client with the redirect URI (step 4 below). Save.
-3. Leave the app in **Testing**, add your own Google account as a test user, set the production env
-   variables on a test basis (or run the server locally with the same client), and sign in once.
-4. If that works, publish to **In production** (step 6). Do not submit for verification.
+3. Test the redirect without any code. Leave the app in **Testing**, add your own Google account as
+   a test user, and open this URL in a browser (fill in the client ID):
+
+   ```
+   https://accounts.google.com/o/oauth2/v2/auth?client_id=<GOOGLE_CLIENT_ID>&redirect_uri=https%3A%2F%2Ffree-vm.tail0aa9e3.ts.net%2Fapi%2Fauth%2Fgoogle%2Fcallback&response_type=code&scope=openid&state=test
+   ```
+
+   Sign in. If the browser lands on `https://free-vm.tail0aa9e3.ts.net/api/auth/google/callback?…code=…`,
+   Google accepted the host (the page itself may show an error or the home page until G1 is
+   deployed; only the URL matters). `redirect_uri_mismatch` or another Google error page means it
+   did not.
+4. Publish to **In production** (step 6) to see whether publishing is accepted. Do not submit for
+   verification.
+5. A real end-to-end sign-in needs G1's Google provider deployed with `PUBLIC_ORIGIN` set, so it
+   waits for the launch checklist.
 
 If something is refused:
 
@@ -85,9 +97,9 @@ If something is refused:
 
 ### Result
 
-| Date | Gate 1 redirect URI | Gate 2 authorized domain | Publishing | Test sign-in | Notes |
-|---|---|---|---|---|---|
-| | | | | | |
+| Date | Authorized domain saved | Client + redirect URI saved | Authorize-URL test (step 3) | Publishing accepted | End-to-end sign-in (after G1) | Notes |
+|---|---|---|---|---|---|---|
+| | | | | | | |
 
 Update [design §3 Q1](account-sync-design.md#3-prerequisites-and-open-questions) with the outcome.
 
@@ -156,7 +168,10 @@ sign-in (or a small edit) at least every few months, or create it close to launc
 
 ## Microsoft Entra (wave 2, G7)
 
-Not needed for the first launch. Portal: <https://entra.microsoft.com> → Applications → App
+Not needed for the first launch. Steps 1–5 follow Microsoft's docs
+([register an app](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app),
+[credentials](https://learn.microsoft.com/en-us/entra/identity-platform/how-to-add-credentials),
+checked 2026-12-16). Step 6 is **not checked** against current docs: G7 verifies it. Portal: <https://entra.microsoft.com> → Applications → App
 registrations → **New registration**.
 
 1. Name: `Arpeglow`.
@@ -165,15 +180,20 @@ registrations → **New registration**.
 3. Redirect URI: platform **Web**,
    `https://free-vm.tail0aa9e3.ts.net/api/auth/microsoft/callback`. Register.
 4. Overview: copy **Application (client) ID** → `MICROSOFT_CLIENT_ID`.
-5. Certificates & secrets → Client secrets → **New client secret**. Pick an expiry (the portal
-   offers up to 24 months). Copy the **Value** (not the Secret ID) immediately: it is shown once.
-   → `MICROSOFT_CLIENT_SECRET`.
+5. Certificates & secrets → Client secrets → **New client secret**. The lifetime is limited to
+   24 months, and Microsoft recommends less than 12. Copy the **Value** (not the Secret ID)
+   immediately: it is "never displayed again". → `MICROSOFT_CLIENT_SECRET`. Microsoft recommends a
+   certificate over a secret in production; the design (§5.4, `MICROSOFT_CLIENT_SECRET`) uses a
+   secret for now, so G7 can revisit this.
 6. API permissions: the app needs only `openid`. New registrations come with Microsoft Graph
    `User.Read`; remove it, since no Graph call is made (design §5.4).
 7. Branding & properties: home page, terms and privacy URLs as in the table at the top.
-8. Without publisher verification, users in some work or school tenants may not be allowed to
-   consent; personal Microsoft accounts are not affected. Note it in the G7 PR; publisher
-   verification needs a Microsoft partner account and is out of scope.
+8. Publisher verification (needs a Microsoft partner account) is out of scope. Microsoft's consent
+   block for unverified multitenant apps applies to apps that "request permissions that extend
+   beyond the basic sign-in and read user profile"
+   ([publisher verification](https://learn.microsoft.com/en-us/entra/identity-platform/publisher-verification-overview)),
+   so `openid` only should not be affected. A tenant admin can still restrict user consent in their
+   own organization.
 
 ### Secret expiry reminder
 
