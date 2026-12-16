@@ -120,8 +120,11 @@ export function registerAdmin(app: FastifyInstance, o: AdminOptions) {
 
   // ---------- 驗證 + CSRF（在解析 body 之前） ----------
   app.addHook('onRequest', async (req, reply) => {
-    const url = req.url.split('?')[0];
-    if (url === '/admin' || url.startsWith('/admin/') || url.startsWith('/api/admin')) {
+    const raw = req.url.split('?')[0];
+    // 驗證一律看「比對到的路由」：Fastify 比對前會先解開 %XX，原始網址 /api/%61dmin/... 也會進到管理 API，
+    // 只看 req.url 會整個跳過驗證。沒有比對到路由（404）時才退回原始網址
+    const url = req.routeOptions.url ?? raw;
+    if ([raw, url].some((u) => u === '/admin' || u.startsWith('/admin/') || u.startsWith('/api/admin'))) {
       reply.header('X-Robots-Tag', 'noindex, nofollow');
     }
     if (!url.startsWith('/api/admin/')) return;
