@@ -45,6 +45,10 @@ describe('parseSigninHash', () => {
     assert.deepEqual(parseSigninHash('#signin=error&code=STATE_MISMATCH'), { ok: false, code: 'STATE_MISMATCH' });
     assert.deepEqual(parseSigninHash('#signin=error'), { ok: false, code: 'UNKNOWN' });
     assert.deepEqual(parseSigninHash('#signin=error&code=<b>x</b>'), { ok: false, code: 'UNKNOWN' });
+    assert.deepEqual(parseSigninHash('#signin=ok&link=microsoft'), { ok: true, link: 'microsoft' });
+    assert.deepEqual(parseSigninHash('#signin=error&code=IDENTITY_IN_USE&link=stub2'), { ok: false, code: 'IDENTITY_IN_USE', link: 'stub2' });
+    assert.deepEqual(parseSigninHash('#signin=ok&link=<x>'), { ok: true, link: 'x' });
+    assert.deepEqual(parseSigninHash('#signin=ok&link='), { ok: true });
     assert.equal(parseSigninHash('#section-2'), null);
     assert.equal(parseSigninHash(''), null);
   });

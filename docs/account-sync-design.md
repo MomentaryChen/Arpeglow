@@ -101,7 +101,7 @@ CREATE TABLE accounts (
 
 CREATE TABLE account_identities (
   account_id    uuid NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
-  provider      text NOT NULL,          -- 'google' | 'microsoft' | 'stub'; checked in code, no CHECK
+  provider      text NOT NULL,          -- 'google' | 'microsoft' | 'stub' | 'stub2'; checked in code, no CHECK
   subject       text NOT NULL,          -- ID token `sub`
   tenant        text,                   -- Microsoft `tid` (informational); NULL otherwise
   created_at    timestamptz NOT NULL DEFAULT now(),
@@ -178,12 +178,12 @@ route; `server/src/errors.ts`).
 | Method and path | Auth | Purpose |
 |---|---|---|
 | `GET /api/auth/:provider/start?returnTo=/path` | none | Starts the web sign-in and redirects (302) to the provider |
-| `GET /api/auth/:provider/start?link=1&returnTo=…` | session | Links a second provider to the current account (G7). Until G7 it returns 400 `LINK_NOT_SUPPORTED` |
+| `GET /api/auth/:provider/start?link=1&returnTo=…` | session | Links another provider to the current account (G7, §5.5). Without a valid session it does not start a flow: it redirects (302) to `{returnTo}#signin=error&code=SESSION_EXPIRED&link=<provider>`, because this is a top-level browser navigation. `link` other than `1` gives 400 `INVALID_REQUEST` |
 | `GET /api/auth/:provider/callback?code&state` | login-flow cookie or `state` | Finishes sign-in (see §5.2 and §5.3) |
 | `GET /api/account/me` | session | `{ account: { id, createdAt, identities: [{ provider, createdAt }] }, usage: { bytes, quota }, notices: { unread } }`, or 401 `UNAUTHORIZED` (`notices` added by G9) |
 | `POST /api/account/logout` | session cookie (optional) | Deletes this session and clears the cookie. 204, also when already signed out |
 | `POST /api/account/claim` with header `X-Visitor-Id` | session | Attaches this visitor's anonymous piano practice players to the account ([§6](#6-claiming-anonymous-data)). `{ practicePlayers: n }` |
-| `DELETE /api/account/identities/:provider` | session | Unlinks a provider. 409 `LAST_IDENTITY` if it is the only one (G7) |
+| `DELETE /api/account/identities/:provider` | session | Unlinks a provider (G7). 204. 409 `LAST_IDENTITY` if it is the only one; 404 `NOT_FOUND` if the account has no identity of that provider. Sessions are kept. A provider that is no longer enabled can still be unlinked. No body; CSRF is the `Origin` check (§5.6) |
 | `POST /api/account/delete` `{ confirm: "DELETE" }` | session | Deletes the account and everything owned by it, and clears the session cookie. 204. A missing or different `confirm` gives 400 `CONFIRM_REQUIRED` (G4; `server/src/account/delete.ts`) |
 | `GET /api/account/notices` | session | In-app notices, newest first (at most 100): `{ items: [{ id, kind, body, refs: [{ collection, id, title }], createdAt, readAt }], unread }` ([§10.1](#101-takedown-notices-and-closing-accounts-g9)) |
 | `POST /api/account/notices/:id/read` | session | Marks one of the account's own notices read. 204; 404 `NOT_FOUND` for another account's notice or an unknown id |
@@ -209,8 +209,11 @@ route; `server/src/errors.ts`).
      than 10 minutes), `STATE_MISMATCH`, `ACCESS_DENIED` (the user cancelled at the provider),
      `PROVIDER_ERROR`, `TOKEN_INVALID` (any §5.4 check failed; the exact check is only logged),
      `SERVER_ERROR`, `ACCOUNT_CLOSED` (the identity belongs to a closed account, §10.1; no session is
-     created), and later `IDENTITY_IN_USE` (G7). The list is `SIGNIN_ERROR_CODES` in
-     `server/src/account/routes.ts`.
+     created), and for linking (G7, §5.5) `IDENTITY_IN_USE`, `ALREADY_LINKED` and
+     `SESSION_EXPIRED`. The list is `SIGNIN_ERROR_CODES` in `server/src/account/routes.ts`.
+   - For a link flow the fragment also carries `&link=<provider>` (`#signin=ok&link=microsoft`,
+     `#signin=error&code=IDENTITY_IN_USE&link=microsoft`), so the web app shows a link message
+     instead of a sign-in message (`SigninResult.link` in `web/src/account/session.ts`).
    - `returnTo` is also rejected (becomes `/`) when it contains a backslash or a control
      character, and any `#…` in it is dropped.
 3. After returning, the web app calls `POST /api/account/claim` and then starts the first sync
@@ -248,9 +251,32 @@ The access token is discarded, and no provider API is called.
 
 - An identity always belongs to exactly one account. A first sign-in creates the account.
 - Accounts are **never** linked or merged by e-mail; there is no e-mail.
-- Linking (G7): `start?link=1` while signed in stores `link_account_id` on the flow. If the identity
-  already belongs to another account, the callback fails with `IDENTITY_IN_USE`. There is no merge
-  in v1.
+- Linking (G7): `start?link=1` while signed in stores `link_account_id` on the flow. The callback
+  then:
+  - requires that the browser's **current** session still resolves to `link_account_id`, checked
+    before the code exchange. No session (signed out or expired mid-flow) → `SESSION_EXPIRED`;
+    a session of a different account → `STATE_MISMATCH`. A replayed or expired flow is
+    `FLOW_EXPIRED` as for sign-in (flows are single use; deleting the account deletes its flows);
+  - locks the account row (`SELECT … FOR UPDATE`) and attaches the identity in one transaction;
+  - if the identity already belongs to another account, fails with `IDENTITY_IN_USE`. There is no
+    merge in v1;
+  - if the identity is already on this account, succeeds without changing anything;
+  - if the account already has a **different** identity of the same provider, fails with
+    `ALREADY_LINKED`. An account has at most one identity per provider, because unlinking and the
+    account page work per provider;
+  - never creates or changes a session and sets no session cookie. It redirects to
+    `{returnTo}#signin=ok&link=<provider>`.
+- Unlinking (G7): `DELETE /api/account/identities/:provider` takes the same row lock, so two
+  concurrent unlinks cannot both pass the "not the last one" check. The last identity cannot be
+  removed (409 `LAST_IDENTITY`); an account always keeps a way to sign in. An unlinked identity is
+  free again: signing in with it later creates a new, empty account.
+- Microsoft (G7): `server/src/account/providers/microsoft.ts`, authority
+  `https://login.microsoftonline.com/common`, endpoints `/oauth2/v2.0/authorize` and
+  `/oauth2/v2.0/token` (from the `common/v2.0` discovery document, checked 2026-12-16),
+  `response_mode=query`, `scope=openid`. `tid` (lowercase) is stored in `tenant`; identity is still
+  only `(provider, sub)`. Microsoft's `sub` is pairwise per application, so it changes if the app
+  registration is replaced.
+- No migration was needed for G7 (`009` stays unused).
 
 ### 5.6 Sessions and cookies
 
@@ -323,7 +349,7 @@ signOut(opts: { clearDevice: boolean }): Promise<void>;
 
 ```ts
 interface OidcProvider {
-  id: 'google' | 'microsoft' | 'stub';
+  id: 'google' | 'microsoft' | 'stub' | 'stub2';
   authorizeUrl(p: { state: string; nonce: string; codeChallenge: string; redirectUri: string }): string;
   /** Exchanges the code and validates claims (§5.4). Throws AuthError on any failure. */
   exchange(p: { code: string; verifier: string; redirectUri: string; nonce: string }): Promise<{ subject: string; tenant?: string }>;
@@ -337,6 +363,11 @@ interface OidcProvider {
   with `code=stub:<subject>`. Route tests and the headless Playwright e2e tests use it.
 - The subject is chosen with `GET /api/auth/stub/start?subject=<name>` (`[A-Za-z0-9_.-]{1,64}`,
   default `dev`). `start` passes it as `authorizeUrl({ …, stubSubject })`; real providers ignore it.
+- `stub2` (G7) is a second, identical stub provider (`/api/auth/stub2/authorize`), enabled together
+  with `stub` under the same rule (`AUTH_STUB=1`, not production), so linking can be tested end to
+  end. With `AUTH_STUB=1`, `/api/config` lists `["stub", "stub2"]` after any real providers, and the
+  web labels it 「另一個測試帳號」 (another test account), not an extension of 「測試帳號」 (test account), so e2e button names do not
+  match each other. Cleanup queries in tests should cover `provider IN ('stub', 'stub2')`.
 - The claim checks of §5.4 are a pure function, `verifyIdToken(idToken, { issuer: 'google' |
   'microsoft', clientId, nonce, now })` in `server/src/account/idToken.ts`, so G1 and G7 only add
   the token-endpoint request. New providers are registered in `buildProviders()` in
@@ -850,7 +881,9 @@ in production:
   `AUTH_STUB=1` and `PUBLIC_ORIGIN` set to its own Vite origin, on ports apart from the normal e2e
   run. The default `npm run test:e2e` keeps mocking `/api` and needs no database (CI). Tests pick a
   random stub subject by rewriting `GET /api/auth/stub/start` with `page.route`, and delete their
-  own accounts afterwards. G3 and G8 add their sync tests there.
+  own accounts afterwards. G3 and G8 add their sync tests there. G7's `link.spec.ts` covers link
+  success, `IDENTITY_IN_USE`, unlink and `LAST_IDENTITY` with `stub` and `stub2`. When several
+  worktrees run it at once, give each its own `E2E_ACCOUNT_PORT` and `E2E_ACCOUNT_API_PORT`.
 
 ## 13. Work groups
 

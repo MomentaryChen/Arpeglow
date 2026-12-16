@@ -28,6 +28,7 @@
   background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-lg);
   font-size: 14px; animation: fade-in 0.15s ease-out;
 }
+.acct-toast.acct-toast-page { bottom: 84px; } /* 帳號頁自己的提示：放在導覽列提示（登入／連結結果）上面，不互相蓋住 */
 .acct-toast.error { color: var(--danger-text); border-color: var(--danger-border); background: var(--danger-bg); }
 .acct-toast-close { border: 0; background: transparent; color: inherit; min-width: 32px; min-height: 32px; border-radius: 8px; }
 .acct-toast-close:hover { background: var(--surface-2); }
@@ -47,6 +48,7 @@
 .acct-page .btn { text-decoration: none; }
 .acct-identities { list-style: none; padding-left: 0; }
 .acct-identities li { padding: 6px 0; }
+.acct-identities .acct-identity { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 
 /* 未讀的站內通知（下架等，§10.1） */
 .acct-dot { position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--danger-solid); }

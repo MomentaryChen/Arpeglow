@@ -1,9 +1,20 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { formatBytes, formatDate, noticeRefText, noticeTitle, providerName, signInLabel, signinMessage } from './messages.ts';
+import { formatBytes, formatDate, providerName, signInLabel, signinMessage, unlinkErrorMessage, noticeRefText, noticeTitle } from './messages.ts';
 
 // 與 server/src/account/routes.ts 的 SIGNIN_ERROR_CODES 一致（web 不 import server 的程式）
-const SIGNIN_ERROR_CODES = ['FLOW_EXPIRED', 'STATE_MISMATCH', 'ACCESS_DENIED', 'PROVIDER_ERROR', 'TOKEN_INVALID', 'SERVER_ERROR', 'IDENTITY_IN_USE', 'ACCOUNT_CLOSED'];
+const SIGNIN_ERROR_CODES = [
+  'FLOW_EXPIRED',
+  'STATE_MISMATCH',
+  'ACCESS_DENIED',
+  'PROVIDER_ERROR',
+  'TOKEN_INVALID',
+  'SERVER_ERROR',
+  'IDENTITY_IN_USE',
+  'ALREADY_LINKED',
+  'SESSION_EXPIRED',
+  'ACCOUNT_CLOSED',
+];
 const FALLBACK = signinMessage({ ok: false, code: 'UNKNOWN' });
 
 describe('登入提示文字', () => {
@@ -27,11 +38,31 @@ describe('登入提示文字', () => {
   });
 });
 
+describe('連結提示文字', () => {
+  test('成功與錯誤都提到 provider 名稱', () => {
+    assert.equal(signinMessage({ ok: true, link: 'microsoft' }), '已連結 Microsoft，之後也可以用它登入這個帳號。');
+    assert.match(signinMessage({ ok: false, code: 'IDENTITY_IN_USE', link: 'microsoft' }), /Microsoft 帳號已經連結到另一個帳號/);
+    assert.match(signinMessage({ ok: false, code: 'ALREADY_LINKED', link: 'google' }), /另一個 Google 帳號/);
+    assert.match(signinMessage({ ok: false, code: 'SESSION_EXPIRED', link: 'google' }), /重新登入後再連結/);
+    assert.match(signinMessage({ ok: false, code: 'PROVIDER_ERROR', link: 'google' }), /^無法連結 Google：登入服務暫時無法使用/);
+    assert.match(signinMessage({ ok: false, code: 'WHATEVER', link: 'google' }), /^無法連結 Google/);
+  });
+  test('取消連結失敗', () => {
+    assert.equal(unlinkErrorMessage(409, 'LAST_IDENTITY'), '這是唯一的登入方式，不能取消連結。');
+    assert.match(unlinkErrorMessage(401), /重新登入/);
+    assert.match(unlinkErrorMessage(0), /網路/);
+    assert.match(unlinkErrorMessage(500), /500/);
+  });
+});
+
 describe('登入方式名稱', () => {
   test('google、microsoft、stub 與不認得的', () => {
     assert.equal(signInLabel('google'), '使用 Google 登入');
     assert.equal(providerName('microsoft'), 'Microsoft');
     assert.equal(providerName('stub'), '測試帳號');
+    assert.equal(providerName('stub2'), '另一個測試帳號');
+    // 「使用 測試帳號 登入」不能是另一個按鈕名稱的一部分（e2e 用名稱找按鈕）
+    assert.ok(!signInLabel('stub2').includes(signInLabel('stub')));
     assert.equal(providerName('github'), 'github');
   });
 });
