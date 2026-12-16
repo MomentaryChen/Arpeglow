@@ -19,6 +19,8 @@ import { detectTempo } from '@arpeglow/midi-core/tempo';
 import { assumedTiming, type Timing } from '@arpeglow/midi-core/timing';
 import { loopAroundMiss, loopRange, PLAYBACK_RATES, stepNoteEnd, transposeNotes, type PlaybackRate } from '@arpeglow/midi-core/playback'; // pragma: allowlist secret
 import { Waterfall, waterfallAutoSimple } from './Waterfall';
+import { pianoFingering } from '@arpeglow/midi-core/pianoFingering'; // pragma: allowlist secret
+import { loadPianoFingering, savePianoFingering } from './pianoFingers';
 import { FALL_BASE_PX, FALL_SPEEDS, STAGE_ZOOMS, clampStageZoom, loadFallSpeed, saveFallSpeed, loadFallEffects, saveFallEffects, loadNoteNames, saveNoteNames, type NoteNames, loadCountIn, loadListenHand, loadMetronome, loadRate, loadStageZoom, loadTranspose, loadVolume, saveCountIn, saveListenHand, saveMetronome, saveRate, saveStageZoom, saveTranspose, saveVolume, type ListenHand } from './transportPrefs';
 
 /** 節奏模式的預備拍提早這麼多秒交給練習的時鐘：預備拍後第一下嘀嗒要在它響之前排好 */
@@ -161,6 +163,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   const onFallAutoSimple = useCallback(() => setFallAutoSimple(true), []);
   const fallSimple = fallFx === 'simple' || (fallFx === 'auto' && fallAutoSimple);
   const [noteNames, setNoteNames] = useState<NoteNames>(loadNoteNames);
+  const [fingerOn, setFingerOn] = useState(loadPianoFingering);
   const [scoreOpen, setScoreOpen] = useState(false);
   /** 沒有由呼叫端控制速度時（上傳 MIDI 的頁面），使用者自己設的速度；null = 用偵測的 */
   const [ownBpm, setOwnBpm] = useState<number | null>(null);
@@ -281,6 +284,11 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     [noteNames, nameSpelling],
   );
   const keyNames = useMemo(() => (nameLabels && noteNames !== 'off' ? { labels: nameLabels, style: noteNames } : null), [nameLabels, noteNames]);
+  // 鋼琴的建議指法（「指法」開關）：整首一次算好（pianoFingering.ts），不是每格算；移調後的音（stageNotes）變了才重算
+  const pianoFingers = useMemo(
+    () => (fingerOn && practice.instrument === 'piano' ? pianoFingering(stageNotes) : null),
+    [fingerOn, practice.instrument, stageNotes],
+  );
   /** 實體琴（Web MIDI 輸入）正在按的鍵 */
   const live = hub.sounding;
   /** 拖進度條時：先停住、只移動畫面，放開才從新位置接著播（每次 seek 都要重排全部音符） */
@@ -942,6 +950,22 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
             ))}
           </span>
         )}
+        {!stringInstrument && (
+          <span className="stage-controls piano-fingers">
+            <button
+              type="button"
+              className={fingerOn ? 'on' : ''}
+              aria-pressed={fingerOn}
+              title="在瀑布的音符上和「等你彈」的提示裡標手指：1 姆指、2 食指、3 中指、4 無名指、5 小指。這是程式推算的建議指法，左右手照樂譜分，移調後跟著重算"
+              onClick={() => {
+                setFingerOn(!fingerOn);
+                savePianoFingering(!fingerOn);
+              }}
+            >
+              指法
+            </button>
+          </span>
+        )}
         </span>
       </div>
 
@@ -952,6 +976,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           state={practice}
           inputConnected={hub.inputId !== null}
           tools={metroToggle}
+          fingers={pianoFingers}
         />
       )}
       {practice.practice?.finished && (
@@ -1026,6 +1051,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
               effects={fallFx}
               onAutoSimple={onFallAutoSimple}
               labels={nameLabels}
+              fingers={pianoFingers}
             />
           ) : undefined
         }

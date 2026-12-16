@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Suggested piano fingering on the waterfall.** A new 「指法」 (fingering) toggle in the `/midi` toolbar (piano only, off by default) puts a finger number (1 thumb … 5 little finger) on each falling note, as a small amber disc at the end that hits the keys, above the note name when 「音名」 (note names) is also on. In wait-mode play-along the 「等你彈」 (waiting for you) hint adds the finger after each note, e.g. `C4（1）`. The fingering is computed by the app, not read from the file, and the tooltip says it is a suggestion. Hands are split the same way as the staff (`splitHands`); each hand is fingered over the whole song at once with a Viterbi search over the finger assignments of each chord, using comfortable and practical spans per finger pair (after Parncutt et al., 1997), a cost for thumb-under / finger-over crossings, for the thumb (and a little for the little finger) on black keys and for the same finger on two different consecutive notes; chords are fingered upward 1→5 in the right hand and 5→1 in the left, and leaps over an octave or long rests let the hand move freely. Scales come out with the standard fingerings (C major right hand 1 2 3 1 2 3 4 5, F major 1 2 3 4 1 2 3 4). It is computed once per song and again after transposing (a 12,800-note song takes about 50 ms), never per frame; each label is one copy from a small pre-drawn image, like the note names. Discs that don't fit (too short, or under the note name) are skipped; more than five notes in one hand at once leaves the extra notes unlabelled. The choice is remembered in this browser under `yt2midi.pianoFingering` (listed in the privacy policy). The algorithm is `@arpeglow/midi-core/pianoFingering`. The staff view does not show fingering yet.
+
 ## [3.7.1] - 2026-12-10
 
 A fix for rhythm mode: the accompaniment now plays only through the built-in piano sound, so a keyboard with MIDI thru can no longer send it back and have it judged as your playing. No server or database changes.

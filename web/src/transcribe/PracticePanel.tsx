@@ -35,6 +35,7 @@ import {
 } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
 import { fmtMs, PlayerPicker, PracticeRecord, usePlayers } from './PracticeScores';
 import { fretSpotLabel } from './Fretboard';
+import { stepFingers } from './pianoFingers';
 import { fingerSong, fretSpotsFor, initialSetup, stageNotesFor, type Fingering, type StringMethod } from './instrumentNotes';
 
 const HAND_KEY = 'yt2midi.practiceHand';
@@ -142,6 +143,8 @@ export type CalibrationState =
   | { phase: 'failed'; reason: 'tooFew' | 'unsteady' };
 const NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 const noteName = (p: number) => `${NAMES[p % 12]}${Math.floor(p / 12) - 1}`;
+/** 「等你彈」音名後面的建議手指，例如 C4（1）；沒有就不標 */
+const fingerMark = (f: number | undefined) => (f ? `（${f}）` : '');
 const fmtSpot = (sec: number) => {
   const s = Math.max(0, Math.floor(sec));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -932,10 +935,12 @@ function RhythmFeedback({ rhythm, micIgnored }: { rhythm: RhythmPractice; micIgn
 }
 
 /** 練習中的控制列：選手、進度、目前要彈的音、重新開始、結束。tools 是跟彈時要留在這列的節拍器 */
-export function PracticeBar({ state, inputConnected, tools }: { state: PracticeState; inputConnected: boolean; tools?: ReactNode }) {
+export function PracticeBar({ state, inputConnected, tools, fingers }: { state: PracticeState; inputConnected: boolean; tools?: ReactNode; fingers?: Uint8Array | null }) {
   const p = state.practice;
   if (!p) return null;
   const cur = p.current;
+  // 開了「指法」：音名後面標建議的手指（例如 C4（1））
+  const fingerOf = cur && state.waiting && fingers ? stepFingers(state.practiceNotes, fingers, cur) : null;
   const rhythm = state.rhythm;
   return (
     <div className="practice-bar" role="group" aria-label="跟彈練習">
@@ -949,7 +954,7 @@ export function PracticeBar({ state, inputConnected, tools }: { state: PracticeS
         <span className="practice-hint small" aria-live="polite">
           等你彈：
           {state.instrument === 'piano'
-            ? cur.pitches.filter((x) => !p.hit.has(x)).map(noteName).join(' ')
+            ? cur.pitches.filter((x) => !p.hit.has(x)).map((x) => noteName(x) + fingerMark(fingerOf?.get(x))).join(' ')
             : stringFingering(state.instrument, cur.pitches, p.hit, fretSpotsFor(state.fingering, cur.time, cur.pitches, state.instrument))}
           {state.instrument === 'piano' ? (
             !inputConnected && <span className="muted">（沒接琴時可以開麥克風，或用滑鼠點下方鍵盤）</span>
