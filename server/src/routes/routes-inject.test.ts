@@ -79,6 +79,7 @@ async function build(
       listSessions: stub('practice.listSessions', []),
       summary: stub('practice.summary', []),
     },
+    account: { providers: [] },
     quota: { status: () => ({}) },
     limits: {
       search: new RateLimiter(1000, 60_000),
@@ -813,4 +814,11 @@ describe('跟彈練習分數 API', () => {
     assert.equal((await send(app, 'GET', '/api/practice/summary')).status, 200);
     assert.equal((await send(app, 'GET', '/api/practice/summary')).body.error, 'RATE_LIMITED');
   });
+});
+
+test('GET /api/config：account.providers 來自帳號服務（空陣列 = 功能關閉）', async () => {
+  const off = await build();
+  assert.deepEqual(JSON.parse((await off.app.inject({ method: 'GET', url: '/api/config' })).body).account, { providers: [] });
+  const on = await build({ deps: { account: { providers: ['stub'] } } });
+  assert.deepEqual(JSON.parse((await on.app.inject({ method: 'GET', url: '/api/config' })).body).account, { providers: ['stub'] });
 });

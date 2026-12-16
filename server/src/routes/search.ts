@@ -20,6 +20,7 @@ export type SearchRouteDeps = Pick<
   | 'youtubeApiKey'
   | 'eventsRetentionDays'
   | 'cacheTtlMinutes'
+  | 'account'
 >;
 
 function visitorOf(req: FastifyRequest): string | undefined {
@@ -29,7 +30,7 @@ function visitorOf(req: FastifyRequest): string | undefined {
 
 /** 公開端點：健康檢查、搜尋、首頁 Dashboard、網站設定 */
 export function registerSearchRoutes(app: FastifyInstance, deps: SearchRouteDeps) {
-  const { db, settings, analytics, catalog, blocklist, searchCache, quota, limits } = deps;
+  const { db, settings, analytics, catalog, blocklist, searchCache, quota, limits, account } = deps;
   // 沿用原本 index.ts 的常數名稱，讓 handler 內容與搬移前逐字相同
   const YOUTUBE_API_KEY = deps.youtubeApiKey;
   const EVENTS_RETENTION_DAYS = deps.eventsRetentionDays;
@@ -250,5 +251,7 @@ export function registerSearchRoutes(app: FastifyInstance, deps: SearchRouteDeps
     eventsRetentionDays: EVENTS_RETENTION_DAYS,
     searchCacheHours: Math.round(CACHE_TTL_MINUTES / 60),
     takedownResponseDays: settings.getInt('takedownResponseDays'),
+    /** 選用登入：啟用中的 provider；空陣列 = 功能關閉，前端不顯示任何帳號相關的東西 */
+    account: { providers: [...account.providers] },
   }));
 }

@@ -83,6 +83,8 @@ export interface SiteConfig {
   eventsRetentionDays: number;
   searchCacheHours: number;
   takedownResponseDays: number;
+  /** 選用登入：啟用中的登入方式；空陣列（或舊版後端沒有這個欄位）= 功能關閉 */
+  account?: { providers: string[] };
 }
 
 export type ReportReason = 'copyright' | 'broken' | 'inappropriate' | 'other';

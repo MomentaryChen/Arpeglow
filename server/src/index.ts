@@ -21,6 +21,7 @@ import { registerPublicRoutes } from './routes/public.js';
 import { registerPracticeRoutes } from './routes/practice.js';
 import { PracticeStore } from './practice.js';
 import { registerAdminCatalogRoutes } from './routes/adminCatalog.js';
+import { createAccountService, loadAccountConfig, registerAccountRoutes } from './account/index.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const envFile = path.resolve(here, '../.env');
@@ -92,6 +93,9 @@ const limits = {
   report: new RateLimiter(envInt('RATE_LIMIT_REPORT_PER_HOUR', 5), 3_600_000),
   /** 每個 IP 每分鐘的跟彈練習分數 API 次數（存分數、讀紀錄） */
   practice: new RateLimiter(envInt('RATE_LIMIT_PRACTICE_PER_MIN', 60), 60_000),
+  /** 每個 IP 每 15 分鐘開始登入 / provider 導回的次數（選用登入） */
+  authStart: new RateLimiter(20, 15 * 60_000),
+  authCallback: new RateLimiter(20, 15 * 60_000),
 };
 /** 全站每日（太平洋時間）YouTube 搜尋上限。預設配額 10,000 units / 每次約 101 units ≈ 99 次，留緩衝 */
 const quota = new QuotaGuard(settings.getInt('dailyYoutubeSearchBudget'));
@@ -115,6 +119,9 @@ const catalog = new Catalog(db, app.log, YOUTUBE_API_KEY);
 const blocklist = new Blocklist(db, app.log);
 const reports = new Reports(db, blocklist, app.log);
 const practice = new PracticeStore(db);
+/** 選用登入：PUBLIC_ORIGIN + 至少一個 provider 才開啟。AUTH_STUB=1 在正式環境會在這裡丟錯，程式拒絕啟動 */
+const account = createAccountService({ db, config: loadAccountConfig(process.env), cookieSecure: COOKIE_SECURE, log: app.log });
+if (account.providers.length) app.log.info({ providers: account.providers }, '[account] 選用登入已啟用');
 const searchCache = new SearchCache(db, app.log, {
   memoryTtlMinutes: Number(process.env.MEMORY_CACHE_TTL_MINUTES ?? 5),
   dbTtlMinutes: CACHE_TTL_MINUTES,
@@ -131,6 +138,7 @@ const routeDeps: RouteDeps = {
   reports,
   searchCache,
   practice,
+  account,
   quota,
   limits,
   youtubeApiKey: YOUTUBE_API_KEY,
@@ -143,6 +151,7 @@ registerSearchRoutes(app, routeDeps);
 registerLinkCheckRoutes(app, routeDeps);
 registerPublicRoutes(app, routeDeps);
 registerPracticeRoutes(app, routeDeps);
+registerAccountRoutes(app, routeDeps);
 
 // ---------- 管理 API：只接受 session（帳密 + TOTP）；修改類另外檢查 Origin / Content-Type。ADMIN_TOKEN 只當初始化金鑰 ----------
 registerAdmin(app, {
@@ -203,6 +212,7 @@ catalog.startMaintenance();
 blocklist.startSync();
 analytics.startRetention();
 practice.startRetention();
+account.startCleanup();
 searchCache.startCleanup();
 app.listen({ port: PORT, host: HOST }).catch((err) => {
   app.log.error(err);
