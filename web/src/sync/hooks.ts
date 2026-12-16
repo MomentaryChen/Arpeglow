@@ -1,0 +1,67 @@
+import type { Collection } from '@arpeglow/midi-core/sync/types';
+import { ACCOUNT_KEY } from '../account/session';
+
+/**
+ * 本機儲存與雲端同步之間的接點（docs/account-sync-design.md §7.5）。
+ * 四個本機儲存（和弦譜、和弦練習紀錄、我的曲子、TAB 檔）只 import 這個小檔：使用者改了資料就呼叫 noteLocalWrite。
+ * 同步引擎在登入後才載入（runtime.ts，lazy），載入後用 setSyncSink 接上；沒登入或功能關閉時這裡什麼都不做，
+ * 也不發任何請求。
+ */
+
+export type LocalWriteOp = 'put' | 'putBlob' | 'remove';
+
+export interface SyncSink {
+  write(c: Collection, id: string, ops: LocalWriteOp[]): void;
+  /** 這一筆的 meta 與 blob 都已經在雲端：TAB 檔淘汰時可以只留 meta（「雲端」） */
+  inCloud(c: Collection, id: string): Promise<boolean>;
+  /** 從雲端下載 blob（打開只在雲端的 TAB 檔）；拿不到回 null */
+  download(c: Collection, id: string): Promise<Uint8Array | null>;
+}
+
+let sink: SyncSink | null = null;
+
+/**
+ * 有登入過（記下的帳號還在）但同步還沒接上時的修改：先放在記憶體，接上後補送。
+ * 涵蓋頁面剛載入、同步程式還在下載、合併資料的對話框開著、/api/account/me 暫時連不上的時候。
+ */
+const MAX_BUFFER = 1000;
+let buffer: Array<[Collection, string, LocalWriteOp[]]> = [];
+
+function signedInBefore(): boolean {
+  try {
+    return typeof localStorage !== 'undefined' && !!localStorage.getItem(ACCOUNT_KEY);
+  } catch {
+    return false;
+  }
+}
+
+export function setSyncSink(s: SyncSink | null) {
+  sink = s;
+  if (!s || !buffer.length) return;
+  const queued = buffer;
+  buffer = [];
+  for (const [c, id, ops] of queued) noteLocalWrite(c, id, ...ops);
+}
+
+/** 真的登出了：還沒送的修改不要併進下一個登入的帳號（下次登入的 adoption 會處理本機資料） */
+export function clearPendingWrites() {
+  buffer = [];
+}
+
+/** 使用者自己改了本機資料（新增、修改、刪除）。只開啟、本機淘汰不要呼叫 */
+export function noteLocalWrite(c: Collection, id: string, ...ops: LocalWriteOp[]) {
+  try {
+    if (sink) sink.write(c, id, ops);
+    else if (buffer.length < MAX_BUFFER && signedInBefore()) buffer.push([c, id, ops]);
+  } catch (e) {
+    console.warn('[sync] enqueue failed', e);
+  }
+}
+
+export function isInCloud(c: Collection, id: string): Promise<boolean> {
+  return sink ? sink.inCloud(c, id).catch(() => false) : Promise.resolve(false);
+}
+
+export function downloadFromCloud(c: Collection, id: string): Promise<Uint8Array | null> {
+  return sink ? sink.download(c, id).catch(() => null) : Promise.resolve(null);
+}

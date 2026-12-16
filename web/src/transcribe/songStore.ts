@@ -1,9 +1,11 @@
 /**
  * 我的曲子：瀏覽器這一層（IndexedDB 儲存、跨頁面的變更通知、全站共用的曲庫）。
  * 純邏輯（SongLibrary、MemorySongStore）在 @arpeglow/midi-core/songLibrary。
- * 資料只在使用者自己的瀏覽器裡，不會上傳到伺服器。
+ * 沒登入時資料只在使用者自己的瀏覽器裡；登入並開啟同步後，MIDI 與曲子資訊也會私人保存在伺服器上，
+ * 只有自己看得到（docs/account-sync-design.md §7）。錄音的聲音本身從來不存。
  */
 import { SongLibrary, type SongData, type SongMeta, type SongStore } from '@arpeglow/midi-core/songLibrary';
+import { noteLocalWrite } from '../sync/hooks';
 
 const DB_NAME = 'yt2midi';
 const DB_VERSION = 1;
@@ -63,23 +65,58 @@ export class IdbSongStore implements SongStore {
   }
 }
 
+/** 會同步的 meta 欄位（key、size 由內容決定；openedAt 每次開啟都變，不同步） */
+const syncedMeta = (m: SongMeta) =>
+  JSON.stringify([m.name, m.source, m.noteCount, m.duration, m.addedAt, !!m.pinned, m.pinned ? m.pinnedAt ?? null : null, m.sourceInstrument ?? null]);
+
+/** 使用者存入、改名、釘選、刪除時排進同步佇列；只是打開（openedAt）不排（同步引擎直接寫底層，不經過這裡） */
+export class SyncedSongStore implements SongStore {
+  constructor(private readonly inner: SongStore) {}
+  list() {
+    return this.inner.list();
+  }
+  getMeta(key: string) {
+    return this.inner.getMeta(key);
+  }
+  getData(key: string) {
+    return this.inner.getData(key);
+  }
+  async put(meta: SongMeta, data?: SongData) {
+    const old = await this.inner.getMeta(meta.key);
+    await this.inner.put(meta, data);
+    if (!old) noteLocalWrite('song', meta.key, ...(data ? (['put', 'putBlob'] as const) : (['put'] as const)));
+    else if (syncedMeta(old) !== syncedMeta(meta)) noteLocalWrite('song', meta.key, 'put');
+  }
+  async delete(key: string) {
+    await this.inner.delete(key);
+    noteLocalWrite('song', key, 'remove');
+  }
+}
+
 /** 同一頁、跨頁面（轉譜頁存、試聽頁列）共用；存檔後通知清單重新整理 */
 const listeners = new Set<() => void>();
 export const onSongsChanged = (fn: () => void) => (listeners.add(fn), () => void listeners.delete(fn));
 export const notifySongsChanged = () => listeners.forEach((fn) => fn());
 
+let backend: Promise<SongStore | null> | null = null;
 let shared: Promise<SongLibrary | null> | null = null;
 
-/** 瀏覽器的曲庫；不支援 IndexedDB 或打不開（例如部分隱私模式）時回 null，頁面照舊運作，只是不顯示清單 */
-export function songLibrary(): Promise<SongLibrary | null> {
-  shared ??= (async () => {
+/** 底層儲存（同步引擎用，寫入不會排進同步佇列）；打不開回 null */
+export function songBackend(): Promise<SongStore | null> {
+  backend ??= (async () => {
     try {
       if (typeof indexedDB === 'undefined') return null;
-      return new SongLibrary(await IdbSongStore.open());
+      return await IdbSongStore.open();
     } catch (e) {
       console.warn('[songs] IndexedDB unavailable', e);
       return null;
     }
   })();
+  return backend;
+}
+
+/** 瀏覽器的曲庫；不支援 IndexedDB 或打不開（例如部分隱私模式）時回 null，頁面照舊運作，只是不顯示清單 */
+export function songLibrary(): Promise<SongLibrary | null> {
+  shared ??= songBackend().then((s) => (s ? new SongLibrary(new SyncedSongStore(s)) : null));
   return shared;
 }

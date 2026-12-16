@@ -1,0 +1,711 @@
+import {
+  COLLECTION_RULES,
+  emptyState,
+  type ChangesPage,
+  type Collection,
+  type LocalCollection,
+  type LocalItem,
+  type PendingOp,
+  type PutResult,
+  type RemoteItem,
+  type StateSnapshot,
+  type SyncApi,
+  type SyncProgress,
+  type SyncState,
+} from './types';
+
+/**
+ * 雲端同步引擎（docs/account-sync-design.md §7.5）：純邏輯，HTTP（SyncApi）、本機資料（LocalCollection）、
+ * 同步狀態（SyncState）都由平台注入，網頁與之後的 App 共用。
+ *
+ * - 一般同步：先送佇列裡的本機修改（一次一個請求），再依 cursor 拉伺服器的變更。
+ * - 第一次同步（adoption）：先從 0 全部拉下來，再把本機沒有已知 version 的項目用 baseVersion 0 推上去。
+ *   拉的時候不會蓋掉本機還沒同步過的項目；內容一樣就只記下 version，不一樣就交給推送時的衝突規則。
+ * - 刪除只來自使用者自己的動作（佇列裡的 remove）。本機淘汰（TAB 檔上限、裝置滿了）不會送出 DELETE：
+ *   引擎從不因為「本機少了一筆」而刪伺服器的資料。
+ * - 429 RATE_LIMITED、503 SERVER_BUSY：等 Retry-After（沒有就 30 秒）再送同一個請求；網路錯誤、5xx、401：停下來，佇列留著下次再送；
+ *   其他 4xx、507（太大、配額滿了…）：這筆先停放（parked），不擋住後面的，下次載入頁面再試。
+ * - 狀態每改一次就讀出來改完再寫回（不在記憶體留整份），同步途中排進來的修改才不會被覆蓋。
+ */
+
+/** 衝突副本的標題後綴（§7.4） */
+export const CONFLICT_SUFFIX = '（衝突副本）';
+/** 429 沒有 Retry-After 時等多久 */
+export const DEFAULT_RETRY_AFTER_MS = 30_000;
+
+/** SyncApi 的錯誤：HTTP 狀態碼、伺服器的錯誤代碼（{ error: code }）、429 的 Retry-After。網路錯誤用 status 0 */
+export class SyncHttpError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code?: string,
+    readonly retryAfterMs?: number,
+    message?: string,
+  ) {
+    super(message ?? `sync request failed (${status}${code ? ` ${code}` : ''})`);
+    this.name = 'SyncHttpError';
+  }
+}
+
+export type SyncPhase = 'idle' | 'syncing' | 'waiting' | 'error' | 'stopped';
+
+export interface SyncStatus {
+  phase: SyncPhase;
+  /** 這一輪的進度（「同步中 37 / 412」）；沒在同步時沒有 */
+  progress?: SyncProgress;
+  /** 上次成功同步完的時間（epoch ms） */
+  lastSyncAt?: number;
+  /** 最近一次失敗的錯誤代碼（例如 UNAUTHORIZED、NETWORK、QUOTA_EXCEEDED） */
+  error?: string;
+  /** 佇列裡還沒送出的修改數 */
+  pending: number;
+  /** 被伺服器拒絕、先停放的修改數 */
+  parked: number;
+}
+
+export interface SyncEngineOptions {
+  api: SyncApi;
+  state: SyncState;
+  collections: readonly LocalCollection[];
+  /** 這個引擎屬於哪個帳號；狀態裡的帳號不同時整份作廢，重新 adoption */
+  accountId: string;
+  now?: () => number;
+  sleep?: (ms: number) => Promise<void>;
+  /** 衝突副本的新 id */
+  makeId?: () => string;
+  onStatus?: (s: SyncStatus) => void;
+  /** 跨分頁只讓一個同步在跑（網頁用 navigator.locks）；不給就只在這個引擎內單一執行 */
+  lock?: <T>(fn: () => Promise<T>) => Promise<T>;
+  /** 跨分頁保護狀態的讀改寫（名稱要和 lock 不同，不然同步途中會卡住）；不給就只在這個引擎內一個接一個 */
+  stateLock?: <T>(fn: () => Promise<T>) => Promise<T>;
+  /** 401：session 過期或被登出 */
+  onUnauthorized?: () => void;
+  /** 不是 HTTP 的意外錯誤（adapter 讀寫失敗等），給平台記 log */
+  onError?: (e: unknown) => void;
+  /** 本機資料被伺服器的變更改了（UI 可以重讀） */
+  onApplied?: (c: Collection) => void;
+}
+
+export interface SyncOptions {
+  /** 頁面載入後的第一次：被停放的修改放回佇列，並把本機沒同步過的項目推上去 */
+  full?: boolean;
+}
+
+type OpKind = PendingOp['op'];
+
+function defaultId(): string {
+  const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
+  if (typeof c?.randomUUID === 'function') return c.randomUUID();
+  return `s-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/** 物件鍵排序後的 JSON；undefined 的欄位當作沒有 */
+export function stableJson(v: unknown): string {
+  if (v === null || typeof v !== 'object') return JSON.stringify(v) ?? 'null';
+  if (ArrayBuffer.isView(v)) return JSON.stringify(Array.from(v as Uint8Array));
+  if (Array.isArray(v)) return `[${v.map((x) => (x === undefined ? 'null' : stableJson(x))).join(',')}]`;
+  const o = v as Record<string, unknown>;
+  const keys = Object.keys(o)
+    .filter((k) => o[k] !== undefined)
+    .sort();
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${stableJson(o[k])}`).join(',')}}`;
+}
+
+/**
+ * 本機與伺服器的內容算不算一樣：
+ * - chordSheet：標題、內文、樂器一樣就算解決（§7.4），時間不比
+ * - 只能新增或刪除的 collection：同一個 id 就是同一筆
+ * - 其他：整份 data 一樣
+ */
+export function sameContent(c: Collection, a: unknown, b: unknown): boolean {
+  if (COLLECTION_RULES[c].mutability === 'createDelete') return true;
+  if (!a || !b) return a === b;
+  if (c === 'chordSheet') {
+    const x = a as { title?: unknown; text?: unknown; instrument?: unknown };
+    const y = b as { title?: unknown; text?: unknown; instrument?: unknown };
+    return x.title === y.title && x.text === y.text && (x.instrument ?? null) === (y.instrument ?? null);
+  }
+  return stableJson(a) === stableJson(b);
+}
+
+export function conflictTitle(title: string): string {
+  return title.endsWith(CONFLICT_SUFFIX) ? title : `${title}${CONFLICT_SUFFIX}`;
+}
+
+const sameOp = (a: PendingOp, b: Pick<PendingOp, 'op' | 'collection' | 'id'>) => a.op === b.op && a.collection === b.collection && a.id === b.id;
+
+/** 停止這一輪（401、網路錯誤、5xx、被 stop()） */
+class Halt extends Error {
+  constructor(readonly code: string) {
+    super(code);
+  }
+}
+
+const jsonBytes = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length;
+
+export class SyncEngine {
+  private readonly api: SyncApi;
+  private readonly store: SyncState;
+  private readonly adapters = new Map<Collection, LocalCollection>();
+  private readonly now: () => number;
+  private readonly sleep: (ms: number) => Promise<void>;
+  private readonly makeId: () => string;
+  private readonly lock: <T>(fn: () => Promise<T>) => Promise<T>;
+  private readonly stateLock: <T>(fn: () => Promise<T>) => Promise<T>;
+  /** 狀態的讀改寫一個接一個 */
+  private chain: Promise<unknown> = Promise.resolve();
+  private running: Promise<SyncStatus> | null = null;
+  private again = false;
+  private againFull = false;
+  private stopped = false;
+  private status: SyncStatus = { phase: 'idle', pending: 0, parked: 0 };
+  /** 這一輪的進度 */
+  private done = 0;
+  private total = 0;
+
+  constructor(private readonly opts: SyncEngineOptions) {
+    this.api = opts.api;
+    this.store = opts.state;
+    for (const a of opts.collections) this.adapters.set(a.collection, a);
+    this.now = opts.now ?? Date.now;
+    this.sleep = opts.sleep ?? ((ms) => new Promise((r) => (globalThis as unknown as { setTimeout(f: () => void, ms: number): unknown }).setTimeout(r, ms)));
+    this.makeId = opts.makeId ?? defaultId;
+    this.lock = opts.lock ?? ((fn) => fn());
+    this.stateLock = opts.stateLock ?? ((fn) => fn());
+  }
+
+  get accountId() {
+    return this.opts.accountId;
+  }
+
+  getStatus(): SyncStatus {
+    return this.status;
+  }
+
+  // ---------- 狀態 ----------
+
+  /** 讀出狀態（帳號不同就當作空的） */
+  private async read(): Promise<StateSnapshot> {
+    const s = await this.store.load();
+    if (!s || s.accountId !== this.opts.accountId) return emptyState(this.opts.accountId);
+    s.known ??= {};
+    s.pending ??= [];
+    return s;
+  }
+
+  /** 讀、改、寫，一次一個 */
+  private mutate<T>(fn: (s: StateSnapshot) => T): Promise<T> {
+    const run = this.chain.then(() =>
+      this.stateLock(async () => {
+        const s = await this.read();
+        const r = fn(s);
+        await this.store.save(s);
+        this.setCounts(s);
+        return r;
+      }),
+    );
+    this.chain = run.catch(() => {});
+    return run;
+  }
+
+  private snapshot(): Promise<StateSnapshot> {
+    const run = this.chain.then(() => this.stateLock(() => this.read()));
+    this.chain = run.catch(() => {});
+    return run;
+  }
+
+  private setCounts(s: StateSnapshot) {
+    const pending = s.pending.length;
+    const parked = s.parked?.length ?? 0;
+    if (pending !== this.status.pending || parked !== this.status.parked) this.emit({ pending, parked });
+  }
+
+  private emit(patch: Partial<SyncStatus>) {
+    this.status = { ...this.status, ...patch };
+    this.opts.onStatus?.(this.status);
+  }
+
+  private tick(n = 1) {
+    this.done += n;
+    this.emit({ progress: { done: Math.min(this.done, this.total), total: this.total } });
+  }
+
+  private grow(n: number) {
+    this.total += n;
+    this.emit({ progress: { done: this.done, total: this.total } });
+  }
+
+  private static known(s: StateSnapshot, c: Collection, id: string): number | undefined {
+    return s.known[c]?.[id];
+  }
+
+  private static setKnown(s: StateSnapshot, c: Collection, id: string, v: number | undefined) {
+    const m = (s.known[c] ??= {});
+    if (v === undefined) {
+      delete m[id];
+      SyncEngine.setBlob(s, c, id, false);
+    } else m[id] = Math.max(v, m[id] ?? 0);
+  }
+
+  private static hasBlob(s: StateSnapshot, c: Collection, id: string): boolean {
+    return !!s.blobs?.[c]?.[id];
+  }
+
+  private static setBlob(s: StateSnapshot, c: Collection, id: string, on: boolean) {
+    if (!COLLECTION_RULES[c].hasBlob) return;
+    if (on) ((s.blobs ??= {})[c] ??= {})[id] = true;
+    else if (s.blobs?.[c]) delete s.blobs[c]![id];
+  }
+
+  // ---------- 佇列 ----------
+
+  /**
+   * 本機修改了一筆（使用者的動作）：排進佇列。同一筆合併：
+   * remove 取代 put／putBlob；put 取代 remove；已經在佇列裡的只更新時間。
+   */
+  enqueue(c: Collection, id: string, ops: readonly OpKind[]): Promise<void> {
+    return this.mutate((s) => {
+      const t = this.now();
+      for (const op of ops) {
+        if (op === 'remove') s.pending = s.pending.filter((p) => !(p.collection === c && p.id === id && p.op !== 'remove'));
+        if (op === 'put') s.pending = s.pending.filter((p) => !(p.collection === c && p.id === id && p.op === 'remove'));
+        const cur = s.pending.find((p) => sameOp(p, { op, collection: c, id }));
+        if (cur) cur.queuedAt = Math.max(t, cur.queuedAt + 1);
+        else s.pending.push({ op, collection: c, id, queuedAt: t });
+        if (s.parked) s.parked = s.parked.filter((p) => !(p.collection === c && p.id === id));
+      }
+    });
+  }
+
+  /** 送完（或確定不用送）：只有排隊時間沒變才拿掉，送出途中又改的那次還會再送 */
+  private finish(op: PendingOp): Promise<void> {
+    return this.mutate((s) => {
+      s.pending = s.pending.filter((p) => !(sameOp(p, op) && p.queuedAt === op.queuedAt));
+    });
+  }
+
+  private park(op: PendingOp, error: string): Promise<void> {
+    return this.mutate((s) => {
+      s.pending = s.pending.filter((p) => !(sameOp(p, op) && p.queuedAt === op.queuedAt));
+      const parked = (s.parked ??= []).filter((p) => !sameOp(p, op));
+      parked.push({ ...op, error });
+      s.parked = parked;
+    });
+  }
+
+  /** 這一筆是不是已經完整在雲端（meta 與 blob 都送上去了）：TAB 檔淘汰成「雲端」前要確認 */
+  async isInCloud(c: Collection, id: string): Promise<boolean> {
+    const s = await this.snapshot();
+    if (SyncEngine.known(s, c, id) === undefined) return false;
+    if (COLLECTION_RULES[c].hasBlob && !SyncEngine.hasBlob(s, c, id)) return false;
+    return ![...s.pending, ...(s.parked ?? [])].some((p) => p.collection === c && p.id === id);
+  }
+
+  /** 伺服器上的 blob（打開只在雲端的 TAB 檔時） */
+  getBlob(c: Collection, id: string): Promise<Uint8Array> {
+    return this.call(() => this.api.getBlob(c, id));
+  }
+
+  /** 換帳號、登出：整份狀態作廢 */
+  reset(): Promise<void> {
+    return this.mutate((s) => {
+      Object.assign(s, emptyState(this.opts.accountId));
+    });
+  }
+
+  /** 停下來（登出、換帳號）：進行中的請求做完這一個就停 */
+  stop() {
+    this.stopped = true;
+    this.emit({ phase: 'stopped', progress: undefined });
+  }
+
+  // ---------- 執行 ----------
+
+  /** 同步一次。同時只跑一個：跑的途中又被叫，結束後再跑一輪。不會 reject，結果看回傳的狀態 */
+  sync(opts: SyncOptions = {}): Promise<SyncStatus> {
+    if (this.stopped) return Promise.resolve(this.status);
+    if (this.running) {
+      this.again = true;
+      this.againFull ||= !!opts.full;
+      return this.running;
+    }
+    let full = !!opts.full;
+    this.running = (async () => {
+      try {
+        do {
+          this.again = false;
+          const f = full || this.againFull;
+          this.againFull = false;
+          full = false;
+          const ok = await this.lock(() => this.runOnce(f));
+          if (!ok) break;
+        } while (this.again && !this.stopped);
+      } finally {
+        this.running = null;
+      }
+      return this.status;
+    })();
+    return this.running;
+  }
+
+  private async runOnce(full: boolean): Promise<boolean> {
+    this.done = 0;
+    this.total = 0;
+    this.emit({ phase: 'syncing', progress: { done: 0, total: 0 }, error: undefined });
+    try {
+      const s = await this.mutate((s) => {
+        if (full && s.parked?.length) {
+          for (const p of s.parked) if (!s.pending.some((q) => sameOp(q, p))) s.pending.push({ op: p.op, collection: p.collection, id: p.id, queuedAt: p.queuedAt });
+          s.parked = [];
+        }
+        return { adopted: s.adopted };
+      });
+      if (!s.adopted) {
+        await this.adopt();
+      } else {
+        await this.pushAll();
+        const r = await this.pull(false);
+        if (r === 'resync') {
+          // 伺服器已經清掉這台還沒看過的 tombstone：從 0 重拉、和本機比對，不套用刪除（跟 adoption 一樣）
+          await this.mutate((s) => {
+            s.cursor = 0;
+            s.known = {};
+            s.adopted = false;
+          });
+          await this.adopt();
+        } else if (full) {
+          await this.queueUnknown();
+          await this.pushAll();
+        }
+      }
+      this.emit({ phase: 'idle', progress: undefined, lastSyncAt: this.now() });
+      return true;
+    } catch (e) {
+      const code = e instanceof Halt ? e.code : e instanceof SyncHttpError ? e.code ?? `HTTP_${e.status}` : 'ERROR';
+      if (!(e instanceof Halt) && !(e instanceof SyncHttpError)) this.opts.onError?.(e);
+      this.emit({ phase: this.stopped ? 'stopped' : 'error', progress: undefined, error: code });
+      return false;
+    }
+  }
+
+  /** 第一次同步：從 0 全部拉，再推本機沒同步過的 */
+  private async adopt() {
+    await this.pull(true);
+    await this.queueUnknown();
+    await this.mutate((s) => {
+      s.adopted = true;
+    });
+    await this.pushAll();
+  }
+
+  /** 本機沒有已知 version、也不在佇列裡的項目：排進佇列（baseVersion 0） */
+  private async queueUnknown() {
+    const s = await this.snapshot();
+    const add: Array<{ c: Collection; id: string; ops: OpKind[] }> = [];
+    for (const a of this.adapters.values()) {
+      this.checkStop();
+      const rule = COLLECTION_RULES[a.collection];
+      for (const item of await a.list()) {
+        if (SyncEngine.known(s, a.collection, item.id) !== undefined) {
+          // 伺服器上有 meta、還沒確定有 blob（之前 blob 沒送成功）：本機有內容就再送一次
+          if (rule.hasBlob && item.hasBlob && !SyncEngine.hasBlob(s, a.collection, item.id) && !s.pending.some((p) => p.collection === a.collection && p.id === item.id)) {
+            add.push({ c: a.collection, id: item.id, ops: ['putBlob'] });
+          }
+          continue;
+        }
+        if (s.pending.some((p) => p.collection === a.collection && p.id === item.id)) continue;
+        if (s.parked?.some((p) => p.collection === a.collection && p.id === item.id)) continue;
+        add.push({ c: a.collection, id: item.id, ops: rule.hasBlob && item.hasBlob ? ['put', 'putBlob'] : ['put'] });
+      }
+    }
+    if (add.length === 0) return;
+    await this.mutate((s) => {
+      const t = this.now();
+      for (const x of add) for (const op of x.ops) if (!s.pending.some((p) => sameOp(p, { op, collection: x.c, id: x.id }))) s.pending.push({ op, collection: x.c, id: x.id, queuedAt: t });
+    });
+  }
+
+  private checkStop() {
+    if (this.stopped) throw new Halt('STOPPED');
+  }
+
+  /** 送一個請求；429 等一下再送同一個 */
+  private async call<T>(fn: () => Promise<T>): Promise<T> {
+    for (;;) {
+      this.checkStop();
+      try {
+        return await fn();
+      } catch (e) {
+        if (e instanceof SyncHttpError && (e.status === 429 || (e.status === 503 && (e.code === 'SERVER_BUSY' || e.retryAfterMs !== undefined)))) {
+          this.emit({ phase: 'waiting' });
+          await this.sleep(e.retryAfterMs ?? DEFAULT_RETRY_AFTER_MS);
+          this.checkStop();
+          this.emit({ phase: 'syncing' });
+          continue;
+        }
+        if (e instanceof SyncHttpError && e.status === 401) {
+          this.opts.onUnauthorized?.();
+          throw new Halt('UNAUTHORIZED');
+        }
+        if (e instanceof SyncHttpError && (e.status === 0 || e.status >= 500) && e.status !== 507) throw new Halt(e.code ?? (e.status ? `HTTP_${e.status}` : 'NETWORK'));
+        if (!(e instanceof SyncHttpError)) throw new Halt('NETWORK');
+        throw e;
+      }
+    }
+  }
+
+  private adapter(c: Collection) {
+    return this.adapters.get(c);
+  }
+
+  private async getLocal(a: LocalCollection, id: string): Promise<LocalItem | undefined> {
+    if (a.get) return a.get(id);
+    return (await a.list()).find((x) => x.id === id);
+  }
+
+  // ---------- 拉 ----------
+
+  /** 依 cursor 拉；adoption 從 0 開始。回 'resync' 表示要從 0 重來 */
+  private async pull(adoption: boolean): Promise<'ok' | 'resync'> {
+    let cursor = adoption ? 0 : (await this.snapshot()).cursor;
+    for (;;) {
+      const page: ChangesPage = await this.call(() => this.api.changes(cursor));
+      // 從 0 拉時不會漏看 tombstone，伺服器說要 resync 也不用理
+      if (page.resync && !adoption && cursor > 0) return 'resync';
+      this.grow(page.items.length);
+      for (const item of page.items) {
+        this.checkStop();
+        await this.handleRemote(item, adoption);
+        this.tick();
+      }
+      const next = Math.max(cursor, page.cursor);
+      await this.mutate((s) => {
+        s.cursor = next;
+      });
+      cursor = next;
+      if (!page.more) return 'ok';
+    }
+  }
+
+  private async handleRemote(item: RemoteItem, adoption: boolean) {
+    const a = this.adapter(item.collection);
+    if (!a) return; // 這個平台還沒有的 collection（例如瀏覽紀錄）：跳過，cursor 照樣往前
+    const c = item.collection;
+    const s = await this.snapshot();
+    const k = SyncEngine.known(s, c, item.id);
+    if (k !== undefined && item.version <= k) return; // 自己寫的回聲
+    const pending = s.pending.some((p) => p.collection === c && p.id === item.id);
+    const untracked = adoption && k === undefined;
+
+    if (item.deleted) {
+      if (untracked) {
+        // adoption：這台沒看過那次刪除，本機的留著（之後用 baseVersion 0 推回去）
+        await this.mutate((s) => SyncEngine.setKnown(s, c, item.id, undefined));
+        return;
+      }
+      const local = await this.getLocal(a, item.id);
+      if (local) {
+        await a.removeLocal(item.id);
+        this.opts.onApplied?.(c);
+      }
+      await this.mutate((s) => {
+        SyncEngine.setKnown(s, c, item.id, undefined);
+        s.pending = s.pending.filter((p) => !(p.collection === c && p.id === item.id));
+      });
+      return;
+    }
+
+    const local = await this.getLocal(a, item.id);
+    if (!local) {
+      if (pending) return; // 本機剛刪掉、還沒送出：交給 remove 的衝突處理
+      const blob = await this.maybeBlob(a, item, false);
+      this.checkStop();
+      await a.apply(item, blob);
+      this.opts.onApplied?.(c);
+      await this.mutate((s) => {
+        SyncEngine.setKnown(s, c, item.id, item.version);
+        SyncEngine.setBlob(s, c, item.id, item.hasBlob);
+      });
+      return;
+    }
+
+    if (untracked || pending) {
+      // 本機有沒同步過的內容：不能蓋掉。一樣就記下 version；不一樣交給推送時的衝突規則
+      if (!sameContent(c, local.data, item.data)) return;
+      const needBlob = COLLECTION_RULES[c].hasBlob && local.hasBlob && !item.hasBlob;
+      await this.mutate((s) => {
+        SyncEngine.setKnown(s, c, item.id, item.version);
+        SyncEngine.setBlob(s, c, item.id, item.hasBlob);
+        s.pending = s.pending.filter((p) => !(p.collection === c && p.id === item.id && p.op === 'put'));
+        if (needBlob && !s.pending.some((p) => sameOp(p, { op: 'putBlob', collection: c, id: item.id }))) {
+          s.pending.push({ op: 'putBlob', collection: c, id: item.id, queuedAt: this.now() });
+        }
+      });
+      return;
+    }
+
+    const blob = await this.maybeBlob(a, item, local.hasBlob);
+    this.checkStop();
+    await a.apply(item, blob);
+    this.opts.onApplied?.(c);
+    await this.mutate((s) => {
+      SyncEngine.setKnown(s, c, item.id, item.version);
+      SyncEngine.setBlob(s, c, item.id, item.hasBlob);
+    });
+  }
+
+  private async maybeBlob(a: LocalCollection, item: RemoteItem, haveBlob: boolean): Promise<Uint8Array | undefined> {
+    if (!a.eagerBlob || !item.hasBlob || haveBlob || !COLLECTION_RULES[item.collection].hasBlob) return undefined;
+    try {
+      return await this.call(() => this.api.getBlob(item.collection, item.id));
+    } catch (e) {
+      if (e instanceof Halt) throw e;
+      return undefined; // 404 等：先只存 meta（或不建立），之後再拉
+    }
+  }
+
+  // ---------- 推 ----------
+
+  private async pushAll() {
+    const tried = new Set<string>();
+    let counted = new Set<string>();
+    for (;;) {
+      this.checkStop();
+      const s = await this.snapshot();
+      const fresh = s.pending.filter((p) => !counted.has(`${p.op}\u0000${p.collection}\u0000${p.id}\u0000${p.queuedAt}`));
+      if (fresh.length) {
+        this.grow(fresh.length);
+        counted = new Set([...counted, ...fresh.map((p) => `${p.op}\u0000${p.collection}\u0000${p.id}\u0000${p.queuedAt}`)]);
+      }
+      const op = s.pending.find((p) => !tried.has(`${p.op}\u0000${p.collection}\u0000${p.id}\u0000${p.queuedAt}`));
+      if (!op) return;
+      tried.add(`${op.op}\u0000${op.collection}\u0000${op.id}\u0000${op.queuedAt}`);
+      await this.process(op, s);
+      this.tick();
+    }
+  }
+
+  private async process(op: PendingOp, s: StateSnapshot) {
+    const a = this.adapter(op.collection);
+    if (!a) return this.finish(op);
+    try {
+      if (op.op === 'put') await this.pushPut(op, a, s);
+      else if (op.op === 'putBlob') await this.pushBlob(op, a, s);
+      else await this.pushRemove(op, a, s);
+    } catch (e) {
+      if (e instanceof SyncHttpError) {
+        // 400 HASH_MISMATCH、413 QUOTA_EXCEEDED、507 STORAGE_FULL…：先停放，不擋住後面的
+        const code = e.code ?? `HTTP_${e.status}`;
+        this.emit({ error: code });
+        await this.park(op, code);
+        return;
+      }
+      throw e;
+    }
+  }
+
+  private async pushPut(op: PendingOp, a: LocalCollection, s: StateSnapshot) {
+    const c = op.collection;
+    const local = await this.getLocal(a, op.id);
+    if (!local) return this.finish(op); // 已經不在了（刪除會另外排 remove）
+    if (jsonBytes(local.data) > COLLECTION_RULES[c].maxDataBytes) return this.park(op, 'TOO_LARGE');
+    const base = SyncEngine.known(s, c, op.id) ?? 0;
+    const r = await this.call(() => this.api.put(c, op.id, base, local.data));
+    if (r.ok) return this.accept(op, r.version);
+    await this.resolvePutConflict(op, a, local, r.conflict);
+  }
+
+  private async accept(op: PendingOp, version: number, blob?: boolean) {
+    await this.mutate((s) => {
+      SyncEngine.setKnown(s, op.collection, op.id, version);
+      if (blob !== undefined) SyncEngine.setBlob(s, op.collection, op.id, blob);
+      s.pending = s.pending.filter((p) => !(sameOp(p, op) && p.queuedAt === op.queuedAt));
+    });
+  }
+
+  private async resolvePutConflict(op: PendingOp, a: LocalCollection, local: LocalItem, current: RemoteItem) {
+    const c = op.collection;
+    const rule = COLLECTION_RULES[c];
+    if (current.deleted) {
+      // 伺服器上被刪了，但這台有（沒看過那次刪除、或刪除後又改了）：本機的贏，用 baseVersion 0 帶回來
+      const r = await this.call(() => this.api.put(c, op.id, 0, local.data));
+      if (!r.ok) return; // 又衝突：留在佇列，下次再試
+      await this.accept(op, r.version, false); // 從 tombstone 帶回來的沒有 blob
+      if (rule.hasBlob && local.hasBlob) await this.enqueue(c, op.id, ['putBlob']);
+      return;
+    }
+    if (rule.mutability === 'createDelete' || sameContent(c, local.data, current.data)) {
+      // 內容一樣（或只能新增的同一筆）：已經解決，本機改成伺服器那份
+      if (rule.mutability !== 'createDelete') {
+        await a.apply(current);
+        this.opts.onApplied?.(c);
+      }
+      await this.accept(op, current.version, current.hasBlob);
+      if (rule.hasBlob && local.hasBlob && !current.hasBlob) await this.enqueue(c, op.id, ['putBlob']);
+      return;
+    }
+    if (rule.mutability === 'mutable') {
+      // 和弦譜：伺服器那份留在原本的 id；本機的存成新的一筆「（衝突副本）」再推上去，什麼都不會丟
+      if (!a.putLocal) throw new Error(`adapter ${c} needs putLocal for conflict copies`);
+      const copyId = this.makeId();
+      const data = local.data as { title?: unknown };
+      const copy = { ...local.data, title: conflictTitle(typeof data.title === 'string' ? data.title : '') };
+      await a.putLocal(copyId, copy as never);
+      await a.apply(current);
+      this.opts.onApplied?.(c);
+      await this.accept(op, current.version);
+      await this.enqueue(c, copyId, ['put']);
+      return;
+    }
+    // meta 後寫的贏：以伺服器現在的 version 再送一次本機的內容（只重試一次）
+    const r = await this.call(() => this.api.put(c, op.id, current.version, local.data));
+    if (!r.ok) return; // 又衝突：留在佇列
+    await this.accept(op, r.version, current.hasBlob);
+    if (rule.hasBlob && local.hasBlob && !current.hasBlob) await this.enqueue(c, op.id, ['putBlob']);
+  }
+
+  private async pushBlob(op: PendingOp, a: LocalCollection, s: StateSnapshot) {
+    const c = op.collection;
+    if (!COLLECTION_RULES[c].hasBlob) return this.finish(op);
+    // meta 要先在伺服器上（§7.2）。meta 還在佇列：先留著；meta 被停放：blob 也一起停放（之後一起重試）
+    if (SyncEngine.known(s, c, op.id) === undefined) {
+      if (s.parked?.some((p) => p.op === 'put' && p.collection === c && p.id === op.id)) return this.park(op, 'META_PARKED');
+      if (s.pending.some((p) => p.op === 'put' && p.collection === c && p.id === op.id)) return;
+      return this.finish(op);
+    }
+    const bytes = await a.readBlob?.(op.id);
+    if (!bytes) return this.finish(op); // 本機已經沒有內容（被淘汰或刪了）
+    if (bytes.byteLength > COLLECTION_RULES[c].maxBlobBytes) return this.park(op, 'TOO_LARGE');
+    const r: PutResult = await this.call(() => this.api.putBlob(c, op.id, bytes));
+    if (r.ok) return this.accept(op, r.version, true);
+    return this.finish(op);
+  }
+
+  private async pushRemove(op: PendingOp, a: LocalCollection, s: StateSnapshot) {
+    const c = op.collection;
+    const k = SyncEngine.known(s, c, op.id);
+    if (k === undefined) return this.finish(op); // 從沒同步過：伺服器上沒有可刪的
+    const gone = async () =>
+      this.mutate((s) => {
+        SyncEngine.setKnown(s, c, op.id, undefined);
+        s.pending = s.pending.filter((p) => !(sameOp(p, op) && p.queuedAt === op.queuedAt));
+      });
+    let r: PutResult;
+    try {
+      r = await this.call(() => this.api.remove(c, op.id, k));
+    } catch (e) {
+      if (e instanceof SyncHttpError && e.status === 404) return gone(); // 伺服器上沒有這筆（tombstone 也清掉了）：已經算刪了
+      throw e;
+    }
+    if (r.ok) return gone();
+    const current = r.conflict;
+    if (current.deleted) return gone();
+    if (COLLECTION_RULES[c].mutability === 'mutable') {
+      // 和弦譜在別台被改過：保留別台改的那份（什麼都不會丟），本機放回來
+      await a.apply(current);
+      this.opts.onApplied?.(c);
+      return this.accept(op, current.version);
+    }
+    const r2 = await this.call(() => this.api.remove(c, op.id, current.version));
+    if (r2.ok || r2.conflict.deleted) return gone();
+  }
+}

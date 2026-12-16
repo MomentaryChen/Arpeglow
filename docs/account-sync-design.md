@@ -473,9 +473,12 @@ These use the existing in-memory `RateLimiter`:
   at least one item), because song data can be 512 KB each; `more: true` then asks for the next page.
 - Blobs are fetched separately: `GET /api/sync/blobs/:collection/:id` (only when the user opens the
   item or the device has room, see §7.4).
+- An accepted blob upload bumps the item's `version` like any other write, so the item shows up in
+  `changes` again with `hasBlob: true`. That is how other devices learn that the blob has arrived.
 - `resync: true` when `0 < since < accounts.sync_purged_seq`, which means tombstones the device has not
   seen were already removed, **or** when `since > accounts.sync_seq` (the cursor is newer than the
-  server, for example after a database restore). A resync answer is always
+  server, for example after a database restore). A pull from `since=0` already gets everything, so it
+  never needs `resync`. A resync answer is always
   `{ items: [], cursor: 0, more: false, resync: true }`. The client then drops its
   cursor and pulls everything from 0, comparing against local data instead of applying deletes.
   `since = 0` never answers `resync`, so this cannot loop.
@@ -508,14 +511,36 @@ interface SyncApi {            // HTTP, injected: web uses fetch with the sessio
 }
 interface LocalCollection {    // one adapter per collection per platform
   list(): Promise<LocalItem[]>;          // id, data, hasBlob, knownVersion
-  apply(item: RemoteItem): Promise<void>;
+  apply(item: RemoteItem, blob?: Uint8Array): Promise<void>;
   removeLocal(id: string): Promise<void>;
+  get?(id: string): Promise<LocalItem | undefined>;
+  readBlob?(id: string): Promise<Uint8Array | undefined>;   // for uploads
+  putLocal?(id: string, data: unknown): Promise<void>;      // conflict copies (mutable collections)
+  readonly eagerBlob?: boolean;          // true: download the blob while pulling (songs); false: on open (TAB files)
 }
 interface SyncState {          // per device: cursor, accountId, pending-op queue, known versions
   load(): Promise<StateSnapshot>; save(s: StateSnapshot): Promise<void>;
 }
 ```
 
+- The engine is `SyncEngine` in `sync/engine.ts`. API errors are `SyncHttpError(status, code,
+  retryAfterMs)`; a network failure is status 0. Adapters write the stores directly, so changes the
+  engine applies are not queued again. Local writes reach the engine through `web/src/sync/hooks.ts`,
+  which does nothing while signed out.
+- **Queue and errors.** Pending ops are coalesced per item (`remove` replaces `put`/`putBlob`, `put`
+  replaces `remove`). 429 `RATE_LIMITED` and 503 `SERVER_BUSY` wait for `Retry-After` (or 30 s) and
+  retry the same request. A network error, any other 5xx, or 401 stops the run and keeps the queue.
+  A DELETE that gets 404 counts as done. Any other 4xx, 507, or an item over its §7.1 limit is **parked**
+  (`StateSnapshot.parked`): it does not block the queue and is retried on the next page load. A blob
+  upload waits for its meta write and is parked with it.
+- **Blob presence.** `StateSnapshot.blobs` records items whose blob is confirmed on the server (a
+  successful upload, or a pulled `hasBlob: true`). Only those count as "in the cloud" for TAB eviction.
+  The full sync on page load re-queues uploads for known items that have local bytes but no confirmed
+  blob.
+- **Conflict details** beyond §7.4. A `put` that meets a tombstone it did not see is sent again with
+  `baseVersion 0` (local wins, as in adoption). A `remove` of a chord sheet that was edited elsewhere
+  keeps the other device's edit and restores it locally. For other collections the delete is retried
+  once at the current version.
 - **Web state** goes in a new IndexedDB database, `arpeglow-sync`. It never touches the existing
   store schemas (`arpeglow-chord-sheets`, `yt2midi`, `arpeglow-tab-files`, `arpeglow-chord-practice`):
   their versions stay at 1.
@@ -653,7 +678,8 @@ reworded to "only on this device unless you sign in and turn on sync; then kept 
 | `web/src/components/Legal.tsx`: privacy policy (localStorage list, account data, OAuth, history, retention, export, deletion) and terms (user content, takedown, repeat infringers) | UI text |
 | `web/src/chords/ChordHubPage.tsx` (private-mode warning) | UI text, check only |
 | `web/src/chords/sheetStore.ts`, `web/src/chords/practiceRecords.ts`, `web/src/tab/tabFiles.ts`, `web/src/transcribe/songStore.ts` | code comments (G3) |
-| `packages/midi-core/src/chordSheetStore.ts`, `packages/midi-core/src/songBackup.ts` | code comments (G3) |
+| `packages/midi-core/src/chordSheetStore.ts`, `packages/midi-core/src/songBackup.ts`, `packages/midi-core/src/songLibrary.ts` | code comments (G3) |
+| `ChordEditorPage.tsx`, `FindSheetsPage.tsx` (save note), `PracticeHistory.tsx`, `MySongs.tsx`, `MidiPreviewPage.tsx`, `TabPracticePage.tsx`, `Intro.tsx` (privacy, chord-sheet FAQ) | UI text (G3): switches on `useCloudSynced()` (signed in); the signed-out wording is unchanged |
 | `README.md` and `README.zh-TW.md` (TAB section, privacy section, env table) | docs |
 | `CONSENT_VERSION` | bump it when the new policy ships, so users re-consent. It is the `consentVersion` live setting (default `1`); G4 does not change the default, the owner raises it at launch |
 | Per-page notes that say 「不會上傳」 (not uploaded): `ChordEditorPage.tsx`, `FindSheetsPage.tsx` (save note), `PracticeHistory.tsx`, `MySongs.tsx`, `MidiPreviewPage.tsx`, `TabPracticePage.tsx`, `Intro.tsx` (privacy and chord-sheet FAQ items) | UI text. Still true while signed out, so G4 left them. G3 makes them account-aware (for example with `useAccount()`) when sync ships. Audio, microphone and MIDI-input notes stay as they are |

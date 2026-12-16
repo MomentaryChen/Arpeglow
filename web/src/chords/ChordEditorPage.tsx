@@ -9,6 +9,7 @@ import { SheetPreview } from './SheetPreview';
 import { editHref, playHref } from './ChordHubPage';
 import { exportFileName, IMPORT_ACCEPT, sheetTitle, titleFromFileName, transposeText } from '@arpeglow/midi-core/sheetText';
 import './chordLibrary.css';
+import { useCloudSynced } from '../sync/status';
 
 const LEAVE_PROMPT = '還沒儲存的修改會不見，確定要離開嗎？';
 
@@ -24,6 +25,7 @@ function currentId(): string | null {
 
 /** /chords/edit（新增）與 /chords/edit?id=…（編輯） */
 export function ChordEditorPage({ profile }: { profile: InstrumentProfile }) {
+  const synced = useCloudSynced();
   const instrument: SheetInstrument | undefined =
     profile.id === 'guitar' || profile.id === 'ukulele' ? profile.id : undefined;
   const [store, setStore] = useState<SheetStore | null>(null);
@@ -196,7 +198,8 @@ export function ChordEditorPage({ profile }: { profile: InstrumentProfile }) {
         </p>
         <h1>{id ? '編輯和弦譜' : '新增和弦譜'}</h1>
         <p className="chord-notice" role="note">
-          只貼上你有權使用的和弦譜。和弦譜只存在這台裝置上，不會上傳。
+          只貼上你有權使用的和弦譜。
+          {synced ? '和弦譜存在這台裝置上，並私人同步到你的帳號，只有你看得到。' : '和弦譜只存在這台裝置上，不會上傳。'}
         </p>
       </header>
 
