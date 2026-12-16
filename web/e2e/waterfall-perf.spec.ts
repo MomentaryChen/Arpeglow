@@ -11,6 +11,7 @@
  *   WATERFALL_EFFECTS=full    先把「簡潔特效」設成 full / simple，量完確認沒有被自動改掉
  *   WATERFALL_VIEW_OFF=1      關掉瀑布量對照組
  *   WATERFALL_NAMES=letter    音符上標音名（letter / solfege，預設不標）
+ *   WATERFALL_FINGERS=1       音符上標建議指法（預設不標）
  *   E2E_PORT=5393             同時有別的 worktree 在跑 e2e 時換個埠
  * PR 裡的數字：THROTTLE=1、SEEK=200，桌機與手機、開與關交錯各跑三次取中位數。
  */
@@ -60,14 +61,15 @@ function instrument() {
 async function openDense(page: Page, theme: 'dark' | 'light', effects?: 'simple' | 'full') {
   await page.route('**/api/**', (route) => route.fulfill({ status: 503, json: { error: 'e2e: no backend' } }));
   await page.addInitScript(
-    ([t, e, n]) => {
+    ([t, e, n, f]) => {
       localStorage.setItem('yt2midi.theme', t!);
       if (e) localStorage.setItem('yt2midi.fallEffects', e);
       else localStorage.removeItem('yt2midi.fallEffects');
       if (n) localStorage.setItem('yt2midi.noteNames', n);
       else localStorage.removeItem('yt2midi.noteNames');
+      localStorage.setItem('yt2midi.pianoFingering', f ? 'on' : 'off');
     },
-    [theme, effects, process.env.WATERFALL_NAMES] as const,
+    [theme, effects, process.env.WATERFALL_NAMES, process.env.WATERFALL_FINGERS] as const,
   );
   await page.addInitScript(instrument);
   await page.goto('/midi');
