@@ -468,6 +468,7 @@ export default function MidiPreviewPage() {
             title={midi.name.replace(/\.midi?$/i, '')}
             practiceKey={midi.practiceKey}
             sourceInstrument={midi.sourceInstrument ?? null}
+            pedal={midi.pedal}
           />
         )}
       </section>

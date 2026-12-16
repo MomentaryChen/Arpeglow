@@ -23,6 +23,7 @@ import {
 import { getAudioContext } from './audio';
 import { scheduleClick } from './metronome';
 import { bestRate, saveRhythmScore, scoreFrom, type RhythmScore } from './rhythmScores';
+import { TakeRecorder } from '@arpeglow/midi-core/takeCompare';
 import { notesForHand } from './listenHand';
 import {
   arrangeForPractice,
@@ -300,8 +301,10 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
   /** 已經回報過結束的那一輪（sessionRef 的 id） */
   const passReported = useRef('');
   /** 節奏模式最近按的鍵（ctx 是減掉延遲後的 AudioContext 秒）：循環回到 A 時帶進新的一輪 */
-  const recentPresses = useRef<{ pitch: number; ctx: number }[]>([]);
+  const recentPresses = useRef<{ pitch: number; ctx: number; velocity: number }[]>([]);
   const players = usePlayers(on);
+  /** 這一輪實際彈的音與踏板（練完「看對照」用，只在記憶體）。換一輪（session 換了）自己清空 */
+  const [takeRec] = useState(() => new TakeRecorder());
   const [, bump] = useReducer((x: number) => x + 1, 0);
   const posRef = useRef(position);
   posRef.current = position;
@@ -348,7 +351,12 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
     recentPresses.current = [];
     if (!c || !recent.length) return;
     const olds = recent.map((x) => ({ ...x, song: old.songAt + (x.ctx - old.ctxAt) * old.rate }));
-    for (const x of carryAcrossWrap(p, olds, range)) p.play(x.pitch, c.songAt + (x.ctx - c.ctxAt) * c.rate, false);
+    for (const x of carryAcrossWrap(p, olds, range)) {
+      const t = c.songAt + (x.ctx - c.ctxAt) * c.rate;
+      const kind = p.play(x.pitch, t, false).kind;
+      // 帶進新的一輪的鍵也記進這一輪的對照（sessionRef 已經是新的一輪）
+      if (kind !== 'ignored') takeRec.press(sessionRef.current, x.pitch, t, x.velocity, kind, performance.now());
+    }
   }
 
   /** 按鍵的 timeStamp → 歌曲時間（減掉延遲）。時鐘還沒開始走時可以是負的差，照樣算早 */
@@ -717,16 +725,24 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
           const t = stampToSong(stamp);
           if (t === null) return;
           const ctxT = stampToCtx(getAudioContext(), stamp) - latencyRef.current / 1000;
-          recentPresses.current = [...recentPresses.current.filter((x) => ctxT - x.ctx <= CARRY_WINDOW_SEC), { pitch: e.pitch, ctx: ctxT }];
-          if (p.play(e.pitch, t).kind !== 'ignored') bump();
+          recentPresses.current = [...recentPresses.current.filter((x) => ctxT - x.ctx <= CARRY_WINDOW_SEC), { pitch: e.pitch, ctx: ctxT, velocity: e.velocity }];
+          const kind = p.play(e.pitch, t).kind;
+          takeRec.press(sessionRef.current, e.pitch, t, e.velocity, kind, performance.now());
+          if (kind !== 'ignored') bump();
         } else if (e.type === 'noteoff') {
+          takeRec.release(sessionRef.current, e.pitch, stampToSong(stamp), performance.now());
           if (p.release(e.pitch)) bump();
+        } else if (e.type === 'sustain') {
+          const t = stampToSong(stamp);
+          if (t !== null) takeRec.pedal(sessionRef.current, e.down, e.value, t);
         }
         return;
       }
       if (e.type === 'noteon') {
         const step = p.current;
         const r = p.press(e.pitch, performance.now());
+        // 等待模式沒有早晚：記在按下時的播放位置，長度用真實按住的時間 × 速度
+        takeRec.press(sessionRef.current, e.pitch, posRef.current, e.velocity, r, performance.now(), Math.max(0.25, rateRef.current));
         if (r === 'ignored') return;
         // 比播放線早彈完這一組：播放線直接跳到這一組
         if (r === 'step' && step && step.waitAt > posRef.current) {
@@ -738,7 +754,10 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
         if (p.finished) endPass('end');
         bump();
       } else if (e.type === 'noteoff') {
+        takeRec.release(sessionRef.current, e.pitch, null, performance.now());
         if (p.release(e.pitch)) bump();
+      } else if (e.type === 'sustain') {
+        takeRec.pedal(sessionRef.current, e.down, e.value, posRef.current);
       }
     });
   }, [on]);
@@ -808,6 +827,8 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
     chooseMethod,
     practice: p,
     sessionId: sessionRef.current,
+    /** 這一輪實際彈的音與踏板（看對照用） */
+    take: () => takeRec.take(sessionRef.current),
     players,
     wrong: p?.wrong ?? NO_WRONG,
     // 節奏模式不停下來等
@@ -1032,6 +1053,7 @@ export function PracticeResult({
   songTitle,
   spots,
   onSpot,
+  extra,
 }: {
   state: PracticeState;
   stats: PracticeStats;
@@ -1041,9 +1063,11 @@ export function PracticeResult({
   spots: { pitch: number; at: number }[];
   /** 把 A–B 設在那一拍並跳過去 */
   onSpot: (at: number) => void;
+  /** 放在錯音清單下面的東西（例如「看對照」） */
+  extra?: ReactNode;
 }) {
   const groups = groupSpots(spots);
-  if (state.rhythm) return <RhythmResult state={state} rhythm={state.rhythm} songKey={songKey} groups={groups} onSpot={onSpot} />;
+  if (state.rhythm) return <RhythmResult state={state} rhythm={state.rhythm} songKey={songKey} groups={groups} onSpot={onSpot} extra={extra} />;
   return (
     <div className="practice-result" role="status">
       <div className="practice-result-title">練習完成</div>
@@ -1085,6 +1109,7 @@ export function PracticeResult({
           </ul>
         </div>
       )}
+      {extra}
       <button className="btn primary" onClick={state.restart}>
         再練一次
       </button>
@@ -1118,12 +1143,14 @@ function RhythmResult({
   songKey,
   groups,
   onSpot,
+  extra,
 }: {
   state: PracticeState;
   rhythm: RhythmPractice;
   songKey?: string | null;
   groups: { at: number; pitches: number[] }[];
   onSpot: (at: number) => void;
+  extra?: ReactNode;
 }) {
   const s = rhythm.rhythmStats();
   const [before, setBefore] = useState<RhythmScore[] | null>(null);
@@ -1170,6 +1197,7 @@ function RhythmResult({
           </ul>
         </div>
       )}
+      {extra}
       <button className="btn primary" onClick={state.restart}>
         再練一次
       </button>

@@ -1149,6 +1149,22 @@ body:has(.preview.stage-full) { overflow: hidden; }
 .rhythm-tally { font-variant-numeric: tabular-nums; }
 .rhythm-latency .calibration-status:empty { display: none; }
 
+/* 彈完對照（TakeCompare.tsx）與琴上的踏板狀態 */
+.take-compare { margin: 0 0 12px; }
+.take-view { margin-top: 8px; }
+.take-hint { margin: 0 0 4px; }
+.take-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 6px; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+.take-legend li { display: inline-flex; align-items: center; gap: 5px; }
+.take-swatch { width: 14px; height: 8px; border-radius: 2px; }
+.take-swatch.hollow { border: 1.5px dashed; }
+.take-scroll { overflow-x: auto; overflow-y: hidden; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
+.take-scroll canvas { position: sticky; left: 0; display: block; }
+/* 滿版時成績卡只佔 28%：打開對照時放寬，不然對照圖擠在小捲動框裡 */
+.preview.stage-full .practice-result:has(.take-view),
+.preview:fullscreen .practice-result:has(.take-view) { max-height: 60%; }
+.pedal-indicator { padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted, inherit); white-space: nowrap; }
+.pedal-indicator.on { border-color: var(--warn-text); color: var(--warn-text); font-weight: 700; }
+
 /* 跟彈練習的分數紀錄 */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .btn.small { padding: 4px 10px; font-size: 13px; }

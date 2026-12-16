@@ -20,6 +20,8 @@ import { detectTempo } from '@arpeglow/midi-core/tempo';
 import { assumedTiming, type Timing } from '@arpeglow/midi-core/timing';
 import { loopAroundMiss, loopRange, PLAYBACK_RATES, stepNoteEnd, transposeNotes, type PlaybackRate } from '@arpeglow/midi-core/playback'; // pragma: allowlist secret
 import { Waterfall, waterfallAutoSimple } from './Waterfall';
+import { PedalIndicator, TakeCompare } from './TakeCompare';
+import { pedalSpans, type PedalEvent } from '@arpeglow/midi-core/recording';
 import { pianoFingering } from '@arpeglow/midi-core/pianoFingering'; // pragma: allowlist secret
 import { loadPianoFingering, savePianoFingering } from './pianoFingers';
 import { FALL_BASE_PX, FALL_SPEEDS, STAGE_ZOOMS, clampStageZoom, loadFallSpeed, saveFallSpeed, loadFallEffects, saveFallEffects, loadNoteNames, saveNoteNames, type NoteNames, loadCountIn, loadListenHand, loadMetronome, loadRate, loadStageZoom, loadTranspose, loadVolume, saveCountIn, saveListenHand, saveMetronome, saveRate, saveStageZoom, saveTranspose, saveVolume, type ListenHand } from './transportPrefs';
@@ -61,6 +63,8 @@ interface Props {
   fixedInstrument?: 'guitar' | 'ukulele' | null;
   /** TAB 檔自己的指法；回 null（例如移調後對不上）就用程式推算的 */
   fingeringFor?: ((notes: Note[]) => Fingering | null) | null;
+  /** 曲子的延音踏板（CC64）事件：瀑布右邊畫踏板條、彈完對照也畫一條。沒有就不畫 */
+  pedal?: PedalEvent[];
 }
 
 type PianoState = 'loading' | 'ready' | 'failed';
@@ -116,7 +120,7 @@ function loadViews(): Set<View> {
  * MIDI 試聽：播放列 + 可各自開關的檢視（五線譜、瀑布、卷簾）+ 88 鍵鍵盤。轉譜結果和使用者上傳的 MIDI 共用。
  * 換一首曲子請用 key 讓元件重新掛載；notes 在播放中改變（例如調轉譜參數）會從目前位置接著播。
  */
-export function MidiPreview({ notes, duration, original = null, timing, title, bpm: bpmProp, onBpm, bpmEstimated = false, practiceKey, sourceInstrument = null, fixedInstrument = null, fingeringFor = null }: Props) {
+export function MidiPreview({ notes, duration, original = null, timing, title, bpm: bpmProp, onBpm, bpmEstimated = false, practiceKey, sourceInstrument = null, fixedInstrument = null, fingeringFor = null, pedal }: Props) {
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(0);
   const [mixSynth, setMixSynth] = useState(true);
@@ -181,6 +185,8 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   const bpm = bpmProp ?? ownBpm ?? autoBpm ?? 120;
   const estimated = bpmProp !== undefined ? bpmEstimated : ownBpm === null && autoBpm !== null;
   const heard = useMemo(() => transposeNotes(notes, semitones), [notes, semitones]);
+  /** 踏板踩著的區間（移調不影響） */
+  const songPedal = useMemo(() => (pedal?.length ? pedalSpans(pedal, duration) : null), [pedal, duration]);
   const loop = loopRange(markA, markB);
   const rateRef = useRef<number>(rate);
   rateRef.current = rate;
@@ -999,6 +1005,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
             <>
               {metroToggle}
               <CoachStatus loop={practiceLoop} />
+              {hub.inputId !== null && <PedalIndicator down={hub.pedal} />}
             </>
           }
         />
@@ -1012,6 +1019,18 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           songTitle={title}
           spots={practice.practice.missSpots()}
           onSpot={jumpToMiss}
+          extra={
+            practice.instrument === 'piano' && (
+              <TakeCompare
+                practice={practice.practice}
+                sessionId={practice.sessionId}
+                take={practice.take}
+                notes={stageNotes}
+                songPedal={songPedal}
+                onSpot={jumpToMiss}
+              />
+            )
+          }
         />
       )}
       <div className="stage-views">
@@ -1076,6 +1095,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
               effects={fallFx}
               onAutoSimple={onFallAutoSimple}
               labels={nameLabels}
+              pedal={songPedal}
               fingers={pianoFingers}
             />
           ) : undefined
