@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { getConfig, PRACTICE_PLAYER_KEY } from '../api';
+import { setUnreadNotices } from './noticeBadge';
 
 /**
  * 選用登入在前端的唯一入口（docs/account-sync-design.md §5.7.1）。
@@ -132,16 +133,18 @@ export function createAccountSession(env: AccountEnv) {
       res = null;
     }
     if (res?.ok) {
-      const body = (await res.json().catch(() => null)) as { account?: { id?: unknown } } | null;
+      const body = (await res.json().catch(() => null)) as { account?: { id?: unknown }; notices?: { unread?: unknown } } | null;
       const id = typeof body?.account?.id === 'string' ? body.account.id : null;
       if (id) {
         remember(id);
+        setUnreadNotices(body?.notices?.unread);
         set({ status: 'signedIn', accountId: id, providers, ...(signin ? { signin } : {}) });
         return;
       }
     }
     // 401 = 確定沒登入；網路錯誤或 5xx 不確定，先當沒登入，但不動記下的帳號（不清練習人）
     if (res?.status === 401) remember(null);
+    setUnreadNotices(0);
     set({ status: 'signedOut', providers, ...(signin ? { signin } : {}) });
   }
 
@@ -187,6 +190,7 @@ export function createAccountSession(env: AccountEnv) {
       const res = await env.fetch('/api/account/logout', { method: 'POST', credentials: 'same-origin' });
       if (!res.ok && res.status !== 401) throw new Error(`登出失敗（${res.status}）`);
       remember(null);
+      setUnreadNotices(0);
       set({ status: state.status === 'off' ? 'off' : 'signedOut', providers: state.providers });
       if (opts.clearDevice) await clearDevice();
     },

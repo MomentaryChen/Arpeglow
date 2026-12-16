@@ -10,6 +10,7 @@ import { Reports } from './tabs/Reports';
 import { Blocklist } from './tabs/Blocklist';
 import { Featured } from './tabs/Featured';
 import { CacheTab } from './tabs/Cache';
+import { Accounts } from './tabs/Accounts';
 import { Settings } from './tabs/Settings';
 import { Audit } from './tabs/Audit';
 import { Users } from './tabs/Users';
@@ -192,6 +193,7 @@ function Shell({ user, onLoggedOut }: { user: AdminUser; onLoggedOut: (msg: stri
         {tab === 'reports' && <Reports />}
         {tab === 'blocklist' && <Blocklist />}
         {tab === 'featured' && <Featured />}
+        {tab === 'accounts' && <Accounts />}
         {tab === 'cache' && <CacheTab />}
         {tab === 'settings' && <Settings />}
         {tab === 'audit' && <Audit />}

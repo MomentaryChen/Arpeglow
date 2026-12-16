@@ -687,6 +687,8 @@ GROUP BY 1 ORDER BY 2 DESC;
 | POST | `/api/privacy/delete` | 使用者刪除自己的匿名使用紀錄（不含帳號資料） |
 | POST | `/api/account/claim` | Header `X-Visitor-Id`。把這個瀏覽器的匿名練習人歸到登入的帳號；可重複呼叫。回傳 `{practicePlayers}` |
 | POST | `/api/account/delete` | Body `{"confirm":"DELETE"}`。刪除登入的帳號與它擁有的一切，清掉 session cookie；204。沒帶確認字樣回 400 `CONFIRM_REQUIRED` |
+| GET | `/api/account/notices` | 登入帳號的站內通知（下架等），`{items, unread}` |
+| POST | `/api/account/notices/:id/read` | 把自己的一則通知標成已讀；204 |
 | GET | `/api/admin/reports?status=open` | 檢舉清單 🔒 |
 | POST | `/api/admin/reports/:id/resolve` | 結案（封鎖或駁回）🔒 |
 | GET / POST | `/api/admin/blocklist` | 封鎖清單 / 直接封鎖 🔒 |
@@ -697,6 +699,8 @@ GROUP BY 1 ORDER BY 2 DESC;
 | GET / POST | `/api/admin/users`… | 管理者帳號 🔒 |
 | GET | `/api/admin/audit` | 稽核紀錄 🔒 |
 | GET / PUT / DELETE | `/api/admin/settings/:key` | 線上設定 🔒 |
+| GET | `/api/admin/accounts/:id` | 用完整的帳號代號查一個使用者帳號：同步的和弦譜、曲子、TAB 檔的 metadata（看不到內容）、下架紀錄、通知 🔒 |
+| POST | `/api/admin/accounts/:id/takedown`、`lift`、`close` | 依權利人通知移除項目（使用者會收到站內通知）、解除移除、停用重複侵權的帳號 🔒 |
 
 🔒 = 需要管理後台登入後的 session cookie（`docs/admin-design.md`）
 

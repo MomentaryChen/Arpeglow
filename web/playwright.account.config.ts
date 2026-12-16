@@ -44,6 +44,8 @@ export default defineConfig({
         // 網址一定要是瀏覽器看到的 Vite 網址：callback 導回、stub 登入頁、CSRF 的 Origin 檢查都用它
         PUBLIC_ORIGIN: BASE_URL,
         AUTH_STUB: '1',
+        // 管理 API 的 Origin 檢查比對 Host，Vite proxy 會改 Host（同開發時的設定，下架通知的 e2e 用）
+        ADMIN_ALLOWED_ORIGINS: BASE_URL,
         NODE_ENV: 'test',
         COOKIE_SECURE: '0',
       },

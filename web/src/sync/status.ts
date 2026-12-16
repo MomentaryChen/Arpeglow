@@ -58,6 +58,7 @@ export function syncStatusText(s: SyncUiStatus): string | null {
   if (!s.active) return null;
   if (s.phase === 'syncing' || s.phase === 'waiting') return s.progress && s.progress.total > 0 ? `同步中 ${s.progress.done} / ${s.progress.total}` : '同步中';
   if (s.phase === 'error') return s.error === 'NETWORK' ? '同步暫停（連不上伺服器）' : '同步失敗，稍後會再試';
+  if (s.parked > 0 && s.error === 'TAKEN_DOWN') return `有 ${s.parked} 筆沒辦法同步（已依權利人通知從雲端移除，請看帳號頁的通知）`;
   if (s.parked > 0) return `有 ${s.parked} 筆沒辦法同步（空間不足或檔案太大）`;
   return '已同步';
 }

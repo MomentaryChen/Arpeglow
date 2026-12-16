@@ -48,6 +48,14 @@
 .acct-identities { list-style: none; padding-left: 0; }
 .acct-identities li { padding: 6px 0; }
 
+/* 未讀的站內通知（下架等，§10.1） */
+.acct-dot { position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--danger-solid); }
+.acct-notices { list-style: none; padding-left: 0; }
+.acct-notices > li { margin: 8px 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; }
+.acct-notices > li.unread { border-color: var(--danger-border); background: var(--danger-bg); }
+.acct-notice-body { margin: 6px 0; white-space: pre-wrap; }
+.acct-id { user-select: all; word-break: break-all; }
+
 /* 手機：只顯示圖示（名稱在 aria-label），導覽列才不會多擠出一行 */
 @media (max-width: 600px) {
   .acct-btn { width: 38px; padding: 0; justify-content: center; }

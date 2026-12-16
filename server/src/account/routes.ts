@@ -8,6 +8,7 @@ import { accountCookies, accountCsrfHook, ACCOUNT_SESSION_COOKIE, LOGIN_COOKIE, 
 import { STUB_SUBJECT_RE } from './providers/stub.js';
 import { AccountStore } from './store.js';
 import { SyncStore } from '../sync/store.js';
+import { TakedownStore } from './takedown.js';
 
 export type AccountRouteDeps = Pick<RouteDeps, 'db' | 'account' | 'limits'>;
 
@@ -31,6 +32,8 @@ export const SIGNIN_ERROR_CODES = [
   'SERVER_ERROR',
   // G7（連結第二個 provider）會用到
   'IDENTITY_IN_USE',
+  // 帳號因重複侵權被停用（§10.1）：同一個登入身分不能再登入
+  'ACCOUNT_CLOSED',
 ] as const;
 export type SigninErrorCode = (typeof SIGNIN_ERROR_CODES)[number];
 
@@ -140,8 +143,10 @@ export function registerAccountRoutes(app: FastifyInstance, deps: AccountRouteDe
         }
         const token = await db.tx(async (c) => {
           const { accountId } = await AccountStore.findOrCreateAccount(c, provider.id, identity.subject, identity.tenant ?? null);
+          if (await AccountStore.isClosed(c, accountId)) return null;
           return AccountStore.createSession(c, accountId, 'web');
         });
+        if (!token) return fail('ACCOUNT_CLOSED');
         return reply.header('Set-Cookie', [cookies.session(token), cookies.clearLogin()]).redirect(`${origin}${returnTo}#signin=ok`, 302);
       } catch (err) {
         req.log.error({ err: (err as Error).message }, '[account] 登入時發生錯誤');
@@ -167,7 +172,9 @@ export function registerAccountRoutes(app: FastifyInstance, deps: AccountRouteDe
     const info = await db.exec((p) => AccountStore.accountInfo(p, accountId));
     if (!info) throw new AppError(401, 'UNAUTHORIZED', '請先登入');
     const bytes = await db.exec((p) => SyncStore.usageBytes(p, accountId));
-    return { account: info, usage: { bytes, quota: account.config.accountQuotaBytes } };
+    // 未讀的站內通知（下架等，§10.1）：帳號選單顯示提示用
+    const unread = await db.exec((p) => TakedownStore.unreadCount(p, accountId));
+    return { account: info, usage: { bytes, quota: account.config.accountQuotaBytes }, notices: { unread } };
   });
 
   /** 登出：刪掉這個 session。已經沒登入也回 204（前端重試或多個分頁同時登出都不會出錯） */

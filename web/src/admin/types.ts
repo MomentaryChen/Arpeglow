@@ -169,3 +169,32 @@ export interface PurgeResult {
   memory: number;
   database: number | null;
 }
+
+// ---------- 使用者帳號：下架通知與停用（docs/account-sync-design.md §10.1）----------
+
+export type TakedownCollection = 'chordSheet' | 'song' | 'tabFile';
+
+export interface AccountNotice {
+  id: number;
+  kind: 'takedown' | 'takedown_lifted' | 'account_closed';
+  body: string;
+  refs: Array<{ collection: string; id: string; title: string | null }>;
+  createdAt: string;
+  readAt: string | null;
+}
+
+/** GET /api/admin/accounts/:id：只有 metadata，沒有內容 */
+export interface AdminAccountView {
+  account: {
+    id: string;
+    createdAt: string;
+    lastSeenAt: string;
+    closedAt: string | null;
+    closedReason: string | null;
+    identities: Array<{ provider: string; createdAt: string }>;
+    usageBytes: number;
+  };
+  items: Array<{ collection: TakedownCollection; id: string; title: string | null; size: number; updatedAt: string }>;
+  takedowns: Array<{ collection: string; id: string; title: string | null; createdAt: string; noticeId: number | null }>;
+  notices: AccountNotice[];
+}

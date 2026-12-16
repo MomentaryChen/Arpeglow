@@ -687,6 +687,8 @@ GROUP BY 1 ORDER BY 2 DESC;
 | POST | `/api/privacy/delete` | User deletes their own anonymous usage records (not account data) |
 | POST | `/api/account/claim` | Header `X-Visitor-Id`. Attaches this browser's anonymous practice players to the signed-in account; idempotent. Returns `{practicePlayers}` |
 | POST | `/api/account/delete` | Body `{"confirm":"DELETE"}`. Deletes the signed-in account and everything it owns, clears the session cookie; 204. 400 `CONFIRM_REQUIRED` without the confirmation |
+| GET | `/api/account/notices` | In-app notices for the signed-in account (takedowns), `{items, unread}` |
+| POST | `/api/account/notices/:id/read` | Mark one of your own notices read; 204 |
 | GET | `/api/admin/reports?status=open` | Report list 🔒 |
 | POST | `/api/admin/reports/:id/resolve` | Resolve (block or dismiss) 🔒 |
 | GET / POST | `/api/admin/blocklist` | Blocklist / block directly 🔒 |
@@ -697,6 +699,8 @@ GROUP BY 1 ORDER BY 2 DESC;
 | GET / POST | `/api/admin/users`… | Admin accounts 🔒 |
 | GET | `/api/admin/audit` | Audit log 🔒 |
 | GET / PUT / DELETE | `/api/admin/settings/:key` | Live settings 🔒 |
+| GET | `/api/admin/accounts/:id` | Look up a user account by exact id: metadata of synced chord sheets, songs and TAB files (never content), takedowns, notices 🔒 |
+| POST | `/api/admin/accounts/:id/takedown`, `lift`, `close` | Remove items after a rights holder's notice (user gets an in-app notice), lift a removal, close a repeat infringer's account 🔒 |
 
 🔒 = requires an admin console session cookie (`docs/admin-design.md`)
 

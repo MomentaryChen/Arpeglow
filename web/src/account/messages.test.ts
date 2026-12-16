@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { formatBytes, formatDate, providerName, signInLabel, signinMessage } from './messages.ts';
+import { formatBytes, formatDate, noticeRefText, noticeTitle, providerName, signInLabel, signinMessage } from './messages.ts';
 
 // 與 server/src/account/routes.ts 的 SIGNIN_ERROR_CODES 一致（web 不 import server 的程式）
-const SIGNIN_ERROR_CODES = ['FLOW_EXPIRED', 'STATE_MISMATCH', 'ACCESS_DENIED', 'PROVIDER_ERROR', 'TOKEN_INVALID', 'SERVER_ERROR', 'IDENTITY_IN_USE'];
+const SIGNIN_ERROR_CODES = ['FLOW_EXPIRED', 'STATE_MISMATCH', 'ACCESS_DENIED', 'PROVIDER_ERROR', 'TOKEN_INVALID', 'SERVER_ERROR', 'IDENTITY_IN_USE', 'ACCOUNT_CLOSED'];
 const FALLBACK = signinMessage({ ok: false, code: 'UNKNOWN' });
 
 describe('登入提示文字', () => {
@@ -47,5 +47,19 @@ describe('格式', () => {
     assert.equal(formatBytes(1500), '2 KB');
     assert.equal(formatBytes(1.5 * 1024 * 1024), '1.5 MB');
     assert.equal(formatBytes(50 * 1024 * 1024), '50 MB');
+  });
+});
+
+describe('站內通知文字（§10.1）', () => {
+  test('種類 → 標題；不認得的給一般標題', () => {
+    assert.equal(noticeTitle('takedown'), '已依權利人通知從雲端移除');
+    assert.equal(noticeTitle('account_closed'), '帳號已停用');
+    assert.equal(noticeTitle('takedown_lifted'), '已解除移除，可以再同步');
+    assert.equal(noticeTitle('other'), '通知');
+  });
+  test('項目：類別 + 標題；沒有標題用 id', () => {
+    assert.equal(noticeRefText({ collection: 'chordSheet', id: 's-1', title: '月亮代表我的心' }), '和弦譜「月亮代表我的心」');
+    assert.equal(noticeRefText({ collection: 'song', id: 'abc', title: null }), '曲子「abc」');
+    assert.equal(noticeRefText({ collection: 'tabFile', id: 'x', title: '  ' }), 'TAB 檔「x」');
   });
 });

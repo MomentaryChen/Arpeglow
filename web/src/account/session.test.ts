@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { PRACTICE_PLAYER_KEY } from '../api.ts';
 import { ACCOUNT_KEY, createAccountSession, parseSigninHash, type AccountEnv, type AccountState } from './session.ts';
+import { getUnreadNotices } from './noticeBadge.ts';
 
 type Reply = { status: number; body?: unknown } | Error;
 
@@ -234,5 +235,25 @@ describe('account session', () => {
     s.onAccountChange(() => void n++);
     await s.refresh();
     assert.equal(n, 0);
+  });
+});
+
+describe('未讀通知數（§10.1）', () => {
+  test('/me 的 notices.unread 設定提示點；不算帳號改變；登出歸零', async () => {
+    const { s } = setup({ me: { status: 200, body: { account: { id: 'acc-n', createdAt: 'x', identities: [] }, notices: { unread: 2 } } } });
+    let changes = 0;
+    s.onAccountChange(() => void changes++);
+    await s.init();
+    assert.equal(getUnreadNotices(), 2);
+    assert.equal(changes, 1);
+    await s.refresh();
+    assert.equal(changes, 1, '通知數不是帳號改變，不能觸發同步');
+    await s.signOut({ clearDevice: false });
+    assert.equal(getUnreadNotices(), 0);
+  });
+  test('舊伺服器沒有 notices 欄位：0', async () => {
+    const { s } = setup({ me: ME('acc-old') });
+    await s.init();
+    assert.equal(getUnreadNotices(), 0);
   });
 });

@@ -28,6 +28,8 @@ export class FakeSyncServer {
   /** 接下來的請求依序丟出這些錯誤 */
   readonly faults: Error[] = [];
   pageLimit = 200;
+  /** 管理者依權利人通知下架的項目（§10.1）：寫入一律 451 TAKEN_DOWN */
+  readonly takenDown = new Set<string>();
 
   private key(c: Collection, id: string) {
     return `${c}/${id}`;
@@ -77,6 +79,7 @@ export class FakeSyncServer {
 
   put(c: Collection, id: string, baseVersion: number, data: unknown): PutResult {
     this.gate(`put ${c}/${id} ${baseVersion}`);
+    if (this.takenDown.has(this.key(c, id))) throw new SyncHttpError(451, 'TAKEN_DOWN');
     const cur = this.rows.get(this.key(c, id));
     const ok = (cur && cur.version === baseVersion) || (!cur && baseVersion === 0) || (cur?.deleted && baseVersion === 0);
     // 沒有這筆但 baseVersion > 0：伺服器回一個代替的 tombstone（version 0）
@@ -96,6 +99,7 @@ export class FakeSyncServer {
 
   putBlob(c: Collection, id: string, bytes: Uint8Array): PutResult {
     this.gate(`putBlob ${c}/${id}`);
+    if (this.takenDown.has(this.key(c, id))) throw new SyncHttpError(451, 'TAKEN_DOWN');
     const cur = this.rows.get(this.key(c, id));
     if (!cur || cur.deleted) throw new SyncHttpError(404, 'NOT_FOUND');
     if (cur.blob) return { ok: true, version: cur.version }; // 同樣內容：不動
@@ -122,6 +126,18 @@ export class FakeSyncServer {
     cur.data = null;
     cur.blob = null;
     return { ok: true, version: cur.version };
+  }
+
+  /** 管理者下架（§10.1）：不管 baseVersion 變成 tombstone（新的 version），之後寫入一律 451 */
+  takedown(c: Collection, id: string) {
+    const cur = this.rows.get(this.key(c, id));
+    if (cur && !cur.deleted) {
+      cur.version = ++this.seq;
+      cur.deleted = true;
+      cur.data = null;
+      cur.blob = null;
+    }
+    this.takenDown.add(this.key(c, id));
   }
 
   /** 每日清 tombstone 的工作：清掉後比這個舊的 cursor 要 resync */

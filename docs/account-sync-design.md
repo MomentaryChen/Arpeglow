@@ -85,6 +85,10 @@ edited. **Numbers are pre-assigned so parallel groups do not collide:**
 | `007_sync.sql` | G2 | `accounts.sync_seq`, `sync_items` |
 | `008_*` | reserved for G6 (only if needed) | |
 | `009_*` | reserved for G7 (only if needed) | |
+| `010_takedown_notices.sql` | G9 | `accounts.closed_at`, `closed_reason`, `account_notices`, `sync_takedowns` ([§10.1](#101-takedown-notices-and-closing-accounts-g9)) |
+
+`server/src/migrate.test.ts` allows only the reserved numbers 008 and 009 to be missing; any other
+gap fails the test.
 
 ### 4.1 `006_accounts.sql` (G0)
 
@@ -176,11 +180,13 @@ route; `server/src/errors.ts`).
 | `GET /api/auth/:provider/start?returnTo=/path` | none | Starts the web sign-in and redirects (302) to the provider |
 | `GET /api/auth/:provider/start?link=1&returnTo=…` | session | Links a second provider to the current account (G7). Until G7 it returns 400 `LINK_NOT_SUPPORTED` |
 | `GET /api/auth/:provider/callback?code&state` | login-flow cookie or `state` | Finishes sign-in (see §5.2 and §5.3) |
-| `GET /api/account/me` | session | `{ account: { id, createdAt, identities: [{ provider, createdAt }] }, usage: { bytes, quota } }`, or 401 `UNAUTHORIZED` |
+| `GET /api/account/me` | session | `{ account: { id, createdAt, identities: [{ provider, createdAt }] }, usage: { bytes, quota }, notices: { unread } }`, or 401 `UNAUTHORIZED` (`notices` added by G9) |
 | `POST /api/account/logout` | session cookie (optional) | Deletes this session and clears the cookie. 204, also when already signed out |
 | `POST /api/account/claim` with header `X-Visitor-Id` | session | Attaches this visitor's anonymous piano practice players to the account ([§6](#6-claiming-anonymous-data)). `{ practicePlayers: n }` |
 | `DELETE /api/account/identities/:provider` | session | Unlinks a provider. 409 `LAST_IDENTITY` if it is the only one (G7) |
 | `POST /api/account/delete` `{ confirm: "DELETE" }` | session | Deletes the account and everything owned by it, and clears the session cookie. 204. A missing or different `confirm` gives 400 `CONFIRM_REQUIRED` (G4; `server/src/account/delete.ts`) |
+| `GET /api/account/notices` | session | In-app notices, newest first (at most 100): `{ items: [{ id, kind, body, refs: [{ collection, id, title }], createdAt, readAt }], unread }` ([§10.1](#101-takedown-notices-and-closing-accounts-g9)) |
+| `POST /api/account/notices/:id/read` | session | Marks one of the account's own notices read. 204; 404 `NOT_FOUND` for another account's notice or an unknown id |
 | `GET /api/account/export` | session | Streams all synced items **and the account's piano practice players and sessions** as NDJSON (`Content-Disposition: attachment`). Blobs are base64. It must stream row by row (see the memory limit in §7.6). Line types, in order: one `{"type":"account",…}`, then `syncItem` (live items only, `"blob": "<base64>"` or `null`), `practicePlayer`, `practiceSession` (columns in camelCase). Limited by `syncRead` |
 
 `:provider` is one of the enabled providers. Unknown or disabled providers get 404.
@@ -202,7 +208,8 @@ route; `server/src/errors.ts`).
      the provider's error. The codes are `FLOW_EXPIRED` (no flow cookie, unknown, used or older
      than 10 minutes), `STATE_MISMATCH`, `ACCESS_DENIED` (the user cancelled at the provider),
      `PROVIDER_ERROR`, `TOKEN_INVALID` (any §5.4 check failed; the exact check is only logged),
-     `SERVER_ERROR`, and later `IDENTITY_IN_USE` (G7). The list is `SIGNIN_ERROR_CODES` in
+     `SERVER_ERROR`, `ACCOUNT_CLOSED` (the identity belongs to a closed account, §10.1; no session is
+     created), and later `IDENTITY_IN_USE` (G7). The list is `SIGNIN_ERROR_CODES` in
      `server/src/account/routes.ts`.
    - `returnTo` is also rejected (becomes `/`) when it contains a backslash or a control
      character, and any `#…` in it is dropped.
@@ -422,7 +429,9 @@ These use the existing in-memory `RateLimiter`:
   - the stored item is a **tombstone** and `baseVersion = 0`. This brings it back, for example when
     a song deleted earlier is imported again (same content hash).
 
-  Otherwise the result is 409 with the current item. When the server has no row at all (never
+  Otherwise the result is 409 with the current item. **Exception (G9):** an item the operator took
+  down ([§10.1](#101-takedown-notices-and-closing-accounts-g9)) is refused with 451 `TAKEN_DOWN`
+  whatever `baseVersion` is, before any of these rules; blob uploads for it get the same answer. When the server has no row at all (never
   created, or its tombstone was already purged) and `baseVersion > 0`, `current` is a synthetic
   tombstone with `version: 0`, so the client can re-create it with `baseVersion = 0`. For blob-carrying
   collections the meta item is written first and the blob after it. Pull reports `hasBlob`, so
@@ -603,6 +612,7 @@ Every error is `{ error: "<CODE>", message?: "…" }` (409 also carries `current
 | 413 | `PAYLOAD_TOO_LARGE` | `data` or blob over its §7.1 limit | no |
 | 413 | `TOO_MANY_ITEMS` | collection is at its item limit | no |
 | 413 | `QUOTA_EXCEEDED` | account quota | no |
+| 451 | `TAKEN_DOWN` | the item was taken down after a rights holder's notice (§10.1); the engine parks it | no (retried once per page load, so a lifted takedown re-uploads) |
 | 429 | `RATE_LIMITED` | per-account limiter (§5.9); `Retry-After` | yes, after `Retry-After` |
 | 503 | `SERVER_BUSY` | blob semaphore queue full or wait too long; `Retry-After` | yes, after `Retry-After` |
 | 507 | `STORAGE_FULL` | whole-server cap, blob uploads only | later |
@@ -663,9 +673,111 @@ its own variables to the example file).
    channel. These are the conditions for the hosting-provider safe harbour in Taiwan's Copyright Act,
    Chapter VI-1. A US DMCA agent registration is optional, if US users matter. **Have the final terms
    reviewed by someone who knows Taiwanese copyright law before launch.**
-   The terms (G4) promise that the user is told. There is no e-mail and no in-app notice yet, so the
-   operator has no channel to reach a signed-in user; one is needed before launch.
+   The terms (G4) promise that the user is told. There is no e-mail, so the user is told in the app
+   ([§10.1](#101-takedown-notices-and-closing-accounts-g9), G9).
 5. **User control.** Users can export, delete their account, and clear their history.
+
+### 10.1 Takedown notices and closing accounts (G9)
+
+Accounts have no e-mail (§2), so the operator reaches a user only through **in-app notices**. The
+admin tool acts on one account at a time and sees metadata, never content.
+
+**How the admin finds the account.** Only by its exact id (UUID). There is deliberately **no search**
+across accounts by title, content or hash: synced content is a private locker, and a search would let
+an admin browse it. The `/account` page shows the user their 「帳號代號」 (account id) with a copy
+button, and the user gives it when contacting support (for example to dispute a removal). A rights
+holder normally cannot see private content; when a notice still identifies an account (the user
+shared the id, or a court order names it), the id comes with the notice. A notice that does not
+identify an account cannot be acted on, and the admin answers the rights holder that way. This is the
+least invasive option: the admin never sees which accounts hold a given work.
+
+**Data (`010_takedown_notices.sql`).**
+
+```sql
+ALTER TABLE accounts ADD COLUMN closed_at timestamptz;
+ALTER TABLE accounts ADD COLUMN closed_reason text;
+
+CREATE TABLE account_notices (
+  id          bigserial PRIMARY KEY,
+  account_id  uuid NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  kind        text NOT NULL,                 -- 'takedown' | 'takedown_lifted' | 'account_closed'
+  body        text NOT NULL,                 -- the admin's reason, at most 1,000 characters
+  refs        jsonb NOT NULL DEFAULT '[]',   -- [{ collection, id, title }]
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  read_at     timestamptz
+);
+
+CREATE TABLE sync_takedowns (                -- outlives the 400-day tombstone purge
+  account_id  uuid NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  collection  text NOT NULL,
+  item_id     text NOT NULL,
+  title       text,                          -- snapshot; the tombstone has no data
+  notice_id   bigint REFERENCES account_notices(id) ON DELETE SET NULL,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (account_id, collection, item_id)
+);
+```
+
+**Admin API** (session + CSRF per `docs/admin-design.md`; registered after `registerAdmin`, so the
+check uses the matched route). Every call, including the lookup, writes one `admin_audit` row with
+target `account:<id>`.
+
+| Method and path | Body | Result | Audit action |
+|---|---|---|---|
+| `GET /api/admin/accounts/:id` | – | `{ account: { id, createdAt, lastSeenAt, closedAt, closedReason, identities, usageBytes }, items: [{ collection, id, title, size, updatedAt }], takedowns: [{ collection, id, title, createdAt, noticeId }], notices: Notice[] }`. 400 `INVALID_ACCOUNT_ID`, 404 `ACCOUNT_NOT_FOUND` | `account.lookup` |
+| `POST /api/admin/accounts/:id/takedown` | `{ items: [{ collection, id }], reason }` (1–100 items) | `{ noticeId, removed, items: refs }`. 400 `REASON_REQUIRED` / `INVALID_ITEMS`, 404 `ITEM_NOT_FOUND` (the whole batch is refused), 409 `ACCOUNT_CLOSED` | `account.takedown` |
+| `POST /api/admin/accounts/:id/lift` | `{ collection, id, reason }` | 204; 404 when the item is not taken down | `account.takedown_lift` |
+| `POST /api/admin/accounts/:id/close` | `{ reason, confirm: "CLOSE" }` | `{ closedAt, removedItems }`. 400 `CONFIRM_REQUIRED` / `REASON_REQUIRED`, 409 `ACCOUNT_CLOSED` | `account.close` |
+
+- **Only hosted content is listed or removable:** `chordSheet`, `song` and `tabFile`. `history`
+  (browsing history) and `chordPractice` are not works and are never shown to the admin.
+- The list is selected with `data->>'title'` / `data->>'name'` (truncated to 200 characters), `size`
+  and `updated_at`. `data` and `blob` are never read by these endpoints.
+
+**Takedown** runs in one transaction: lock the account row, snapshot each item's title, turn it into
+a tombstone with a **new version** (whatever its `baseVersion`; `sync_bytes` drops by its size), insert
+a `sync_takedowns` row, write one `takedown` notice whose `body` is the admin's reason and whose
+`refs` name the items, and write the audit row. Devices that already synced the item pull the
+tombstone and delete their copy (§7.4). An item that is already a tombstone (the user deleted it) is
+still recorded, so it cannot come back.
+
+**Re-upload after takedown.** A device that never saw the delete (adoption on an old device, §7.5)
+would normally bring the item back with `baseVersion = 0`. For a taken-down item the server answers
+451 `TAKEN_DOWN` to item PUTs and blob PUTs, whatever the `baseVersion`. The engine treats it like
+any other 4xx: the op is **parked**, the local copy stays on the device (it is the user's own
+device), the rest of the queue continues, and the sync status reads 「已依權利人通知從雲端移除」 (removed
+after a rights holder's notice). The parked op is retried once per page load, which is what lets a
+**lifted** takedown (for example after a counter-notice that the rights holder did not follow up)
+re-upload without user action. The block is keyed by `(account, collection, item id)`: songs and TAB
+files are content hashes, so the same file is blocked; a chord sheet copied into a new sheet gets a
+new id and is not blocked automatically (repeat infringement is handled by closing the account).
+
+**Closing an account (repeat infringer).** We close instead of deleting, because deleting the row
+would also delete the identity and the same `(provider, sub)` could sign up again. Closing:
+
+- keeps the `accounts` row (with `closed_at`, `closed_reason`), its `account_identities`, its notices
+  and its `sync_takedowns` rows;
+- deletes its sessions, pending link flows, **all** `sync_items` rows (tombstones included), and its
+  practice players (and their sessions), and sets `sync_bytes = 0` (the global cap sums it);
+- writes an `account_closed` notice as the record of what the user was told.
+
+`resolveSession` ignores sessions of closed accounts, and the sign-in callback refuses a closed
+account's identity with `#signin=error&code=ACCOUNT_CLOSED` without creating a session; the web app
+shows 「這個帳號因多次侵權已被停用…」 (this account was closed for repeated infringement). That
+message is how a closed user is told, because they can no longer reach `/account`. G7's linking finds
+the identity on the closed account and fails with `IDENTITY_IN_USE`. Reopening is a manual database
+change; there is no endpoint for it.
+
+**User side.** `/api/account/me` returns `notices.unread`. The account button shows a red dot and the
+menu shows 「有 n 則未讀通知」 (n unread notices) linking to `/account`, which lists notices (kind,
+items, reason, date, a 「我知道了」 (got it) button that marks one read) and the account id. The list
+and the id live in `web/src/account/Notices.tsx`, inside the lazily loaded account page; the badge
+count is a separate store (`web/src/account/noticeBadge.ts`) so it does not count as an account
+change for sync.
+
+**Retention.** Notices and takedown records live as long as the account. User account deletion
+removes them with everything else (so deleting and recreating an account starts clean; repeat
+infringement is then judged on new notices). Admin audit rows follow `AUDIT_RETENTION_DAYS`.
 
 ### Wording checklist (owner: G4 unless noted)
 
@@ -773,6 +885,7 @@ in a follow-up commit on its own branch.
 | **G6** Personal history | Local store, `history` collection adapter, 「最近看過」 UI, settings switch, privacy text paragraph | `008` if needed |
 | **G7** Microsoft + linking | `microsoft` provider (issuer per `tid`), `link=1`, unlink, `IDENTITY_IN_USE`, `LAST_IDENTITY` | `009` if needed |
 | **G8** End-to-end hardening | Full Playwright suite (headless) across sign-in, sync, sign-out, deletion; load check of blob limits on the 256 MB container | – |
+| **G9** Takedown notices | In-app notices, admin takedown / lift / close account, `TAKEN_DOWN` re-upload block, account id on `/account` (§10.1) | `010` |
 
 ### Launch checklist
 
