@@ -67,7 +67,9 @@ export function csrfProtectedPath(url: string): boolean {
  */
 export function accountCsrfHook(allowed: ReadonlySet<string>) {
   return async (req: FastifyRequest, reply: FastifyReply) => {
-    if (SAFE_METHODS.has(req.method) || !csrfProtectedPath(req.url)) return;
+    // 用比對到的路由樣板判斷，不用原始網址：/api/%61ccount/... 解碼後一樣會進 /api/account 的路由
+    const path = req.routeOptions?.url ?? req.url;
+    if (SAFE_METHODS.has(req.method) || !csrfProtectedPath(path)) return;
     reply.header('Cache-Control', 'no-store');
     if (!originAllowed(req.headers.origin, allowed)) {
       return reply.code(403).send({ error: 'BAD_ORIGIN', message: '請求來源不被允許' });
@@ -76,7 +78,7 @@ export function accountCsrfHook(allowed: ReadonlySet<string>) {
     if (!hasBody) return;
     const ct = req.headers['content-type'] ?? '';
     const json = /^application\/json\s*(;|$)/i.test(ct);
-    const octet = req.url.startsWith('/api/sync/blobs/') && /^application\/octet-stream\s*(;|$)/i.test(ct);
+    const octet = path.startsWith('/api/sync/blobs/') && /^application\/octet-stream\s*(;|$)/i.test(ct);
     if (!json && !octet) {
       return reply.code(415).send({ error: 'UNSUPPORTED_MEDIA_TYPE', message: 'Content-Type 必須是 application/json' });
     }

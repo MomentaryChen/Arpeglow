@@ -1,6 +1,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { accountCookies, csrfProtectedPath, originAllowed, sanitizeReturnTo } from './http.js';
+import Fastify from 'fastify';
+import { accountCookies, accountCsrfHook, csrfProtectedPath, originAllowed, sanitizeReturnTo } from './http.js';
 import { publicSigninCode } from './routes.js';
 
 describe('sanitizeReturnTo', () => {
@@ -73,4 +74,39 @@ test('publicSigninCode：ID token 的細節不外露', () => {
   assert.equal(publicSigninCode('PROVIDER_ERROR'), 'PROVIDER_ERROR');
   assert.equal(publicSigninCode('TOKEN_ENDPOINT_500'), 'PROVIDER_ERROR');
   assert.equal(publicSigninCode('IDENTITY_IN_USE'), 'IDENTITY_IN_USE');
+});
+
+describe('accountCsrfHook', () => {
+  async function app() {
+    const a = Fastify();
+    a.addContentTypeParser('application/octet-stream', { parseAs: 'buffer' }, (_r, body, done) => done(null, body));
+    a.addHook('onRequest', accountCsrfHook(new Set(['https://a.test'])));
+    a.post('/api/account/logout', async (_r, reply) => reply.code(204).send());
+    a.put('/api/sync/blobs/:collection/:id', async (_r, reply) => reply.code(200).send({ version: 1 }));
+    a.post('/api/practice/x', async (_r, reply) => reply.code(204).send());
+    await a.ready();
+    return a;
+  }
+  test('網址編碼繞不過去（依比對到的路由判斷）', async () => {
+    const a = await app();
+    for (const url of ['/api/account/logout', '/api/%61ccount/logout', '/api/account/logout/', '/api/account/logout?x=1']) {
+      const r = await a.inject({ method: 'POST', url, headers: { origin: 'https://evil.example' } });
+      assert.equal(r.statusCode, 403, url);
+    }
+    const ok = await a.inject({ method: 'POST', url: '/api/%61ccount/logout', headers: { origin: 'https://a.test' } });
+    assert.equal(ok.statusCode, 204);
+  });
+  test('blob 上傳接受 application/octet-stream，其他路徑不接受', async () => {
+    const a = await app();
+    const headers = { origin: 'https://a.test', 'content-type': 'application/octet-stream' };
+    const blob = await a.inject({ method: 'PUT', url: '/api/sync/blobs/song/abc', headers, payload: Buffer.from([1]) });
+    assert.equal(blob.statusCode, 200);
+    const other = await a.inject({ method: 'POST', url: '/api/account/logout', headers, payload: Buffer.from([1]) });
+    assert.equal(other.statusCode, 415);
+    assert.equal(JSON.parse(other.body).error, 'UNSUPPORTED_MEDIA_TYPE');
+  });
+  test('其他路徑不檢查', async () => {
+    const a = await app();
+    assert.equal((await a.inject({ method: 'POST', url: '/api/practice/x', headers: { origin: 'https://evil.example' } })).statusCode, 204);
+  });
 });

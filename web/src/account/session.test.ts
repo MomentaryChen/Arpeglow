@@ -226,4 +226,13 @@ describe('account session', () => {
     await gone.s.signOut({ clearDevice: false });
     assert.equal(gone.s.getAccount().status, 'signedOut');
   });
+
+  test('refresh 結果沒變：不通知', async () => {
+    const { s } = setup({ me: ME('acc-1') });
+    await s.init();
+    let n = 0;
+    s.onAccountChange(() => void n++);
+    await s.refresh();
+    assert.equal(n, 0);
+  });
 });

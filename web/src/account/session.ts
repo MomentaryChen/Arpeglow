@@ -54,6 +54,17 @@ export function parseSigninHash(hash: string): SigninResult | null {
   return { ok: false, code: code || 'UNKNOWN' };
 }
 
+export function sameState(a: AccountState, b: AccountState): boolean {
+  return (
+    a.status === b.status &&
+    a.accountId === b.accountId &&
+    a.providers.length === b.providers.length &&
+    a.providers.every((p, i) => p === b.providers[i]) &&
+    a.signin?.ok === b.signin?.ok &&
+    a.signin?.code === b.signin?.code
+  );
+}
+
 export function createAccountSession(env: AccountEnv) {
   let state: AccountState = OFF;
   const changeListeners = new Set<(next: AccountState, prev: AccountState) => void>();
@@ -63,6 +74,8 @@ export function createAccountSession(env: AccountEnv) {
 
   function set(next: AccountState) {
     const prev = state;
+    // 內容沒變就不通知（例如別的分頁觸發 refresh 但帳號沒換），訂閱者（同步）才不會白跑
+    if (sameState(prev, next)) return;
     state = next;
     for (const fn of storeListeners) fn();
     for (const fn of changeListeners) {
@@ -233,8 +246,9 @@ export const clearDevice = () => defaultSession().clearDevice();
 export const signIn = (provider: string) => defaultSession().signIn(provider);
 export const signOut = (opts: { clearDevice: boolean }) => defaultSession().signOut(opts);
 export const refreshAccount = () => defaultSession().refresh();
+const subscribeAccount = (cb: () => void) => defaultSession().subscribe(cb);
 
 /** React hook：登入狀態改變時重新 render */
 export function useAccount(): AccountState {
-  return useSyncExternalStore((cb) => defaultSession().subscribe(cb), getAccount, getAccount);
+  return useSyncExternalStore(subscribeAccount, getAccount, getAccount);
 }
