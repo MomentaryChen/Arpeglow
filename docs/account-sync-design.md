@@ -178,7 +178,7 @@ route; `server/src/errors.ts`).
 | `POST /api/account/logout` | session cookie (optional) | Deletes this session and clears the cookie. 204, also when already signed out |
 | `POST /api/account/claim` with header `X-Visitor-Id` | session | Attaches this visitor's anonymous piano practice players to the account ([§6](#6-claiming-anonymous-data)). `{ practicePlayers: n }` |
 | `DELETE /api/account/identities/:provider` | session | Unlinks a provider. 409 `LAST_IDENTITY` if it is the only one (G7) |
-| `POST /api/account/delete` `{ confirm: "DELETE" }` | session | Deletes the account and everything owned by it. 204 |
+| `POST /api/account/delete` `{ confirm: "DELETE" }` | session | Deletes the account and everything owned by it, and clears the session cookie. 204. A missing or different `confirm` gives 400 `CONFIRM_REQUIRED` (G4; `server/src/account/delete.ts`) |
 | `GET /api/account/export` | session | Streams all synced items **and the account's piano practice players and sessions** as NDJSON (`Content-Disposition: attachment`). Blobs are base64. It must stream row by row (see the memory limit in §7.6) |
 
 `:provider` is one of the enabled providers. Unknown or disabled providers get 404.
@@ -358,6 +358,13 @@ These use the existing in-memory `RateLimiter`:
   It is **idempotent** and safe to call on every sign-in.
 - A player already owned by **another** account is left alone. If a second person signs in on the
   same browser, only players created while nobody was signed in are claimed.
+- The route is registered with the practice routes (`server/src/routes/practice.ts`, G4). Claiming
+  does not check `MAX_PLAYERS`: nothing is lost, and an account over the cap only stops creating new
+  players until some are deleted.
+- Web (G4, `web/src/practiceClaim.ts`): subscribed before `initAccount()`, it calls claim when the
+  state becomes signed in with a new account id, and only when a visitor id already exists (none
+  before consent). Practice API calls wait for an in-flight claim, so the player list never shows
+  up empty and makes the UI create a duplicate player.
 - Ownership in the practice routes:
   - **Signed in:** a player is visible when `account_id = $acc`. New players get `account_id`
     directly. The player cap (`MAX_PLAYERS = 20`) counts per account.
@@ -568,6 +575,8 @@ its own variables to the example file).
    channel. These are the conditions for the hosting-provider safe harbour in Taiwan's Copyright Act,
    Chapter VI-1. A US DMCA agent registration is optional, if US users matter. **Have the final terms
    reviewed by someone who knows Taiwanese copyright law before launch.**
+   The terms (G4) say the user is told "for example with a notice at their next sign-in". No such
+   notice exists yet; until one is built, the operator has no channel to reach a signed-in user.
 5. **User control.** Users can export, delete their account, and clear their history.
 
 ### Wording checklist (owner: G4 unless noted)
@@ -583,7 +592,8 @@ reworded to "only on this device unless you sign in and turn on sync; then kept 
 | `web/src/chords/sheetStore.ts`, `web/src/chords/practiceRecords.ts`, `web/src/tab/tabFiles.ts`, `web/src/transcribe/songStore.ts` | code comments (G3) |
 | `packages/midi-core/src/chordSheetStore.ts`, `packages/midi-core/src/songBackup.ts` | code comments (G3) |
 | `README.md` and `README.zh-TW.md` (TAB section, privacy section, env table) | docs |
-| `CONSENT_VERSION` | bump it when the new policy ships, so users re-consent |
+| `CONSENT_VERSION` | bump it when the new policy ships, so users re-consent. It is the `consentVersion` live setting (default `1`); G4 does not change the default, the owner raises it at launch |
+| Per-page notes that say 「不會上傳」 (not uploaded): `ChordEditorPage.tsx`, `FindSheetsPage.tsx` (save note), `PracticeHistory.tsx`, `MySongs.tsx`, `MidiPreviewPage.tsx`, `TabPracticePage.tsx`, `Intro.tsx` (privacy and chord-sheet FAQ items) | UI text. Still true while signed out, so G4 left them. G3 makes them account-aware (for example with `useAccount()`) when sync ships. Audio, microphone and MIDI-input notes stay as they are |
 
 ## 11. Backups (G5; required before launch)
 
