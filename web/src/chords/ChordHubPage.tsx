@@ -6,6 +6,7 @@ import { sheetStore } from './sheetStore';
 import { formatEdited, summarize } from '@arpeglow/midi-core/sheetText';
 import { PracticeLine, PracticeRecordsFooter, usePracticeSummaries } from './PracticeHistory';
 import type { SourceSummary } from './practiceRecords';
+import { onSyncApplied } from '../sync/status';
 import './chordLibrary.css';
 
 const PREVIEW_CHORDS = 6;
@@ -48,8 +49,16 @@ export function ChordHubPage({ profile }: { profile: InstrumentProfile }) {
       setStore(s);
       void reload(s);
     });
+    // 雲端同步改了清單：重讀
+    const off = onSyncApplied((c) => {
+      if (c !== 'chordSheet') return;
+      void sheetStore().then((s) => {
+        if (alive) void reload(s);
+      });
+    });
     return () => {
       alive = false;
+      off();
       clearTimeout(undoTimer.current);
     };
   }, []);

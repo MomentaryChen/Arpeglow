@@ -1,12 +1,17 @@
 /**
- * TAB 指彈「最近開過的檔案」：存在瀏覽器的 IndexedDB，資料只在這台裝置上，不會上傳。
+ * TAB 指彈「最近開過的檔案」：存在瀏覽器的 IndexedDB。沒登入時資料只在這台裝置上；登入並開啟同步後，
+ * 也會私人保存在伺服器上，只有自己看得到（docs/account-sync-design.md §7）。
  *
  * 資料庫 `arpeglow-tab-files`、版本 1、object store `files`、keyPath `id`，沒有索引。
  * 每筆：id（檔案內容的雜湊）、name（檔名）、kind（'tab' | 'midi'）、size（位元組）、
- * bytes（檔案內容 ArrayBuffer）、track（上次選的音軌，沒有是 null）、addedAt、openedAt（毫秒時間戳）。
- * 最多留 MAX_TAB_FILES 筆，超過就刪掉最久沒開的。
+ * bytes（檔案內容 ArrayBuffer）、track（上次選的音軌，沒有是 null）、addedAt、openedAt（毫秒時間戳），
+ * 以及 cloud（true = 內容只在雲端，bytes 是空的，打開時再下載）。
+ * 本機最多留 MAX_TAB_FILES 個有內容的檔案，超過就淘汰最久沒開的：已經在雲端的只拿掉內容、留下 meta（「雲端」），
+ * 其他的從這台刪掉。淘汰不是使用者刪除，不會刪掉雲端上的（§7.4）。
  * 打不開 IndexedDB（例如部分隱私模式）時改用記憶體版：這次開著的頁面還能用，重新整理就沒了。
  */
+
+import { isInCloud, noteLocalWrite } from '../sync/hooks';
 
 export type TabFileKind = 'tab' | 'midi';
 
@@ -20,6 +25,8 @@ export interface TabFileRecord {
   track: number | null;
   addedAt: number;
   openedAt: number;
+  /** 內容只在雲端（被淘汰，或從別台同步過來）：bytes 是空的，打開時要先下載 */
+  cloud?: boolean;
 }
 
 /** 清單不需要檔案內容 */
@@ -71,19 +78,34 @@ export class TabFileStore {
       openedAt: t,
     };
     await this.backend.put(record);
+    // 同步：新的檔案送 meta 和內容；只是再開一次（openedAt）不送；從雲端下載回來的內容雲端本來就有
+    if (!old) noteLocalWrite('tabFile', record.id, 'put', 'putBlob');
+    else if (old.name !== record.name || old.kind !== record.kind || old.track !== record.track) noteLocalWrite('tabFile', record.id, 'put');
     const all = await this.list();
-    for (const extra of all.slice(MAX_TAB_FILES)) await this.backend.delete(extra.id);
+    for (const extra of all.filter((m) => !m.cloud).slice(MAX_TAB_FILES)) await this.evict(extra.id);
     return record;
+  }
+
+  /** 超過上限：已經完整在雲端的只拿掉內容（標成雲端），其他的從這台刪掉。都不會刪雲端上的 */
+  private async evict(id: string): Promise<void> {
+    const rec = await this.backend.get(id);
+    if (rec && (await isInCloud('tabFile', id))) await this.backend.put({ ...rec, bytes: new ArrayBuffer(0), cloud: true });
+    else await this.backend.delete(id);
   }
 
   /** 記住選的音軌 */
   async setTrack(id: string, track: number): Promise<void> {
     const old = await this.backend.get(id);
-    if (old) await this.backend.put({ ...old, track });
+    if (old && old.track !== track) {
+      await this.backend.put({ ...old, track });
+      noteLocalWrite('tabFile', id, 'put');
+    }
   }
 
-  delete(id: string): Promise<void> {
-    return this.backend.delete(id);
+  /** 使用者刪除：有同步時雲端上的也一起刪 */
+  async delete(id: string): Promise<void> {
+    await this.backend.delete(id);
+    noteLocalWrite('tabFile', id, 'remove');
   }
 }
 
@@ -149,17 +171,24 @@ export class IdbTabFileBackend implements TabFileBackend {
   }
 }
 
+let backend: Promise<{ backend: TabFileBackend; persistent: boolean }> | null = null;
 let shared: Promise<TabFileStore> | null = null;
 
-export function tabFileStore(): Promise<TabFileStore> {
-  shared ??= (async () => {
+/** 底層儲存（同步引擎用，寫入不會排進同步佇列）；IndexedDB 打不開就退回記憶體版 */
+export function tabFileBackend(): Promise<{ backend: TabFileBackend; persistent: boolean }> {
+  backend ??= (async () => {
     try {
       if (typeof indexedDB === 'undefined') throw new Error('no indexedDB');
-      return new TabFileStore(await IdbTabFileBackend.open(), true);
+      return { backend: await IdbTabFileBackend.open(), persistent: true };
     } catch (e) {
       console.warn('[tab-files] IndexedDB unavailable, using memory', e);
-      return new TabFileStore(new MemoryTabFileBackend(), false);
+      return { backend: new MemoryTabFileBackend(), persistent: false };
     }
   })();
+  return backend;
+}
+
+export function tabFileStore(): Promise<TabFileStore> {
+  shared ??= tabFileBackend().then(({ backend, persistent }) => new TabFileStore(backend, persistent));
   return shared;
 }
