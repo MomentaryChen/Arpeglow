@@ -363,8 +363,9 @@ These use the existing in-memory `RateLimiter`:
   players until some are deleted.
 - Web (G4, `web/src/practiceClaim.ts`): subscribed before `initAccount()`, it calls claim when the
   state becomes signed in with a new account id, and only when a visitor id already exists (none
-  before consent). Practice API calls wait for an in-flight claim, so the player list never shows
-  up empty and makes the UI create a duplicate player.
+  before consent). Practice API calls first wait for `initAccount()` and then for an in-flight
+  claim, so on the sign-in return the player list never shows up empty and makes the UI create a
+  duplicate player.
 - Ownership in the practice routes:
   - **Signed in:** a player is visible when `account_id = $acc`. New players get `account_id`
     directly. The player cap (`MAX_PLAYERS = 20`) counts per account.
@@ -575,8 +576,8 @@ its own variables to the example file).
    channel. These are the conditions for the hosting-provider safe harbour in Taiwan's Copyright Act,
    Chapter VI-1. A US DMCA agent registration is optional, if US users matter. **Have the final terms
    reviewed by someone who knows Taiwanese copyright law before launch.**
-   The terms (G4) say the user is told "for example with a notice at their next sign-in". No such
-   notice exists yet; until one is built, the operator has no channel to reach a signed-in user.
+   The terms (G4) promise that the user is told. There is no e-mail and no in-app notice yet, so the
+   operator has no channel to reach a signed-in user; one is needed before launch.
 5. **User control.** Users can export, delete their account, and clear their history.
 
 ### Wording checklist (owner: G4 unless noted)
