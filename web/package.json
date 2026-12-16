@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test": "node --import tsx --test \"src/**/*.test.ts\"",
     "test:e2e": "playwright test",
-    "size": "node scripts/check-bundle-size.mjs"
+    "size": "node scripts/check-bundle-size.mjs",
+    "test:e2e:account": "playwright test -c playwright.account.config.ts"
   },
   "dependencies": {
     "@arpeglow/midi-core": "*",

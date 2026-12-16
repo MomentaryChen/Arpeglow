@@ -101,6 +101,9 @@ Deployment files live in `infra/`:
 | `infra/docker-compose.yml` | Production: app + PostgreSQL. The database exposes no public port |
 | `infra/docker-compose.dev.yml` | Local development: PostgreSQL only |
 | `infra/.env.example` | Deployment settings template |
+| `infra/backup/` | Daily `pg_dump` to Cloud Storage (script + systemd timer). Setup: [docs/runbooks/backup.md](docs/runbooks/backup.md), restore: [docs/runbooks/restore.md](docs/runbooks/restore.md) |
+
+Optional sign-in: Google / Microsoft console setup and the env variables are in [docs/oauth-setup.md](docs/oauth-setup.md). Install backups and do one restore drill before turning it on.
 
 ```bash
 cd infra
@@ -128,7 +131,7 @@ Hashed files under `/assets/` are cached for a year (`immutable`), `/models/` an
 
 ## Audio to MIDI (`/transcribe`, prototype)
 
-Users upload their own audio and it is transcribed to MIDI by AI **in the browser**. The file is never uploaded and the backend is not involved, so the site's "no downloading, no re-hosting" stance is unchanged.
+Users upload their own audio and it is transcribed to MIDI by AI **in the browser**. The audio file is never uploaded and the backend is not involved, so the site's "no downloading, no re-hosting" stance is unchanged. The resulting MIDI stays on the device too, unless the user saves it to 「我的曲子」 (my songs) and signs in, in which case it syncs privately to their account (see [Sign-in and privacy](#sign-in-and-privacy)).
 
 | Item | Details |
 |---|---|
@@ -202,8 +205,8 @@ The instrument menu in the header (for example 「鋼琴 ▾」, piano) sets the
 | Tuner (`/tuner`) | Available. Standard guitar, ukulele (high or low G) or chromatic tuning with the microphone; the audio is analysed in the browser only. The tuning is stored as `yt2midi.tuning` |
 | Chord diagrams | Available on the chords home page (C, F, G for the chosen instrument) |
 | Chord play-along (`/chords/play`) | Available. The chord sheet moves with the beat, shows the next chord shape and a strumming pattern, strums the current chord along with the pattern in a synthesised guitar or ukulele sound (「和弦聲」, chord sound, can be turned off), and can simplify chords or suggest a capo. 「試聽」 (listen, `?listen=1`) just plays the chord accompaniment without a count-in (chords only, no melody). Player settings are stored as `yt2midi.chordPlay` |
-| My chord sheets (`/chords`, `/chords/edit`) | Available. Paste or write a chord sheet and keep it on this device only (IndexedDB `arpeglow-chord-sheets`); it is never uploaded |
-| TAB fingerstyle practice (`/tab`) | Available. Open a Guitar Pro (`.gp`, `.gp3`–`.gp5`, `.gpx`) or MusicXML (`.musicxml`, `.xml`, `.mxl`) file, or a MIDI file, and practise it with the fretboard and the scrolling TAB lane. The file's own strings and frets are used when it has them in standard tuning for the chosen instrument; otherwise the fingering is worked out by the app and labelled 「指法由程式推算」 (fingering worked out by the app). Files are read with [alphaTab](https://github.com/CoderLine/alphaTab) (MPL-2.0, import only, loaded only when a TAB file is opened) and the recently opened files are kept on this device only (IndexedDB `arpeglow-tab-files`) |
+| My chord sheets (`/chords`, `/chords/edit`) | Available. Paste or write a chord sheet and keep it on this device (IndexedDB `arpeglow-chord-sheets`). It is uploaded only when the user signs in, and then kept privately for that account |
+| TAB fingerstyle practice (`/tab`) | Available. Open a Guitar Pro (`.gp`, `.gp3`–`.gp5`, `.gpx`) or MusicXML (`.musicxml`, `.xml`, `.mxl`) file, or a MIDI file, and practise it with the fretboard and the scrolling TAB lane. The file's own strings and frets are used when it has them in standard tuning for the chosen instrument; otherwise the fingering is worked out by the app and labelled 「指法由程式推算」 (fingering worked out by the app). Files are read with [alphaTab](https://github.com/CoderLine/alphaTab) (MPL-2.0, import only, loaded only when a TAB file is opened) and the recently opened files are kept on this device (IndexedDB `arpeglow-tab-files`); when the user signs in they sync privately to the account |
 
 Chord sheets are plain text, a small subset of ChordPro (full syntax in `packages/midi-core/src/chordSheet.ts`):
 
@@ -232,7 +235,7 @@ The top of the page has two tabs, "📂 開啟檔案" (Open a file) and "🎹 �
 - Songs are keyed by file content: opening the same file again only updates its name and last-opened time instead of adding a duplicate. The list is sorted by last opened, and each song can be deleted.
 - Recordings also keep their raw data, so a reopened recording still previews with the sustain pedal applied and can be downloaded as .mid again.
 - Up to 200 songs; when full, new ones aren't saved and a notice says so.
-- Stored only in this browser and **never uploaded to the server**; clearing browser data, switching browsers or using a private window hides them. If IndexedDB is unsupported or can't be opened, the list is hidden and everything else works as before.
+- Stored only in this browser and **not uploaded to the server** unless the user signs in, in which case songs sync privately to their account. Signed out, clearing browser data, switching browsers or using a private window hides them. If IndexedDB is unsupported or can't be opened, the list is hidden and everything else works as before.
 - Browsers may clear site data on their own: when storage runs low, and **Safari** deletes the site's IndexedDB and other storage if you don't interact with the site during 7 days of Safari use. Keep your own copy of songs that matter.
 
 | Feature | Details |
@@ -244,7 +247,7 @@ The top of the page has two tabs, "📂 開啟檔案" (Open a file) and "🎹 �
 | Play with the microphone | Without a MIDI keyboard, turn the microphone on and hum, whistle, or play a single-note instrument (recorder, flute, one string). A pitch has to hold for about 70 ms before it counts as a key, then it takes the same path as a real piano: the key lights up, the built-in piano sounds, and recording and play-along both hear it. Only one note at a time (about C2–C7); play chord tones one by one. To repeat the same note, leave a gap of about 70 ms. A held note has to drift about 70 cents before it moves to the next key, so vibrato is not scored as a wrong note. The built-in piano is on by default — use headphones, or the microphone hears the piano and counts it as you. That switch is stored as `yt2midi.micMonitor`. It works in Safari and on iPhone / iPad. The page must be allowed to use the microphone, over HTTPS or localhost |
 | Play to the piano | With an output selected, preview playback can use the piano, the built-in sound, or both. Notes follow the player's timeline. Pause, seeking, stop, the end of the piece, switching or unplugging the output and leaving the page all send a note off for every note still on, then sustain off (CC64 = 0) and all notes off (CC123) |
 | Play-along practice | "跟彈練習" (Play along) stops the playhead at the next group of notes until you play them on the piano; a chord counts once all its notes have been pressed. Wrong keys turn red until released. Practise both hands, the right hand or the left hand: middle C (60) and up is the right hand, the same split as the waterfall colours. A finished run shows accuracy, groups right first time, correct and wrong notes, and time |
-| Practice scores | After agreeing to the privacy policy, every finished run is saved to the server (no login) and the result shows that song's best, an accuracy trend and recent runs. Several players can share a browser, nicknames optional; the 練習紀錄 page (`/practice`) lists all songs. Kept 365 days after the last practice; deletable from the privacy page |
+| Practice scores | After agreeing to the privacy policy, every finished run is saved to the server (no login) and the result shows that song's best, an accuracy trend and recent runs. Several players can share a browser, nicknames optional; the 練習紀錄 page (`/practice`) lists all songs. Kept 365 days after the last practice; deletable from the privacy page. After sign-in the browser's players are claimed by the account (`POST /api/account/claim`) and kept until the account is deleted |
 | Record | "錄下我的彈奏" (Record) captures notes with velocity and the sustain pedal. The recording opens in the preview (waterfall, staff, full score) and "下載 .mid" downloads it: two tracks split like the transcription download, CC64 on both, and a tempo from `tempo.ts` (120 when it isn't reliable; it only sets the file's beat grid, note times are unchanged) |
 
 Code: in `packages/midi-core/src/`, `midiDevice.ts` (message parsing, key and pedal state, device hub), `pitchInput.ts` (microphone monophonic pitch: YIN estimate and note on / off), `midiOut.ts` (output scheduling and all-notes-off), `practice.ts`, `recording.ts`, `songLibrary.ts` (my songs); in `web/src/transcribe/`, `midiAccess.ts` (Web MIDI access), `songStore.ts` (IndexedDB storage), `screenPiano.ts` (on-screen keyboard), `computerKeys.ts` (computer keyboard), `micPitch.ts` (microphone), `MicPitchPanel.tsx`, `MidiDevicePanel.tsx`, `PracticePanel.tsx`, `MidiRecorder.tsx`, `MySongs.tsx`. The pure logic has unit tests that use a fake `MIDIAccess` and synthetic sine waves.
@@ -553,7 +556,7 @@ Note: **a public-domain piece doesn't mean the MIDI file is public domain**. Who
 |---|---|
 | `/about` | About the site and disclaimer |
 | `/terms` | Terms of service: agreement to the YouTube Terms of Service, third-party link disclaimer, audio-to-MIDI user responsibility, report and takedown process |
-| `/privacy` | Privacy policy: written to the items required by YouTube API Developer Policy III.A.2, with a button to delete your own records |
+| `/privacy` | Privacy policy: written to the items required by YouTube API Developer Policy III.A.2, with a button to delete your own anonymous records. It also describes optional sign-in: what an account stores, private sync, retention, export and account deletion |
 
 Related behavior:
 - **First visit**: a consent dialog asks the user to agree to the site's terms, the YouTube Terms of Service, and the privacy policies of this site and Google. Before agreeing:
@@ -563,6 +566,17 @@ Related behavior:
   - Legal pages can be read normally.
 - **Footer**: always shows the disclaimer and policy links.
 - **On material changes to the terms**: increment `CONSENT_VERSION` and everyone is asked to agree again.
+
+### Sign-in and privacy
+
+Sign-in is optional and off until `PUBLIC_ORIGIN` and a provider are configured (`docs/account-sync-design.md`). The privacy policy and terms already describe it, phrased as "if you sign in":
+- **Identity**: OpenID Connect with the `openid` scope only. The site gets a provider subject, never an e-mail, name or picture. No IP address or user agent is stored on accounts or sessions.
+- **Private locker**: chord sheets, chord practice records, 「我的曲子」 (my songs: MIDI bytes and note data, never audio), TAB files and history sync to the account and are readable only by its owner. No sharing, no public URLs, no cross-account deduplication. Without sign-in all of it stays on the device as before.
+- **Piano practice**: after sign-in the browser's anonymous players are claimed by the account. Signed in, players are owned by the account (the 20-player cap counts per account); signed out, only the browser's anonymous players are visible.
+- **Retention**: account data has no automatic deletion in v1 (there is no e-mail to warn users first); the 365-day practice purge applies only to anonymous players. Daily database backups are kept off the VM for 7 days.
+- **User control**: export, and account deletion (`POST /api/account/delete`), which removes the account, its sessions, identities, synced items and practice players in one transaction. 「刪除我的使用紀錄」 (delete my usage records) removes anonymous data only.
+- **Copyright**: the terms add the user's confirmation that they may keep what they sync, notice and takedown for synced content through the existing report channel, and closing repeat infringers' accounts.
+- **Before launch**: raise the `consentVersion` live setting (env `CONSENT_VERSION`, see [Audit log and live settings](#audit-log-and-live-settings)) so every visitor agrees to the new policy.
 
 Operator information comes from environment variables. **If unset, the pages show "not set" in red; the code never makes anything up:**
 - `OPERATOR_NAME`: operator name
@@ -577,6 +591,7 @@ Operator information comes from environment variables. **If unset, the pages sho
 > - How link-level takedowns relate to III.I.4 (no removing links in API Data).
 > - Reports and the blocklist keep video IDs and links **indefinitely** (to keep takedowns enforced); how this relates to the 30-day rule in III.E.4.
 >   Video IDs and links in `events` are cleared after 30 days, keeping only event type and time.
+> - Optional sign-in and cloud sync: the terms (section 5, and the user-content takedown and repeat-infringer items in section 7) rely on the hosting-provider safe harbour in Chapter VI-1 of Taiwan's Copyright Act. Have someone who knows Taiwanese copyright law confirm the wording before sign-in is switched on.
 > - The **EU User Consent Policy** required by YouTube API Services Terms 9.2 is not yet handled. If the service targets EU users, this needs separate work.
 
 ## Public launch checklist
@@ -605,7 +620,7 @@ One browser counts as one person. What the system records:
   Exception: **the admin console records admins' actions and IPs** (audit log and sessions); visitors are unaffected.
 - **Personal data**: the only personal data is contact info users **voluntarily enter** in the report form, deleted automatically one year after the report is closed.
 - **Retention**: usage records are deleted automatically after `EVENTS_RETENTION_DAYS` days (default 400).
-- **Self-service deletion**: users can click "Delete my usage records" on the privacy policy page to delete their records immediately (`POST /api/privacy/delete`).
+- **Self-service deletion**: users can click "Delete my usage records" on the privacy policy page to delete their records immediately (`POST /api/privacy/delete`). This deletes only **anonymous** data (events and practice players with no account); account data is removed by deleting the account.
 Clearing browser data, switching browsers, or using private mode all count as a new visitor.
 
 ### All times are UTC
@@ -669,7 +684,9 @@ GROUP BY 1 ORDER BY 2 DESC;
 | GET | `/api/admin/whoami` | Client IP as seen by the server, for checking `TRUST_PROXY` 🔒 |
 | GET | `/api/config` | Site and operator settings (for legal pages) |
 | POST | `/api/reports` | User report |
-| POST | `/api/privacy/delete` | User deletes their own usage records |
+| POST | `/api/privacy/delete` | User deletes their own anonymous usage records (not account data) |
+| POST | `/api/account/claim` | Header `X-Visitor-Id`. Attaches this browser's anonymous practice players to the signed-in account; idempotent. Returns `{practicePlayers}` |
+| POST | `/api/account/delete` | Body `{"confirm":"DELETE"}`. Deletes the signed-in account and everything it owns, clears the session cookie; 204. 400 `CONFIRM_REQUIRED` without the confirmation |
 | GET | `/api/admin/reports?status=open` | Report list 🔒 |
 | POST | `/api/admin/reports/:id/resolve` | Resolve (block or dismiss) 🔒 |
 | GET / POST | `/api/admin/blocklist` | Blocklist / block directly 🔒 |

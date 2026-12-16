@@ -21,7 +21,7 @@ import { registerPublicRoutes } from './routes/public.js';
 import { registerPracticeRoutes } from './routes/practice.js';
 import { PracticeStore } from './practice.js';
 import { registerAdminCatalogRoutes } from './routes/adminCatalog.js';
-import { createAccountService, loadAccountConfig, registerAccountRoutes } from './account/index.js';
+import { createAccountService, loadAccountConfig, registerAccountDeleteRoute, registerAccountRoutes } from './account/index.js';
 import { registerSyncRoutes } from './routes/sync.js';
 import { apiRateLimitHook, startSyncCleanup } from './sync/index.js';
 
@@ -154,6 +154,7 @@ registerLinkCheckRoutes(app, routeDeps);
 registerPublicRoutes(app, routeDeps);
 registerPracticeRoutes(app, routeDeps);
 registerAccountRoutes(app, routeDeps);
+registerAccountDeleteRoute(app, routeDeps);
 // CSRF hook 在 registerAccountRoutes 註冊，同步路由要在它之後
 registerSyncRoutes(app, routeDeps);
 

@@ -7,3 +7,6 @@
 # 介紹頁示範短片（頁面從 GitHub raw 讀，不進網站映像檔）
 docs/demo/*.mp4 binary
 docs/demo/*.jpg binary
+
+# 在 Linux VM 上執行的備份腳本與 systemd unit 一律 LF
+infra/backup/* text eol=lf

@@ -62,7 +62,9 @@ using the stub provider ([§5.8](#58-provider-interface-and-the-stub-provider)).
 | Q4 | Sync TAB files? They may be purchased Guitar Pro files | Yes, private only, counted against the quota | G3 |
 | Q5 | Personal history default | On, stored locally; synced only when signed in; one-click clear and an off switch | G6 |
 
-Manual setup the owner does (checklist written by G5):
+Manual setup the owner does (checklists written by G5: [oauth-setup.md](oauth-setup.md) for the
+provider consoles, [runbooks/backup.md](runbooks/backup.md) for the bucket). Whether Google accepts
+the `ts.net` host is an **open check** recorded in oauth-setup.md:
 
 - **Google Cloud Console:** OAuth consent screen (brand 「Arpeglow」, privacy-policy URL, authorized
   domain), a "Web application" client, and redirect URI `{PUBLIC_ORIGIN}/api/auth/google/callback`.
@@ -178,7 +180,7 @@ route; `server/src/errors.ts`).
 | `POST /api/account/logout` | session cookie (optional) | Deletes this session and clears the cookie. 204, also when already signed out |
 | `POST /api/account/claim` with header `X-Visitor-Id` | session | Attaches this visitor's anonymous piano practice players to the account ([§6](#6-claiming-anonymous-data)). `{ practicePlayers: n }` |
 | `DELETE /api/account/identities/:provider` | session | Unlinks a provider. 409 `LAST_IDENTITY` if it is the only one (G7) |
-| `POST /api/account/delete` `{ confirm: "DELETE" }` | session | Deletes the account and everything owned by it. 204 |
+| `POST /api/account/delete` `{ confirm: "DELETE" }` | session | Deletes the account and everything owned by it, and clears the session cookie. 204. A missing or different `confirm` gives 400 `CONFIRM_REQUIRED` (G4; `server/src/account/delete.ts`) |
 | `GET /api/account/export` | session | Streams all synced items **and the account's piano practice players and sessions** as NDJSON (`Content-Disposition: attachment`). Blobs are base64. It must stream row by row (see the memory limit in §7.6). Line types, in order: one `{"type":"account",…}`, then `syncItem` (live items only, `"blob": "<base64>"` or `null`), `practicePlayer`, `practiceSession` (columns in camelCase). Limited by `syncRead` |
 
 `:provider` is one of the enabled providers. Unknown or disabled providers get 404.
@@ -360,6 +362,14 @@ These use the existing in-memory `RateLimiter`:
   It is **idempotent** and safe to call on every sign-in.
 - A player already owned by **another** account is left alone. If a second person signs in on the
   same browser, only players created while nobody was signed in are claimed.
+- The route is registered with the practice routes (`server/src/routes/practice.ts`, G4). Claiming
+  does not check `MAX_PLAYERS`: nothing is lost, and an account over the cap only stops creating new
+  players until some are deleted.
+- Web (G4, `web/src/practiceClaim.ts`): subscribed before `initAccount()`, it calls claim when the
+  state becomes signed in with a new account id, and only when a visitor id already exists (none
+  before consent). Practice API calls first wait for `initAccount()` and then for an in-flight
+  claim, so on the sign-in return the player list never shows up empty and makes the UI create a
+  duplicate player.
 - Ownership in the practice routes:
   - **Signed in:** a player is visible when `account_id = $acc`. New players get `account_id`
     directly. The player cap (`MAX_PLAYERS = 20`) counts per account.
@@ -628,6 +638,8 @@ its own variables to the example file).
    channel. These are the conditions for the hosting-provider safe harbour in Taiwan's Copyright Act,
    Chapter VI-1. A US DMCA agent registration is optional, if US users matter. **Have the final terms
    reviewed by someone who knows Taiwanese copyright law before launch.**
+   The terms (G4) promise that the user is told. There is no e-mail and no in-app notice yet, so the
+   operator has no channel to reach a signed-in user; one is needed before launch.
 5. **User control.** Users can export, delete their account, and clear their history.
 
 ### Wording checklist (owner: G4 unless noted)
@@ -643,7 +655,8 @@ reworded to "only on this device unless you sign in and turn on sync; then kept 
 | `web/src/chords/sheetStore.ts`, `web/src/chords/practiceRecords.ts`, `web/src/tab/tabFiles.ts`, `web/src/transcribe/songStore.ts` | code comments (G3) |
 | `packages/midi-core/src/chordSheetStore.ts`, `packages/midi-core/src/songBackup.ts` | code comments (G3) |
 | `README.md` and `README.zh-TW.md` (TAB section, privacy section, env table) | docs |
-| `CONSENT_VERSION` | bump it when the new policy ships, so users re-consent |
+| `CONSENT_VERSION` | bump it when the new policy ships, so users re-consent. It is the `consentVersion` live setting (default `1`); G4 does not change the default, the owner raises it at launch |
+| Per-page notes that say 「不會上傳」 (not uploaded): `ChordEditorPage.tsx`, `FindSheetsPage.tsx` (save note), `PracticeHistory.tsx`, `MySongs.tsx`, `MidiPreviewPage.tsx`, `TabPracticePage.tsx`, `Intro.tsx` (privacy and chord-sheet FAQ items) | UI text. Still true while signed out, so G4 left them. G3 makes them account-aware (for example with `useAccount()`) when sync ships. Audio, microphone and MIDI-input notes stay as they are |
 
 ## 11. Backups (G5; required before launch)
 
@@ -658,7 +671,15 @@ in production:
   `SYNC_TOTAL_QUOTA_MB = 500`, keeping **7 daily dumps** (lifecycle: delete after 7 days) is at most
   about 7 × 0.6 GB ≈ 4.2 GB. If usage grows, raise the cap and either keep fewer dumps or accept a
   few cents a month. G5 checks the current free-tier numbers when writing the runbook.
+  - Checked 2026-12-16 ([runbooks/backup.md](runbooks/backup.md)): 5 GB-months of Standard storage,
+    summed over `us-west1`, `us-central1` and `us-east1`. The bucket **must have soft delete off**
+    (default is 7 days, and soft-deleted objects are billed, which would double the 4.2 GB). Uploads
+    from the VM to a bucket in the same region are not charged.
+  - The VM writes with a dedicated service account that has only `roles/storage.objectCreator` on
+    the bucket: it cannot read, overwrite or delete dumps. Restores download with the owner's account.
 - Check that the IPv6-only VM can reach `storage.googleapis.com`. If not, note the workaround.
+  Google's docs say a VM with an external IPv6 address reaches Google APIs without special DNS;
+  the runbook has an on-VM check and an untested fallback.
 - `docs/runbooks/restore.md`: how to restore into a fresh database. **Do the drill once** and record
   the date.
 - G5 writes the scripts and docs only. Installing them on `free-vm` is done by the owner, or on the
@@ -680,6 +701,13 @@ in production:
 - Web e2e (Playwright, **headless**): two browser contexts signed in as the same stub subject. A sheet
   created in one appears in the other; deleting it propagates; sign-out with clear empties the
   device.
+- The sign-in e2e tests need a real server and database, so they have their own config,
+  `web/playwright.account.config.ts` (tests in `web/e2e-account/`, run with
+  `npm run test:e2e:account -w web` and `TEST_DATABASE_URL`). It starts the API server with
+  `AUTH_STUB=1` and `PUBLIC_ORIGIN` set to its own Vite origin, on ports apart from the normal e2e
+  run. The default `npm run test:e2e` keeps mocking `/api` and needs no database (CI). Tests pick a
+  random stub subject by rewriting `GET /api/auth/stub/start` with `page.route`, and delete their
+  own accounts afterwards. G3 and G8 add their sync tests there.
 
 ## 13. Work groups
 
