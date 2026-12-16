@@ -767,6 +767,70 @@ in production:
   own accounts afterwards. G3 and G8 add their sync tests there. G7's `link.spec.ts` covers link
   success, `IDENTITY_IN_USE`, unlink and `LAST_IDENTITY` with `stub` and `stub2`. When several
   worktrees run it at once, give each its own `E2E_ACCOUNT_PORT` and `E2E_ACCOUNT_API_PORT`.
+- G8's sync suite is `web/e2e-account/sync.spec.ts` (helpers in `syncHelpers.ts`). Two browser
+  contexts sign in as one random stub subject and run as one serial group. They cover:
+  - chord sheet create, edit and delete in both directions, and a forced concurrent edit that leaves
+    exactly one 「（衝突副本）」;
+  - a song with its MIDI bytes, and a TAB file whose blob is only downloaded when it is opened;
+  - a chord practice record, and an anonymous piano player claimed at sign-in and visible on the
+    other device;
+  - a failed `/api/sync/*` whose queue survives a reload and then drains;
+  - the export NDJSON, including decoded blobs;
+  - sign-out with "keep" and then sign-in again (no duplicates, no rewrites);
+  - sign-out with "clear" and then sign-in again (everything is pulled back);
+  - account deletion, checked with SQL;
+  - feature off: `/api/config` is rewritten to have no providers, and no `/api/sync` or
+    `/api/account` request is made.
+- The account e2e server runs with `RATE_LIMIT_API_PER_MIN=2000`. All test traffic comes from
+  127.0.0.1, and the default limit of 120 per minute blocked `/api/config` partway through the run.
+- CI runs the database tests and the account e2e in a separate `account` job with a PostgreSQL
+  service (`.github/workflows/ci.yml`). The other jobs still have no database.
+
+### Load check (2026-12-16, G8)
+
+Script: `server/scripts/sync-load.ts` (`fetch` and `pg` only, no new packages). Run it with
+`npx tsx server/scripts/sync-load.ts`; the header lists the environment variables. Point it only at
+a throwaway database.
+
+**Setup**
+- Production image (`infra/Dockerfile`, built from `develop`) run with `--memory=256m
+  --memory-swap=256m` and `NODE_OPTIONS=--max-old-space-size=128`, against its own
+  `postgres:17-alpine` container. Both were removed afterwards. Docker ran in WSL2 on a 12-core
+  machine.
+- `NODE_ENV=production`. The feature was turned on with `PUBLIC_ORIGIN` and dummy Google
+  credentials. Accounts and sessions were seeded straight into `accounts` and `account_sessions`
+  with SQL, because the stub provider is refused in production.
+- Memory was read from the container's cgroup: `memory.peak`, `memory.events`, and
+  `memory.current` sampled about every 0.5 s. `/proc/1/status` was read as well, and `docker
+  inspect` for `OOMKilled`.
+
+**What one run does** (6 accounts):
+1. Upload 60 blobs (274 MB) through 24 concurrent connections, retrying 503 after `Retry-After`
+   like the client does. Four accounts get 5 TAB files of 9.8 MB each (49 MB, near the 50 MB
+   quota); two accounts get 20 songs of 1.95 MB each.
+2. Send three blobs that should be refused: a 10 MB + 1 TAB file, a 2 MB + 1 song, and one more
+   TAB file on a full account.
+3. Download all 60 blobs (24 concurrent) and compare their bytes.
+4. Export one 49 MB account (65 MB of NDJSON). Then export three accounts at once while 20
+   downloads run.
+5. Send 40 simultaneous downloads with no retry.
+
+| Run | Results | cgroup `memory.peak` | OOM |
+|---|---|---|---|
+| 1 run (6 accounts) | 120/120 uploads stored (6 × 503 retried); 413 `PAYLOAD_TOO_LARGE` ×2; 413 `QUOTA_EXCEEDED`; 60/60 downloads byte-identical; export 1.2 s alone, about 5.4 s with three in parallel; burst: 18 × 200 + 22 × 503 `SERVER_BUSY` (exactly 2 active + 16 queued) | **127 MiB** (node `VmHWM` 164 MiB, of which about 63 MiB is shared file pages) | no (`oom_kill 0`) |
+| 2 runs in parallel (12 accounts, 48 connections) | Same, plus 507 `STORAGE_FULL` ×5 once the server total passed 500 MB (default `SYNC_TOTAL_QUOTA_MB`). No transport errors, no 5xx other than 503/507, no error logs | **175 MiB** (sampled `memory.current` max 164 MiB) | no |
+| `SYNC_TOTAL_QUOTA_MB=1` | meta PUT 200, blob PUT 507 `STORAGE_FULL` | – | – |
+
+- The idle container uses about 30 MiB. The peak is driven by the two blob slots: one 10 MB upload
+  exists several times in memory at once (the request chunks, the concatenated body, and the pg
+  bind message). More concurrency only lengthens the queue, so the peak does not grow with load.
+- The headroom is about 80 MiB under 256 MiB. Raising `BLOB_CONCURRENCY` above 2, or the TAB blob
+  limit above 10 MB, needs a new check.
+- 413 for an oversized blob comes from the `Content-Length` check, before the body is read. The
+  client saw a clean 413 and no connection reset.
+- The repository's `infra/docker-compose.yml` sets **no** memory limit and no `NODE_OPTIONS`. The
+  256 MB / 128 MB figures come from the VM compose, which is not in git. To keep the limits
+  documented, add `mem_limit: 256m` and `NODE_OPTIONS` to the repository compose.
 
 ## 13. Work groups
 

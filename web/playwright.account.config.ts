@@ -46,6 +46,9 @@ export default defineConfig({
         AUTH_STUB: '1',
         NODE_ENV: 'test',
         COOKIE_SECURE: '0',
+        // 所有測試的請求都來自 127.0.0.1：預設每分鐘 120 個的 /api 限流會在跑到一半時擋掉 /api/config，
+        // 頁面就以為登入功能關閉（同步測試每台裝置都會重新載入好幾次）
+        RATE_LIMIT_API_PER_MIN: '2000',
       },
     },
     {
