@@ -1,6 +1,6 @@
 # Optional sign-in and cloud sync: design
 
-Status: **draft, not implemented** (2026-12-16).
+Status: **in progress**. Wave 0 (G0: schema, sessions, stub provider, shared types, web seam) is implemented; the rest is not (2026-12-16).
 
 This document is the shared contract for every group that builds this feature. Groups work in
 parallel against it. **API shapes, table names, cookie attributes, env variables and migration
@@ -79,7 +79,7 @@ edited. **Numbers are pre-assigned so parallel groups do not collide:**
 
 | File | Owner group | Content |
 |---|---|---|
-| `006_accounts.sql` | G0 | accounts, identities, sessions, login flows, hand-offs, `practice_players.account_id` |
+| `006_accounts.sql` | G0 | accounts, identities, sessions, login flows, `practice_players.account_id` |
 | `007_sync.sql` | G2 | `accounts.sync_seq`, `sync_items` |
 | `008_*` | reserved for G6 (only if needed) | |
 | `009_*` | reserved for G7 (only if needed) | |
@@ -166,15 +166,16 @@ CREATE INDEX sync_items_changes_idx ON sync_items (account_id, version);
 ### 5.1 Endpoints
 
 All responses are JSON unless stated otherwise. Errors use the existing `AppError` shape
-(`{ error: { code, message } }`).
+`{ error: "<CODE>", message?: "…" }` (the code is a string at the top level, as in every other
+route; `server/src/errors.ts`).
 
 | Method and path | Auth | Purpose |
 |---|---|---|
 | `GET /api/auth/:provider/start?returnTo=/path` | none | Starts the web sign-in and redirects (302) to the provider |
-| `GET /api/auth/:provider/start?link=1&returnTo=…` | session | Links a second provider to the current account (G7) |
+| `GET /api/auth/:provider/start?link=1&returnTo=…` | session | Links a second provider to the current account (G7). Until G7 it returns 400 `LINK_NOT_SUPPORTED` |
 | `GET /api/auth/:provider/callback?code&state` | login-flow cookie or `state` | Finishes sign-in (see §5.2 and §5.3) |
 | `GET /api/account/me` | session | `{ account: { id, createdAt, identities: [{ provider, createdAt }] }, usage: { bytes, quota } }`, or 401 `UNAUTHORIZED` |
-| `POST /api/account/logout` | session | Deletes this session. 204 |
+| `POST /api/account/logout` | session cookie (optional) | Deletes this session and clears the cookie. 204, also when already signed out |
 | `POST /api/account/claim` with header `X-Visitor-Id` | session | Attaches this visitor's anonymous piano practice players to the account ([§6](#6-claiming-anonymous-data)). `{ practicePlayers: n }` |
 | `DELETE /api/account/identities/:provider` | session | Unlinks a provider. 409 `LAST_IDENTITY` if it is the only one (G7) |
 | `POST /api/account/delete` `{ confirm: "DELETE" }` | session | Deletes the account and everything owned by it. 204 |
@@ -194,8 +195,15 @@ All responses are JSON unless stated otherwise. Errors use the existing `AppErro
    - It finds the identity `(provider, sub)`. If none exists, it creates an account and the identity
      in one transaction.
    - It creates a session, sets `arpeglow_session`, clears `arpeglow_login`, and redirects to
-     `returnTo` with `#signin=ok`. On any failure it redirects to `returnTo` with
-     `#signin=error&code=<CODE>` and gives no detail about the provider's error.
+     `{PUBLIC_ORIGIN}{returnTo}` with `#signin=ok`. On any failure it redirects to `returnTo` (or
+     `/` when there is no usable flow) with `#signin=error&code=<CODE>` and gives no detail about
+     the provider's error. The codes are `FLOW_EXPIRED` (no flow cookie, unknown, used or older
+     than 10 minutes), `STATE_MISMATCH`, `ACCESS_DENIED` (the user cancelled at the provider),
+     `PROVIDER_ERROR`, `TOKEN_INVALID` (any §5.4 check failed; the exact check is only logged),
+     `SERVER_ERROR`, and later `IDENTITY_IN_USE` (G7). The list is `SIGNIN_ERROR_CODES` in
+     `server/src/account/routes.ts`.
+   - `returnTo` is also rejected (becomes `/`) when it contains a backslash or a control
+     character, and any `#…` in it is dropped.
 3. After returning, the web app calls `POST /api/account/claim` and then starts the first sync
    ([§7.5](#75-client-engine-midi-core)).
 
@@ -248,9 +256,12 @@ The access token is discarded, and no provider API is called.
   once per hour.
 - `COOKIE_SECURE` and the cookie parsing helpers are shared with the admin code. No `@fastify/cookie`.
 - CSRF on POST, PUT, PATCH and DELETE under `/api/account` and `/api/sync`
-  follows the admin rule: a cookie-authenticated request must have an `Origin` equal to
-  `PUBLIC_ORIGIN` (dev: `ACCOUNT_ALLOWED_ORIGINS`), and a body request must have
-  `Content-Type: application/json` (or `application/octet-stream` for blob uploads).
+  follows the admin rule: every such request (with or without a cookie) must have an `Origin`
+  equal to `PUBLIC_ORIGIN` (dev: `ACCOUNT_ALLOWED_ORIGINS`), and a body request must have
+  `Content-Type: application/json` (or `application/octet-stream` for `/api/sync/blobs/*`).
+  Unlike the admin check, there is no fallback to the `Host` header. G0 registers this as a
+  global `onRequest` hook (`accountCsrfHook` in `server/src/account/http.ts`), so G2's sync routes
+  get it without doing anything.
 - Deleting the account deletes all of its sessions. Unlinking a provider keeps sessions.
 
 ### 5.7 Middleware
@@ -265,6 +276,9 @@ requireAccount(req): Promise<{ accountId: string }>;
 ```
 
 Other groups use only these two functions. They do not read cookies or tokens themselves.
+They reach them through `RouteDeps.account` (`AccountService` in `server/src/account/service.ts`).
+`optionalAccount` does not touch the database when there is no session cookie, and caches its
+result per request. A database failure is still an error (503), not "signed out".
 
 ### 5.7.1 Web seam (G0)
 
@@ -272,7 +286,7 @@ G0 also ships `web/src/account/session.ts`. It is the only place where the web a
 sign-in state, so G1, G3, G4 and G6 can be built in parallel without importing each other:
 
 ```ts
-getAccount(): AccountState;                       // { status: 'off' | 'signedOut' | 'signedIn', accountId?, providers }
+getAccount(): AccountState;                       // { status: 'off' | 'signedOut' | 'signedIn', accountId?, providers, signin? }
 useAccount(): AccountState;                       // React hook over the same state
 onAccountChange(fn: (next: AccountState, prev: AccountState) => void): () => void;
 /** Called by the sign-out dialog when the user picks "clear this device". Each store registers its own cleaner. */
@@ -282,10 +296,15 @@ signIn(provider: string): void;                   // navigates to /api/auth/:pro
 signOut(opts: { clearDevice: boolean }): Promise<void>;
 ```
 
-- On load it reads `/api/config` and `/api/account/me`, and handles the `#signin=` fragment (it
-  removes the fragment from the URL).
+- On load (`initAccount()`, called once from `main.tsx`) it reads `/api/config`, and only when
+  `providers` is non-empty `/api/account/me`. It handles the `#signin=` fragment: it removes the
+  fragment from the URL and exposes the result as `state.signin = { ok, code? }` for G1 to show.
+  `refreshAccount()` re-reads the state; another tab signing in or out triggers it.
+- Status is `'off'` until loaded. A network error or 5xx from `/me` gives `'signedOut'` without
+  forgetting the last account (so practice data is not reset by a hiccup).
 - On every account change (sign-in, sign-out, a different account) it removes
-  `PRACTICE_PLAYER_KEY` from localStorage. The practice UI then picks again from the list it is
+  `PRACTICE_PLAYER_KEY` from localStorage. The last account id is kept in localStorage
+  (`arpeglow.accountId`), so a change is also seen across the sign-in redirect and session expiry. The practice UI then picks again from the list it is
   allowed to see. As today, a player that is not visible gets 404, and the client also drops the
   key on 404.
 - G4 subscribes to call `POST /api/account/claim` after sign-in. G3 subscribes to start sync. G1
@@ -307,6 +326,12 @@ interface OidcProvider {
   refuses to start if `AUTH_STUB=1` is set in production. Its `authorizeUrl` points at
   `/api/auth/stub/authorize?state=…&subject=<name>`, which redirects straight back to the callback
   with `code=stub:<subject>`. Route tests and the headless Playwright e2e tests use it.
+- The subject is chosen with `GET /api/auth/stub/start?subject=<name>` (`[A-Za-z0-9_.-]{1,64}`,
+  default `dev`). `start` passes it as `authorizeUrl({ …, stubSubject })`; real providers ignore it.
+- The claim checks of §5.4 are a pure function, `verifyIdToken(idToken, { issuer: 'google' |
+  'microsoft', clientId, nonce, now })` in `server/src/account/idToken.ts`, so G1 and G7 only add
+  the token-endpoint request. New providers are registered in `buildProviders()` in
+  `server/src/account/providers/index.ts`.
 
 ### 5.9 Rate limits
 
@@ -356,7 +381,7 @@ These use the existing in-memory `RateLimiter`:
 | `chordSheet` | sheet `id` (≤ 64 chars) | `ChordSheetRecord` minus `id` | – | mutable | `data` ≤ 128 KB; 1,000 items |
 | `chordPractice` | session `id` | `PracticeSession` minus `id` | – | create or delete only | `data` ≤ 4 KB; newest 5,000 kept |
 | `song` | `songKey` | `SongMeta` minus `key`, `size` and per-open fields; plus `recording` if present | MIDI bytes | blob immutable; meta last-writer-wins | `data` ≤ 512 KB; blob ≤ 2 MB; 200 items (`MAX_SONGS`) |
-| `tabFile` | file `id` (content hash) | `{ name, kind, track, addedAt }` | file bytes | blob immutable; meta last-writer-wins | blob ≤ 10 MB; 200 items |
+| `tabFile` | file `id` (content hash) | `{ name, kind, track, addedAt }` | file bytes | blob immutable; meta last-writer-wins | `data` ≤ 4 KB; blob ≤ 10 MB; 200 items |
 | `history` | uuid | `{ kind, ref, title, openedAt }` | – | create or delete only | `data` ≤ 2 KB; newest 500 kept |
 
 - **Fields that change on every open (`openedAt` on songs and TAB files) stay local** and are not
@@ -366,13 +391,15 @@ These use the existing in-memory `RateLimiter`:
   `songKey()` from `@arpeglow/midi-core/songLibrary` for songs, and `hashBytes()` from
   `@arpeglow/midi-core/songKey` for TAB files.
 - Collections are a closed list in `packages/midi-core/src/sync/types.ts` (G0). The server rejects
-  unknown collections with 404.
+  unknown collections with 404. The limits above are `COLLECTION_RULES` in the same file; the
+  server and the client both use it. Item ids are at most 64 URL-safe characters
+  (`isValidItemId`).
 
 ### 7.2 Write
 
 | Method and path | Body | Result |
 |---|---|---|
-| `PUT /api/sync/items/:collection/:id` | `{ baseVersion: number, data: object }` (JSON) | 200 `{ version }` / 409 `{ error: { code: 'CONFLICT' }, current: Item }` |
+| `PUT /api/sync/items/:collection/:id` | `{ baseVersion: number, data: object }` (JSON) | 200 `{ version }` / 409 `{ error: 'CONFLICT', current: Item }` |
 | `PUT /api/sync/blobs/:collection/:id` | raw bytes (`application/octet-stream`) | 200 `{ version }`. Idempotent: an existing identical blob is a no-op |
 | `DELETE /api/sync/items/:collection/:id?baseVersion=n` | – | 200 `{ version }` (tombstone) / 409 as above |
 
@@ -506,7 +533,8 @@ interface SyncState {          // per device: cursor, accountId, pending-op queu
 { "account": { "providers": ["google"] } }
 ```
 
-`providers` is empty when the feature is off. The UI shows nothing account-related when it is
+`providers` is empty when the feature is off: `PUBLIC_ORIGIN` unset, no provider configured, or
+no `DATABASE_URL` (sign-in needs the database). The UI shows nothing account-related when it is
 empty. This lets every group merge into `develop` without anything going live.
 
 | Env | Default | Meaning |
@@ -579,7 +607,9 @@ in production:
 ## 12. Testing
 
 - Server: `node --test` route tests in the `routes-inject` style, using the stub provider and the
-  local dev Postgres. They cover:
+  local dev Postgres. They need `TEST_DATABASE_URL` (or `DATABASE_URL`) and are skipped without
+  it, because CI has no database. The database may be shared, so tests use random subjects and
+  delete only their own rows. They cover:
   - every ID-token check in §5.4 (one test per rejected claim);
   - CSRF, cookie attributes, and session idle/absolute expiry;
   - claim idempotency and the second-account case;
