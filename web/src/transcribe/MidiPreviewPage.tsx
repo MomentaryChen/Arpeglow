@@ -19,6 +19,7 @@ import { detectTempo } from '@arpeglow/midi-core/tempo';
 import { assumedTiming } from '@arpeglow/midi-core/timing';
 import { DEMO_NAME, demoMidiBytes } from '@arpeglow/midi-core/demoSong'; // pragma: allowlist secret
 import { useCloudSynced } from '../sync/status';
+import { recordOpen } from '../history/record';
 
 interface Loaded extends ParsedMidi {
   name: string;
@@ -135,6 +136,7 @@ export default function MidiPreviewPage() {
       setLibNotice(null);
       setMidi((m) => (m && m.id === id ? { ...m, songKey: r.meta.key } : m));
       notifySongsChanged();
+      recordOpen('song', r.meta.key, r.meta.name);
     } catch (e) {
       console.warn('[songs] save failed', e);
       setLibNotice('這首沒有存進我的曲子（瀏覽器的儲存空間可能不足）。');
@@ -171,8 +173,9 @@ export default function MidiPreviewPage() {
   /**
    * 從「我的曲子」開啟。
    * boot：開場自動開最近一首。途中使用者自己選了就停手，失敗時不顯示錯誤（改載入示範曲）。
+   * 使用者自己開的（不是開場自動開的、或從「最近看過」連過來的 want）記進「最近看過」。
    */
-  async function openSong(key: string, boot = false): Promise<boolean> {
+  async function openSong(key: string, boot = false, want = false): Promise<boolean> {
     if (!boot) claim();
     if (!boot) setError(null);
     try {
@@ -196,6 +199,7 @@ export default function MidiPreviewPage() {
       setMidi({ ...base, id: ++seq.current, songKey: key, ...(fromTranscription ? { sourceInstrument: fromTranscription } : {}) });
       setLibNotice(null);
       notifySongsChanged();
+      if (!boot || want) recordOpen('song', key, meta.name);
       return true;
     } catch (e) {
       console.warn('[songs] open failed', e);
@@ -219,18 +223,24 @@ export default function MidiPreviewPage() {
     }
   }
 
-  // 曲庫就緒後只自動開一次：有存過就開最近一首（songs[0]，list 已依 openedAt 由新到舊），否則示範曲。
+  // 曲庫就緒後只自動開一次：網址有 ?song=<key>（從「最近看過」連過來）就開那首；
+  // 否則有存過就開最近一首（songs[0]，list 已依 openedAt 由新到舊），再不然示範曲。
   // 使用者在這之前或載入途中選了檔案、錄音或清單裡的曲子，userChose 會讓這次放棄，不蓋掉。
   useEffect(() => {
     if (libraryAvailable === null || bootOnce.current) return;
     bootOnce.current = true;
     const recent = libraryAvailable ? songs[0] : undefined;
+    const want = libraryAvailable ? new URLSearchParams(location.search).get('song') : null;
     void (async () => {
       try {
         if (userChose.current) return;
-        const ok = recent ? await openSong(recent.key, true) : false;
+        let ok = false;
+        if (want) ok = await openSong(want, true, true);
+        const missing = !!want && !ok;
+        if (!ok && recent && !userChose.current) ok = await openSong(recent.key, true);
         if (userChose.current) return;
         if (!ok) loadDemo();
+        if (missing) setLibNotice('找不到這首曲子：可能已經刪除，或還沒同步到這台裝置。');
       } finally {
         setBootDone(true);
       }

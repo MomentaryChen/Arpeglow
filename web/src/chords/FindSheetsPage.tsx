@@ -33,6 +33,7 @@ import './chordLibrary.css';
 import './findSheets.css';
 import { InstrumentIcon } from '../components/InstrumentIcon';
 import { useCloudSynced } from '../sync/status';
+import { recordOpen } from '../history/record';
 
 const EXAMPLES = ['晴天', '小幸運', '告白氣球', 'Let It Be'];
 
@@ -228,8 +229,11 @@ export function FindSheetsPage({ profile }: { profile: InstrumentProfile }) {
   function openDetail(v: VideoResult) {
     history.pushState({ findSheet: v.id }, '', location.href);
     setSelected(v);
-    // YouTube 政策：「為兒童打造」的影片必須關閉追蹤
-    if (!v.madeForKids) track({ type: 'video_select', videoId: v.id });
+    // YouTube 政策：「為兒童打造」的影片必須關閉追蹤（也不記進「最近看過」）
+    if (!v.madeForKids) {
+      track({ type: 'video_select', videoId: v.id });
+      recordOpen('video', v.id, decodeHtml(v.title));
+    }
   }
   const closeDetail = useCallback(() => {
     if (history.state?.findSheet) history.back();

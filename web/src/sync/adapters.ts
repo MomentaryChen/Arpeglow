@@ -1,9 +1,11 @@
 import type { ChordSheetRecord, SheetBackend } from '@arpeglow/midi-core/chordSheetStore';
+import { planApply, toHistoryData, type HistoryEntry } from '@arpeglow/midi-core/history';
 import { songKey, type SongData, type SongMeta, type SongStore } from '@arpeglow/midi-core/songLibrary';
 import { hashBytes } from '@arpeglow/midi-core/songKey';
 import type {
   ChordPracticeData,
   ChordSheetData,
+  HistoryData,
   LocalCollection,
   LocalItem,
   RemoteItem,
@@ -11,10 +13,12 @@ import type {
   TabFileData,
 } from '@arpeglow/midi-core/sync/types';
 import type { PracticeSession, SessionBackend } from '../chords/practiceRecords';
+import { isHistoryEnabled, type HistoryBackend } from '../history/historyStore';
 import type { TabFileBackend, TabFileRecord } from '../tab/tabFiles';
+import { noteLocalWrite } from './hooks';
 
 /**
- * 四個本機儲存的同步 adapter（§7.5）。直接寫底層儲存（不經過會排進同步佇列的那一層），
+ * 本機儲存的同步 adapter（§7.5）。直接寫底層儲存（不經過會排進同步佇列的那一層），
  * 引擎套用雲端的變更才不會又被送回去。雲端來的資料先檢查形狀，不對的略過。
  */
 
@@ -188,4 +192,44 @@ export const tabBlobMatches = (id: string, bytes: Uint8Array) => hashBytes(bytes
 /** 登出後：只在雲端的 TAB 檔在這台打不開了，從清單拿掉（不是刪除，雲端上的還在） */
 export async function dropCloudOnlyTabs(b: TabFileBackend): Promise<void> {
   for (const r of await b.getAll()) if (r.cloud) await b.delete(r.id);
+}
+
+// ---------- 瀏覽紀錄（§8） ----------
+
+export function historyData(e: HistoryEntry): HistoryData {
+  return { kind: e.kind, ref: e.ref, title: e.title, openedAt: e.openedAt };
+}
+
+/**
+ * 瀏覽紀錄：只能新增或刪除。同一個 kind + ref 只留最新的一筆：雲端來的比本機舊就不存，比本機新就換掉本機的；
+ * 比下去的那筆排進同步刪除（兩台裝置的結論一樣，雲端才不會留重複的佔掉 500 筆的上限）。
+ * 這台關閉了瀏覽紀錄時：不列出、不存雲端來的。
+ */
+export function historyAdapter(b: HistoryBackend, enabled: () => boolean = isHistoryEnabled): LocalCollection<'history'> {
+  const item = (e: HistoryEntry): LocalItem<'history'> => ({ id: e.id, data: historyData(e), hasBlob: false });
+  return {
+    collection: 'history',
+    async list() {
+      return enabled() ? (await b.getAll()).map(item) : [];
+    },
+    async get(id) {
+      const e = enabled() ? await b.get(id) : undefined;
+      return e ? item(e) : undefined;
+    },
+    async apply(r) {
+      if (!enabled()) return;
+      const d = toHistoryData(r.data);
+      if (!d) return;
+      const incoming: HistoryEntry = { ...d, id: r.id };
+      const plan = planApply(await b.getAll(), incoming);
+      for (const id of plan.remove) {
+        if (id !== incoming.id) await b.delete(id);
+        noteLocalWrite('history', id, 'remove');
+      }
+      if (plan.keep) await b.put(incoming);
+      // 超過上限：本機丟掉最舊的，不送刪除
+      for (const id of plan.evict) await b.delete(id);
+    },
+    removeLocal: (id) => b.delete(id),
+  };
 }

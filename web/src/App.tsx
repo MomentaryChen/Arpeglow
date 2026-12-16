@@ -28,6 +28,7 @@ import { InstrumentMenu } from './components/InstrumentMenu';
 import { InstrumentPicker } from './components/InstrumentPicker';
 import { ModeGate } from './components/ModeGate';
 import { AccountMenu } from './account/AccountMenu';
+import { recordOpen } from './history/record';
 
 /** lazy() 再加上 preload()：滑鼠移到連結上就先開始下載，點下去時多半已經載好 */
 type PreloadPage<T extends ComponentType<any>> = LazyExoticComponent<T> & { preload: () => void };
@@ -59,6 +60,8 @@ const TunerPage = lazyPage(() => import('./tuner/TunerPage'));
 const TabPracticePage = lazyPage(() => import('./tab/TabPracticePage'));
 // 帳號頁（選用登入）：只有登入的人會打開
 const AccountPage = lazyPage(() => import('./account/AccountPage'));
+// 首頁的「最近看過」：讀 IndexedDB，另外打包
+const RecentlyViewed = lazy(() => import('./history/RecentlyViewed'));
 
 /** 頂端選單的連結：滑鼠移上去或用鍵盤移到時先下載該頁 */
 const preloadOn = (page: { preload: () => void }) => ({ onPointerEnter: page.preload, onFocus: page.preload });
@@ -214,8 +217,11 @@ function PublicApp() {
   function select(v: VideoResult) {
     setSelected(v);
     openSheet();
-    // YouTube 政策：「為兒童打造」的影片必須關閉追蹤
-    if (!v.madeForKids) track({ type: 'video_select', videoId: v.id });
+    // YouTube 政策：「為兒童打造」的影片必須關閉追蹤（也不記進「最近看過」）
+    if (!v.madeForKids) {
+      track({ type: 'video_select', videoId: v.id });
+      recordOpen('video', v.id, decodeHtml(v.title));
+    }
   }
 
   async function run(q: string, pageToken?: string) {
@@ -487,7 +493,10 @@ function PublicApp() {
         {standalone ??
           (isHome && chordMode ? (
             <Loading label="載入中…">
-              <ChordHome profile={profile} />
+              <ChordHome
+                profile={profile}
+                recent={<RecentlyViewed chords />}
+              />
             </Loading>
           ) : isHome ? (
             <>
@@ -499,6 +508,9 @@ function PublicApp() {
                 onExample={search}
                 top={!chosen && <InstrumentPicker onSelect={chooseInstrument} />}
               />
+              <Suspense fallback={null}>
+                <RecentlyViewed onVideo={search} />
+              </Suspense>
               {/* 同意前不載入任何 API 內容（推薦影片、縮圖、播放器），也不在裝置上產生 ID */}
               {consented && (
                 <section className="results">
