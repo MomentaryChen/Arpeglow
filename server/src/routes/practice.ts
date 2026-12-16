@@ -1,10 +1,21 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { isVisitorId } from '../analytics.js';
 import { AppError } from '../errors.js';
-import { cleanMisses, cleanNickname, HANDS, MAX_MISSES, MAX_NICKNAME_LEN, MAX_TITLE_LEN, sessionProblem, type PracticeStore, type SessionInput } from '../practice.js';
+import {
+  cleanMisses,
+  cleanNickname,
+  HANDS,
+  MAX_MISSES,
+  MAX_NICKNAME_LEN,
+  MAX_TITLE_LEN,
+  sessionProblem,
+  type PracticeOwner,
+  type PracticeStore,
+  type SessionInput,
+} from '../practice.js';
 import type { RouteDeps } from './deps.js';
 
-export type PracticeRouteDeps = Pick<RouteDeps, 'practice' | 'limits'>;
+export type PracticeRouteDeps = Pick<RouteDeps, 'practice' | 'limits' | 'account'>;
 
 const UUID = '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$';
 const uuidSchema = { type: 'string', pattern: UUID } as const;
@@ -23,18 +34,25 @@ function visitorOf(req: FastifyRequest): string {
 }
 
 /**
- * 跟彈練習的分數：不需要登入，以匿名訪客 ID 區分擁有者。
- * 每個請求都要帶 X-Visitor-Id；練習人不是這個訪客的一律回 404。
+ * 跟彈練習的分數：不需要登入，以匿名訪客 ID 區分擁有者；登入時改以帳號區分（docs/account-sync-design.md §6）。
+ * 每個請求都要帶 X-Visitor-Id（登入時新建的練習人也會記下訪客 ID）；練習人不是自己的一律回 404。
+ * 另外提供 POST /api/account/claim：把這個訪客的匿名練習人掛到登入的帳號上。
  */
 export function registerPracticeRoutes(app: FastifyInstance, deps: PracticeRouteDeps) {
-  const { limits } = deps;
+  const { limits, account } = deps;
   const store: PracticeStore = deps.practice;
   const limit = async (req: FastifyRequest) => {
     limits.practice.hit(req.ip, 'RATE_LIMITED', '請求太頻繁，請稍後再試');
   };
+  /** 訪客 ID 先檢查（格式錯就不碰資料庫），再看有沒有登入；沒有 session cookie 時不查資料庫 */
+  const ownerOf = async (req: FastifyRequest): Promise<PracticeOwner> => {
+    const visitorId = visitorOf(req);
+    const a = await account.optionalAccount(req);
+    return { visitorId, accountId: a?.accountId ?? null };
+  };
 
   app.get('/api/practice/players', { preValidation: limit }, async (req) => {
-    return { players: await store.listPlayers(visitorOf(req)) };
+    return { players: await store.listPlayers(await ownerOf(req)) };
   });
 
   app.put<{ Params: { id: string }; Body: { nickname?: unknown } }>(
@@ -49,8 +67,7 @@ export function registerPracticeRoutes(app: FastifyInstance, deps: PracticeRoute
       schemaErrorFormatter: () => INVALID(),
     },
     async (req) => {
-      const visitor = visitorOf(req);
-      const r = await store.savePlayer(visitor, req.params.id.toLowerCase(), cleanNickname(req.body?.nickname));
+      const r = await store.savePlayer(await ownerOf(req), req.params.id.toLowerCase(), cleanNickname(req.body?.nickname));
       if (!r) throw NOT_FOUND();
       return r;
     },
@@ -64,7 +81,7 @@ export function registerPracticeRoutes(app: FastifyInstance, deps: PracticeRoute
       schemaErrorFormatter: () => INVALID(),
     },
     async (req, reply) => {
-      if (!(await store.deletePlayer(visitorOf(req), req.params.id.toLowerCase()))) throw NOT_FOUND();
+      if (!(await store.deletePlayer(await ownerOf(req), req.params.id.toLowerCase()))) throw NOT_FOUND();
       return reply.code(204).send();
     },
   );
@@ -101,13 +118,13 @@ export function registerPracticeRoutes(app: FastifyInstance, deps: PracticeRoute
       schemaErrorFormatter: () => INVALID(),
     },
     async (req, reply) => {
-      const visitor = visitorOf(req);
+      const owner = await ownerOf(req);
       const misses = cleanMisses(req.body.misses);
       if (typeof misses === 'string') throw INVALID(misses);
       const s: SessionInput = { ...req.body, id: req.body.id.toLowerCase(), playerId: req.body.playerId.toLowerCase(), misses };
       const problem = sessionProblem(s);
       if (problem) throw INVALID(problem);
-      const r = await store.saveSession(visitor, s);
+      const r = await store.saveSession(owner, s);
       if (!r) throw NOT_FOUND();
       return reply.code(r.created ? 201 : 200).send({ ok: true, created: r.created });
     },
@@ -127,15 +144,25 @@ export function registerPracticeRoutes(app: FastifyInstance, deps: PracticeRoute
       schemaErrorFormatter: () => INVALID(),
     },
     async (req) => {
-      const rows = await store.listSessions(visitorOf(req), req.query.playerId.toLowerCase(), req.query.songKey);
+      const rows = await store.listSessions(await ownerOf(req), req.query.playerId.toLowerCase(), req.query.songKey);
       if (!rows) throw NOT_FOUND();
       return { sessions: rows };
     },
   );
 
   app.get('/api/practice/summary', { preValidation: limit }, async (req) => {
-    const visitor = visitorOf(req);
-    const [players, songs] = await Promise.all([store.listPlayers(visitor), store.summary(visitor)]);
+    const owner = await ownerOf(req);
+    const [players, songs] = await Promise.all([store.listPlayers(owner), store.summary(owner)]);
     return { players, songs };
+  });
+
+  /**
+   * 認領（docs/account-sync-design.md §6）：登入後把這個訪客的匿名練習人掛到帳號上。
+   * 可以重複呼叫（每次登入都呼叫）；已經屬於任何帳號的練習人不動。
+   * CSRF（Origin、Content-Type）由 account/http.ts 的 accountCsrfHook 統一檢查。
+   */
+  app.post('/api/account/claim', { preValidation: limit }, async (req) => {
+    const { accountId } = await account.requireAccount(req);
+    return { practicePlayers: await store.claim(visitorOf(req), accountId) };
   });
 }
