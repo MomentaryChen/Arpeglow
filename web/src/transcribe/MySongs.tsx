@@ -11,6 +11,7 @@ import {
   songBackupToJson,
 } from '@arpeglow/midi-core/songBackup'; // pragma: allowlist secret
 import { notifySongsChanged, onSongsChanged, songLibrary } from './songStore';
+import { useCloudSynced } from '../sync/status';
 
 const SOURCE: Record<SongSource, { icon: string; label: string }> = {
   file: { icon: '📄', label: 'MIDI 檔' },
@@ -76,8 +77,9 @@ interface Props {
   onPin: (song: SongMeta) => void;
 }
 
-/** 我的曲子：存在這個瀏覽器裡的曲子，點了直接載入。備份檔在裝置上下載與讀取，不會上傳 */
+/** 我的曲子：存在這個瀏覽器裡的曲子，點了直接載入（登入時也私人同步到帳號）。備份檔在裝置上下載與讀取，不會上傳 */
 export function MySongs({ songs, currentKey, onOpen, onDelete, onPin }: Props) {
+  const synced = useCloudSynced();
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<string | null>(null);
@@ -189,7 +191,11 @@ export function MySongs({ songs, currentKey, onOpen, onDelete, onPin }: Props) {
           ))}
         </ul>
       )}
-      <p className="muted small my-songs-note">只存在這個瀏覽器，不會上傳；清除瀏覽器資料或換瀏覽器就看不到。</p>
+      <p className="muted small my-songs-note">
+        {synced
+          ? '存在這個瀏覽器，並私人同步到你的帳號（只有你看得到）；換裝置登入同一個帳號也看得到。'
+          : '只存在這個瀏覽器，不會上傳；清除瀏覽器資料或換瀏覽器就看不到。'}
+      </p>
     </aside>
   );
 }

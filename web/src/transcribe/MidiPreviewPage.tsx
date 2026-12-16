@@ -18,6 +18,7 @@ import { notifySongsChanged, songLibrary } from './songStore';
 import { detectTempo } from '@arpeglow/midi-core/tempo';
 import { assumedTiming } from '@arpeglow/midi-core/timing';
 import { DEMO_NAME, demoMidiBytes } from '@arpeglow/midi-core/demoSong'; // pragma: allowlist secret
+import { useCloudSynced } from '../sync/status';
 
 interface Loaded extends ParsedMidi {
   name: string;
@@ -79,6 +80,7 @@ function loadTab(): Tab {
 
 /** 練習頁：進來就開最近開過的一首（沒有就用示範曲），先聽，要跟彈再按。檔案只在瀏覽器裡，不會上傳 */
 export default function MidiPreviewPage() {
+  const synced = useCloudSynced();
   const [midi, setMidi] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -311,8 +313,12 @@ export default function MidiPreviewPage() {
     <div className="transcribe">
       <div className="tx-head">
         <h1>練習</h1>
-        <p>先聽一遍，再按「跟彈練習」。會先開你最近開過的一首；這個瀏覽器還沒有存過曲子時，先放示範曲「歡樂頌」。檔案只在這個瀏覽器裡，不會上傳。</p>
-        <span className="privacy-pill">🔒 檔案只在你的瀏覽器裡讀取與儲存，不會上傳到伺服器</span>
+        <p>先聽一遍，再按「跟彈練習」。會先開你最近開過的一首；這個瀏覽器還沒有存過曲子時，先放示範曲「歡樂頌」。
+          {synced ? '「我的曲子」存在這個瀏覽器，並私人同步到你的帳號。' : '檔案只在這個瀏覽器裡，不會上傳。'}
+        </p>
+        <span className="privacy-pill">
+          {synced ? '🔒 檔案在你的瀏覽器裡讀取；「我的曲子」私人同步到你的帳號，只有你看得到' : '🔒 檔案只在你的瀏覽器裡讀取與儲存，不會上傳到伺服器'}
+        </span>
         <p className="cross">
           找曲子在<Link to="/">首頁</Link>。想把錄音轉成 MIDI？請用 <Link to="/transcribe">音檔轉 MIDI</Link>。
         </p>

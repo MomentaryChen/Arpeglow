@@ -1,8 +1,9 @@
 /**
  * 練習紀錄的畫面：跟彈頁下面的「最近練習」、和弦練習首頁（/chords）每首的「上次練習・最佳」與「清除全部」。
- * 紀錄只在這台裝置的 IndexedDB（practiceRecords.ts）。
+ * 紀錄存在這台裝置的 IndexedDB（practiceRecords.ts）；登入時也私人同步到帳號。
  */
 import { useCallback, useEffect, useState } from 'react';
+import { useCloudSynced } from '../sync/status';
 import { formatEdited } from '@arpeglow/midi-core/sheetText';
 import {
   notifyPracticeChange,
@@ -110,16 +111,20 @@ export function PracticeLine({ summary }: { summary: SourceSummary | undefined }
 /** 和弦練習首頁最下面：紀錄筆數與「清除全部」 */
 export function PracticeRecordsFooter() {
   const { store, sessions } = useSessions();
+  const synced = useCloudSynced();
   if (!store || !sessions || !sessions.length) return null;
   const clear = async () => {
-    if (!confirm(`要清除這台裝置上全部 ${sessions.length} 筆和弦練習紀錄嗎？清除後不能復原。`)) return;
+    const ask = synced
+      ? `要清除全部 ${sessions.length} 筆和弦練習紀錄嗎？帳號裡同步的紀錄也會一起刪除，清除後不能復原。`
+      : `要清除這台裝置上全部 ${sessions.length} 筆和弦練習紀錄嗎？清除後不能復原。`;
+    if (!confirm(ask)) return;
     await store.clear();
     notifyPracticeChange();
   };
   return (
     <section className="practice-records" aria-label="練習紀錄" data-testid="practice-records">
       <p>
-        這台裝置上有 {sessions.length} 筆和弦練習紀錄（只存在這個瀏覽器，不會上傳）。
+        這台裝置上有 {sessions.length} 筆和弦練習紀錄{synced ? '（私人同步到你的帳號，只有你看得到）' : '（只存在這個瀏覽器，不會上傳）'}。
         <button type="button" className="btn danger" onClick={() => void clear()} data-testid="practice-clear">
           清除全部
         </button>
