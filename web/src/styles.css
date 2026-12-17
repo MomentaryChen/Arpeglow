@@ -591,6 +591,13 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 .dropzone .main u { color: var(--accent-text); }
 .dropzone.has-file { padding: 18px 16px; }
 
+/* 轉譜頁「錄下 YouTube 影片的聲音」：播放器照原樣嵌入，只限制外框寬度 */
+.yt-capture-title { margin: 0 0 12px; font-size: 17px; line-height: 1.4; overflow-wrap: anywhere; }
+.yt-capture .player { max-width: 640px; }
+.yt-capture-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin: 14px 0 6px; }
+.yt-capture-rec { font-weight: 600; color: var(--danger-text); font-variant-numeric: tabular-nums; }
+.yt-capture > p.muted { margin: 6px 0 0; line-height: 1.7; }
+
 /* 轉譜頁「影片裡的樂器」：一行放不下時整組換行，選項本身也可以換行（手機寬度） */
 .tx-source { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 12px; }
 .tx-source .toggle-group { flex-wrap: wrap; }

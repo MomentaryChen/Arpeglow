@@ -30,6 +30,9 @@ import {
   type SourceInstrument,
 } from './sourcePresets';
 import { SOURCE_INSTRUMENTS } from '@arpeglow/midi-core/songLibrary';
+import { parseYtTranscribe } from './ytLink';
+import { ytPracticeKey } from './ytCapture';
+import YouTubeCapture from './YouTubeCapture';
 
 /**
  * MidiPreview 的檢視開關存在這裡，而且只在掛載時讀一次。
@@ -76,11 +79,33 @@ type Stage =
 
 const STEPS = ['選擇音檔', 'AI 轉譜', '試聽與下載'];
 
+/** 網址的查詢字串（?yt=...）：同一頁換連結時也要跟著更新 */
+function useSearch(): string {
+  const [search, setSearch] = useState(location.search);
+  useEffect(() => {
+    const onPop = () => setSearch(location.search);
+    addEventListener('popstate', onPop);
+    return () => removeEventListener('popstate', onPop);
+  }, []);
+  return search;
+}
+
+/** start 的選項：錄下的 YouTube 聲音 */
+interface StartOptions {
+  /** 練習紀錄用的曲子識別碼（用影片 ID 算，不用錄音內容算） */
+  practiceKey?: string;
+  /** 解碼後就不再持有原始錄音（只放記憶體、用完即丟） */
+  dropAfterDecode?: boolean;
+}
+
 /**
  * 音檔轉 MIDI（原型）。全部在瀏覽器執行：檔案不會上傳到伺服器。
  * 模型：Spotify Basic Pitch（Apache-2.0），透過 TensorFlow.js 執行。
  */
 export default function TranscribePage() {
+  const search = useSearch();
+  /** 從搜尋結果「錄下影片聲音轉 MIDI」過來的影片 */
+  const ytTarget = useMemo(() => parseYtTranscribe(search), [search]);
   const [file, setFile] = useState<File | null>(null);
   /** 跟彈練習記分數用：音檔內容的雜湊值（調轉譜參數不會變，紀錄不會被拆開） */
   const [practiceKey, setPracticeKey] = useState<string | null>(null);
@@ -153,16 +178,20 @@ export default function TranscribePage() {
     setParams(paramsForSource(s));
   }
 
-  async function start(f: File) {
+  async function start(f: File, opts: StartOptions = {}) {
     abortRef.current?.abort();
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     setFile(f);
     fileRef.current = f;
-    setPracticeKey(null);
-    fileSongKey(f)
-      .then((k) => setPracticeKey((cur) => (fileRef.current === f ? k : cur)))
-      .catch(() => {});
+    if (opts.practiceKey) {
+      setPracticeKey(opts.practiceKey);
+    } else {
+      setPracticeKey(null);
+      fileSongKey(f)
+        .then((k) => setPracticeKey((cur) => (fileRef.current === f ? k : cur)))
+        .catch(() => {});
+    }
     setRaw(null);
     setAudio(null);
     setUserBpm(null);
@@ -179,6 +208,12 @@ export default function TranscribePage() {
       const decoded = await decodeAudio(f, getAudioContext());
       if (ctrl.signal.aborted) return;
       setAudio(decoded);
+      if (opts.dropAfterDecode) {
+        // 只留檔名（下載、存檔的檔名用得到），錄音內容不再持有
+        const name = new File([], f.name, { type: f.type });
+        setFile(name);
+        fileRef.current = name;
+      }
 
       const t0 = performance.now();
       setStage({ kind: 'working', label: '轉譜中…', progress: 0 });
@@ -359,6 +394,15 @@ export default function TranscribePage() {
           );
         })}
       </ol>
+
+      {ytTarget && (
+        <YouTubeCapture
+          key={ytTarget.videoId}
+          target={ytTarget}
+          busy={busy}
+          onCaptured={(f) => void start(f, { practiceKey: ytPracticeKey(ytTarget.videoId), dropAfterDecode: true })}
+        />
+      )}
 
       <section className="tx-card">
         <div
