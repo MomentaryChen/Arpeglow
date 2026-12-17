@@ -44,7 +44,15 @@ export interface AccountEnv {
   /** 拿掉 #signin=…（不重新載入、不新增瀏覽紀錄） */
   replaceUrl: (url: string) => void;
   loadConfig: () => Promise<{ account?: { providers?: unknown } }>;
+  /** 稍後再試（預設 setTimeout）；測試注入假的 */
+  schedule?: (fn: () => void, ms: number) => void;
 }
+
+/**
+ * /api/config 或 /api/account/me 暫時讀不到（網路斷、429、5xx）時，隔一段時間再讀一次。
+ * 不重試的話，第一次讀失敗（例如共用 IP 被限流）整個頁面都會以為登入功能關閉，已登入的人也一樣
+ */
+export const RETRY_DELAYS_MS = [2_000, 5_000, 15_000, 60_000] as const;
 
 const OFF: AccountState = Object.freeze({ status: 'off', providers: Object.freeze([]) as readonly string[] });
 
@@ -77,6 +85,19 @@ export function createAccountSession(env: AccountEnv) {
   const storeListeners = new Set<() => void>();
   const cleaners = new Map<string, () => Promise<void>>();
   let initPromise: Promise<void> | null = null;
+  let retries = 0;
+  let retryPending = false;
+  const schedule = env.schedule ?? ((fn: () => void, ms: number) => void setTimeout(fn, ms));
+
+  /** 暫時性失敗：排下一次重讀（同時只排一個；次數用完就停，等下次載入或別的分頁觸發） */
+  function retryLater() {
+    if (retryPending || retries >= RETRY_DELAYS_MS.length) return;
+    retryPending = true;
+    schedule(() => {
+      retryPending = false;
+      void refresh();
+    }, RETRY_DELAYS_MS[retries++]);
+  }
 
   function set(next: AccountState) {
     const prev = state;
@@ -125,9 +146,12 @@ export function createAccountSession(env: AccountEnv) {
       const list = cfg.account?.providers;
       providers = Array.isArray(list) ? list.filter((p): p is string => typeof p === 'string') : [];
     } catch {
-      providers = [];
+      // 讀不到 ≠ 功能關閉：維持目前的狀態（第一次就是 off），稍後再讀
+      retryLater();
+      return;
     }
     if (providers.length === 0) {
+      retries = 0;
       if (state.status !== 'off') set(OFF);
       return;
     }
@@ -141,14 +165,20 @@ export function createAccountSession(env: AccountEnv) {
       const body = (await res.json().catch(() => null)) as { account?: { id?: unknown }; notices?: { unread?: unknown } } | null;
       const id = typeof body?.account?.id === 'string' ? body.account.id : null;
       if (id) {
+        retries = 0;
         remember(id);
         setUnreadNotices(body?.notices?.unread);
         set({ status: 'signedIn', accountId: id, providers, ...(signin ? { signin } : {}) });
         return;
       }
     }
-    // 401 = 確定沒登入；網路錯誤或 5xx 不確定，先當沒登入，但不動記下的帳號（不清練習人）
-    if (res?.status === 401) remember(null);
+    // 401 = 確定沒登入；網路錯誤、429 或 5xx 不確定，先當沒登入，但不動記下的帳號（不清練習人），稍後再讀
+    if (res?.status === 401) {
+      retries = 0;
+      remember(null);
+    } else if (!res?.ok) {
+      retryLater();
+    }
     setUnreadNotices(0);
     set({ status: 'signedOut', providers, ...(signin ? { signin } : {}) });
   }
