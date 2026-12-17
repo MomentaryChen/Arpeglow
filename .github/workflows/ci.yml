@@ -36,10 +36,16 @@ jobs:
       # 測試不需要 YOUTUBE_API_KEY 或資料庫（YouTube API 由測試內的本機假伺服器代替）
       - run: pnpm test
 
+  # 分成兩個 shard 平行跑，各自 2 個 worker：牆鐘時間減半，但每台 runner 的負載不變（節奏／練習測試對時間敏感，CPU 吃緊會不穩）
   e2e:
-    name: E2E (Playwright)
+    name: E2E (Playwright) ${{ matrix.shard }}/2
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      # 一個 shard 失敗不取消另一個，才看得到全部失敗的測試
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -54,11 +60,12 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
         working-directory: web
       # 無視窗執行；Playwright 自己開 Vite 開發伺服器，/api 在測試裡擋掉，不需要後端或資料庫
-      - run: pnpm --filter ./web test:e2e
+      # pnpm 11 會把 script 後面的參數直接傳給 playwright；不要加 `--`，否則 `--` 會原樣傳進去
+      - run: pnpm --filter ./web test:e2e --shard=${{ matrix.shard }}/2
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             web/playwright-report/
             web/test-results/

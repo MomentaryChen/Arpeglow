@@ -6,6 +6,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.9.1] - 2026-12-17
+
+Choosing 「只留在這台裝置」 (keep on this device only) when signing in no longer uploads the history entry of the page the user signed in from, and an item kept on this device stays local when it is opened again. CI runs the end-to-end tests in two parallel shards. No server or database changes; no re-consent is needed. The mobile app stays at 0.1.0.
+
+### Fixed
+
+- **「只留在這台裝置」 (keep on this device only) no longer uploads a history entry for the page the user signs in from.** Signing in returns to the same page, which records it in 「最近看過」 (recently viewed) again under a new id and deletes the old entry. When that page loaded more slowly than the adoption dialog appeared and was answered, the old entry was marked local-only and then deleted (deleting a local-only item drops its mark), and the new entry had no mark, so it was uploaded. Re-opening an item now tells sync that the new history entry replaces the old ones (`noteLocalReplace` → `SyncEngine.replace`): if every replaced entry is local-only, the new one is too. The mark for the new id is saved before the entry is written, so leaving the page right after the re-open cannot upload it on the next load. Re-opening an entry that is already in the account still syncs as before. The history store also writes the new entry before deleting the old one, so the answer to the dialog always sees at least one of them.
+
+### Changed
+
+- CI runs the Playwright end-to-end tests as two parallel shards (`--shard=1/2` and `2/2`), each still with 2 workers, so the E2E check takes about 160 s instead of about 260 s without more load per runner. The checks are now named `E2E (Playwright) 1/2` and `E2E (Playwright) 2/2`, and a failed shard uploads its report as `playwright-report-1` or `playwright-report-2`.
+
 ## [3.9.0] - 2026-12-17
 
 On desktop Chrome and Edge, a YouTube search result can be recorded straight from the page and transcribed to MIDI in the browser; the audio never leaves the browser and the server never downloads from YouTube. The terms and privacy policy describe this, with the consent version unchanged, so no re-consent is needed. The home page loads less JavaScript, and the repository now uses pnpm instead of npm. No server or database changes. The mobile app stays at 0.1.0.
