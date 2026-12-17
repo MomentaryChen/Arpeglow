@@ -5,7 +5,7 @@
  * - rhythm：跟著節奏打（之後的鼓）
  * 新增一種樂器只要在 INSTRUMENT_PROFILES 加一筆。純資料與純函式，不碰 DOM。
  */
-import { GUITAR, UKULELE } from './instrument';
+import { GUITAR_OPEN, UKULELE_OPEN } from './openStrings';
 
 export type PracticeMode = 'notes' | 'chords' | 'rhythm';
 
@@ -35,7 +35,7 @@ export const INSTRUMENT_FAMILIES: readonly { id: InstrumentFamily; label: string
 
 export const INSTRUMENT_PROFILES = [
   { id: 'piano', label: '鋼琴', icon: '🎹', family: 'keyboard', mode: 'notes', usesMidi: true },
-  { id: 'guitar', label: '吉他', icon: '🎸', family: 'fretted', mode: 'chords', usesMidi: false, tuning: GUITAR.open },
+  { id: 'guitar', label: '吉他', icon: '🎸', family: 'fretted', mode: 'chords', usesMidi: false, tuning: GUITAR_OPEN },
   {
     id: 'ukulele',
     label: '烏克麗麗',
@@ -44,7 +44,7 @@ export const INSTRUMENT_PROFILES = [
     family: 'fretted',
     mode: 'chords',
     usesMidi: false,
-    tuning: UKULELE.open,
+    tuning: UKULELE_OPEN,
   },
 ] as const satisfies readonly InstrumentProfile[];
 
