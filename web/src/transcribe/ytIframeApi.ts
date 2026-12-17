@@ -8,6 +8,8 @@ export interface YtPlayer {
   seekTo(seconds: number, allowSeekAhead: boolean): void;
   playVideo(): void;
   pauseVideo(): void;
+  /** -1 未開始、0 結束、1 播放中、2 暫停、3 緩衝中、5 已載入 */
+  getPlayerState?(): number;
 }
 
 export interface YtPlayerEvents {
@@ -22,6 +24,8 @@ export interface YtNamespace {
 
 /** 播放狀態：播完 */
 export const YT_STATE_ENDED = 0;
+export const YT_STATE_PLAYING = 1;
+export const YT_STATE_BUFFERING = 3;
 /** 錯誤碼：影片不存在或設為私人 */
 export const YT_ERROR_NOT_FOUND = 100;
 /** 錯誤碼：影片擁有者不允許嵌入播放 */

@@ -612,8 +612,8 @@ function PublicApp() {
                   {filter === 'all' && counts.midi === 0 && !loading && (
                     <p className="no-midi-note">
                       目前載入的相關影片都沒有附 MIDI 連結。可以載入更多影片，或用
-                      <Link to="/transcribe">音檔轉 MIDI</Link>自己轉一份；用桌機版 Chrome、Edge
-                      打開影片，也能直接錄下它的聲音轉成 MIDI。
+                      <Link to="/transcribe">音檔轉 MIDI</Link>自己轉一份；打開影片，也能直接錄下它的聲音轉成 MIDI
+                      （桌機版 Chrome、Edge 錄分頁聲音，其他瀏覽器改用麥克風錄喇叭播出的聲音）。
                     </p>
                   )}
                   {renderList(visible)}

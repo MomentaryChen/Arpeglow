@@ -71,16 +71,33 @@ test('有 MIDI 連結的影片：連結清單下方有次要的錄音轉譜連�
   await expect(side.getByRole('link', { name: /錄下這部影片的聲音/ })).toHaveCount(0);
 });
 
-test('不支援錄分頁聲音的瀏覽器：不顯示錄音，改說明桌機 Chrome、Edge 可用，並可上傳音檔', async ({ page }) => {
+test('錄不到分頁聲音的瀏覽器（Firefox 等）：一樣顯示錄音入口，並說明會改用麥克風', async ({ page }) => {
   await mockPianoApi(page, { search: () => ({ items: [NO_LINKS] }) });
   await captureSupport(page, false);
   await startAsPiano(page);
   await page.goto('/');
   const side = await openVideo(page, NO_LINKS.title);
 
+  const cta = side.getByRole('link', { name: '🎙 錄下這部影片的聲音，轉成 MIDI' });
+  await expect(cta).toHaveAttribute('href', hrefFor(NO_LINKS.id, NO_LINKS.title));
+  await expect(side).toContainText('這個瀏覽器會改用麥克風錄下喇叭播出的聲音');
+  await expect(side.locator('.capture-note')).toHaveCount(0);
+});
+
+test('完全不能錄音的瀏覽器（沒有麥克風與分頁錄音）：不顯示錄音，說明並可上傳音檔', async ({ page }) => {
+  await mockPianoApi(page, { search: () => ({ items: [NO_LINKS] }) });
+  await captureSupport(page, false);
+  await page.addInitScript(() => {
+    Object.defineProperty(MediaDevices.prototype, 'getUserMedia', { configurable: true, value: undefined });
+    Object.defineProperty(MediaDevices.prototype, 'getDisplayMedia', { configurable: true, value: undefined });
+  });
+  await startAsPiano(page);
+  await page.goto('/');
+  const side = await openVideo(page, NO_LINKS.title);
+
   await expect(side.getByRole('link', { name: /錄下/ })).toHaveCount(0);
   const note = side.locator('.capture-note');
-  await expect(note).toContainText('桌機版 Chrome、Edge 可以錄下影片聲音轉成 MIDI');
+  await expect(note).toContainText('這個瀏覽器不能錄音');
   await note.getByRole('link', { name: '上傳音檔' }).click();
   await expect(page).toHaveURL(/\/transcribe$/);
 });

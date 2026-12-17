@@ -1,5 +1,5 @@
 /**
- * 「錄下 YouTube 影片的聲音轉成 MIDI」的共用介面：網址格式與瀏覽器支援判斷。
+ * 「錄下 YouTube 影片的聲音轉成 MIDI」的共用介面：網址格式與錄音方式判斷。
  * 搜尋結果（Detail）用 ytTranscribeHref 產生連結，轉譜頁用 parseYtTranscribe 讀回來。
  * 純函式、不碰 DOM 全域，node 測試直接載得起來。
  */
@@ -47,14 +47,18 @@ export function ytFileBase(target: YtTranscribeTarget): string {
   return cleaned || `youtube-${target.videoId}`;
 }
 
-/** 判斷分頁錄音需要的瀏覽器環境（從 navigator / window 取出來傳入，方便測試） */
+/** 判斷錄音方式需要的瀏覽器環境（從 navigator / window 取出來傳入，方便測試） */
 export interface CaptureEnv {
   hasGetDisplayMedia: boolean;
   hasMediaRecorder: boolean;
+  /** navigator.mediaDevices.getUserMedia（麥克風）；沒傳就當沒有 */
+  hasGetUserMedia?: boolean;
   /** navigator.userAgentData?.brands 的 brand 名稱；沒有 userAgentData 就傳 undefined */
   brands?: string[];
   /** navigator.userAgentData?.mobile */
   mobile?: boolean;
+  /** window.isSecureContext：http 開的頁面拿不到 mediaDevices，要提示改用 https */
+  secure?: boolean;
 }
 
 /**
@@ -67,6 +71,20 @@ export function canCaptureTabAudio(env: CaptureEnv): boolean {
   return env.brands.some((b) => b === 'Chromium' || b === 'Google Chrome' || b === 'Microsoft Edge');
 }
 
+/**
+ * 錄影片聲音的方式：
+ * - tab：直接錄分頁聲音（桌機 Chrome、Edge）
+ * - mic：用麥克風錄喇叭播出來的聲音（Firefox、Safari、手機；品質較差，要先提示）
+ * - none：都不行（http 頁面、很舊的瀏覽器），只能上傳音檔
+ */
+export type CaptureMode = 'tab' | 'mic' | 'none';
+
+export function captureMode(env: CaptureEnv): CaptureMode {
+  if (canCaptureTabAudio(env)) return 'tab';
+  if (env.hasGetUserMedia && env.hasMediaRecorder) return 'mic';
+  return 'none';
+}
+
 /** 瀏覽器裡實際呼叫：讀目前環境 */
 export function browserCaptureEnv(): CaptureEnv {
   const nav = typeof navigator === 'undefined' ? undefined : navigator;
@@ -74,7 +92,9 @@ export function browserCaptureEnv(): CaptureEnv {
   return {
     hasGetDisplayMedia: typeof nav?.mediaDevices?.getDisplayMedia === 'function',
     hasMediaRecorder: typeof MediaRecorder !== 'undefined',
+    hasGetUserMedia: typeof nav?.mediaDevices?.getUserMedia === 'function',
     brands: uaData?.brands?.map((b) => b.brand),
     mobile: uaData?.mobile,
+    secure: typeof window === 'undefined' ? true : window.isSecureContext !== false,
   };
 }
