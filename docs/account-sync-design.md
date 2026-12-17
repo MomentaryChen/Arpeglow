@@ -379,8 +379,8 @@ These use the existing in-memory `RateLimiter`:
 
 | Limiter | Limit |
 |---|---|
-| `authStart` (per IP) | 20 / 15 min |
-| `authCallback` (per IP) | 20 / 15 min |
+| `authStart` (per IP) | 20 / 15 min (`RATE_LIMIT_AUTH_PER_15MIN`) |
+| `authCallback` (per IP) | 20 / 15 min (`RATE_LIMIT_AUTH_PER_15MIN`) |
 | `syncWrite` (per account) | 1,200 / 10 min |
 | `syncBlob` (per account, uploads and downloads) | 300 / 10 min |
 | `syncRead` (per account) | 600 / 10 min |
@@ -940,8 +940,10 @@ in production:
   - account deletion, checked with SQL;
   - feature off: `/api/config` is rewritten to have no providers, and no `/api/sync` or
     `/api/account` request is made.
-- The account e2e server runs with `RATE_LIMIT_API_PER_MIN=2000`. All test traffic comes from
-  127.0.0.1, and the default limit of 120 per minute blocked `/api/config` partway through the run.
+- The account e2e server runs with `RATE_LIMIT_API_PER_MIN=100000` and
+  `RATE_LIMIT_AUTH_PER_15MIN=1000`. All test traffic comes from 127.0.0.1: the default `/api` limit
+  of 120 per minute blocked `/api/config` partway through the run, and the suite signs in about 20
+  times, so one CI retry used to push later tests over the 20-per-15-minutes sign-in limit.
 - CI runs the database tests and the account e2e in a separate `account` job with a PostgreSQL
   service (`.github/workflows/ci.yml`). The other jobs still have no database.
 

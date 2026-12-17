@@ -446,6 +446,7 @@ Under the YouTube API Services Developer Policies, data obtained from the API ma
 | Limit | Default | Setting |
 |---|---|---|
 | `/api` requests per IP | 120 / minute | `RATE_LIMIT_API_PER_MIN` |
+| Sign-in starts and returns per IP (optional sign-in) | 20 / 15 minutes each | `RATE_LIMIT_AUTH_PER_15MIN` |
 | Searches per IP (including cache hits) | 20 / minute | `RATE_LIMIT_SEARCH_PER_MIN` |
 | New searches per IP that **actually reach YouTube** | 10 / hour, 30 / day | `RATE_LIMIT_YOUTUBE_PER_HOUR` / `_PER_DAY` |
 | Reports per IP | 5 / hour | `RATE_LIMIT_REPORT_PER_HOUR` |

@@ -48,11 +48,10 @@ export default defineConfig({
         ADMIN_ALLOWED_ORIGINS: BASE_URL,
         // 所有測試都從 127.0.0.1 來：全站每個 IP 每分鐘 120 次的 /api 限流，測試一多就會讓 /api/config 回 429（登入功能看起來像關閉）
         RATE_LIMIT_API_PER_MIN: '100000',
+        // 登入每個 IP 每 15 分鐘 20 次：整套測試約 20 次登入，CI 重試一個測試就會超過，後面的測試登入被擋（429）
+        RATE_LIMIT_AUTH_PER_15MIN: '1000',
         NODE_ENV: 'test',
         COOKIE_SECURE: '0',
-        // 所有測試的請求都來自 127.0.0.1：預設每分鐘 120 個的 /api 限流會在跑到一半時擋掉 /api/config，
-        // 頁面就以為登入功能關閉（同步測試每台裝置都會重新載入好幾次）
-        RATE_LIMIT_API_PER_MIN: '2000',
       },
     },
     {

@@ -446,6 +446,7 @@ docker compose exec db sh -c 'cat "$PGDATA"/log/*.log'
 | 限制 | 預設值 | 設定 |
 |---|---|---|
 | 每個 IP 的 `/api` 請求數 | 120 次 / 分鐘 | `RATE_LIMIT_API_PER_MIN` |
+| 每個 IP 開始登入、登入導回的次數（選用登入） | 各 20 次 / 15 分鐘 | `RATE_LIMIT_AUTH_PER_15MIN` |
 | 每個 IP 的搜尋次數（含快取命中） | 20 次 / 分鐘 | `RATE_LIMIT_SEARCH_PER_MIN` |
 | 每個 IP **真的打到 YouTube** 的新搜尋 | 10 次 / 小時、30 次 / 天 | `RATE_LIMIT_YOUTUBE_PER_HOUR` / `_PER_DAY` |
 | 每個 IP 的檢舉次數 | 5 次 / 小時 | `RATE_LIMIT_REPORT_PER_HOUR` |
