@@ -113,6 +113,7 @@ docker compose logs -f app
 ```
 
 - 網站會開在 `http://<主機>:${APP_PORT}`，預設 8787。
+- app 容器的記憶體上限是 256 MB、Node heap 128 MB，跟 e2-micro 的 demo VM 一樣（`.env` 的 `APP_MEM_LIMIT`、`APP_HEAP_MB`）。機器比較大時可以一起調高。
 - 資料庫資料存在 named volume `yt2-midi_pgdata`，`docker compose down` 不會刪掉它，加上 `-v` 才會刪。
 - 內部名稱刻意保留舊的 `yt2-midi` / `yt2midi` 前綴（Compose 專案 `yt2-midi`、volume `yt2-midi_pgdata`、image `yt2-midi-app`、container `yt2-midi-app-1`、資料庫使用者與名稱 `yt2midi`），改名為 Arpeglow 後既有的部署與資料照常運作。
 - 若要 HTTPS，建議在前面加一層 Caddy 或 Nginx 做反向代理。

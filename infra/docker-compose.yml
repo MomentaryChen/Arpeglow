@@ -50,10 +50,14 @@ services:
       dockerfile: infra/Dockerfile
     image: yt2-midi-app:latest
     restart: unless-stopped
+    # 記憶體上限跟 free-vm（e2-micro，1 GB）一樣：容器 256 MB、V8 heap 128 MB。
+    # 同步的檔案傳輸在這個上限下壓測過（docs/account-sync-design.md §12 Load check），機器比較大時可在 .env 調高
+    mem_limit: ${APP_MEM_LIMIT:-256m}
     depends_on:
       db:
         condition: service_healthy
     environment:
+      NODE_OPTIONS: --max-old-space-size=${APP_HEAP_MB:-128}
       YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:?請在 infra/.env 設定 YOUTUBE_API_KEY}
       DATABASE_URL: postgres://${POSTGRES_USER:-yt2midi}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-yt2midi}
       ADMIN_TOKEN: ${ADMIN_TOKEN:-}
@@ -77,6 +81,7 @@ services:
       RATE_LIMIT_YOUTUBE_PER_DAY: ${RATE_LIMIT_YOUTUBE_PER_DAY:-}
       RATE_LIMIT_REPORT_PER_HOUR: ${RATE_LIMIT_REPORT_PER_HOUR:-}
       RATE_LIMIT_PRACTICE_PER_MIN: ${RATE_LIMIT_PRACTICE_PER_MIN:-}
+      RATE_LIMIT_AUTH_PER_15MIN: ${RATE_LIMIT_AUTH_PER_15MIN:-}
       # 管理後台（空值 = 程式預設）
       COOKIE_SECURE: ${COOKIE_SECURE:-}
       ADMIN_ALLOWED_ORIGINS: ${ADMIN_ALLOWED_ORIGINS:-}

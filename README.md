@@ -113,6 +113,7 @@ docker compose logs -f app
 ```
 
 - The site is served at `http://<host>:${APP_PORT}`, default 8787.
+- The app container is capped at 256 MB with a 128 MB Node heap, the same as the e2-micro demo VM (`APP_MEM_LIMIT`, `APP_HEAP_MB` in `.env`). Raise both on a bigger machine.
 - Database data lives in the named volume `yt2-midi_pgdata`. `docker compose down` keeps it; only `-v` deletes it.
 - Internal names keep the old `yt2-midi` / `yt2midi` prefix on purpose (Compose project `yt2-midi`, volume `yt2-midi_pgdata`, image `yt2-midi-app`, container `yt2-midi-app-1`, database user and name `yt2midi`), so existing deployments and data keep working after the rename to Arpeglow.
 - For HTTPS, put a reverse proxy such as Caddy or Nginx in front.
