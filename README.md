@@ -10,8 +10,9 @@ Arpeglow (formerly yt2MIDI) takes you from finding a song to playing it, in thre
 
 1. **Find it with yt2MIDI** (「yt2MIDI 找曲子」): type a song title and the site searches YouTube for MIDI videos and Synthesia piano tutorials, then lists and embeds them on the page.
    It also extracts the links creators put in each video's **full description** and flags the ones that look like MIDI downloads.
-   The site itself **never downloads or re-hosts** any file.
+   The site itself **never downloads or re-hosts** any file, and its server never fetches audio or video from YouTube.
 2. **Audio to MIDI** (`/transcribe`): no MIDI out there? Transcribe your own audio file to MIDI with AI, entirely in the browser.
+   In desktop Chrome or Edge you can also record a YouTube video's sound while it plays in the embedded player and transcribe that; the recording stays in browser memory and is never saved or uploaded (see [Recording a YouTube video](#recording-a-youtube-video)).
 3. **Preview and practise** (`/midi`): play a MIDI file as a falling-notes waterfall, a scrolling staff or a full score, and play along.
    Connect a MIDI piano or keyboard in Chrome or Firefox on the desktop (Safari and iPhone / iPad can't use Web MIDI; the on-screen keyboard, the computer keyboard and the microphone work everywhere), record what you play, and keep your songs in the browser.
 
@@ -134,7 +135,7 @@ Hashed files under `/assets/` are cached for a year (`immutable`), `/models/` an
 
 ## Audio to MIDI (`/transcribe`, prototype)
 
-Users upload their own audio and it is transcribed to MIDI by AI **in the browser**. The audio file is never uploaded and the backend is not involved, so the site's "no downloading, no re-hosting" stance is unchanged. The resulting MIDI stays on the device too, unless the user saves it to 「我的曲子」 (my songs) and signs in, in which case it syncs privately to their account (see [Sign-in and privacy](#sign-in-and-privacy)).
+Users upload their own audio (or record a YouTube video's sound, see [Recording a YouTube video](#recording-a-youtube-video)) and it is transcribed to MIDI by AI **in the browser**. The audio file is never uploaded and the backend is not involved, so the site's "no downloading, no re-hosting" stance is unchanged. The resulting MIDI stays on the device too, unless the user saves it to 「我的曲子」 (my songs) and signs in, in which case it syncs privately to their account (see [Sign-in and privacy](#sign-in-and-privacy)).
 
 | Item | Details |
 |---|---|
@@ -198,6 +199,39 @@ The low F1 on the 16th-note scale clip (0.69) comes from the 120 ms minimum note
 **TensorFlow.js stays on 3.x for now.** `@spotify/basic-pitch` (latest is 1.0.1) depends on `@tensorflow/tfjs ^3.2.0` as a regular dependency, not a peer dependency.
 Upgrading our own packages to 4.22 works, because `vite.config.ts` aliases the package's `@tensorflow/tfjs` import, and on the CPU backend tfjs 4 gives bit-identical model output.
 Even so, it leaves two major versions in `node_modules`, and the TensorFlow.js chunk (`inference-*.js`) grows from 196 kB to 208 kB gzipped (272 kB with the WebGPU backend). WebGL/WebGPU behaviour inside the worker could not be checked in a browser.
+
+### Recording a YouTube video
+
+When there is no MIDI for a song, the user can record a YouTube video's sound in their own browser and transcribe it with the same Basic Pitch pipeline.
+
+**Flow**
+
+1. A search result's detail panel links to `/transcribe?yt=<videoId>&title=<title>` (built by `ytTranscribeHref`, read back by `parseYtTranscribe`).
+2. The page shows the embedded YouTube player (youtube-nocookie.com, IFrame API) and a record button. The video doesn't autoplay, and recording starts only when the button is pressed.
+3. On click, the browser's screen-share dialog (`getDisplayMedia`) asks the user to share this tab with its audio. The tab's sound is recorded with `MediaRecorder` while the video plays from 0:00.
+4. Recording stops at the end of the video, at the 10-minute limit, or when the user stops it. The recording is then transcribed in the browser like an uploaded file.
+
+**Browser support**
+
+| Browser | Recording a video's sound |
+|---|---|
+| Chrome, Edge (desktop) | Yes |
+| Firefox (desktop) | No: its screen sharing can't capture tab audio |
+| Safari (macOS) | No: its screen sharing can't capture tab audio |
+| iPhone, iPad, Android | No: no `getDisplayMedia` |
+
+Where recording isn't supported, the page falls back to uploading an audio file. The check is `canCaptureTabAudio` (desktop Chromium brands from `navigator.userAgentData`).
+
+**Privacy**
+
+- The recorded audio lives only in browser memory while the page is open. It is never saved to a file, never put in IndexedDB, and never uploaded.
+- The site's server never downloads anything from YouTube; the sound comes from the official embedded player playing in the user's own tab.
+- Only the resulting notes / MIDI persist, and only if the user downloads the MIDI or saves it to 「我的曲子」 (my songs); signed in, that syncs privately to their account. There is no shared server-side library of notes keyed by video.
+- For piano practice scores, the song key of such a song is a hash of the video ID instead of a hash of the file content. Anyone who knows the video ID can compute the same key, and the song name sent with a score is the video title (or a name containing the video ID when there is no title).
+
+**Code**: `web/src/transcribe/ytLink.ts` (link format, `isVideoId`, file names, browser support check) and the capture component in `web/src/transcribe/`.
+
+**Policy risk (known and accepted by the site owner).** YouTube API Services Developer Policies III.E.1 (do not download, store or copy audiovisual content, or enable others to) and III.I (do not separate, isolate or modify the audio or video components) may be read as prohibiting this feature, even though the recording happens in the user's browser and the site never stores the audio. The site's search depends on the YouTube Data API key, so the practical risk is that the key is suspended. The planned follow-up is to ask YouTube for written approval. Separately, a transcription of a copyrighted song may be a reproduction or adaptation of the musical work; the terms (section 4) limit it to personal practice and put responsibility for the rights on the user.
 
 ## Guitar and ukulele: chords mode
 
@@ -591,6 +625,7 @@ Operator information comes from environment variables. **If unset, the pages sho
 > ⚠️ The legal pages are **drafts**; have a lawyer review them before launch. In particular:
 > - Safe-harbor requirements for online service providers under Taiwan's Copyright Act.
 > - Audio to MIDI: a MIDI transcribed from a copyrighted song may be a reproduction or adaptation of the musical work. Terms section 4 and the notices on `/transcribe` limit it to personal practice and put responsibility on the user. Confirm this wording, and that the tool stays clear of Article 87(1)(7) (providing a program intended for public infringement).
+> - Recording a YouTube video's sound for transcription ([Recording a YouTube video](#recording-a-youtube-video)): YouTube Developer Policies III.E.1 (no downloading or storing copies of audiovisual content, nor enabling others to) and III.I (no separating or isolating the audio component) may be read as prohibiting it, which puts the YouTube Data API key at risk. Also check that practice scores keep a key derived from the video ID (and possibly the video title) for up to 365 days, against the 30-day rule in III.E.4. Follow-up: ask YouTube for written approval, and confirm the wording of terms section 4 and the privacy policy.
 > - Whether the site's categorization and ranking of YouTube data comply with YouTube Developer Policies III.C.5 (no modifying search results) and III.E.4.h (derived metrics).
 > - How link-level takedowns relate to III.I.4 (no removing links in API Data).
 > - Reports and the blocklist keep video IDs and links **indefinitely** (to keep takedowns enforced); how this relates to the 30-day rule in III.E.4.

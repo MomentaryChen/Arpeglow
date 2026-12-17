@@ -4,6 +4,7 @@
  */
 import type { Note } from './note';
 import { CHORD_WINDOW_SEC, type Hand } from './practice';
+import { GUITAR_OPEN, UKULELE_OPEN } from './openStrings';
 
 export type InstrumentId = 'piano' | 'guitar' | 'ukulele';
 /** 鋼琴是雙手／右手／左手；吉他與烏克麗麗是旋律／和弦／照原譜 */
@@ -69,14 +70,14 @@ export interface StringInstrument {
 
 export const GUITAR: StringInstrument = {
   id: 'guitar',
-  open: [40, 45, 50, 55, 59, 64],
+  open: GUITAR_OPEN,
   frets: 15,
 };
 
 /** 標準高音 G（re-entrant）。4 弦 G4 比 3 弦 C4 高。 */
 export const UKULELE: StringInstrument = {
   id: 'ukulele',
-  open: [67, 60, 64, 69],
+  open: UKULELE_OPEN,
   frets: 12,
 };
 

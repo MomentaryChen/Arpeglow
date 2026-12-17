@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { track } from '../api';
 import { decodeHtml, formatCount, formatDate } from '../format';
 import { LICENSE_DISCLAIMER, licenseBadges } from '../license';
+import { Link } from '../router';
+import { browserCaptureEnv, canCaptureTabAudio, isVideoId, ytTranscribeHref } from '../transcribe/ytLink';
 import type { ExtractedLink, VideoResult } from '../types';
 import { LinkGate } from './LinkGate';
 import { ReportDialog } from './ReportDialog';
@@ -19,6 +21,14 @@ export function Detail({ video }: { video: VideoResult }) {
   const others = video.links.filter((l) => l.kind === 'other');
   const main = [...midi, ...downloads];
   const watchUrl = `https://www.youtube.com/watch?v=${video.id}`;
+  // 找不到 MIDI 時的備案：在瀏覽器裡錄下影片聲音轉成 MIDI（只有桌機版 Chrome、Edge 錄得到分頁聲音）
+  const canCapture = useMemo(() => canCaptureTabAudio(browserCaptureEnv()), []);
+  const captureHref = isVideoId(video.id) ? ytTranscribeHref(video.id, decodeHtml(video.title)) : null;
+  const captureNote = (
+    <p className="fineprint capture-note">
+      桌機版 Chrome、Edge 可以錄下影片聲音轉成 MIDI；也可以 <Link to="/transcribe">上傳音檔</Link> 轉譜。
+    </p>
+  );
   // YouTube 政策：「為兒童打造」的影片必須關閉追蹤
   const trackLink = (url: string) => {
     if (!video.madeForKids) track({ type: 'link_click', videoId: video.id, url });
@@ -86,6 +96,14 @@ export function Detail({ video }: { video: VideoResult }) {
                 從影片說明擷取，共 {main.length} 個{midi.length > 0 && `（${midi.length} 個 MIDI）`}。點了會先做安全檢查再前往。
               </p>
               <ul className="dl-list">{main.map(linkItem)}</ul>
+              {captureHref &&
+                (canCapture ? (
+                  <p className="fineprint capture-alt">
+                    找不到能用的 MIDI？<Link to={captureHref}>錄下影片聲音轉成 MIDI</Link>
+                  </p>
+                ) : (
+                  captureNote
+                ))}
             </>
           ) : (
             <div className="no-links">
@@ -97,6 +115,17 @@ export function Detail({ video }: { video: VideoResult }) {
                   ? '影片說明裡沒有看起來像 MIDI 或下載的連結，可以看看下方的其他連結。'
                   : '影片說明中沒有找到連結，MIDI 可能放在留言區或作者的頻道首頁。'}
               </p>
+              {captureHref &&
+                (canCapture ? (
+                  <div className="capture-cta">
+                    <Link className="btn primary capture-btn" to={captureHref}>
+                      🎙 錄下這部影片的聲音，轉成 MIDI
+                    </Link>
+                    <p className="fineprint">在你的瀏覽器裡錄音與轉譜，不會上傳；僅供個人練習。</p>
+                  </div>
+                ) : (
+                  captureNote
+                ))}
               <a className="btn" href={watchUrl} target="_blank" rel="noreferrer">
                 到 YouTube 看說明與留言 ↗
               </a>
