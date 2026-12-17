@@ -3,6 +3,7 @@ import { navigate } from '../router';
 import { clearDevice, refreshAccount, signIn, useAccount } from './session';
 import { DELETE_CONFIRM_WORD, formatBytes, formatDate, signInLabel } from './messages';
 import IdentityList from './IdentityList';
+import { AccountAvatar } from './avatar';
 import SignOutDialog from './SignOutDialog';
 import { AccountNotices } from './Notices';
 
@@ -78,16 +79,26 @@ export default function AccountPage() {
 
   return (
     <section className="legal acct-page">
-      <h1>帳號</h1>
+      <h1 className="acct-title">
+        {account.accountId && <AccountAvatar id={account.accountId} size={36} />}
+        帳號
+      </h1>
       {load.state === 'loading' && <p className="muted">載入中…</p>}
       {load.state === 'error' && <p className="error">帳號資料載入失敗，請稍後重新整理。</p>}
 
       {me && (
         <>
           <h2>登入方式</h2>
-          <IdentityList identities={me.account.identities} providers={account.providers} onChanged={() => setReload((n) => n + 1)} />
+          <IdentityList
+            identities={me.account.identities}
+            providers={account.providers}
+            onChanged={() => {
+              setReload((n) => n + 1);
+              void refreshAccount(); // 帳號選單上的登入方式跟著更新
+            }}
+          />
           <p className="muted small">
-            帳號建立於 {formatDate(me.account.createdAt)}。本站只向登入服務取得一組代號，不會取得你的 e-mail、名字或大頭貼。
+            帳號建立於 {formatDate(me.account.createdAt)}。本站只向登入服務取得一組代號，不會取得你的 e-mail、名字或大頭貼；頭像是依帳號代號自動產生的圖案。
           </p>
 
           <h2>雲端空間</h2>

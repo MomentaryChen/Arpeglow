@@ -20,7 +20,13 @@
   background: transparent; color: var(--text); font-size: 15px; text-align: left; text-decoration: none;
 }
 .acct-item:hover, .acct-item:focus-visible { background: var(--surface-2); }
-.acct-provider { border: 1px solid var(--border); justify-content: center; font-weight: 600; }
+.acct-provider { border: 1px solid var(--border); justify-content: center; gap: 10px; font-weight: 600; }
+.acct-avatar { flex: none; border-radius: 5px; }
+.acct-provider-icon { flex: none; }
+.acct-who { display: flex; align-items: center; gap: 10px; margin: 4px 8px 6px; }
+.acct-who .acct-pop-hint { margin: 2px 0 0; }
+.acct-who-via { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 14px; font-weight: 600; }
+.acct-who-via > span, .acct-provider-name { display: inline-flex; align-items: center; gap: 6px; }
 
 .acct-toast {
   position: fixed; z-index: 20; left: 50%; bottom: 24px; transform: translateX(-50%);
@@ -44,6 +50,7 @@
 .acct-dialog .actions button.acct-danger-solid { background: var(--danger-solid); border-color: var(--danger-solid); color: #fff; font-weight: 600; }
 .acct-dialog .actions button.acct-danger-solid:disabled { opacity: 0.5; }
 
+.acct-title { display: flex; align-items: center; gap: 12px; }
 .acct-page .acct-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
 .acct-page .btn { text-decoration: none; }
 .acct-identities { list-style: none; padding-left: 0; }

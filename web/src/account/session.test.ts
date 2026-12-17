@@ -97,7 +97,7 @@ describe('account session', () => {
     assert.equal(t.calls.length, 0);
     assert.equal(t.scheduled.length, 1);
     assert.equal(await t.runRetry(), 2_000);
-    assert.deepEqual(t.s.getAccount(), { status: 'signedIn', accountId: 'acc-1', providers: ['stub'] });
+    assert.deepEqual(t.s.getAccount(), { status: 'signedIn', accountId: 'acc-1', providers: ['stub'], linked: [] });
     // 帳號沒換：練習人不清
     assert.equal(t.data.get(PRACTICE_PLAYER_KEY), 'p1');
     assert.equal(t.scheduled.length, 0);
@@ -131,7 +131,7 @@ describe('account session', () => {
   test('已登入：signedIn + accountId；第一次看到這個帳號就清掉練習人', async () => {
     const { s, data } = setup({ me: ME('acc-1'), storage: { [PRACTICE_PLAYER_KEY]: 'p1' } });
     await s.init();
-    assert.deepEqual(s.getAccount(), { status: 'signedIn', accountId: 'acc-1', providers: ['stub'] });
+    assert.deepEqual(s.getAccount(), { status: 'signedIn', accountId: 'acc-1', providers: ['stub'], linked: [] });
     assert.equal(data.has(PRACTICE_PLAYER_KEY), false);
     assert.equal(data.get(ACCOUNT_KEY), 'acc-1');
   });
@@ -314,5 +314,18 @@ describe('未讀通知數（§10.1）', () => {
     const { s } = setup({ me: ME('acc-old') });
     await s.init();
     assert.equal(getUnreadNotices(), 0);
+  });
+});
+
+describe('連結的登入方式（帳號選單顯示用）', () => {
+  test('/me 的 identities 變成 linked；沒有或格式不對時是空的', async () => {
+    const { s } = setup({
+      me: { status: 200, body: { account: { id: 'acc-l', createdAt: 'x', identities: [{ provider: 'google' }, { provider: 7 }, { provider: 'microsoft' }] } } },
+    });
+    await s.init();
+    assert.deepEqual(s.getAccount().linked, ['google', 'microsoft']);
+    const b = setup({ me: { status: 200, body: { account: { id: 'acc-m', createdAt: 'x' } } } });
+    await b.s.init();
+    assert.deepEqual(b.s.getAccount().linked, []);
   });
 });

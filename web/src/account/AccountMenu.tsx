@@ -1,8 +1,8 @@
 import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from '../router';
-import { signIn, useAccount, type SigninResult } from './session';
-import { signinMessage, signInLabel } from './messages';
+import { useAccount, type SigninResult } from './session';
+import { signinMessage } from './messages';
 import { useUnreadNotices } from './noticeBadge';
 import './account.css';
 
@@ -17,6 +17,16 @@ import './account.css';
  */
 
 const SignOutDialog = lazy(() => import('./SignOutDialog'));
+// 選單內容（登入方式的標誌等）點開才下載；頭像（依帳號 id 產生的圖案）登入後才下載，之前先顯示人形圖示
+const AccountPopover = lazy(() => import('./AccountPopover'));
+const AccountAvatar = lazy(() => import('./avatar'));
+
+const PERSON = (
+  <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4 21c0-4 4-6 8-6s8 2 8 6" />
+  </svg>
+);
 
 export function AccountMenu() {
   const account = useAccount();
@@ -56,10 +66,13 @@ export function AccountMenu() {
         title={signedIn ? '帳號' : '登入（選用）'}
         onClick={() => setOpen((o) => !o)}
       >
-        <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-          <circle cx="12" cy="8" r="4" />
-          <path d="M4 21c0-4 4-6 8-6s8 2 8 6" />
-        </svg>
+        {signedIn && account.accountId ? (
+          <Suspense fallback={PERSON}>
+            <AccountAvatar id={account.accountId} />
+          </Suspense>
+        ) : (
+          PERSON
+        )}
         <span className="acct-btn-label">{signedIn ? '帳號' : '登入'}</span>
         {signedIn && unread > 0 && <span className="acct-dot" role="img" aria-label="有未讀通知" />}
       </button>
@@ -77,38 +90,17 @@ export function AccountMenu() {
             }
           }}
         >
-          {signedIn ? (
-            <>
-              <p className="acct-pop-hint">已登入，資料會在你的裝置之間同步。</p>
-              {unread > 0 && (
-                <Link to="/account" className="acct-item" onClick={() => setOpen(false)}>
-                  有 {unread} 則未讀通知
-                </Link>
-              )}
-              <Link to="/account" className="acct-item" onClick={() => setOpen(false)}>
-                帳號與資料
-              </Link>
-              <button
-                type="button"
-                className="acct-item"
-                onClick={() => {
-                  setOpen(false);
-                  setSigningOut(true);
-                }}
-              >
-                登出…
-              </button>
-            </>
-          ) : (
-            <>
-              <p className="acct-pop-hint">登入是選用的，只用來在不同裝置之間同步你的資料。不登入一樣可以使用所有功能。</p>
-              {account.providers.map((p) => (
-                <button key={p} type="button" className="acct-item acct-provider" onClick={() => signIn(p)}>
-                  {signInLabel(p)}
-                </button>
-              ))}
-            </>
-          )}
+          <Suspense fallback={null}>
+            <AccountPopover
+              account={account}
+              unread={unread}
+              onClose={() => setOpen(false)}
+              onSignOut={() => {
+                setOpen(false);
+                setSigningOut(true);
+              }}
+            />
+          </Suspense>
         </div>
       )}
       {signingOut &&
