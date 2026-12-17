@@ -13,7 +13,7 @@ test.skip(!DATABASE_URL, '沒有 TEST_DATABASE_URL / DATABASE_URL');
 
 test.afterAll(async () => {
   if (!DATABASE_URL || subjects.length === 0) return;
-  // pg 是 server 的相依套件（npm workspaces 裝在根目錄），只在清理時載入
+  // pg 是 server 的相依套件（pnpm workspaces 裝在根目錄），只在清理時載入
   const { default: pg } = await import('pg');
   const client = new pg.Client({ connectionString: DATABASE_URL });
   await client.connect();

@@ -1,5 +1,5 @@
 // Minimal stand-in for the parts of the `expo` package this module uses, so the package can be
-// type-checked inside the npm workspace without installing Expo / React Native (which would also land
+// type-checked inside the pnpm workspace without installing Expo / React Native (which would also land
 // in the server's Docker build). tsconfig.json includes this folder; an app that
 // imports @arpeglow/expo-midi resolves the real `expo` types.
 declare module 'expo' {

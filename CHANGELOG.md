@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The repository uses pnpm instead of npm: `pnpm-workspace.yaml` replaces the `workspaces` field, `pnpm-lock.yaml` replaces `package-lock.json` (imported from it, so dependency versions are unchanged), and the internal `@arpeglow/midi-core` dependency is `workspace:*`. `nodeLinker: hoisted` keeps the npm-style `node_modules` layout that Metro and the one-React-per-bundle setup rely on. CI, the Android release workflow, the Docker image and the docs use `pnpm install --frozen-lockfile` and `pnpm --filter ./<dir> <script>`. Run `pnpm install` once after pulling; the pnpm version is pinned in `packageManager` (`corepack enable` picks it up).
+
 ## [3.8.1] - 2026-12-17
 
 Signed-in users get an avatar generated from their account id, and the sign-in buttons, account menu and account page show the Google and Microsoft logos. No profile data is requested from the providers, so the privacy policy is unchanged. No server or database changes; no re-consent is needed. The mobile app stays at 0.1.0.

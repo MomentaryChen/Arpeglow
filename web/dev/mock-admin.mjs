@@ -3,7 +3,7 @@
  * 管理後台的「假後端」，只給前端開發用（不會被打包，也不會部署）。
  *
  *   node web/dev/mock-admin.mjs                    # 監聽 127.0.0.1:8788
- *   API_PROXY_TARGET=http://localhost:8788 npm run dev -w web
+ *   API_PROXY_TARGET=http://localhost:8788 pnpm --filter ./web dev
  *   開 http://localhost:5173/admin
  *
  * 帳號：admin / password123456（已設定 TOTP）、newbie / password123456（第一次登入，要設定 TOTP）

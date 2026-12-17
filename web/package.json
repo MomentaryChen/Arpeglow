@@ -13,7 +13,7 @@
     "test:e2e:account": "playwright test -c playwright.account.config.ts"
   },
   "dependencies": {
-    "@arpeglow/midi-core": "*",
+    "@arpeglow/midi-core": "workspace:*",
     "@coderline/alphatab": "^1.9.0",
     "@spotify/basic-pitch": "^1.0.1",
     "@tensorflow/tfjs-backend-cpu": "^3.21.0",

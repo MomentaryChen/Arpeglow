@@ -1,6 +1,6 @@
 // 重新產生 public/samples/piano/*.mp3（Salamander Grand Piano V3，CC BY 3.0）。
 //
-//   npx tsx web/scripts/piano-samples.ts [原始檔暫存資料夾]
+//   pnpm exec tsx web/scripts/piano-samples.ts [原始檔暫存資料夾]
 //
 // 從 Tone.js 的 mp3 組（固定在某個 commit）下載 30 個原始檔到暫存資料夾（已存在就不重抓，
 // 不要 commit 原始檔），再用 ffmpeg 轉成單聲道、依音區裁長度（piano.ts 的 sampleTrim）、

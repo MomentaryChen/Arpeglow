@@ -1,12 +1,12 @@
 import { defineConfig, devices } from '@playwright/test';
 
 /**
- * 選用登入的端對端測試（npm run test:e2e:account -w web）：真的後端 + PostgreSQL + stub provider，一律無視窗。
+ * 選用登入的端對端測試（pnpm --filter ./web test:e2e:account）：真的後端 + PostgreSQL + stub provider，一律無視窗。
  *
  * 跟 playwright.config.ts 分開：那邊的測試用 page.route 擋掉 /api、不需要資料庫（CI 也沒有資料庫）。
  * 這裡自己開一個 API 伺服器（AUTH_STUB=1）與一個 Vite（/api 轉給它），埠都和平常開發、一般 e2e 錯開，
  * 不會誤測到別的分支開著的伺服器。需要 TEST_DATABASE_URL（或 DATABASE_URL），例如本機開發資料庫：
- *   TEST_DATABASE_URL=postgres://yt2midi:yt2midi@localhost:5433/yt2midi npm run test:e2e:account -w web
+ *   TEST_DATABASE_URL=postgres://yt2midi:yt2midi@localhost:5433/yt2midi pnpm --filter ./web test:e2e:account
  * 沒設定時伺服器照樣啟動（登入功能關閉），測試會略過。
  */
 const CI = !!process.env.CI;
@@ -32,7 +32,7 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [
     {
-      command: 'npx tsx src/index.ts',
+      command: 'pnpm exec tsx src/index.ts',
       cwd: '../server',
       url: `${API_URL}/api/config`,
       reuseExistingServer: false,
@@ -55,7 +55,7 @@ export default defineConfig({
       },
     },
     {
-      command: `npm run dev -- --port ${WEB_PORT} --strictPort`,
+      command: `pnpm dev --port ${WEB_PORT} --strictPort`,
       url: BASE_URL,
       reuseExistingServer: false,
       timeout: 120_000,

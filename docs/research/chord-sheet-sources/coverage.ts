@@ -1,9 +1,9 @@
 /**
  * Sheet coverage by tier, from the cache only (no API calls; a missing cache entry stops the run).
  *
- *   npx tsx docs/research/chord-sheet-sources/coverage.ts                  # → coverage-results.json
- *   npx tsx docs/research/chord-sheet-sources/coverage.ts --debug <dir>    # per-link tiers (outside the repo)
- *   npx tsx docs/research/chord-sheet-sources/coverage.ts --sample <dir>   # blind link sample for hand labels
+ *   pnpm exec tsx docs/research/chord-sheet-sources/coverage.ts                  # → coverage-results.json
+ *   pnpm exec tsx docs/research/chord-sheet-sources/coverage.ts --debug <dir>    # per-link tiers (outside the repo)
+ *   pnpm exec tsx docs/research/chord-sheet-sources/coverage.ts --sample <dir>   # blind link sample for hand labels
  *
  * Tiers are defined in tiers.ts. coverage-results.json holds counts only (no titles, URLs or text).
  */

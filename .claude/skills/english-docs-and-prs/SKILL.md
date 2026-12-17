@@ -35,7 +35,7 @@ repository or on GitHub as documentation or a pull request is written in English
   - `## Summary`: what changed and why, a few bullets.
   - `## Changes`: grouped by area or file, with paths in backticks.
   - `## Testing`: commands run and their results (for example
-    `npm test -w packages/midi-core`: 182 passed); say plainly what was not tested.
+    `pnpm --filter ./packages/midi-core test`: 182 passed); say plainly what was not tested.
   - `## Limitations` when something is known not to work yet.
 - Base branch is `develop` unless the user says otherwise.
 

@@ -16,6 +16,9 @@ export default defineConfig({
         replacement: fileURLToPath(new URL('./src/transcribe/tfjs-lite.ts', import.meta.url)),
       },
     ],
+    // 整個網頁只能有一份 React。pnpm 的 hoisted 佈局可能把 mobile 釘的 react 放在根目錄、
+    // 網頁的放在 web/node_modules，react-dom 再帶自己的一份；dedupe 讓所有 import 都從 web 解析
+    dedupe: ['react', 'react-dom'],
   },
   // 轉譜 worker 用 ES module 格式（預設 iife 不支援 worker 內的 code splitting）
   worker: { format: 'es' },

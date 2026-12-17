@@ -2,7 +2,7 @@
 // 入口由 dist/index.html 的 <script type="module"> 與 <link rel="modulepreload"> 找出來，
 // 不靠檔名猜；gzip 大小自己算（compress.mjs 產生的 .gz 只在壓得夠小時才寫）。
 // 大小單位與 Vite 的 build 輸出相同（1 kB = 1000 bytes）。
-// 用法：npm run size -w web（要先 build）。超過預算時結束碼為 1，CI 就會失敗。
+// 用法：pnpm --filter ./web size（要先 build）。超過預算時結束碼為 1，CI 就會失敗。
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,7 +13,7 @@ const ENTRY_GZIP_BUDGET_KB = 96;
 
 const dist = fileURLToPath(new URL('../dist', import.meta.url));
 const html = await readFile(path.join(dist, 'index.html'), 'utf8').catch(() => {
-  console.error('[size] 找不到 dist/index.html，請先執行 npm run build -w web');
+  console.error('[size] 找不到 dist/index.html，請先執行 pnpm --filter ./web build');
   process.exit(1);
 });
 

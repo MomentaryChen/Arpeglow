@@ -349,4 +349,4 @@ The contract is in `docs/account-sync-design.md` §10.1. The admin UI tab is 「
 - 連續 5 次錯誤 → 帳號鎖定 15 分鐘。
 - app 重啟後 session 仍有效。
 - 每個修改操作恰好一筆稽核紀錄；稽核紀錄裡沒有密碼、code、secret、token。
-- `npm run build` 通過；`docker build -f infra/Dockerfile .` 通過。
+- `pnpm build` 通過；`docker build -f infra/Dockerfile .` 通過。

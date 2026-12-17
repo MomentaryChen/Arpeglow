@@ -452,9 +452,9 @@ function OpenSourceSection({ name }: { name: string }) {
       <pre className="os-code">
         <code>{`git clone ${REPO_URL}.git
 cd Arpeglow
-npm install
-npm run db:up   # 本機 PostgreSQL（選用）
-npm run dev     # http://localhost:5173`}</code>
+pnpm install
+pnpm db:up   # 本機 PostgreSQL（選用）
+pnpm dev     # http://localhost:5173`}</code>
       </pre>
       <p>正式部署、環境變數與管理後台設定請看 {ext(`${REPO_URL}#readme`, 'README')}。</p>
 
@@ -463,7 +463,7 @@ npm run dev     # http://localhost:5173`}</code>
         <li>發現 bug 或有想法：到 {ext(`${REPO_URL}/issues`, 'GitHub Issues')} 開 issue，附上重現步驟或截圖會很有幫助。</li>
         <li>
           想改程式：fork 後從 <code>develop</code> 開分支，送 Pull Request 回 <code>develop</code>；送出前請先跑過{' '}
-          <code>npm test</code>。
+          <code>pnpm test</code>。
         </li>
         <li>
           安全性問題請<strong>不要</strong>公開發 issue，改用<Link to="/about">關於本站</Link>裡的聯絡方式私下告知。

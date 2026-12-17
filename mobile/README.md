@@ -75,19 +75,19 @@ generates them from `app.json`.
 Requirements: Node 22, JDK 17+ (21 works), Android SDK with an emulator image (API 34+).
 
 ```bash
-npm install                      # at the repository root (npm workspaces)
+pnpm install                # at the repository root (pnpm workspaces)
 cd mobile
-npx expo run:android             # prebuild + Gradle build + install + start Metro
+pnpm exec expo run:android  # prebuild + Gradle build + install + start Metro
 ```
 
 or step by step:
 
 ```bash
-npx expo prebuild -p android
+pnpm exec expo prebuild -p android
 cd android && ./gradlew assembleDebug -PreactNativeArchitectures=x86_64 && cd ..
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-npx expo start --dev-client      # Metro; then open the app on the emulator
-adb reverse tcp:8081 tcp:8081    # if the app can't reach Metro
+pnpm exec expo start --dev-client  # Metro; then open the app on the emulator
+adb reverse tcp:8081 tcp:8081      # if the app can't reach Metro
 ```
 
 **Windows and long paths**: with the repository in a deep folder, the native builds of react-native-worklets and
@@ -110,7 +110,7 @@ gradle.beforeProject { p ->
 
 ### iOS / iPadOS
 
-Needs either a Mac with Xcode (`npx expo run:ios`) or an EAS build (`eas build --profile development -p ios`).
+Needs either a Mac with Xcode (`pnpm exec expo run:ios`) or an EAS build (`eas build --profile development -p ios`).
 **Neither is set up yet** — there is no Mac or EAS project for this repository so far; the iOS config
 (`ios.bundleIdentifier`, `supportsTablet`) is in `app.json` and nothing in the code is Android-specific.
 
@@ -118,9 +118,9 @@ Needs either a Mac with Xcode (`npx expo run:ios`) or an EAS build (`eas build -
 
 | | |
 |---|---|
-| `npm run typecheck -w mobile` | `tsc --noEmit` (also `npm run typecheck:mobile` at the root) |
-| `npm test -w mobile` | unit tests (node:test + tsx, no device; part of the root `npm test`) |
-| `npm run check:single-react -w mobile` | exports an Android bundle with source maps and checks it has exactly one `react` and one `react-native` |
+| `pnpm --filter ./mobile typecheck` | `tsc --noEmit` (also `pnpm typecheck:mobile` at the root) |
+| `pnpm --filter ./mobile test` | unit tests (node:test + tsx, no device; part of the root `pnpm test`) |
+| `pnpm --filter ./mobile check:single-react` | exports an Android bundle with source maps and checks it has exactly one `react` and one `react-native` |
 
 ### Release APK
 
@@ -186,9 +186,9 @@ src/
 - **One React per bundle**: the web app resolves `react@19.3.1` (root `node_modules`); Expo SDK 58 pins `react@19.3.0`
   (installed in `mobile/node_modules`). `experiments.autolinkingModuleResolution` (app.json) makes Metro resolve
   `react`, `react-native` and the native modules from this app for every importer, including hoisted packages.
-  `npm run check:single-react -w mobile` verifies an exported bundle.
+  `pnpm --filter ./mobile check:single-react` verifies an exported bundle.
 - **Monorepo / CI**: the server Docker image and the main CI job install only `packages/midi-core`, `server` and `web`
-  (`npm ci --workspace …`), so Expo / React Native never enter the image or slow the web build.
+  (`pnpm install --filter …`), so Expo / React Native never enter the image or slow the web build.
   `.github/workflows/mobile.yml` runs the mobile typecheck and tests when `mobile/` or `packages/midi-core/` change.
   `.github/workflows/android-release.yml` builds the signed release APK when a `mobile-vX.Y.Z` tag is pushed ([`docs/mobile-version.md`](../docs/mobile-version.md)).
 

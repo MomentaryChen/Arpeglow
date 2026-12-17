@@ -8,7 +8,7 @@ live `inputs` / `outputs` maps, `onstatechange`, `input.onmidimessage` and `outp
 - **Android**: `android.media.midi`. USB and virtual MIDI devices. Bluetooth LE MIDI is **not implemented yet**.
 
 **Targets Expo SDK 58** (expo 58.1, React Native 0.88, iOS 16.4+), built with the Expo Modules API. It needs a
-development build (`npx expo prebuild` / `expo run:*` / EAS Build) and does not run in Expo Go. Without the
+development build (`pnpm exec expo prebuild` / `expo run:*` / EAS Build) and does not run in Expo Go. Without the
 native module, `requestMIDIAccess()` rejects with `NotSupportedError`.
 
 ## Use with MidiHub
@@ -135,7 +135,7 @@ and whenever the app returns to the foreground, because sleep can move one clock
      `<uses-feature android:name="android.software.midi" android:required="false" />`, so the app still
      installs on devices without MIDI, where `requestMIDIAccess()` rejects. USB MIDI needs no runtime
      permission.
-2. Rebuild the native app (`npx expo prebuild --clean`, then `npx expo run:ios` / `run:android`, or EAS
+2. Rebuild the native app (`pnpm exec expo prebuild --clean`, then `pnpm exec expo run:ios` / `run:android`, or EAS
    Build).
 
 Metro must be able to read TypeScript from this package (`main` is `src/index.ts`, as in midi-core); Expo's
@@ -171,9 +171,9 @@ check/               compile-time check against midi-core's AccessLike
 types/               minimal `expo` / `react-native` declarations for type-checking without installing them
 ```
 
-`npm test -w packages/expo-midi` runs the unit tests (node:test + tsx); `npm run build -w packages/expo-midi`
+`pnpm --filter ./packages/expo-midi test` runs the unit tests (node:test + tsx); `pnpm --filter ./packages/expo-midi build`
 type-checks. Neither needs Expo or React Native installed: they are optional peer dependencies, so the root
-`npm ci` (and the server's Docker build) doesn't pull them in.
+`pnpm install` (and the server's Docker build) doesn't pull them in.
 
 ## Verified / not verified
 

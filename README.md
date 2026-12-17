@@ -28,7 +28,7 @@ A mobile app is in development; it is not released yet.
 
 ## Project structure
 
-npm workspaces:
+pnpm workspaces:
 
 | Folder | Contents |
 |---|---|
@@ -65,28 +65,30 @@ If AI transcription such as "audio to MIDI" is ever done server-side, a separate
 
 ## Development
 
+Needs Node 22 and pnpm (the version is pinned in `package.json` → `packageManager`; `corepack enable` installs it).
+
 ```bash
-npm install
-npm run db:up      # start a local PostgreSQL with Docker (127.0.0.1:5433); skip if you don't need usage tracking
-npm run dev        # start server (http://localhost:8787) and web (http://localhost:5173) together
+pnpm install
+pnpm db:up      # start a local PostgreSQL with Docker (127.0.0.1:5433); skip if you don't need usage tracking
+pnpm dev        # start server (http://localhost:8787) and web (http://localhost:5173) together
 ```
 
 Open http://localhost:5173 during development. Vite proxies `/api` to the backend.
 
 | Command | Description |
 |---|---|
-| `npm run db:up` / `npm run db:down` | Start or stop the local development PostgreSQL |
-| `npm run db:psql` | Open psql on the database |
-| `npm test` | Run all tests (shared package, backend and frontend); needs no YouTube API key or database |
-| `npm test -w packages/midi-core` / `npm test -w server` / `npm test -w web` | Run the shared package, backend or frontend tests only |
+| `pnpm db:up` / `pnpm db:down` | Start or stop the local development PostgreSQL |
+| `pnpm db:psql` | Open psql on the database |
+| `pnpm test` | Run all tests (shared package, backend and frontend); needs no YouTube API key or database |
+| `pnpm --filter ./packages/midi-core test` / `pnpm --filter ./server test` / `pnpm --filter ./web test` | Run the shared package, backend or frontend tests only |
 
 ### End-to-end UI tests (Playwright)
 
-Browser tests live in `web/e2e/*.spec.ts` (outside the `npm test` glob). They always run headless in Chromium; Playwright starts its own Vite dev server on port 5317 (change it with `E2E_PORT`), and `/api` is stubbed with `page.route`, so no backend or database is needed.
+Browser tests live in `web/e2e/*.spec.ts` (outside the `pnpm test` glob). They always run headless in Chromium; Playwright starts its own Vite dev server on port 5317 (change it with `E2E_PORT`), and `/api` is stubbed with `page.route`, so no backend or database is needed.
 
 ```bash
-npx playwright install chromium   # once, downloads the browser
-npm run test:e2e -w web           # headless; the HTML report goes to web/playwright-report (not opened automatically)
+pnpm exec playwright install chromium   # once, downloads the browser
+pnpm --filter ./web test:e2e           # headless; the HTML report goes to web/playwright-report (not opened automatically)
 ```
 
 Right now there is only a smoke test that the home page loads; feature tests will follow. CI runs the same command in the `e2e` job and uploads the report when it fails.
@@ -122,12 +124,12 @@ docker compose logs -f app
 You can also run it without Docker:
 
 ```bash
-npm run build
-npm start          # Fastify serves both the API and the frontend static files
+pnpm build
+pnpm start          # Fastify serves both the API and the frontend static files
 ```
 
 The backend build type-checks with `tsc --noEmit` and bundles `server/src/index.ts` and `server/src/cli.ts` with esbuild (`server/build.mjs`), so the parts of `@arpeglow/midi-core` the server uses (the chord-name parser) end up inside `server/dist`; runtime packages such as `fastify` and `pg` stay external.
-`npm run build` also writes `.br` / `.gz` copies next to the frontend files (`web/scripts/compress.mjs`), and Fastify sends them based on `Accept-Encoding`.
+`pnpm build` also writes `.br` / `.gz` copies next to the frontend files (`web/scripts/compress.mjs`), and Fastify sends them based on `Accept-Encoding`.
 Hashed files under `/assets/` are cached for a year (`immutable`), `/models/` and `/samples/` for 7 days, and `index.html` uses `no-cache`, so a new deploy shows up on the next page load.
 
 ## Audio to MIDI (`/transcribe`, prototype)
@@ -252,7 +254,7 @@ The top of the page has two tabs, "📂 開啟檔案" (Open a file) and "🎹 �
 | Record | "錄下我的彈奏" (Record) captures notes with velocity and the sustain pedal. The recording opens in the preview (waterfall, staff, full score) and "下載 .mid" downloads it: two tracks split like the transcription download, CC64 on both, and a tempo from `tempo.ts` (120 when it isn't reliable; it only sets the file's beat grid, note times are unchanged) |
 
 Code: in `packages/midi-core/src/`, `midiDevice.ts` (message parsing, key and pedal state, device hub), `pitchInput.ts` (microphone monophonic pitch: YIN estimate and note on / off), `midiOut.ts` (output scheduling and all-notes-off), `practice.ts`, `recording.ts`, `songLibrary.ts` (my songs); in `web/src/transcribe/`, `midiAccess.ts` (Web MIDI access), `songStore.ts` (IndexedDB storage), `screenPiano.ts` (on-screen keyboard), `computerKeys.ts` (computer keyboard), `micPitch.ts` (microphone), `MicPitchPanel.tsx`, `MidiDevicePanel.tsx`, `PracticePanel.tsx`, `MidiRecorder.tsx`, `MySongs.tsx`. The pure logic has unit tests that use a fake `MIDIAccess` and synthetic sine waves.
-In `npm run dev`, open `/midi?midimock` for a fake device: send input from the console with `window.midiMock.send([0x90, 60, 100])` (`[0xb0, 64, 127]` for the sustain pedal); `window.midiMock.sent` logs what is sent to the output and `unplug()` / `plug()` simulate hot-plugging. `/midi?micmock` feeds a pitch with `window.micMock.tone(440)` without opening the microphone, through the same stability gate. Production builds include neither.
+In `pnpm dev`, open `/midi?midimock` for a fake device: send input from the console with `window.midiMock.send([0x90, 60, 100])` (`[0xb0, 64, 127]` for the sustain pedal); `window.midiMock.sent` logs what is sent to the output and `unplug()` / `plug()` simulate hot-plugging. `/midi?micmock` feeds a pitch with `window.micMock.tone(440)` without opening the microphone, through the same stability gate. Production builds include neither.
 
 **Limitations**
 - **A physical piano connects in Chrome and Firefox (desktop). Safari and every browser on iPhone / iPad do not support Web MIDI, so a piano can't be connected there.** These browsers show an explanation; you can still record and practise with the microphone or the mouse on the on-screen keyboard, and the rest of the site works as usual. Chromium-based browsers such as Edge also have Web MIDI but were not tested.
@@ -506,7 +508,7 @@ SSRF protection:
 
 To add a short-URL service, add its domain to `SHORTENER_HOSTS`; smart-link services (`lnk.to`, `smarturl.it`) are landing pages themselves and should not be added.
 
-Tests: `npm test -w server` (covers SSRF protection, redirects, timeouts and static rules).
+Tests: `pnpm --filter ./server test` (covers SSRF protection, redirects, timeouts and static rules).
 
 ## Reports and takedowns
 
