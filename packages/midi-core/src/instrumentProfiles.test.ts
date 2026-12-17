@@ -9,6 +9,7 @@ import {
   profilesByFamily,
   type InstrumentProfile,
 } from './instrumentProfiles.ts';
+import { GUITAR, UKULELE } from './instrument.ts';
 
 describe('樂器設定檔', () => {
   test('預設是鋼琴，跟著音符彈、用 MIDI', () => {
@@ -28,6 +29,11 @@ describe('樂器設定檔', () => {
     assert.deepEqual(getProfile('guitar').tuning, [40, 45, 50, 55, 59, 64]);
     assert.deepEqual(getProfile('ukulele').tuning, [67, 60, 64, 69]);
     assert.equal(getProfile('ukulele').label, '烏克麗麗');
+  });
+
+  test('設定檔的調弦和 instrument.ts 的指板是同一份資料（openStrings.ts）', () => {
+    assert.equal(getProfile('guitar').tuning, GUITAR.open);
+    assert.equal(getProfile('ukulele').tuning, UKULELE.open);
   });
 
   test('id 不重複，家族都有定義', () => {
