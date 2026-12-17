@@ -4,6 +4,8 @@
  */
 import type { Note } from './engine';
 import type { Step } from '@arpeglow/midi-core/practice'; // pragma: allowlist secret
+import { quantizeNote } from '@arpeglow/midi-core/score'; // pragma: allowlist secret
+import type { Timing } from '@arpeglow/midi-core/timing'; // pragma: allowlist secret
 
 const PIANO_FINGERING_KEY = 'yt2midi.pianoFingering';
 
@@ -45,3 +47,21 @@ export function stepFingers(notes: readonly Note[], fingers: Uint8Array, step: P
   }
   return out;
 }
+
+/**
+ * 五線譜要用的指法查表：key 是 `${開始的十六分音符格}:${音高}`（跟 buildScore 量化同一套 quantizeNote），值是手指 1–5。
+ * notes 與 fingers 是同一份（fingers[i] 是 notes[i] 的手指，0 = 不標）。同一格同一個音高出現兩次取第一個有手指的。
+ * 被連結線拆開的音只有第一段的開始在這張表裡，後面幾段自然不會標。
+ */
+export function staffFingerMap(notes: readonly Note[], fingers: Uint8Array, timing: Timing): Map<string, number> {
+  const out = new Map<string, number>();
+  if (fingers.length !== notes.length) return out;
+  notes.forEach((n, i) => {
+    if (!fingers[i]) return;
+    const k = staffFingerKey(quantizeNote(n, timing).start, n.pitch);
+    if (!out.has(k)) out.set(k, fingers[i]);
+  });
+  return out;
+}
+
+export const staffFingerKey = (q: number, pitch: number) => `${q}:${pitch}`;

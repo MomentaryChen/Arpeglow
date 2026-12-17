@@ -130,6 +130,35 @@ test.describe('桌機', () => {
   });
 });
 
+test.describe('五線譜', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test('指法打開後五線譜也標手指：右手在高音譜上方、左手在低音譜下方，關掉就不標', async ({ page }) => {
+    await openFixture(page);
+    await page.getByRole('group', { name: '顯示方式（可以多選）' }).getByLabel('五線譜').check();
+    await expect(page.locator('.staff-svg svg').first()).toBeVisible();
+    const digits = page.locator('.staff-svg .vf-staff-finger text');
+    await expect(digits).toHaveCount(0);
+
+    await fingerButton(page).click();
+    // 右手 C4 D4 E4 G4 = 1 2 3 5（跟「等你彈」同一份），左手每個音也各有一個
+    await expect.poll(() => digits.count()).toBe(TWO_HANDS.notes);
+    const all = await digits.allTextContents();
+    expect(all.slice().sort()).toEqual(expect.arrayContaining(['1', '2', '3', '5']));
+    // 數字放在音符自己的 <g> 裡，正在響、彈過的音變色時一起變
+    expect(await page.locator('.staff-svg .vf-stavenote .vf-staff-finger').count()).toBe(TWO_HANDS.notes);
+    // 高音譜的數字在第一條譜線上面，低音譜的在最後一條譜線下面
+    const lines = await page.locator('.staff-lines > div').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
+    const ys = await digits.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2));
+    expect(ys.filter((y) => y < lines[0]).length + ys.filter((y) => y > lines[9]).length).toBe(TWO_HANDS.notes);
+    expect(ys.some((y) => y < lines[0])).toBe(true);
+    expect(ys.some((y) => y > lines[9])).toBe(true);
+
+    await fingerButton(page).click();
+    await expect(digits).toHaveCount(0);
+  });
+});
+
 test.describe('手機', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 

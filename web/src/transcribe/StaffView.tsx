@@ -5,7 +5,8 @@ import type { Practice, Step } from '@arpeglow/midi-core/practice';
 import { buildScore, DURATIONS, vexKey, type Measure, type ScoreEvent } from '@arpeglow/midi-core/score';
 import { beatToSec, keySpec, type Timing } from '@arpeglow/midi-core/timing';
 import { useTheme } from '../theme';
-import { extentOfMeasures, staffBoxScale, stripGeometry, STRIP_SCALE as S, type StripGeometry } from './staffLayout';
+import { extentOfMeasures, staffBoxScale, stripGeometry, STRIP_SCALE as S, type StaffExtent, type StripGeometry } from './staffLayout';
+import { staffFingerKey, staffFingerMap } from './pianoFingers';
 
 /** 時間 0（或第一小節開頭，如果比較早）前面留的空間（px），放第一個音的升降記號 */
 const LEAD = 30;
@@ -13,6 +14,9 @@ const LEAD = 30;
 const BAR_GAP = 13;
 /** 播放線固定在譜號區右邊、可視寬度的這個比例處（像 Simply Piano：譜往左流、游標不動） */
 const CURSOR_AT = 0.25;
+/** 指法數字一列的高度與字級（VexFlow 單位） */
+const FINGER_ROW = 9;
+const FINGER_FONT = 9;
 
 /**
  * 深色主題和瀑布同一套：深色舞台、右手（高音譜）紫、左手（低音譜）藍、正在響的音發綠光；
@@ -35,6 +39,7 @@ const PALETTE = {
     spark: '200,255,220',
     blend: 'lighter' as GlobalCompositeOperation,
     num: '#6b7387',
+    finger: '#fbbf24',
   },
   light: {
     bg: 'var(--panel)',
@@ -52,6 +57,7 @@ const PALETTE = {
     spark: '22,163,74',
     blend: 'source-over' as GlobalCompositeOperation,
     num: '#8a91a3',
+    finger: '#b45309',
   },
 };
 type Colors = (typeof PALETTE)['dark'];
@@ -71,7 +77,16 @@ interface Strip {
  * 把整首曲子畫成一條長長的大譜表（SVG）：正規的音符圖形（符頭、符桿、符尾、符槓、休止符、連結線、升降記號），
  * 水平位置依拍子的時間排，所以譜面往左流時每個音剛好在彈的那一刻碰到播放線。
  */
-function renderStrip(host: HTMLDivElement, measures: Measure[], timing: Timing, pxPerSec: number, duration: number, c: Colors, layout: StripGeometry): Strip {
+function renderStrip(
+  host: HTMLDivElement,
+  measures: Measure[],
+  timing: Timing,
+  pxPerSec: number,
+  duration: number,
+  c: Colors,
+  layout: StripGeometry,
+  fingers: Map<string, number> | null,
+): Strip {
   host.innerHTML = '';
   const qSec = (q: number) => beatToSec(timing, q / 4);
   // 猜出來的第一小節可能從負的時間開始（第一個音前面有弱起的休止），前面多留這段
@@ -179,6 +194,38 @@ function renderStrip(host: HTMLDivElement, measures: Measure[], timing: Timing, 
     }
   }
 
+  // 指法：右手（高音譜）標在譜表上方、左手（低音譜）標在下方，和弦疊成一欄，越上面的數字對應越高的音。
+  // 數字放進那個音符的 <g>，正在響、彈過的音變色時一起變
+  if (fingers?.size) {
+    ctx.setFont('system-ui, sans-serif', FINGER_FONT, 'bold');
+    for (const { ev, note, staff } of drawn) {
+      if (!ev.pitches.length) continue;
+      const fs = [...ev.pitches].sort((a, b) => a - b).map((p) => fingers.get(staffFingerKey(ev.start, p)) ?? 0);
+      if (!fs.some((f) => f > 0)) continue;
+      const el = note.getSVGElement();
+      const box = note.getBoundingBox();
+      const cx = xOf(qSec(ev.start));
+      const g = ctx.openGroup('staff-finger');
+      ctx.setFillStyle(c.finger);
+      // 由低到高：高音譜從最下面一列往上疊，低音譜從最下面一列往上（最低的音在最下面）
+      const rows = fs.filter((f) => f > 0).length;
+      let r = 0;
+      for (const f of fs) {
+        if (!f) continue;
+        const text = String(f);
+        const w = ctx.measureText(text).width;
+        const y =
+          staff === 'treble'
+            ? Math.min(box.getY(), layout.trebleTop) - 3 - r * FINGER_ROW
+            : Math.max(box.getY() + box.getH(), layout.bassBottom) + 2 + (rows - r) * FINGER_ROW;
+        ctx.fillText(text, cx - w / 2, y);
+        r++;
+      }
+      ctx.closeGroup();
+      if (el && g) el.appendChild(g as unknown as Node);
+    }
+  }
+
   const events = drawn
     .filter((d) => d.ev.pitches.length > 0)
     .map((d) => ({
@@ -237,6 +284,8 @@ interface Props {
   practice?: Practice | null;
   /** 滿版時把譜縮進剩下的高度，不要把整頁撐出去 */
   fitToBox?: boolean;
+  /** 鋼琴的建議指法（「指法」開關）：fingers[i] 是 notes[i] 的手指（1–5，0 = 不標）；null = 不標 */
+  fingers?: Uint8Array | null;
 }
 
 interface Spark {
@@ -268,7 +317,7 @@ const reduceMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-red
  * 音和音之間依拍子自然地留空，不再拖一條代表長度的尾巴。
  * 播放時游標固定、譜面連續往左流；暫停時可以自己左右捲動看譜，點譜面就把那個位置拉到游標上。
  */
-export default function StaffView({ notes, timing, duration, position, onSeek, onBpm, practice = null, fitToBox = false }: Props) {
+export default function StaffView({ notes, timing, duration, position, onSeek, onBpm, practice = null, fitToBox = false, fingers = null }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
   const clefRef = useRef<HTMLDivElement>(null);
@@ -286,7 +335,8 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
 
   const measures = useMemo(() => buildScore(notes, timing), [notes, timing]);
   // 整首用同一個高度：捲動譜是一條連續的大譜表，取全曲最高、最低、兩行中間加線的最大值
-  const extent = useMemo(() => extentOfMeasures(measures, timing.fifths), [measures, timing.fifths]);
+  const fingerMap = useMemo(() => (fingers ? staffFingerMap(notes, fingers, timing) : null), [notes, fingers, timing]);
+  const extent = useMemo(() => withFingerRoom(extentOfMeasures(measures, timing.fifths), measures, fingerMap), [measures, timing.fifths, fingerMap]);
   const naturalH = useMemo(() => stripGeometry(extent).height, [extent]);
   const [fit, setFit] = useState(1);
   const layout = useMemo(() => stripGeometry(extent, S * fit), [extent, fit]);
@@ -347,7 +397,7 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
     const id = window.setTimeout(() => {
       try {
         lit.current.clear();
-        setStrip(renderStrip(host, measures, timing, pxPerSec, duration, c, layout));
+        setStrip(renderStrip(host, measures, timing, pxPerSec, duration, c, layout, fingerMap));
         setError(null);
       } catch (e) {
         console.error(e);
@@ -355,7 +405,7 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
       }
     }, 0);
     return () => clearTimeout(id);
-  }, [measures, timing, pxPerSec, duration, c, layout]);
+  }, [measures, timing, pxPerSec, duration, c, layout, fingerMap]);
 
   // 位置一變（播放、拖進度條、點譜面）譜面就對齊到游標，游標本身不動。
   // 點譜面跳轉時用平滑捲動：直接瞬移的話，剛點的音會從滑鼠底下消失，看不出跳去哪
@@ -595,6 +645,22 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
       </div>
     </div>
   );
+}
+
+/**
+ * 標指法時譜表上下多留幾列：高音譜最多同時標幾個手指就在上面加幾列，低音譜加在下面。
+ * 數字疊在符桿／符頭外面，所以直接加在原本的 above / below 上。
+ */
+function withFingerRoom(extent: StaffExtent, measures: Measure[], fingers: Map<string, number> | null): StaffExtent {
+  if (!fingers?.size) return extent;
+  const most = (staff: 'treble' | 'bass') => {
+    let n = 0;
+    for (const m of measures) for (const ev of m[staff]) n = Math.max(n, ev.pitches.filter((p) => fingers.has(staffFingerKey(ev.start, p))).length);
+    return n;
+  };
+  const t = most('treble');
+  const b = most('bass');
+  return { ...extent, above: extent.above + (t ? t * FINGER_ROW + 5 : 0), below: extent.below + (b ? b * FINGER_ROW + 5 : 0) };
 }
 
 function clampBpm(v: number) {
