@@ -606,7 +606,9 @@ interface SyncState {          // per device: cursor, accountId, pending-op queu
     or pushed (later edits of it stay local too), and a pulled item with the same id never
     overwrites or deletes it. This holds across reloads and `resync`. Everything else syncs as usual:
     the account's data comes down to this device, and items created after the choice go up.
-    Deleting a local-only item locally only removes the mark. The marks belong to the sync state, so
+    Deleting a local-only item locally only removes the mark. Re-opening a local-only history entry
+    replaces it with a new id (`SyncEngine.replace`); the new entry inherits the mark when every entry
+    it replaces is local-only, so re-opening it stays on this device, as later edits do. The marks belong to the sync state, so
     they go when the user signs out or another account signs in. To merge them later, sign out with
     「保留」 and sign in again: the dialog asks again. Items created while the dialog is open count
     as existing ones.

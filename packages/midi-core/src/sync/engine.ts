@@ -272,22 +272,55 @@ export class SyncEngine {
    * remove 取代 put／putBlob；put 取代 remove；已經在佇列裡的只更新時間。
    */
   enqueue(c: Collection, id: string, ops: readonly OpKind[]): Promise<void> {
+    return this.mutate((s) => this.queue(s, c, id, ops));
+  }
+
+  private queue(s: StateSnapshot, c: Collection, id: string, ops: readonly OpKind[]) {
+    if (SyncEngine.isLocalOnly(s, c, id)) {
+      // 只留在這台的項目：改了也不送。刪掉了就不再是「只留在這台」（之後同一個 id 再出現是新的動作）
+      if (ops.includes('remove')) SyncEngine.setLocalOnly(s, c, id, false);
+      return;
+    }
+    const t = this.now();
+    for (const op of ops) {
+      if (op === 'remove') s.pending = s.pending.filter((p) => !(p.collection === c && p.id === id && p.op !== 'remove'));
+      if (op === 'put') s.pending = s.pending.filter((p) => !(p.collection === c && p.id === id && p.op === 'remove'));
+      const cur = s.pending.find((p) => sameOp(p, { op, collection: c, id }));
+      if (cur) cur.queuedAt = Math.max(t, cur.queuedAt + 1);
+      else s.pending.push({ op, collection: c, id, queuedAt: t });
+      if (s.parked) s.parked = s.parked.filter((p) => !(p.collection === c && p.id === id));
+    }
+  }
+
+  /**
+   * 本機用一筆新的取代了幾筆舊的（只能新增或刪除的 collection：瀏覽紀錄重開同一個項目 = 刪掉舊的、新增一筆）。
+   * 被取代的全是只留在這台的項目時，新的那筆也只留在這台：它是同一個項目的更新，「之後的修改也留在這台」（§7.5）。
+   * 這樣不管重開（例如登入後回到同一頁又記一次）發生在回答之前或之後，結果都一樣。
+   * 判斷和改標記在同一次寫入完成；被取代的有一筆不是只留在這台的（帳號裡的、或還沒送的），新的照常同步。
+   */
+  replace(c: Collection, removed: readonly string[], added: string): Promise<void> {
     return this.mutate((s) => {
-      if (SyncEngine.isLocalOnly(s, c, id)) {
-        // 只留在這台的項目：改了也不送。刪掉了就不再是「只留在這台」（之後同一個 id 再出現是新的動作）
-        if (ops.includes('remove')) SyncEngine.setLocalOnly(s, c, id, false);
-        return;
-      }
-      const t = this.now();
-      for (const op of ops) {
-        if (op === 'remove') s.pending = s.pending.filter((p) => !(p.collection === c && p.id === id && p.op !== 'remove'));
-        if (op === 'put') s.pending = s.pending.filter((p) => !(p.collection === c && p.id === id && p.op === 'remove'));
-        const cur = s.pending.find((p) => sameOp(p, { op, collection: c, id }));
-        if (cur) cur.queuedAt = Math.max(t, cur.queuedAt + 1);
-        else s.pending.push({ op, collection: c, id, queuedAt: t });
-        if (s.parked) s.parked = s.parked.filter((p) => !(p.collection === c && p.id === id));
-      }
+      SyncEngine.inherit(s, c, removed, added);
+      for (const id of removed) if (id !== added) this.queue(s, c, id, ['remove']);
+      this.queue(s, c, added, ['put']);
     });
+  }
+
+  /**
+   * replace 的前半段，在本機寫入新的那筆之前做：被取代的全是只留在這台的，先把新的 id 標好。
+   * 標記先存好，寫完本機之後頁面馬上關掉（replace 還沒送到）也不會被下次的完整同步當成沒同步過的推上去。
+   * 新的那筆最後沒寫成：多一個用不到的標記，沒有影響。
+   */
+  inheritLocalOnly(c: Collection, removed: readonly string[], added: string): Promise<void> {
+    return this.mutate((s) => void SyncEngine.inherit(s, c, removed, added));
+  }
+
+  private static inherit(s: StateSnapshot, c: Collection, removed: readonly string[], added: string) {
+    const old = removed.filter((id) => id !== added);
+    if (old.length === 0 || !old.every((id) => SyncEngine.isLocalOnly(s, c, id)) || SyncEngine.isLocalOnly(s, c, added)) return;
+    SyncEngine.setLocalOnly(s, c, added, true);
+    s.pending = s.pending.filter((p) => !(p.collection === c && p.id === added));
+    if (s.parked) s.parked = s.parked.filter((p) => !(p.collection === c && p.id === added));
   }
 
   /** 送完（或確定不用送）：只有排隊時間沒變才拿掉，送出途中又改的那次還會再送 */

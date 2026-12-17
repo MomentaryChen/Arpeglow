@@ -12,6 +12,10 @@ export type LocalWriteOp = 'put' | 'putBlob' | 'remove';
 
 export interface SyncSink {
   write(c: Collection, id: string, ops: LocalWriteOp[]): void;
+  /** 用 added 這一筆取代了 removed（刪掉舊的、新增一筆；只能新增或刪除的 collection） */
+  replace(c: Collection, removed: string[], added: string): void;
+  /** replace 之前、本機寫入新的那筆之前：被取代的全是只留在這台的，先把新的標好（存好才回來） */
+  beforeReplace(c: Collection, removed: string[], added: string): Promise<void>;
   /** 這一筆的 meta 與 blob 都已經在雲端：TAB 檔淘汰時可以只留 meta（「雲端」） */
   inCloud(c: Collection, id: string): Promise<boolean>;
   /** 從雲端下載 blob（打開只在雲端的 TAB 檔）；拿不到回 null */
@@ -25,7 +29,8 @@ let sink: SyncSink | null = null;
  * 涵蓋頁面剛載入、同步程式還在下載、合併資料的對話框開著、/api/account/me 暫時連不上的時候。
  */
 const MAX_BUFFER = 1000;
-let buffer: Array<[Collection, string, LocalWriteOp[]]> = [];
+type Buffered = { c: Collection; id: string; ops: LocalWriteOp[] } | { c: Collection; removed: string[]; added: string };
+let buffer: Buffered[] = [];
 
 function signedInBefore(): boolean {
   try {
@@ -40,7 +45,10 @@ export function setSyncSink(s: SyncSink | null) {
   if (!s || !buffer.length) return;
   const queued = buffer;
   buffer = [];
-  for (const [c, id, ops] of queued) noteLocalWrite(c, id, ...ops);
+  for (const b of queued) {
+    if ('added' in b) noteLocalReplace(b.c, b.removed, b.added);
+    else noteLocalWrite(b.c, b.id, ...b.ops);
+  }
 }
 
 /** 真的登出了：還沒送的修改不要併進下一個登入的帳號（下次登入的 adoption 會處理本機資料） */
@@ -52,7 +60,33 @@ export function clearPendingWrites() {
 export function noteLocalWrite(c: Collection, id: string, ...ops: LocalWriteOp[]) {
   try {
     if (sink) sink.write(c, id, ops);
-    else if (buffer.length < MAX_BUFFER && signedInBefore()) buffer.push([c, id, ops]);
+    else if (buffer.length < MAX_BUFFER && signedInBefore()) buffer.push({ c, id, ops });
+  } catch (e) {
+    console.warn('[sync] enqueue failed', e);
+  }
+}
+
+/**
+ * 重開同一個項目、本機寫入新的那筆之前呼叫（要 await）：同步已經接上時先把「只留在這台」的標記轉給新的 id，
+ * 寫完本機之後頁面馬上關掉也不會被推上去。還沒接上時什麼都不做（noteLocalReplace 會放進 buffer，
+ * 回答合併資料的對話框時新的那筆已經在本機，會被標到）。
+ */
+export async function beforeLocalReplace(c: Collection, removed: string[], added: string): Promise<void> {
+  try {
+    await sink?.beforeReplace(c, removed, added);
+  } catch (e) {
+    console.warn('[sync] enqueue failed', e);
+  }
+}
+
+/**
+ * 使用者重開了同一個項目，用新的一筆取代舊的（瀏覽紀錄：只能新增或刪除）。跟 noteLocalWrite(remove 舊的) + (put 新的)
+ * 一樣，但同步那邊一起處理：舊的都是「只留在這台」的話，新的也只留在這台（§7.5）。
+ */
+export function noteLocalReplace(c: Collection, removed: string[], added: string) {
+  try {
+    if (sink) sink.replace(c, removed, added);
+    else if (buffer.length < MAX_BUFFER && signedInBefore()) buffer.push({ c, removed, added });
   } catch (e) {
     console.warn('[sync] enqueue failed', e);
   }
