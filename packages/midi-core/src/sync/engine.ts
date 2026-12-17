@@ -334,6 +334,13 @@ export class SyncEngine {
     });
   }
 
+  /** 使用者回答了合併資料的對話框（§7.5）：馬上記下來，第一次同步還沒做完就換頁也不會再問 */
+  rememberAdoptionAnswer(): Promise<void> {
+    return this.mutate((s) => {
+      s.adoptionAnswered = true;
+    });
+  }
+
   /** 標成只留在這台的項目 id（adapter 去重時要避開它們，§7.5） */
   async localOnlyIds(c: Collection): Promise<Set<string>> {
     const s = await this.snapshot();
@@ -350,6 +357,7 @@ export class SyncEngine {
     return this.mutate((s) => {
       Object.assign(s, emptyState(this.opts.accountId));
       delete s.localOnly;
+      delete s.adoptionAnswered;
     });
   }
 

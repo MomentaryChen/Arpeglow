@@ -79,9 +79,17 @@ export async function startSync(accountId: string, gate?: AdoptionGate | null): 
     emitSyncApplied('tabFile');
   }
   let choice: AdoptionChoice = 'merge';
-  if (gate && (prev.accountId !== accountId || !prev.adopted)) {
+  let answered = false;
+  // 同一個帳號、第一次同步還沒做完但已經回答過：照上次的回答繼續（只留在這台的已經標好了），不再問
+  if (gate && (prev.accountId !== accountId || (!prev.adopted && !prev.adoptionAnswered))) {
     const counts = await localCounts(prev.accountId === accountId ? prev : null);
-    if (Object.values(counts).some((n) => (n ?? 0) > 0)) choice = await gate(counts);
+    if (Object.values(counts).some((n) => (n ?? 0) > 0)) {
+      choice = await gate(counts);
+      answered = choice !== 'later';
+    } else {
+      // 這台沒有資料，不必問：也記成回答過，之後新增的資料在第一次同步做完前換頁也不會跳出對話框
+      answered = true;
+    }
   }
   if (choice === 'later') return;
   const e = new SyncEngine({
@@ -101,6 +109,7 @@ export async function startSync(accountId: string, gate?: AdoptionGate | null): 
   engine = e;
   // 只留在這台：先把本機原有的標起來，第一次同步才不會推上去
   if (choice === 'localOnly') await e.keepLocalOnly();
+  if (answered) await e.rememberAdoptionAnswer();
   if (engine !== e) return;
   setSyncStatus({ active: true, ...e.getStatus() });
 
