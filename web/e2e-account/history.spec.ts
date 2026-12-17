@@ -139,19 +139,11 @@ test('合併資料的對話框：選「只留在這台裝置」，原有的不�
       }),
   );
 
-  // 重現 CI 上的競態：回答之後馬上換頁，第一次同步還沒做完；新頁面先記下「開了這份譜」，同步才開始。
-  // 回答要在點下去的當下就記住，換頁後不能再問一次（以前會再跳對話框，同步停住，之後開的都送不出去）
+  // CI 上的競態：回答之後馬上換頁，第一次同步還沒做完。回答要在對話框關掉前就存好，
+  // 換頁後不能再問一次（以前會再跳對話框，同步停在那裡，之後開的都送不出去）。讓第一次同步慢一點，本機也重現得到
   let slowSync = false;
   await page.route('**/api/sync/changes**', async (route) => {
     if (slowSync) await new Promise((r) => setTimeout(r, 3_000));
-    await route.continue().catch(() => {});
-  });
-  let slowMe = false;
-  await page.route('**/api/account/me', async (route) => {
-    if (slowMe) {
-      slowMe = false;
-      await new Promise((r) => setTimeout(r, 2_000));
-    }
     await route.continue().catch(() => {});
   });
 
@@ -162,11 +154,14 @@ test('合併資料的對話框：選「只留在這台裝置」，原有的不�
   await dialog.getByRole('button', { name: /只留在這台裝置/ }).click();
   await expect(dialog).toBeHidden();
   slowSync = false;
-  slowMe = true;
 
   // 之後開的照常同步：開這份譜 → 「最近看過」多一筆和弦譜，推上去
+  // 等新頁面知道已經登入（/api/account/me 回來）再看：對話框不能再出現
+  const me = page.waitForResponse((r) => r.url().endsWith('/api/account/me') && r.ok());
   await page.goto('/chords/play?id=g6-local-sheet');
   await expect(page).toHaveTitle(/原有的譜/);
+  await me;
+  await page.waitForTimeout(500);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect.poll(async () => (await serverItems(page, 'history')).map((i) => `${i.data?.kind}:${i.data?.ref}`), { timeout: 20_000 }).toEqual(['chordSheet:g6-local-sheet']);
 

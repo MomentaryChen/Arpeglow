@@ -60,7 +60,11 @@ function applied(c: Collection) {
  *   later：這次先不同步（下次載入頁面再問）。
  */
 export type AdoptionChoice = 'merge' | 'localOnly' | 'later';
-export type AdoptionGate = (counts: Partial<Record<Collection, number>>) => Promise<AdoptionChoice>;
+/**
+ * save：把回答存起來（只留在這台的標記＋「回答過了」）。對話框要等它做完才關，
+ * 使用者關掉對話框馬上換頁時回答才不會遺失（遺失的話下一頁又會問，同步停在那裡）。沒呼叫的話 startSync 自己存。
+ */
+export type AdoptionGate = (counts: Partial<Record<Collection, number>>, save?: (c: AdoptionChoice) => Promise<void>) => Promise<AdoptionChoice>;
 
 /**
  * 開始同步這個帳號（已經在同步同一個帳號就只再同步一次）。
@@ -78,20 +82,6 @@ export async function startSync(accountId: string, gate?: AdoptionGate | null): 
     await dropCloudOnlyTabs((await tabFileBackend()).backend);
     emitSyncApplied('tabFile');
   }
-  let choice: AdoptionChoice = 'merge';
-  let answered = false;
-  // 同一個帳號、第一次同步還沒做完但已經回答過：照上次的回答繼續（只留在這台的已經標好了），不再問
-  if (gate && (prev.accountId !== accountId || (!prev.adopted && !prev.adoptionAnswered))) {
-    const counts = await localCounts(prev.accountId === accountId ? prev : null);
-    if (Object.values(counts).some((n) => (n ?? 0) > 0)) {
-      choice = await gate(counts);
-      answered = choice !== 'later';
-    } else {
-      // 這台沒有資料，不必問：也記成回答過，之後新增的資料在第一次同步做完前換頁也不會跳出對話框
-      answered = true;
-    }
-  }
-  if (choice === 'later') return;
   const e = new SyncEngine({
     api: createFetchSyncApi(),
     state: await syncState(),
@@ -106,11 +96,23 @@ export async function startSync(accountId: string, gate?: AdoptionGate | null): 
     onApplied: applied,
     onError: (err) => console.warn('[sync] failed', err),
   });
+  let choice: AdoptionChoice = 'merge';
+  // 同一個帳號、第一次同步還沒做完但已經回答過：照上次的回答繼續（只留在這台的已經標好了），不再問
+  if (gate && (prev.accountId !== accountId || (!prev.adopted && !prev.adoptionAnswered))) {
+    const counts = await localCounts(prev.accountId === accountId ? prev : null);
+    let saved = false;
+    const save = async (c: AdoptionChoice) => {
+      if (c === 'later' || saved) return;
+      saved = true;
+      await e.answerAdoption(c);
+    };
+    // 這台沒有資料：不必問，也記成回答過（之後新增的在第一次同步做完前換頁也不會跳出對話框）
+    if (Object.values(counts).some((n) => (n ?? 0) > 0)) choice = await gate(counts, save);
+    await save(choice);
+  }
+  if (choice === 'later') return;
+  if (engine) return; // 等回答的時候已經有別的 startSync 接手了
   engine = e;
-  // 只留在這台：先把本機原有的標起來，第一次同步才不會推上去
-  if (choice === 'localOnly') await e.keepLocalOnly();
-  if (answered) await e.rememberAdoptionAnswer();
-  if (engine !== e) return;
   setSyncStatus({ active: true, ...e.getStatus() });
 
   const run = () => void e.sync();

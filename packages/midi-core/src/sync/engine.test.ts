@@ -684,13 +684,12 @@ describe('adoption：只留在這台裝置（keepLocalOnly，§7.5）', () => {
     assert.equal((server.item('chordSheet', 's1')?.data as ChordSheetData).title, '重新建立');
   });
 
-  test('回答過對話框就馬上記下來：第一次同步還沒做完也算；reset 與換帳號時作廢', async () => {
+  test('answerAdoption：標記和「回答過了」一次寫入，第一次同步還沒做完也記著；reset 與換帳號時作廢', async () => {
     const server = new FakeSyncServer();
     const state = new MemorySyncState();
     const d = device(server, { state });
     d.sheets.items.set('s1', { data: sheet('原有的') });
-    await d.engine.keepLocalOnly();
-    await d.engine.rememberAdoptionAnswer();
+    assert.equal(await d.engine.answerAdoption('localOnly'), 1);
     // 還沒同步：adopted 還是 false，但回答已經存起來了（換頁重新載入時看的是這份狀態）
     assert.equal(state.saved?.adopted, false);
     assert.equal(state.saved?.adoptionAnswered, true);
@@ -701,8 +700,9 @@ describe('adoption：只留在這台裝置（keepLocalOnly，§7.5）', () => {
     await other.engine.sync();
     assert.equal(state.saved?.adoptionAnswered, undefined);
 
-    // reset（登出）也作廢
-    await other.engine.rememberAdoptionAnswer();
+    // 選「併進」也記下來；reset（登出）時作廢
+    assert.equal(await other.engine.answerAdoption('merge'), 0);
+    assert.equal(state.saved?.localOnly, undefined);
     assert.equal(state.saved?.adoptionAnswered, true);
     await other.engine.reset();
     assert.equal(state.saved?.adoptionAnswered, undefined);

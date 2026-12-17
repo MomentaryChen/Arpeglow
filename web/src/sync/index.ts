@@ -22,8 +22,8 @@ export function setAdoptionGate(fn: AdoptionGate | null) {
 }
 
 /** 給同步用的 gate（export 給測試） */
-export const askAdoption: AdoptionGate = (counts) =>
-  gate ? gate(counts) : import('../account/adoptionPrompt').then((m) => m.promptAdoption(counts));
+export const askAdoption: AdoptionGate = (counts, save) =>
+  gate ? gate(counts, save) : import('../account/adoptionPrompt').then((m) => m.promptAdoption(counts, save));
 
 /** 這台裝置上會被同步的資料筆數（對話框顯示用） */
 export const localSyncCounts = () => loadRuntime().then((m) => m.localCounts());
