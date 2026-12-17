@@ -671,6 +671,8 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 .staff-svg .on path, .staff-svg .on rect { fill: var(--staff-on); stroke: var(--staff-on); }
 .staff-svg .on { filter: var(--staff-glow, none); }
 .staff-svg .past path, .staff-svg .past rect { fill: var(--staff-past); stroke: var(--staff-past); }
+.staff-svg .on .vf-staff-finger text { fill: var(--staff-on); }
+.staff-svg .past .vf-staff-finger text { fill: var(--staff-past); }
 .staff-clefs { position: absolute; left: 0; top: 0; background: var(--staff-bg, var(--panel)); pointer-events: none; }
 .staff-clefs::after { content: ''; position: absolute; top: 0; bottom: 0; left: 100%; width: 18px; background: var(--staff-bg, var(--panel)); -webkit-mask-image: linear-gradient(to right, #000, transparent); mask-image: linear-gradient(to right, #000, transparent); }
 .staff-fx { position: absolute; left: 0; top: 0; pointer-events: none; }

@@ -981,7 +981,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
               type="button"
               className={fingerOn ? 'on' : ''}
               aria-pressed={fingerOn}
-              title="在瀑布的音符上和「等你彈」的提示裡標手指：1 姆指、2 食指、3 中指、4 無名指、5 小指。這是程式推算的建議指法，左右手照樂譜分，移調後跟著重算"
+              title="在瀑布、五線譜的音符上和「等你彈」的提示裡標手指：1 姆指、2 食指、3 中指、4 無名指、5 小指。這是程式推算的建議指法，左右手照樂譜分，移調後跟著重算"
               onClick={() => {
                 setFingerOn(!fingerOn);
                 savePianoFingering(!fingerOn);
@@ -1045,6 +1045,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
             onBpm={timing && !timing.assumed ? undefined : setBpm}
             practice={practice.practice}
             fitToBox={full}
+            fingers={pianoFingers}
           />
         </Suspense>
       )}

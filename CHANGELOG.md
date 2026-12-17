@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Suggested piano fingering on the staff.** The 「指法」 (fingering) toggle in the `/midi` toolbar now also labels the scrolling staff (五線譜), not only the waterfall and the 「等你彈」 (waiting for you) hint. Each note gets its finger number (1 thumb … 5 little finger), using the same fingering as the waterfall: right-hand (treble) numbers sit above the treble staff and left-hand (bass) numbers below the bass staff, with a chord's numbers stacked so the top number belongs to the highest note. A note tied across a barline is labelled once, on its first part. The numbers are amber in the dark theme and dark orange in the light theme, and turn green or grey with their note while it sounds and after it has been played. The staff leaves extra room above and below only when fingering is on. The full score (樂譜) and its MusicXML export still do not include piano fingering.
+
 ## [3.9.1] - 2026-12-17
 
 Choosing 「只留在這台裝置」 (keep on this device only) when signing in no longer uploads the history entry of the page the user signed in from, and an item kept on this device stays local when it is opened again. CI runs the end-to-end tests in two parallel shards. No server or database changes; no re-consent is needed. The mobile app stays at 0.1.0.
