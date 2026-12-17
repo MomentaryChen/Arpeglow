@@ -6,9 +6,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.9.1] - 2026-12-17
+
+Choosing 「只留在這台裝置」 (keep on this device only) when signing in no longer uploads the history entry of the page the user signed in from, and an item kept on this device stays local when it is opened again. CI runs the end-to-end tests in two parallel shards. No server or database changes; no re-consent is needed. The mobile app stays at 0.1.0.
+
+### Fixed
+
+- **「只留在這台裝置」 (keep on this device only) no longer uploads a history entry for the page the user signs in from.** Signing in returns to the same page, which records it in 「最近看過」 (recently viewed) again under a new id and deletes the old entry. When that page loaded more slowly than the adoption dialog appeared and was answered, the old entry was marked local-only and then deleted (deleting a local-only item drops its mark), and the new entry had no mark, so it was uploaded. Re-opening an item now tells sync that the new history entry replaces the old ones (`noteLocalReplace` → `SyncEngine.replace`): if every replaced entry is local-only, the new one is too. The mark for the new id is saved before the entry is written, so leaving the page right after the re-open cannot upload it on the next load. Re-opening an entry that is already in the account still syncs as before. The history store also writes the new entry before deleting the old one, so the answer to the dialog always sees at least one of them.
+
 ### Changed
 
-- CI runs the Playwright end-to-end tests as two parallel shards (`--shard=1/2` and `2/2`), each still with 2 workers, so the E2E check takes about half as long without more load per runner. The checks are now named `E2E (Playwright) 1/2` and `E2E (Playwright) 2/2`, and a failed shard uploads its report as `playwright-report-1` or `playwright-report-2`.
+- CI runs the Playwright end-to-end tests as two parallel shards (`--shard=1/2` and `2/2`), each still with 2 workers, so the E2E check takes about 160 s instead of about 260 s without more load per runner. The checks are now named `E2E (Playwright) 1/2` and `E2E (Playwright) 2/2`, and a failed shard uploads its report as `playwright-report-1` or `playwright-report-2`.
 
 ## [3.9.0] - 2026-12-17
 
@@ -22,10 +30,6 @@ On desktop Chrome and Edge, a YouTube search result can be recorded straight fro
 
 - **Smaller home page entry JS (96.0 kB → 90.3 kB gzip, budget 96 kB).** `packages/midi-core/src/instrumentProfiles.ts` imported `GUITAR` and `UKULELE` from `instrument.ts` only for their open-string pitches, which pulled `instrument.ts`, `practice.ts`, `score.ts` and `timing.ts` into the entry chunk. The pitches now live in a dependency-free `openStrings.ts`, so those modules load with the pages that use them. No behaviour change.
 - The repository uses pnpm instead of npm: `pnpm-workspace.yaml` replaces the `workspaces` field, `pnpm-lock.yaml` replaces `package-lock.json` (imported from it, so dependency versions are unchanged), and the internal `@arpeglow/midi-core` dependency is `workspace:*`. `nodeLinker: hoisted` keeps the npm-style `node_modules` layout that Metro and the one-React-per-bundle setup rely on. The docs use `pnpm --filter ./<dir> <script>`. With the hoisted layout `pnpm install --filter` does not narrow the install, so CI jobs and the Docker build stage install the whole workspace; the server image gets only the server's production dependencies through `pnpm deploy --prod`. The web build dedupes `react` / `react-dom`, since the hoisted layout otherwise bundles two copies of React. Run `pnpm install` once after pulling; the pnpm version is pinned in `packageManager` (`corepack enable` picks it up).
-
-### Fixed
-
-- **「只留在這台裝置」 (keep on this device only) no longer uploads a history entry for the page the user signs in from.** Signing in returns to the same page, which records it in 「最近看過」 (recently viewed) again under a new id and deletes the old entry. When that page loaded more slowly than the adoption dialog appeared and was answered, the old entry was marked local-only and then deleted (deleting a local-only item drops its mark), and the new entry had no mark, so it was uploaded. Re-opening an item now tells sync that the new history entry replaces the old ones (`noteLocalReplace` → `SyncEngine.replace`): if every replaced entry is local-only, the new one is too. The mark for the new id is saved before the entry is written, so leaving the page right after the re-open cannot upload it on the next load. Re-opening an entry that is already in the account still syncs as before. The history store also writes the new entry before deleting the old one, so the answer to the dialog always sees at least one of them.
 
 ## [3.8.1] - 2026-12-17
 
