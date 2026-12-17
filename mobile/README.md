@@ -187,8 +187,9 @@ src/
   (installed in `mobile/node_modules`). `experiments.autolinkingModuleResolution` (app.json) makes Metro resolve
   `react`, `react-native` and the native modules from this app for every importer, including hoisted packages.
   `pnpm --filter ./mobile check:single-react` verifies an exported bundle.
-- **Monorepo / CI**: the server Docker image and the main CI job install only `packages/midi-core`, `server` and `web`
-  (`pnpm install --filter …`), so Expo / React Native never enter the image or slow the web build.
+- **Monorepo / CI**: with `nodeLinker: hoisted`, `pnpm install --filter` does not narrow the install, so CI jobs and the
+  Docker build stage install the whole workspace, Expo / React Native included. The server image itself only gets the
+  server's production dependencies (`pnpm deploy --prod`), so Expo / React Native never enter it.
   `.github/workflows/mobile.yml` runs the mobile typecheck and tests when `mobile/` or `packages/midi-core/` change.
   `.github/workflows/android-release.yml` builds the signed release APK when a `mobile-vX.Y.Z` tag is pushed ([`docs/mobile-version.md`](../docs/mobile-version.md)).
 

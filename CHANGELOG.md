@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The repository uses pnpm instead of npm: `pnpm-workspace.yaml` replaces the `workspaces` field, `pnpm-lock.yaml` replaces `package-lock.json` (imported from it, so dependency versions are unchanged), and the internal `@arpeglow/midi-core` dependency is `workspace:*`. `nodeLinker: hoisted` keeps the npm-style `node_modules` layout that Metro and the one-React-per-bundle setup rely on. CI, the Android release workflow, the Docker image and the docs use `pnpm install --frozen-lockfile` and `pnpm --filter ./<dir> <script>`. Run `pnpm install` once after pulling; the pnpm version is pinned in `packageManager` (`corepack enable` picks it up).
+- The repository uses pnpm instead of npm: `pnpm-workspace.yaml` replaces the `workspaces` field, `pnpm-lock.yaml` replaces `package-lock.json` (imported from it, so dependency versions are unchanged), and the internal `@arpeglow/midi-core` dependency is `workspace:*`. `nodeLinker: hoisted` keeps the npm-style `node_modules` layout that Metro and the one-React-per-bundle setup rely on. The docs use `pnpm --filter ./<dir> <script>`. With the hoisted layout `pnpm install --filter` does not narrow the install, so CI jobs and the Docker build stage install the whole workspace; the server image gets only the server's production dependencies through `pnpm deploy --prod`. The web build dedupes `react` / `react-dom`, since the hoisted layout otherwise bundles two copies of React. Run `pnpm install` once after pulling; the pnpm version is pinned in `packageManager` (`corepack enable` picks it up).
 
 ## [3.8.1] - 2026-12-17
 

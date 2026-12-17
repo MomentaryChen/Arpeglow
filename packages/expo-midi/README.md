@@ -172,8 +172,8 @@ types/               minimal `expo` / `react-native` declarations for type-check
 ```
 
 `pnpm --filter ./packages/expo-midi test` runs the unit tests (node:test + tsx); `pnpm --filter ./packages/expo-midi build`
-type-checks. Neither needs Expo or React Native installed: they are optional peer dependencies, so the root
-`pnpm install` (and the server's Docker build) doesn't pull them in.
+type-checks. Neither needs Expo or React Native installed: they are optional peer dependencies of this package
+(the root `pnpm install` still installs them for `mobile`), and `types/` stands in for them.
 
 ## Verified / not verified
 

@@ -45,7 +45,7 @@ jobs:
           java-version: 21
       - uses: android-actions/setup-android@v3
       - name: Install mobile workspace
-        run: pnpm install --frozen-lockfile --filter ./mobile --filter ./packages/midi-core
+        run: pnpm install --frozen-lockfile
       - name: Stamp version and prebuild
         working-directory: mobile
         env:
