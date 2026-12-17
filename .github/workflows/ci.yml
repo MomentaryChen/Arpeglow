@@ -56,6 +56,49 @@ jobs:
             web/test-results/
           retention-days: 7
 
+  # 選用登入與雲端同步：需要資料庫的後端測試與 e2e（stub provider）。用自己的 PostgreSQL service，
+  # 其他 job 照舊沒有資料庫（那些測試會略過資料庫的部分）
+  account:
+    name: Account & sync (PostgreSQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: yt2midi
+          POSTGRES_PASSWORD: yt2midi
+          POSTGRES_DB: yt2midi
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U yt2midi -d yt2midi"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgres://yt2midi:yt2midi@localhost:5432/yt2midi
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --workspace packages/midi-core --workspace server --workspace web --include-workspace-root
+      - run: npm test -w server
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      # 無視窗；Playwright 自己開 API 伺服器（AUTH_STUB=1）與 Vite，見 web/playwright.account.config.ts
+      - run: npm run test:e2e:account -w web
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-account
+          path: |
+            web/playwright-report/
+            web/test-results/
+          retention-days: 7
+
   docker:
     name: Docker image build
     runs-on: ubuntu-latest

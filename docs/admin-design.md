@@ -206,7 +206,8 @@ CREATE TABLE IF NOT EXISTS settings (
 `admin.setup`、`auth.login`（ok=true/false，detail.reason: bad_password / locked / disabled / bad_totp / trusted_device）、`auth.totp_setup`、
 `auth.logout`、`auth.password_change`、`auth.device_revoke`、`admin.create`、`admin.disable`、`admin.enable`、`admin.reset_totp`、
 `admin.reset_password`、`admin.unlock`、`setting.update`、`setting.reset`、`featured.add`、`featured.remove`、`report.resolve`、
-`blocklist.add`、`blocklist.remove`、`cache.purge`。
+`blocklist.add`、`blocklist.remove`、`cache.purge`、`account.lookup`、`account.takedown`、`account.takedown_lift`、`account.close`
+(the last four are user-account takedown actions, target `account:<id>`; see `docs/account-sync-design.md` §10.1).
 
 ## API
 
@@ -303,6 +304,12 @@ env 是預設值，資料庫的值優先。
 - `/api/config`（公開）改成每次讀目前生效的設定（記憶體快取，設定修改時更新）。
 - 「否」的設定：啟動時讀 DB 的值；介面標示「重啟後生效」。
 - `YOUTUBE_API_KEY`、資料庫密碼、`ADMIN_TOKEN` **不能**從介面看或改。
+
+### User accounts: takedown notices and closing accounts
+
+`GET /api/admin/accounts/:id`, `POST /api/admin/accounts/:id/takedown`, `POST /api/admin/accounts/:id/lift`,
+`POST /api/admin/accounts/:id/close`. Lookup is by exact account id only and returns metadata, never content.
+The contract is in `docs/account-sync-design.md` §10.1. The admin UI tab is 「使用者下架」 (user takedowns).
 
 ### 既有的管理 API
 

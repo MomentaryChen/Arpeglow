@@ -116,7 +116,9 @@ describe('選用登入路由（PostgreSQL + stub provider）', { skip: DB_URL ? 
     const tables = await sql<{ t: string }>(
       `SELECT table_name AS t FROM information_schema.tables WHERE table_name LIKE 'account%' ORDER BY 1`,
     );
-    assert.deepEqual(tables.map((r) => r.t), ['account_identities', 'account_login_flows', 'account_sessions', 'accounts']);
+    // 之後的 migration 可能再加 account_ 開頭的表（例如 010 的 account_notices）：只確認 006 的都在
+    const names = tables.map((r) => r.t);
+    for (const t of ['account_identities', 'account_login_flows', 'account_sessions', 'accounts']) assert.ok(names.includes(t), t);
     const col = await sql(`SELECT 1 FROM information_schema.columns WHERE table_name = 'practice_players' AND column_name = 'account_id'`);
     assert.equal(col.length, 1);
     const mig = await sql<{ name: string }>(`SELECT name FROM schema_migrations WHERE version = 6`);

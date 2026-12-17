@@ -29,6 +29,7 @@ const SIGNIN_ERRORS: Record<string, string> = {
   IDENTITY_IN_USE: '這個登入方式已經連結到另一個帳號。',
   ALREADY_LINKED: '這個帳號已經連結了同一種登入方式的另一個帳號。',
   SESSION_EXPIRED: '登入已經過期，請重新登入後再試一次。',
+  ACCOUNT_CLOSED: '這個帳號因多次侵權已被停用，雲端資料已刪除。有疑問請寫信到「關於」頁的聯絡信箱。',
 };
 
 /** 連結時（state.signin.link）的錯誤訊息；沒有列出的用上面登入的訊息 */
@@ -78,3 +79,23 @@ export function formatBytes(n: number): string {
 
 /** 刪除帳號時要使用者輸入的字 */
 export const DELETE_CONFIRM_WORD = '刪除';
+
+/** 站內通知的種類（docs/account-sync-design.md §10.1）→ 標題 */
+const NOTICE_TITLES: Record<string, string> = {
+  takedown: '已依權利人通知從雲端移除',
+  takedown_lifted: '已解除移除，可以再同步',
+  account_closed: '帳號已停用',
+};
+export const noticeTitle = (kind: string): string => NOTICE_TITLES[kind] ?? '通知';
+
+const COLLECTION_NAMES: Record<string, string> = {
+  chordSheet: '和弦譜',
+  song: '曲子',
+  tabFile: 'TAB 檔',
+};
+/** 通知裡的項目：「和弦譜「月亮代表我的心」」；沒有標題時用 id */
+export function noticeRefText(r: { collection?: unknown; id?: unknown; title?: unknown }): string {
+  const kind = COLLECTION_NAMES[String(r.collection)] ?? '項目';
+  const name = typeof r.title === 'string' && r.title.trim() ? r.title.trim() : String(r.id ?? '');
+  return `${kind}「${name}」`;
+}

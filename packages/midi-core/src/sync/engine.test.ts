@@ -390,6 +390,44 @@ describe('失敗與節流', () => {
     assert.ok(server.item('chordSheet', 'big'));
   });
 
+  test('下架（451 TAKEN_DOWN）：已同步的裝置刪掉本機那份；舊裝置 adoption 不會再傳上去，停放、本機留著；解除後再傳', async () => {
+    const server = new FakeSyncServer();
+    const a = device(server);
+    a.sheets.items.set('bad', { data: sheet('侵權的') });
+    a.sheets.items.set('ok', { data: sheet('自己的') });
+    await a.engine.sync();
+    // 舊裝置：從沒同步過，本機也有這兩份
+    const old = device(server);
+    old.sheets.items.set('bad', { data: sheet('侵權的') });
+    old.sheets.items.set('mine', { data: sheet('只在舊裝置') });
+
+    server.takedown('chordSheet', 'bad');
+    let st = await a.engine.sync();
+    assert.equal(a.sheets.items.has('bad'), false, '拉到 tombstone 就刪掉本機那份');
+
+    st = await old.engine.sync();
+    assert.equal(st.phase, 'idle');
+    assert.equal(st.parked, 1);
+    assert.equal(st.error, 'TAKEN_DOWN');
+    assert.ok(old.sheets.items.has('bad'), '本機的不刪（使用者自己的裝置）');
+    assert.ok(server.item('chordSheet', 'bad')?.deleted, '伺服器上還是 tombstone');
+    assert.ok(server.item('chordSheet', 'mine'), '其他的照常上傳');
+
+    // 下次載入頁面再試一次，仍然被擋；一般同步不會一直重送
+    server.log.length = 0;
+    await old.engine.sync();
+    assert.equal(server.count('put chordSheet/bad'), 0);
+    st = await old.engine.sync({ full: true });
+    assert.equal(server.count('put chordSheet/bad'), 1);
+    assert.equal(st.parked, 1);
+
+    // 解除下架：下次載入頁面傳上去
+    server.takenDown.clear();
+    st = await old.engine.sync({ full: true });
+    assert.equal(st.parked, 0);
+    assert.equal(server.item('chordSheet', 'bad')?.deleted, false);
+  });
+
   test('太大的不送', async () => {
     const server = new FakeSyncServer();
     const d = device(server);

@@ -252,4 +252,6 @@ test('狀態文字', () => {
   assert.equal(syncStatusText({ active: false, phase: 'idle', pending: 0, parked: 0 }), null);
   assert.equal(syncStatusText({ active: true, phase: 'syncing', progress: { done: 37, total: 412 }, pending: 0, parked: 0 }), '同步中 37 / 412');
   assert.equal(syncStatusText({ active: true, phase: 'idle', pending: 0, parked: 0 }), '已同步');
+  assert.match(syncStatusText({ active: true, phase: 'idle', pending: 0, parked: 1, error: 'TAKEN_DOWN' })!, /權利人通知/);
+  assert.match(syncStatusText({ active: true, phase: 'idle', pending: 0, parked: 1, error: 'QUOTA_EXCEEDED' })!, /空間不足/);
 });

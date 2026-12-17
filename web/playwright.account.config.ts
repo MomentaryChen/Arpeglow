@@ -44,8 +44,15 @@ export default defineConfig({
         // 網址一定要是瀏覽器看到的 Vite 網址：callback 導回、stub 登入頁、CSRF 的 Origin 檢查都用它
         PUBLIC_ORIGIN: BASE_URL,
         AUTH_STUB: '1',
+        // 管理 API 的 Origin 檢查比對 Host，Vite proxy 會改 Host（同開發時的設定，下架通知的 e2e 用）
+        ADMIN_ALLOWED_ORIGINS: BASE_URL,
+        // 所有測試都從 127.0.0.1 來：全站每個 IP 每分鐘 120 次的 /api 限流，測試一多就會讓 /api/config 回 429（登入功能看起來像關閉）
+        RATE_LIMIT_API_PER_MIN: '100000',
         NODE_ENV: 'test',
         COOKIE_SECURE: '0',
+        // 所有測試的請求都來自 127.0.0.1：預設每分鐘 120 個的 /api 限流會在跑到一半時擋掉 /api/config，
+        // 頁面就以為登入功能關閉（同步測試每台裝置都會重新載入好幾次）
+        RATE_LIMIT_API_PER_MIN: '2000',
       },
     },
     {

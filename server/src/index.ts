@@ -21,7 +21,8 @@ import { registerPublicRoutes } from './routes/public.js';
 import { registerPracticeRoutes } from './routes/practice.js';
 import { PracticeStore } from './practice.js';
 import { registerAdminCatalogRoutes } from './routes/adminCatalog.js';
-import { createAccountService, loadAccountConfig, registerAccountDeleteRoute, registerAccountRoutes } from './account/index.js';
+import { createAccountService, loadAccountConfig, registerAccountDeleteRoute, registerAccountRoutes, registerNoticeRoutes } from './account/index.js';
+import { registerAdminAccountRoutes } from './routes/adminAccounts.js';
 import { registerSyncRoutes } from './routes/sync.js';
 import { apiRateLimitHook, startSyncCleanup } from './sync/index.js';
 
@@ -155,6 +156,7 @@ registerPublicRoutes(app, routeDeps);
 registerPracticeRoutes(app, routeDeps);
 registerAccountRoutes(app, routeDeps);
 registerAccountDeleteRoute(app, routeDeps);
+registerNoticeRoutes(app, routeDeps);
 // CSRF hook 在 registerAccountRoutes 註冊，同步路由要在它之後
 registerSyncRoutes(app, routeDeps);
 
@@ -170,6 +172,8 @@ registerAdmin(app, {
   secrets: { youtubeApiKey: Boolean(YOUTUBE_API_KEY), adminToken: Boolean(ADMIN_TOKEN), database: db.enabled },
 });
 registerAdminCatalogRoutes(app, routeDeps);
+// 下架通知、停用帳號（docs/account-sync-design.md §10.1）：驗證與 CSRF 用上面 registerAdmin 的 hook
+registerAdminAccountRoutes(app, routeDeps);
 
 // 正式環境：由後端直接提供前端 build 後的靜態檔
 const webDist = path.resolve(here, '../../web/dist');
