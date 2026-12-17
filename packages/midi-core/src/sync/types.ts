@@ -239,6 +239,11 @@ export interface StateSnapshot {
   parked?: PendingOp[];
   /** collection → item id → 確定伺服器上有 blob（上傳成功或拉到 hasBlob）；TAB 檔淘汰前要確認 */
   blobs?: Partial<Record<Collection, Record<string, true>>>;
+  /**
+   * 第一次同步時使用者選「只留在這台裝置」（§7.5）：當時本機已有、沒同步過的項目。
+   * 不上傳（之後改了也不送），雲端同一個 id 的變更也不會蓋掉或刪掉它們。換帳號、登出時跟整份狀態一起作廢。
+   */
+  localOnly?: Partial<Record<Collection, Record<string, true>>>;
 }
 
 export interface SyncState {

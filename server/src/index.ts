@@ -97,8 +97,9 @@ const limits = {
   /** 每個 IP 每分鐘的跟彈練習分數 API 次數（存分數、讀紀錄） */
   practice: new RateLimiter(envInt('RATE_LIMIT_PRACTICE_PER_MIN', 60), 60_000),
   /** 每個 IP 每 15 分鐘開始登入 / provider 導回的次數（選用登入） */
-  authStart: new RateLimiter(20, 15 * 60_000),
-  authCallback: new RateLimiter(20, 15 * 60_000),
+  // 登入：每個 IP 每 15 分鐘的開始 / 導回次數（測試環境所有請求都來自同一個 IP，可調高）
+  authStart: new RateLimiter(envInt('RATE_LIMIT_AUTH_PER_15MIN', 20), 15 * 60_000),
+  authCallback: new RateLimiter(envInt('RATE_LIMIT_AUTH_PER_15MIN', 20), 15 * 60_000),
   /** 每個帳號每 10 分鐘的同步寫入、blob 上傳 / 下載、讀取（拉變更、匯出）次數（docs/account-sync-design.md §5.9） */
   syncWrite: new RateLimiter(1200, 10 * 60_000),
   syncBlob: new RateLimiter(300, 10 * 60_000),

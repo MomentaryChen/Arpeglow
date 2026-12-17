@@ -1,0 +1,18 @@
+/* ---------- 最近看過（§8） ---------- */
+.recent-viewed { margin: 0 0 28px; }
+.recent-viewed .dash-head { align-items: center; flex-wrap: wrap; }
+.recent-settings { font-size: 13px; }
+.recent-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; }
+.recent-list li { display: flex; align-items: stretch; min-width: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); }
+.recent-open {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 10px;
+  border: 0; background: transparent; color: var(--text); text-align: left; text-decoration: none; font-size: 14px; border-radius: 10px;
+}
+.recent-open:hover, .recent-open:focus-visible { background: var(--surface-2); }
+.recent-kind { flex: none; font-size: 11px; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
+.recent-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent-time { flex: none; font-size: 12px; }
+.recent-del { flex: none; min-width: 40px; border: 0; background: transparent; color: var(--muted); border-radius: 10px; }
+.recent-del:hover { background: var(--surface-2); color: var(--text); }
+.recent-more { margin-top: 8px; }
+.history-settings { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 8px 0; }

@@ -83,7 +83,7 @@ edited. **Numbers are pre-assigned so parallel groups do not collide:**
 |---|---|---|
 | `006_accounts.sql` | G0 | accounts, identities, sessions, login flows, `practice_players.account_id` |
 | `007_sync.sql` | G2 | `accounts.sync_seq`, `sync_items` |
-| `008_*` | reserved for G6 (only if needed) | |
+| `008_*` | reserved for G6 (not needed: unused) | |
 | `009_*` | reserved for G7 (only if needed) | |
 | `010_takedown_notices.sql` | G9 | `accounts.closed_at`, `closed_reason`, `account_notices`, `sync_takedowns` ([§10.1](#101-takedown-notices-and-closing-accounts-g9)) |
 
@@ -379,8 +379,8 @@ These use the existing in-memory `RateLimiter`:
 
 | Limiter | Limit |
 |---|---|
-| `authStart` (per IP) | 20 / 15 min |
-| `authCallback` (per IP) | 20 / 15 min |
+| `authStart` (per IP) | 20 / 15 min (`RATE_LIMIT_AUTH_PER_15MIN`) |
+| `authCallback` (per IP) | 20 / 15 min (`RATE_LIMIT_AUTH_PER_15MIN`) |
 | `syncWrite` (per account) | 1,200 / 10 min |
 | `syncBlob` (per account, uploads and downloads) | 300 / 10 min |
 | `syncRead` (per account) | 600 / 10 min |
@@ -594,6 +594,24 @@ interface SyncState {          // per device: cursor, accountId, pending-op queu
      - The server has a tombstone: the local copy wins and is brought back (§7.2). A device that
        never synced did not see that delete, so keeping the data is the safer choice.
   3. After adoption, a pulled tombstone deletes the local copy as usual.
+- **Adoption dialog (G6).** Before the first sync of an account (`!adopted`, or another account's
+  state), if the device has local items that are neither known nor local-only, the web client asks
+  (`setAdoptionGate`; the default dialog is `web/src/account/adoptionPrompt.tsx`, loaded only when
+  needed). It lists the counts per kind (和弦譜 / 和弦練習紀錄 / 我的曲子 / TAB 檔 / 瀏覽紀錄) and
+  offers three answers. **Nothing is pushed before an answer.** Nothing is shown when there is
+  nothing local.
+  - 「併進這個帳號」 (`merge`): adoption as above.
+  - 「只留在這台裝置」 (`localOnly`): `SyncEngine.keepLocalOnly()` records every local item that has
+    no known version in `StateSnapshot.localOnly`, then sync runs. A local-only item is never queued
+    or pushed (later edits of it stay local too), and a pulled item with the same id never
+    overwrites or deletes it. This holds across reloads and `resync`. Everything else syncs as usual:
+    the account's data comes down to this device, and items created after the choice go up.
+    Deleting a local-only item locally only removes the mark. The marks belong to the sync state, so
+    they go when the user signs out or another account signs in. To merge them later, sign out with
+    「保留」 and sign in again: the dialog asks again. Items created while the dialog is open count
+    as existing ones.
+  - 「稍後再說」 (`later`, also Esc, or the account signs out while the dialog is open): no sync
+    this time. The dialog asks again on the next page load.
 - **Pacing.** Adoption can mean hundreds of requests, for example 200 songs and their blobs. The
   engine sends one request at a time. On 429 it waits for `Retry-After` (or 30 s) and continues. The
   progress (「同步中 37 / 412」, syncing 37 of 412) is exposed for the UI.
@@ -654,12 +672,36 @@ Every error is `{ error: "<CODE>", message?: "…" }` (409 also carries `current
   current anonymous purpose and retention, so the privacy policy can describe the two separately.
 - Entry: `{ id, kind: 'video' | 'chordSheet' | 'demo' | 'song' | 'tab', ref, title, openedAt }`.
   Entries are deduplicated by `kind + ref`, keeping the newest. The cap is 500, the same locally and
-  on the server.
-- Web: IndexedDB `arpeglow-history`. It is on by default, with 「清除瀏覽紀錄」 (clear history) and
-  an off switch in settings. Turning it off clears it.
-- When signed in it syncs as the `history` collection. Clearing locally also deletes it on the
-  server.
-- UI: a 「最近看過」 (recently viewed) section. Its placement is decided in G6.
+  on the server. The pure rules are in `packages/midi-core/src/history.ts`.
+- Web: IndexedDB `arpeglow-history` (version 1, store `entries`, keyPath `id`). It is on by default,
+  with 「清除瀏覽紀錄」 (clear history) and an off switch (`localStorage` `yt2midi.history = 'off'`,
+  per device, not synced). Turning it off clears it.
+- What is recorded, and where it links back to:
+
+  | `kind` | Recorded when | `ref` | Link |
+  |---|---|---|---|
+  | `video` | a YouTube result is opened (piano search/dashboard, chord 「找譜」); never for 「為兒童打造」 videos | video id | search for the title again (no video-by-id page) |
+  | `demo` | `/chords/play?demo=` opens | demo id | `/chords/play?demo=` |
+  | `chordSheet` | `/chords/play?id=` opens one of 「我的和弦譜」 | sheet id | `/chords/play?id=` |
+  | `song` | a song is opened from 「我的曲子」, a MIDI file is opened, or a recording is saved (not the automatic open on page load) | `songKey` | `/midi?song=` |
+  | `tab` | a TAB or MIDI file is opened on `/tab` | file id (content hash) | `/tab?file=` |
+
+- `video` entries are deleted after 30 days, because YouTube API data (id and title) may be kept at
+  most 30 days (privacy policy §6). The deletion is synced.
+- 「最近看過」 is shown on the home page of each mode (piano: videos and songs; chords: sheets, demos,
+  TAB files and videos), lazy-loaded and hidden when empty. Settings (switch and clear) are in the
+  privacy policy, `/privacy#history`, so they are reachable without signing in.
+- When signed in it syncs as the `history` collection:
+  - Re-opening something deletes the old entry and creates a new one (a create/delete collection
+    cannot be updated). Clearing, removing one entry, turning history off and the 30-day video expiry
+    delete on the server too. Going over the local cap only drops the oldest entries locally; the
+    server prunes its own (§7.6), and pulled tombstones delete local entries.
+  - Two devices can hold different ids for the same `kind + ref`. When a pulled entry meets a local
+    one with the same key, the newer wins (`openedAt`, then `id`), and the loser is deleted locally
+    and on the server. Every device reaches the same result, so duplicates do not eat the cap.
+  - On a device where history is off, the adapter lists nothing and ignores pulled entries. Turning
+    it back on starts empty there; entries skipped while it was off do not come back.
+- No server change was needed: migration `008` stays unused.
 
 ## 9. Feature flag and configuration
 
@@ -898,8 +940,10 @@ in production:
   - account deletion, checked with SQL;
   - feature off: `/api/config` is rewritten to have no providers, and no `/api/sync` or
     `/api/account` request is made.
-- The account e2e server runs with `RATE_LIMIT_API_PER_MIN=2000`. All test traffic comes from
-  127.0.0.1, and the default limit of 120 per minute blocked `/api/config` partway through the run.
+- The account e2e server runs with `RATE_LIMIT_API_PER_MIN=100000` and
+  `RATE_LIMIT_AUTH_PER_15MIN=1000`. All test traffic comes from 127.0.0.1: the default `/api` limit
+  of 120 per minute blocked `/api/config` partway through the run, and the suite signs in about 20
+  times, so one CI retry used to push later tests over the 20-per-15-minutes sign-in limit.
 - CI runs the database tests and the account e2e in a separate `account` job with a PostgreSQL
   service (`.github/workflows/ci.yml`). The other jobs still have no database.
 

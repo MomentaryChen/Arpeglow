@@ -1,5 +1,6 @@
 import { notifyPracticeChange, practiceBackend } from '../chords/practiceRecords';
 import { sheetBackend } from '../chords/sheetStore';
+import { historyBackend, notifyHistoryChange } from '../history/historyStore';
 import { tabFileBackend } from '../tab/tabFiles';
 import { notifySongsChanged, songBackend } from '../transcribe/songStore';
 import { resetSyncState } from './idbState';
@@ -39,4 +40,10 @@ export async function clearTabFiles() {
   const { backend } = await tabFileBackend();
   for (const r of await backend.getAll()) await backend.delete(r.id);
   emitSyncApplied('tabFile');
+}
+
+export async function clearHistory() {
+  const { backend } = await historyBackend();
+  await backend.clear();
+  notifyHistoryChange();
 }

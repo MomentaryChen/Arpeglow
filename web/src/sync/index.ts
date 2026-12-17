@@ -1,5 +1,7 @@
 import { ACCOUNT_KEY, onAccountChange, registerDeviceCleaner, type AccountState } from '../account/session';
-import type { AdoptionGate } from './runtime';
+import type { AdoptionChoice, AdoptionGate } from './runtime';
+
+export type { AdoptionChoice, AdoptionGate };
 
 /**
  * 雲端同步的啟動點（首頁載入，要很小）：只訂閱登入狀態，登入後才 import('./runtime') 載入同步引擎。
@@ -10,10 +12,18 @@ import type { AdoptionGate } from './runtime';
 const loadRuntime = () => import('./runtime');
 
 let gate: AdoptionGate | null = null;
-/** 帳號裡的資料和這台的資料要合併前先問使用者（G1 的對話框）；不設就直接合併 */
+
+/**
+ * 換掉合併資料的對話框（測試、或之後別的 UI）；null = 用預設的對話框（account/adoptionPrompt，要問時才下載）。
+ * 沒選之前不會同步：本機的資料不會沒問過就上傳。
+ */
 export function setAdoptionGate(fn: AdoptionGate | null) {
   gate = fn;
 }
+
+/** 給同步用的 gate（export 給測試） */
+export const askAdoption: AdoptionGate = (counts) =>
+  gate ? gate(counts) : import('../account/adoptionPrompt').then((m) => m.promptAdoption(counts));
 
 /** 這台裝置上會被同步的資料筆數（對話框顯示用） */
 export const localSyncCounts = () => loadRuntime().then((m) => m.localCounts());
@@ -36,7 +46,7 @@ function handle(next: AccountState, prev: AccountState) {
       if (next.status === 'signedIn' && next.accountId) {
         if (prev.status === 'signedIn' && prev.accountId === next.accountId && running) return;
         running = true;
-        await (await loadRuntime()).startSync(next.accountId, gate);
+        await (await loadRuntime()).startSync(next.accountId, askAdoption);
         return;
       }
       if (prev.status !== 'signedIn' && !running) return;
@@ -61,4 +71,5 @@ export function initSync() {
   registerDeviceCleaner('chordPractice', () => import('./cleaners').then((m) => m.clearPractice()));
   registerDeviceCleaner('songs', () => import('./cleaners').then((m) => m.clearSongs()));
   registerDeviceCleaner('tabFiles', () => import('./cleaners').then((m) => m.clearTabFiles()));
+  registerDeviceCleaner('history', () => import('./cleaners').then((m) => m.clearHistory()));
 }

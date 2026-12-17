@@ -1,11 +1,12 @@
 import { SyncEngine } from '@arpeglow/midi-core/sync/engine';
-import type { Collection, LocalCollection } from '@arpeglow/midi-core/sync/types';
+import type { Collection, LocalCollection, StateSnapshot } from '@arpeglow/midi-core/sync/types';
 import { refreshAccount } from '../account/session';
 import { notifyPracticeChange, practiceBackend } from '../chords/practiceRecords';
 import { sheetBackend } from '../chords/sheetStore';
+import { historyBackend, historyStore, isHistoryEnabled, notifyHistoryChange } from '../history/historyStore';
 import { tabFileBackend } from '../tab/tabFiles';
 import { notifySongsChanged, songBackend } from '../transcribe/songStore';
-import { dropCloudOnlyTabs, practiceAdapter, sheetAdapter, songAdapter, tabAdapter, tabBlobMatches } from './adapters';
+import { dropCloudOnlyTabs, historyAdapter, practiceAdapter, sheetAdapter, songAdapter, tabAdapter, tabBlobMatches } from './adapters';
 import { createFetchSyncApi } from './api';
 import { clearPendingWrites, setSyncSink } from './hooks';
 import { resetSyncState, syncState } from './idbState';
@@ -26,12 +27,13 @@ let debounce: ReturnType<typeof setTimeout> | undefined;
 
 async function collections(): Promise<LocalCollection[]> {
   const out: LocalCollection[] = [];
-  const [sheets, practice, songs, tabs] = await Promise.all([sheetBackend(), practiceBackend(), songBackend(), tabFileBackend()]);
+  const [sheets, practice, songs, tabs, history] = await Promise.all([sheetBackend(), practiceBackend(), songBackend(), tabFileBackend(), historyBackend()]);
   // 記憶體版（打不開 IndexedDB）不同步：重新整理就沒了，推上去再拉下來反而會重複
   if (sheets.persistent) out.push(sheetAdapter(sheets.backend) as LocalCollection);
   if (practice.persistent) out.push(practiceAdapter(practice.backend) as LocalCollection);
   if (songs) out.push(songAdapter(songs) as LocalCollection);
   if (tabs.persistent) out.push(tabAdapter(tabs.backend) as LocalCollection);
+  if (history.persistent) out.push(historyAdapter(history.backend, isHistoryEnabled, async () => (engine ? engine.localOnlyIds('history') : new Set())) as LocalCollection);
   return out;
 }
 
@@ -48,14 +50,21 @@ const stateLock = named('arpeglow-sync-state');
 function applied(c: Collection) {
   if (c === 'chordPractice') notifyPracticeChange();
   if (c === 'song') notifySongsChanged();
+  if (c === 'history') notifyHistoryChange();
   emitSyncApplied(c);
 }
 
-export type AdoptionGate = (counts: Partial<Record<Collection, number>>) => Promise<boolean>;
+/**
+ * 第一次同步、本機有資料時問使用者（§7.5）：
+ *   merge：併進這個帳號；localOnly：這台原有的資料只留在這台（不上傳），帳號的資料照常同步；
+ *   later：這次先不同步（下次載入頁面再問）。
+ */
+export type AdoptionChoice = 'merge' | 'localOnly' | 'later';
+export type AdoptionGate = (counts: Partial<Record<Collection, number>>) => Promise<AdoptionChoice>;
 
 /**
  * 開始同步這個帳號（已經在同步同一個帳號就只再同步一次）。
- * gate：這台的資料要併進一個新的帳號（第一次同步）而且本機有資料時先問；回 false 就不同步。
+ * gate：這台的資料要併進一個帳號（還沒完成第一次同步）而且本機有還沒同步過的資料時先問。
  */
 export async function startSync(accountId: string, gate?: AdoptionGate | null): Promise<void> {
   if (engine?.accountId === accountId) {
@@ -69,13 +78,12 @@ export async function startSync(accountId: string, gate?: AdoptionGate | null): 
     await dropCloudOnlyTabs((await tabFileBackend()).backend);
     emitSyncApplied('tabFile');
   }
-  if (gate) {
-    const s = prev;
-    if (s.accountId !== accountId || !s.adopted) {
-      const counts = await localCounts();
-      if (Object.values(counts).some((n) => (n ?? 0) > 0) && !(await gate(counts))) return;
-    }
+  let choice: AdoptionChoice = 'merge';
+  if (gate && (prev.accountId !== accountId || !prev.adopted)) {
+    const counts = await localCounts(prev.accountId === accountId ? prev : null);
+    if (Object.values(counts).some((n) => (n ?? 0) > 0)) choice = await gate(counts);
   }
+  if (choice === 'later') return;
   const e = new SyncEngine({
     api: createFetchSyncApi(),
     state: await syncState(),
@@ -91,6 +99,9 @@ export async function startSync(accountId: string, gate?: AdoptionGate | null): 
     onError: (err) => console.warn('[sync] failed', err),
   });
   engine = e;
+  // 只留在這台：先把本機原有的標起來，第一次同步才不會推上去
+  if (choice === 'localOnly') await e.keepLocalOnly();
+  if (engine !== e) return;
   setSyncStatus({ active: true, ...e.getStatus() });
 
   const run = () => void e.sync();
@@ -109,6 +120,11 @@ export async function startSync(accountId: string, gate?: AdoptionGate | null): 
       return bytes;
     },
   });
+
+  // 過了 30 天的影片紀錄：同步一開始就刪掉（也刪雲端的），不必等有人打開首頁
+  void historyStore()
+    .then((s) => s.list())
+    .catch((err) => console.warn('[history] expiry failed', err));
 
   const onVisible = () => {
     if (document.visibilityState === 'visible') run();
@@ -151,9 +167,16 @@ export async function signedOut(): Promise<void> {
   emitSyncApplied('tabFile');
 }
 
-/** 本機資料筆數（G1 的「要把這台的資料併進帳號嗎」對話框用） */
-export async function localCounts(): Promise<Partial<Record<Collection, number>>> {
+/**
+ * 本機還沒同步過的資料筆數（合併資料的對話框用）。prev：同一個帳號之前的同步狀態（第一次同步做到一半），
+ * 已經同步過或標成只留在這台的不算。
+ */
+export async function localCounts(prev?: StateSnapshot | null): Promise<Partial<Record<Collection, number>>> {
   const out: Partial<Record<Collection, number>> = {};
-  for (const a of await collections()) out[a.collection] = (await a.list()).length;
+  for (const a of await collections()) {
+    const c = a.collection;
+    const items = await a.list();
+    out[c] = prev ? items.filter((it) => prev.known[c]?.[it.id] === undefined && !prev.localOnly?.[c]?.[it.id]).length : items.length;
+  }
   return out;
 }

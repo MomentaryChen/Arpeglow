@@ -246,6 +246,15 @@ export class SyncEngine {
     } else m[id] = Math.max(v, m[id] ?? 0);
   }
 
+  private static isLocalOnly(s: StateSnapshot, c: Collection, id: string): boolean {
+    return !!s.localOnly?.[c]?.[id];
+  }
+
+  private static setLocalOnly(s: StateSnapshot, c: Collection, id: string, on: boolean) {
+    if (on) ((s.localOnly ??= {})[c] ??= {})[id] = true;
+    else if (s.localOnly?.[c]) delete s.localOnly[c]![id];
+  }
+
   private static hasBlob(s: StateSnapshot, c: Collection, id: string): boolean {
     return !!s.blobs?.[c]?.[id];
   }
@@ -264,6 +273,11 @@ export class SyncEngine {
    */
   enqueue(c: Collection, id: string, ops: readonly OpKind[]): Promise<void> {
     return this.mutate((s) => {
+      if (SyncEngine.isLocalOnly(s, c, id)) {
+        // 只留在這台的項目：改了也不送。刪掉了就不再是「只留在這台」（之後同一個 id 再出現是新的動作）
+        if (ops.includes('remove')) SyncEngine.setLocalOnly(s, c, id, false);
+        return;
+      }
       const t = this.now();
       for (const op of ops) {
         if (op === 'remove') s.pending = s.pending.filter((p) => !(p.collection === c && p.id === id && p.op !== 'remove'));
@@ -300,6 +314,32 @@ export class SyncEngine {
     return ![...s.pending, ...(s.parked ?? [])].some((p) => p.collection === c && p.id === id);
   }
 
+  /**
+   * 第一次同步前使用者選「只留在這台裝置」（§7.5）：把本機現在所有沒同步過的項目標成只在這台。
+   * 它們不會被推上去，雲端同一個 id 的變更也不會蓋掉或刪掉它們；帳號裡的其他資料照常同步。回傳標了幾筆。
+   */
+  async keepLocalOnly(): Promise<number> {
+    const items: Array<[Collection, string]> = [];
+    for (const a of this.adapters.values()) for (const it of await a.list()) items.push([a.collection, it.id]);
+    return this.mutate((s) => {
+      let n = 0;
+      for (const [c, id] of items) {
+        if (SyncEngine.known(s, c, id) !== undefined) continue;
+        SyncEngine.setLocalOnly(s, c, id, true);
+        s.pending = s.pending.filter((p) => !(p.collection === c && p.id === id));
+        if (s.parked) s.parked = s.parked.filter((p) => !(p.collection === c && p.id === id));
+        n++;
+      }
+      return n;
+    });
+  }
+
+  /** 標成只留在這台的項目 id（adapter 去重時要避開它們，§7.5） */
+  async localOnlyIds(c: Collection): Promise<Set<string>> {
+    const s = await this.snapshot();
+    return new Set(Object.keys(s.localOnly?.[c] ?? {}));
+  }
+
   /** 伺服器上的 blob（打開只在雲端的 TAB 檔時） */
   getBlob(c: Collection, id: string): Promise<Uint8Array> {
     return this.call(() => this.api.getBlob(c, id));
@@ -309,6 +349,7 @@ export class SyncEngine {
   reset(): Promise<void> {
     return this.mutate((s) => {
       Object.assign(s, emptyState(this.opts.accountId));
+      delete s.localOnly;
     });
   }
 
@@ -412,6 +453,7 @@ export class SyncEngine {
           }
           continue;
         }
+        if (SyncEngine.isLocalOnly(s, a.collection, item.id)) continue;
         if (s.pending.some((p) => p.collection === a.collection && p.id === item.id)) continue;
         if (s.parked?.some((p) => p.collection === a.collection && p.id === item.id)) continue;
         add.push({ c: a.collection, id: item.id, ops: rule.hasBlob && item.hasBlob ? ['put', 'putBlob'] : ['put'] });
@@ -488,9 +530,14 @@ export class SyncEngine {
 
   private async handleRemote(item: RemoteItem, adoption: boolean) {
     const a = this.adapter(item.collection);
-    if (!a) return; // 這個平台還沒有的 collection（例如瀏覽紀錄）：跳過，cursor 照樣往前
+    if (!a) return; // 這個平台沒有的 collection：跳過，cursor 照樣往前
     const c = item.collection;
     const s = await this.snapshot();
+    if (SyncEngine.isLocalOnly(s, c, item.id)) {
+      // 只留在這台的項目：雲端同一個 id 的不蓋掉、不刪掉。本機已經刪掉了就照一般規則處理
+      if (await this.getLocal(a, item.id)) return;
+      await this.mutate((s) => SyncEngine.setLocalOnly(s, c, item.id, false));
+    }
     const k = SyncEngine.known(s, c, item.id);
     if (k !== undefined && item.version <= k) return; // 自己寫的回聲
     const pending = s.pending.some((p) => p.collection === c && p.id === item.id);

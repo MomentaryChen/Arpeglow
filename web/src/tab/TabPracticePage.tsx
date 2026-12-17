@@ -13,6 +13,7 @@ import { fileFingering, stripFrets, type StringKind, type TabNote } from './tabF
 import { tabFileStore, type TabFileKind, type TabFileMeta, type TabFileStore } from './tabFiles';
 import { downloadFromCloud } from '../sync/hooks';
 import { onSyncApplied, useCloudSynced } from '../sync/status';
+import { recordOpen } from '../history/record';
 import './tab.css';
 
 interface Loaded {
@@ -51,6 +52,7 @@ export default function TabPracticePage() {
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [store, setStore] = useState<TabFileStore | null>(null);
+  const storeState = store;
   const [recent, setRecent] = useState<TabFileMeta[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
   const seq = useRef(0);
@@ -63,7 +65,14 @@ export default function TabPracticePage() {
     void tabFileStore().then(async (s) => {
       if (!alive) return;
       setStore(s);
-      setRecent(await s.list());
+      const list = await s.list();
+      setRecent(list);
+      // 從「最近看過」連過來（/tab?file=<id>）：直接打開那個檔案
+      const want = new URLSearchParams(location.search).get('file');
+      if (!want || !alive) return;
+      const meta = list.find((f) => f.id === want);
+      if (meta) void openRecent(meta, s);
+      else setError('找不到這個檔案：可能已經從最近開過的檔案刪除，或還沒同步到這台裝置。');
     });
     // 雲端同步改了清單（別台開過的檔案）：重讀
     const off = onSyncApplied((c) => {
@@ -93,7 +102,7 @@ export default function TabPracticePage() {
     return { id, name, kind: 'tab', tab, midi: null, track: pick };
   }
 
-  async function show(bytes: Uint8Array, name: string, track: number | null) {
+  async function show(bytes: Uint8Array, name: string, track: number | null, store = storeState) {
     const mine = ++seq.current;
     setBusy(true);
     setError(null);
@@ -101,10 +110,11 @@ export default function TabPracticePage() {
       const next = await load(bytes, name, track);
       if (mine !== seq.current) return;
       setLoaded(next);
+      recordOpen('tab', next.id, name);
       if (store) {
         try {
           await store.remember({ id: next.id, name, kind: next.kind, bytes, track: next.kind === 'tab' ? next.track : null });
-          await refresh();
+          await refresh(store);
         } catch (e) {
           console.warn('[tab-files] save failed', e);
         }
@@ -124,8 +134,8 @@ export default function TabPracticePage() {
     await show(await readBytes(file), file.name, null);
   }
 
-  async function openRecent(meta: TabFileMeta) {
-    const rec = await store?.get(meta.id);
+  async function openRecent(meta: TabFileMeta, s = store) {
+    const rec = await s?.get(meta.id);
     if (!rec) {
       setError('找不到這個檔案，可能已經在別的分頁刪除了。');
       await refresh();
@@ -140,10 +150,10 @@ export default function TabPracticePage() {
         setError('這個檔案在雲端，請登入並連上網路後再開。');
         return;
       }
-      await show(bytes, rec.name, rec.track);
+      await show(bytes, rec.name, rec.track, s);
       return;
     }
-    await show(new Uint8Array(rec.bytes), rec.name, rec.track);
+    await show(new Uint8Array(rec.bytes), rec.name, rec.track, s);
   }
 
   async function removeRecent(meta: TabFileMeta) {

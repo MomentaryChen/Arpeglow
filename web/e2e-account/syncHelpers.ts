@@ -48,6 +48,14 @@ export async function signIn(page: Page, subject: string, returnTo = '/chords') 
   await expect(page.getByRole('button', { name: '帳號', exact: true })).toBeVisible();
 }
 
+/** 登入後、這台裝置上已經有資料時會跳出「要把這台裝置上的資料併進帳號嗎？」（G6），選一個 */
+export async function answerAdoption(page: Page, merge: boolean) {
+  const dialog = page.getByRole('dialog', { name: '要把這台裝置上的資料併進帳號嗎？' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: merge ? /^併進這個帳號/ : /^只留在這台裝置/ }).click();
+  await expect(dialog).toBeHidden();
+}
+
 /** 帳號選單 → 登出… → 保留或清除 */
 export async function signOut(page: Page, clear: boolean) {
   await page.getByRole('button', { name: '帳號', exact: true }).click();
