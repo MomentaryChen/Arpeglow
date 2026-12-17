@@ -3,19 +3,32 @@ import assert from 'node:assert/strict';
 import { HISTORY_MAX, VIDEO_TTL_MS } from '@arpeglow/midi-core/history';
 import { SyncEngine } from '@arpeglow/midi-core/sync/engine';
 import { FakeSyncServer, MemorySyncState, fakeApi } from '@arpeglow/midi-core/sync/fakeServer';
-import type { HistoryData, RemoteItem } from '@arpeglow/midi-core/sync/types';
+import type { Collection, HistoryData, RemoteItem } from '@arpeglow/midi-core/sync/types';
 import { countLines } from '../account/adoptionText';
 import { historyAdapter } from '../sync/adapters';
-import { setSyncSink } from '../sync/hooks';
+import { setSyncSink, type LocalWriteOp } from '../sync/hooks';
 import { askAdoption, setAdoptionGate } from '../sync/index';
 import { HistoryStore, MemoryHistoryBackend, historyHref } from './historyStore';
 
 /** 記下 hook 收到的本機修改 */
 function recordSink() {
   const writes: string[] = [];
-  setSyncSink({ write: (c, id, ops) => void writes.push(`${c}/${id}:${ops.join('+')}`), inCloud: async () => false, download: async () => null });
+  setSyncSink({
+    write: (c, id, ops) => void writes.push(`${c}/${id}:${ops.join('+')}`),
+    replace: (c, removed, added) => void writes.push(`${c}/${added}:replaces ${removed.join('+')}`),
+    inCloud: async () => false,
+    download: async () => null,
+  });
   return writes;
 }
+
+/** hook 接到引擎（runtime.ts 的 sink，不 debounce） */
+const engineSink = (e: SyncEngine) => ({
+  write: (c: Collection, id: string, ops: LocalWriteOp[]) => void e.enqueue(c, id, ops),
+  replace: (c: Collection, removed: string[], added: string) => void e.replace(c, removed, added),
+  inCloud: async () => false,
+  download: async () => null,
+});
 
 afterEach(() => {
   setSyncSink(null);
@@ -41,7 +54,7 @@ const remote = (id: string, data: HistoryData, version = 1): RemoteItem<'history
 });
 
 describe('瀏覽紀錄（本機）', () => {
-  test('記錄：同一個 kind + ref 只留最新的；重開送 remove 舊的 + put 新的', async () => {
+  test('記錄：同一個 kind + ref 只留最新的；重開送「新的取代舊的」', async () => {
     const writes = recordSink();
     const { s } = store();
     await s.record('demo', 'twinkle', '小星星');
@@ -52,7 +65,7 @@ describe('瀏覽紀錄（本機）', () => {
       list.map((e) => `${e.id}:${e.kind}`),
       ['h3:demo', 'h2:chordSheet'],
     );
-    assert.deepEqual(writes, ['history/h1:put', 'history/h2:put', 'history/h1:remove', 'history/h3:put']);
+    assert.deepEqual(writes, ['history/h1:put', 'history/h2:put', 'history/h3:replaces h1']);
   });
 
   test('上限 500：超過時本機丟掉最舊的，不送刪除', async () => {
@@ -134,7 +147,7 @@ describe('瀏覽紀錄的同步 adapter', () => {
       let n = 0;
       const s = new HistoryStore(b, true, () => 0, () => `${id}-${++n}`, () => true);
       const engine = new SyncEngine({ api: fakeApi(server), state: new MemorySyncState(), collections: [historyAdapter(b, () => true)], accountId: 'acc' });
-      const attach = () => setSyncSink({ write: (c, i, ops) => void engine.enqueue(c, i, ops), inCloud: async () => false, download: async () => null });
+      const attach = () => setSyncSink(engineSink(engine));
       return { b, s, engine, attach };
     };
     const A = dev('a');
@@ -172,7 +185,7 @@ describe('瀏覽紀錄的同步 adapter', () => {
     const adapter = historyAdapter(b, () => true, async () => engine!.localOnlyIds('history'));
     const e = new SyncEngine({ api: fakeApi(server), state: new MemorySyncState(), collections: [adapter], accountId: 'acc' });
     engine = e;
-    setSyncSink({ write: (c, i, ops) => void e.enqueue(c, i, ops), inCloud: async () => false, download: async () => null });
+    setSyncSink(engineSink(e));
     await e.keepLocalOnly();
     await e.sync();
     await e.sync();
@@ -180,6 +193,61 @@ describe('瀏覽紀錄的同步 adapter', () => {
     assert.equal(server.item('history', 'mine'), undefined);
     const list = await new HistoryStore(b, true, () => 10, () => 'x', () => true).list();
     assert.deepEqual(list.map((x) => x.id), ['mine']);
+  });
+
+  /** 合併資料的對話框選了「只留在這台」的裝置：這台原有一筆示範曲的紀錄 */
+  async function localOnlyDevice(server: FakeSyncServer) {
+    const b = new MemoryHistoryBackend();
+    let n = 0;
+    const s = new HistoryStore(b, true, () => 100 + n, () => `h${++n}`, () => true);
+    await s.record('demo', 'twinkle', '小星星'); // 登入前開的（還沒接上同步）
+    let engine: SyncEngine | null = null;
+    const adapter = historyAdapter(b, () => true, async () => engine!.localOnlyIds('history'));
+    const e = new SyncEngine({ api: fakeApi(server), state: new MemorySyncState(), collections: [adapter], accountId: 'acc' });
+    engine = e;
+    return { b, s, e };
+  }
+
+  test('只留在這台：登入後回到同一頁又記一次（新的 id），不管在回答之後才記好還是之前，都不上傳', async () => {
+    // 回答之後才記好（對話框出現得比頁面載入快，CI 上的競態）
+    {
+      const server = new FakeSyncServer();
+      const { s, e } = await localOnlyDevice(server);
+      assert.equal(await e.answerAdoption('localOnly'), 1);
+      setSyncSink(engineSink(e));
+      await s.record('demo', 'twinkle', '小星星');
+      await e.sync({ full: true });
+      await e.sync({ full: true }); // 重新整理後的完整同步也不送
+      assert.deepEqual(server.live('history'), []);
+      assert.equal(server.count('put history/h2'), 0);
+      assert.deepEqual([...(await e.localOnlyIds('history'))], ['h2']);
+      setSyncSink(null);
+    }
+    // 回答之前就記好了（修改先放在 hook 的 buffer，接上後才補送）
+    {
+      const server = new FakeSyncServer();
+      const { s, e } = await localOnlyDevice(server);
+      await s.record('demo', 'twinkle', '小星星');
+      assert.equal(await e.answerAdoption('localOnly'), 1);
+      setSyncSink(engineSink(e));
+      await e.replace('history', ['h1'], 'h2'); // buffer 補送的那一筆
+      await e.sync({ full: true });
+      assert.deepEqual(server.live('history'), []);
+    }
+  });
+
+  test('只留在這台：之後開的新項目照常上傳；重開帳號裡的那筆也照常上傳', async () => {
+    const server = new FakeSyncServer();
+    const { s, e } = await localOnlyDevice(server);
+    await e.answerAdoption('localOnly');
+    setSyncSink(engineSink(e));
+    await s.record('chordSheet', 'sheet-1', '新開的譜');
+    await e.sync({ full: true });
+    assert.deepEqual(server.live('history').map((i) => i.id), ['h2']);
+    // 重開那份譜：取代的是帳號裡的那筆，新的照常推、舊的刪掉
+    await s.record('chordSheet', 'sheet-1', '新開的譜');
+    await e.sync();
+    assert.deepEqual(server.live('history').map((i) => i.id), ['h3']);
   });
 
   test('雲端來的影片紀錄過了 30 天：不存，並從雲端刪掉', async () => {

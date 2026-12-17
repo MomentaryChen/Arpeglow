@@ -708,6 +708,33 @@ describe('adoption：只留在這台裝置（keepLocalOnly，§7.5）', () => {
     assert.equal(state.saved?.adoptionAnswered, undefined);
   });
 
+  test('replace：取代的全是只留在這台的，新的也只留在這台；取代了帳號裡的（已同步的）就照常推', async () => {
+    const server = new FakeSyncServer();
+    const d = device(server);
+    d.sheets.items.set('old', { data: sheet('原有的') });
+    await d.engine.answerAdoption('localOnly');
+    d.sheets.items.delete('old');
+    d.sheets.items.set('new', { data: sheet('重開') });
+    await d.engine.replace('chordSheet', ['old'], 'new');
+    await d.engine.sync({ full: true });
+    assert.equal(server.item('chordSheet', 'new'), undefined);
+    assert.deepEqual(Object.keys(d.state.saved?.localOnly?.chordSheet ?? {}), ['new']);
+
+    d.sheets.items.set('synced', { data: sheet('之後新增的') });
+    await d.engine.enqueue('chordSheet', 'synced', ['put']);
+    await d.engine.sync();
+    assert.ok(server.item('chordSheet', 'synced'));
+    d.sheets.items.delete('synced');
+    d.sheets.items.delete('new');
+    d.sheets.items.set('newer', { data: sheet('再重開') });
+    // 一筆已同步、一筆只留在這台：新的照常推，已同步的那筆刪掉
+    await d.engine.replace('chordSheet', ['synced', 'new'], 'newer');
+    await d.engine.sync();
+    assert.ok(server.item('chordSheet', 'newer'));
+    assert.equal(server.item('chordSheet', 'synced')?.deleted, true);
+    assert.equal(d.state.saved?.localOnly?.chordSheet?.newer, undefined);
+  });
+
   test('換帳號：只留在這台的標記跟著狀態作廢', async () => {
     const server = new FakeSyncServer();
     const state = new MemorySyncState();

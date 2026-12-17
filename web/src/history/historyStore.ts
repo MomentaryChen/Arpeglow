@@ -1,6 +1,6 @@
 import { cleanTitle, dedupeNewest, isExpired, overCap, planRecord, type HistoryEntry } from '@arpeglow/midi-core/history';
 import type { HistoryKind } from '@arpeglow/midi-core/sync/types';
-import { noteLocalWrite } from '../sync/hooks';
+import { noteLocalReplace, noteLocalWrite } from '../sync/hooks';
 
 /**
  * 個人瀏覽紀錄「最近看過」（docs/account-sync-design.md §8）：存在瀏覽器的 IndexedDB。
@@ -73,13 +73,13 @@ export class HistoryStore {
     if (!this.enabled() || !ref) return null;
     const entry: HistoryEntry = { id: this.makeId(), kind, ref: ref.slice(0, 200), title: cleanTitle(title), openedAt: this.now() };
     const plan = planRecord(await this.backend.getAll(), entry);
-    // 重開同一個：舊的那筆刪掉（同步刪除），換成新的一筆（只能新增或刪除的 collection，§7.1）
-    for (const id of plan.remove) {
-      await this.backend.delete(id);
-      noteLocalWrite('history', id, 'remove');
-    }
+    // 重開同一個：換成新的一筆，舊的那筆刪掉（同步刪除；只能新增或刪除的 collection，§7.1）。
+    // 先存新的再刪舊的：中間任何時候看都至少有一筆（合併資料的對話框標「只留在這台」時才不會兩筆都沒看到）。
+    // 同步那邊一起處理：舊的是只留在這台的，新的也只留在這台（§7.5）
     await this.backend.put(entry);
-    noteLocalWrite('history', entry.id, 'put');
+    for (const id of plan.remove) await this.backend.delete(id);
+    if (plan.remove.length) noteLocalReplace('history', plan.remove, entry.id);
+    else noteLocalWrite('history', entry.id, 'put');
     // 超過上限：本機丟掉最舊的，不送刪除（伺服器自己也會刪最舊的）
     for (const id of plan.evict) await this.backend.delete(id);
     notifyHistoryChange();
