@@ -3,7 +3,7 @@ import { track } from '../api';
 import { decodeHtml, formatCount, formatDate } from '../format';
 import { LICENSE_DISCLAIMER, licenseBadges } from '../license';
 import { Link } from '../router';
-import { browserCaptureEnv, canCaptureTabAudio, isVideoId, ytTranscribeHref } from '../transcribe/ytLink';
+import { browserCaptureEnv, captureMode, isVideoId, ytTranscribeHref } from '../transcribe/ytLink';
 import type { ExtractedLink, VideoResult } from '../types';
 import { LinkGate } from './LinkGate';
 import { ReportDialog } from './ReportDialog';
@@ -21,12 +21,14 @@ export function Detail({ video }: { video: VideoResult }) {
   const others = video.links.filter((l) => l.kind === 'other');
   const main = [...midi, ...downloads];
   const watchUrl = `https://www.youtube.com/watch?v=${video.id}`;
-  // 找不到 MIDI 時的備案：在瀏覽器裡錄下影片聲音轉成 MIDI（只有桌機版 Chrome、Edge 錄得到分頁聲音）
-  const canCapture = useMemo(() => canCaptureTabAudio(browserCaptureEnv()), []);
+  // 找不到 MIDI 時的備案：在瀏覽器裡錄下影片聲音轉成 MIDI。
+  // 桌機 Chrome、Edge 錄分頁聲音；其他瀏覽器在轉譜頁跳提示後改用麥克風錄喇叭播出的聲音
+  const mode = useMemo(() => captureMode(browserCaptureEnv()), []);
+  const canCapture = mode !== 'none';
   const captureHref = isVideoId(video.id) ? ytTranscribeHref(video.id, decodeHtml(video.title)) : null;
   const captureNote = (
     <p className="fineprint capture-note">
-      桌機版 Chrome、Edge 可以錄下影片聲音轉成 MIDI；也可以 <Link to="/transcribe">上傳音檔</Link> 轉譜。
+      這個瀏覽器不能錄音（需要 https 與麥克風或分頁錄音功能）；可以改用桌機版 Chrome、Edge，或 <Link to="/transcribe">上傳音檔</Link> 轉譜。
     </p>
   );
   // YouTube 政策：「為兒童打造」的影片必須關閉追蹤
@@ -121,7 +123,10 @@ export function Detail({ video }: { video: VideoResult }) {
                     <Link className="btn primary capture-btn" to={captureHref}>
                       🎙 錄下這部影片的聲音，轉成 MIDI
                     </Link>
-                    <p className="fineprint">在你的瀏覽器裡錄音與轉譜，不會上傳；僅供個人練習。</p>
+                    <p className="fineprint">
+                      在你的瀏覽器裡錄音與轉譜，不會上傳；僅供個人練習。
+                      {mode === 'mic' && '這個瀏覽器會改用麥克風錄下喇叭播出的聲音。'}
+                    </p>
                   </div>
                 ) : (
                   captureNote
