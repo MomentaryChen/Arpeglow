@@ -22,6 +22,7 @@ import {
   saveSheet,
   serverItems,
   settled,
+  answerAdoption,
   signIn,
   signOut,
   storedPending,
@@ -285,6 +286,8 @@ test('登出保留再登入：不會重複；登出清除：裝置清空，再�
   await signOut(A.page, false);
   expect(await localIds(A.page)).toEqual(before);
   await signIn(A.page, SUBJECT);
+  // 保留下來的資料變回匿名：再登入時先問要不要併進帳號（§7.5）
+  await answerAdoption(A.page, true);
   await settled(A.page);
   expect(await serverIds()).toEqual(before);
   expect(await localIds(A.page)).toEqual(before);
