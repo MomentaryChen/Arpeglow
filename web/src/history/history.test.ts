@@ -16,6 +16,7 @@ function recordSink() {
   setSyncSink({
     write: (c, id, ops) => void writes.push(`${c}/${id}:${ops.join('+')}`),
     replace: (c, removed, added) => void writes.push(`${c}/${added}:replaces ${removed.join('+')}`),
+    beforeReplace: async () => {},
     inCloud: async () => false,
     download: async () => null,
   });
@@ -26,6 +27,7 @@ function recordSink() {
 const engineSink = (e: SyncEngine) => ({
   write: (c: Collection, id: string, ops: LocalWriteOp[]) => void e.enqueue(c, id, ops),
   replace: (c: Collection, removed: string[], added: string) => void e.replace(c, removed, added),
+  beforeReplace: (c: Collection, removed: string[], added: string) => e.inheritLocalOnly(c, removed, added),
   inCloud: async () => false,
   download: async () => null,
 });
@@ -234,6 +236,24 @@ describe('瀏覽紀錄的同步 adapter', () => {
       await e.sync({ full: true });
       assert.deepEqual(server.live('history'), []);
     }
+  });
+
+  test('只留在這台：重開後頁面馬上關掉（replace 沒送到），下次載入的完整同步也不上傳', async () => {
+    const server = new FakeSyncServer();
+    const state = new MemorySyncState();
+    const b = new MemoryHistoryBackend();
+    let n = 0;
+    const s = new HistoryStore(b, true, () => 100 + n, () => `h${++n}`, () => true);
+    await s.record('demo', 'twinkle', '小星星');
+    const make = () => new SyncEngine({ api: fakeApi(server), state, collections: [historyAdapter(b, () => true)], accountId: 'acc' });
+    const e = make();
+    await e.answerAdoption('localOnly');
+    // 頁面在寫完本機、送出 replace 之前關掉：replace／write 都沒到引擎
+    setSyncSink({ ...engineSink(e), write: () => {}, replace: () => {} });
+    await s.record('demo', 'twinkle', '小星星');
+    setSyncSink(null);
+    await make().sync({ full: true });
+    assert.deepEqual(server.live('history'), []);
   });
 
   test('只留在這台：之後開的新項目照常上傳；重開帳號裡的那筆也照常上傳', async () => {

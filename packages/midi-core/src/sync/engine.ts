@@ -300,17 +300,27 @@ export class SyncEngine {
    */
   replace(c: Collection, removed: readonly string[], added: string): Promise<void> {
     return this.mutate((s) => {
-      const old = removed.filter((id) => id !== added);
-      const inherit = old.length > 0 && old.every((id) => SyncEngine.isLocalOnly(s, c, id));
-      for (const id of old) this.queue(s, c, id, ['remove']);
-      if (inherit && !SyncEngine.isLocalOnly(s, c, added)) {
-        SyncEngine.setLocalOnly(s, c, added, true);
-        s.pending = s.pending.filter((p) => !(p.collection === c && p.id === added));
-        if (s.parked) s.parked = s.parked.filter((p) => !(p.collection === c && p.id === added));
-        return;
-      }
+      SyncEngine.inherit(s, c, removed, added);
+      for (const id of removed) if (id !== added) this.queue(s, c, id, ['remove']);
       this.queue(s, c, added, ['put']);
     });
+  }
+
+  /**
+   * replace 的前半段，在本機寫入新的那筆之前做：被取代的全是只留在這台的，先把新的 id 標好。
+   * 標記先存好，寫完本機之後頁面馬上關掉（replace 還沒送到）也不會被下次的完整同步當成沒同步過的推上去。
+   * 新的那筆最後沒寫成：多一個用不到的標記，沒有影響。
+   */
+  inheritLocalOnly(c: Collection, removed: readonly string[], added: string): Promise<void> {
+    return this.mutate((s) => void SyncEngine.inherit(s, c, removed, added));
+  }
+
+  private static inherit(s: StateSnapshot, c: Collection, removed: readonly string[], added: string) {
+    const old = removed.filter((id) => id !== added);
+    if (old.length === 0 || !old.every((id) => SyncEngine.isLocalOnly(s, c, id)) || SyncEngine.isLocalOnly(s, c, added)) return;
+    SyncEngine.setLocalOnly(s, c, added, true);
+    s.pending = s.pending.filter((p) => !(p.collection === c && p.id === added));
+    if (s.parked) s.parked = s.parked.filter((p) => !(p.collection === c && p.id === added));
   }
 
   /** 送完（或確定不用送）：只有排隊時間沒變才拿掉，送出途中又改的那次還會再送 */

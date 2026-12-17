@@ -127,6 +127,7 @@ export async function startSync(accountId: string, gate?: AdoptionGate | null): 
     replace(c, removed, added) {
       void e.replace(c, removed, added).then(schedule, (err) => console.warn('[sync] enqueue failed', err));
     },
+    beforeReplace: (c, removed, added) => e.inheritLocalOnly(c, removed, added),
     inCloud: (c, id) => e.isInCloud(c, id),
     async download(c, id) {
       const bytes = await e.getBlob(c, id);
