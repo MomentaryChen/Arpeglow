@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Account avatar and sign-in provider logos.** Signed in, the 「帳號」 (account) button in the top bar shows an avatar instead of the person icon: a symmetric 5×5 pattern whose colour and shape come from the account id, so it is the same on every device and needs no data from Google or Microsoft (sign-in still asks only for `openid`; no name, e-mail or picture is requested). The account menu shows the avatar with the linked sign-in methods (for example the Google logo and 「Google」), the sign-in buttons and the 「登入方式」 (sign-in methods) list on the account page show the Google and Microsoft logos, and the account page heading shows the avatar. `/api/account/me` already returned the linked providers; the web app now keeps them in the account state (`linked`). The menu contents and the avatar are loaded on demand, so the home page entry stays within its 96 kB budget (95.9 kB).
+
 ## [3.8.0] - 2026-12-17
 
 Optional sign-in with cloud sync is built in but switched off until the site owner configures it: with no `PUBLIC_ORIGIN` and no provider keys, nothing account-related is shown and no sync request is sent. A security fix closes a way to reach the admin API without signing in. Piano mode gets auto speed-up for A–B loops, a section mastery heat strip, suggested fingering, and a compare view of your take after a run. The database gets three new migrations (006, 007, 010), applied automatically on start. Re-consent is not needed for this release; bump `CONSENT_VERSION` when sign-in is switched on. The mobile app stays at 0.1.0.
