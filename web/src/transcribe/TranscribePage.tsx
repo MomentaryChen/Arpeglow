@@ -178,6 +178,14 @@ export default function TranscribePage() {
     setParams(paramsForSource(s));
   }
 
+  /** 錄下的聲音：只留檔名（下載、存檔的檔名用得到），內容不再持有 */
+  function dropFileContent(f: File) {
+    if (fileRef.current !== f) return;
+    const name = new File([], f.name, { type: f.type });
+    setFile(name);
+    fileRef.current = name;
+  }
+
   async function start(f: File, opts: StartOptions = {}) {
     abortRef.current?.abort();
     const ctrl = new AbortController();
@@ -208,12 +216,7 @@ export default function TranscribePage() {
       const decoded = await decodeAudio(f, getAudioContext());
       if (ctrl.signal.aborted) return;
       setAudio(decoded);
-      if (opts.dropAfterDecode) {
-        // 只留檔名（下載、存檔的檔名用得到），錄音內容不再持有
-        const name = new File([], f.name, { type: f.type });
-        setFile(name);
-        fileRef.current = name;
-      }
+      if (opts.dropAfterDecode) dropFileContent(f);
 
       const t0 = performance.now();
       setStage({ kind: 'working', label: '轉譜中…', progress: 0 });
@@ -227,6 +230,7 @@ export default function TranscribePage() {
       setStage({ kind: 'done', seconds: (performance.now() - t0) / 1000 });
     } catch (e) {
       if ((e as Error).name === 'AbortError' || ctrl.signal.aborted) return;
+      if (opts.dropAfterDecode) dropFileContent(f);
       console.error(e);
       setStage({ kind: 'error', message: (e as Error).message || '轉譜失敗' });
     }

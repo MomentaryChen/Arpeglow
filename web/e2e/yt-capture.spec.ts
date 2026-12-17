@@ -151,6 +151,20 @@ test('使用者按瀏覽器的「停止分享」也會停止錄音；IFrame API 
   await expect(page.locator('.progress-row')).toContainText('載入模型…');
 });
 
+test('錄到 10 分鐘上限：自動停止、提示只轉了前面一段', async ({ page }) => {
+  await page.context().route(MODEL, () => {});
+  await page.clock.install();
+  await mockDisplayMedia(page);
+  const card = await openCapture(page);
+  await card.getByRole('button', { name: '🎙 開始錄音' }).click();
+  await expect(card.getByRole('status')).toContainText('錄音中');
+  // 錄音器用的是真的時間：先讓它真的錄到一點聲音，再把頁面的計時器快轉到上限
+  await page.waitForTimeout(1_500);
+  await page.clock.fastForward('09:58');
+  await expect(card.locator('.warn')).toContainText('錄音已達 10 分鐘上限，只轉前 9:57 的部分');
+  await expect(page.locator('.progress-row')).toContainText('載入模型…');
+});
+
 test('沒有勾「分享分頁音訊」：顯示錯誤，不開始轉譜', async ({ page }) => {
   await mockDisplayMedia(page, { withAudio: false });
   const card = await openCapture(page);

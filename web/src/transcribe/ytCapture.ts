@@ -91,7 +91,13 @@ export async function startTabRecording(limitSec: number): Promise<TabRecording>
   }
 
   const mimeType = pickRecorderMime((t) => MediaRecorder.isTypeSupported(t));
-  const recorder = new MediaRecorder(new MediaStream(audioTracks), mimeType ? { mimeType } : undefined);
+  let recorder: MediaRecorder;
+  try {
+    recorder = new MediaRecorder(new MediaStream(audioTracks), mimeType ? { mimeType } : undefined);
+  } catch (e) {
+    stopTracks(); // 不然瀏覽器的「正在分享」列會一直留著
+    throw e;
+  }
   let chunks: Blob[] = [];
   let reason: StopReason = 'user';
   let discarded = false;
@@ -119,7 +125,12 @@ export async function startTabRecording(limitSec: number): Promise<TabRecording>
 
   // 使用者按瀏覽器的「停止分享」，或分享的分頁關掉
   for (const t of stream.getTracks()) t.addEventListener('ended', () => stop('share-ended'));
-  recorder.start(1000);
+  try {
+    recorder.start(1000);
+  } catch (e) {
+    stopTracks();
+    throw e;
+  }
   timer = setTimeout(() => stop('limit'), limitSec * 1000);
 
   return {
