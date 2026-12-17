@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.9.0] - 2026-12-17
+
+On desktop Chrome and Edge, a YouTube search result can be recorded straight from the page and transcribed to MIDI in the browser; the audio never leaves the browser and the server never downloads from YouTube. The terms and privacy policy describe this, with the consent version unchanged, so no re-consent is needed. The home page loads less JavaScript, and the repository now uses pnpm instead of npm. No server or database changes. The mobile app stays at 0.1.0.
+
 ### Added
 
 - **Record a YouTube video's sound and transcribe it to MIDI (desktop Chrome and Edge).** A search result's detail panel links to `/transcribe?yt=<videoId>&title=<title>`, which shows the embedded YouTube player (youtube-nocookie.com) and a record button. After the user shares this tab with its audio in the browser's screen-share dialog, the video plays from 0:00 and the tab's sound is recorded with `MediaRecorder` until the video ends, 10 minutes pass or the user stops; it is then transcribed in the browser with Basic Pitch like an uploaded file. Firefox, Safari, iPhone / iPad and Android can't capture tab audio and keep the file upload. The recorded audio stays in browser memory only: it is never saved or uploaded, and the server never downloads anything from YouTube. Only the resulting MIDI is kept, when the user downloads it or saves it to 「我的曲子」 (my songs). Practice scores for these songs are keyed by a hash of the video ID instead of the file content. The terms (section 4), the privacy policy and the introduction page describe the feature. YouTube API Services Developer Policies III.E.1 and III.I may be read as prohibiting it, putting the YouTube Data API key at risk; the owner accepts this risk for now and plans to ask YouTube for written approval (see the README).
