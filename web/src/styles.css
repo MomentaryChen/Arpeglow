@@ -488,6 +488,11 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 .no-links { text-align: center; padding: 6px 4px; }
 .no-links .big { font-size: 28px; }
 .no-links p { margin: 6px 0 12px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.capture-cta { margin: 0 0 12px; }
+.capture-cta .capture-btn { white-space: normal; text-align: center; line-height: 1.4; padding-top: 8px; padding-bottom: 8px; max-width: 100%; }
+.no-links .capture-cta .fineprint { margin: 6px 0 0; }
+.no-links .capture-note { margin: 0 0 12px; }
+.capture-alt, .side-card .capture-note { margin: 10px 0 0; }
 
 /* ---------- 離開本站確認 ---------- */
 .gate-loading { display: flex; align-items: center; gap: 8px; color: var(--muted); }
