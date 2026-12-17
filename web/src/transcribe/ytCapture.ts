@@ -1,6 +1,6 @@
 /**
  * 錄下 YouTube 影片聲音（分頁音訊）的共用邏輯：錄音格式、長度上限、練習紀錄的曲子識別碼，
- * 以及包住 getDisplayMedia + MediaRecorder 的錄音器。
+ * 以及包住 getDisplayMedia（分頁）或 getUserMedia（麥克風）+ MediaRecorder 的錄音器。
  * 錄到的聲音只放在記憶體裡：不寫進 IndexedDB / localStorage，也不上傳；轉成 File 交給轉譜後就不再保留。
  * 匯入時不碰 DOM 全域，node 測試直接載得起來（錄音器只在呼叫時才用到瀏覽器 API）。
  */
@@ -76,6 +76,11 @@ export class NoAudioTrackError extends Error {
   }
 }
 
+/** getUserMedia 的選項：一樣關掉通話用的音訊處理，回音消除會把喇叭播出的影片聲音當回音削掉 */
+export function micMediaOptions(): MediaStreamConstraints {
+  return { audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, video: false };
+}
+
 /**
  * 開始錄分頁的聲音。一定要在使用者點擊的處理函式裡「第一個」呼叫（前面不能有 await），
  * 否則瀏覽器會拒絕 getDisplayMedia。
@@ -83,6 +88,20 @@ export class NoAudioTrackError extends Error {
  */
 export async function startTabRecording(limitSec: number): Promise<TabRecording> {
   const stream = await navigator.mediaDevices.getDisplayMedia(displayMediaOptions());
+  return recordStream(stream, limitSec);
+}
+
+/**
+ * 錄不到分頁聲音的瀏覽器（Firefox、Safari、手機）：用麥克風錄喇叭播出的影片聲音。
+ * 跟分頁錄音一樣要在點擊後第一個呼叫；錄到的聲音同樣只放在記憶體。
+ */
+export async function startMicRecording(limitSec: number): Promise<TabRecording> {
+  const stream = await navigator.mediaDevices.getUserMedia(micMediaOptions());
+  return recordStream(stream, limitSec);
+}
+
+/** 錄 stream 裡的聲音軌；沒有聲音軌就停掉 stream 並丟 NoAudioTrackError */
+function recordStream(stream: MediaStream, limitSec: number): TabRecording {
   const stopTracks = () => stream.getTracks().forEach((t) => t.stop());
   const audioTracks = stream.getAudioTracks();
   if (audioTracks.length === 0) {

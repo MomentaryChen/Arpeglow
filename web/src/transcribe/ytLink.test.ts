@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canCaptureTabAudio, parseYtTranscribe, ytFileBase, ytTranscribeHref } from './ytLink';
+import { canCaptureTabAudio, captureMode, parseYtTranscribe, ytFileBase, ytTranscribeHref } from './ytLink';
 
 test('網址來回：產生的連結讀得回同一部影片與曲名', () => {
   const href = ytTranscribeHref('dQw4w9WgXcQ', '  夜曲 Nocturne Op.9 & No.2 ');
@@ -33,4 +33,18 @@ test('只有桌機版 Chromium 能錄分頁音訊', () => {
   assert.equal(canCaptureTabAudio({ ...base, brands: ['Chromium'], mobile: true }), false);
   assert.equal(canCaptureTabAudio({ ...base, brands: undefined }), false); // Firefox / Safari 沒有 userAgentData
   assert.equal(canCaptureTabAudio({ ...base, hasGetDisplayMedia: false, brands: ['Chromium'] }), false);
+});
+
+test('錄音方式：能錄分頁就錄分頁，其他有麥克風的改用麥克風，都沒有就只能上傳', () => {
+  const chrome = { hasGetDisplayMedia: true, hasMediaRecorder: true, hasGetUserMedia: true, brands: ['Google Chrome', 'Chromium'], mobile: false };
+  assert.equal(captureMode(chrome), 'tab');
+  // Firefox / Safari 桌機：有 getDisplayMedia 但錄不到分頁聲音，也沒有 userAgentData
+  assert.equal(captureMode({ ...chrome, brands: undefined }), 'mic');
+  // 手機：沒有 getDisplayMedia
+  assert.equal(captureMode({ ...chrome, hasGetDisplayMedia: false, mobile: true }), 'mic');
+  assert.equal(captureMode({ ...chrome, mobile: true }), 'mic');
+  // http 頁面：mediaDevices 整個不存在
+  assert.equal(captureMode({ hasGetDisplayMedia: false, hasMediaRecorder: true, hasGetUserMedia: false, secure: false }), 'none');
+  assert.equal(captureMode({ ...chrome, brands: undefined, hasMediaRecorder: false }), 'none');
+  assert.equal(captureMode({ hasGetDisplayMedia: false, hasMediaRecorder: true }), 'none');
 });
