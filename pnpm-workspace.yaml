@@ -1,0 +1,15 @@
+packages:
+  - packages/midi-core
+  - packages/expo-midi
+  - server
+  - web
+  - mobile
+
+# node_modules 的結構跟 npm workspaces 一樣（套件提升到根目錄）。
+# mobile 的 Metro 與「整個 bundle 只有一份 React」都靠這個結構，見 mobile/metro.config.js
+nodeLinker: hoisted
+
+# pnpm 預設不跑套件的 install script，只放行需要的（core-js 的 script 只印贊助訊息）
+allowBuilds:
+  esbuild: true
+  core-js: false

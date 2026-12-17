@@ -26,7 +26,7 @@ import { createAccountService, type AccountService } from './service.js';
  * 真的 PostgreSQL、真的 registerAdmin hook（session + CSRF）、stub provider。
  *
  * 需要 TEST_DATABASE_URL（或 DATABASE_URL），例如
- *   TEST_DATABASE_URL=postgres://yt2midi:yt2midi@localhost:5433/yt2midi npm test -w server
+ *   TEST_DATABASE_URL=postgres://yt2midi:yt2midi@localhost:5433/yt2midi pnpm --filter ./server test
  * 資料庫是共用的：帳號用隨機的 stub subject、管理者用隨機帳號名稱，結束時只刪自己的資料（含稽核紀錄）。
  */
 

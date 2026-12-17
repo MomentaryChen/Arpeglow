@@ -15,7 +15,7 @@
     "check:single-react": "expo export -p android --source-maps --output-dir dist && node scripts/check-single-react.mjs dist"
   },
   "dependencies": {
-    "@arpeglow/midi-core": "*",
+    "@arpeglow/midi-core": "workspace:*",
     "@shopify/react-native-skia": "2.14.0",
     "expo": "~58.1.1",
     "expo-asset": "~58.0.21",

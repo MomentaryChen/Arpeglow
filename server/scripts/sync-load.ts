@@ -11,7 +11,7 @@
  *   PHASE=storage-full：只測全站上限（app 要用很小的 SYNC_TOTAL_QUOTA_MB 重開）：blob 507 STORAGE_FULL、meta 照常 200
  *
  * 用法（在 repo 根目錄；絕對不要指向共用的開發資料庫或正式環境）：
- *   LOAD_URL=http://127.0.0.1:8899 LOAD_DB=postgres://…:5499/… LOAD_ORIGIN=http://127.0.0.1:8899 npx tsx server/scripts/sync-load.ts
+ *   LOAD_URL=http://127.0.0.1:8899 LOAD_DB=postgres://…:5499/… LOAD_ORIGIN=http://127.0.0.1:8899 pnpm exec tsx server/scripts/sync-load.ts
  * 結束時刪掉自己建立的帳號（KEEP=1 保留，給 storage-full 用）。
  */
 import { createHash, randomBytes, randomUUID } from 'node:crypto';

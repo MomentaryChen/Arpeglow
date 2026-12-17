@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Smaller home page entry JS (96.0 kB → 90.3 kB gzip, budget 96 kB).** `packages/midi-core/src/instrumentProfiles.ts` imported `GUITAR` and `UKULELE` from `instrument.ts` only for their open-string pitches, which pulled `instrument.ts`, `practice.ts`, `score.ts` and `timing.ts` into the entry chunk. The pitches now live in a dependency-free `openStrings.ts`, so those modules load with the pages that use them. No behaviour change.
+- The repository uses pnpm instead of npm: `pnpm-workspace.yaml` replaces the `workspaces` field, `pnpm-lock.yaml` replaces `package-lock.json` (imported from it, so dependency versions are unchanged), and the internal `@arpeglow/midi-core` dependency is `workspace:*`. `nodeLinker: hoisted` keeps the npm-style `node_modules` layout that Metro and the one-React-per-bundle setup rely on. The docs use `pnpm --filter ./<dir> <script>`. With the hoisted layout `pnpm install --filter` does not narrow the install, so CI jobs and the Docker build stage install the whole workspace; the server image gets only the server's production dependencies through `pnpm deploy --prod`. The web build dedupes `react` / `react-dom`, since the hoisted layout otherwise bundles two copies of React. Run `pnpm install` once after pulling; the pnpm version is pinned in `packageManager` (`corepack enable` picks it up).
 
 ## [3.8.1] - 2026-12-17
 

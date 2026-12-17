@@ -19,17 +19,22 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          # 版本取自根目錄 package.json 的 packageManager；standalone 自帶 Node，不受 runner 預設 Node 版本影響
+          standalone: true
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      # 不裝 mobile（Expo / React Native）的相依套件；mobile 的型別檢查在 mobile.yml，它的單元測試不需要那些套件
-      - run: npm ci --workspace packages/midi-core --workspace packages/expo-midi --workspace server --workspace web --include-workspace-root
-      - run: npm run build
+          cache: pnpm
+      # nodeLinker: hoisted 下 --filter 不會縮小安裝範圍，所以直接裝整個 workspace（含 mobile 的 Expo / React Native）；
+      # mobile 的型別檢查在 mobile.yml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
       # 首頁入口 JS 的大小（gzip）超過預算就失敗，並列出所有 chunk 的大小；預算在 web/scripts/check-bundle-size.mjs
-      - run: npm run size -w web
+      - run: pnpm --filter ./web size
       # 測試不需要 YOUTUBE_API_KEY 或資料庫（YouTube API 由測試內的本機假伺服器代替）
-      - run: npm test
+      - run: pnpm test
 
   e2e:
     name: E2E (Playwright)
@@ -37,16 +42,19 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          # 版本取自根目錄 package.json 的 packageManager；standalone 自帶 Node，不受 runner 預設 Node 版本影響
+          standalone: true
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      # 跟 build-test 一樣不裝 mobile；e2e 只需要 web 與它用到的 midi-core
-      - run: npm ci --workspace packages/midi-core --workspace web --include-workspace-root
-      - run: npx playwright install --with-deps chromium
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
         working-directory: web
       # 無視窗執行；Playwright 自己開 Vite 開發伺服器，/api 在測試裡擋掉，不需要後端或資料庫
-      - run: npm run test:e2e -w web
+      - run: pnpm --filter ./web test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -80,16 +88,20 @@ jobs:
       TEST_DATABASE_URL: postgres://yt2midi:yt2midi@localhost:5432/yt2midi
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          # 版本取自根目錄 package.json 的 packageManager；standalone 自帶 Node，不受 runner 預設 Node 版本影響
+          standalone: true
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci --workspace packages/midi-core --workspace server --workspace web --include-workspace-root
-      - run: npm test -w server
-      - run: npx playwright install --with-deps chromium
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter ./server test
+      - run: pnpm exec playwright install --with-deps chromium
         working-directory: web
       # 無視窗；Playwright 自己開 API 伺服器（AUTH_STUB=1）與 Vite，見 web/playwright.account.config.ts
-      - run: npm run test:e2e:account -w web
+      - run: pnpm --filter ./web test:e2e:account
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

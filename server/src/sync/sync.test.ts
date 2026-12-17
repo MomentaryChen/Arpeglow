@@ -24,7 +24,7 @@ import { SyncStore, writeAccepted } from './store.js';
  * 雲端同步 API 的測試（docs/account-sync-design.md §7、§12）。
  *
  * 第一組不需要資料庫（閘門、版本規則、沒登入、CSRF）。第二組要 TEST_DATABASE_URL（或 DATABASE_URL），例如
- *   TEST_DATABASE_URL=postgres://yt2midi:yt2midi@localhost:5433/yt2midi npm test -w server
+ *   TEST_DATABASE_URL=postgres://yt2midi:yt2midi@localhost:5433/yt2midi pnpm --filter ./server test
  * 資料庫是共用的：帳號用隨機的 stub subject（t-<run>-…），結束時只刪自己建立的帳號（sync_items、練習人跟著 cascade）。
  */
 

@@ -1,5 +1,5 @@
-# 本機開發用：只啟動 PostgreSQL，搭配 `npm run dev`
-#   npm run db:up   （或 docker compose -f infra/docker-compose.dev.yml up -d）
+# 本機開發用：只啟動 PostgreSQL，搭配 `pnpm dev`
+#   pnpm db:up   （或 docker compose -f infra/docker-compose.dev.yml up -d）
 # server/.env 設定：DATABASE_URL=postgres://yt2midi:yt2midi@localhost:5433/yt2midi
 name: yt2-midi-dev
 

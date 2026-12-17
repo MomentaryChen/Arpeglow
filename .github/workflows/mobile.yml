@@ -6,13 +6,15 @@ on:
     paths:
       - 'mobile/**'
       - 'packages/midi-core/**'
-      - 'package-lock.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
       - '.github/workflows/mobile.yml'
   pull_request:
     paths:
       - 'mobile/**'
       - 'packages/midi-core/**'
-      - 'package-lock.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
       - '.github/workflows/mobile.yml'
 
 concurrency:
@@ -29,12 +31,16 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          # 版本取自根目錄 package.json 的 packageManager；standalone 自帶 Node，不受 runner 預設 Node 版本影響
+          standalone: true
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      # mobile + midi-core only (no server / web toolchains). The signed APK is built
-      # on version tags by android-release.yml, not in this job.
-      - run: npm ci --workspace mobile --workspace packages/midi-core
-      - run: npm run typecheck -w mobile
-      - run: npm test -w mobile
+          cache: pnpm
+      # Installs the whole workspace: with nodeLinker: hoisted, --filter does not narrow
+      # the install. The signed APK is built on version tags by android-release.yml.
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter ./mobile typecheck
+      - run: pnpm --filter ./mobile test

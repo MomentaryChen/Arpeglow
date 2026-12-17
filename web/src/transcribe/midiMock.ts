@@ -1,5 +1,5 @@
 /**
- * 開發用的假 MIDI 裝置（只在 `npm run dev` 且網址帶 `?midimock` 時載入，正式 build 不會用到）。
+ * 開發用的假 MIDI 裝置（只在 `pnpm dev` 且網址帶 `?midimock` 時載入，正式 build 不會用到）。
  * 沒有實體琴也能測連線、即時顯示、練習與錄音的流程：
  * - 輸入「模擬鋼琴」：在 console 呼叫 window.midiMock.send([0x90, 60, 100])（note on）、send([0x80, 60, 0])、
  *   send([0xb0, 64, 127])（踩延音踏板）。第二個參數可以指定事件的 timeStamp（performance.now() 毫秒）。電腦鍵盤彈奏是正式功能（computerKeys.ts），走螢幕鍵盤，不經過這個假裝置。

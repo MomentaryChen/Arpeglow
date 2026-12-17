@@ -1,23 +1,29 @@
-# build context 必須是專案根目錄（npm workspaces + 根目錄的 package-lock.json）
+# build context 必須是專案根目錄（pnpm workspaces + 根目錄的 pnpm-lock.yaml）
 # docker build -f infra/Dockerfile .
 
 # ---------- build ----------
 FROM node:22-alpine AS build
+# pnpm 版本跟根目錄 package.json 的 packageManager 一致
+ARG PNPM_VERSION=11.22.0
+RUN npm install -g pnpm@${PNPM_VERSION}
 WORKDIR /app
-COPY package.json package-lock.json ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/midi-core/package.json packages/midi-core/
 COPY packages/expo-midi/package.json packages/expo-midi/
 COPY server/package.json server/
 COPY web/package.json web/
-# lockfile 也列了 mobile（Expo / React Native app），npm ci 需要它的 package.json；
-# 但只安裝 image 用得到的 workspace，不裝 React Native、Expo 那一大串
+# lockfile 也列了 mobile（Expo / React Native app），--frozen-lockfile 需要它的 package.json。
+# nodeLinker: hoisted 下 --filter 不會縮小安裝範圍，build 階段會裝整個 workspace；
+# 這個階段不進最終 image，只影響 build 時間
 COPY mobile/package.json mobile/
-RUN npm ci --workspace packages/midi-core --workspace server --workspace web
+RUN pnpm install --frozen-lockfile
 COPY packages packages
 COPY server server
 COPY web web
 # 只建置 image 會用到的 workspace（expo-midi、mobile 是 App 用的）
-RUN npm run build -w packages/midi-core && npm run build -w server && npm run build -w web
+RUN pnpm --filter ./packages/midi-core build && pnpm --filter ./server build && pnpm --filter ./web build
+# 把後端的 production 相依套件單獨裝到 /prod/server（只有 fastify、pg 等，沒有其他 workspace 的套件）
+RUN pnpm --filter ./server deploy --legacy --prod /prod/server
 
 # ---------- runtime ----------
 FROM node:22-alpine
@@ -25,15 +31,9 @@ WORKDIR /app
 ENV NODE_ENV=production \
     PORT=8787 \
     HOST=0.0.0.0
-COPY package.json package-lock.json ./
-# lockfile 列了所有 workspace，npm ci 需要每個 workspace 的 package.json
-COPY packages/midi-core/package.json packages/midi-core/
-COPY packages/expo-midi/package.json packages/expo-midi/
-COPY server/package.json server/
-COPY web/package.json web/
-COPY mobile/package.json mobile/
-# 只安裝後端的 production 相依套件（前端已經 build 成靜態檔）
-RUN npm ci --omit=dev --workspace server && npm cache clean --force
+# 只放後端的 production 相依套件（前端已經 build 成靜態檔），image 裡不需要 pnpm
+COPY --from=build /prod/server/package.json server/package.json
+COPY --from=build /prod/server/node_modules server/node_modules
 # server/dist 與 web/dist 必須在同一層，後端會用 ../../web/dist 找前端
 COPY --from=build /app/server/dist server/dist
 COPY --from=build /app/web/dist web/dist

@@ -1,7 +1,7 @@
 /**
  * Fetch step: search.list → videos.list → commentThreads.list, cached on disk.
  *
- *   npx tsx docs/research/chord-sheet-sources/fetch.ts [--only zh01-guitar] [--budget 4500] [--allow-network]
+ *   pnpm exec tsx docs/research/chord-sheet-sources/fetch.ts [--only zh01-guitar] [--budget 4500] [--allow-network]
  *
  * Cache-only by default: without --allow-network a missing cache entry throws (CacheMiss) before
  * the API key is read, so a run can only verify the cache, never spend quota by accident.

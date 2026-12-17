@@ -16,7 +16,7 @@ import { AccountStore } from './store.js';
  * 選用登入的路由測試：stub provider + 真的 PostgreSQL（會先套用 migration，包含 006_accounts.sql）。
  *
  * 需要 TEST_DATABASE_URL（或 DATABASE_URL），例如本機開發資料庫：
- *   TEST_DATABASE_URL=postgres://yt2midi:yt2midi@localhost:5433/yt2midi npm test -w server
+ *   TEST_DATABASE_URL=postgres://yt2midi:yt2midi@localhost:5433/yt2midi pnpm --filter ./server test
  * 沒設定就整組略過（CI 沒有資料庫）。資料庫是共用的：只用隨機的 stub subject，結束時只刪自己建立的資料。
  */
 

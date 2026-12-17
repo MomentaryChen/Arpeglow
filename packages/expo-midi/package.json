@@ -27,7 +27,7 @@
     "web-midi"
   ],
   "devDependencies": {
-    "@arpeglow/midi-core": "*",
+    "@arpeglow/midi-core": "workspace:*",
     "tsx": "^4.23.15",
     "typescript": "^5.7.0"
   },

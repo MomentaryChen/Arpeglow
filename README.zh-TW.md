@@ -29,7 +29,7 @@ Arpeglow（原名 yt2MIDI）帶你從找曲子到彈出來，分三步：
 
 ## 專案結構
 
-npm workspaces：
+pnpm workspaces：
 
 | 資料夾 | 內容 |
 |---|---|
@@ -66,28 +66,30 @@ npm workspaces：
 
 ## 開發
 
+需要 Node 22 與 pnpm（版本固定在 `package.json` 的 `packageManager`；執行 `corepack enable` 就會自動使用該版本）。
+
 ```bash
-npm install
-npm run db:up      # 用 Docker 啟動本機 PostgreSQL（127.0.0.1:5433）；不需要使用紀錄可略過
-npm run dev        # 同時啟動 server (http://localhost:8787) 與 web (http://localhost:5173)
+pnpm install
+pnpm db:up      # 用 Docker 啟動本機 PostgreSQL（127.0.0.1:5433）；不需要使用紀錄可略過
+pnpm dev        # 同時啟動 server (http://localhost:8787) 與 web (http://localhost:5173)
 ```
 
 開發時打開 http://localhost:5173 即可。Vite 會把 `/api` 轉給後端。
 
 | 指令 | 說明 |
 |---|---|
-| `npm run db:up` / `npm run db:down` | 啟動或停止本機開發用的 PostgreSQL |
-| `npm run db:psql` | 進入資料庫的 psql |
-| `npm test` | 執行全部測試（共用套件、後端與前端），不需要 YouTube API key 或資料庫 |
-| `npm test -w packages/midi-core` / `npm test -w server` / `npm test -w web` | 只執行共用套件、後端或前端測試 |
+| `pnpm db:up` / `pnpm db:down` | 啟動或停止本機開發用的 PostgreSQL |
+| `pnpm db:psql` | 進入資料庫的 psql |
+| `pnpm test` | 執行全部測試（共用套件、後端與前端），不需要 YouTube API key 或資料庫 |
+| `pnpm --filter ./packages/midi-core test` / `pnpm --filter ./server test` / `pnpm --filter ./web test` | 只執行共用套件、後端或前端測試 |
 
 ### 端對端 UI 測試（Playwright）
 
-瀏覽器測試放在 `web/e2e/*.spec.ts`（不在 `npm test` 的範圍內），一律用 Chromium 無視窗（headless）執行。Playwright 會自己在 5317 埠開 Vite 開發伺服器（可用 `E2E_PORT` 改），`/api` 用 `page.route` 擋掉，不需要後端或資料庫。
+瀏覽器測試放在 `web/e2e/*.spec.ts`（不在 `pnpm test` 的範圍內），一律用 Chromium 無視窗（headless）執行。Playwright 會自己在 5317 埠開 Vite 開發伺服器（可用 `E2E_PORT` 改），`/api` 用 `page.route` 擋掉，不需要後端或資料庫。
 
 ```bash
-npx playwright install chromium   # 第一次：下載瀏覽器
-npm run test:e2e -w web           # 無視窗執行；HTML 報告在 web/playwright-report（不會自動開啟）
+pnpm exec playwright install chromium   # 第一次：下載瀏覽器
+pnpm --filter ./web test:e2e           # 無視窗執行；HTML 報告在 web/playwright-report（不會自動開啟）
 ```
 
 目前只有首頁載入的冒煙測試，功能測試之後再加。CI 的 `e2e` job 跑同一個指令，失敗時上傳報告。
@@ -123,12 +125,12 @@ docker compose logs -f app
 不用 Docker 也可以直接執行：
 
 ```bash
-npm run build
-npm start          # 由 Fastify 同時提供 API 與前端靜態檔
+pnpm build
+pnpm start          # 由 Fastify 同時提供 API 與前端靜態檔
 ```
 
 後端 build 先用 `tsc --noEmit` 做型別檢查，再用 esbuild（`server/build.mjs`）打包 `server/src/index.ts` 與 `server/src/cli.ts`，後端用到的 `@arpeglow/midi-core`（和弦名稱解析）會打包進 `server/dist`；`fastify`、`pg` 等執行時套件維持外部相依。
-`npm run build` 也會在前端檔案旁產生 `.br` / `.gz`（`web/scripts/compress.mjs`），Fastify 依 `Accept-Encoding` 直接送壓縮檔。
+`pnpm build` 也會在前端檔案旁產生 `.br` / `.gz`（`web/scripts/compress.mjs`），Fastify 依 `Accept-Encoding` 直接送壓縮檔。
 `/assets/` 下帶 hash 的檔案快取一年（`immutable`），`/models/`、`/samples/` 快取 7 天，`index.html` 為 `no-cache`，部署後重新整理就會拿到新版。
 
 ## 音檔轉 MIDI（`/transcribe`，原型）
@@ -286,7 +288,7 @@ rubato、無固定節拍、漂移超過約 3% 時都會這樣；慢慢漂移的�
 | 錄音 | 「錄下我的彈奏」會錄下音符、力度與延音踏板。錄完在預覽裡播放、看瀑布與樂譜，「下載 .mid」下載檔案：和轉譜下載一樣分左右手兩軌，兩軌都寫 CC64，速度用 `tempo.ts` 偵測（不可信時用 120；速度只決定檔案的拍子格線，音符時間不變） |
 
 程式：`packages/midi-core/src/` 裡的 `midiDevice.ts`（訊息解析、按鍵與踏板狀態、裝置管理）、`pitchInput.ts`（麥克風單音：YIN 估頻與 note on / off）、`midiOut.ts`（輸出排程與全部放開）、`practice.ts`、`recording.ts`、`songLibrary.ts`（我的曲子）；`web/src/transcribe/` 裡的 `midiAccess.ts`（Web MIDI 存取）、`songStore.ts`（IndexedDB 儲存）、`screenPiano.ts`（螢幕鍵盤）、`computerKeys.ts`（電腦鍵盤彈奏）、`micPitch.ts`（麥克風）、`MicPitchPanel.tsx`、`MidiDevicePanel.tsx`、`PracticePanel.tsx`、`MidiRecorder.tsx`、`MySongs.tsx`。純邏輯都有單元測試，用假的 `MIDIAccess` 和合成正弦波。
-`npm run dev` 時打開 `/midi?midimock` 可以用假的裝置：在 console 用 `window.midiMock.send([0x90, 60, 100])` 送 note on（`[0xb0, 64, 127]` 踩踏板），`window.midiMock.sent` 記錄送到輸出的訊息，`unplug()` / `plug()` 模擬拔插。`/midi?micmock` 則用 `window.micMock.tone(440)` 餵一個音高（不開麥克風），走和麥克風相同的穩定判斷。正式 build 不包含這兩個。
+`pnpm dev` 時打開 `/midi?midimock` 可以用假的裝置：在 console 用 `window.midiMock.send([0x90, 60, 100])` 送 note on（`[0xb0, 64, 127]` 踩踏板），`window.midiMock.sent` 記錄送到輸出的訊息，`unplug()` / `plug()` 模擬拔插。`/midi?micmock` 則用 `window.micMock.tone(440)` 餵一個音高（不開麥克風），走和麥克風相同的穩定判斷。正式 build 不包含這兩個。
 
 **限制**
 - **連接實體琴支援 Chrome 與 Firefox（電腦版）。Safari 與所有 iPhone／iPad 上的瀏覽器不支援 Web MIDI，無法連接實體琴。** 這些瀏覽器會顯示說明，仍可用麥克風、滑鼠或螢幕上的鍵盤錄音與練習，網站其他功能照常可用。Edge 等 Chromium 系瀏覽器也有 Web MIDI，但沒有測試過。
@@ -540,7 +542,7 @@ SSRF 防護：
 
 要新增短網址服務，把網域加到 `SHORTENER_HOSTS`；smart link 類（`lnk.to`、`smarturl.it`）本身是落地頁，不要加入。
 
-測試：`npm test -w server`（含 SSRF 防護、轉址、逾時、靜態規則）。
+測試：`pnpm --filter ./server test`（含 SSRF 防護、轉址、逾時、靜態規則）。
 
 ## 檢舉與下架
 
