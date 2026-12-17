@@ -319,9 +319,23 @@ export class SyncEngine {
    * 它們不會被推上去，雲端同一個 id 的變更也不會蓋掉或刪掉它們；帳號裡的其他資料照常同步。回傳標了幾筆。
    */
   async keepLocalOnly(): Promise<number> {
+    return this.markLocalOnly(false);
+  }
+
+  /**
+   * 使用者回答了合併資料的對話框（§7.5）：選「只留在這台」時標好本機原有的項目，並記下「回答過了」，
+   * 兩件事在同一次寫入完成（不會只記了回答、卻沒標好，結果原有的被推上去）。
+   * 第一次同步要做完才會設 adopted；回答當下就記下來，中途換頁或重新整理時才不會再問一次。
+   */
+  async answerAdoption(choice: 'merge' | 'localOnly'): Promise<number> {
+    return choice === 'localOnly' ? this.markLocalOnly(true) : this.mutate((s) => ((s.adoptionAnswered = true), 0));
+  }
+
+  private async markLocalOnly(answered: boolean): Promise<number> {
     const items: Array<[Collection, string]> = [];
     for (const a of this.adapters.values()) for (const it of await a.list()) items.push([a.collection, it.id]);
     return this.mutate((s) => {
+      if (answered) s.adoptionAnswered = true;
       let n = 0;
       for (const [c, id] of items) {
         if (SyncEngine.known(s, c, id) !== undefined) continue;
@@ -350,6 +364,7 @@ export class SyncEngine {
     return this.mutate((s) => {
       Object.assign(s, emptyState(this.opts.accountId));
       delete s.localOnly;
+      delete s.adoptionAnswered;
     });
   }
 

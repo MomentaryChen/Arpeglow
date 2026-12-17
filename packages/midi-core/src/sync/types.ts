@@ -244,6 +244,12 @@ export interface StateSnapshot {
    * 不上傳（之後改了也不送），雲端同一個 id 的變更也不會蓋掉或刪掉它們。換帳號、登出時跟整份狀態一起作廢。
    */
   localOnly?: Partial<Record<Collection, Record<string, true>>>;
+  /**
+   * 使用者已經回答過「要把這台裝置上的資料併進帳號嗎？」（併進或只留在這台）。
+   * 回答當下就記下來：第一次同步要做完才會設 adopted，中途換頁或重新整理時不能再問一次
+   * （再問的話同步會停在對話框，回答之後新增的資料也送不出去）。換帳號、登出時跟整份狀態一起作廢。
+   */
+  adoptionAnswered?: boolean;
 }
 
 export interface SyncState {

@@ -14,21 +14,24 @@ import { countLines } from './adoptionText';
 export default function AdoptionDialog({
   counts,
   onChoose,
+  busy = false,
 }: {
   counts: Partial<Record<Collection, number>>;
   onChoose: (c: AdoptionChoice) => void;
+  /** 選了、正在存回答：按鈕先停用 */
+  busy?: boolean;
 }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onChoose('later');
+      if (e.key === 'Escape' && !busy) onChoose('later');
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  }, [onChoose]);
+  }, [onChoose, busy]);
 
   return (
     <div className="modal-backdrop">
-      <div className="modal acct-dialog" role="dialog" aria-modal="true" aria-labelledby="acct-adopt-title">
+      <div className="modal acct-dialog" role="dialog" aria-modal="true" aria-labelledby="acct-adopt-title" aria-busy={busy}>
         <h2 id="acct-adopt-title">要把這台裝置上的資料併進帳號嗎？</h2>
         <p>這台裝置上有還沒同步的資料：</p>
         <ul className="acct-counts" data-testid="adopt-counts">
@@ -37,11 +40,11 @@ export default function AdoptionDialog({
           ))}
         </ul>
         <div className="acct-choices">
-          <button type="button" className="acct-choice" onClick={() => onChoose('merge')} autoFocus>
+          <button type="button" className="acct-choice" onClick={() => onChoose('merge')} disabled={busy} autoFocus>
             <strong>併進這個帳號</strong>
             <span className="muted small">上傳到你的帳號（只有你看得到），在你登入的其他裝置上也看得到。</span>
           </button>
-          <button type="button" className="acct-choice" onClick={() => onChoose('localOnly')}>
+          <button type="button" className="acct-choice" onClick={() => onChoose('localOnly')} disabled={busy}>
             <strong>只留在這台裝置</strong>
             <span className="muted small">
               上面這些資料留在這台、不會上傳；帳號裡的資料一樣會同步到這台，之後新增的也會同步。想改成併進帳號：登出時選「保留」，再登入一次。
@@ -49,7 +52,7 @@ export default function AdoptionDialog({
           </button>
         </div>
         <div className="actions">
-          <button type="button" onClick={() => onChoose('later')}>
+          <button type="button" onClick={() => onChoose('later')} disabled={busy}>
             稍後再說
           </button>
         </div>

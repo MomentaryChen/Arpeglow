@@ -6,7 +6,11 @@ import { getUnreadNotices } from './noticeBadge.ts';
 
 type Reply = { status: number; body?: unknown } | Error;
 
-function setup(opts: { providers?: unknown; me?: Reply; logout?: Reply; hash?: string; storage?: Record<string, string>; config?: Error } = {}) {
+function setup(
+  opts: { providers?: unknown; me?: Reply; logout?: Reply; hash?: string; storage?: Record<string, string>; config?: Error; configFailures?: number } = {},
+) {
+  let configFailures = opts.configFailures ?? 0;
+  const scheduled: Array<{ fn: () => void; ms: number }> = [];
   const data = new Map(Object.entries(opts.storage ?? {}));
   const calls: Array<{ url: string; init?: RequestInit }> = [];
   const urls: string[] = [];
@@ -28,13 +32,26 @@ function setup(opts: { providers?: unknown; me?: Reply; logout?: Reply; hash?: s
     },
     location: { ...loc, assign: (u) => void assigned.push(u) },
     replaceUrl: (u) => void urls.push(u),
+    schedule: (fn, ms) => void scheduled.push({ fn, ms }),
     loadConfig: async () => {
       if (opts.config) throw opts.config;
+      if (configFailures > 0) {
+        configFailures--;
+        throw new Error('429');
+      }
       return { account: { providers: opts.providers ?? ['stub'] } };
     },
   };
   const s = createAccountSession(env);
-  return { s, data, calls, urls, assigned };
+  /** 執行排好的下一次重讀，等它跑完 */
+  const runRetry = async () => {
+    const next = scheduled.shift();
+    assert.ok(next, 'no retry scheduled');
+    next.fn();
+    await new Promise((r) => setTimeout(r, 0));
+    return next.ms;
+  };
+  return { s, data, calls, urls, assigned, scheduled, runRetry, replies };
 }
 
 const ME = (id: string): Reply => ({ status: 200, body: { account: { id, createdAt: 'x', identities: [] } } });
@@ -71,6 +88,44 @@ describe('account session', () => {
     const b = setup({ providers: 'google' });
     await b.s.init();
     assert.equal(b.s.getAccount().status, 'off');
+  });
+
+  test('/api/config 第一次讀失敗（例如 429）：不當成功能關閉，稍後重讀，已登入的人恢復登入狀態', async () => {
+    const t = setup({ me: ME('acc-1'), configFailures: 1, storage: { [ACCOUNT_KEY]: 'acc-1', [PRACTICE_PLAYER_KEY]: 'p1' } });
+    await t.s.init();
+    assert.equal(t.s.getAccount().status, 'off');
+    assert.equal(t.calls.length, 0);
+    assert.equal(t.scheduled.length, 1);
+    assert.equal(await t.runRetry(), 2_000);
+    assert.deepEqual(t.s.getAccount(), { status: 'signedIn', accountId: 'acc-1', providers: ['stub'] });
+    // 帳號沒換：練習人不清
+    assert.equal(t.data.get(PRACTICE_PLAYER_KEY), 'p1');
+    assert.equal(t.scheduled.length, 0);
+  });
+
+  test('一直讀不到：照 2s、5s、15s、60s 重試四次後停下', async () => {
+    const t = setup({ config: new Error('offline') });
+    await t.s.init();
+    const delays: number[] = [];
+    while (t.scheduled.length) delays.push(await t.runRetry());
+    assert.deepEqual(delays, [2_000, 5_000, 15_000, 60_000]);
+    assert.equal(t.s.getAccount().status, 'off');
+  });
+
+  test('/api/account/me 網路錯誤或 5xx：先當沒登入但不清練習人，稍後重讀；401 不重試', async () => {
+    const t = setup({ me: { status: 503 }, storage: { [ACCOUNT_KEY]: 'acc-1', [PRACTICE_PLAYER_KEY]: 'p1' } });
+    await t.s.init();
+    assert.equal(t.s.getAccount().status, 'signedOut');
+    assert.equal(t.data.get(PRACTICE_PLAYER_KEY), 'p1');
+    assert.equal(t.scheduled.length, 1);
+    t.replies['/api/account/me'] = ME('acc-1');
+    await t.runRetry();
+    assert.equal(t.s.getAccount().status, 'signedIn');
+
+    const u = setup({ me: { status: 401 } });
+    await u.s.init();
+    assert.equal(u.s.getAccount().status, 'signedOut');
+    assert.equal(u.scheduled.length, 0);
   });
 
   test('已登入：signedIn + accountId；第一次看到這個帳號就清掉練習人', async () => {

@@ -39,12 +39,12 @@ export class Db {
           max: 5,
           connectionTimeoutMillis: 3000, // 資料庫卡住時不要讓 API 跟著卡住
           query_timeout: 10_000,
+          // 連線時就用 UTC（startup 參數）：以前在 connect 事件裡另外送 SET TIME ZONE 但沒等它，
+          // 第一個查詢會跟它重疊（pg 的 "client.query() when the client is already executing" 警告，pg@9 會變成錯誤）
+          options: '-c TimeZone=UTC',
         })
       : null;
     if (this.pool) {
-      this.pool.on('connect', (client) => {
-        client.query(`SET TIME ZONE 'UTC'`).catch(() => {});
-      });
       this.pool.on('error', (err) => this.log.warn({ err: err.message }, '[db] pool error'));
     } else {
       this.log.warn('[db] 未設定 DATABASE_URL，使用紀錄與 Dashboard 停用');
