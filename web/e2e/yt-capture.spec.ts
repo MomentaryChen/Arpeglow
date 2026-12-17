@@ -2,7 +2,7 @@
  * 轉譜頁「錄下 YouTube 影片的聲音」（/transcribe?yt=<影片 ID>&title=<曲名>）。一律無視窗，不連 YouTube。
  * - YouTube 的網域全部用 route 回假內容：嵌入頁回空白 HTML，iframe_api 回一個假的 YT.Player，
  *   測試可以從 window.__ytPlayers 觸發「播完」與錯誤碼。
- * - getDisplayMedia 換成假的：聲音用 AudioContext 振盪器，影像用 canvas.captureStream()。
+ * - getDisplayMedia / getUserMedia 換成假的：聲音用 AudioContext 振盪器，影像用 canvas.captureStream()。
  *   真正的 Chrome 分享視窗（選分頁、勾「分享分頁音訊」）沒辦法自動化，要手動測。
  * - 模型檔卡住不回：看到「載入模型…」和錄音檔名就代表錄完有交給轉譜。
  */
@@ -188,16 +188,108 @@ test('影片不允許嵌入（錯誤 150）：建議改用上傳', async ({ page
   await expect(card.getByRole('button', { name: '🎙 開始錄音' })).toBeDisabled();
 });
 
-test('不支援錄分頁聲音的瀏覽器：仍顯示播放器與曲名，不顯示錄音鈕', async ({ page }) => {
-  // 模擬 Firefox / Safari：沒有 userAgentData
+/** 模擬 Firefox / Safari：沒有 userAgentData，錄不到分頁聲音 */
+async function asFirefox(page: Page) {
   await page.addInitScript(() => {
     Object.defineProperty(Navigator.prototype, 'userAgentData', { get: () => undefined, configurable: true });
+  });
+}
+
+/** 假的麥克風：ok = 使用者允許；否則丟 NotAllowedError */
+async function mockMic(page: Page, { allow = true }: { allow?: boolean } = {}) {
+  await page.addInitScript((ok) => {
+    const w = window as unknown as { __micTracks?: MediaStreamTrack[]; __gumOptions?: unknown };
+    navigator.mediaDevices.getUserMedia = async (opts?: MediaStreamConstraints) => {
+      w.__gumOptions = opts;
+      if (!ok) throw new DOMException('Permission denied', 'NotAllowedError');
+      const ctx = new AudioContext();
+      await ctx.resume();
+      const osc = ctx.createOscillator();
+      osc.frequency.value = 330;
+      const dest = ctx.createMediaStreamDestination();
+      osc.connect(dest);
+      osc.start();
+      w.__micTracks = dest.stream.getAudioTracks();
+      return new MediaStream(w.__micTracks);
+    };
+  }, allow);
+}
+
+test('錄不到分頁聲音的瀏覽器：跳提示後改用麥克風錄音，錄完一樣交給轉譜', async ({ page }) => {
+  await page.context().route(MODEL, () => {});
+  await asFirefox(page);
+  await mockMic(page);
+  const card = await openCapture(page);
+  await expect(card.getByRole('heading', { name: TITLE })).toBeVisible();
+  await expect(card).toContainText('改用麥克風錄下喇叭播出的影片聲音');
+  await page.waitForFunction(() => (window as unknown as { __ytPlayers?: unknown[] }).__ytPlayers?.length === 1);
+
+  await card.getByRole('button', { name: '🎙 開始錄音' }).click();
+  const dialog = page.getByRole('dialog', { name: '改用麥克風錄音' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('不要戴耳機');
+  // 還沒確認前不碰麥克風
+  expect(await page.evaluate(() => (window as unknown as { __gumOptions?: unknown }).__gumOptions)).toBeUndefined();
+
+  // 取消：關掉提示，不錄音
+  await dialog.getByRole('button', { name: '取消' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(card.getByRole('status')).toHaveCount(0);
+
+  await card.getByRole('button', { name: '🎙 開始錄音' }).click();
+  await page.getByRole('dialog', { name: '改用麥克風錄音' }).getByRole('button', { name: '🎙 用麥克風開始錄音' }).click();
+  await expect(card.getByRole('status')).toContainText('麥克風錄音中');
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __ytCalls: string[] }).__ytCalls)).toEqual(['seekTo:0', 'playVideo']);
+  const opts = await page.evaluate(() => (window as unknown as { __gumOptions: Record<string, unknown> }).__gumOptions);
+  expect(opts).toMatchObject({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  await expect(card.getByRole('status')).toContainText('0:01', { timeout: 5_000 });
+
+  await card.getByRole('button', { name: '■ 停止並轉譜' }).click();
+  await expect(card.getByRole('status')).toHaveCount(0);
+  // 錄完關掉麥克風
+  expect(await page.evaluate(() => (window as unknown as { __micTracks: MediaStreamTrack[] }).__micTracks.map((t) => t.readyState))).toEqual(['ended']);
+  await expect(page.locator('.tx-card .dropzone')).toContainText(`${TITLE}.webm`);
+  await expect(page.locator('.progress-row')).toContainText('載入模型…');
+});
+
+test('麥克風權限被拒：顯示怎麼開權限，不開始轉譜', async ({ page }) => {
+  await asFirefox(page);
+  await mockMic(page, { allow: false });
+  const card = await openCapture(page);
+  await card.getByRole('button', { name: '🎙 開始錄音' }).click();
+  await page.getByRole('dialog', { name: '改用麥克風錄音' }).getByRole('button', { name: '🎙 用麥克風開始錄音' }).click();
+  await expect(card.locator('.error')).toContainText('沒有取得麥克風權限');
+  await expect(page.locator('.progress-row')).toHaveCount(0);
+  await expect(card.getByRole('button', { name: '🎙 開始錄音' })).toBeEnabled();
+});
+
+test('能錄分頁的瀏覽器也可以改用麥克風錄音', async ({ page }) => {
+  await mockDisplayMedia(page);
+  await mockMic(page);
+  const card = await openCapture(page);
+  await card.getByRole('button', { name: '改用麥克風錄音' }).click();
+  const dialog = page.getByRole('dialog', { name: '改用麥克風錄音' });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await card.getByRole('button', { name: '改用麥克風錄音' }).click();
+  await page.getByRole('dialog', { name: '改用麥克風錄音' }).getByRole('button', { name: '🎙 用麥克風開始錄音' }).click();
+  await expect(card.getByRole('status')).toContainText('麥克風錄音中');
+  // 沒有開分享畫面
+  expect(await page.evaluate(() => (window as unknown as { __gdmOptions?: unknown }).__gdmOptions)).toBeUndefined();
+});
+
+test('完全不能錄音（例如 http 頁面）：仍顯示播放器與曲名，不顯示錄音鈕', async ({ page }) => {
+  await asFirefox(page);
+  await page.addInitScript(() => {
+    Object.defineProperty(MediaDevices.prototype, 'getUserMedia', { configurable: true, value: undefined });
+    Object.defineProperty(MediaDevices.prototype, 'getDisplayMedia', { configurable: true, value: undefined });
   });
   const card = await openCapture(page);
   await expect(card.getByRole('heading', { name: TITLE })).toBeVisible();
   await expect(card.locator('iframe')).toBeVisible();
   await expect(card.getByRole('button', { name: /開始錄音/ })).toHaveCount(0);
-  await expect(card).toContainText('只有桌機版 Chrome、Edge 能錄下分頁聲音；可以改用下方上傳音檔');
+  await expect(card).toContainText('這個瀏覽器不能錄音；請改用桌機版 Chrome、Edge，或改用下方上傳音檔');
 });
 
 test('沒有 ?yt= 或影片 ID 不合法：不顯示錄音卡片', async ({ page }) => {

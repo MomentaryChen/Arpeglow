@@ -208,23 +208,24 @@ When there is no MIDI for a song, the user can record a YouTube video's sound in
 
 1. A search result's detail panel links to `/transcribe?yt=<videoId>&title=<title>` (built by `ytTranscribeHref`, read back by `parseYtTranscribe`).
 2. The page shows the embedded YouTube player (youtube-nocookie.com, IFrame API) and a record button. The video doesn't autoplay, and recording starts only when the button is pressed.
-3. On click, the browser's screen-share dialog (`getDisplayMedia`) asks the user to share this tab with its audio. The tab's sound is recorded with `MediaRecorder` while the video plays from 0:00.
+3. On click, desktop Chrome and Edge open the browser's screen-share dialog (`getDisplayMedia`), where the user shares this tab with its audio. Other browsers can't capture tab audio, so the page first shows a dialog explaining that the microphone will record the video's sound from the speakers (use speakers, not headphones; less accurate), and only after the user confirms asks for the microphone (`getUserMedia`, with echo cancellation, noise suppression and auto gain off). Either way the sound is recorded with `MediaRecorder` while the video plays from 0:00. Desktop Chrome and Edge can also choose 「改用麥克風錄音」 (use the microphone instead).
 4. Recording stops at the end of the video, at the 10-minute limit, or when the user stops it. The recording is then transcribed in the browser like an uploaded file.
 
 **Browser support**
 
 | Browser | Recording a video's sound |
 |---|---|
-| Chrome, Edge (desktop) | Yes |
-| Firefox (desktop) | No: its screen sharing can't capture tab audio |
-| Safari (macOS) | No: its screen sharing can't capture tab audio |
-| iPhone, iPad, Android | No: no `getDisplayMedia` |
+| Chrome, Edge (desktop) | Tab audio |
+| Firefox (desktop) | Microphone: its screen sharing can't capture tab audio |
+| Safari (macOS) | Microphone: its screen sharing can't capture tab audio (not tested) |
+| iPhone, iPad, Android | Microphone: no `getDisplayMedia` (not tested; playback may get quieter while the microphone is open) |
+| Page opened over plain `http` | None: no `navigator.mediaDevices` |
 
-Where recording isn't supported, the page falls back to uploading an audio file. The check is `canCaptureTabAudio` (desktop Chromium brands from `navigator.userAgentData`).
+The choice is `captureMode` in `ytLink.ts`: `tab` for desktop Chromium brands from `navigator.userAgentData` (`canCaptureTabAudio`), `mic` when `getUserMedia` and `MediaRecorder` exist, otherwise `none`, where the page falls back to uploading an audio file. If the video hasn't started playing 3 seconds after recording starts (mobile browsers often block playback that isn't started by a tap), the page asks the user to press play.
 
 **Privacy**
 
-- The recorded audio lives only in browser memory while the page is open. It is never saved to a file, never put in IndexedDB, and never uploaded.
+- The recorded audio (tab audio, or the microphone, which may also pick up room sound) lives only in browser memory while the page is open. The microphone is opened only after the user confirms the dialog and is closed when recording stops. It is never saved to a file, never put in IndexedDB, and never uploaded.
 - The site's server never downloads anything from YouTube; the sound comes from the official embedded player playing in the user's own tab.
 - Only the resulting notes / MIDI persist, and only if the user downloads the MIDI or saves it to 「我的曲子」 (my songs); signed in, that syncs privately to their account. There is no shared server-side library of notes keyed by video.
 - For piano practice scores, the song key of such a song is a hash of the video ID instead of a hash of the file content. Anyone who knows the video ID can compute the same key, and the song name sent with a score is the video title (or a name containing the video ID when there is no title).

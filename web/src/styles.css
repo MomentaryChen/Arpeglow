@@ -602,6 +602,9 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 .yt-capture-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin: 14px 0 6px; }
 .yt-capture-rec { font-weight: 600; color: var(--danger-text); font-variant-numeric: tabular-nums; }
 .yt-capture > p.muted { margin: 6px 0 0; line-height: 1.7; }
+.yt-capture .link-btn { font-size: inherit; color: var(--link); }
+.yt-capture .link-btn:hover { color: var(--link-hover); }
+.yt-mic-dialog { max-width: 520px; }
 
 /* 轉譜頁「影片裡的樂器」：一行放不下時整組換行，選項本身也可以換行（手機寬度） */
 .tx-source { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 12px; }
@@ -671,6 +674,8 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 .staff-svg .on path, .staff-svg .on rect { fill: var(--staff-on); stroke: var(--staff-on); }
 .staff-svg .on { filter: var(--staff-glow, none); }
 .staff-svg .past path, .staff-svg .past rect { fill: var(--staff-past); stroke: var(--staff-past); }
+.staff-svg .on .vf-staff-finger text { fill: var(--staff-on); }
+.staff-svg .past .vf-staff-finger text { fill: var(--staff-past); }
 .staff-clefs { position: absolute; left: 0; top: 0; background: var(--staff-bg, var(--panel)); pointer-events: none; }
 .staff-clefs::after { content: ''; position: absolute; top: 0; bottom: 0; left: 100%; width: 18px; background: var(--staff-bg, var(--panel)); -webkit-mask-image: linear-gradient(to right, #000, transparent); mask-image: linear-gradient(to right, #000, transparent); }
 .staff-fx { position: absolute; left: 0; top: 0; pointer-events: none; }
