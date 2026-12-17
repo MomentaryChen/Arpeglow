@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { formatDate, providerName, unlinkErrorMessage } from './messages';
+import { ProviderIcon } from './providerIcon';
 
 /**
  * 帳號頁的「登入方式」清單（docs/account-sync-design.md §5.5，G7）：只在帳號頁的 chunk 裡，不進首頁入口。
@@ -49,7 +50,10 @@ export default function IdentityList({
         {identities.map((i) => (
           <li key={i.provider} className="acct-identity">
             <span>
-              <strong>{providerName(i.provider)}</strong>
+              <strong className="acct-provider-name">
+                <ProviderIcon id={i.provider} />
+                {providerName(i.provider)}
+              </strong>
               {formatDate(i.createdAt) && <span className="muted small">　{formatDate(i.createdAt)} 連結</span>}
             </span>
             <button
@@ -67,7 +71,10 @@ export default function IdentityList({
         {notLinked.map((p) => (
           <li key={p} className="acct-identity">
             <span>
-              <strong>{providerName(p)}</strong>
+              <strong className="acct-provider-name">
+                <ProviderIcon id={p} />
+                {providerName(p)}
+              </strong>
               <span className="muted small">　尚未連結</span>
             </span>
             <a className="btn small" href={linkUrl(p)} aria-label={`連結 ${providerName(p)}`}>

@@ -28,6 +28,8 @@ export interface AccountState {
   accountId?: string;
   /** 啟用中的登入方式，例如 ['google']；off 時是空的 */
   providers: readonly string[];
+  /** 這個帳號連結的登入方式（例如 ['google']），帳號選單顯示用；只有 signedIn 才有 */
+  linked?: readonly string[];
   /** 這次頁面載入是從登入流程導回來的才有 */
   signin?: SigninResult;
 }
@@ -73,6 +75,7 @@ export function sameState(a: AccountState, b: AccountState): boolean {
     a.accountId === b.accountId &&
     a.providers.length === b.providers.length &&
     a.providers.every((p, i) => p === b.providers[i]) &&
+    String(a.linked) === String(b.linked) &&
     a.signin?.ok === b.signin?.ok &&
     a.signin?.code === b.signin?.code &&
     a.signin?.link === b.signin?.link
@@ -162,13 +165,19 @@ export function createAccountSession(env: AccountEnv) {
       res = null;
     }
     if (res?.ok) {
-      const body = (await res.json().catch(() => null)) as { account?: { id?: unknown }; notices?: { unread?: unknown } } | null;
+      const body = (await res.json().catch(() => null)) as {
+        account?: { id?: unknown; identities?: Array<{ provider?: unknown }> };
+        notices?: { unread?: unknown };
+      } | null;
       const id = typeof body?.account?.id === 'string' ? body.account.id : null;
       if (id) {
         retries = 0;
         remember(id);
         setUnreadNotices(body?.notices?.unread);
-        set({ status: 'signedIn', accountId: id, providers, ...(signin ? { signin } : {}) });
+        const linked = (Array.isArray(body?.account?.identities) ? body.account.identities : [])
+          .map((i) => i?.provider)
+          .filter((x): x is string => typeof x === 'string');
+        set({ status: 'signedIn', accountId: id, providers, linked, ...(signin ? { signin } : {}) });
         return;
       }
     }
