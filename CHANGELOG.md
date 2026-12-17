@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- CI runs the Playwright end-to-end tests as two parallel shards (`--shard=1/2` and `2/2`), each still with 2 workers, so the E2E check takes about half as long without more load per runner. The checks are now named `E2E (Playwright) 1/2` and `E2E (Playwright) 2/2`, and a failed shard uploads its report as `playwright-report-1` or `playwright-report-2`.
+
 ## [3.9.0] - 2026-12-17
 
 On desktop Chrome and Edge, a YouTube search result can be recorded straight from the page and transcribed to MIDI in the browser; the audio never leaves the browser and the server never downloads from YouTube. The terms and privacy policy describe this, with the consent version unchanged, so no re-consent is needed. The home page loads less JavaScript, and the repository now uses pnpm instead of npm. No server or database changes. The mobile app stays at 0.1.0.
