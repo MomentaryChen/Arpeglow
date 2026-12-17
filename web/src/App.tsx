@@ -357,7 +357,8 @@ function PublicApp() {
         <PrivacyPage config={cfg} />
       </Loading>
     ) : null;
-  // 轉譜頁和練習頁不使用 YouTube API、也不記錄使用紀錄，不需要先同意
+  // 轉譜頁和練習頁不使用 YouTube API、也不記錄使用紀錄，不需要先同意。
+  // /transcribe?yt=<id> 會嵌入 YouTube 播放器（和影片詳細一樣的嵌入），但仍然不呼叫 YouTube Data API
   const standalone =
     legal ??
     (path === '/transcribe' ? (
@@ -611,7 +612,8 @@ function PublicApp() {
                   {filter === 'all' && counts.midi === 0 && !loading && (
                     <p className="no-midi-note">
                       目前載入的相關影片都沒有附 MIDI 連結。可以載入更多影片，或用
-                      <Link to="/transcribe">音檔轉 MIDI</Link>自己轉一份。
+                      <Link to="/transcribe">音檔轉 MIDI</Link>自己轉一份；用桌機版 Chrome、Edge
+                      打開影片，也能直接錄下它的聲音轉成 MIDI。
                     </p>
                   )}
                   {renderList(visible)}
