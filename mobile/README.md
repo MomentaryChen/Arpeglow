@@ -183,8 +183,9 @@ src/
   paints are reused, and frames are skipped when nothing changed. Glow is a wider translucent rect rather than a blur.
   If profiling on low-end devices shows JS-thread jank, the next step is moving the draw into a UI-thread worklet
   (Reanimated `useFrameCallback`) with the position computed there from the audio clock anchor.
-- **One React per bundle**: the web app resolves `react@19.3.1` (root `node_modules`); Expo SDK 58 pins `react@19.3.0`
-  (installed in `mobile/node_modules`). `experiments.autolinkingModuleResolution` (app.json) makes Metro resolve
+- **One React per bundle**: the web app uses `react@19.3.1`; Expo SDK 58 pins `react@19.3.0`. pnpm's hoisted layout puts
+  19.3.0 in the root `node_modules` and 19.3.1 in `web/node_modules` (the web build dedupes `react` / `react-dom`, see
+  `web/vite.config.ts`); which copy is hoisted can change when dependencies change. `experiments.autolinkingModuleResolution` (app.json) makes Metro resolve
   `react`, `react-native` and the native modules from this app for every importer, including hoisted packages.
   `pnpm --filter ./mobile check:single-react` verifies an exported bundle.
 - **Monorepo / CI**: with `nodeLinker: hoisted`, `pnpm install --filter` does not narrow the install, so CI jobs and the
