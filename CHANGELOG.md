@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.8.1] - 2026-12-17
+
+Signed-in users get an avatar generated from their account id, and the sign-in buttons, account menu and account page show the Google and Microsoft logos. No profile data is requested from the providers, so the privacy policy is unchanged. No server or database changes; no re-consent is needed. The mobile app stays at 0.1.0.
+
 ### Added
 
 - **Account avatar and sign-in provider logos.** Signed in, the 「帳號」 (account) button in the top bar shows an avatar instead of the person icon: a symmetric 5×5 pattern whose colour and shape come from the account id, so it is the same on every device and needs no data from Google or Microsoft (sign-in still asks only for `openid`; no name, e-mail or picture is requested). The account menu shows the avatar with the linked sign-in methods (for example the Google logo and 「Google」), the sign-in buttons and the 「登入方式」 (sign-in methods) list on the account page show the Google and Microsoft logos, and the account page heading shows the avatar. `/api/account/me` already returned the linked providers; the web app now keeps them in the account state (`linked`). The menu contents and the avatar are loaded on demand, so the home page entry stays within its 96 kB budget (95.9 kB).
