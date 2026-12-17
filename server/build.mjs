@@ -3,7 +3,7 @@
  *
  * 為什麼要打包：@arpeglow/midi-core 匯出的是 .ts 原始碼（網頁 Vite、App Metro 直接吃原始碼），
  * Node 不能直接載入，所以把後端用到的 midi-core 程式碼（目前只有 chords.ts）打包進 dist。
- * 其他套件（fastify、pg…）維持外部相依，由正式環境的 npm ci --omit=dev --workspace server 安裝。
+ * 其他套件（fastify、pg…）維持外部相依，由 Docker image 裡的 pnpm deploy --prod（infra/Dockerfile）安裝。
  * 輸出仍然是 dist/index.js、dist/cli.js，與原本 tsc 的路徑相同（import.meta.url 的相對路徑不變）。
  */
 import { readFileSync } from 'node:fs';

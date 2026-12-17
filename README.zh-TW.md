@@ -10,8 +10,9 @@ Arpeglow（原名 yt2MIDI）帶你從找曲子到彈出來，分三步：
 
 1. **用 yt2MIDI 找曲子**（「yt2MIDI 找曲子」）：輸入歌名後，網站會搜尋 YouTube 上的 MIDI 影片、Synthesia 鋼琴教學影片，在頁面上列出並嵌入播放。
    它也會從每部影片的**完整說明**中擷取作者附上的連結，並標示哪些可能是 MIDI 下載連結。
-   網站本身**不下載也不轉存**任何檔案。
+   網站本身**不下載也不轉存**任何檔案，伺服器也不會從 YouTube 抓取任何音訊或影片。
 2. **音檔轉 MIDI**（`/transcribe`）：找不到 MIDI？把自己的音檔用 AI 轉成 MIDI，全部在瀏覽器內完成。
+   在電腦版 Chrome 或 Edge 上，也可以在嵌入的播放器播放 YouTube 影片時錄下它的聲音再轉；錄到的聲音只在瀏覽器的記憶體裡，不存檔也不上傳（見[錄下 YouTube 影片的聲音](#錄下-youtube-影片的聲音)）。
 3. **試聽與練習**（`/midi`）：用落下的瀑布、捲動的五線譜或完整樂譜播放 MIDI，並跟著彈。
    在桌機的 Chrome 或 Firefox 可以連接 MIDI 鋼琴或電子琴（Safari 和 iPhone / iPad 不支援 Web MIDI；螢幕鍵盤、電腦鍵盤與麥克風在哪裡都能用），也能錄下自己的彈奏，曲子存在瀏覽器裡。
 
@@ -28,7 +29,7 @@ Arpeglow（原名 yt2MIDI）帶你從找曲子到彈出來，分三步：
 
 ## 專案結構
 
-npm workspaces：
+pnpm workspaces：
 
 | 資料夾 | 內容 |
 |---|---|
@@ -65,28 +66,30 @@ npm workspaces：
 
 ## 開發
 
+需要 Node 22 與 pnpm（版本固定在 `package.json` 的 `packageManager`；執行 `corepack enable` 就會自動使用該版本）。
+
 ```bash
-npm install
-npm run db:up      # 用 Docker 啟動本機 PostgreSQL（127.0.0.1:5433）；不需要使用紀錄可略過
-npm run dev        # 同時啟動 server (http://localhost:8787) 與 web (http://localhost:5173)
+pnpm install
+pnpm db:up      # 用 Docker 啟動本機 PostgreSQL（127.0.0.1:5433）；不需要使用紀錄可略過
+pnpm dev        # 同時啟動 server (http://localhost:8787) 與 web (http://localhost:5173)
 ```
 
 開發時打開 http://localhost:5173 即可。Vite 會把 `/api` 轉給後端。
 
 | 指令 | 說明 |
 |---|---|
-| `npm run db:up` / `npm run db:down` | 啟動或停止本機開發用的 PostgreSQL |
-| `npm run db:psql` | 進入資料庫的 psql |
-| `npm test` | 執行全部測試（共用套件、後端與前端），不需要 YouTube API key 或資料庫 |
-| `npm test -w packages/midi-core` / `npm test -w server` / `npm test -w web` | 只執行共用套件、後端或前端測試 |
+| `pnpm db:up` / `pnpm db:down` | 啟動或停止本機開發用的 PostgreSQL |
+| `pnpm db:psql` | 進入資料庫的 psql |
+| `pnpm test` | 執行全部測試（共用套件、後端與前端），不需要 YouTube API key 或資料庫 |
+| `pnpm --filter ./packages/midi-core test` / `pnpm --filter ./server test` / `pnpm --filter ./web test` | 只執行共用套件、後端或前端測試 |
 
 ### 端對端 UI 測試（Playwright）
 
-瀏覽器測試放在 `web/e2e/*.spec.ts`（不在 `npm test` 的範圍內），一律用 Chromium 無視窗（headless）執行。Playwright 會自己在 5317 埠開 Vite 開發伺服器（可用 `E2E_PORT` 改），`/api` 用 `page.route` 擋掉，不需要後端或資料庫。
+瀏覽器測試放在 `web/e2e/*.spec.ts`（不在 `pnpm test` 的範圍內），一律用 Chromium 無視窗（headless）執行。Playwright 會自己在 5317 埠開 Vite 開發伺服器（可用 `E2E_PORT` 改），`/api` 用 `page.route` 擋掉，不需要後端或資料庫。
 
 ```bash
-npx playwright install chromium   # 第一次：下載瀏覽器
-npm run test:e2e -w web           # 無視窗執行；HTML 報告在 web/playwright-report（不會自動開啟）
+pnpm exec playwright install chromium   # 第一次：下載瀏覽器
+pnpm --filter ./web test:e2e           # 無視窗執行；HTML 報告在 web/playwright-report（不會自動開啟）
 ```
 
 目前只有首頁載入的冒煙測試，功能測試之後再加。CI 的 `e2e` job 跑同一個指令，失敗時上傳報告。
@@ -122,17 +125,17 @@ docker compose logs -f app
 不用 Docker 也可以直接執行：
 
 ```bash
-npm run build
-npm start          # 由 Fastify 同時提供 API 與前端靜態檔
+pnpm build
+pnpm start          # 由 Fastify 同時提供 API 與前端靜態檔
 ```
 
 後端 build 先用 `tsc --noEmit` 做型別檢查，再用 esbuild（`server/build.mjs`）打包 `server/src/index.ts` 與 `server/src/cli.ts`，後端用到的 `@arpeglow/midi-core`（和弦名稱解析）會打包進 `server/dist`；`fastify`、`pg` 等執行時套件維持外部相依。
-`npm run build` 也會在前端檔案旁產生 `.br` / `.gz`（`web/scripts/compress.mjs`），Fastify 依 `Accept-Encoding` 直接送壓縮檔。
+`pnpm build` 也會在前端檔案旁產生 `.br` / `.gz`（`web/scripts/compress.mjs`），Fastify 依 `Accept-Encoding` 直接送壓縮檔。
 `/assets/` 下帶 hash 的檔案快取一年（`immutable`），`/models/`、`/samples/` 快取 7 天，`index.html` 為 `no-cache`，部署後重新整理就會拿到新版。
 
 ## 音檔轉 MIDI（`/transcribe`，原型）
 
-使用者上傳自己的音檔，在**瀏覽器內**用 AI 轉成 MIDI。音檔不會上傳到伺服器，後端完全不參與，所以網站「不下載、不轉存」的定位不變。轉出的 MIDI 也只在這台裝置；只有使用者把它存到「我的曲子」並且登入時，才會以私人方式同步到自己的帳號（見[登入與隱私](#登入與隱私)）。
+使用者上傳自己的音檔（或錄下 YouTube 影片的聲音，見[錄下 YouTube 影片的聲音](#錄下-youtube-影片的聲音)），在**瀏覽器內**用 AI 轉成 MIDI。音檔不會上傳到伺服器，後端完全不參與，所以網站「不下載、不轉存」的定位不變。轉出的 MIDI 也只在這台裝置；只有使用者把它存到「我的曲子」並且登入時，才會以私人方式同步到自己的帳號（見[登入與隱私](#登入與隱私)）。
 
 | 項目 | 說明 |
 |---|---|
@@ -197,6 +200,39 @@ rubato、無固定節拍、漂移超過約 3% 時都會這樣；慢慢漂移的�
 我們自己的套件升到 4.22 可以運作，因為 `vite.config.ts` 會把套件內的 `@tensorflow/tfjs` alias 掉；CPU 後端上 tfjs 4 的模型輸出也逐位元相同。
 但這樣 `node_modules` 會同時存在兩個主版本，TensorFlow.js chunk（`inference-*.js`）也從 gzip 196 kB 增加到 208 kB（加上 WebGPU 後端是 272 kB）。WebGL／WebGPU 在 worker 裡的實際表現無法在瀏覽器驗證。
 
+### 錄下 YouTube 影片的聲音
+
+找不到某首曲子的 MIDI 時，使用者可以在自己的瀏覽器裡錄下 YouTube 影片的聲音，用同一套 Basic Pitch 流程轉譜。
+
+**流程**
+
+1. 搜尋結果的詳細資訊面板連到 `/transcribe?yt=<影片 ID>&title=<曲名>`（由 `ytTranscribeHref` 產生、`parseYtTranscribe` 讀回）。
+2. 頁面顯示嵌入的 YouTube 播放器（youtube-nocookie.com，IFrame API）和錄音按鈕。影片不會自動播放，按下錄音按鈕才開始錄音。
+3. 按下後，瀏覽器的分享畫面視窗（`getDisplayMedia`）請使用者分享這個分頁與它的音訊；影片從 0:00 開始播放，同時用 `MediaRecorder` 錄下分頁的聲音。
+4. 影片播完、到 10 分鐘上限，或使用者按停止時結束錄音，接著像上傳的檔案一樣在瀏覽器裡轉譜。
+
+**瀏覽器支援**
+
+| 瀏覽器 | 錄下影片的聲音 |
+|---|---|
+| Chrome、Edge（電腦版） | 可以 |
+| Firefox（電腦版） | 不行：分享畫面錄不到分頁音訊 |
+| Safari（macOS） | 不行：分享畫面錄不到分頁音訊 |
+| iPhone、iPad、Android | 不行：沒有 `getDisplayMedia` |
+
+不支援時，頁面改成上傳音檔。判斷函式是 `canCaptureTabAudio`（依 `navigator.userAgentData` 判斷是不是電腦版 Chromium）。
+
+**隱私**
+
+- 錄到的聲音只在頁面開著時存在瀏覽器的記憶體裡，不會存成檔案、不會放進 IndexedDB，也不會上傳。
+- 本站伺服器不從 YouTube 下載任何東西；聲音來自使用者自己的分頁裡正在播放的官方嵌入播放器。
+- 只有轉出的音符與 MIDI 會留下，而且只在使用者下載 MIDI 或存到「我的曲子」時；登入時會以私人方式同步到自己的帳號。伺服器上沒有依影片建立的共用音符資料庫。
+- 鋼琴跟彈練習分數裡，這類曲子的識別碼是影片 ID 的雜湊值，而不是檔案內容的雜湊值。知道影片 ID 的人可以算出同樣的識別碼，而分數附帶的曲名是影片標題（沒有標題時是含影片 ID 的名稱）。
+
+**程式碼**：`web/src/transcribe/ytLink.ts`（網址格式、`isVideoId`、檔名、瀏覽器支援判斷），以及 `web/src/transcribe/` 裡的錄音元件。
+
+**政策風險（站長已知並接受）。** YouTube API 服務開發者政策 III.E.1（不得下載、儲存或複製影音內容，也不得讓他人這麼做）與 III.I（不得分離、隔離或修改影片的音訊或視訊部分）可能被解讀為禁止這個功能，即使錄音是在使用者的瀏覽器裡進行、本站也不儲存聲音。本站的搜尋依賴 YouTube Data API key，實際的風險是 key 被停權。後續計畫向 YouTube 申請書面同意。另外，受著作權保護的歌曲轉出的譜可能構成音樂著作的重製或改作；服務條款第 4 條限定只供個人練習，並由使用者自行負責權利問題。
+
 ## 吉他與烏克麗麗：和弦模式
 
 頂部的樂器選單（例如「鋼琴 ▾」）決定整個網站的練習方式。鋼琴使用本文件其他段落說明的音符模式；吉他與烏克麗麗使用**和弦**模式，沒有找 MIDI、轉譜與 MIDI 練習（TAB 指彈頁仍可以開 MIDI 檔）：導覽列、首頁、頁尾與介紹頁（`/intro`）都只顯示和弦相關功能。選擇存在 `localStorage` 的 `yt2midi.instrument`。
@@ -252,7 +288,7 @@ rubato、無固定節拍、漂移超過約 3% 時都會這樣；慢慢漂移的�
 | 錄音 | 「錄下我的彈奏」會錄下音符、力度與延音踏板。錄完在預覽裡播放、看瀑布與樂譜，「下載 .mid」下載檔案：和轉譜下載一樣分左右手兩軌，兩軌都寫 CC64，速度用 `tempo.ts` 偵測（不可信時用 120；速度只決定檔案的拍子格線，音符時間不變） |
 
 程式：`packages/midi-core/src/` 裡的 `midiDevice.ts`（訊息解析、按鍵與踏板狀態、裝置管理）、`pitchInput.ts`（麥克風單音：YIN 估頻與 note on / off）、`midiOut.ts`（輸出排程與全部放開）、`practice.ts`、`recording.ts`、`songLibrary.ts`（我的曲子）；`web/src/transcribe/` 裡的 `midiAccess.ts`（Web MIDI 存取）、`songStore.ts`（IndexedDB 儲存）、`screenPiano.ts`（螢幕鍵盤）、`computerKeys.ts`（電腦鍵盤彈奏）、`micPitch.ts`（麥克風）、`MicPitchPanel.tsx`、`MidiDevicePanel.tsx`、`PracticePanel.tsx`、`MidiRecorder.tsx`、`MySongs.tsx`。純邏輯都有單元測試，用假的 `MIDIAccess` 和合成正弦波。
-`npm run dev` 時打開 `/midi?midimock` 可以用假的裝置：在 console 用 `window.midiMock.send([0x90, 60, 100])` 送 note on（`[0xb0, 64, 127]` 踩踏板），`window.midiMock.sent` 記錄送到輸出的訊息，`unplug()` / `plug()` 模擬拔插。`/midi?micmock` 則用 `window.micMock.tone(440)` 餵一個音高（不開麥克風），走和麥克風相同的穩定判斷。正式 build 不包含這兩個。
+`pnpm dev` 時打開 `/midi?midimock` 可以用假的裝置：在 console 用 `window.midiMock.send([0x90, 60, 100])` 送 note on（`[0xb0, 64, 127]` 踩踏板），`window.midiMock.sent` 記錄送到輸出的訊息，`unplug()` / `plug()` 模擬拔插。`/midi?micmock` 則用 `window.micMock.tone(440)` 餵一個音高（不開麥克風），走和麥克風相同的穩定判斷。正式 build 不包含這兩個。
 
 **限制**
 - **連接實體琴支援 Chrome 與 Firefox（電腦版）。Safari 與所有 iPhone／iPad 上的瀏覽器不支援 Web MIDI，無法連接實體琴。** 這些瀏覽器會顯示說明，仍可用麥克風、滑鼠或螢幕上的鍵盤錄音與練習，網站其他功能照常可用。Edge 等 Chromium 系瀏覽器也有 Web MIDI，但沒有測試過。
@@ -506,7 +542,7 @@ SSRF 防護：
 
 要新增短網址服務，把網域加到 `SHORTENER_HOSTS`；smart link 類（`lnk.to`、`smarturl.it`）本身是落地頁，不要加入。
 
-測試：`npm test -w server`（含 SSRF 防護、轉址、逾時、靜態規則）。
+測試：`pnpm --filter ./server test`（含 SSRF 防護、轉址、逾時、靜態規則）。
 
 ## 檢舉與下架
 
@@ -589,6 +625,7 @@ SSRF 防護：
 > ⚠️ 法律頁面是**草稿**，上線前請由律師審閱。特別是：
 > - 台灣《著作權法》網路服務提供者的安全港要件。
 > - 音檔轉 MIDI：從受著作權保護的曲子轉出的 MIDI，可能構成音樂著作的重製或改作。條款第 4 條與 `/transcribe` 頁面的提醒把用途限於個人練習、責任歸使用者，請確認這些文字，以及工具本身不落入第 87 條第 1 項第 7 款（提供意圖供公眾侵權的程式）。
+> - 錄下 YouTube 影片的聲音來轉譜（[錄下 YouTube 影片的聲音](#錄下-youtube-影片的聲音)）：YouTube 開發者政策 III.E.1（不得下載或儲存影音內容的副本，也不得讓他人這麼做）與 III.I（不得分離或隔離音訊部分）可能被解讀為禁止這個功能，會讓 YouTube Data API key 有被停權的風險。也要確認跟彈練習分數保留由影片 ID 算出的識別碼（可能還有影片標題）最多 365 天，與 III.E.4 的 30 天規定的關係。後續：向 YouTube 申請書面同意，並確認服務條款第 4 條與隱私權政策的用字。
 > - 本站依 YouTube 資料做的分類和排序，是否符合 YouTube 開發者政策 III.C.5（不得修改搜尋結果）與 III.E.4.h（衍生指標）。
 > - 連結層級的下架，與 III.I.4（不得移除 API Data 中的連結）之間的關係。
 > - 檢舉紀錄與封鎖清單會**無限期**保留影片 ID 和連結（為了持續執行下架），這和 III.E.4 的 30 天規則之間的關係。

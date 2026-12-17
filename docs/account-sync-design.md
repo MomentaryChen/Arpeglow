@@ -919,9 +919,9 @@ in production:
   device.
 - The sign-in e2e tests need a real server and database, so they have their own config,
   `web/playwright.account.config.ts` (tests in `web/e2e-account/`, run with
-  `npm run test:e2e:account -w web` and `TEST_DATABASE_URL`). It starts the API server with
+  `pnpm --filter ./web test:e2e:account` and `TEST_DATABASE_URL`). It starts the API server with
   `AUTH_STUB=1` and `PUBLIC_ORIGIN` set to its own Vite origin, on ports apart from the normal e2e
-  run. The default `npm run test:e2e` keeps mocking `/api` and needs no database (CI). Tests pick a
+  run. The default `pnpm --filter ./web test:e2e` keeps mocking `/api` and needs no database (CI). Tests pick a
   random stub subject by rewriting `GET /api/auth/stub/start` with `page.route`, and delete their
   own accounts afterwards. G3 and G8 add their sync tests there. G7's `link.spec.ts` covers link
   success, `IDENTITY_IN_USE`, unlink and `LAST_IDENTITY` with `stub` and `stub2`. When several
@@ -950,7 +950,7 @@ in production:
 ### Load check (2026-12-16, G8)
 
 Script: `server/scripts/sync-load.ts` (`fetch` and `pg` only, no new packages). Run it with
-`npx tsx server/scripts/sync-load.ts`; the header lists the environment variables. Point it only at
+`pnpm exec tsx server/scripts/sync-load.ts`; the header lists the environment variables. Point it only at
 a throwaway database.
 
 **Setup**

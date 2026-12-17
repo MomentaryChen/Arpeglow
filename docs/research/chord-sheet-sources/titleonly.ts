@@ -1,8 +1,8 @@
 /**
  * Follow-up: title-only queries, two templates per language × instrument.
  *
- *   npx tsx docs/research/chord-sheet-sources/titleonly.ts fetch [--allow-network] [--only en01-guitar-A]
- *   npx tsx docs/research/chord-sheet-sources/titleonly.ts analyze [--dump <dir>] [--sample <dir>]
+ *   pnpm exec tsx docs/research/chord-sheet-sources/titleonly.ts fetch [--allow-network] [--only en01-guitar-A]
+ *   pnpm exec tsx docs/research/chord-sheet-sources/titleonly.ts analyze [--dump <dir>] [--sample <dir>]
  *
  * The queries send only the song title plus the instrument words, with the same search.list
  * parameters as server/src/youtube.ts (no artist, no regionCode, no relevanceLanguage).

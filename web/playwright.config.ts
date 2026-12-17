@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 /**
- * 瀏覽器端對端測試（npm run test:e2e -w web）。一律無視窗（headless），自己開 Vite 開發伺服器。
+ * 瀏覽器端對端測試（pnpm --filter ./web test:e2e）。一律無視窗（headless），自己開 Vite 開發伺服器。
  * 埠預設 5317（避開平常開發用的 5173，不會誤測到別的分支開著的伺服器），可用 E2E_PORT 改。
  * /api 在測試裡用 page.route 擋掉，不需要後端與資料庫。
  */
@@ -25,7 +25,7 @@ export default defineConfig({
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
-    command: `npm run dev -- --port ${PORT} --strictPort`,
+    command: `pnpm dev --port ${PORT} --strictPort`,
     url: BASE_URL,
     reuseExistingServer: !CI,
     timeout: 120_000,

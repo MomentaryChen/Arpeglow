@@ -19,7 +19,7 @@ import { createAccountService, type AccountService } from './service.js';
  * 真的 PostgreSQL + stub provider；CSRF 用 registerAccountRoutes 註冊的真的 hook。
  *
  * 需要 TEST_DATABASE_URL（或 DATABASE_URL），例如本機開發資料庫：
- *   TEST_DATABASE_URL=postgres://yt2midi:yt2midi@localhost:5433/yt2midi npm test -w server
+ *   TEST_DATABASE_URL=postgres://yt2midi:yt2midi@localhost:5433/yt2midi pnpm --filter ./server test
  * 沒設定就整組略過。資料庫是共用的：只用隨機的訪客 ID 與 stub subject，結束時只刪自己建立的資料。
  */
 

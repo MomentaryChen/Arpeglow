@@ -112,16 +112,16 @@ only for the top 5.
 # Needs YOUTUBE_API_KEY in ENV_FILE (default: server/.env of this checkout); the key is never printed.
 # CACHE_DIR is required and must be outside the repository.
 export CACHE_DIR=/path/outside/repo/chord-sources-raw ENV_FILE=/path/to/server/.env
-npx tsx docs/research/chord-sheet-sources/fetch.ts            # cache only: checks the cache, fails on a miss
-npx tsx docs/research/chord-sheet-sources/fetch.ts --allow-network   # fetches what is missing; stops before 4,500 units
-npx tsx docs/research/chord-sheet-sources/analyze.ts          # offline, writes results.json
-npx tsx docs/research/chord-sheet-sources/analyze.ts --dump <dir-outside-repo>   # per-video detail for hand checks
-npx tsx docs/research/chord-sheet-sources/coverage.ts         # offline, writes coverage-results.json
-npx tsx docs/research/chord-sheet-sources/coverage.ts --sample <dir-outside-repo>  # blind link sample for hand labels
+pnpm exec tsx docs/research/chord-sheet-sources/fetch.ts            # cache only: checks the cache, fails on a miss
+pnpm exec tsx docs/research/chord-sheet-sources/fetch.ts --allow-network   # fetches what is missing; stops before 4,500 units
+pnpm exec tsx docs/research/chord-sheet-sources/analyze.ts          # offline, writes results.json
+pnpm exec tsx docs/research/chord-sheet-sources/analyze.ts --dump <dir-outside-repo>   # per-video detail for hand checks
+pnpm exec tsx docs/research/chord-sheet-sources/coverage.ts         # offline, writes coverage-results.json
+pnpm exec tsx docs/research/chord-sheet-sources/coverage.ts --sample <dir-outside-repo>  # blind link sample for hand labels
 # Title-only follow-up: its own cache folder, never the one above; fetch stops before 4,300 units
 export TITLEONLY_CACHE_DIR=/path/outside/repo/chord-sources-raw-titleonly
-npx tsx docs/research/chord-sheet-sources/titleonly.ts fetch --allow-network
-npx tsx docs/research/chord-sheet-sources/titleonly.ts analyze      # offline, reads both caches
+pnpm exec tsx docs/research/chord-sheet-sources/titleonly.ts fetch --allow-network
+pnpm exec tsx docs/research/chord-sheet-sources/titleonly.ts analyze      # offline, reads both caches
 ```
 
 The scripts never call the API unless `fetch.ts` gets `--allow-network`. Without it, a cache

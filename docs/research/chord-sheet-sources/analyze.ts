@@ -1,8 +1,8 @@
 /**
  * Analysis step: reads only the on-disk cache written by fetch.ts (no API calls, no quota).
  *
- *   npx tsx docs/research/chord-sheet-sources/analyze.ts                 # aggregate tables → results.json
- *   npx tsx docs/research/chord-sheet-sources/analyze.ts --dump <dir>    # per-video detail for hand checks
+ *   pnpm exec tsx docs/research/chord-sheet-sources/analyze.ts                 # aggregate tables → results.json
+ *   pnpm exec tsx docs/research/chord-sheet-sources/analyze.ts --dump <dir>    # per-video detail for hand checks
  *
  * The --dump output contains description excerpts (possibly lyrics) and must stay outside the repo.
  * results.json holds only counts, video IDs and chord-name heads (no description text).

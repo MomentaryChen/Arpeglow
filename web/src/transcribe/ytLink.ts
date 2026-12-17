@@ -1,0 +1,80 @@
+/**
+ * 「錄下 YouTube 影片的聲音轉成 MIDI」的共用介面：網址格式與瀏覽器支援判斷。
+ * 搜尋結果（Detail）用 ytTranscribeHref 產生連結，轉譜頁用 parseYtTranscribe 讀回來。
+ * 純函式、不碰 DOM 全域，node 測試直接載得起來。
+ */
+
+/** YouTube 影片 ID：11 個 URL-safe base64 字元 */
+const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
+
+/** 曲名最長保留幾個字（網址與檔名都用得到，太長沒意義） */
+export const MAX_TITLE_LENGTH = 120;
+
+export interface YtTranscribeTarget {
+  videoId: string;
+  title: string;
+}
+
+export function isVideoId(id: string): boolean {
+  return VIDEO_ID.test(id);
+}
+
+/** 轉譜頁的網址：/transcribe?yt=<id>&title=<曲名> */
+export function ytTranscribeHref(videoId: string, title: string): string {
+  if (!isVideoId(videoId)) throw new Error(`invalid YouTube video id: ${videoId}`);
+  const params = new URLSearchParams({ yt: videoId });
+  const t = title.trim().slice(0, MAX_TITLE_LENGTH);
+  if (t) params.set('title', t);
+  return `/transcribe?${params.toString()}`;
+}
+
+/** 讀 location.search；沒有或 ID 不合法就回 null */
+export function parseYtTranscribe(search: string): YtTranscribeTarget | null {
+  const params = new URLSearchParams(search);
+  const videoId = params.get('yt') ?? '';
+  if (!isVideoId(videoId)) return null;
+  const title = (params.get('title') ?? '').trim().slice(0, MAX_TITLE_LENGTH);
+  return { videoId, title };
+}
+
+/** 存檔、下載用的檔名主體：去掉檔名不能用的字元；空的就用影片 ID */
+export function ytFileBase(target: YtTranscribeTarget): string {
+  const cleaned = target.title
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80);
+  return cleaned || `youtube-${target.videoId}`;
+}
+
+/** 判斷分頁錄音需要的瀏覽器環境（從 navigator / window 取出來傳入，方便測試） */
+export interface CaptureEnv {
+  hasGetDisplayMedia: boolean;
+  hasMediaRecorder: boolean;
+  /** navigator.userAgentData?.brands 的 brand 名稱；沒有 userAgentData 就傳 undefined */
+  brands?: string[];
+  /** navigator.userAgentData?.mobile */
+  mobile?: boolean;
+}
+
+/**
+ * 只有桌機版 Chromium（Chrome、Edge）能錄到「分頁音訊」：
+ * Firefox 與 Safari 的 getDisplayMedia 拿不到分頁聲音，手機沒有 getDisplayMedia。
+ */
+export function canCaptureTabAudio(env: CaptureEnv): boolean {
+  if (!env.hasGetDisplayMedia || !env.hasMediaRecorder) return false;
+  if (!env.brands || env.mobile) return false;
+  return env.brands.some((b) => b === 'Chromium' || b === 'Google Chrome' || b === 'Microsoft Edge');
+}
+
+/** 瀏覽器裡實際呼叫：讀目前環境 */
+export function browserCaptureEnv(): CaptureEnv {
+  const nav = typeof navigator === 'undefined' ? undefined : navigator;
+  const uaData = (nav as { userAgentData?: { brands?: { brand: string }[]; mobile?: boolean } } | undefined)?.userAgentData;
+  return {
+    hasGetDisplayMedia: typeof nav?.mediaDevices?.getDisplayMedia === 'function',
+    hasMediaRecorder: typeof MediaRecorder !== 'undefined',
+    brands: uaData?.brands?.map((b) => b.brand),
+    mobile: uaData?.mobile,
+  };
+}

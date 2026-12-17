@@ -1,5 +1,5 @@
 // Checks that an exported bundle contains exactly one copy of react (and of react-native).
-// Usage: npm run check:single-react -w mobile   (exports an Android bundle with source maps to dist/)
+// Usage: pnpm --filter ./mobile check:single-react   (exports an Android bundle with source maps to dist/)
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 

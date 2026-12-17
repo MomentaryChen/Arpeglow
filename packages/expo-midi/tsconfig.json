@@ -13,6 +13,6 @@
   },
   // types/ declares just enough of `expo` / `react-native` to type-check without installing them
   "include": ["src", "types", "check"],
-  // Tests run with Node's test runner + tsx (npm test -w packages/expo-midi)
+  // Tests run with Node's test runner + tsx (pnpm --filter ./packages/expo-midi test)
   "exclude": ["src/**/*.test.ts"]
 }

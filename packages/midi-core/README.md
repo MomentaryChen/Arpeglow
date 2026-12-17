@@ -8,7 +8,7 @@ DOM-free MIDI and practice logic, shared by the web app (`web/`) and the future 
 - No DOM or browser APIs: no `window`, `document`, `navigator`, `localStorage`, `indexedDB`, `File` / `Blob`, `performance.now()`, `requestAnimationFrame`, Web Audio or Web MIDI. Pass such things in (an injected store, clock or MIDI access object, or a structural type such as `{ arrayBuffer(): Promise<ArrayBuffer> }`) and keep the browser implementation in `web/`.
 - No React, no UI, no transcription model code.
 
-`tsconfig.json` type-checks the package without the DOM library (`npm run build -w packages/midi-core`, part of the root `npm run build`), so a browser API used by mistake fails the build.
+`tsconfig.json` type-checks the package without the DOM library (`pnpm --filter ./packages/midi-core build`, part of the root `pnpm build`), so a browser API used by mistake fails the build.
 
 ## Modules
 
@@ -43,5 +43,5 @@ Browser-only counterparts stay in `web/src/transcribe/`: `midiAccess.ts` (Web MI
 ## Tests
 
 ```sh
-npm test -w packages/midi-core
+pnpm --filter ./packages/midi-core test
 ```

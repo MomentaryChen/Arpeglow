@@ -15,12 +15,12 @@
     "pg": "^8.23.1"
   },
   "devDependencies": {
-    "@arpeglow/midi-core": "*",
+    "@arpeglow/midi-core": "workspace:*",
     "@types/node": "^22.10.0",
     "@types/pg": "^8.23.1",
     "esbuild": "^0.28.2",
     "tsx": "^4.19.0",
     "typescript": "^5.7.0"
   },
-  "version": "3.8.1"
+  "version": "3.9.0"
 }

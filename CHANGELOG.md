@@ -6,6 +6,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.9.0] - 2026-12-17
+
+On desktop Chrome and Edge, a YouTube search result can be recorded straight from the page and transcribed to MIDI in the browser; the audio never leaves the browser and the server never downloads from YouTube. The terms and privacy policy describe this, with the consent version unchanged, so no re-consent is needed. The home page loads less JavaScript, and the repository now uses pnpm instead of npm. No server or database changes. The mobile app stays at 0.1.0.
+
+### Added
+
+- **Record a YouTube video's sound and transcribe it to MIDI (desktop Chrome and Edge).** A search result's detail panel links to `/transcribe?yt=<videoId>&title=<title>`, which shows the embedded YouTube player (youtube-nocookie.com) and a record button. After the user shares this tab with its audio in the browser's screen-share dialog, the video plays from 0:00 and the tab's sound is recorded with `MediaRecorder` until the video ends, 10 minutes pass or the user stops; it is then transcribed in the browser with Basic Pitch like an uploaded file. Firefox, Safari, iPhone / iPad and Android can't capture tab audio and keep the file upload. The recorded audio stays in browser memory only: it is never saved or uploaded, and the server never downloads anything from YouTube. Only the resulting MIDI is kept, when the user downloads it or saves it to 「我的曲子」 (my songs). Practice scores for these songs are keyed by a hash of the video ID instead of the file content. The terms (section 4), the privacy policy and the introduction page describe the feature. YouTube API Services Developer Policies III.E.1 and III.I may be read as prohibiting it, putting the YouTube Data API key at risk; the owner accepts this risk for now and plans to ask YouTube for written approval (see the README).
+
+### Changed
+
+- **Smaller home page entry JS (96.0 kB → 90.3 kB gzip, budget 96 kB).** `packages/midi-core/src/instrumentProfiles.ts` imported `GUITAR` and `UKULELE` from `instrument.ts` only for their open-string pitches, which pulled `instrument.ts`, `practice.ts`, `score.ts` and `timing.ts` into the entry chunk. The pitches now live in a dependency-free `openStrings.ts`, so those modules load with the pages that use them. No behaviour change.
+- The repository uses pnpm instead of npm: `pnpm-workspace.yaml` replaces the `workspaces` field, `pnpm-lock.yaml` replaces `package-lock.json` (imported from it, so dependency versions are unchanged), and the internal `@arpeglow/midi-core` dependency is `workspace:*`. `nodeLinker: hoisted` keeps the npm-style `node_modules` layout that Metro and the one-React-per-bundle setup rely on. The docs use `pnpm --filter ./<dir> <script>`. With the hoisted layout `pnpm install --filter` does not narrow the install, so CI jobs and the Docker build stage install the whole workspace; the server image gets only the server's production dependencies through `pnpm deploy --prod`. The web build dedupes `react` / `react-dom`, since the hoisted layout otherwise bundles two copies of React. Run `pnpm install` once after pulling; the pnpm version is pinned in `packageManager` (`corepack enable` picks it up).
+
 ## [3.8.1] - 2026-12-17
 
 Signed-in users get an avatar generated from their account id, and the sign-in buttons, account menu and account page show the Google and Microsoft logos. No profile data is requested from the providers, so the privacy policy is unchanged. No server or database changes; no re-consent is needed. The mobile app stays at 0.1.0.

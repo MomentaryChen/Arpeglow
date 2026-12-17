@@ -1,8 +1,8 @@
 /**
  * 瀑布的效能量測與截圖（平常不跑）。
  *
- *   WATERFALL_BENCH=1 npx playwright test waterfall-perf（在 web 裡）→ 印出每格的 gradient / shadowBlur 次數與畫格間隔
- *   WATERFALL_SHOTS=資料夾 npx playwright test waterfall-perf        → 深淺色 × 一般／簡潔特效 的截圖
+ *   WATERFALL_BENCH=1 pnpm exec playwright test waterfall-perf（在 web 裡）→ 印出每格的 gradient / shadowBlur 次數與畫格間隔
+ *   WATERFALL_SHOTS=資料夾 pnpm exec playwright test waterfall-perf        → 深淺色 × 一般／簡潔特效 的截圖
  *
  * 用一首很密的 MIDI（denseMidi.ts，12,800 個音）。一律無視窗（headless）。其他環境變數：
  *   WATERFALL_THROTTLE=4      CPU 降速幾倍（預設 1）

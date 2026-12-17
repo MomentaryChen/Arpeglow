@@ -10,8 +10,9 @@ Arpeglow (formerly yt2MIDI) takes you from finding a song to playing it, in thre
 
 1. **Find it with yt2MIDI** (「yt2MIDI 找曲子」): type a song title and the site searches YouTube for MIDI videos and Synthesia piano tutorials, then lists and embeds them on the page.
    It also extracts the links creators put in each video's **full description** and flags the ones that look like MIDI downloads.
-   The site itself **never downloads or re-hosts** any file.
+   The site itself **never downloads or re-hosts** any file, and its server never fetches audio or video from YouTube.
 2. **Audio to MIDI** (`/transcribe`): no MIDI out there? Transcribe your own audio file to MIDI with AI, entirely in the browser.
+   In desktop Chrome or Edge you can also record a YouTube video's sound while it plays in the embedded player and transcribe that; the recording stays in browser memory and is never saved or uploaded (see [Recording a YouTube video](#recording-a-youtube-video)).
 3. **Preview and practise** (`/midi`): play a MIDI file as a falling-notes waterfall, a scrolling staff or a full score, and play along.
    Connect a MIDI piano or keyboard in Chrome or Firefox on the desktop (Safari and iPhone / iPad can't use Web MIDI; the on-screen keyboard, the computer keyboard and the microphone work everywhere), record what you play, and keep your songs in the browser.
 
@@ -28,7 +29,7 @@ A mobile app is in development; it is not released yet.
 
 ## Project structure
 
-npm workspaces:
+pnpm workspaces:
 
 | Folder | Contents |
 |---|---|
@@ -65,28 +66,30 @@ If AI transcription such as "audio to MIDI" is ever done server-side, a separate
 
 ## Development
 
+Needs Node 22 and pnpm (the version is pinned in `package.json` → `packageManager`; `corepack enable` installs it).
+
 ```bash
-npm install
-npm run db:up      # start a local PostgreSQL with Docker (127.0.0.1:5433); skip if you don't need usage tracking
-npm run dev        # start server (http://localhost:8787) and web (http://localhost:5173) together
+pnpm install
+pnpm db:up      # start a local PostgreSQL with Docker (127.0.0.1:5433); skip if you don't need usage tracking
+pnpm dev        # start server (http://localhost:8787) and web (http://localhost:5173) together
 ```
 
 Open http://localhost:5173 during development. Vite proxies `/api` to the backend.
 
 | Command | Description |
 |---|---|
-| `npm run db:up` / `npm run db:down` | Start or stop the local development PostgreSQL |
-| `npm run db:psql` | Open psql on the database |
-| `npm test` | Run all tests (shared package, backend and frontend); needs no YouTube API key or database |
-| `npm test -w packages/midi-core` / `npm test -w server` / `npm test -w web` | Run the shared package, backend or frontend tests only |
+| `pnpm db:up` / `pnpm db:down` | Start or stop the local development PostgreSQL |
+| `pnpm db:psql` | Open psql on the database |
+| `pnpm test` | Run all tests (shared package, backend and frontend); needs no YouTube API key or database |
+| `pnpm --filter ./packages/midi-core test` / `pnpm --filter ./server test` / `pnpm --filter ./web test` | Run the shared package, backend or frontend tests only |
 
 ### End-to-end UI tests (Playwright)
 
-Browser tests live in `web/e2e/*.spec.ts` (outside the `npm test` glob). They always run headless in Chromium; Playwright starts its own Vite dev server on port 5317 (change it with `E2E_PORT`), and `/api` is stubbed with `page.route`, so no backend or database is needed.
+Browser tests live in `web/e2e/*.spec.ts` (outside the `pnpm test` glob). They always run headless in Chromium; Playwright starts its own Vite dev server on port 5317 (change it with `E2E_PORT`), and `/api` is stubbed with `page.route`, so no backend or database is needed.
 
 ```bash
-npx playwright install chromium   # once, downloads the browser
-npm run test:e2e -w web           # headless; the HTML report goes to web/playwright-report (not opened automatically)
+pnpm exec playwright install chromium   # once, downloads the browser
+pnpm --filter ./web test:e2e           # headless; the HTML report goes to web/playwright-report (not opened automatically)
 ```
 
 Right now there is only a smoke test that the home page loads; feature tests will follow. CI runs the same command in the `e2e` job and uploads the report when it fails.
@@ -122,17 +125,17 @@ docker compose logs -f app
 You can also run it without Docker:
 
 ```bash
-npm run build
-npm start          # Fastify serves both the API and the frontend static files
+pnpm build
+pnpm start          # Fastify serves both the API and the frontend static files
 ```
 
 The backend build type-checks with `tsc --noEmit` and bundles `server/src/index.ts` and `server/src/cli.ts` with esbuild (`server/build.mjs`), so the parts of `@arpeglow/midi-core` the server uses (the chord-name parser) end up inside `server/dist`; runtime packages such as `fastify` and `pg` stay external.
-`npm run build` also writes `.br` / `.gz` copies next to the frontend files (`web/scripts/compress.mjs`), and Fastify sends them based on `Accept-Encoding`.
+`pnpm build` also writes `.br` / `.gz` copies next to the frontend files (`web/scripts/compress.mjs`), and Fastify sends them based on `Accept-Encoding`.
 Hashed files under `/assets/` are cached for a year (`immutable`), `/models/` and `/samples/` for 7 days, and `index.html` uses `no-cache`, so a new deploy shows up on the next page load.
 
 ## Audio to MIDI (`/transcribe`, prototype)
 
-Users upload their own audio and it is transcribed to MIDI by AI **in the browser**. The audio file is never uploaded and the backend is not involved, so the site's "no downloading, no re-hosting" stance is unchanged. The resulting MIDI stays on the device too, unless the user saves it to 「我的曲子」 (my songs) and signs in, in which case it syncs privately to their account (see [Sign-in and privacy](#sign-in-and-privacy)).
+Users upload their own audio (or record a YouTube video's sound, see [Recording a YouTube video](#recording-a-youtube-video)) and it is transcribed to MIDI by AI **in the browser**. The audio file is never uploaded and the backend is not involved, so the site's "no downloading, no re-hosting" stance is unchanged. The resulting MIDI stays on the device too, unless the user saves it to 「我的曲子」 (my songs) and signs in, in which case it syncs privately to their account (see [Sign-in and privacy](#sign-in-and-privacy)).
 
 | Item | Details |
 |---|---|
@@ -197,6 +200,39 @@ The low F1 on the 16th-note scale clip (0.69) comes from the 120 ms minimum note
 Upgrading our own packages to 4.22 works, because `vite.config.ts` aliases the package's `@tensorflow/tfjs` import, and on the CPU backend tfjs 4 gives bit-identical model output.
 Even so, it leaves two major versions in `node_modules`, and the TensorFlow.js chunk (`inference-*.js`) grows from 196 kB to 208 kB gzipped (272 kB with the WebGPU backend). WebGL/WebGPU behaviour inside the worker could not be checked in a browser.
 
+### Recording a YouTube video
+
+When there is no MIDI for a song, the user can record a YouTube video's sound in their own browser and transcribe it with the same Basic Pitch pipeline.
+
+**Flow**
+
+1. A search result's detail panel links to `/transcribe?yt=<videoId>&title=<title>` (built by `ytTranscribeHref`, read back by `parseYtTranscribe`).
+2. The page shows the embedded YouTube player (youtube-nocookie.com, IFrame API) and a record button. The video doesn't autoplay, and recording starts only when the button is pressed.
+3. On click, the browser's screen-share dialog (`getDisplayMedia`) asks the user to share this tab with its audio. The tab's sound is recorded with `MediaRecorder` while the video plays from 0:00.
+4. Recording stops at the end of the video, at the 10-minute limit, or when the user stops it. The recording is then transcribed in the browser like an uploaded file.
+
+**Browser support**
+
+| Browser | Recording a video's sound |
+|---|---|
+| Chrome, Edge (desktop) | Yes |
+| Firefox (desktop) | No: its screen sharing can't capture tab audio |
+| Safari (macOS) | No: its screen sharing can't capture tab audio |
+| iPhone, iPad, Android | No: no `getDisplayMedia` |
+
+Where recording isn't supported, the page falls back to uploading an audio file. The check is `canCaptureTabAudio` (desktop Chromium brands from `navigator.userAgentData`).
+
+**Privacy**
+
+- The recorded audio lives only in browser memory while the page is open. It is never saved to a file, never put in IndexedDB, and never uploaded.
+- The site's server never downloads anything from YouTube; the sound comes from the official embedded player playing in the user's own tab.
+- Only the resulting notes / MIDI persist, and only if the user downloads the MIDI or saves it to 「我的曲子」 (my songs); signed in, that syncs privately to their account. There is no shared server-side library of notes keyed by video.
+- For piano practice scores, the song key of such a song is a hash of the video ID instead of a hash of the file content. Anyone who knows the video ID can compute the same key, and the song name sent with a score is the video title (or a name containing the video ID when there is no title).
+
+**Code**: `web/src/transcribe/ytLink.ts` (link format, `isVideoId`, file names, browser support check) and the capture component in `web/src/transcribe/`.
+
+**Policy risk (known and accepted by the site owner).** YouTube API Services Developer Policies III.E.1 (do not download, store or copy audiovisual content, or enable others to) and III.I (do not separate, isolate or modify the audio or video components) may be read as prohibiting this feature, even though the recording happens in the user's browser and the site never stores the audio. The site's search depends on the YouTube Data API key, so the practical risk is that the key is suspended. The planned follow-up is to ask YouTube for written approval. Separately, a transcription of a copyrighted song may be a reproduction or adaptation of the musical work; the terms (section 4) limit it to personal practice and put responsibility for the rights on the user.
+
 ## Guitar and ukulele: chords mode
 
 The instrument menu in the header (for example 「鋼琴 ▾」, piano) sets the practice mode for the whole site. Piano uses the notes mode described in the rest of this README. Guitar and ukulele use the **chords** mode, which has no MIDI search, transcription or MIDI practice (the TAB page can still open a MIDI file): the header, home page, footer and introduction page (`/intro`) only show chord features. The choice is stored as `yt2midi.instrument` in `localStorage`.
@@ -252,7 +288,7 @@ The top of the page has two tabs, "📂 開啟檔案" (Open a file) and "🎹 �
 | Record | "錄下我的彈奏" (Record) captures notes with velocity and the sustain pedal. The recording opens in the preview (waterfall, staff, full score) and "下載 .mid" downloads it: two tracks split like the transcription download, CC64 on both, and a tempo from `tempo.ts` (120 when it isn't reliable; it only sets the file's beat grid, note times are unchanged) |
 
 Code: in `packages/midi-core/src/`, `midiDevice.ts` (message parsing, key and pedal state, device hub), `pitchInput.ts` (microphone monophonic pitch: YIN estimate and note on / off), `midiOut.ts` (output scheduling and all-notes-off), `practice.ts`, `recording.ts`, `songLibrary.ts` (my songs); in `web/src/transcribe/`, `midiAccess.ts` (Web MIDI access), `songStore.ts` (IndexedDB storage), `screenPiano.ts` (on-screen keyboard), `computerKeys.ts` (computer keyboard), `micPitch.ts` (microphone), `MicPitchPanel.tsx`, `MidiDevicePanel.tsx`, `PracticePanel.tsx`, `MidiRecorder.tsx`, `MySongs.tsx`. The pure logic has unit tests that use a fake `MIDIAccess` and synthetic sine waves.
-In `npm run dev`, open `/midi?midimock` for a fake device: send input from the console with `window.midiMock.send([0x90, 60, 100])` (`[0xb0, 64, 127]` for the sustain pedal); `window.midiMock.sent` logs what is sent to the output and `unplug()` / `plug()` simulate hot-plugging. `/midi?micmock` feeds a pitch with `window.micMock.tone(440)` without opening the microphone, through the same stability gate. Production builds include neither.
+In `pnpm dev`, open `/midi?midimock` for a fake device: send input from the console with `window.midiMock.send([0x90, 60, 100])` (`[0xb0, 64, 127]` for the sustain pedal); `window.midiMock.sent` logs what is sent to the output and `unplug()` / `plug()` simulate hot-plugging. `/midi?micmock` feeds a pitch with `window.micMock.tone(440)` without opening the microphone, through the same stability gate. Production builds include neither.
 
 **Limitations**
 - **A physical piano connects in Chrome and Firefox (desktop). Safari and every browser on iPhone / iPad do not support Web MIDI, so a piano can't be connected there.** These browsers show an explanation; you can still record and practise with the microphone or the mouse on the on-screen keyboard, and the rest of the site works as usual. Chromium-based browsers such as Edge also have Web MIDI but were not tested.
@@ -506,7 +542,7 @@ SSRF protection:
 
 To add a short-URL service, add its domain to `SHORTENER_HOSTS`; smart-link services (`lnk.to`, `smarturl.it`) are landing pages themselves and should not be added.
 
-Tests: `npm test -w server` (covers SSRF protection, redirects, timeouts and static rules).
+Tests: `pnpm --filter ./server test` (covers SSRF protection, redirects, timeouts and static rules).
 
 ## Reports and takedowns
 
@@ -589,6 +625,7 @@ Operator information comes from environment variables. **If unset, the pages sho
 > ⚠️ The legal pages are **drafts**; have a lawyer review them before launch. In particular:
 > - Safe-harbor requirements for online service providers under Taiwan's Copyright Act.
 > - Audio to MIDI: a MIDI transcribed from a copyrighted song may be a reproduction or adaptation of the musical work. Terms section 4 and the notices on `/transcribe` limit it to personal practice and put responsibility on the user. Confirm this wording, and that the tool stays clear of Article 87(1)(7) (providing a program intended for public infringement).
+> - Recording a YouTube video's sound for transcription ([Recording a YouTube video](#recording-a-youtube-video)): YouTube Developer Policies III.E.1 (no downloading or storing copies of audiovisual content, nor enabling others to) and III.I (no separating or isolating the audio component) may be read as prohibiting it, which puts the YouTube Data API key at risk. Also check that practice scores keep a key derived from the video ID (and possibly the video title) for up to 365 days, against the 30-day rule in III.E.4. Follow-up: ask YouTube for written approval, and confirm the wording of terms section 4 and the privacy policy.
 > - Whether the site's categorization and ranking of YouTube data comply with YouTube Developer Policies III.C.5 (no modifying search results) and III.E.4.h (derived metrics).
 > - How link-level takedowns relate to III.I.4 (no removing links in API Data).
 > - Reports and the blocklist keep video IDs and links **indefinitely** (to keep takedowns enforced); how this relates to the 30-day rule in III.E.4.
