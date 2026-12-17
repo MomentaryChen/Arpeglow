@@ -106,22 +106,37 @@ export class Recorder {
   }
 }
 
+/** 延音踏板踩著的一段（秒） */
+export interface PedalSpan {
+  from: number;
+  to: number;
+}
+
+/**
+ * 踏板事件（依時間排序）→ 踩著的區間。連續踩下只算第一次、連續放開只算第一次；長度 0 的略過。
+ * 最後沒放開的延到 end（預設 Infinity）。applySustain 與瀑布、對照圖的踏板條共用這一份。
+ */
+export function pedalSpans(pedal: readonly PedalEvent[], end = Infinity): PedalSpan[] {
+  const spans: PedalSpan[] = [];
+  let from: number | null = null;
+  for (const p of pedal) {
+    if (p.down && from === null) from = p.time;
+    else if (!p.down && from !== null) {
+      if (p.time > from) spans.push({ from, to: p.time });
+      from = null;
+    }
+  }
+  if (from !== null && end > from) spans.push({ from, to: end });
+  return spans;
+}
+
 /**
  * 把延音踏板算進音長（站內預覽用）：放開琴鍵時踏板踩著，音就延到放開踏板為止，
  * 但同一個鍵再被按下時就停。notes 需依開始時間排序，回傳的順序不變。
  */
 export function applySustain(notes: Note[], pedal: PedalEvent[]): Note[] {
   // 踏板踩著的區間
-  const spans: { from: number; to: number }[] = [];
-  let from: number | null = null;
-  for (const p of pedal) {
-    if (p.down && from === null) from = p.time;
-    else if (!p.down && from !== null) {
-      spans.push({ from, to: p.time });
-      from = null;
-    }
-  }
-  if (from !== null) spans.push({ from, to: Infinity });
+  const spans = pedalSpans(pedal);
   if (spans.length === 0) return notes;
 
   const nextSame = new Map<number, number>(); // 由後往前掃：同音高下一次開始的時間

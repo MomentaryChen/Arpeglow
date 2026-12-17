@@ -6,6 +6,7 @@ import { Link } from '../router';
 import type { SiteConfig } from '../types';
 import { InstrumentIcon } from './InstrumentIcon';
 import { GitHubIcon, REPO_URL } from './GitHubIcon';
+import { useCloudSynced } from '../sync/status';
 
 /** 執行時用到的第三方元件；更新依賴時請一併確認授權 */
 const THIRD_PARTY: { name: string; url: string; use: string; license: string }[] = [
@@ -135,6 +136,7 @@ function Steps({ items }: { items: [title: string, body: ReactNode][] }) {
 
 /** 網站介紹：功能、操作方式、隱私、常見問題與原始碼公開 */
 export function IntroPage({ config }: { config: SiteConfig }) {
+  const synced = useCloudSynced();
   const { profile } = useInstrument();
   const name = config.siteName;
 
@@ -333,6 +335,7 @@ export function IntroPage({ config }: { config: SiteConfig }) {
         <ul>
           <li>
             <strong>你的檔案不會上傳：</strong>音檔轉 MIDI 和 MIDI 試聽都在你的瀏覽器裡完成，伺服器看不到你的檔案。
+            {synced && '你登入了，所以「我的曲子」的 MIDI 會私人同步到你的帳號，只有你看得到；音檔本身從來不存。'}
           </li>
           <li>
             <strong>練習分數不記名儲存：</strong>跟彈練習的分數（正確率、用時等）要你同意<Link to="/privacy">隱私權政策</Link>後才會存到伺服器。不需要帳號，也不收集姓名或 email，只用瀏覽器裡的一組隨機 ID 區分，本站不知道你是誰。暱稱可以留空，請不要填真實姓名。檔案本身和琴鍵資料不會上傳。換瀏覽器或清除瀏覽器資料就看不到紀錄，也可以在隱私權政策頁隨時刪除。
@@ -504,6 +507,7 @@ npm run dev     # http://localhost:5173`}</code>
  * 不講 MIDI；只有「彈鋼琴？」與「原始碼公開」兩段提到鋼琴模式的功能。
  */
 function ChordIntro({ name, profile }: { name: string; profile: InstrumentProfile }) {
+  const synced = useCloudSynced();
   const label = profile.label;
   const strings = profile.tuning?.length;
   return (
@@ -634,8 +638,17 @@ function ChordIntro({ name, profile }: { name: string; profile: InstrumentProfil
         <h2>🔒 隱私與安全</h2>
         <ul>
           <li>
-            <strong>和弦譜只存在這台裝置：</strong>你存的和弦譜放在瀏覽器裡（IndexedDB），不會上傳到伺服器。可以在清單上刪除，
-            或清除瀏覽器的網站資料一次刪除；換裝置、換瀏覽器或用無痕視窗就看不到，重要的譜請自己留一份。
+            {synced ? (
+              <>
+                <strong>和弦譜私人同步到你的帳號：</strong>你存的和弦譜放在瀏覽器裡（IndexedDB），也私人保存在你的帳號裡，只有你看得到。
+                換裝置登入同一個帳號就看得到；在清單上刪除會連帳號裡的一起刪。
+              </>
+            ) : (
+              <>
+                <strong>和弦譜只存在這台裝置：</strong>你存的和弦譜放在瀏覽器裡（IndexedDB），不會上傳到伺服器。可以在清單上刪除，
+                或清除瀏覽器的網站資料一次刪除；換裝置、換瀏覽器或用無痕視窗就看不到，重要的譜請自己留一份。
+              </>
+            )}
           </li>
           <li>
             <strong>麥克風聲音不上傳：</strong>調音器只在你的瀏覽器裡即時分析音高，不會錄成檔案，也不會上傳到伺服器；離開頁面就關掉麥克風。
@@ -664,7 +677,11 @@ function ChordIntro({ name, profile }: { name: string; profile: InstrumentProfil
         </details>
         <details>
           <summary>換手機或電腦，和弦譜還在嗎？</summary>
-          <p>不在。和弦譜只存在這台裝置的瀏覽器裡，不會上傳，所以換裝置、換瀏覽器或清除網站資料就看不到。重要的譜請另外留一份文字。</p>
+          <p>
+            {synced
+              ? '在。你登入了，和弦譜會私人同步到你的帳號，換裝置登入同一個帳號就看得到。'
+              : '沒登入時不在。和弦譜只存在這台裝置的瀏覽器裡，不會上傳，所以換裝置、換瀏覽器或清除網站資料就看不到。重要的譜請另外留一份文字。'}
+          </p>
         </details>
         <details>
           <summary>F 這種封閉和弦按不出來怎麼辦？</summary>

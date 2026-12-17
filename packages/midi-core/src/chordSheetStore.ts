@@ -1,6 +1,7 @@
 /**
  * 我的和弦譜（網頁與 App 共用）：紀錄格式、清單邏輯（SheetStore）與可替換的底層儲存（SheetBackend）。
- * 資料只在這台裝置上，不會上傳。
+ * 資料存在這台裝置上；只有登入並開啟同步時，才會私人保存在伺服器上、只有自己看得到
+ * （網頁的同步在 web/src/sync，docs/account-sync-design.md §7）。
  *
  * 底層由各平台注入，格式不要任意改（改了就要搬使用者的資料）：
  * - 網頁：IndexedDB（web/src/chords/sheetStore.ts 的 IdbSheetBackend），每筆紀錄原樣存一筆。

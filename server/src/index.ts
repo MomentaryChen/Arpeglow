@@ -21,6 +21,10 @@ import { registerPublicRoutes } from './routes/public.js';
 import { registerPracticeRoutes } from './routes/practice.js';
 import { PracticeStore } from './practice.js';
 import { registerAdminCatalogRoutes } from './routes/adminCatalog.js';
+import { createAccountService, loadAccountConfig, registerAccountDeleteRoute, registerAccountRoutes, registerNoticeRoutes } from './account/index.js';
+import { registerAdminAccountRoutes } from './routes/adminAccounts.js';
+import { registerSyncRoutes } from './routes/sync.js';
+import { apiRateLimitHook, startSyncCleanup } from './sync/index.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const envFile = path.resolve(here, '../.env');
@@ -92,16 +96,19 @@ const limits = {
   report: new RateLimiter(envInt('RATE_LIMIT_REPORT_PER_HOUR', 5), 3_600_000),
   /** 每個 IP 每分鐘的跟彈練習分數 API 次數（存分數、讀紀錄） */
   practice: new RateLimiter(envInt('RATE_LIMIT_PRACTICE_PER_MIN', 60), 60_000),
+  /** 每個 IP 每 15 分鐘開始登入 / provider 導回的次數（選用登入） */
+  // 登入：每個 IP 每 15 分鐘的開始 / 導回次數（測試環境所有請求都來自同一個 IP，可調高）
+  authStart: new RateLimiter(envInt('RATE_LIMIT_AUTH_PER_15MIN', 20), 15 * 60_000),
+  authCallback: new RateLimiter(envInt('RATE_LIMIT_AUTH_PER_15MIN', 20), 15 * 60_000),
+  /** 每個帳號每 10 分鐘的同步寫入、blob 上傳 / 下載、讀取（拉變更、匯出）次數（docs/account-sync-design.md §5.9） */
+  syncWrite: new RateLimiter(1200, 10 * 60_000),
+  syncBlob: new RateLimiter(300, 10 * 60_000),
+  syncRead: new RateLimiter(600, 10 * 60_000),
 };
 /** 全站每日（太平洋時間）YouTube 搜尋上限。預設配額 10,000 units / 每次約 101 units ≈ 99 次，留緩衝 */
 const quota = new QuotaGuard(settings.getInt('dailyYoutubeSearchBudget'));
 settings.onChange((key, value) => {
   if (key === 'dailyYoutubeSearchBudget') quota.setBudget(Number(value));
-});
-
-app.addHook('onRequest', async (req, reply) => {
-  if (!req.url.startsWith('/api/') || req.url.startsWith('/api/health')) return;
-  limits.api.hit(req.ip, 'RATE_LIMITED', '請求太頻繁，請稍後再試');
 });
 
 // 錯誤一律在這裡轉成 { error, message? }：LimitError、AppError、資料庫 / YouTube 的既有錯誤、Fastify 的 4xx
@@ -113,6 +120,12 @@ const catalog = new Catalog(db, app.log, YOUTUBE_API_KEY);
 const blocklist = new Blocklist(db, app.log);
 const reports = new Reports(db, blocklist, app.log);
 const practice = new PracticeStore(db);
+/** 選用登入：PUBLIC_ORIGIN + 至少一個 provider 才開啟。AUTH_STUB=1 在正式環境會在這裡丟錯，程式拒絕啟動 */
+const account = createAccountService({ db, config: loadAccountConfig(process.env), cookieSecure: COOKIE_SECURE, log: app.log });
+if (account.providers.length) app.log.info({ providers: account.providers }, '[account] 選用登入已啟用');
+// 全站每個 IP 的 /api 限流；帶著有效 session 的 /api/sync/* 改用每個帳號的限流（sync/index.ts）。
+// 要在 registerAccountRoutes（CSRF hook）之前註冊，順序與以前相同
+app.addHook('onRequest', apiRateLimitHook(limits.api, account));
 const searchCache = new SearchCache(db, app.log, {
   memoryTtlMinutes: Number(process.env.MEMORY_CACHE_TTL_MINUTES ?? 5),
   dbTtlMinutes: CACHE_TTL_MINUTES,
@@ -129,6 +142,7 @@ const routeDeps: RouteDeps = {
   reports,
   searchCache,
   practice,
+  account,
   quota,
   limits,
   youtubeApiKey: YOUTUBE_API_KEY,
@@ -141,6 +155,11 @@ registerSearchRoutes(app, routeDeps);
 registerLinkCheckRoutes(app, routeDeps);
 registerPublicRoutes(app, routeDeps);
 registerPracticeRoutes(app, routeDeps);
+registerAccountRoutes(app, routeDeps);
+registerAccountDeleteRoute(app, routeDeps);
+registerNoticeRoutes(app, routeDeps);
+// CSRF hook 在 registerAccountRoutes 註冊，同步路由要在它之後
+registerSyncRoutes(app, routeDeps);
 
 // ---------- 管理 API：只接受 session（帳密 + TOTP）；修改類另外檢查 Origin / Content-Type。ADMIN_TOKEN 只當初始化金鑰 ----------
 registerAdmin(app, {
@@ -154,6 +173,8 @@ registerAdmin(app, {
   secrets: { youtubeApiKey: Boolean(YOUTUBE_API_KEY), adminToken: Boolean(ADMIN_TOKEN), database: db.enabled },
 });
 registerAdminCatalogRoutes(app, routeDeps);
+// 下架通知、停用帳號（docs/account-sync-design.md §10.1）：驗證與 CSRF 用上面 registerAdmin 的 hook
+registerAdminAccountRoutes(app, routeDeps);
 
 // 正式環境：由後端直接提供前端 build 後的靜態檔
 const webDist = path.resolve(here, '../../web/dist');
@@ -201,6 +222,8 @@ catalog.startMaintenance();
 blocklist.startSync();
 analytics.startRetention();
 practice.startRetention();
+account.startCleanup();
+startSyncCleanup(db, app.log);
 searchCache.startCleanup();
 app.listen({ port: PORT, host: HOST }).catch((err) => {
   app.log.error(err);

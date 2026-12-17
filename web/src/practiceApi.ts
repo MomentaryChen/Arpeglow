@@ -1,9 +1,12 @@
 import { ApiError, getConfig, getVisitorId, giveConsent, hasConsent, PRACTICE_PLAYER_KEY, uuid } from './api';
+import { practiceClaimSettled } from './practiceClaim';
 
 /**
  * 跟彈練習的分數（伺服器 /api/practice/*）。不需要登入：擁有者是匿名訪客 ID（X-Visitor-Id header），
  * 所以同意隱私權政策之前不能存（同意前不能在使用者裝置上產生 ID，見 api.ts getVisitorId）。
  * 一台電腦可以有好幾個練習人，暱稱選填；目前選的練習人記在 localStorage。
+ * 選用登入時（docs/account-sync-design.md §6）：伺服器改以帳號判斷擁有者（session cookie 自動帶上），
+ * 登入後先認領匿名的練習人（practiceClaim.ts），所以每個請求都先等認領結束。
  */
 
 export type Hand = 'both' | 'right' | 'left';
@@ -100,6 +103,7 @@ export function setCurrentPlayerId(id: string) {
 }
 
 async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
+  await practiceClaimSettled();
   const headers: Record<string, string> = { 'X-Visitor-Id': getVisitorId() };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   const res = await fetch(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });

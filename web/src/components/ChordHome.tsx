@@ -1,3 +1,4 @@
+import { Suspense, type ReactNode } from 'react';
 import type { InstrumentProfile } from '@arpeglow/midi-core/instrumentProfiles';
 import { Link } from '../router';
 import { chordShape, type ChordShape } from '@arpeglow/midi-core/chordShapes';
@@ -15,7 +16,8 @@ function starterShapes(instrument: 'guitar' | 'ukulele'): ChordShape[] {
  * 和弦模式（吉他、烏克麗麗）的首頁：取代 MIDI 的主視覺與搜尋。
  * 不呼叫任何 API，不需要先同意；不出現找 MIDI、YouTube 影片與 MIDI 相關卡片。
  */
-export function ChordHome({ profile }: { profile: InstrumentProfile }) {
+/** recent：「最近看過」（App 傳進來，放在第一屏下面） */
+export function ChordHome({ profile, recent }: { profile: InstrumentProfile; recent?: ReactNode }) {
   const shapes = starterShapes(profile.id === 'ukulele' ? 'ukulele' : 'guitar');
   return (
     <>
@@ -41,6 +43,8 @@ export function ChordHome({ profile }: { profile: InstrumentProfile }) {
           第一次彈？先用<Link to="/tuner">調音器</Link>把弦調準。
         </p>
       </section>
+
+      {recent && <Suspense fallback={null}>{recent}</Suspense>}
 
       <div className="features chord-features">
         <div className="feature">

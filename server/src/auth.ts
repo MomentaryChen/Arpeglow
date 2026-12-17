@@ -181,9 +181,10 @@ export function parseCookies(header: string | undefined): Record<string, string>
 export function serializeCookie(
   name: string,
   value: string,
-  opts: { path: string; maxAgeSec?: number; secure: boolean },
+  /** sameSite 預設 Strict（管理後台）；使用者登入的 cookie 要從 provider 導回，所以用 Lax */
+  opts: { path: string; maxAgeSec?: number; secure: boolean; sameSite?: 'Strict' | 'Lax' },
 ): string {
-  const parts = [`${name}=${encodeURIComponent(value)}`, `Path=${opts.path}`, 'HttpOnly', 'SameSite=Strict'];
+  const parts = [`${name}=${encodeURIComponent(value)}`, `Path=${opts.path}`, 'HttpOnly', `SameSite=${opts.sameSite ?? 'Strict'}`];
   if (opts.secure) parts.push('Secure');
   if (opts.maxAgeSec !== undefined) parts.push(`Max-Age=${opts.maxAgeSec}`);
   return parts.join('; ');

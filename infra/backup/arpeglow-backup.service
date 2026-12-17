@@ -1,0 +1,28 @@
+# Daily PostgreSQL backup to Cloud Storage (docs/runbooks/backup.md).
+# Install: /usr/local/sbin/arpeglow-pg-backup (pg-backup.sh), /etc/arpeglow/backup.env,
+# then enable arpeglow-backup.timer. Run once by hand: systemctl start arpeglow-backup.service
+[Unit]
+Description=Arpeglow PostgreSQL backup to Cloud Storage
+Documentation=https://github.com/MomentaryChen/Arpeglow/blob/main/docs/runbooks/backup.md
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+# BACKUP_BUCKET=gs://... and optional overrides; no secrets go in this file
+EnvironmentFile=/etc/arpeglow/backup.env
+# Empty gcloud configuration: gcloud uses the VM's service account from the metadata server,
+# not any account someone logged in with as root
+Environment=CLOUDSDK_CONFIG=/var/lib/arpeglow-backup
+Environment=BACKUP_TMPDIR=/var/tmp
+StateDirectory=arpeglow-backup
+ExecStart=/usr/local/sbin/arpeglow-pg-backup
+TimeoutStartSec=1h
+# Stay out of the way of the site on a 1 GB e2-micro
+Nice=10
+IOSchedulingClass=idle
+CPUSchedulingPolicy=batch
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full

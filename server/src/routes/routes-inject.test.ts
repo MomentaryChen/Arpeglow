@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import Fastify, { type FastifyBaseLogger } from 'fastify';
 import { RateLimiter } from '../limits.js';
 import { YouTubeError } from '../youtube.js';
-import { errorHandler } from '../errors.js';
+import { AppError, errorHandler } from '../errors.js';
 import { ajvOptions, allowEmptyJsonBody } from '../http.js';
 import type { RouteDeps } from './deps.js';
 import type { Db } from '../db.js';
@@ -78,6 +78,15 @@ async function build(
       saveSession: stub('practice.saveSession', { created: true }),
       listSessions: stub('practice.listSessions', []),
       summary: stub('practice.summary', []),
+      claim: stub('practice.claim', 2),
+    },
+    // 預設沒登入；個別測試用 deps.account 換掉
+    account: {
+      providers: [],
+      optionalAccount: async () => null,
+      requireAccount: async () => {
+        throw new AppError(401, 'UNAUTHORIZED', '請先登入');
+      },
     },
     quota: { status: () => ({}) },
     limits: {
@@ -727,7 +736,7 @@ describe('跟彈練習分數 API', () => {
     const { app, calls } = await build();
     const r = await send(app, 'POST', '/api/practice/sessions', { ...session, id: S.toUpperCase() }, V.toUpperCase());
     assert.deepEqual([r.status, r.body], [201, { ok: true, created: true }]);
-    assert.equal(calls['practice.saveSession'][0][0], V);
+    assert.deepEqual(calls['practice.saveSession'][0][0], { visitorId: V, accountId: null });
     assert.equal((calls['practice.saveSession'][0][1] as { id: string }).id, S);
 
     const { app: dup } = await build({ deps: { practice: { saveSession: async () => ({ created: false }) } } });
@@ -803,9 +812,25 @@ describe('跟彈練習分數 API', () => {
   test('讀紀錄、總覽', async () => {
     const { app, calls } = await build();
     assert.deepEqual((await send(app, 'GET', `/api/practice/sessions?playerId=${P}&songKey=${KEY}`)).body, { sessions: [] });
-    assert.deepEqual(calls['practice.listSessions'][0], [V, P, KEY]);
+    assert.deepEqual(calls['practice.listSessions'][0], [{ visitorId: V, accountId: null }, P, KEY]);
     assert.equal((await send(app, 'GET', `/api/practice/sessions?playerId=${P}`)).status, 400);
     assert.deepEqual((await send(app, 'GET', '/api/practice/summary')).body, { players: [], songs: [] });
+  });
+
+  test('登入時擁有者帶帳號 ID；claim 要登入、要訪客 ID', async () => {
+    const ACC = '0f0e0d0c-0b0a-4908-8706-050403020100';
+    const signedIn = { providers: ['stub'], optionalAccount: async () => ({ accountId: ACC }), requireAccount: async () => ({ accountId: ACC }) };
+    const { app, calls } = await build({ deps: { account: signedIn } });
+    await send(app, 'GET', '/api/practice/summary');
+    assert.deepEqual(calls['practice.summary'][0][0], { visitorId: V, accountId: ACC });
+    assert.deepEqual((await send(app, 'POST', '/api/account/claim', undefined, V.toUpperCase())).body, { practicePlayers: 2 });
+    assert.deepEqual(calls['practice.claim'][0], [V, ACC]);
+    assert.equal((await send(app, 'POST', '/api/account/claim', undefined, null)).body.error, 'INVALID_VISITOR_ID');
+
+    const { app: anon, calls: anonCalls } = await build();
+    const r = await send(anon, 'POST', '/api/account/claim');
+    assert.deepEqual([r.status, r.body.error], [401, 'UNAUTHORIZED']);
+    assert.equal(anonCalls['practice.claim'], undefined);
   });
 
   test('限流', async () => {
@@ -813,4 +838,11 @@ describe('跟彈練習分數 API', () => {
     assert.equal((await send(app, 'GET', '/api/practice/summary')).status, 200);
     assert.equal((await send(app, 'GET', '/api/practice/summary')).body.error, 'RATE_LIMITED');
   });
+});
+
+test('GET /api/config：account.providers 來自帳號服務（空陣列 = 功能關閉）', async () => {
+  const off = await build();
+  assert.deepEqual(JSON.parse((await off.app.inject({ method: 'GET', url: '/api/config' })).body).account, { providers: [] });
+  const on = await build({ deps: { account: { providers: ['stub'] } } });
+  assert.deepEqual(JSON.parse((await on.app.inject({ method: 'GET', url: '/api/config' })).body).account, { providers: ['stub'] });
 });

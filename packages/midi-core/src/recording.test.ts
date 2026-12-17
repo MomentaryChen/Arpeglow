@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import type { Midi as MidiType } from '@tonejs/midi';
 import type { Note } from './note.ts';
 import { parseMidiMessage } from './midiDevice.ts';
-import { applySustain, encodeRecording, Recorder } from './recording.ts';
+import { applySustain, encodeRecording, pedalSpans, Recorder } from './recording.ts';
 
 const { Midi } = createRequire(import.meta.url)('@tonejs/midi') as { Midi: typeof MidiType };
 
@@ -69,6 +69,29 @@ describe('Recorder', () => {
   test('沒彈任何音：空的錄音', () => {
     const rec = new Recorder().stop(1000);
     assert.deepEqual(rec, { notes: [], pedal: [], duration: 0 });
+  });
+});
+
+describe('pedalSpans', () => {
+  const ev = (time: number, down: boolean) => ({ time, down, value: down ? 127 : 0 });
+
+  test('踩下到放開是一段；重複踩下、重複放開只算第一次', () => {
+    assert.deepEqual(pedalSpans([ev(0.2, true), ev(0.5, true), ev(1, false), ev(1.2, false), ev(2, true), ev(3, false)]), [
+      { from: 0.2, to: 1 },
+      { from: 2, to: 3 },
+    ]);
+  });
+
+  test('最後沒放開：延到 end（沒給就是 Infinity）', () => {
+    assert.deepEqual(pedalSpans([ev(1, true)], 5), [{ from: 1, to: 5 }]);
+    assert.deepEqual(pedalSpans([ev(1, true)]), [{ from: 1, to: Infinity }]);
+    assert.deepEqual(pedalSpans([ev(6, true)], 5), [], 'end 之後才踩下不算');
+  });
+
+  test('沒有踏板、長度 0、只有放開：沒有區間', () => {
+    assert.deepEqual(pedalSpans([]), []);
+    assert.deepEqual(pedalSpans([ev(1, true), ev(1, false)]), []);
+    assert.deepEqual(pedalSpans([ev(1, false)]), []);
   });
 });
 

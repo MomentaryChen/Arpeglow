@@ -326,8 +326,9 @@ export class RhythmPractice extends Practice {
   /**
    * 使用者按下一個鍵。songSec：按鍵的歌曲時間（已減掉延遲）。
    * 在配對範圍內、這個音還沒彈到的組裡，挑離得最近的那一組；都沒有就是錯音（只屬於另一隻手的音不算）。
+   * countWrong = false：配不到就當沒按（循環回到 A 時，把剛好在回去前按的鍵帶進新的一輪用）
    */
-  play(pitch: number, songSec: number): RhythmPress {
+  play(pitch: number, songSec: number, countWrong = true): RhythmPress {
     if (this.finished || this.foreign(pitch)) return { kind: 'ignored' };
     let best = -1;
     let bestD = Infinity;
@@ -355,7 +356,7 @@ export class RhythmPractice extends Practice {
       }
     }
     if (best < 0) {
-      if (repeat) return { kind: 'ignored' };
+      if (repeat || !countWrong) return { kind: 'ignored' };
       const at = nearest >= 0 ? this.steps[nearest].waitAt : this.steps[Math.min(this.idx, this.steps.length - 1)].waitAt;
       this.wrong.add(pitch);
       this.wrongPresses++;

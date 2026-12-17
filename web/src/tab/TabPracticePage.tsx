@@ -11,6 +11,9 @@ import { stopMic } from '../transcribe/micPitch';
 import { defaultTrack, fileFingeringProblem, importTab, isMidiBytes, MAX_TAB_BYTES, TAB_ACCEPT, type TabFile, type TabTrack } from './importTab';
 import { fileFingering, stripFrets, type StringKind, type TabNote } from './tabFingering';
 import { tabFileStore, type TabFileKind, type TabFileMeta, type TabFileStore } from './tabFiles';
+import { downloadFromCloud } from '../sync/hooks';
+import { onSyncApplied, useCloudSynced } from '../sync/status';
+import { recordOpen } from '../history/record';
 import './tab.css';
 
 interface Loaded {
@@ -42,12 +45,14 @@ async function readBytes(file: File): Promise<Uint8Array> {
 /** 吉他、烏克麗麗模式的 TAB 指彈：開 TAB 檔（或 MIDI 檔），用指板與 TAB 捲軸跟彈 */
 export default function TabPracticePage() {
   const { profile } = useInstrument();
+  const synced = useCloudSynced();
   const instrument: StringKind | null = profile.id === 'guitar' || profile.id === 'ukulele' ? profile.id : null;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [store, setStore] = useState<TabFileStore | null>(null);
+  const storeState = store;
   const [recent, setRecent] = useState<TabFileMeta[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
   const seq = useRef(0);
@@ -60,10 +65,22 @@ export default function TabPracticePage() {
     void tabFileStore().then(async (s) => {
       if (!alive) return;
       setStore(s);
-      setRecent(await s.list());
+      const list = await s.list();
+      setRecent(list);
+      // 從「最近看過」連過來（/tab?file=<id>）：直接打開那個檔案
+      const want = new URLSearchParams(location.search).get('file');
+      if (!want || !alive) return;
+      const meta = list.find((f) => f.id === want);
+      if (meta) void openRecent(meta, s);
+      else setError('找不到這個檔案：可能已經從最近開過的檔案刪除，或還沒同步到這台裝置。');
+    });
+    // 雲端同步改了清單（別台開過的檔案）：重讀
+    const off = onSyncApplied((c) => {
+      if (c === 'tabFile') void tabFileStore().then(async (s) => alive && setRecent(await s.list()));
     });
     return () => {
       alive = false;
+      off();
     };
   }, []);
 
@@ -85,7 +102,7 @@ export default function TabPracticePage() {
     return { id, name, kind: 'tab', tab, midi: null, track: pick };
   }
 
-  async function show(bytes: Uint8Array, name: string, track: number | null) {
+  async function show(bytes: Uint8Array, name: string, track: number | null, store = storeState) {
     const mine = ++seq.current;
     setBusy(true);
     setError(null);
@@ -93,10 +110,11 @@ export default function TabPracticePage() {
       const next = await load(bytes, name, track);
       if (mine !== seq.current) return;
       setLoaded(next);
+      recordOpen('tab', next.id, name);
       if (store) {
         try {
           await store.remember({ id: next.id, name, kind: next.kind, bytes, track: next.kind === 'tab' ? next.track : null });
-          await refresh();
+          await refresh(store);
         } catch (e) {
           console.warn('[tab-files] save failed', e);
         }
@@ -116,14 +134,26 @@ export default function TabPracticePage() {
     await show(await readBytes(file), file.name, null);
   }
 
-  async function openRecent(meta: TabFileMeta) {
-    const rec = await store?.get(meta.id);
+  async function openRecent(meta: TabFileMeta, s = store) {
+    const rec = await s?.get(meta.id);
     if (!rec) {
       setError('找不到這個檔案，可能已經在別的分頁刪除了。');
       await refresh();
       return;
     }
-    await show(new Uint8Array(rec.bytes), rec.name, rec.track);
+    if (rec.cloud) {
+      // 內容只在雲端（§7.4）：先下載，show() 存回本機
+      setBusy(true);
+      const bytes = await downloadFromCloud('tabFile', rec.id);
+      setBusy(false);
+      if (!bytes) {
+        setError('這個檔案在雲端，請登入並連上網路後再開。');
+        return;
+      }
+      await show(bytes, rec.name, rec.track, s);
+      return;
+    }
+    await show(new Uint8Array(rec.bytes), rec.name, rec.track, s);
   }
 
   async function removeRecent(meta: TabFileMeta) {
@@ -173,7 +203,9 @@ export default function TabPracticePage() {
           開一份 TAB 譜，看著指板和往左走的 TAB 一個音一個音練。支援 Guitar Pro（.gp、.gp3–.gp5、.gpx）與 MusicXML（.musicxml、.xml、.mxl）；也可以開 MIDI 檔。
           檔案有寫弦、品和手指就照檔案，沒寫的由程式推算。
         </p>
-        <span className="privacy-pill">🔒 檔案只在這台裝置上讀取與儲存，不會上傳</span>
+        <span className="privacy-pill">
+          {synced ? '🔒 檔案在這台裝置上讀取；最近開過的檔案私人同步到你的帳號，只有你看得到' : '🔒 檔案只在這台裝置上讀取與儲存，不會上傳'}
+        </span>
         <p className="tab-rights small">請只開你有權使用的檔案（自己寫的、或作者允許你使用的譜）。</p>
       </div>
 
@@ -231,7 +263,10 @@ export default function TabPracticePage() {
                       <li key={f.id} className={loaded?.id === f.id ? 'current' : undefined}>
                         <button type="button" className="tab-recent-open" onClick={() => void openRecent(f)} title={`開啟「${f.name}」`}>
                           <span className="tab-recent-name">{f.name}</span>
-                          <span className="muted small">{f.kind === 'midi' ? 'MIDI 檔' : 'TAB'}</span>
+                          <span className="muted small">
+                            {f.kind === 'midi' ? 'MIDI 檔' : 'TAB'}
+                            {f.cloud && '・雲端'}
+                          </span>
                         </button>
                         <button type="button" className="btn tab-recent-del" onClick={() => void removeRecent(f)} aria-label={`刪除「${f.name}」`}>
                           ✕

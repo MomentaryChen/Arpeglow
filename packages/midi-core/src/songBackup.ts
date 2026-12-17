@@ -1,6 +1,7 @@
 /**
  * 我的曲子的本機備份：做成使用者下載的 JSON 檔，再從檔案匯入回來。
- * 檔案在裝置上產生與讀取，不會上傳到伺服器，也不需要帳號。
+ * 備份檔在裝置上產生與讀取，這個功能本身不會上傳到伺服器，也不需要帳號
+ * （登入後的雲端同步是另一回事，見 docs/account-sync-design.md §7）。
  *
  * 格式：
  * { "format": "arpeglow-songs", "version": 1, "exportedAt": "<ISO>", "songs": [ ... ] } // pragma: allowlist secret

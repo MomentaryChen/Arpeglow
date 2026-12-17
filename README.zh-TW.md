@@ -101,6 +101,9 @@ npm run test:e2e -w web           # 無視窗執行；HTML 報告在 web/playwri
 | `infra/docker-compose.yml` | 正式部署：app + PostgreSQL。資料庫不對外開 port |
 | `infra/docker-compose.dev.yml` | 本機開發：只啟動 PostgreSQL |
 | `infra/.env.example` | 部署設定範本 |
+| `infra/backup/` | 每天 `pg_dump` 備份到 Cloud Storage（腳本 + systemd timer）。設定：[docs/runbooks/backup.md](docs/runbooks/backup.md)，還原：[docs/runbooks/restore.md](docs/runbooks/restore.md) |
+
+選用登入：Google / Microsoft 主控台的設定步驟與環境變數見 [docs/oauth-setup.md](docs/oauth-setup.md)。開啟前先裝好備份，並做過一次還原演練。
 
 ```bash
 cd infra
@@ -110,6 +113,7 @@ docker compose logs -f app
 ```
 
 - 網站會開在 `http://<主機>:${APP_PORT}`，預設 8787。
+- app 容器的記憶體上限是 256 MB、Node heap 128 MB，跟 e2-micro 的 demo VM 一樣（`.env` 的 `APP_MEM_LIMIT`、`APP_HEAP_MB`）。機器比較大時可以一起調高。
 - 資料庫資料存在 named volume `yt2-midi_pgdata`，`docker compose down` 不會刪掉它，加上 `-v` 才會刪。
 - 內部名稱刻意保留舊的 `yt2-midi` / `yt2midi` 前綴（Compose 專案 `yt2-midi`、volume `yt2-midi_pgdata`、image `yt2-midi-app`、container `yt2-midi-app-1`、資料庫使用者與名稱 `yt2midi`），改名為 Arpeglow 後既有的部署與資料照常運作。
 - 若要 HTTPS，建議在前面加一層 Caddy 或 Nginx 做反向代理。
@@ -128,7 +132,7 @@ npm start          # 由 Fastify 同時提供 API 與前端靜態檔
 
 ## 音檔轉 MIDI（`/transcribe`，原型）
 
-使用者上傳自己的音檔，在**瀏覽器內**用 AI 轉成 MIDI。檔案不會上傳到伺服器，後端完全不參與，所以網站「不下載、不轉存」的定位不變。
+使用者上傳自己的音檔，在**瀏覽器內**用 AI 轉成 MIDI。音檔不會上傳到伺服器，後端完全不參與，所以網站「不下載、不轉存」的定位不變。轉出的 MIDI 也只在這台裝置；只有使用者把它存到「我的曲子」並且登入時，才會以私人方式同步到自己的帳號（見[登入與隱私](#登入與隱私)）。
 
 | 項目 | 說明 |
 |---|---|
@@ -202,8 +206,8 @@ rubato、無固定節拍、漂移超過約 3% 時都會這樣；慢慢漂移的�
 | 調音器（`/tuner`） | 已提供。用麥克風調吉他標準定弦、烏克麗麗（高音 G 或低音 G）或半音階；聲音只在瀏覽器裡分析。定弦存在 `yt2midi.tuning` |
 | 和弦圖 | 已提供，在和弦模式的首頁（所選樂器的 C、F、G） |
 | 和弦跟彈（`/chords/play`） | 已提供。和弦譜跟著節拍往前走，提示下一個和弦的按法與刷法，用合成的吉他或烏克麗麗音色照刷法刷出目前的和弦（「和弦聲」可以關掉），可以簡化和弦或建議移調夾位置。「試聽」（`?listen=1`）不數預備拍，直接彈出和弦伴奏給你聽（只有和弦，沒有旋律）。播放設定存在 `yt2midi.chordPlay` |
-| 我的和弦譜（`/chords`、`/chords/edit`） | 已提供。貼上或自己寫和弦譜，只存在這台裝置（IndexedDB `arpeglow-chord-sheets`），不會上傳 |
-| TAB 指彈（`/tab`） | 已提供。開 Guitar Pro（`.gp`、`.gp3`–`.gp5`、`.gpx`）或 MusicXML（`.musicxml`、`.xml`、`.mxl`）檔，也可以開 MIDI 檔，用指板與往左走的 TAB 捲軸練。檔案有寫弦與品、而且是所選樂器的標準定弦時照檔案；否則由程式推算指法，並標示「指法由程式推算」。檔案用 [alphaTab](https://github.com/CoderLine/alphaTab)（MPL-2.0，只用匯入功能，開 TAB 檔時才載入）讀取；最近開過的檔案只存在這台裝置（IndexedDB `arpeglow-tab-files`） |
+| 我的和弦譜（`/chords`、`/chords/edit`） | 已提供。貼上或自己寫和弦譜，存在這台裝置（IndexedDB `arpeglow-chord-sheets`）；只有使用者登入時才會上傳，並以私人方式存在該帳號 |
+| TAB 指彈（`/tab`） | 已提供。開 Guitar Pro（`.gp`、`.gp3`–`.gp5`、`.gpx`）或 MusicXML（`.musicxml`、`.xml`、`.mxl`）檔，也可以開 MIDI 檔，用指板與往左走的 TAB 捲軸練。檔案有寫弦與品、而且是所選樂器的標準定弦時照檔案；否則由程式推算指法，並標示「指法由程式推算」。檔案用 [alphaTab](https://github.com/CoderLine/alphaTab)（MPL-2.0，只用匯入功能，開 TAB 檔時才載入）讀取；最近開過的檔案存在這台裝置（IndexedDB `arpeglow-tab-files`）；使用者登入時以私人方式同步到帳號 |
 
 和弦譜是純文字，取 ChordPro 的一小部分（完整語法見 `packages/midi-core/src/chordSheet.ts`）：
 
@@ -232,7 +236,7 @@ rubato、無固定節拍、漂移超過約 3% 時都會這樣；慢慢漂移的�
 - 以檔案內容當 key：同一個檔案再開一次只更新名稱和開啟時間，不會重複。清單依最近開啟排序，每首可以刪除。
 - 錄音另外保留原始資料，重新開啟時預覽仍套用延音踏板，也能再下載 .mid。
 - 最多 200 首；存滿時新的不會存，會顯示提示。
-- 只存在這個瀏覽器，**不會上傳到伺服器**；清除瀏覽器資料、換瀏覽器或用無痕模式都看不到。瀏覽器不支援或打不開 IndexedDB 時不顯示清單，其他功能照常。
+- 只存在這個瀏覽器，**不會上傳到伺服器**，除非使用者登入，那時曲子會以私人方式同步到自己的帳號。沒登入時，清除瀏覽器資料、換瀏覽器或用無痕模式都看不到。瀏覽器不支援或打不開 IndexedDB 時不顯示清單，其他功能照常。
 - 瀏覽器可能自行清掉網站資料：儲存空間不足時會清除；**Safari** 在使用 Safari 的 7 天內沒有開過本站（有點擊或打字），就會刪除本站的 IndexedDB 等資料。重要的曲子請另外保留檔案。
 
 | 功能 | 說明 |
@@ -244,7 +248,7 @@ rubato、無固定節拍、漂移超過約 3% 時都會這樣；慢慢漂移的�
 | 用麥克風彈 | 沒有 MIDI 琴時，按「開啟麥克風」，哼唱、口哨，或吹奏直笛、長笛、單音弦樂。音高要穩定約 70 ms 才當成按鍵，然後走和實體琴同一條路：亮鍵、內建鋼琴、錄音、跟彈。一次只認一個音（音域約 C2–C7），和弦要一個一個彈；同一個音要再彈一次，中間要安靜約 70 ms。已經按住的音要偏離約 70 音分才會跳到隔壁鍵，顫音不會被算成錯音。預設用鋼琴音色發聲，請戴耳機，否則麥克風會聽到鋼琴再算成你彈的；可以關掉（記在 `localStorage` 的 `yt2midi.micMonitor`）。Safari、iPhone／iPad 也能用。需要允許麥克風，而且要在 HTTPS 或 localhost |
 | 播放到琴 | 選了輸出裝置後，預覽播放可以用接上的琴、內建音色或兩個一起，音符照播放器的時間軸送出。暫停、拖動進度、停止、播完、換裝置或拔掉、離開頁面時，都會對每個還按著的音送 note off，再送放開踏板（CC64 = 0）和 all notes off（CC123） |
 | 跟彈練習 | 播放會停在下一組音，等你在琴上彈對才繼續；和弦要整組都按過才算。彈錯的鍵標紅，放開才消失。可以練雙手、右手或左手：中央 C（60）以上是右手，和瀑布的顏色分法相同。練完顯示正確率、一次就彈對的組數、彈對與彈錯的音數和用時 |
-| 練習紀錄 | 同意隱私權政策後，每次練完的分數會存到伺服器（不需要登入），練完的結果下方列出這首曲子的最佳成績、正確率趨勢與最近幾次。一台電腦可以有多個練習人，暱稱選填；「練習紀錄」頁（`/practice`）看所有曲子。最後一次練習後保留 365 天，可在隱私權政策頁刪除 |
+| 練習紀錄 | 同意隱私權政策後，每次練完的分數會存到伺服器（不需要登入），練完的結果下方列出這首曲子的最佳成績、正確率趨勢與最近幾次。一台電腦可以有多個練習人，暱稱選填；「練習紀錄」頁（`/practice`）看所有曲子。最後一次練習後保留 365 天，可在隱私權政策頁刪除。登入後，這個瀏覽器的練習人會歸到帳號（`POST /api/account/claim`），保留到刪除帳號為止 |
 | 錄音 | 「錄下我的彈奏」會錄下音符、力度與延音踏板。錄完在預覽裡播放、看瀑布與樂譜，「下載 .mid」下載檔案：和轉譜下載一樣分左右手兩軌，兩軌都寫 CC64，速度用 `tempo.ts` 偵測（不可信時用 120；速度只決定檔案的拍子格線，音符時間不變） |
 
 程式：`packages/midi-core/src/` 裡的 `midiDevice.ts`（訊息解析、按鍵與踏板狀態、裝置管理）、`pitchInput.ts`（麥克風單音：YIN 估頻與 note on / off）、`midiOut.ts`（輸出排程與全部放開）、`practice.ts`、`recording.ts`、`songLibrary.ts`（我的曲子）；`web/src/transcribe/` 裡的 `midiAccess.ts`（Web MIDI 存取）、`songStore.ts`（IndexedDB 儲存）、`screenPiano.ts`（螢幕鍵盤）、`computerKeys.ts`（電腦鍵盤彈奏）、`micPitch.ts`（麥克風）、`MicPitchPanel.tsx`、`MidiDevicePanel.tsx`、`PracticePanel.tsx`、`MidiRecorder.tsx`、`MySongs.tsx`。純邏輯都有單元測試，用假的 `MIDIAccess` 和合成正弦波。
@@ -443,6 +447,7 @@ docker compose exec db sh -c 'cat "$PGDATA"/log/*.log'
 | 限制 | 預設值 | 設定 |
 |---|---|---|
 | 每個 IP 的 `/api` 請求數 | 120 次 / 分鐘 | `RATE_LIMIT_API_PER_MIN` |
+| 每個 IP 開始登入、登入導回的次數（選用登入） | 各 20 次 / 15 分鐘 | `RATE_LIMIT_AUTH_PER_15MIN` |
 | 每個 IP 的搜尋次數（含快取命中） | 20 次 / 分鐘 | `RATE_LIMIT_SEARCH_PER_MIN` |
 | 每個 IP **真的打到 YouTube** 的新搜尋 | 10 次 / 小時、30 次 / 天 | `RATE_LIMIT_YOUTUBE_PER_HOUR` / `_PER_DAY` |
 | 每個 IP 的檢舉次數 | 5 次 / 小時 | `RATE_LIMIT_REPORT_PER_HOUR` |
@@ -553,7 +558,7 @@ SSRF 防護：
 |---|---|
 | `/about` | 關於本站與免責聲明 |
 | `/terms` | 服務條款：同意 YouTube 服務條款、第三方連結免責、音檔轉 MIDI 的使用者責任、檢舉下架程序 |
-| `/privacy` | 隱私權政策：依 YouTube API 開發者政策 III.A.2 的要求項目撰寫，並提供自行刪除紀錄的按鈕 |
+| `/privacy` | 隱私權政策：依 YouTube API 開發者政策 III.A.2 的要求項目撰寫，並提供自行刪除匿名紀錄的按鈕。也說明選用登入：帳號存什麼、私人同步、保存期限、匯出與刪除帳號 |
 
 其他相關功能：
 - **第一次進站**：會跳出同意視窗，要求同意本站條款、YouTube 服務條款，以及本站和 Google 的隱私權政策。同意前：
@@ -563,6 +568,17 @@ SSRF 防護：
   - 法律頁面可以正常閱讀。
 - **頁尾**：一直顯示免責聲明和各政策連結。
 - **條款有重大修改時**：遞增 `CONSENT_VERSION`，所有人會被要求重新同意。
+
+### 登入與隱私
+
+登入是選用的，要設定 `PUBLIC_ORIGIN` 與登入方式才會開啟（`docs/account-sync-design.md`）。隱私權政策與服務條款已經寫進去，用「如果你登入」的說法：
+- **身分**：OpenID Connect，只要求 `openid` 權限。本站只拿到登入服務的帳號識別碼，不會收到 Email、姓名或大頭貼。帳號與 session 都不存 IP 或 User-Agent。
+- **私人空間**：和弦譜、和弦練習紀錄、「我的曲子」（MIDI 與音符資料，不存聲音）、TAB 檔與瀏覽紀錄會同步到帳號，只有本人讀得到。處理權利人通知時，管理者只能用完整的帳號代號查一個帳號，看到和弦譜、曲子、TAB 檔的標題、大小與時間，看不到內容。沒有分享、沒有公開網址、不跨帳號去重。沒登入時一切照舊只在裝置上。
+- **鋼琴跟彈**：登入後，這個瀏覽器的匿名練習人會歸到帳號。登入時練習人屬於帳號（20 個上限以帳號計）；沒登入時只看得到這個瀏覽器的匿名練習人。
+- **保存期限**：v1 帳號資料不會自動刪除（沒有 Email 可以事先通知）；365 天的跟彈練習清除只套用在匿名練習人。資料庫每天備份到 VM 以外，保留 7 天。
+- **使用者自主**：匯出，以及刪除帳號（`POST /api/account/delete`）：在一個 transaction 裡刪除帳號、session、登入方式、同步資料與練習人。「刪除我的使用紀錄」只刪匿名的資料。
+- **著作權**：條款加上使用者保證有權保存同步的內容、同步內容透過既有檢舉管道通知及取下，以及終止反覆侵權者的帳號。
+- **上線前**：調高 `consentVersion` 線上設定（env `CONSENT_VERSION`，見[稽核紀錄與線上設定](#稽核紀錄與線上設定)），讓所有訪客重新同意新的政策。
 
 營運者資訊從環境變數讀取。**沒有設定時，頁面會用紅字顯示「未設定」，程式不會自己編造：**
 - `OPERATOR_NAME`：營運者名稱
@@ -577,6 +593,7 @@ SSRF 防護：
 > - 連結層級的下架，與 III.I.4（不得移除 API Data 中的連結）之間的關係。
 > - 檢舉紀錄與封鎖清單會**無限期**保留影片 ID 和連結（為了持續執行下架），這和 III.E.4 的 30 天規則之間的關係。
 >   `events` 裡的影片 ID 和連結 30 天後會清除，只保留事件種類與時間。
+> - 選用登入與雲端同步：服務條款第 5 條，以及第 7 條中使用者內容的下架與反覆侵權，是以我國《著作權法》第六章之一的網路服務提供者責任限制（安全港）為依據。開放登入前，請熟悉台灣著作權法的人確認文字。
 > - 尚未處理 YouTube API 服務條款 9.2 要求的**歐盟使用者同意政策**（EU User Consent Policy）。如果服務對象包含歐盟使用者，需要另外處理。
 
 ## 公開上線檢查清單
@@ -605,7 +622,7 @@ SSRF 防護：
   例外：**管理後台會記錄管理者的操作與 IP**（稽核紀錄與 session），訪客不受影響。
 - **個資**：唯一的個資是使用者在檢舉表單中**自願填寫**的聯絡方式，結案一年後自動清除。
 - **保存期限**：使用紀錄保存 `EVENTS_RETENTION_DAYS` 天（預設 400）後自動刪除。
-- **自行刪除**：使用者可在隱私權政策頁面按「刪除我的使用紀錄」，立即刪除自己的紀錄（`POST /api/privacy/delete`）。
+- **自行刪除**：使用者可在隱私權政策頁面按「刪除我的使用紀錄」，立即刪除自己的紀錄（`POST /api/privacy/delete`）。只刪**匿名**的資料（使用紀錄與沒有帳號的練習人）；帳號的資料要刪除帳號才會刪。
 清除瀏覽器資料、換瀏覽器或用無痕模式，都會被算成新的訪客。
 
 ### 時間一律用 UTC
@@ -669,7 +686,11 @@ GROUP BY 1 ORDER BY 2 DESC;
 | GET | `/api/admin/whoami` | 伺服器看到的用戶端 IP，用來檢查 `TRUST_PROXY` 🔒 |
 | GET | `/api/config` | 網站與營運者設定（法律頁面用） |
 | POST | `/api/reports` | 使用者檢舉 |
-| POST | `/api/privacy/delete` | 使用者刪除自己的使用紀錄 |
+| POST | `/api/privacy/delete` | 使用者刪除自己的匿名使用紀錄（不含帳號資料） |
+| POST | `/api/account/claim` | Header `X-Visitor-Id`。把這個瀏覽器的匿名練習人歸到登入的帳號；可重複呼叫。回傳 `{practicePlayers}` |
+| POST | `/api/account/delete` | Body `{"confirm":"DELETE"}`。刪除登入的帳號與它擁有的一切，清掉 session cookie；204。沒帶確認字樣回 400 `CONFIRM_REQUIRED` |
+| GET | `/api/account/notices` | 登入帳號的站內通知（下架等），`{items, unread}` |
+| POST | `/api/account/notices/:id/read` | 把自己的一則通知標成已讀；204 |
 | GET | `/api/admin/reports?status=open` | 檢舉清單 🔒 |
 | POST | `/api/admin/reports/:id/resolve` | 結案（封鎖或駁回）🔒 |
 | GET / POST | `/api/admin/blocklist` | 封鎖清單 / 直接封鎖 🔒 |
@@ -680,6 +701,8 @@ GROUP BY 1 ORDER BY 2 DESC;
 | GET / POST | `/api/admin/users`… | 管理者帳號 🔒 |
 | GET | `/api/admin/audit` | 稽核紀錄 🔒 |
 | GET / PUT / DELETE | `/api/admin/settings/:key` | 線上設定 🔒 |
+| GET | `/api/admin/accounts/:id` | 用完整的帳號代號查一個使用者帳號：同步的和弦譜、曲子、TAB 檔的 metadata（看不到內容）、下架紀錄、通知 🔒 |
+| POST | `/api/admin/accounts/:id/takedown`、`lift`、`close` | 依權利人通知移除項目（使用者會收到站內通知）、解除移除、停用重複侵權的帳號 🔒 |
 
 🔒 = 需要管理後台登入後的 session cookie（`docs/admin-design.md`）
 

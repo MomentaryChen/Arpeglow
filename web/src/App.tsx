@@ -27,6 +27,8 @@ import { getProfile, type ProfileId } from '@arpeglow/midi-core/instrumentProfil
 import { InstrumentMenu } from './components/InstrumentMenu';
 import { InstrumentPicker } from './components/InstrumentPicker';
 import { ModeGate } from './components/ModeGate';
+import { AccountMenu } from './account/AccountMenu';
+import { recordOpen } from './history/record';
 
 /** lazy() 再加上 preload()：滑鼠移到連結上就先開始下載，點下去時多半已經載好 */
 type PreloadPage<T extends ComponentType<any>> = LazyExoticComponent<T> & { preload: () => void };
@@ -56,6 +58,10 @@ const FindSheetsPage = lazyPage(() => import('./chords/FindSheetsPage').then((m)
 const ChordPlayPage = lazyPage(() => import('./chords/ChordPlayPage'));
 const TunerPage = lazyPage(() => import('./tuner/TunerPage'));
 const TabPracticePage = lazyPage(() => import('./tab/TabPracticePage'));
+// 帳號頁（選用登入）：只有登入的人會打開
+const AccountPage = lazyPage(() => import('./account/AccountPage'));
+// 首頁的「最近看過」：讀 IndexedDB，另外打包
+const RecentlyViewed = lazy(() => import('./history/RecentlyViewed'));
 
 /** 頂端選單的連結：滑鼠移上去或用鍵盤移到時先下載該頁 */
 const preloadOn = (page: { preload: () => void }) => ({ onPointerEnter: page.preload, onFocus: page.preload });
@@ -117,6 +123,8 @@ function PublicApp() {
   const { profile, chosen } = useInstrument();
   const chordMode = profile.mode === 'chords';
   const [config, setConfig] = useState<SiteConfig | null>(null);
+  /** 有開放登入（頁尾的說法跟著變） */
+  const signinOffered = (config?.account?.providers?.length ?? 0) > 0;
   const [consented, setConsented] = useState(false);
   /** 尚未同意就按了搜尋：先記住關鍵字，同意後自動搜尋 */
   const [pendingQuery, setPendingQuery] = useState<string | null>(null);
@@ -209,8 +217,11 @@ function PublicApp() {
   function select(v: VideoResult) {
     setSelected(v);
     openSheet();
-    // YouTube 政策：「為兒童打造」的影片必須關閉追蹤
-    if (!v.madeForKids) track({ type: 'video_select', videoId: v.id });
+    // YouTube 政策：「為兒童打造」的影片必須關閉追蹤（也不記進「最近看過」）
+    if (!v.madeForKids) {
+      track({ type: 'video_select', videoId: v.id });
+      recordOpen('video', v.id, decodeHtml(v.title));
+    }
   }
 
   async function run(q: string, pageToken?: string) {
@@ -385,6 +396,10 @@ function PublicApp() {
       <Loading label="載入調音器…">
         <TunerPage />
       </Loading>
+    ) : path === '/account' ? (
+      <Loading label="載入帳號…">
+        <AccountPage />
+      </Loading>
     ) : null);
   // 首頁空閒時是練習的正門，不把「取得曲子」標成使用中；有搜尋結果才算在找曲子
   const findingSong = !standalone && !!query;
@@ -465,6 +480,7 @@ function PublicApp() {
               <GitHubIcon size={18} />
             </a>
             <ThemeToggle />
+            <AccountMenu />
           </div>
         </div>
       </header>
@@ -477,7 +493,10 @@ function PublicApp() {
         {standalone ??
           (isHome && chordMode ? (
             <Loading label="載入中…">
-              <ChordHome profile={profile} />
+              <ChordHome
+                profile={profile}
+                recent={<RecentlyViewed chords />}
+              />
             </Loading>
           ) : isHome ? (
             <>
@@ -489,6 +508,9 @@ function PublicApp() {
                 onExample={search}
                 top={!chosen && <InstrumentPicker onSelect={chooseInstrument} />}
               />
+              <Suspense fallback={null}>
+                <RecentlyViewed onVideo={search} />
+              </Suspense>
               {/* 同意前不載入任何 API 內容（推薦影片、縮圖、播放器），也不在裝置上產生 ID */}
               {consented && (
                 <section className="results">
@@ -644,12 +666,19 @@ function PublicApp() {
 
       <footer className="footer">
         <div className="container">
+          {/* 開放登入時（/api/config 有 provider）才提到登入與同步；關閉時維持原本的說法 */}
           {chordMode ? (
-            <p>本站不儲存任何音樂檔案。和弦圖與練習都在你的瀏覽器裡進行。</p>
+            signinOffered ? (
+              <p>和弦圖與練習都在你的瀏覽器裡進行。你的譜只存在這台裝置；登入後才會同步到你的帳號，只有你看得到。</p>
+            ) : (
+              <p>本站不儲存任何音樂檔案。和弦圖與練習都在你的瀏覽器裡進行。</p>
+            )
           ) : (
             <p>
-              本站為搜尋與導連工具，不儲存任何 MIDI 或音樂檔案。連結來自第三方公開資訊，本站不保證其授權狀態。影片與搜尋結果由
-              YouTube 提供。
+              {signinOffered
+                ? '本站為搜尋與導連工具，不託管、不轉載任何 MIDI 或音樂檔案；你的檔案只存在這台裝置，登入後才會同步到你的帳號，只有你看得到。'
+                : '本站為搜尋與導連工具，不儲存任何 MIDI 或音樂檔案。'}
+              連結來自第三方公開資訊，本站不保證其授權狀態。影片與搜尋結果由 YouTube 提供。
             </p>
           )}
           <nav>

@@ -36,6 +36,7 @@ import {
 } from '@arpeglow/midi-core/playAlong';
 import { PlayEngine } from './playEngine';
 import type { StrumSong } from '@arpeglow/midi-core/strummer';
+import { recordOpen } from '../history/record';
 import { resolveSource, sourceFromSearch, type PlayableSource, type ResolveResult } from './playSource';
 import { sheetStore } from './sheetStore';
 import { ListenPanel, TimingBadge } from './ListenPanel';
@@ -88,7 +89,12 @@ export default function ChordPlayPage() {
   useEffect(() => {
     let live = true;
     setResult(null);
-    resolveSource(ref).then((r) => live && setResult(r));
+    resolveSource(ref).then((r) => {
+      if (!live) return;
+      setResult(r);
+      // 「最近看過」：示範曲或我的和弦譜
+      if (r.status === 'ok') recordOpen(r.source.kind === 'demo' ? 'demo' : 'chordSheet', r.source.id, r.source.title);
+    });
     return () => {
       live = false;
     };

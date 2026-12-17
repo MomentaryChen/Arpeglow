@@ -1,11 +1,13 @@
 /**
- * 和弦跟彈的練習紀錄：存在瀏覽器的 IndexedDB，只在這台裝置上，不會上傳。
+ * 和弦跟彈的練習紀錄：存在瀏覽器的 IndexedDB。沒登入時只在這台裝置上；登入並開啟同步後，
+ * 也會私人保存在伺服器上，只有自己看得到（docs/account-sync-design.md §7）。
  *
  * 資料庫 `arpeglow-chord-practice`、版本 1、object store `sessions`、keyPath `id`，沒有索引
  * （紀錄不多，全部讀出來再篩）。打不開 IndexedDB 時改用記憶體版：重新整理就沒了。
  * 只有「練習」會留紀錄；「試聽」不留。
  */
 import type { ToleranceId } from './listenTiming';
+import { noteLocalWrite } from '../sync/hooks';
 
 export interface PracticeSession {
   id: string;
@@ -84,6 +86,7 @@ export class PracticeStore {
     if (s.onTimePct === undefined) delete s.onTimePct;
     if (s.tolerance === undefined) delete s.tolerance;
     await this.backend.put(s);
+    noteLocalWrite('chordPractice', s.id, 'put');
     return s;
   }
 
@@ -104,13 +107,16 @@ export class PracticeStore {
     return summarize(await this.backend.getAll());
   }
 
-  delete(id: string): Promise<void> {
-    return this.backend.delete(id);
+  async delete(id: string): Promise<void> {
+    await this.backend.delete(id);
+    noteLocalWrite('chordPractice', id, 'remove');
   }
 
-  /** 清除全部（包括已經刪掉的和弦譜留下的紀錄） */
-  clear(): Promise<void> {
-    return this.backend.clear();
+  /** 清除全部（包括已經刪掉的和弦譜留下的紀錄）；有同步時雲端上的也一起刪 */
+  async clear(): Promise<void> {
+    const ids = (await this.backend.getAll()).map((s) => s.id);
+    await this.backend.clear();
+    for (const id of ids) noteLocalWrite('chordPractice', id, 'remove');
   }
 }
 
@@ -190,20 +196,27 @@ export class IdbSessionBackend implements SessionBackend {
   }
 }
 
+let backend: Promise<{ backend: SessionBackend; persistent: boolean }> | null = null;
 let shared: Promise<PracticeStore> | null = null;
 const listeners = new Set<() => void>();
 
-/** 全站共用的練習紀錄；IndexedDB 打不開就退回記憶體版（persistent = false） */
-export function practiceStore(): Promise<PracticeStore> {
-  shared ??= (async () => {
+/** 底層儲存（同步引擎用，寫入不會排進同步佇列）；IndexedDB 打不開就退回記憶體版 */
+export function practiceBackend(): Promise<{ backend: SessionBackend; persistent: boolean }> {
+  backend ??= (async () => {
     try {
       if (typeof indexedDB === 'undefined') throw new Error('no indexedDB');
-      return new PracticeStore(await IdbSessionBackend.open(), true);
+      return { backend: await IdbSessionBackend.open(), persistent: true };
     } catch (e) {
       console.warn('[chord-practice] IndexedDB unavailable, using memory', e);
-      return new PracticeStore(new MemorySessionBackend(), false);
+      return { backend: new MemorySessionBackend(), persistent: false };
     }
   })();
+  return backend;
+}
+
+/** 全站共用的練習紀錄；IndexedDB 打不開就退回記憶體版（persistent = false） */
+export function practiceStore(): Promise<PracticeStore> {
+  shared ??= practiceBackend().then(({ backend, persistent }) => new PracticeStore(backend, persistent));
   return shared;
 }
 
