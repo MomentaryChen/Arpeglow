@@ -66,10 +66,10 @@ async function expectMidiOnlyAsFileType(page: Page) {
 }
 
 test.describe('TAB 指彈', () => {
-  test('和弦模式首頁與練習頁有 TAB 指彈的入口', async ({ page }) => {
+  test('練習頁有 TAB 指彈的入口', async ({ page }) => {
     await setup(page);
-    await page.goto('/');
-    await page.getByRole('link', { name: '先玩示範曲 →' }).click();
+    await page.goto('/chords');
+    await page.getByTestId('practice-path-tab').getByRole('link', { name: '先玩示範曲' }).click();
     await expect(page).toHaveURL(/\/tab\?demo=1$/);
     await expect(page.getByRole('heading', { level: 1, name: 'TAB 指彈' })).toBeVisible();
     await expect(page.locator('.song-stage .count')).toHaveText(/歡樂頌/);

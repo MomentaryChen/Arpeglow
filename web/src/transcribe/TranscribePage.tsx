@@ -69,13 +69,6 @@ function ensureRollInSavedViews(): boolean {
   }
 }
 
-/** 我的曲子在 MIDI 試聽的「開啟檔案」分頁：先把記住的分頁設成它（key 同 MidiPreviewPage.tsx 的 TAB_KEY） */
-function showMySongsTab() {
-  try {
-    localStorage.setItem('yt2midi.midiTab', 'file');
-  } catch {}
-}
-
 type SaveState = { kind: 'idle' | 'saving' | 'saved' } | { kind: 'error'; message: string };
 
 type Stage =
@@ -85,7 +78,7 @@ type Stage =
   | { kind: 'error'; message: string };
 
 const STEPS = ['選擇音檔', 'AI 轉譜', '試聽與下載'];
-/** 吉他、烏克麗麗模式：轉完存到我的曲子，到 TAB 練習練 */
+/** 吉他、烏克麗麗模式：轉完存到我的曲子，到 TAB 指彈練 */
 const STRING_STEPS = ['選擇音檔', 'AI 轉譜', '試聽與練習'];
 const STRING_NAMES = { guitar: '吉他', ukulele: '烏克麗麗' } as const;
 
@@ -118,7 +111,7 @@ interface StartOptions {
  */
 export default function TranscribePage() {
   const search = useSearch();
-  /** 網站目前的樂器：吉他、烏克麗麗模式也能轉譜（不用先換到鋼琴），轉完到 TAB 練習練 */
+  /** 網站目前的樂器：吉他、烏克麗麗模式也能轉譜（不用先換到鋼琴），轉完到 TAB 指彈練 */
   const { profile } = useInstrument();
   const stringKind = stringKindOf(profile.id);
   const instName = stringKind ? STRING_NAMES[stringKind] : '';
@@ -403,13 +396,13 @@ export default function TranscribePage() {
       if (r.status === 'full') {
         setSave({
           kind: 'error',
-          message: `我的曲子已經存滿 ${MAX_SONGS} 首，請先到${stringKind ? '「TAB 練習」' : '練習頁'}的「我的曲子」刪掉一些`,
+          message: `我的曲子已經存滿 ${MAX_SONGS} 首，請先到${stringKind ? '「TAB 指彈」' : '練習頁'}的「我的曲子」刪掉一些`,
         });
         return;
       }
       notifySongsChanged();
       setSave({ kind: 'saved' });
-      // 吉他、烏克麗麗：直接到 TAB 練習打開這一首
+      // 吉他、烏克麗麗：直接到 TAB 指彈打開這一首
       if (stringKind) navigate(tabSongHref(r.meta.key));
     } catch (e) {
       console.warn('[songs] save failed', e);
@@ -441,7 +434,7 @@ export default function TranscribePage() {
         </h1>
         {stringKind ? (
           <p>
-            上傳你自己擁有或有權使用的音檔，或貼上 YouTube 影片網址錄下它的聲音，在瀏覽器裡用 AI 轉譜；存到我的曲子後，在「TAB 練習」用{instName}練。
+            上傳你自己擁有或有權使用的音檔，或貼上 YouTube 影片網址錄下它的聲音，在瀏覽器裡用 AI 轉譜；存到我的曲子後，在「TAB 指彈」用{instName}練。
             {instName}等單一樂器的獨奏效果最好；有人聲、鼓的混音轉出來會比較雜。
           </p>
         ) : (
@@ -456,7 +449,7 @@ export default function TranscribePage() {
         </p>
         {stringKind ? (
           <p className="cross">
-            已經有 TAB 或 MIDI 檔？到 <Link to="/tab">TAB 練習</Link> 直接開。
+            已經有 TAB 或 MIDI 檔？到 <Link to="/tab">TAB 指彈</Link> 直接開。
           </p>
         ) : (
           <p className="cross">
@@ -613,7 +606,7 @@ export default function TranscribePage() {
                     className="btn"
                     onClick={() => void saveToLibrary()}
                     disabled={notes.length === 0 || save.kind === 'saving' || save.kind === 'saved'}
-                    title={`存在這個瀏覽器裡，然後到「TAB 練習」用${instName}練；之後也能在那裡的「我的曲子」再打開`}
+                    title={`存在這個瀏覽器裡，然後到「TAB 指彈」用${instName}練；之後也能在那裡的「我的曲子」再打開`}
                   >
                     {save.kind === 'saved' ? '✓ 已存到我的曲子' : save.kind === 'saving' ? '儲存中…' : '🎸 存到我的曲子，用 TAB 練'}
                   </button>
@@ -625,7 +618,7 @@ export default function TranscribePage() {
               {save.kind === 'saved' && !stringKind && (
                 <div className="muted small">
                   到{' '}
-                  <Link to="/midi" onClick={showMySongsTab}>
+                  <Link to="/midi">
                     練習
                   </Link>{' '}
                   的「我的曲子」開啟練習
@@ -647,7 +640,7 @@ export default function TranscribePage() {
 
           {stringKind ? (
             /*
-             * 吉他、烏克麗麗：試聽用指板與 TAB 捲軸（跟 TAB 練習同一套），不顯示鋼琴的編輯。
+             * 吉他、烏克麗麗：試聽用指板與 TAB 捲軸（跟 TAB 指彈同一套），不顯示鋼琴的編輯。
              * 卷簾畫的是編成這把琴的音（旋律、和弦），跟轉譜結果的順序對不上，所以不能在這裡改音
              */
             <MidiPreview

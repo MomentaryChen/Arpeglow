@@ -6,7 +6,7 @@ function centsText(cents: number): string {
   return cents > 0 ? `高 ${cents} 音分` : `低 ${-cents} 音分`;
 }
 
-/** 「彈奏 / 錄音」裡的麥克風。頁面卸下時由 MidiPreviewPage 關掉 */
+/** 麥克風開關與音高顯示（接琴面板、TAB 練習頁用）。鋼琴練習頁卸下時由 MidiPreviewPage 關掉 */
 export function MicPitchPanel() {
   const s = useMicPitch();
 

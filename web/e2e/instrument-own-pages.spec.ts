@@ -29,15 +29,17 @@ const STRINGS = [
 ] as const;
 
 for (const inst of STRINGS) {
-  test(`${inst.label}模式：導覽列有 TAB 練習，/tab 先玩示範曲、跟彈練習有 TAB 跑道（${inst.strings} 弦），沒有模式提示`, async ({ page }) => {
+  test(`${inst.label}模式：從「練習」進 TAB 指彈，/tab 先玩示範曲、跟彈練習有 TAB 跑道（${inst.strings} 弦），沒有模式提示`, async ({ page }) => {
     await seed(page, { 'yt2midi.instrument': inst.id });
     await page.goto('/');
-    const tabLink = nav(page).getByRole('link', { name: 'TAB 練習' });
-    await expect(tabLink).toHaveAttribute('href', '/tab');
-    await expect(nav(page).getByRole('link', { name: '練習', exact: true })).toHaveAttribute('href', '/chords');
-    await tabLink.click();
+    const practiceLink = nav(page).getByRole('link', { name: '練習', exact: true });
+    await expect(practiceLink).toHaveAttribute('href', '/chords');
+    // TAB 指彈不在導覽列：從練習頁的 TAB 指彈卡片進去，導覽列的「練習」維持使用中
+    await expect(nav(page).getByRole('link', { name: /TAB/ })).toHaveCount(0);
+    await practiceLink.click();
+    await page.getByTestId('practice-path-tab').getByRole('link', { name: '開自己的譜' }).click();
     await expect(page).toHaveURL(/\/tab$/);
-    await expect(tabLink).toHaveClass(/active/);
+    await expect(practiceLink).toHaveClass(/active/);
     await expect(gate(page)).toHaveCount(0);
 
     // 示範曲在最前面，按一下就能玩
@@ -61,14 +63,14 @@ for (const inst of STRINGS) {
   });
 }
 
-test('鋼琴模式：/midi 沒有「練習樂器」，導覽列沒有 TAB 練習', async ({ page }) => {
+test('鋼琴模式：/midi 沒有「練習樂器」，導覽列沒有 TAB', async ({ page }) => {
   await seed(page, { 'yt2midi.instrument': 'piano' });
   await page.goto('/midi');
   await expect(page.locator('.fall canvas')).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole('radiogroup', { name: '練習哪隻手' })).toBeVisible();
   await expect(page.getByRole('radiogroup', { name: '練習樂器' })).toHaveCount(0);
   await expect(page.locator('.tab-lane')).toHaveCount(0);
-  await expect(nav(page).getByRole('link', { name: 'TAB 練習' })).toHaveCount(0);
+  await expect(nav(page).getByRole('link', { name: /TAB/ })).toHaveCount(0);
   await expect(moved(page)).toHaveCount(0);
 });
 
@@ -83,7 +85,7 @@ for (const inst of STRINGS) {
     await expect(page).toHaveURL(/\/tab$/);
     await expect(page.locator('.app')).toHaveAttribute('data-instrument', inst.id);
     await expect(page.locator('.app')).toHaveAttribute('data-mode', 'chords');
-    await expect(nav(page).getByRole('link', { name: 'TAB 練習' })).toHaveClass(/active/);
+    await expect(nav(page).getByRole('link', { name: '練習', exact: true })).toHaveClass(/active/);
     await expect(gate(page)).toHaveCount(0);
     expect(await oldKey(page)).toBeNull();
 
@@ -161,13 +163,12 @@ test.describe('手機 360px', () => {
   test.use({ ...pixel7, viewport: { width: 360, height: 780 } });
 
   for (const inst of STRINGS) {
-    test(`${inst.label}模式：導覽列一行放得下「TAB」，沒有橫向捲動`, async ({ page }) => {
+    test(`${inst.label}模式：導覽列（練習、找譜、調音器、紀錄）一行放得下，沒有橫向捲動`, async ({ page }) => {
       await seed(page, { 'yt2midi.instrument': inst.id });
       await page.goto('/tab');
       await expect(page.getByRole('button', { name: '先玩示範曲' })).toBeVisible({ timeout: 20_000 });
-      const link = nav(page).getByRole('link', { name: 'TAB 練習' });
-      await expect(link).toBeVisible();
-      expect((await link.innerText()).trim()).toBe('TAB');
+      for (const name of ['練習', '找譜', '調音器', '紀錄']) await expect(nav(page).getByRole('link', { name, exact: true })).toBeVisible();
+      await expect(nav(page).getByRole('link', { name: '練習', exact: true })).toHaveClass(/active/);
       // 標誌、導覽列、樂器按鈕在同一行：上緣差不到一行的高度
       const spread = await page.evaluate(() => {
         const tops = [...document.querySelectorAll('.topbar-inner > *')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => e.getBoundingClientRect().top);

@@ -276,7 +276,7 @@ export function FindSheetsPage({ profile }: { profile: InstrumentProfile }) {
     <div className="find-sheets" data-testid="find-sheets">
       <header className="fs-head">
         <p className="chord-crumb">
-          <Link to="/chords">← 和弦練習</Link>
+          <Link to="/chords">← 練習</Link>
         </p>
         <h1>找{instrumentLabel}譜</h1>
         <p className="fs-lead">
