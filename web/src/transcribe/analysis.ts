@@ -129,23 +129,30 @@ export function placeBars(notes: Note[], bpm: number): { origin: number; num: nu
   return { origin: alignToSixteenths(notes, best.origin, beat), num: best.num };
 }
 
+/** 把 origin 挪到週期 period、相位 phase 的格線上最近的那一條（挪動不超過半個週期） */
+function snapTo(origin: number, period: number, phase: number): number {
+  let shift = (phase - origin) % period;
+  if (shift >= period / 2) shift -= period;
+  else if (shift < -period / 2) shift += period;
+  return origin + shift;
+}
+
 /**
  * 把第一拍的位置微調到十六分音符格線的正中間（樂譜的量化用這個格線，buildScore → quantizeNote）。
  * 拍層的相位是起音點在一拍裡的加權平均，不一定在格線上：例如附點八分 + 十六分（每拍第 1、4 個十六分音符）
  * 平均起來剛好落在兩條格線中間，所有的音都卡在四捨五入的邊界，同一個和弦被拆成兩格、左右手對不齊。
- * 十六分音符層的相位直接就是格線的位置；只挪不到半個十六分音符，拍號與哪一拍是第一拍都不變。
- * 十六分音符層不集中（例如三連音為主）時不動。
+ * 1. 拍層的集中度太低（平穩的八分音符，正拍只比反拍稍重）時，拍層的平均會被零星的十六分音符拉偏超過半個
+ *    十六分音符，直接對十六分音符格線會對到隔壁那一條。這時先對到八分音符格線（與 tempo.ts phaseOf 同一個判斷，
+ *    MIDI 匯出的格線也是這樣找的），挪動不超過一個十六分音符。
+ * 2. 再對到十六分音符格線，挪動不超過半個十六分音符。十六分音符層不集中（例如三連音為主）時不動。
+ * 兩步加起來也不到半拍，拍號與哪一拍是第一拍都不變。
  * 用每個音各自的起音時間，不用合併後的起音點：合併後取的是最早的那個音，和弦越大越偏早。
  */
 function alignToSixteenths(notes: Note[], origin: number, beat: number): number {
-  const sixteenth = beat / 4;
-  const { r, phase } = sync(
-    notes.map((n) => ({ t: n.start, w: 0.3 + n.velocity, bass: 0 })),
-    sixteenth,
-  );
-  if (r < MIN_SIXTEENTH_SYNC) return origin;
-  let shift = (phase - origin) % sixteenth;
-  if (shift >= sixteenth / 2) shift -= sixteenth;
-  else if (shift < -sixteenth / 2) shift += sixteenth;
-  return origin + shift;
+  const events = notes.map((n) => ({ t: n.start, w: 0.3 + n.velocity, bass: 0 }));
+  const beatLevel = sync(events, beat);
+  const half = sync(events, beat / 2);
+  if (beatLevel.r < 0.5 * half.r) origin = snapTo(origin, beat / 2, half.phase);
+  const sixteenth = sync(events, beat / 4);
+  return sixteenth.r < MIN_SIXTEENTH_SYNC ? origin : snapTo(origin, beat / 4, sixteenth.phase);
 }

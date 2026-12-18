@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { estimateKey, placeBars } from './analysis.ts';
-import { detectTempo } from '@arpeglow/midi-core/tempo';
+import { detectTempo, estimatePhase } from '@arpeglow/midi-core/tempo';
 import { buildScore, quantizeNote } from '@arpeglow/midi-core/score';
 import { assumedTiming } from '@arpeglow/midi-core/timing';
 import { buildSteps } from '@arpeglow/midi-core/practice';
@@ -194,6 +194,19 @@ const gridSongs: GridSong[] = [
       put(bar * 12 + 9, [76 + root, 79 + root, 84 + root], 1, 0.6);
     }
   }, 32),
+  // 平穩的八分音符（正拍只比反拍稍重），偶爾在拍子最後一個十六分音符多一個音：拍層的集中度弱，
+  // estimatePhase 改用半拍層、落在格線上，舊的 placeBars 只看拍層，被那些十六分音符拉偏將近半格（實測的那種曲子）
+  gridSong('平穩八分音符 + 零星十六分、4/4 ♩=78', 78, 4, 0.5, 71, (put, bars) => {
+    const r = rng(72);
+    for (let bar = 0; bar < bars; bar++) {
+      for (let b = 0; b < 4; b++) {
+        const q = bar * 16 + b * 4;
+        put(q, b === 0 ? [36, 60] : [60 + b], 2, 0.55);
+        put(q + 2, [64], 2, 0.45);
+        if (r() < 0.3) put(q + 3, [67], 1, 0.45);
+      }
+    }
+  }, 48),
 ];
 
 describe('placeBars：第一拍對到十六分音符格線的正中間', () => {
@@ -246,6 +259,18 @@ describe('placeBars：第一拍對到十六分音符格線的正中間', () => {
       }
     });
   }
+});
+
+test('拍層集中度弱的曲子：速度可信，第一拍和 estimatePhase（MIDI 匯出用的）落在同一條十六分音符格線', () => {
+  const song = gridSongs[3];
+  const s16 = 60 / song.bpm / 4;
+  const d = detectTempo(song.notes);
+  assert.ok(d?.reliable && Math.abs(d.bpm - song.bpm) < 0.5, `速度 ${d?.bpm}`);
+  const g = placeBars(song.notes, song.bpm)!;
+  let diff = (g.origin - estimatePhase(song.notes, song.bpm)) % s16;
+  if (diff > s16 / 2) diff -= s16;
+  if (diff < -s16 / 2) diff += s16;
+  assert.ok(Math.abs(diff) < 0.01, `差了 ${(diff * 1000).toFixed(1)} ms`);
 });
 
 describe('estimateKey', () => {
