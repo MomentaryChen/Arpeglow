@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { getAudioContext } from './audio';
 import type { Note } from './engine';
 import { useMidiHub } from './MidiDevicePanel';
@@ -15,6 +15,8 @@ import { fretSpotsFor, nextGroupSpots, nextPitches, soundingGroup, soundingNotes
 import { instrumentInfo, type InstrumentId } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
 import { TabLane } from './TabLane';
 import { LightTrail } from './LightTrail';
+import { useTheme } from '../theme';
+import { stageVars } from '../instrumentPalette';
 import { FOCUS_STAFF_MAX_SCALE, staffBoxScale } from './staffLayout';
 import { estimateKey, placeBars } from './analysis';
 import { displayFifths, pitchClassLabels, spellingForKey } from '@arpeglow/midi-core/noteNames'; // pragma: allowlist secret
@@ -620,6 +622,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
 
   /** 有 TAB 捲軸（吉他、烏克麗麗開著瀑布）時指板可以收起來；沒有捲軸時指板一直在 */
   const fretboardFoldable = !!stringInstrument && views.has('fall');
+  const theme = useTheme();
   const fretboardShown = !fretboardFoldable || fretboardOn;
   const toggleFretboard = () => {
     const next = !fretboardOn;
@@ -1278,7 +1281,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
       )}
       {fretboardFoldable && (
         // 指板收起來時只留一條開關；點格子是沒有麥克風或琴時的彈法，所以收起來時寫出來
-        <div className={`fretboard-fold${fretboardOn ? '' : ' is-off'}`}>
+        <div className={`fretboard-fold${fretboardOn ? '' : ' is-off'}`} style={stringInstrument ? (stageVars(stringInstrument, theme) as CSSProperties) : undefined}>
           <span className="fretboard-fold-note">
             {fretboardOn ? '指板：格子可以直接點' : '指板已收起：沒有麥克風或琴時，打開指板就能點格子彈'}
           </span>

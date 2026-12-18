@@ -732,7 +732,7 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
                   {cur?.chord ?? ''}
                 </div>
                 {curShape && cur && (
-                  <ChordDiagram shape={curShape} name={cur.chord} instrumentLabel={INSTRUMENT_LABEL[instrument]} card={false} className="cp-now-diagram" />
+                  <ChordDiagram shape={curShape} name={cur.chord} instrumentLabel={INSTRUMENT_LABEL[instrument]} instrument={instrument} card={false} className="cp-now-diagram" />
                 )}
                 {counting && (
                   <div className="cp-countin" data-testid="cp-countin" aria-live="assertive">
@@ -753,7 +753,7 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
                       {nextEv.chord}
                     </div>
                     {nextShape && (
-                      <ChordDiagram shape={nextShape} name={nextEv.chord} instrumentLabel={INSTRUMENT_LABEL[instrument]} card={false} className="cp-next-diagram" />
+                      <ChordDiagram shape={nextShape} name={nextEv.chord} instrumentLabel={INSTRUMENT_LABEL[instrument]} instrument={instrument} card={false} className="cp-next-diagram" />
                     )}
                     <div className="cp-countdown" data-testid="cp-countdown">
                       {countdownText(upcoming.beats)}

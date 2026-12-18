@@ -18,7 +18,8 @@ function starterShapes(instrument: 'guitar' | 'ukulele'): ChordShape[] {
  */
 /** recent：「最近看過」（App 傳進來，放在第一屏下面） */
 export function ChordHome({ profile, recent }: { profile: InstrumentProfile; recent?: ReactNode }) {
-  const shapes = starterShapes(profile.id === 'ukulele' ? 'ukulele' : 'guitar');
+  const kind = profile.id === 'ukulele' ? 'ukulele' : 'guitar';
+  const shapes = starterShapes(kind);
   return (
     <>
       <section className="hero chord-hero">
@@ -28,7 +29,7 @@ export function ChordHome({ profile, recent }: { profile: InstrumentProfile; rec
         <p className="lead">看著和弦圖按好，跟著節拍刷。先從最常用的三個和弦開始。</p>
         <div className="chord-row" aria-label={`${profile.label}入門和弦`} role="group">
           {shapes.map((s) => (
-            <ChordDiagram key={s.chord} shape={s} instrumentLabel={profile.label} />
+            <ChordDiagram key={s.chord} shape={s} instrumentLabel={profile.label} instrument={kind} />
           ))}
         </div>
         <div className="hero-actions">
