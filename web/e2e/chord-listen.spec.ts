@@ -391,7 +391,12 @@ test('準備卡（吉他）：電吉他提示、撥 6 弦測音準、不準時�
   await page.getByTestId('prepare-listen').click();
   await expect(player(page)).toHaveAttribute('data-mic', 'on');
   expect((await mic(page)).gumCalls).toBe(1);
+  // 還沒校準：一行狀態上提醒，點了打開準備卡，這次的檢查結果還在
+  await expect(page.getByTestId('cp-calib-reminder')).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/prepare-status-line.png` });
+  await page.getByTestId('cp-calib-reminder').click();
+  await expect(page.getByTestId('cp-calibrate')).toBeVisible();
+  await page.getByTestId('prepare-close').click();
 
   // 上次測到不準：一行狀態上提醒去調音；調音器切到吉他
   await page.evaluate(() => localStorage.setItem('yt2midi.stringPrepare', JSON.stringify({ guitar: { passedAt: 1, tune: 'out' } })));

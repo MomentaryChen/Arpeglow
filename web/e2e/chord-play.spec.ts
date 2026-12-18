@@ -127,10 +127,25 @@ test('找不到的示範曲：友善訊息與回清單的連結', async ({ page 
   await expect(page.getByRole('heading', { name: '找不到這份和弦譜' })).toBeVisible();
 });
 
-test('360px 手機：不會橫向捲動，控制按鈕至少 44px', async ({ page }) => {
+test('360px 手機：第一次先看到開始前準備；之後和弦與播放鍵在第一個畫面裡', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
+  // 第一次：狀態燈在第一個畫面裡，準備卡在播放鍵前面
   await page.goto('/chords/play?demo=twinkle');
+  await expect(page.getByTestId('prepare-status')).toBeInViewport();
+  const cardY = (await page.getByTestId('prepare-card').boundingBox())!.y;
+  expect(cardY).toBeLessThan((await page.getByTestId('cp-play').boundingBox())!.y);
+  const smallInCard = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('.pc-card button, .pc-card a, .pc-status button')]
+      .filter((el) => el.offsetParent !== null)
+      .map((el) => ({ text: el.textContent?.trim().slice(0, 20), w: el.getBoundingClientRect().width, h: el.getBoundingClientRect().height }))
+      .filter((r) => r.w < 44 || r.h < 44),
+  );
+  expect(smallInCard).toEqual([]);
+  // 通過過準備以後（只留一行狀態燈）
+  await page.evaluate(() => localStorage.setItem('yt2midi.stringPrepare', JSON.stringify({ guitar: { passedAt: 1, tune: 'in' } })));
+  await page.reload();
   await expect(page.getByTestId('cp-current')).toHaveText('C');
+  await expect(page.getByTestId('prepare-card')).toHaveCount(0);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
   const small = await page.evaluate(() =>

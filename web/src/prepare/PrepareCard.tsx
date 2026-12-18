@@ -32,6 +32,12 @@ function TunerLink({ prep, children, testId }: { prep: PrepareState; children: R
   );
 }
 
+/** 打開準備卡並捲過去（它可能不在畫面裡） */
+export function openPrepareCard(prep: PrepareState) {
+  prep.setExpanded(true);
+  requestAnimationFrame(() => document.querySelector('.pc-card')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+}
+
 function micState(prep: PrepareState, probe: PrepareProbe): MicState {
   if (probe.status === 'on') return 'on';
   if (probe.status === 'starting') return 'starting';
@@ -191,7 +197,7 @@ export function PrepareCard({
             <div className="pc-error" role="alert" data-testid="prepare-mic-error">
               <p>{probe.error}</p>
               {probe.errorKind && ERROR_HELP[probe.errorKind] && <p className="pc-muted">{ERROR_HELP[probe.errorKind]}</p>}
-              <p>沒有麥克風也能練：選「只看不判定」，照樣跟著和弦與拍子彈，只是不會判斷準不準。</p>
+              <p>沒有麥克風也能練：選「只看不判定」，照樣跟著譜與拍子彈，只是不會判斷準不準。</p>
             </div>
           )}
         </li>
@@ -238,11 +244,7 @@ export function PrepareCard({
 export function PrepareStatus({ prep, probe, extra }: { prep: PrepareState; probe: PrepareProbe; extra?: ReactNode }) {
   const mic = micState(prep, probe);
   const on = probe.status === 'on';
-  const open = () => {
-    prep.setExpanded(true);
-    // 準備卡可能不在畫面裡（手機放在播放鍵下面）：捲過去
-    requestAnimationFrame(() => document.querySelector('.pc-card')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
-  };
+  const open = () => openPrepareCard(prep);
   const listen = () => {
     // 還沒通過過：先看準備卡的說明，不直接開麥克風
     if (!prep.record) {

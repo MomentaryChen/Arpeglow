@@ -43,7 +43,7 @@ import { sheetStore } from './sheetStore';
 import { ListenSettings, ListenTally, TimingBadge } from './ListenPanel';
 import { usePracticeListen } from './practiceListen';
 import { useListenProbe } from './useListenProbe';
-import { PrepareCard, PrepareStatus } from '../prepare/PrepareCard';
+import { openPrepareCard, PrepareCard, PrepareStatus } from '../prepare/PrepareCard';
 import { usePrepare, usePrepareTest, type PrepareProbe } from '../prepare/usePrepare';
 import type { TimingTally } from './listenTiming';
 import { onTimePct } from './listenTiming';
@@ -787,7 +787,22 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
       ) : (
         <div className="cp-layout">
           <div className="cp-main">
-            {!listening && <PrepareStatus prep={prep} probe={probe} extra={<ListenTally listen={listener} />} />}
+            {!listening && (
+              <PrepareStatus
+                prep={prep}
+                probe={probe}
+                extra={
+                  listener.status === 'on' && !listener.calibration && prep.view !== 'full' ? (
+                    // 還沒校準就不會判斷準 / 早 / 晚：提醒一下，點了打開準備卡（不清掉這次的檢查結果）
+                    <button type="button" className="pc-chip" onClick={() => openPrepareCard(prep)} data-testid="cp-calib-reminder">
+                      還沒校準延遲
+                    </button>
+                  ) : (
+                    <ListenTally listen={listener} />
+                  )
+                }
+              />
+            )}
             <section className="cp-stage" aria-label="現在與下一個和弦">
               <div className={`cp-now${counting ? ' is-counting' : ''}`}>
                 <div className="cp-now-label">{counting ? '準備' : '現在'}</div>
@@ -889,8 +904,8 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
               )}
             </div>
 
-            {/* 開始前準備：桌機放在播放鍵前面；手機的第一個畫面留給和弦與播放鍵，放在速度下面（上方的狀態燈會指過來） */}
-            {!mobile && prepareCard}
+            {/* 開始前準備：放在播放鍵前面（第一次整張打開，之後只留上方的狀態燈） */}
+            {prepareCard}
 
             <div className="cp-transport">
               <button type="button" className="cp-btn" onClick={restart} aria-label={loop ? '回到這段開頭' : '從頭開始'}>
@@ -937,8 +952,6 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
             <p className="cp-status" role="status" data-testid="cp-status">
               {status}
             </p>
-
-            {mobile && prepareCard}
 
             {finished && !listening && (
               <div className="cp-after" data-testid="cp-after">
