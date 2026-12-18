@@ -101,16 +101,22 @@ export interface StripGeometry {
   /** 播放線、懸停線（px） */
   cursorTop: number;
   cursorHeight: number;
+  /** VexFlow 單位 → px 的倍數（STRIP_SCALE × 縮放）。譜線、符頭、譜號都用這一個，才會對在一起 */
+  scale: number;
 }
+
+/** 跟彈的專注版面：譜最多放大到自然大小的這麼多倍（再大一次看得到的拍子太少） */
+export const FOCUS_STAFF_MAX_SCALE = 2.4;
 
 /**
  * 滿版時譜面盒子比自然高度矮，就把 STRIP_SCALE 乘上這個比例，整條譜縮進盒子。
- * 盒子夠高就回 1，不把譜放大。
+ * max 預設 1：盒子夠高就回 1，不把譜放大。跟彈的專注版面傳 FOCUS_STAFF_MAX_SCALE，盒子比譜高時放大填滿（往下取整，不會超出盒子）。
  */
-export function staffBoxScale(available: number, natural: number): number {
+export function staffBoxScale(available: number, natural: number, max = 1): number {
   if (!(available > 0) || !(natural > 0)) return 1;
-  const ratio = Math.min(1, (available - 1) / natural);
-  if (ratio > 0.985) return 1;
+  const ratio = Math.min(max, (available - 1) / natural);
+  if (ratio > 0.985 && ratio < 1.025) return 1;
+  if (ratio > 1) return Math.floor(ratio * 40) / 40;
   return Math.max(0.38, Math.round(ratio * 40) / 40);
 }
 
@@ -130,5 +136,5 @@ export function stripGeometry(extent: StaffExtent, scale = STRIP_SCALE): StripGe
   const numberY = numberBand > 0 ? 12 : trebleY + 11;
   const cursorTop = (trebleTop - CURSOR_PAD) * scale;
   const cursorHeight = (bassBottom - trebleTop + CURSOR_PAD * 2) * scale;
-  return { trebleY, bassY, trebleTop, bassBottom, numberY, height, staffLineYs, cursorTop, cursorHeight };
+  return { trebleY, bassY, trebleTop, bassBottom, numberY, height, staffLineYs, cursorTop, cursorHeight, scale };
 }

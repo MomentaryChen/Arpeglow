@@ -206,6 +206,8 @@ function renderStrip(
   fingers: Map<string, number> | null,
   realEnds: Map<string, number>,
 ): Strip {
+  // 滿版縮小譜時（fit），符頭、譜線、小節線都照同一個倍數畫，跟 .staff-lines 對齊
+  const S = layout.scale;
   host.innerHTML = '';
   const qSec = (q: number) => beatToSec(timing, q / 4);
   // 猜出來的第一小節可能從負的時間開始（第一個音前面有弱起的休止），前面多留這段
@@ -405,7 +407,7 @@ function renderStrip(
       end: heldUntil.get(d.note) ?? qSec(d.ev.start + d.ev.dur),
       el: d.note.getSVGElement(),
       staff: d.staff,
-      heads: headsOf(d.ev, d.note, d.staff, xOf(qSec(d.ev.start)) * S),
+      heads: headsOf(d.ev, d.note, d.staff, xOf(qSec(d.ev.start)) * S, S),
       // 每個符頭的音高和 y（px），由低到高：碰到播放線時在符頭上放小煙火
       pitches: [...d.ev.pitches].sort((a, b) => a - b),
       ys: d.note
@@ -482,7 +484,7 @@ function firstAfter(rs: Ribbon[], sec: number): number {
 }
 
 /** 每個符頭的音高、位置和 SVG 元素，由低到高。noteHeads 照建立時 keys 的順序（= ev.pitches 的順序） */
-function headsOf(ev: ScoreEvent, note: StaveNote, staff: StaffName, cx: number): StaffHead[] {
+function headsOf(ev: ScoreEvent, note: StaveNote, staff: StaffName, cx: number, S: number): StaffHead[] {
   const ys = note.getYs();
   const noteEl = note.getSVGElement();
   const heads = note.noteHeads;
@@ -504,6 +506,7 @@ function headsOf(ev: ScoreEvent, note: StaveNote, staff: StaffName, cx: number):
 
 /** 左側固定的譜號區：大譜表連接線 + 高低音譜號 + 調號 + 拍號。回傳寬度（px） */
 function renderClefs(host: HTMLDivElement, timing: Timing, c: Colors, layout: StripGeometry): number {
+  const S = layout.scale;
   host.innerHTML = '';
   const key = keySpec(timing.fifths);
   const meter = timing.meters[0];
@@ -849,7 +852,9 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
   /** 滑鼠位置對應的跳轉目標：最靠近的音或小節開頭（不會停在兩個音中間）；在譜號區上回傳 null */
   function targetAt(clientX: number): number | null {
     const el = scrollRef.current!;
-    const x = clientX - el.getBoundingClientRect().left;
+    const r = el.getBoundingClientRect();
+    // 外層用 CSS zoom 放大（「畫面」大小、跟彈的專注版面）時，畫面上的 px 要換回譜自己的 px
+    const x = (clientX - r.left) / (el.offsetWidth > 0 ? r.width / el.offsetWidth : 1);
     if (x < clefW) return null;
     const sec = Math.max(0, Math.min(duration, (el.scrollLeft + x - origin) / pxPerSec));
     const ts = strip?.targets;
@@ -939,7 +944,7 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
                 left={origin - strip.lead}
                 width={strip.width}
                 height={layout.height}
-                gap={10 * S}
+                gap={10 * layout.scale}
                 stepX={strip.lead + (step?.waitAt ?? 0) * pxPerSec}
                 fifths={timing.fifths}
                 lineY={strip.lineY}

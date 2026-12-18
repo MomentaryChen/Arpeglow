@@ -1337,17 +1337,83 @@ function MicListenNote({ state }: { state: PracticeState }) {
   );
 }
 
-/** 練習中的控制列：選手、進度、目前要彈的音、重新開始、結束。tools 是跟彈時要留在這列的節拍器 */
-/** fretboardHidden：吉他、烏克麗麗的指板收起來了（提示改成先打開指板） */
-export function PracticeBar({ state, inputConnected, tools, fingers, fretboardHidden = false }: { state: PracticeState; inputConnected: boolean; tools?: ReactNode; fingers?: Uint8Array | null; fretboardHidden?: boolean }) {
+/**
+ * 「等你彈」後面那串：這一組還沒彈對的音（鋼琴是音名，開了「指法」再標手指；吉他、烏克麗麗是弦與品）。
+ * 練習列和專注版面譜下的提示共用。沒有在等就是 null
+ */
+function pendingText(state: PracticeState, fingers: Uint8Array | null | undefined): string | null {
+  const p = state.practice;
+  const cur = p?.current;
+  if (!p || !cur || !state.waiting) return null;
+  if (state.instrument !== 'piano') return stringFingering(state.instrument, cur.pitches, p.hit, fretSpotsFor(state.fingering, cur.time, cur.pitches, state.instrument));
+  // 開了「指法」：音名後面標建議的手指（例如 C4（1））
+  const fingerOf = fingers ? stepFingers(state.practiceNotes, fingers, cur) : null;
+  return cur.pitches.filter((x) => !p.hit.has(x)).map((x) => noteName(x) + fingerMark(fingerOf?.get(x))).join(' ');
+}
+
+/**
+ * 專注版面譜下面的一行提示：這一組彈對了哪些、還差哪些、按錯了哪個鍵。
+ * 節奏模式不停下來等，改顯示最近一組的判定。高度固定，譜才不會每一組跟著跳
+ */
+export function PracticeCaption({ state, fingers }: { state: PracticeState; fingers?: Uint8Array | null }) {
+  const p = state.practice;
+  const rhythm = state.rhythm;
+  let body: ReactNode = null;
+  if (rhythm) {
+    const last = rhythm.recent(1)[0];
+    body = <span className={`rhythm-last${last ? ` verdict-${last.verdict}` : ''}`}>{last ? verdictText(last) : '跟著拍子彈，不會停下來等'}</span>;
+  } else if (p?.current) {
+    const cur = p.current;
+    const pending = pendingText(state, fingers);
+    const hit = state.instrument === 'piano' ? cur.pitches.filter((x) => p.hit.has(x)) : [];
+    const wrong = [...state.wrong].sort((a, b) => a - b);
+    body =
+      pending === null ? (
+        <span className="muted">下一組：{cur.pitches.map(noteName).join(' ')}</span>
+      ) : (
+        <>
+          {wrong.length > 0 && <span className="caption-wrong">{wrong.map(noteName).join(' ')} 不對</span>}
+          {hit.length > 0 && <span className="caption-hit">{hit.map((x) => `${noteName(x)} ✓`).join(' ')}</span>}
+          <span className="practice-hint">
+            {hit.length > 0 || wrong.length > 0 ? '還差' : '等你彈'}：<b>{pending}</b>
+          </span>
+        </>
+      );
+  } else if (p?.finished) body = <span className="caption-hit">✓ 練習完成</span>;
+  return (
+    <div className="practice-caption" aria-live="polite">
+      {body}
+    </div>
+  );
+}
+
+/**
+ * 練習中的控制列：選手、進度、目前要彈的音、重新開始、結束。tools 是跟彈時要留在這列的節拍器。
+ * label：專注版面把這一列放進設定抽屜，名字換掉，跟上面那條「跟彈練習」分開
+ * fretboardHidden：吉他、烏克麗麗的指板收起來了（提示改成先打開指板）
+ */
+export function PracticeBar({
+  state,
+  inputConnected,
+  tools,
+  fingers,
+  label = '跟彈練習',
+  fretboardHidden = false,
+}: {
+  state: PracticeState;
+  inputConnected: boolean;
+  tools?: ReactNode;
+  fingers?: Uint8Array | null;
+  label?: string;
+  fretboardHidden?: boolean;
+}) {
   const p = state.practice;
   if (!p) return null;
   const cur = p.current;
-  // 開了「指法」：音名後面標建議的手指（例如 C4（1））
-  const fingerOf = cur && state.waiting && fingers ? stepFingers(state.practiceNotes, fingers, cur) : null;
+  const pending = pendingText(state, fingers);
   const rhythm = state.rhythm;
   return (
-    <div className="practice-bar" role="group" aria-label="跟彈練習">
+    <div className="practice-bar" role="group" aria-label={label}>
       <strong className="practice-title">🎯 跟彈練習{rhythm ? '（節奏）' : ''}</strong>
       {!rhythm && <PlayerPicker players={state.players} />}
       <span className="muted small">
@@ -1355,12 +1421,10 @@ export function PracticeBar({ state, inputConnected, tools, fingers, fretboardHi
       </span>
       {rhythm && <RhythmFeedback rhythm={rhythm} micIgnored={state.micIgnored} />}
       {rhythm && state.instrument !== 'piano' && <MicListenNote state={state} />}
-      {cur && state.waiting && (
+      {cur && pending !== null && (
         <span className="practice-hint small" aria-live="polite">
           等你彈：
-          {state.instrument === 'piano'
-            ? cur.pitches.filter((x) => !p.hit.has(x)).map((x) => noteName(x) + fingerMark(fingerOf?.get(x))).join(' ')
-            : stringFingering(state.instrument, cur.pitches, p.hit, fretSpotsFor(state.fingering, cur.time, cur.pitches, state.instrument))}
+          {pending}
           {state.instrument === 'piano' ? (
             !inputConnected && <span className="muted">（沒接琴時可以開麥克風，或用滑鼠點下方鍵盤）</span>
           ) : (
