@@ -183,6 +183,13 @@ It is off by default: with a wrong tempo, an unquantized file still sounds right
 Guitar turns the harmonic filter on with a stricter 0.5× amplitude ratio (conservative, because guitar chords already contain many real octaves and twelfths). These values are **not measured on real guitar recordings** yet and need tuning.
 A guitar transcription saved to My songs is marked as a guitar source: opened from 「TAB 指彈」 (`/tab`) in guitar mode it starts on the original arrangement (照原譜) instead of the melody, unless the user has picked a method before. The piano practice page (`/midi`) always practises piano.
 
+**Guitar and ukulele mode.** `/transcribe` is not a piano-only page, so guitar and ukulele users never see the mode notice there. Its entry is 「🎙 從音檔或 YouTube 轉譜」 on `/tab` (no extra header item). In these modes the page:
+
+- starts on the guitar preset every time, and neither reads nor writes `yt2midi.transcribeSource`, so the piano-mode choice is untouched (`stringTranscribe.ts`). Ukulele uses the guitar preset too: it is also a plucked, decaying sound with strong octave and twelfth partials, and there is no ukulele recording to tune a separate preset against.
+- previews the result on the instrument's fretboard and TAB lane instead of the piano stage, without the note editor (the lane shows the arranged notes, whose order doesn't match the transcription).
+- saves with 「🎸 存到我的曲子，用 TAB 練」, which opens the song at `/tab?song=<key>`.
+- has a field for pasting a YouTube link (`parseYouTubeInput` in `ytLink.ts`), which opens `/transcribe?yt=<id>`, because guitar mode has no MIDI search to start from.
+
 **Recorded video sound** (`/transcribe?yt=…`, Beta) uses lower thresholds than an uploaded file: onset 0.65 and a 60 ms minimum note length (frame threshold 0.3 as before), on top of the instrument preset. They were chosen by note F1 against known scores rendered with pedal, reverb, level changes and an opus round trip: macro onset F1 0.811 → 0.840 on the YouTube-like clips, unchanged (0.902) on dry clips. Uploaded files keep the defaults above. The evaluation script, the table and its limits are in `web/scripts/note-eval/README.md`.
 
 **Measurements** were run on 13 synthesized clips: 9 known scores rendered with the Salamander samples (about 30–55 s each) plus reverb versions of 4. Several clips deliberately include real octaves and twelfths where the upper note is softer. The model ran in Node on the tfjs CPU backend. The test harness for these measurements is not in the repo (the later capture threshold evaluation is: `web/scripts/note-eval/`).
@@ -209,7 +216,7 @@ When there is no MIDI for a song, the user can record a YouTube video's sound in
 
 **Flow**
 
-1. A search result's detail panel links to `/transcribe?yt=<videoId>&title=<title>` (built by `ytTranscribeHref`, read back by `parseYtTranscribe`).
+1. A search result's detail panel links to `/transcribe?yt=<videoId>&title=<title>` (built by `ytTranscribeHref`, read back by `parseYtTranscribe`). In guitar and ukulele mode, which have no MIDI search, the user pastes a video link on `/transcribe` instead.
 2. The page shows the embedded YouTube player (youtube-nocookie.com, IFrame API) and a record button. The video doesn't autoplay, and recording starts only when the button is pressed.
 3. On click, desktop Chrome and Edge open the browser's screen-share dialog (`getDisplayMedia`), where the user shares this tab with its audio. Other browsers can't capture tab audio, so the page first shows a dialog explaining that the microphone will record the video's sound from the speakers (use speakers, not headphones; less accurate), and only after the user confirms asks for the microphone (`getUserMedia`, with echo cancellation, noise suppression and auto gain off). Either way the sound is recorded with `MediaRecorder` while the video plays from 0:00. Desktop Chrome and Edge can also choose 「改用麥克風錄音」 (use the microphone instead).
 4. Transcription runs while recording (see below). Recording stops at the end of the video, at the 10-minute limit, or when the user stops it; only the last few seconds are left to transcribe.
@@ -241,7 +248,7 @@ The choice is `captureMode` in `ytLink.ts`: `tab` for desktop Chromium brands fr
 
 ## Guitar and ukulele: chords mode
 
-The instrument menu in the header (for example 「鋼琴 ▾」, piano) sets the practice mode for the whole site. Piano uses the notes mode described in the rest of this README. Guitar and ukulele use the **chords** mode, which has no MIDI search, transcription or MIDI practice (the TAB page can still open a MIDI file): the header, home page, footer and introduction page (`/intro`) only show chord features. The choice is stored as `yt2midi.instrument` in `localStorage`.
+The instrument menu in the header (for example 「鋼琴 ▾」, piano) sets the practice mode for the whole site. Piano uses the notes mode described in the rest of this README. Guitar and ukulele use the **chords** mode, which has no MIDI search or MIDI practice (the TAB page can still open a MIDI file): the header, home page, footer and introduction page (`/intro`) only show chord features. Transcription (`/transcribe`) belongs to both modes: in guitar and ukulele mode it is reached from 「從音檔或 YouTube 轉譜」 on `/tab` and saves back to `/tab` (see [Audio to MIDI](#audio-to-midi-transcribe-prototype)). The choice is stored as `yt2midi.instrument` in `localStorage`.
 
 | Feature | Status |
 |---|---|
