@@ -207,3 +207,5 @@
   .practice-tab-mini-actions { flex: 1 1 100%; }
   .practice-tab-mini-actions .btn { flex: 1 1 0; }
 }
+.hub-find-hint { margin: 4px 0 18px; font-size: 14px; color: var(--muted); }
+.hub-find-hint a { margin: 0 2px; }

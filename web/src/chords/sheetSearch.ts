@@ -3,7 +3,7 @@
  */
 import { convertChordsOverLyrics, convertMetaLines, looksLikeChordsOverLyrics } from '@arpeglow/midi-core/chordsOverLyrics';
 import { parseChordSheet } from '@arpeglow/midi-core/chordSheet';
-import type { SheetInstrumentParam, SheetKind, SheetLink, SheetTier, VideoChords, VideoResult } from '../types';
+import type { SheetKind, SheetLink, SheetTier, VideoChords, VideoResult } from '../types';
 
 /** 這部影片拿到譜的難易度；舊資料沒有 sheetTier 時，說明裡有和弦就當 1，其他當沒有附譜 */
 export function videoTier(v: VideoResult): SheetTier | null {
@@ -107,19 +107,8 @@ export function sortSheets(sheets: SheetLink[]): SheetLink[] {
     .map((x) => x.l);
 }
 
-/** 找譜用哪個樂器：烏克麗麗以外都當吉他（鋼琴模式直接開這頁時也是） */
-export function sheetInstrument(profileId: string): SheetInstrumentParam {
-  return profileId === 'ukulele' ? 'ukulele' : 'guitar';
-}
-
-/** 網址上的 ?q= */
-export function readFindQuery(search: string): string {
-  return (new URLSearchParams(search).get('q') ?? '').trim().slice(0, 100);
-}
-
-export function findUrl(q: string): string {
-  return q ? `/chords/find?${new URLSearchParams({ q })}` : '/chords/find';
-}
+// 網址與樂器的小工具搬到 searchEntry.ts（首頁的鋼琴搜尋也要用，不能 import 這個檔案），這裡轉出舊的名字
+export { findUrl, readSearchQuery as readFindQuery, sheetInstrument } from '../searchEntry';
 
 /** 等多久可以再試：搜尋上限、配額用完時伺服器會給秒數 */
 export function formatWait(sec?: number): string {

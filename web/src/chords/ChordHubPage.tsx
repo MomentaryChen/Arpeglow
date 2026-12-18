@@ -10,6 +10,7 @@ import { mixRecentPractice, type RecentPracticeItem } from './recentPractice';
 import { tabFileStore, type TabFileMeta } from '../tab/tabFiles';
 import { onSyncApplied } from '../sync/status';
 import { formatRelative } from '../format';
+import { findUrl } from '../searchEntry';
 import './chordLibrary.css';
 
 const PREVIEW_CHORDS = 6;
@@ -102,6 +103,8 @@ export function ChordHubPage({ profile }: { profile: InstrumentProfile }) {
   }
 
   const demoSummary = practice?.get('demo:twinkle');
+  /** 「還沒有譜？」帶的歌名：最近練過的一首（示範曲以外；TAB 檔去掉副檔名） */
+  const recentTitle = recent?.find((r) => !r.href.includes('demo='))?.title.replace(/\.[a-z0-9]{2,5}$/i, '').trim() || '';
 
   return (
     <div className="chord-lib practice-hub" data-instrument={kind ?? 'other'}>
@@ -125,6 +128,16 @@ export function ChordHubPage({ profile }: { profile: InstrumentProfile }) {
           <TabPathCard variant="pair" />
         </div>
       )}
+
+      {/* 還沒有譜：到找譜用歌名找（有最近練過的曲子就帶它的歌名，例如想找另一個版本或 TAB） */}
+      <p className="hub-find-hint" data-testid="hub-find-hint">
+        還沒有譜？<Link to={findUrl('')}>用歌名找譜</Link>
+        {recentTitle && (
+          <>
+            ，或<Link to={findUrl(recentTitle)}>找〈{recentTitle}〉的譜</Link>
+          </>
+        )}
+      </p>
 
       {recent && recent.length > 0 && <RecentPracticeList items={recent} />}
 

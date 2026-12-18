@@ -1,6 +1,9 @@
 import type { FormEvent, Ref } from 'react';
 
-/** 搜尋框：首頁用大尺寸，其他頁面放在頂部導覽列 */
+/**
+ * 搜尋框：鋼琴找曲子（首頁大尺寸、其他頁面放在頂部導覽列）與吉他、烏克麗麗找譜共用。
+ * 文字（提示、按鈕、無障礙名稱）由各頁決定，送出時去掉前後空白。
+ */
 export function SearchBox({
   value,
   onChange,
@@ -9,6 +12,11 @@ export function SearchBox({
   size = 'md',
   autoFocus,
   inputRef,
+  placeholder,
+  ariaLabel = '搜尋歌名',
+  submitLabel = '搜尋',
+  describedBy,
+  className,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -17,6 +25,12 @@ export function SearchBox({
   size?: 'md' | 'lg';
   autoFocus?: boolean;
   inputRef?: Ref<HTMLInputElement>;
+  placeholder?: string;
+  ariaLabel?: string;
+  submitLabel?: string;
+  /** 搜尋框下方提示文字的 id */
+  describedBy?: string;
+  className?: string;
 }) {
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -24,7 +38,7 @@ export function SearchBox({
     if (q) onSubmit(q);
   }
   return (
-    <form className={`search${size === 'lg' ? ' lg' : ''}`} role="search" onSubmit={submit}>
+    <form className={`search${size === 'lg' ? ' lg' : ''}${className ? ` ${className}` : ''}`} role="search" onSubmit={submit}>
       <span className="search-icon" aria-hidden>
         🔍
       </span>
@@ -32,8 +46,9 @@ export function SearchBox({
         type="search"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder={size === 'lg' ? '輸入想找的歌名或曲名' : '搜尋歌名…'}
-        aria-label="搜尋歌名"
+        placeholder={placeholder ?? (size === 'lg' ? '輸入想找的歌名或曲名' : '搜尋歌名…')}
+        aria-label={ariaLabel}
+        aria-describedby={describedBy}
         maxLength={100}
         enterKeyHint="search"
         // 手機上自動聚焦會一進站就跳出鍵盤，只在桌面版自動聚焦
@@ -46,7 +61,7 @@ export function SearchBox({
         </button>
       )}
       <button type="submit" disabled={loading || !value.trim()}>
-        {loading ? '搜尋中…' : '搜尋'}
+        {loading ? '搜尋中…' : submitLabel}
       </button>
     </form>
   );

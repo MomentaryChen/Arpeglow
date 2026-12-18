@@ -27,7 +27,8 @@ import { getProfile, type ProfileId } from '@arpeglow/midi-core/instrumentProfil
 import { InstrumentMenu } from './components/InstrumentMenu';
 import { InstrumentPicker } from './components/InstrumentPicker';
 import { ModeGate } from './components/ModeGate';
-import { ConsentTerms } from './components/ConsentTerms';
+import { SearchConsentBody, SearchEmpty, SearchSwitchRow, TranscribeFallback } from './components/SearchShared';
+import { pianoSearchUrl, readSearchQuery, searchNavLabel, searchUrl } from './searchEntry';
 import { AccountMenu } from './account/AccountMenu';
 import { recordOpen } from './history/record';
 
@@ -147,7 +148,10 @@ function PublicApp() {
   const [page, setPage] = useState(1);
   const abortRef = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const navMoreRef = useRef<HTMLDetailsElement>(null);
+  /** 目前結果的歌名（網址的 ?q= 變了才重新搜尋；關掉影片面板、上一頁回到同一個歌名不會再搜一次） */
+  const queryRef = useRef('');
+  /** 按了導覽列的「找曲子」：回到首頁後把游標放進搜尋框 */
+  const [focusSearch, setFocusSearch] = useState(0);
 
   // 點影片才開啟面板（桌面：置中視窗；手機：全螢幕），返回鍵 / ESC 可關閉
   const isMobile = useMediaQuery(MOBILE_QUERY);
@@ -170,11 +174,8 @@ function PublicApp() {
     addEventListener('popstate', onPop);
     return () => removeEventListener('popstate', onPop);
   }, []);
-  // 換頁時關閉面板，也收起「取得曲子」
+  // 換頁時關閉面板
   useEffect(() => setSheetOpen(false), [path]);
-  useEffect(() => {
-    if (navMoreRef.current) navMoreRef.current.open = false;
-  }, [path, query]);
   useEffect(() => {
     if (!sheetOpen) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeSheet();
@@ -260,7 +261,7 @@ function PublicApp() {
     }
   }
 
-  /** 開始一次新的搜尋；還沒同意就先跳出同意視窗 */
+  /** 開始一次新的搜尋；還沒同意就先跳出同意視窗。網址換成 /?q=歌名（可以分享、上一頁回得來） */
   function search(q: string) {
     setInput(q);
     if (!consented) {
@@ -270,7 +271,9 @@ function PublicApp() {
     }
     // 手機：送出後收起鍵盤
     if (isMobile) inputRef.current?.blur();
-    navigate('/');
+    // 先記下歌名：navigate 會觸發 popstate，網址同步那邊才不會再搜一次
+    queryRef.current = q;
+    if (location.pathname !== '/' || readSearchQuery(location.search) !== q) navigate(pianoSearchUrl(q));
     scrollTo(0, 0);
     setQuery(q);
     setSelected(null);
@@ -288,7 +291,8 @@ function PublicApp() {
     setPendingQuery(null);
     if (q) {
       // consented 是非同步更新，這裡直接開始搜尋
-      navigate('/');
+      queryRef.current = q;
+      navigate(pianoSearchUrl(q));
       setQuery(q);
       setSelected(null);
       setFilter('all');
@@ -296,8 +300,10 @@ function PublicApp() {
     }
   }
 
-  function goHome() {
+  /** 清掉搜尋結果（不換網址） */
+  function clearResults() {
     abortRef.current?.abort();
+    queryRef.current = '';
     setQuery('');
     setInput('');
     setItems([]);
@@ -305,8 +311,42 @@ function PublicApp() {
     setError(null);
     setSelected(null);
     setLoading(false);
+  }
+
+  function goHome() {
+    clearResults();
     navigate('/');
   }
+
+  // 網址的 ?q=（鋼琴找曲子）：直接打開 /?q=歌名、上一頁 / 下一頁、從找譜頁「換樂器再找」換到鋼琴。
+  // 設定載入後才處理（要先知道是否已同意）；歌名跟目前的結果一樣就不動（例如關掉影片面板）
+  const searchRef = useRef(search);
+  searchRef.current = search;
+  const clearRef = useRef(clearResults);
+  clearRef.current = clearResults;
+  const configLoaded = config !== null;
+  useEffect(() => {
+    if (!configLoaded) return;
+    const sync = () => {
+      if (location.pathname !== '/') return;
+      const q = readSearchQuery(location.search);
+      if (q === queryRef.current) return;
+      if (q) searchRef.current(q);
+      else clearRef.current();
+    };
+    sync();
+    addEventListener('popstate', sync);
+    return () => removeEventListener('popstate', sync);
+  }, [configLoaded]);
+
+  // 導覽列的「找曲子」：回到首頁，游標放進搜尋框
+  useEffect(() => {
+    if (!focusSearch) return;
+    const box = inputRef.current;
+    if (!box) return;
+    box.closest('.get-song')?.scrollIntoView({ block: 'center' });
+    box.focus({ preventScroll: true });
+  }, [focusSearch]);
 
   /** 換樂器：練習模式變了，而且正在看只屬於舊模式的頁面（或搜尋結果），就回首頁看新模式的首頁 */
   function chooseInstrument(id: ProfileId) {
@@ -404,7 +444,7 @@ function PublicApp() {
         <AccountPage />
       </Loading>
     ) : null);
-  // 首頁空閒時是練習的正門，不把「取得曲子」標成使用中；有搜尋結果才算在找曲子
+  // 首頁空閒時是練習的正門，不把「找曲子」標成使用中；有搜尋結果才算在找曲子
   const findingSong = !standalone && !!query;
   const isHome = !standalone && !query;
 
@@ -439,7 +479,7 @@ function PublicApp() {
                 練習
               </Link>
               <Link to="/chords/find" className={path === '/chords/find' ? 'active' : ''} {...preloadOn(FindSheetsPage)}>
-                找譜
+                {searchNavLabel(profile.id === 'ukulele' ? 'ukulele' : 'guitar')}
               </Link>
               <Link to="/tuner" className={path === '/tuner' ? 'active' : ''} {...preloadOn(TunerPage)}>
                 調音器
@@ -454,31 +494,29 @@ function PublicApp() {
             </nav>
           ) : (
             <nav className="nav" aria-label="主要功能">
+              {/* 三種樂器的搜尋都在導覽列第二個位置：鋼琴「找曲子」、吉他與烏克麗麗「找譜」 */}
               <Link to="/midi" className={path === '/midi' ? 'active' : ''} {...preloadOn(MidiPreviewPage)}>
                 練習
               </Link>
+              <a
+                href="/"
+                className={findingSong ? 'active' : ''}
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                  e.preventDefault();
+                  goHome();
+                  setFocusSearch((n) => n + 1);
+                }}
+              >
+                {searchNavLabel('piano')}
+              </a>
               <Link to="/practice" className={path === '/practice' ? 'active' : ''} {...preloadOn(PracticeLogPage)}>
                 練習紀錄
               </Link>
-              <details ref={navMoreRef} className="nav-more">
-                <summary className={path === '/transcribe' || findingSong ? 'active' : ''}>取得曲子</summary>
-                <div className="nav-menu">
-                  <a
-                    href="/"
-                    className={findingSong ? 'active' : ''}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      if (navMoreRef.current) navMoreRef.current.open = false;
-                      goHome();
-                    }}
-                  >
-                    找曲子
-                  </a>
-                  <Link to="/transcribe" className={path === '/transcribe' ? 'active' : ''} {...preloadOn(TranscribePage)}>
-                    音檔轉 MIDI
-                  </Link>
-                </div>
-              </details>
+              {/* 手機上收起來：首頁「還沒有曲子？」、找不到 MIDI 的提示與頁尾都有連結 */}
+              <Link to="/transcribe" className={`nav-feature${path === '/transcribe' ? ' active' : ''}`} {...preloadOn(TranscribePage)}>
+                音檔轉 MIDI
+              </Link>
               <Link to="/intro" className={`nav-about${path === '/intro' ? ' active' : ''}`} {...preloadOn(IntroPage)}>
                 介紹
               </Link>
@@ -559,6 +597,13 @@ function PublicApp() {
                 </label>
               </div>
 
+              {/* 換樂器再找：按了才用吉他／烏克麗麗搜同一個歌名（到找譜頁，不切換網站的樂器模式） */}
+              <SearchSwitchRow
+                current="piano"
+                onPick={(id) => navigate(searchUrl(id, query))}
+                mode={chordMode ? { siteLabel: profile.label, onSwitch: () => setInstrument('piano') } : null}
+              />
+
               <div className="seg" role="tablist" aria-label="篩選">
                 {FILTERS.map((f) => (
                   <button
@@ -598,34 +643,31 @@ function PublicApp() {
                     </div>
                   )}
                 </>
+              ) : items.length === 0 && !error ? (
+                <SearchEmpty icon="🎼">
+                  <TranscribeFallback />
+                </SearchEmpty>
               ) : visible.length === 0 && !error ? (
                 <div className="empty-state">
                   <div className="big">🎼</div>
-                  {items.length > 0 ? (
-                    <>
-                      <strong>目前載入的影片沒有符合「{FILTERS.find((f) => f.key === filter)!.label}」的</strong>
-                      可以看看全部結果，或載入更多影片再篩選。
-                      <div>
-                        <button className="btn" onClick={() => setFilter('all')}>
-                          顯示全部 {relevantItems.length} 部
-                        </button>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <strong>沒有找到相關影片</strong>
-                      試試英文歌名、原曲名稱，或加上作曲者 / 歌手名字。
-                    </>
-                  )}
+                  <strong>目前載入的影片沒有符合「{FILTERS.find((f) => f.key === filter)!.label}」的</strong>
+                  可以看看全部結果，或載入更多影片再篩選。
+                  <div>
+                    <button className="btn" onClick={() => setFilter('all')}>
+                      顯示全部 {relevantItems.length} 部
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <>
                   {filter === 'all' && counts.midi === 0 && !loading && (
-                    <p className="no-midi-note">
-                      目前載入的相關影片都沒有附 MIDI 連結。可以載入更多影片，或用
-                      <Link to="/transcribe">音檔轉 MIDI</Link>自己轉一份；打開影片，也能直接錄下它的聲音轉成 MIDI
-                      （桌機版 Chrome、Edge 錄分頁聲音，其他瀏覽器改用麥克風錄喇叭播出的聲音）。
-                    </p>
+                    <div className="no-midi-note">
+                      <p>
+                        目前載入的相關影片都沒有附 MIDI 連結。可以載入更多影片，或打開影片直接錄下它的聲音轉成 MIDI
+                        （桌機版 Chrome、Edge 錄分頁聲音，其他瀏覽器改用麥克風錄喇叭播出的聲音）。
+                      </p>
+                      <TranscribeFallback />
+                    </div>
                   )}
                   {renderList(visible)}
                 </>
@@ -725,12 +767,7 @@ function PublicApp() {
       {config && !consented && pendingQuery !== null && !standalone && (
         <div className="modal-backdrop" onClick={() => setPendingQuery(null)}>
           <div className="modal" role="dialog" aria-modal="true" aria-label="使用前請先同意" onClick={(e) => e.stopPropagation()}>
-            <h2>開始搜尋前，請先同意</h2>
-            <p className="consent-q">
-              即將搜尋：<strong>{pendingQuery}</strong>
-            </p>
-            <p>{config.siteName} 使用 YouTube API 服務搜尋影片。開始使用前，請閱讀並同意：</p>
-            <ConsentTerms />
+            <SearchConsentBody query={pendingQuery} lead={`${config.siteName} 使用 YouTube API 服務搜尋影片。`} />
             <div className="actions">
               <button onClick={() => setPendingQuery(null)}>取消</button>
               <button className="primary" onClick={agree}>
