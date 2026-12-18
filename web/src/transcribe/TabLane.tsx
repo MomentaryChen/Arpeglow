@@ -31,7 +31,8 @@ import {
 
 /**
  * canvas 不吃 CSS 變數，深淺色各一組。
- * 顏色只代表手指（見 tabLaneGame 的 FINGER_TONES）；判定用亮度、形狀、文字，跑道本身只用中性色。
+ * 圓球、手指小圓的顏色只代表手指（見 tabLaneGame 的 FINGER_TONES）；判定用亮度、形狀、文字。
+ * 下面這組是跑道的中性色（底、弦、字）；
  * 判定線的光、判定區那一欄、目標圈、和弦名稱用樂器色（instrumentPalette，照這條跑道的 instrument，不看頁面）。
  */
 const PALETTE = {
