@@ -87,6 +87,8 @@ test('錄下影片聲音：顯示曲名與播放器，錄完交給轉譜，檔�
   const card = await openCapture(page);
 
   await expect(card.getByRole('heading', { name: TITLE })).toBeVisible();
+  await expect(card.locator('.yt-capture-title .badge-beta')).toHaveText('Beta');
+  await expect(card).toContainText('轉出的音符可能比原曲少');
   const iframe = card.locator('iframe');
   await expect(iframe).toHaveAttribute('src', new RegExp(`^https://www\\.youtube-nocookie\\.com/embed/${VIDEO_ID}\\?enablejsapi=1&rel=0&origin=`));
   await expect(iframe).toHaveAttribute('allow', /autoplay/);

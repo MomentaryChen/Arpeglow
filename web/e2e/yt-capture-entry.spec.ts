@@ -49,6 +49,8 @@ test('沒有連結的影片：顯示「錄下這部影片的聲音，轉成 MIDI
   await expect(cta).toBeVisible();
   await expect(cta).toHaveAttribute('href', hrefFor(NO_LINKS.id, NO_LINKS.title));
   await expect(side).toContainText('不會上傳；僅供個人練習');
+  await expect(cta.locator('.badge-beta')).toHaveText('Beta');
+  await expect(side).toContainText('Beta 功能：要播完整首影片才能轉');
   await expect(side.locator('.capture-note')).toHaveCount(0);
 
   await cta.click();
@@ -68,6 +70,7 @@ test('有 MIDI 連結的影片：連結清單下方有次要的錄音轉譜連�
   await expect(side).toContainText('找不到能用的 MIDI？');
   const alt = side.getByRole('link', { name: '錄下影片聲音轉成 MIDI' });
   await expect(alt).toHaveAttribute('href', hrefFor(WITH_MIDI.id, WITH_MIDI.title));
+  await expect(side.locator('.capture-alt .badge-beta')).toHaveText('Beta');
   await expect(side.getByRole('link', { name: /錄下這部影片的聲音/ })).toHaveCount(0);
 });
 

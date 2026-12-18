@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Recording a YouTube video's sound to transcribe it is now marked Beta.** The entries in the video detail panel (「錄下這部影片的聲音，轉成 MIDI」 (record this video's sound) and the smaller 「錄下影片聲音轉成 MIDI」 link under the MIDI links) and the recording card on `/transcribe?yt=…` carry a 「Beta」 badge. The entry's fine print and the recording card say the whole video has to play before it can be transcribed and that the notes may be fewer than in the original; the card adds that lowering 「音符起始門檻」 (note onset threshold) under 「⚙ 進階設定」 (advanced settings) recovers missed notes without recording again. A test on a 4:15 solo piano cover found the default onset threshold of 0.7 kept 963 notes, against 1,394 at 0.5, and the tab recording's opus encoding changed the count by under 2%, so the missing notes come from the thresholds, not from recording. No server or database changes.
+
 ## [3.9.2] - 2026-12-17
 
 Recording a YouTube video's sound to transcribe it now works in Firefox, Safari and on phones: where the browser can't capture tab audio, the page explains the fallback and then records the video's sound from the speakers with the microphone. Desktop Chrome and Edge keep tab capture. The piano fingering toggle now also labels the scrolling staff. The terms and privacy policy describe the microphone fallback, with the consent version unchanged, so no re-consent is needed. No server or database changes. The mobile app stays at 0.1.0.
