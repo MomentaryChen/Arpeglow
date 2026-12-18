@@ -6,6 +6,7 @@ import {
   FULL_SCORE_STAVE_GAP,
   STRIP_SCALE,
   grandStaffExtent,
+  FOCUS_STAFF_MAX_SCALE,
   staffBoxScale,
   stripGeometry,
   type StripGeometry,
@@ -102,6 +103,16 @@ describe('大譜表的垂直空間', () => {
     const small = staffBoxScale(180, 276);
     assert.ok(small < 1 && small >= 0.38, `scale=${small}`);
     assert.equal(staffBoxScale(0, 276), 1);
+  });
+
+  test('專注版面可以放大，但不超過上限、也不超出盒子', () => {
+    assert.equal(staffBoxScale(600, 276), 1);
+    const big = staffBoxScale(600, 276, FOCUS_STAFF_MAX_SCALE);
+    assert.ok(big > 2 && big * 276 <= 599, `scale=${big}`);
+    assert.equal(staffBoxScale(2000, 276, FOCUS_STAFF_MAX_SCALE), FOCUS_STAFF_MAX_SCALE);
+    assert.equal(staffBoxScale(280, 276, FOCUS_STAFF_MAX_SCALE), 1);
+    const small = staffBoxScale(180, 276, FOCUS_STAFF_MAX_SCALE);
+    assert.ok(small < 1 && small >= 0.38, `scale=${small}`);
   });
 
   test('全譜用 100 的最小距離時，和改之前的算法相同', () => {

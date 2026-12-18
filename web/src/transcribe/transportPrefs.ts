@@ -13,6 +13,8 @@ const STAGE_ZOOM_KEY = 'yt2midi.stageZoom';
 const FALL_SPEED_KEY = 'yt2midi.fallSpeed';
 const FALL_EFFECTS_KEY = 'yt2midi.fallEffects';
 const NOTE_NAMES_KEY = 'yt2midi.noteNames';
+/** 跟彈專注版面要不要顯示瀑布（跟一般畫面的檢視開關分開記） */
+const FOCUS_FALL_KEY = 'yt2midi.focusWaterfall';
 
 /** 試聽要聽哪隻手。沒記過是雙手 */
 export type ListenHand = 'both' | 'right' | 'left';
@@ -162,4 +164,13 @@ export function loadNoteNames(): NoteNames {
 
 export function saveNoteNames(names: NoteNames) {
   write(NOTE_NAMES_KEY, names);
+}
+
+/** 跟彈的專注版面要不要顯示瀑布：沒記過是不顯示，之後照使用者上次的選擇 */
+export function loadFocusFall(): boolean {
+  return read(FOCUS_FALL_KEY) === '1';
+}
+
+export function saveFocusFall(on: boolean) {
+  write(FOCUS_FALL_KEY, on ? '1' : '0');
 }
