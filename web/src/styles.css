@@ -1318,7 +1318,8 @@ body:has(.preview.stage-full) { overflow: hidden; }
   transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
   border: 2px dashed var(--accent); opacity: 0.75;
 }
-.fretboard-fretnum.inlay { font-weight: 700; color: var(--accent); }
+/* 記號品是字：用 --accent-text（淺色主題的琥珀填色當字對比不夠） */
+.fretboard-fretnum.inlay { font-weight: 700; color: var(--accent-text); }
 /* 窄螢幕只在「樂器」和「手／練法」之間換行，標籤跟選項不拆開 */
 .practice-setup { gap: 6px 12px; }
 .setup-pair { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
@@ -1395,7 +1396,8 @@ body:has(.preview.stage-full) { overflow: hidden; }
 .tab-lane-stats { display: flex; align-items: baseline; gap: 18px; margin: 0; min-width: 0; }
 .tab-lane-stats > div { display: flex; align-items: baseline; gap: 6px; }
 .tab-lane-stats dt { font-size: 12px; color: var(--muted); white-space: nowrap; }
-.tab-lane-stats dd { margin: 0; font-size: 18px; font-weight: 800; line-height: 1.1; color: var(--text); font-variant-numeric: tabular-nums; }
+/* 分數、連擊、準確率的數字用樂器色（TabLane 根節點的 --accent-text） */
+.tab-lane-stats dd { margin: 0; font-size: 18px; font-weight: 800; line-height: 1.1; color: var(--accent-text); font-variant-numeric: tabular-nums; }
 .tab-lane-hint {
   padding: 1px 8px; border-radius: 999px; pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
   font-size: 12px; line-height: 18px; color: var(--muted);
@@ -1411,12 +1413,12 @@ body:has(.preview.stage-full) { overflow: hidden; }
   position: absolute; left: 50%; top: 50%; z-index: 1; transform: translate(-50%, -50%); pointer-events: none;
   font-size: 11px; font-weight: 700; line-height: 1; color: var(--on-accent);
 }
-.fretboard-cell.next .fret-finger { color: var(--accent); }
+.fretboard-cell.next .fret-finger { color: var(--accent-text); }
 .fretboard-cell.hit .fret-finger { color: var(--bg); }
 .preview.stage-full .fret-finger,
 .preview:fullscreen .fret-finger { font-size: 14px; }
 .fretboard-position { min-height: 20px; margin: 0 0 4px; font-size: 12px; font-weight: 700; color: var(--muted); }
-.fretboard-position.shift { color: var(--accent); }
+.fretboard-position.shift { color: var(--accent-text); }
 .preview.stage-full .fretboard-position,
 .preview:fullscreen .fretboard-position { flex: none; }
 /* 瀑布／捲軸速度：跟「速度」「畫面」同一種樣式，名稱在窄螢幕也留著（不然只剩 ×1 看不出是什麼） */

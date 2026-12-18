@@ -2,12 +2,14 @@
  * 吉他 / 烏克麗麗指板。一格一個音，點下去跟螢幕鍵盤一樣發聲並送進跟彈判定。
  * 跟六線譜一樣，最細（最高）的弦在最上面：吉他由上而下 E4 B3 G3 D3 A2 E2，烏克麗麗 A4 E4 C4 G4。
  */
-import { Fragment, useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { Fragment, useEffect, useRef, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { pitchAt, placeOnFretboard, stringInstrument } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
 import { fingerName } from '@arpeglow/midi-core/fingerNumbers'; // pragma: allowlist secret
 import { noteLabel } from '@arpeglow/midi-core/noteNames'; // pragma: allowlist secret
 import type { SpotLike } from './instrumentNotes';
 import { pressScreenKey, releaseScreenKey } from './screenPiano';
+import { useTheme } from '../theme';
+import { stageVars } from '../instrumentPalette';
 
 /** 音名（升降取常見寫法：C♯ E♭ F♯ A♭ B♭），例如 E2、B♭3 */
 export function pitchName(pitch: number): string {
@@ -43,6 +45,7 @@ const INLAYS = [3, 5, 7, 9, 12, 15];
 
 export function Fretboard({ instrument, pitches = NONE, next = NONE, spots: given, nextSpots, hit = EMPTY, wrong = EMPTY, fileFingers = false }: Props) {
   const inst = stringInstrument(instrument);
+  const theme = useTheme();
   const spots: SpotLike[] = given ?? (inst ? placeOnFretboard(pitches, instrument) : []);
   const spotAt = new Map(spots.map((s) => [`${s.string}:${s.fret}`, s]));
   const nexts: SpotLike[] = nextSpots ?? (inst && next.length ? placeOnFretboard(next, instrument) : []);
@@ -102,7 +105,8 @@ export function Fretboard({ instrument, pitches = NONE, next = NONE, spots: give
   const frets = inst.frets;
 
   return (
-    <div className="fretboard" role="group" aria-label={label}>
+    // 「現在要彈」「下一個」、把位、記號品的顏色跟著這塊指板的樂器（不跟著網站目前的樂器）
+    <div className={`fretboard ${instrument}`} style={stageVars(instrument, theme) as CSSProperties} role="group" aria-label={label}>
       {fingered && (
         // 一直留著這一列（全部空弦時是空的），換組時指板不會上下跳
         <div className={`fretboard-position${shift ? ' shift' : ''}`} role="status">

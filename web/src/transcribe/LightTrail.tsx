@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { Note } from './engine';
 import { buildSteps, type Practice } from '@arpeglow/midi-core/practice'; // pragma: allowlist secret
 import type { Section } from '@arpeglow/midi-core/sections'; // pragma: allowlist secret
@@ -16,6 +16,7 @@ import {
   type TrailSection,
 } from '@arpeglow/midi-core/lightTrail'; // pragma: allowlist secret
 import { useTheme, type Theme } from '../theme';
+import { stagePalette, stageVars, type StagePalette } from '../instrumentPalette';
 import { fingerSong, type FingeredSpot, type Fingering } from './instrumentNotes';
 import { HIT_AT } from './tabLaneGame';
 import './lightTrail.css';
@@ -24,6 +25,7 @@ import './lightTrail.css';
  * canvas 不吃 CSS 變數，深淺色各一組。顏色只代表手指（品牌圖示的四個音符色：青＝食指、藍＝中指、紫＝無名指、粉＝小指，
  * 空弦是空心圈）；彈中、漏掉只用亮度和實心／空心分，不用紅綠。
  * 淺色底上青色和淺灰的空心圈看不清楚，換深一階的同色系。
+ * 正在彈的那段亮起來的弧、還沒彈的空位、那段的標題用樂器色（instrumentPalette），球本身不用。
  */
 const PALETTE: Record<Theme, {
   fingers: [string, string, string, string, string];
@@ -33,9 +35,6 @@ const PALETTE: Record<Theme, {
   bg: string;
   arc: string;
   doneArc: string;
-  litArc: string;
-  litGlow: string;
-  slot: string;
   missed: string;
   placeholder: string;
   text: string;
@@ -49,9 +48,6 @@ const PALETTE: Record<Theme, {
     bg: '#0b0d12',
     arc: '#3a4152',
     doneArc: 'rgba(231,233,239,0.55)',
-    litArc: 'rgba(255,255,255,0.9)',
-    litGlow: 'rgba(255,255,255,0.8)',
-    slot: '#333a49',
     missed: '#4a5163',
     placeholder: '#3a4152',
     text: '#e7e9ef',
@@ -65,9 +61,6 @@ const PALETTE: Record<Theme, {
     bg: '#f8f9fc',
     arc: '#c3c8d6',
     doneArc: 'rgba(23,26,35,0.42)',
-    litArc: 'rgba(106,70,245,0.85)',
-    litGlow: 'rgba(106,70,245,0.45)',
-    slot: '#c9cede',
     missed: '#8a91a3',
     placeholder: '#cfd4e0',
     text: '#171a23',
@@ -214,17 +207,17 @@ export function LightTrail({ instrument, notes, fingering = null, sections, posi
   }, [size, shown]);
 
   // ───── 畫帶子：狀態、尺寸、主題變了才畫 ─────
-  const latest = useRef({ layout, orbs, size, theme, paused, hitX, hitPx, practice });
-  latest.current = { layout, orbs, size, theme, paused, hitX, hitPx, practice };
+  const latest = useRef({ layout, orbs, size, theme, paused, hitX, hitPx, practice, instrument });
+  latest.current = { layout, orbs, size, theme, paused, hitX, hitPx, practice, instrument };
 
   const drawBand = () => {
     const s = latest.current;
     const cv = bandRef.current;
     if (!cv || s.paused) return;
     const flying = new Set(flights.current.map((f) => f.step));
-    paintBand(cv, s.layout, s.orbs, s.size, PALETTE[s.theme], flying, s.practice);
+    paintBand(cv, s.layout, s.orbs, s.size, PALETTE[s.theme], stagePalette(s.instrument, s.theme), flying, s.practice);
   };
-  useEffect(drawBand, [layout, orbs, size, theme, paused, shown]);
+  useEffect(drawBand, [layout, orbs, size, theme, paused, shown, instrument]);
 
   // ───── 飛行中的球：有球在飛才跑 rAF，每顆落地就重畫帶子（那一格亮起來） ─────
   const raf = useRef(0);
@@ -295,7 +288,7 @@ export function LightTrail({ instrument, notes, fingering = null, sections, posi
   }
 
   return (
-    <div className={`light-trail ${instrument}`} ref={boxRef} data-theme-band={theme} data-hit-x={Math.round(hitPx ?? hitX * size.w)}>
+    <div className={`light-trail ${instrument}`} ref={boxRef} style={stageVars(instrument, theme) as CSSProperties} data-theme-band={theme} data-hit-x={Math.round(hitPx ?? hitX * size.w)}>
       <canvas ref={bandRef} className="light-trail-band" role="img" aria-label={`${instName}光軌：${label}`} />
       <canvas ref={flyRef} className="light-trail-fly" aria-hidden="true" />
       <div className="light-trail-head">
@@ -350,6 +343,7 @@ function paintBand(
   orbs: (Orb | null)[],
   size: { w: number; h: number },
   pal: (typeof PALETTE)['dark'],
+  tint: StagePalette,
   flying: Set<number>,
   practice: Practice | null,
 ) {
@@ -388,7 +382,7 @@ function paintBand(
   if (cur) {
     let end = -1;
     for (const slot of layout.slots) if (slot.section === cur.index && slot.state === 'lit' && !flying.has(slot.step)) end = slot.u;
-    if (end > 0) stroke(cur.u0, end, pal.litArc, 2.2, [3, 5], pal.litGlow);
+    if (end > 0) stroke(cur.u0, end, tint.trailArc, 2.2, [3, 5], tint.trailGlow);
   }
 
   // 每一格
@@ -402,7 +396,7 @@ function paintBand(
     const state = flying.has(slot.step) ? 'pending' : slot.state;
     if (sec.phase === 'current') {
       if (state === 'pending') {
-        g.strokeStyle = pal.slot;
+        g.strokeStyle = tint.trailSlot;
         g.lineWidth = 1;
         g.beginPath();
         g.arc(p.x, p.y, r, 0, TAU);
@@ -426,7 +420,7 @@ function paintBand(
     { x0: size.w - 96, x1: size.w, y0: 0, y1: 36 },
   ];
   const total = layout.sections.length;
-  const put = (k: number, parts: [string, boolean][], below: boolean) => {
+  const put = (k: number, parts: [string, boolean][], below: boolean, hot = false) => {
     const s = layout.sections[k];
     const mid = geo.at((s.u0 + s.u1) / 2);
     const fonts = parts.map(([, strong]) => (strong ? '700 12px system-ui' : '12px system-ui'));
@@ -445,7 +439,8 @@ function paintBand(
     g.textAlign = 'left';
     parts.forEach(([t, strong], i) => {
       g.font = fonts[i];
-      g.fillStyle = strong ? pal.text : pal.muted;
+      // 正在彈的那段：標題用樂器色
+      g.fillStyle = strong ? (hot ? tint.text : pal.text) : pal.muted;
       g.fillText(t, x, y);
       x += widths[i] + 6;
     });
@@ -454,7 +449,7 @@ function paintBand(
     const { title, note } = sectionLabel(s, total, !!practice);
     return note ? [[title, strong], [note, false]] : [[title, strong]];
   };
-  if (cur) put(cur.index, parts(cur, true), true);
+  if (cur) put(cur.index, parts(cur, true), true, true);
   const done = layout.sections.filter((s) => s.phase === 'done' && s.total > 0).reverse();
   for (const s of done) put(s.index, parts(s, true), true);
   for (const s of layout.sections) if (s.phase === 'upcoming' && s.total > 0) put(s.index, parts(s, false), false);

@@ -1,10 +1,14 @@
+import type { CSSProperties } from 'react';
 import type { ChordShape } from '@arpeglow/midi-core/chordShapes';
+import { useTheme } from '../theme';
+import { stageVars, type StageInstrument } from '../instrumentPalette';
 import './chordDiagram.css';
 
 /**
  * 和弦圖（inline SVG），畫 midi-core 的任何 ChordShape：
  * 不彈（×）與空弦（○）標在琴枕上方，不是從第 1 格開始時左邊標「n格」，封閉畫成橫條，圓點裡寫手指編號。
  * 弦序跟 ChordShape.frets 一樣由左到右（吉他 6 弦 → 1 弦；烏克麗麗 4 弦 G → 1 弦 A）。
+ * 給了 instrument：圓點、封閉橫條、名稱用那個樂器的顏色（吉他琥珀、烏克麗麗木槿紫）；沒給就跟著頁面的 --accent。
  */
 
 const FINGER_NAMES = ['', '食指', '中指', '無名指', '小指'];
@@ -39,9 +43,13 @@ interface Props {
   /** false：只畫圖，不包卡片、不寫名稱（跟彈頁自己排版） */
   card?: boolean;
   className?: string;
+  /** 這張圖是哪個樂器的（決定顏色）；沒給就用頁面的主色 */
+  instrument?: StageInstrument;
 }
 
-export function ChordDiagram({ shape, instrumentLabel, name, card = true, className }: Props) {
+export function ChordDiagram({ shape, instrumentLabel, name, card = true, className, instrument }: Props) {
+  const theme = useTheme();
+  const style = instrument ? (stageVars(instrument, theme) as CSSProperties) : undefined;
   const label = name ?? shape.chord;
   const strings = shape.frets.length;
   const pressed = shape.frets.filter((f): f is number => typeof f === 'number' && f > 0);
@@ -128,9 +136,14 @@ export function ChordDiagram({ shape, instrumentLabel, name, card = true, classN
     </svg>
   );
 
-  if (!card) return <div className={className}>{svg}</div>;
+  if (!card)
+    return (
+      <div className={className} style={style}>
+        {svg}
+      </div>
+    );
   return (
-    <figure className={`chord-card${className ? ` ${className}` : ''}`}>
+    <figure className={`chord-card${className ? ` ${className}` : ''}`} style={style}>
       <figcaption className="chord-name">{label}</figcaption>
       {svg}
     </figure>

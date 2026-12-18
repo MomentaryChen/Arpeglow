@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { Note } from './engine';
 import type { Practice } from '@arpeglow/midi-core/practice'; // pragma: allowlist secret
 import { RhythmPractice } from '@arpeglow/midi-core/rhythm'; // pragma: allowlist secret
 import { stringInstrument, type PracticeMethod } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
 import { gameScore, sectionAccuracy, type GameJudgement } from '@arpeglow/midi-core/gameScore'; // pragma: allowlist secret
 import { useTheme } from '../theme';
+import { stagePalette, stageVars } from '../instrumentPalette';
 import { defaultShowFingers, fingerSong, noteGroups, saveShowFingers, storedShowFingers, type Fingering } from './instrumentNotes';
 import { pitchName } from './Fretboard';
 import {
@@ -31,23 +32,19 @@ import {
 /**
  * canvas 不吃 CSS 變數，深淺色各一組。
  * 顏色只代表手指（見 tabLaneGame 的 FINGER_TONES）；判定用亮度、形狀、文字，跑道本身只用中性色。
+ * 判定線的光、判定區那一欄、目標圈、和弦名稱用樂器色（instrumentPalette，照這條跑道的 instrument，不看頁面）。
  */
 const PALETTE = {
   dark: {
     bgTop: '#0a0c10',
     bgBottom: '#0e1118',
     gutter: '#0a0c10',
-    hitCol: 'rgba(255,255,255,0.035)',
     stringTop: '#3a4152',
     stringLow: '#454d60',
     beat: 'rgba(255,255,255,0.05)',
     label: '#e7e9ef',
     muted: '#8d95a8',
     time: '#5b6377',
-    ring: 'rgba(255,255,255,0.22)',
-    ringHot: '255,255,255',
-    line: 'rgba(255,255,255,0.72)',
-    lineGlow: '124,92,255',
     chip: '#161a22',
     chipBorder: '#333a49',
     guide: '#2c3240',
@@ -60,17 +57,12 @@ const PALETTE = {
     bgTop: '#fbfbfe',
     bgBottom: '#eef0f7',
     gutter: '#f6f7fb',
-    hitCol: 'rgba(23,26,35,0.04)',
     stringTop: 'rgba(23,26,35,0.22)',
     stringLow: 'rgba(23,26,35,0.3)',
     beat: 'rgba(23,26,35,0.06)',
     label: '#171a23',
     muted: '#5e6678',
     time: '#5e6678',
-    ring: 'rgba(23,26,35,0.22)',
-    ringHot: '23,26,35',
-    line: 'rgba(23,26,35,0.62)',
-    lineGlow: '106,70,245',
     chip: '#ffffff',
     chipBorder: '#c9cede',
     guide: '#d6dae5',
@@ -223,6 +215,8 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
     g.globalAlpha = 1;
     g.shadowBlur = 0;
     const c = PALETTE[s.theme];
+    /** 樂器色：判定線的光、判定區、目標圈、和弦名稱（圓球、手指、判定字不用） */
+    const tint = stagePalette(instrument, s.theme);
     const still = !!reduceMotion?.matches;
     const pulse = still ? 1 : 0.5 + 0.5 * Math.sin((now / 1000) * TAU * 1.5);
     const p = s.practice;
@@ -255,8 +249,8 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
     const tLeft = s.position - (playX - GUTTER) / s.pxPerSec;
     const tRight = s.position + (W - playX) / s.pxPerSec;
 
-    // 判定區那一欄
-    g.fillStyle = c.hitCol;
+    // 判定區那一欄（樂器色的淡底）
+    g.fillStyle = tint.hitCol;
     g.fillRect(playX - ringR - 12, PAD_TOP, (ringR + 12) * 2, H - PAD_TOP);
 
     // 每秒一條直線，跟著音符往左移，看得出速度
@@ -296,7 +290,7 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
       g.roundRect(x - tw / 2, 4, tw, PAD_TOP - 8, 6);
       g.fill();
       g.stroke();
-      g.fillStyle = c.label;
+      g.fillStyle = tint.text;
       g.fillText(m.name, x, PAD_TOP / 2 + 0.5);
     }
     g.globalAlpha = 1;
@@ -337,7 +331,7 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
     for (let i = 0; i < rows; i++) {
       const hot = arriving.has(i);
       g.globalAlpha = hot ? 0.45 + 0.55 * pulse : 1;
-      g.strokeStyle = hot ? `rgb(${c.ringHot})` : c.ring;
+      g.strokeStyle = hot ? `rgb(${tint.targetHot})` : tint.targetRing;
       g.lineWidth = hot ? 2.5 : 1.5;
       g.beginPath();
       g.arc(playX, yOfString(i), ringR, 0, TAU);
@@ -345,15 +339,15 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
     }
     g.globalAlpha = 1;
 
-    // 判定線：白色的線加一圈紫光（畫在音符下面，停在線上的圓球才看得到品數）
+    // 判定線：接近白的細線加一圈樂器色的光（畫在音符下面，停在線上的圓球才看得到品數）
     const glowW = 22;
     const lg = g.createLinearGradient(playX - glowW, 0, playX + glowW, 0);
-    lg.addColorStop(0, `rgba(${c.lineGlow},0)`);
-    lg.addColorStop(0.5, `rgba(${c.lineGlow},0.28)`);
-    lg.addColorStop(1, `rgba(${c.lineGlow},0)`);
+    lg.addColorStop(0, `rgba(${tint.hitGlow},0)`);
+    lg.addColorStop(0.5, `rgba(${tint.hitGlow},0.28)`);
+    lg.addColorStop(1, `rgba(${tint.hitGlow},0)`);
     g.fillStyle = lg;
     g.fillRect(playX - glowW, PAD_TOP - 6, glowW * 2, H - PAD_TOP + 6);
-    g.fillStyle = c.line;
+    g.fillStyle = tint.hitLine;
     g.fillRect(playX - 1.5, PAD_TOP - 6, 3, H - PAD_TOP + 6);
 
     const barH = Math.max(5, Math.min(10, orbR * 0.42));
@@ -561,7 +555,7 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
       if (hit && bp !== null && !still) {
         for (const y of ys) {
           g.globalAlpha = 1 - bp;
-          g.strokeStyle = `rgb(${c.ringHot})`;
+          g.strokeStyle = `rgb(${tint.targetHot})`;
           g.lineWidth = 3 * (1 - bp) + 0.5;
           g.beginPath();
           g.arc(playX, y, ringR * (1 + 0.7 * bp), 0, TAU);
@@ -572,7 +566,7 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
       if (done && still && a > 0) {
         // 減少動態效果時沒有爆開的圈：判定字停留的時間內，在那根弦的目標圈外面畫一圈不動的圈
         // （畫在外面：下一組的目標圈就在原本的位置亮著，同一個大小會看不出來）
-        g.strokeStyle = `rgb(${c.ringHot})`;
+        g.strokeStyle = `rgb(${tint.targetHot})`;
         g.lineWidth = 2;
         for (const y of ys) {
           g.beginPath();
@@ -642,7 +636,7 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
 
   const instName = instrument === 'guitar' ? '吉他' : '烏克麗麗';
   return (
-    <div className={`tab-lane ${instrument}`} ref={boxRef} data-fingers={showFingers ? 'on' : 'off'} data-hit-x={hitPx ?? undefined}>
+    <div className={`tab-lane ${instrument}`} ref={boxRef} style={stageVars(instrument, theme) as CSSProperties} data-fingers={showFingers ? 'on' : 'off'} data-hit-x={hitPx ?? undefined}>
       <div className="tab-lane-stage" ref={stageRef}>
         <canvas
           ref={canvasRef}
