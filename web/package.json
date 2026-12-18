@@ -13,7 +13,8 @@
     "test:e2e:release": "playwright test --grep \"@slow\"",
     "test:e2e:all": "playwright test",
     "size": "node scripts/check-bundle-size.mjs",
-    "test:e2e:account": "playwright test -c playwright.account.config.ts"
+    "test:e2e:account": "playwright test -c playwright.account.config.ts",
+    "demo:record": "playwright test -c demo/playwright.config.ts && node demo/encode.mjs"
   },
   "dependencies": {
     "@arpeglow/midi-core": "workspace:*",
