@@ -247,6 +247,46 @@ export function midiFixture(): Buffer {
   return Buffer.from(midi.toArray());
 }
 
+/**
+ * 長音光帶用的 MIDI（120 BPM、4/4，一小節 2 秒）：
+ * - 第一小節：低音譜的 C2 按滿一小節，上面同一個譜表還有左手的四分音符（譜上 C2 被截成四分音符，實際響一整小節）；
+ * - 第二、三小節：低音譜各一個全音符（G2、C3），上面高音譜走自己的；
+ * - 高音譜：第二小節 G4 是二分音符；C5 從第二小節第 3 拍延續到第三小節（跨小節，拆成連結線）；
+ *   第三小節的 B4 從反拍開始、長一拍（拆成兩段連結線）。
+ */
+export const SUSTAIN = { name: 'sustain.mid', title: 'sustain', notes: 14 } as const;
+
+export function sustainMidiFixture(): Buffer {
+  const midi = new Midi();
+  midi.header.setTempo(120);
+  midi.header.name = 'sustain';
+  const right = midi.addTrack();
+  for (const [midiNote, time, duration] of [
+    [60, 0, 0.45],
+    [62, 0.5, 0.45],
+    [64, 1, 0.45],
+    [65, 1.5, 0.45],
+    [67, 2, 0.95],
+    [72, 3, 1.5],
+    [71, 4.75, 0.5],
+    [67, 5.5, 0.45],
+  ]) {
+    right.addNote({ midi: midiNote, time, duration, velocity: 0.8 });
+  }
+  const left = midi.addTrack();
+  for (const [midiNote, time, duration] of [
+    [36, 0, 1.95],
+    [43, 0.5, 0.45],
+    [48, 1, 0.45],
+    [43, 1.5, 0.45],
+    [43, 2, 1.95],
+    [48, 4, 1.95],
+  ]) {
+    left.addNote({ midi: midiNote, time, duration, velocity: 0.7 });
+  }
+  return Buffer.from(midi.toArray());
+}
+
 /** 一秒的 440 Hz 正弦波（16-bit PCM 單聲道 WAV） */
 export function wavFixture(seconds = 1, freq = 440, rate = 22050): Buffer {
   const n = Math.round(seconds * rate);

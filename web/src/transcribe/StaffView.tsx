@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Accidental, Beam, Dot, ModifierContext, Renderer, Stave, StaveNote, StaveTie, TickContext, Voice } from 'vexflow/bravura';
 import type { Note } from './engine';
 import type { Practice, Step } from '@arpeglow/midi-core/practice';
-import { buildScore, DURATIONS, vexKey, type Measure, type ScoreEvent } from '@arpeglow/midi-core/score';
+import { buildScore, DURATIONS, quantizeNote, vexKey, type Measure, type ScoreEvent } from '@arpeglow/midi-core/score';
 import { beatToSec, keySpec, type Timing } from '@arpeglow/midi-core/timing';
 import { useTheme } from '../theme';
 import { extentOfMeasures, staffBoxScale, stripGeometry, STRIP_SCALE as S, type StaffExtent, type StripGeometry } from './staffLayout';
@@ -20,6 +20,18 @@ const CURSOR_AT = 0.25;
 /** 指法數字一列的高度與字級（VexFlow 單位） */
 const FINGER_ROW = 9;
 const FINGER_FONT = 9;
+/** 長音光帶的高度（VexFlow 單位，一間 = 10）；光帶尾巴離下一個拍點留的空隙 */
+const RIBBON_H = 5.6;
+const RIBBON_GAP = 4;
+/**
+ * 什麼音畫光帶（q，十六分音符 = 1）：拆成連結線的一定畫（連結線畫淡了，長度靠光帶）；
+ * 二分音符以上的一定畫；譜上被截短的音至少要響一拍才畫，密的曲子才不會每個音都拖一條
+ */
+const RIBBON_LONG_Q = 8;
+const RIBBON_CUT_Q = 4;
+/** 連結線接下去的那一段（不是新的一下）淡一點；連結線本身也淡一點，長度交給光帶表示 */
+const TIED_OPACITY = 0.5;
+const TIE_ARC_OPACITY = 0.4;
 
 /**
  * 深色主題和瀑布同一套：深色舞台、右手（高音譜）紫、左手（低音譜）藍、正在響的音發綠光；
@@ -43,6 +55,9 @@ const PALETTE = {
     blend: 'lighter' as GlobalCompositeOperation,
     num: '#6b7387',
     finger: '#fbbf24',
+    /** 長音光帶：底色（手的顏色）的不透明度、按住時填色的不透明度 */
+    ribbon: 0.2,
+    ribbonOn: 0.6,
     // 跟彈回饋：彈對的符頭、這一輪彈過的符頭（淡綠）、等你彈的光圈與音名、按錯的幽靈符頭
     hit: '#4ade80',
     played: 'rgba(74,222,128,0.5)',
@@ -69,6 +84,8 @@ const PALETTE = {
     blend: 'source-over' as GlobalCompositeOperation,
     num: '#8a91a3',
     finger: '#b45309',
+    ribbon: 0.13,
+    ribbonOn: 0.45,
     hit: '#16a34a',
     played: 'rgba(22,163,74,0.55)',
     cur: 'none',
@@ -91,6 +108,64 @@ interface Strip {
   targets: number[];
   /** 這一行譜第 line 條線（VexFlow 的 line，1 = 最下面那條）的 y（px）：錯音的幽靈符頭、加線用 */
   lineY: (staff: StaffName, line: number) => number;
+  /** 連結線接下去的那幾段（依開始時間排序）：不是新的一下，播放線經過時不亮綠色，直接變成彈過；也不放進 events */
+  tied: { start: number; el: SVGElement | undefined }[];
+  /** 長音光帶（依開始時間排序） */
+  ribbons: Ribbon[];
+  /** 最長的一條光帶（秒）：開始得比播放線早這麼多以上的一定已經彈過，每格只要看播放線附近的幾條 */
+  ribbonSpan: number;
+  /** 上次畫到哪：ribbons[0, past) 都已經畫成彈過；[past, hi) 之外沒有亮著的 */
+  ribbonMark: { past: number; hi: number };
+  /** 時間（秒）→ SVG 裡的 x（VexFlow 單位） */
+  xAt: (sec: number) => number;
+}
+
+/** 一個音從符頭拉到真正結束的光帶：x1 是符頭右緣、x2 是結尾（VexFlow 單位），fill 是按住時填色的那條（用到才建） */
+interface Ribbon {
+  start: number;
+  end: number;
+  x1: number;
+  x2: number;
+  base: SVGRectElement;
+  fill: SVGRectElement | null;
+  color: string;
+  c: Colors;
+  state: 'on' | 'past' | null;
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+function ribbonRect(parent: Element, x: number, y: number, w: number, fill: string, opacity: number, pitch: number): SVGRectElement {
+  const r = document.createElementNS(SVG_NS, 'rect');
+  const attrs = { class: 'staff-ribbon', 'data-pitch': pitch, x: x.toFixed(1), y: (y - RIBBON_H / 2).toFixed(1), width: Math.max(0, w).toFixed(1), height: RIBBON_H, rx: RIBBON_H / 2, fill, opacity };
+  for (const [k, v] of Object.entries(attrs)) r.setAttribute(k, String(v));
+  parent.appendChild(r);
+  return r;
+}
+
+/**
+ * 每個音真正結束的位置（q）：key 是「開始 q:音高」。譜上每個譜表只有一個聲部，按住的音遇到同一譜表的下一個和弦就被截短，
+ * 這裡從原本的音符（和 buildScore 同一套量化）找回真正的長度；同一個音高下一次彈之前一定結束。
+ */
+function sustainEnds(notes: Note[], timing: Timing): Map<string, number> {
+  const byPitch = new Map<number, { start: number; end: number }[]>();
+  for (const n of notes) {
+    const q = quantizeNote(n, timing);
+    const list = byPitch.get(n.pitch);
+    if (list) list.push(q);
+    else byPitch.set(n.pitch, [q]);
+  }
+  const out = new Map<string, number>();
+  for (const [pitch, list] of byPitch) {
+    list.sort((a, b) => a.start - b.start);
+    for (let i = 0; i < list.length; i++) {
+      const { start } = list[i];
+      let next = Infinity;
+      for (let j = i + 1; j < list.length; j++) if (list[j].start > start) { next = list[j].start; break; }
+      const k = `${start}:${pitch}`;
+      out.set(k, Math.max(out.get(k) ?? 0, Math.min(list[i].end, next)));
+    }
+  }
+  return out;
 }
 
 interface StripEvent {
@@ -129,6 +204,7 @@ function renderStrip(
   c: Colors,
   layout: StripGeometry,
   fingers: Map<string, number> | null,
+  realEnds: Map<string, number>,
 ): Strip {
   host.innerHTML = '';
   const qSec = (q: number) => beatToSec(timing, q / 4);
@@ -172,6 +248,10 @@ function renderStrip(
     ctx.fillRect(x, layout.trebleTop, 3, layout.bassBottom - layout.trebleTop);
   }
   ctx.restore();
+
+  // 長音光帶的那一層：在小節線之後、音符之前，所以壓在符頭底下。音符排好版知道 y 之後才把光帶放進來
+  const ribbonLayer = ctx.openGroup('staff-ribbons');
+  ctx.closeGroup();
 
   const key = keySpec(timing.fifths);
   const drawn: { ev: ScoreEvent; note: StaveNote; staff: 'treble' | 'bass' }[] = [];
@@ -220,7 +300,12 @@ function renderStrip(
     }
   }
 
-  // 連結線：同一個音被拆成兩段（跨小節或拆成兩個音符值）
+  // 連結線：同一個音被拆成兩段（跨小節或拆成兩個音符值）。長度已經由光帶表示，連結線和接下去的那段符頭都畫淡一點，
+  // 才不會看起來像要再彈一下；符頭還是留著，小節裡的拍子才加得起來、譜也還是正確的譜
+  const tieLayer = ctx.openGroup('staff-ties');
+  tieLayer?.setAttribute('opacity', String(TIE_ARC_OPACITY));
+  /** 連結線接下去的那幾段 */
+  const continued = new Set<StaveNote>();
   for (const staff of ['treble', 'bass'] as const) {
     const list = drawn.filter((d) => d.staff === staff);
     ctx.setFillStyle(c[staff]);
@@ -231,10 +316,53 @@ function renderStrip(
       if (!a.ev.tie || b.ev.pitches.length === 0) continue;
       const idx = a.ev.pitches.map((p, k) => [k, b.ev.pitches.indexOf(p)]).filter(([, k2]) => k2 >= 0);
       if (!idx.length) continue;
+      continued.add(b.note);
       new StaveTie({ first_note: a.note, last_note: b.note, first_indices: idx.map(([k]) => k), last_indices: idx.map(([, k2]) => k2) })
         .setContext(ctx)
         .draw();
     }
+  }
+  ctx.closeGroup();
+
+  // 長音光帶：從符頭拉到這個音真正結束的地方（不是譜上被截短、拆開的那一段）
+  const ribbons: Ribbon[] = [];
+  const barStarts = new Set(measures.map((m) => m.start));
+  if (last) barStarts.add(last.start + last.length);
+  /** 每個符頭（不是接下去的那段）亮綠色到什麼時候（秒）：和光帶一樣到音真正結束 */
+  const heldUntil = new Map<StaveNote, number>();
+  if (ribbonLayer) {
+    for (const { ev, note, staff } of drawn) {
+      if (!ev.pitches.length || continued.has(note)) continue;
+      const pieceEnd = ev.start + ev.dur;
+      const pitches = [...ev.pitches].sort((a, b) => a - b);
+      // getYs 和 keys 的順序一樣是由低到高排的音，越低的音 y 越大
+      const ys = note.getYs().slice().sort((a, b) => b - a);
+      // 光帶從符頭右緣開始（空心的二分、全音符才不會被光帶透過去）
+      const x1 = xOf(qSec(ev.start)) + note.getGlyphWidth() / 2 + 0.5;
+      let until = pieceEnd;
+      pitches.forEach((p, k) => {
+        const end = realEnds.get(`${ev.start}:${p}`) ?? pieceEnd;
+        until = Math.max(until, end);
+        const len = end - ev.start;
+        if (!ev.tie && len < RIBBON_LONG_Q && (end <= pieceEnd || len < RIBBON_CUT_Q)) return;
+        // 剛好在小節開頭結束的音停在小節線前面，不要看起來像延到下一小節
+        const x2 = xOf(qSec(end)) - (barStarts.has(end) ? BAR_GAP + 3 : RIBBON_GAP);
+        if (x2 - x1 < RIBBON_GAP || ys[k] === undefined) return;
+        ribbons.push({
+          start: qSec(ev.start),
+          end: qSec(end),
+          x1,
+          x2,
+          base: ribbonRect(ribbonLayer, x1, ys[k], x2 - x1, c[staff], c.ribbon, p),
+          fill: null,
+          color: c[staff],
+          c,
+          state: null,
+        });
+      });
+      heldUntil.set(note, qSec(until));
+    }
+    ribbons.sort((a, b) => a.start - b.start);
   }
 
   // 指法：右手（高音譜）標在譜表上方、左手（低音譜）標在下方，和弦疊成一欄，越上面的數字對應越高的音。
@@ -269,11 +397,12 @@ function renderStrip(
     }
   }
 
+  // 連結線接下去的那段不是新的一下：不放進 events（不亮綠色、不放煙火、不對到跟彈的組、不是點譜面跳轉的目標）
   const events = drawn
-    .filter((d) => d.ev.pitches.length > 0)
+    .filter((d) => d.ev.pitches.length > 0 && !continued.has(d.note))
     .map((d) => ({
       start: qSec(d.ev.start),
-      end: qSec(d.ev.start + d.ev.dur),
+      end: heldUntil.get(d.note) ?? qSec(d.ev.start + d.ev.dur),
       el: d.note.getSVGElement(),
       staff: d.staff,
       heads: headsOf(d.ev, d.note, d.staff, xOf(qSec(d.ev.start)) * S),
@@ -288,7 +417,68 @@ function renderStrip(
   const targets = [...new Set([...events.map((e) => e.start), ...measures.map((m) => qSec(m.start))])]
     .filter((t) => t >= 0)
     .sort((a, b) => a - b);
-  return { width, lead, events, targets, lineY: (staff, line) => staves[staff].getYForNote(line) * S };
+  const tied = drawn
+    .filter((d) => continued.has(d.note))
+    .map((d) => {
+      const el = d.note.getSVGElement();
+      el?.classList.add('staff-tied');
+      el?.setAttribute('opacity', String(TIED_OPACITY));
+      return { start: qSec(d.ev.start), el };
+    })
+    .sort((a, b) => a.start - b.start);
+  const ribbonSpan = ribbons.reduce((m, r) => Math.max(m, r.end - r.start), 0);
+  return {
+    width,
+    lead,
+    events,
+    targets,
+    lineY: (staff, line) => staves[staff].getYForNote(line) * S,
+    tied,
+    ribbons,
+    ribbonSpan,
+    ribbonMark: { past: 0, hi: 0 },
+    xAt: xOf,
+  };
+}
+
+/**
+ * 光帶的狀態：null = 還沒彈到；on = 正在響，從符頭填綠色到播放線（減少動態效果時整條直接亮，不跟著長）；past = 彈過，變淡。
+ */
+function paintRibbon(r: Ribbon, state: 'on' | 'past' | null, x: number) {
+  if (state === r.state && state !== 'on') return;
+  r.state = state;
+  const { c } = r;
+  r.base.setAttribute('fill', state === 'past' ? c.past : r.color);
+  r.base.classList.toggle('staff-ribbon-on', state === 'on');
+  r.base.classList.toggle('staff-ribbon-past', state === 'past');
+  if (state !== 'on') {
+    r.fill?.setAttribute('width', '0');
+    return;
+  }
+  if (!r.fill) {
+    r.fill = document.createElementNS(SVG_NS, 'rect');
+    for (const a of ['x', 'y', 'height', 'rx']) r.fill.setAttribute(a, r.base.getAttribute(a)!);
+    r.fill.setAttribute('class', 'staff-ribbon-fill');
+    r.fill.setAttribute('fill', c.on);
+    r.fill.setAttribute('opacity', String(c.ribbonOn));
+    if (c.glow !== 'none') r.fill.style.filter = c.glow;
+    r.base.after(r.fill);
+  }
+  const full = r.x2 - r.x1;
+  const w = reduceMotion?.matches ? full : Math.max(0, Math.min(full, x - r.x1));
+  r.fill.setAttribute('width', w.toFixed(1));
+}
+
+/** 第一條開始時間晚於 sec 的光帶的位置（二分搜尋） */
+function firstAfter(rs: Ribbon[], sec: number): number {
+  let lo = 0;
+  let hi = rs.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (rs[mid].start > sec) hi = mid;
+    else lo = mid + 1;
+  }
+  return lo;
 }
 
 /** 每個符頭的音高、位置和 SVG 元素，由低到高。noteHeads 照建立時 keys 的順序（= ev.pitches 的順序） */
@@ -400,6 +590,7 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
   const c = PALETTE[theme];
 
   const measures = useMemo(() => buildScore(notes, timing), [notes, timing]);
+  const realEnds = useMemo(() => sustainEnds(notes, timing), [notes, timing]);
   // 整首用同一個高度：捲動譜是一條連續的大譜表，取全曲最高、最低、兩行中間加線的最大值
   const fingerMap = useMemo(() => (fingers ? staffFingerMap(notes, fingers, timing) : null), [notes, fingers, timing]);
   const extent = useMemo(() => withFingerRoom(extentOfMeasures(measures, timing.fifths), measures, fingerMap), [measures, timing.fifths, fingerMap]);
@@ -463,7 +654,7 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
     const id = window.setTimeout(() => {
       try {
         lit.current.clear();
-        setStrip(renderStrip(host, measures, timing, pxPerSec, duration, c, layout, fingerMap));
+        setStrip(renderStrip(host, measures, timing, pxPerSec, duration, c, layout, fingerMap, realEnds));
         setError(null);
       } catch (e) {
         console.error(e);
@@ -471,7 +662,7 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
       }
     }, 0);
     return () => clearTimeout(id);
-  }, [measures, timing, pxPerSec, duration, c, layout, fingerMap]);
+  }, [measures, timing, pxPerSec, duration, c, layout, fingerMap, realEnds]);
 
   // 位置一變（播放、拖進度條、點譜面）譜面就對齊到游標，游標本身不動。
   // 點譜面跳轉時用平滑捲動：直接瞬移的話，剛點的音會從滑鼠底下消失，看不出跳去哪
@@ -500,12 +691,34 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
       if (ev.start > position + 1e-3) break;
       if (ev.el) now.set(ev.el, ev.end > position + 1e-3 ? 'on' : 'past');
     }
+    // 連結線接下去的那段不是新的一下：不亮綠色，播放線經過就算彈過
+    for (const t of strip.tied) {
+      if (t.start > position + 1e-3) break;
+      if (t.el) now.set(t.el, 'past');
+    }
     // 譜上的音對齊到拍子，這一組有的符頭會在播放線右邊一點點：一樣算這一組
     for (const h of curHeads ?? []) if (h.note) now.set(h.note, 'cur');
     for (const [el, cls] of prev) if (now.get(el) !== cls) el.classList.remove(cls);
     for (const [el, cls] of now) if (prev.get(el) !== cls) el.classList.add(cls);
     lit.current = now;
   }, [strip, position, curHeads]);
+
+  // 長音光帶：只看播放線附近的那幾條（開始得比播放線早超過最長一條的，一定已經彈過），密的曲子每格才不會掃過全部。
+  // 正在響的每一格都要重填到播放線，其他的只在狀態變了才動
+  useEffect(() => {
+    if (!strip) return;
+    const rs = strip.ribbons;
+    const mark = strip.ribbonMark;
+    const p = position + 1e-3;
+    const hi = firstAfter(rs, p);
+    const lo = Math.min(hi, firstAfter(rs, p - strip.ribbonSpan - 1e-3));
+    const x = strip.xAt(position);
+    for (let i = hi; i < mark.hi; i++) paintRibbon(rs[i], null, x);
+    for (let i = mark.past; i < lo; i++) paintRibbon(rs[i], 'past', x);
+    for (let i = lo; i < hi; i++) paintRibbon(rs[i], rs[i].end > p ? 'on' : 'past', x);
+    mark.past = lo;
+    mark.hi = hi;
+  }, [strip, position]);
 
   // 小煙火：音符碰到播放線（練習時是彈對）那一下，在符頭上爆開。畫在蓋在譜上的 canvas，有火花時才跑 rAF
   const fxRef = useRef<HTMLCanvasElement>(null);
