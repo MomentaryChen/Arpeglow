@@ -337,7 +337,7 @@ export function PrivacyPage({ config }: { config: SiteConfig }) {
         <li>
           <strong>樂器與顯示、播放設定</strong>：你彈的樂器（鋼琴、吉他、烏克麗麗，<code>yt2midi.instrument</code>）只在你選擇樂器或在「你彈什麼？」按下「先不用」時記下；同意本政策之後，進站與搜尋的使用紀錄也會一併記下當時選的樂器（見第 2 條）。
           顯示主題（深色／淺色，<code>yt2midi.theme</code>）只在你按下主題切換按鈕時記下。其他設定也只為了記住你的偏好：
-          顯示方式（瀑布、五線譜、卷簾，<code>yt2midi.previewViews</code>）、速度、移調、音量、節拍器、預備拍、只聽一隻手、畫面縮放與瀑布速度（
+          顯示方式（瀑布、五線譜、卷簾，<code>yt2midi.previewViews</code>）、速度、移調、音量、節拍器、預備拍、試聽聽哪隻手、譜面與鍵盤的縮放與瀑布速度（
           <code>yt2midi.playbackRate</code>、<code>yt2midi.transpose</code>、<code>yt2midi.volume</code>、<code>yt2midi.metronome</code>、
           <code>yt2midi.countIn</code>、<code>yt2midi.listenHand</code>、<code>yt2midi.stageZoom</code>、<code>yt2midi.fallSpeed</code>）、
           瀑布「簡潔特效」（<code>yt2midi.fallEffects</code>）、琴鍵與瀑布的「音名」（<code>yt2midi.noteNames</code>）、鋼琴「指法」（
@@ -349,7 +349,7 @@ export function PrivacyPage({ config }: { config: SiteConfig }) {
           烏克麗麗練習用的 4 弦（高音 G 或低音 G，<code>yt2midi.ukuleleStrings</code>：記住你最後一次選的烏克麗麗定弦，在調音器選烏克麗麗定弦或在「TAB 練習」切換「4 弦」時記下，在調音器選吉他或半音階不會改它）、
           TAB 譜「顯示手指」「顯示光軌」「顯示指板」的開關（<code>yt2midi.tabFingers</code>、<code>yt2midi.lightTrail</code>、
           <code>yt2midi.showFretboard</code>）與 TAB 練習選的練法（旋律／和弦／照原譜，<code>yt2midi.practiceStringMethod</code>）。
-          這些設定都只存在這個瀏覽器，不會傳送到伺服器。
+          這些設定本身只存在這個瀏覽器，不會傳送到伺服器（使用紀錄裡記下的樂器見第 2 條）。
         </li>
         <li>
           <strong>我的曲子</strong>：在鋼琴練習頁（/midi）開過的 MIDI 檔、錄下的彈奏，以及你在「音檔轉 MIDI」按下「存到我的曲子」的轉譜結果，存在瀏覽器的 IndexedDB（資料庫{' '}
@@ -386,7 +386,7 @@ export function PrivacyPage({ config }: { config: SiteConfig }) {
           <strong>不再使用的設定</strong>：以前在鋼琴練習頁選過的「練習樂器」（<code>yt2midi.practiceInstrument</code>）已不再使用。如果它記的是吉他或烏克麗麗，鋼琴練習頁會讀它一次，顯示「吉他（或烏克麗麗）的練習搬到吉他（烏克麗麗）模式了」的提示，你按下切換或「知道了」時就把它從瀏覽器刪除；記的是鋼琴時本站不再讀取，也不會刪除。
         </li>
         <li>
-          上面這些資料在你沒有登入時都只在這台裝置上，不會上傳到伺服器（登入後會同步的項目見本條開頭），清除瀏覽器的網站資料即可一次刪除。本站對沒有登入的訪客不使用
+          除了匿名訪客 ID、練習人與它們在伺服器上的使用紀錄和分數（見第 2 條，刪除方式見第 7 條），上面這些資料在你沒有登入時都只在這台裝置上，不會上傳到伺服器（登入後會同步的項目見本條開頭），清除瀏覽器的網站資料即可一次刪除。本站對沒有登入的訪客不使用
           cookie。你登入時，本站使用維持登入狀態所需的 cookie（<code>arpeglow_session</code>；登入過程中另有一個最多 10 分鐘的
           <code>arpeglow_login</code>），只用於登入，不用於追蹤或廣告；管理者登入後台時也會使用維持登入狀態所需的 cookie。
         </li>
