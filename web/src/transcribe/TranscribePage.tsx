@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import {
   decodeAudio,
+  decodeOriginal,
   loadModel,
   MAX_DURATION_SEC,
+  resampleForModel,
   runModel,
   toMidiFile,
   toNotes,
@@ -33,6 +35,7 @@ import { SOURCE_INSTRUMENTS } from '@arpeglow/midi-core/songLibrary';
 import { parseYtTranscribe } from './ytLink';
 import { ytPracticeKey } from './ytCapture';
 import YouTubeCapture from './YouTubeCapture';
+import type { LiveTranscription } from './liveTranscribe';
 
 /**
  * MidiPreview 的檢視開關存在這裡，而且只在掛載時讀一次。
@@ -96,6 +99,8 @@ interface StartOptions {
   practiceKey?: string;
   /** 解碼後就不再持有原始錄音（只放記憶體、用完即丟） */
   dropAfterDecode?: boolean;
+  /** 錄音中已經邊錄邊轉的部分：錄完只要補跑最後幾個窗口；用不了時改走整段轉譜 */
+  live?: LiveTranscription | null;
 }
 
 /**
@@ -206,6 +211,7 @@ export default function TranscribePage() {
     setEditState(null);
     setSelection(null);
     setEditing(false);
+    const { live } = opts;
     try {
       setStage({ kind: 'working', label: '載入模型…', progress: null });
       const { backend } = await loadModel();
@@ -213,18 +219,33 @@ export default function TranscribePage() {
       if (ctrl.signal.aborted) return;
 
       setStage({ kind: 'working', label: '解碼音檔…', progress: null });
-      const decoded = await decodeAudio(f, getAudioContext());
+      // 邊錄邊轉時模型的輸入已經在錄音中準備好，只解碼給「原音」試聽，22050 Hz 的版本等需要時才做
+      const decoded: DecodedAudio = live
+        ? await decodeOriginal(f, getAudioContext()).then((original) => ({
+            original,
+            resampled: new Float32Array(0),
+            duration: original.duration,
+          }))
+        : await decodeAudio(f, getAudioContext());
       if (ctrl.signal.aborted) return;
       setAudio(decoded);
       if (opts.dropAfterDecode) dropFileContent(f);
 
       const t0 = performance.now();
-      setStage({ kind: 'working', label: '轉譜中…', progress: 0 });
-      const out = await runModel(
-        decoded.resampled,
-        (p) => !ctrl.signal.aborted && setStage({ kind: 'working', label: '轉譜中…', progress: p }),
-        ctrl.signal,
-      );
+      const onProgress = (label: string) => (p: number) => !ctrl.signal.aborted && setStage({ kind: 'working', label, progress: p });
+      let out: RawOutput | null = null;
+      if (live) {
+        setStage({ kind: 'working', label: '轉譜剩下的部分…', progress: null });
+        out = await live.finish(decoded.original, ctrl.signal, onProgress('轉譜剩下的部分…'));
+        if (ctrl.signal.aborted) return;
+      }
+      if (!out) {
+        // 一般上傳，或邊錄邊轉用不了：整段一次轉
+        setStage({ kind: 'working', label: '轉譜中…', progress: 0 });
+        const resampled = live ? await resampleForModel(decoded.original) : decoded.resampled;
+        if (ctrl.signal.aborted) return;
+        out = await runModel(resampled, onProgress('轉譜中…'), ctrl.signal);
+      }
       if (ctrl.signal.aborted) return;
       setRaw(out);
       setStage({ kind: 'done', seconds: (performance.now() - t0) / 1000 });
@@ -233,6 +254,9 @@ export default function TranscribePage() {
       if (opts.dropAfterDecode) dropFileContent(f);
       console.error(e);
       setStage({ kind: 'error', message: (e as Error).message || '轉譜失敗' });
+    } finally {
+      // 用完（或取消、出錯）就釋放邊錄邊轉留在 worker 裡的東西
+      live?.discard();
     }
   }
 
@@ -404,7 +428,7 @@ export default function TranscribePage() {
           key={ytTarget.videoId}
           target={ytTarget}
           busy={busy}
-          onCaptured={(f) => void start(f, { practiceKey: ytPracticeKey(ytTarget.videoId), dropAfterDecode: true })}
+          onCaptured={(f, live) => void start(f, { practiceKey: ytPracticeKey(ytTarget.videoId), dropAfterDecode: true, live })}
         />
       )}
 

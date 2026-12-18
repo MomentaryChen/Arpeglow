@@ -44,9 +44,10 @@ export class ActivationBuffer {
    * 取出結果：長度剛好是 nRows × 88，而且獨占自己的 ArrayBuffer
    * （worker 會 transfer .buffer，後處理用 .length，所以不能回傳 subarray）。
    * 預估剛好時直接交出內部陣列，不複製。
+   * maxRows：只留前 maxRows 列（邊錄邊轉時錄完才知道總長，要跟整段一次跑一樣截在 expectedFrames）。
    */
-  finish(): Float32Array {
-    const len = this.rows * N_PITCHES;
+  finish(maxRows = this.rows): Float32Array {
+    const len = Math.max(0, Math.min(this.rows, Math.floor(maxRows))) * N_PITCHES;
     const out = this.data.length === len ? this.data : this.data.slice(0, len);
     this.data = new Float32Array(0);
     this.rows = 0;
