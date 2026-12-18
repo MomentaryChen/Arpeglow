@@ -853,10 +853,13 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
   .chord-row { gap: 8px; }
   .chord-card { width: calc((100% - 16px) / 3); max-width: 128px; padding: 10px 4px 8px; }
   .inst-pick { padding: 12px 14px; margin-top: -16px; margin-bottom: 24px; }
-  /* 手機上鋼琴模式的導覽列已經滿了：樂器選單只顯示圖示，GitHub 連結收到頁尾（原始碼公開），導覽列維持一行 */
-  .app[data-mode='notes'] .inst-btn { gap: 4px; padding: 0 8px; }
-  .app[data-mode='notes'] .inst-btn-icon { display: inline; }
-  .app[data-mode='notes'] .inst-btn-label { display: none; }
+  /*
+   * 手機上導覽列已經滿了：樂器選單只顯示圖示（名稱留在 aria-label），GitHub 連結收到頁尾（原始碼公開），導覽列維持一行。
+   * 和弦模式也一樣：「TAB 練習」加進導覽列後，「吉他」「烏克麗麗」的文字按鈕加上登入／帳號按鈕在 412px 寬會擠成兩行
+   */
+  .app[data-mode] .inst-btn { gap: 4px; padding: 0 8px; }
+  .app[data-mode] .inst-btn-icon { display: inline; }
+  .app[data-mode] .inst-btn-label { display: none; }
   .app[data-mode='notes'] .gh-link { display: none; }
   .inst-chip { padding: 0 14px; }
   .chord-hero .hero-actions .btn.lg { flex: 1 1 100%; }
@@ -871,7 +874,7 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 @media (max-width: 600px) {
   .app[data-mode='chords'] .gh-link { display: none; }
 }
-/* 最窄的手機（360–400px）：「烏克麗麗」的樂器按鈕比較寬，間距再縮一點 */
+/* 最窄的手機（360–400px）：間距再縮一點，連登入／帳號按鈕都在時導覽列也維持一行（首頁的「烏克麗麗」樂器卡片也比較寬） */
 @media (max-width: 400px) {
   .app[data-mode='chords'] .topbar-inner { column-gap: 4px; }
   .app[data-mode='chords'] .nav a { padding: 6px 5px; }
