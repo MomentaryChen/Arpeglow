@@ -955,6 +955,62 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 .preview.stage-full .fall,
 .preview:fullscreen .fall { flex: 1 1 0; height: 0; min-height: 0; overflow: hidden; }
 body:has(.preview.stage-full) { overflow: hidden; }
+/* 跟彈的專注版面（滿版練習時）：細細的頂列、放大的五線譜、一行提示、一條矮鍵盤；其他控制在 ⚙ 設定抽屜 */
+.preview.practice-focus { padding: 0 16px calc(10px + env(safe-area-inset-bottom)); }
+.preview.practice-focus .stage-fit { zoom: 1; }
+.focus-top { position: relative; flex: none; display: flex; align-items: center; gap: 12px; padding: 12px 6px 8px; }
+.focus-progress { position: absolute; top: 0; left: -16px; right: -16px; height: 3px; background: var(--surface-2); }
+.focus-progress i { display: block; height: 100%; background: var(--ok-text, #4ade80); }
+.focus-round { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid var(--border); background: var(--surface-2); color: var(--text); font-size: 15px; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.focus-round:hover { border-color: var(--accent); }
+.focus-title { display: flex; flex-direction: column; min-width: 0; margin-right: auto; }
+.focus-title strong { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.focus-title small { font-size: 13px; margin-top: 2px; }
+.focus-chip { flex: none; font-size: 14px; color: var(--muted); padding: 6px 12px; border-radius: 999px; background: var(--surface-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.focus-chip b { color: var(--text); }
+.preview.practice-focus .stage-views { gap: 0; }
+.focus-staff { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
+.focus-staff-zoom { flex: none; }
+/* 譜自己的標題列（速度、橫向縮放）在專注版面不顯示；捲軸也藏起來（譜會自己跟著播放線捲） */
+.focus-staff .roll { border: 0; border-radius: 0; background: transparent; }
+.focus-staff .roll-tools { display: none; }
+.focus-staff .roll-scroll { scrollbar-width: none; }
+.focus-staff .roll-scroll::-webkit-scrollbar { display: none; }
+.practice-caption { flex: none; height: 30px; display: flex; align-items: center; justify-content: center; gap: 14px; font-size: 15px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.practice-caption .practice-hint { font-weight: 400; color: var(--muted); }
+.practice-caption b { color: var(--text); }
+.practice-caption .caption-hit { color: var(--ok-text); }
+.practice-caption .caption-wrong { color: var(--danger-text); font-weight: 600; }
+.preview.practice-focus .kbd-scroll.kbd-strip { flex: none; margin-top: 0; border-radius: 8px; overflow: hidden; }
+.preview.practice-focus .kbd-strip .kbd { height: 80px; min-width: 0; }
+/* 專注版面開了瀑布：譜還是佔大的那一塊，瀑布和鍵盤條分剩下的 */
+.preview.focus-with-fall .focus-staff { flex: 1.6 1 0; }
+.preview.practice-focus .stage-views > .kbd-scroll.kbd-strip.with-fall { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.preview.practice-focus .kbd-strip.with-fall .fall { min-width: 0; }
+.kbd-white.target { background: linear-gradient(to bottom, #d8f1ff, #8fd8fb 45%); }
+.kbd-black.target { background: #38bdf8; box-shadow: 0 0 8px rgba(56, 189, 248, 0.7); }
+[data-theme='light'] .kbd-white.target { background: linear-gradient(to bottom, #e0f2fe, #7dd3fc 45%); }
+/* 設定抽屜：右側滑出，原本舞台上面的控制列整組放進來 */
+.focus-drawer { margin: 0 0 0 auto; height: 100%; max-height: 100%; width: min(460px, 94vw); max-width: 94vw; padding: 14px 16px 20px; border: 0; border-left: 1px solid var(--border); background: var(--panel); color: var(--text); overflow-y: auto; box-sizing: border-box; }
+.focus-drawer::backdrop { background: rgba(0, 0, 0, 0.45); }
+.focus-drawer[open] { display: flex; flex-direction: column; gap: 12px; }
+.focus-drawer-head { display: flex; align-items: center; justify-content: space-between; }
+.focus-drawer .player-bar, .focus-drawer .view-bar, .focus-drawer .practice-bar, .focus-drawer .practice-pick { margin: 0; }
+.focus-drawer .view-bar-end { margin-left: 0; justify-content: flex-start; }
+.focus-drawer .player-main { flex-wrap: wrap; }
+.focus-drawer .practice-actions { margin-left: 0; }
+.focus-drawer > .btn:last-child { align-self: flex-start; }
+.focus-drawer-note { margin: 0; }
+/* 手機橫放（矮螢幕）：頂列更薄、鍵盤更矮，譜和鍵盤都要在畫面裡 */
+@media (max-height: 500px) {
+  .focus-top { padding: 7px 4px 2px; gap: 8px; }
+  .focus-round { width: 32px; height: 32px; font-size: 13px; }
+  .focus-title small, .focus-chip.focus-opt { display: none; }
+  .focus-chip { padding: 4px 10px; font-size: 13px; }
+  .practice-caption { height: 24px; font-size: 14px; }
+  .preview.practice-focus .kbd-strip .kbd { height: 44px; }
+  .preview.practice-focus .kbd-strip .kbd span, .preview.practice-focus .kbd-strip .kbd-hint { display: none; }
+}
 .view-title { font-size: 13px; font-weight: 600; }
 .view-title .muted { font-weight: 400; margin-left: 6px; }
 .roll + .roll, .roll + .kbd-scroll { margin-top: 10px; }

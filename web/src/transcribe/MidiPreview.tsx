@@ -6,10 +6,10 @@ import { midiHub } from './midiAccess';
 import type { MidiSink } from '@arpeglow/midi-core/midiOut';
 import { loadPiano } from './piano';
 import { Fretboard } from './Fretboard';
-import { PianoKeyboard } from './PianoKeyboard';
+import { KeyboardLegend, PianoKeyboard } from './PianoKeyboard';
 import { PianoRoll } from './PianoRoll';
 import { Player } from './player';
-import { PracticeBar, PracticeResult, PracticeSetup, usePractice, type PassEndHandler } from './PracticePanel';
+import { PracticeBar, PracticeCaption, PracticeResult, PracticeSetup, usePractice, type PassEndHandler } from './PracticePanel';
 import { CoachStatus, CoachToggle, SectionStrip, rateText, usePracticeLoop } from './PracticeLoop';
 import { fretSpotsFor, nextGroupSpots, nextPitches, soundingGroup, soundingNotesFor, type Fingering } from './instrumentNotes';
 import { instrumentInfo, type InstrumentId } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
@@ -17,6 +17,7 @@ import { TabLane } from './TabLane';
 import { LightTrail } from './LightTrail';
 import { useTheme } from '../theme';
 import { stageVars } from '../instrumentPalette';
+import { FOCUS_STAFF_MAX_SCALE, staffBoxScale } from './staffLayout';
 import { estimateKey, placeBars } from './analysis';
 import { displayFifths, pitchClassLabels, spellingForKey } from '@arpeglow/midi-core/noteNames'; // pragma: allowlist secret
 import { detectTempo } from '@arpeglow/midi-core/tempo';
@@ -27,7 +28,7 @@ import { PedalIndicator, TakeCompare } from './TakeCompare';
 import { pedalSpans, type PedalEvent } from '@arpeglow/midi-core/recording';
 import { pianoFingering } from '@arpeglow/midi-core/pianoFingering'; // pragma: allowlist secret
 import { loadPianoFingering, savePianoFingering } from './pianoFingers';
-import { FALL_BASE_PX, FALL_SPEEDS, STAGE_ZOOMS, clampStageZoom, loadFallSpeed, saveFallSpeed, loadFallEffects, saveFallEffects, loadNoteNames, saveNoteNames, type NoteNames, loadCountIn, loadListenHand, loadMetronome, loadRate, loadStageZoom, loadTranspose, loadVolume, saveCountIn, saveListenHand, saveMetronome, saveRate, saveStageZoom, saveTranspose, saveVolume, type ListenHand } from './transportPrefs';
+import { FALL_BASE_PX, FALL_SPEEDS, STAGE_ZOOMS, clampStageZoom, loadFallSpeed, saveFallSpeed, loadFallEffects, saveFallEffects, loadNoteNames, saveNoteNames, type NoteNames, loadFocusFall, saveFocusFall, loadCountIn, loadListenHand, loadMetronome, loadRate, loadStageZoom, loadTranspose, loadVolume, saveCountIn, saveListenHand, saveMetronome, saveRate, saveStageZoom, saveTranspose, saveVolume, type ListenHand } from './transportPrefs';
 
 /** 節奏模式的預備拍提早這麼多秒交給練習的時鐘：預備拍後第一下嘀嗒要在它響之前排好 */
 const COUNT_IN_HANDOFF_SEC = 0.3;
@@ -156,6 +157,13 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   const [listenHand, setListenHand] = useState<ListenHand>(loadListenHand);
   const [stageZoom, setStageZoom] = useState(loadStageZoom);
   const [full, setFull] = useState(false);
+  /** 滿版跟彈時用專注版面（這次開網頁有效，不記在瀏覽器） */
+  const [focusPref, setFocusPref] = useState(true);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  /** 專注版面的瀑布：預設不顯示，記住上次的選擇（跟一般畫面的檢視開關分開） */
+  const [focusFall, setFocusFall] = useState(loadFocusFall);
+  const drawerOpenRef = useRef(false);
+  drawerOpenRef.current = drawerOpen;
   const stageRef = useRef<HTMLDivElement>(null);
   // 滿版時先用視窗剩下的高度排譜和瀑布，畫面放大才把這塊撐高、在裡面捲動
   useLayoutEffect(() => {
@@ -199,17 +207,6 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   /** 沒有由呼叫端控制速度時（上傳 MIDI 的頁面），使用者自己設的速度；null = 用偵測的 */
   const [ownBpm, setOwnBpm] = useState<number | null>(null);
   const setBpm = onBpm ?? setOwnBpm;
-  // 檔案沒有的資訊才從音符猜：速度（tempo.ts）、第一小節的位置與拍號、調號（analysis.ts）。檔案有寫的一律照檔案。
-  // 猜要花一點時間，只在看得到譜（五線譜或全譜開著）時才算；速度改了（使用者設的）就用新速度重算第一拍和拍號
-  const needScore = views.has('staff') || scoreOpen;
-  const untimed = !timing || timing.assumed;
-  const autoBpm = useMemo(() => {
-    if (bpmProp !== undefined || !untimed || !needScore) return null;
-    const d = detectTempo(notes);
-    return d?.reliable ? d.bpm : null;
-  }, [bpmProp, untimed, needScore, notes]);
-  const bpm = bpmProp ?? ownBpm ?? autoBpm ?? 120;
-  const estimated = bpmProp !== undefined ? bpmEstimated : ownBpm === null && autoBpm !== null;
   const heard = useMemo(() => transposeNotes(notes, semitones), [notes, semitones]);
   /** 踏板踩著的區間（移調不影響） */
   const songPedal = useMemo(() => (pedal?.length ? pedalSpans(pedal, duration) : null), [pedal, duration]);
@@ -270,6 +267,25 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   const practiceLoop = usePracticeLoop({ notes, duration, timing, songKey: practiceKey, practice, loop, baseRate: rate, rateRef, passRef });
   const playRate = practiceLoop.playRate;
   rateRef.current = playRate;
+  const stringInstrument = practice.instrument === 'guitar' || practice.instrument === 'ukulele' ? practice.instrument : null;
+  /**
+   * 跟彈的專注版面（只有鋼琴）：練習中、還沒練完時，譜佔大半個畫面、自己放大，鍵盤縮成一條，
+   * 其他控制收進 ⚙ 設定抽屜。滿版時預設打開；沒有滿版時練習列上有「專注練習」按鈕。
+   * 練完回到原本的滿版（成績卡、看對照要有地方放；自動加速循環不出成績卡，就留在專注版面）
+   */
+  const focusReady = practice.on && !stringInstrument && !(practice.practice?.finished && !practiceLoop.engaged) && !scoreOpen;
+  const focus = focusReady && full && focusPref;
+  // 檔案沒有的資訊才從音符猜：速度（tempo.ts）、第一小節的位置與拍號、調號（analysis.ts）。檔案有寫的一律照檔案。
+  // 猜要花一點時間，只在看得到譜（五線譜或全譜開著）時才算；速度改了（使用者設的）就用新速度重算第一拍和拍號
+  const needScore = views.has('staff') || scoreOpen || focus;
+  const untimed = !timing || timing.assumed;
+  const autoBpm = useMemo(() => {
+    if (bpmProp !== undefined || !untimed || !needScore) return null;
+    const d = detectTempo(notes);
+    return d?.reliable ? d.bpm : null;
+  }, [bpmProp, untimed, needScore, notes]);
+  const bpm = bpmProp ?? ownBpm ?? autoBpm ?? 120;
+  const estimated = bpmProp !== undefined ? bpmEstimated : ownBpm === null && autoBpm !== null;
   /**
    * 節奏模式正在放伴奏：伴奏只從內建音色出聲，不送到外接琴。琴開著 MIDI thru（把收到的音再從輸出送回來）時，
    * 送出去的伴奏會被當成你按的鍵、判成「準」。所以這段時間 MIDI 輸出先關掉，內建音色打開（「只送到琴」也一樣）
@@ -487,7 +503,8 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   useEffect(() => {
     if (!full || document.fullscreenElement) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setFull(false);
+      // 設定抽屜開著時 Esc 只關抽屜（dialog 自己處理），不離開滿版
+      if (e.key === 'Escape' && !drawerOpenRef.current) setFull(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -603,7 +620,6 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     }
   }, [practice.instrument, practice.method, listenHand]);
 
-  const stringInstrument = practice.instrument === 'guitar' || practice.instrument === 'ukulele' ? practice.instrument : null;
   /** 有 TAB 捲軸（吉他、烏克麗麗開著瀑布）時指板可以收起來；沒有捲軸時指板一直在 */
   const fretboardFoldable = !!stringInstrument && views.has('fall');
   const theme = useTheme();
@@ -685,6 +701,74 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   const fallIdx = FALL_SPEEDS.indexOf(fallSpeed);
   const zoomIdx = STAGE_ZOOMS.indexOf(stageZoom);
 
+  const gearRef = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLDialogElement>(null);
+  const focusStaffRef = useRef<HTMLDivElement>(null);
+  /** 專注版面譜放大的倍數（CSS zoom）：盒子高度 ÷ 譜原本的高度，最多 FOCUS_STAFF_MAX_SCALE */
+  const [staffZoom, setStaffZoom] = useState(1);
+  const staffZoomRef = useRef(1);
+
+  function enterFocus() {
+    setFocusPref(true);
+    if (!full) void toggleFull();
+  }
+
+  function closeDrawer() {
+    if (drawerRef.current?.open) drawerRef.current.close();
+    if (!drawerOpenRef.current) return;
+    setDrawerOpen(false);
+    gearRef.current?.focus();
+  }
+
+  function leaveFocus() {
+    setDrawerOpen(false);
+    setFocusPref(false);
+  }
+
+  // 抽屜跟著 drawerOpen 開關；離開專注版面時抽屜也一起收掉
+  useEffect(() => {
+    if (!focus) {
+      if (drawerOpen) setDrawerOpen(false);
+      return;
+    }
+    const d = drawerRef.current;
+    if (!d) return;
+    if (drawerOpen && !d.open) d.showModal();
+    else if (!drawerOpen && d.open) d.close();
+  }, [focus, drawerOpen]);
+
+  // 專注版面：量譜的盒子（CSS 決定的高度）和譜現在的高度，算出放大倍數。兩個都用畫面上的大小，比例不受外層縮放影響。
+  // 寬度也要顧：放太大一次看得到的拍子太少，可用寬度至少留 520px
+  useLayoutEffect(() => {
+    if (!focus) {
+      staffZoomRef.current = 1;
+      setStaffZoom(1);
+      return;
+    }
+    const box = focusStaffRef.current;
+    if (!box) return;
+    const apply = () => {
+      const inner = box.querySelector('.focus-staff-zoom');
+      if (!(inner instanceof HTMLElement) || !inner.querySelector('.staff-view')) return;
+      const r = box.getBoundingClientRect();
+      const cur = staffZoomRef.current;
+      const natural = inner.getBoundingClientRect().height / cur;
+      if (!(r.height > 0) || !(natural > 0)) return;
+      const max = Math.max(1, Math.min(FOCUS_STAFF_MAX_SCALE, r.width / 520));
+      const next = staffBoxScale(r.height, natural, max);
+      if (Math.abs(next - cur) < 0.012) return;
+      staffZoomRef.current = next;
+      setStaffZoom(next);
+    };
+    apply();
+    // 盒子變了（視窗大小）或譜變了（延後載入的五線譜出現、加線讓譜變高）都重算
+    const ro = new ResizeObserver(apply);
+    ro.observe(box);
+    const inner = box.querySelector('.focus-staff-zoom');
+    if (inner) ro.observe(inner);
+    return () => ro.disconnect();
+  }, [focus]);
+
   const metroToggle = (
     <label className="small">
       <input
@@ -700,12 +784,9 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     </label>
   );
 
-  return (
-    <div
-      ref={stageRef}
-      className={`preview${scoreOpen ? ' score-open' : ''}${full ? ' stage-full' : ''}`}
-      style={{ ['--stage-zoom' as string]: String(stageZoom) }}
-    >
+  /** 播放列、檢視開關、樂器：平常排在舞台上面，專注版面整組搬進 ⚙ 設定抽屜（同一份，不會出現兩次） */
+  const controls = (
+    <>
       {practice.instruments && (
         // 樂器會換掉整個舞台，放在最上面自己一列：切換時這一列和下面的按鈕都不會跑位
         <div className="practice-pick">
@@ -879,12 +960,29 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           </span>
         </div>
       </div>
-
       <div className="view-bar">
         <span className="toggle-group" role="group" aria-label="顯示方式（可以多選）">
           {VIEWS.map((v) => {
             // 吉他、烏克麗麗：同一個開關換成 TAB 捲軸（瀑布對著琴鍵畫，TAB 對著弦）
             const tab = v.id === 'fall' && stringInstrument !== null;
+            if (focus) {
+              // 專注版面：五線譜一定開、卷簾不顯示；瀑布另外記（不改一般畫面的檢視開關）
+              const fixed = v.id !== 'fall';
+              return (
+                <label key={v.id} title={fixed ? '專注版面固定顯示五線譜、不顯示卷簾；按「離開專注版面」可以換' : '專注版面要不要顯示瀑布，下次練習照這次的選擇'}>
+                  <input
+                    type="checkbox"
+                    checked={v.id === 'fall' ? focusFall : v.id === 'staff'}
+                    disabled={fixed}
+                    onChange={() => {
+                      setFocusFall(!focusFall);
+                      saveFocusFall(!focusFall);
+                    }}
+                  />{' '}
+                  {v.label}
+                </label>
+              );
+            }
             return (
               <label key={v.id} title={tab ? '音符沿著弦往左走，數字是第幾品' : undefined}>
                 <input type="checkbox" checked={views.has(v.id)} onChange={() => toggleView(v.id)} /> {tab ? 'TAB 捲軸' : v.label}
@@ -945,7 +1043,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           </button>
         </span>
         {playRate !== 1 && original && <span className="muted small">變速不播原音</span>}
-        {views.has('fall') && (
+        {(focus ? focusFall : views.has('fall')) && (
           <span
             className="stage-controls fall-speed"
             role="group"
@@ -1028,10 +1126,75 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         )}
         </span>
       </div>
+    </>
+  );
+  const staffEl = (
+    <Suspense fallback={<div className="roll staff staff-loading muted small">載入五線譜…</div>}>
+      <StaffView
+        notes={stageNotes}
+        timing={scoreTiming}
+        duration={duration}
+        position={bgPosition}
+        onSeek={seek}
+        onBpm={timing && !timing.assumed ? undefined : setBpm}
+        practice={practice.practice}
+        fitToBox={full && !focus}
+        fingers={pianoFingers}
+      />
+    </Suspense>
+  );
+  // 鍵盤條亮的鍵：這一組要彈的、已經彈對的。Practice 的內容會變、物件不變，所以每次重畫都重新取（PianoKeyboard 比對內容，沒變不重畫琴鍵）
+  const focusKeys = focus ? { target: new Set(practice.practice?.current?.pitches ?? []), hit: practice.practice?.hit ?? new Set<number>() } : null;
+  const steps = practice.practice?.steps.length ?? 0;
+  const handText = practice.hand === 'right' ? '右手' : practice.hand === 'left' ? '左手' : '雙手';
+
+  return (
+    <div
+      ref={stageRef}
+      className={`preview${scoreOpen ? ' score-open' : ''}${full ? ' stage-full' : ''}${focus ? ' practice-focus' : ''}${focus && focusFall ? ' focus-with-fall' : ''}`}
+      style={{ ['--stage-zoom' as string]: String(stageZoom) }}
+    >
+      {focus ? (
+        // 專注版面的頂列：暫停、曲名、第幾組、⚙ 設定。其他控制都在設定抽屜裡
+        <div className="focus-top" role="group" aria-label="跟彈練習">
+          <div className="focus-progress" aria-hidden="true">
+            <i style={{ width: `${duration ? (Math.min(position, duration) / duration) * 100 : 0}%` }} />
+          </div>
+          <button type="button" className="focus-round" onClick={() => void togglePlay()} aria-label={running ? '暫停練習' : '繼續練習'}>
+            {running ? '❚❚' : '▶'}
+          </button>
+          <div className="focus-title">
+            <strong>{title || '跟彈練習'}</strong>
+            <small className="muted">
+              {practice.mode === 'rhythm' ? '節奏模式' : '等待模式'} · {handText}
+            </small>
+          </div>
+          <span className="focus-chip focus-step">
+            <b>{Math.min((practice.practice?.idx ?? 0) + 1, steps)}</b> / {steps} 組
+          </span>
+          <span className="focus-chip focus-opt" title="播放速度">
+            {rateText(playRate)}
+          </span>
+          <button
+            type="button"
+            ref={gearRef}
+            className="focus-round"
+            aria-label="練習設定"
+            aria-haspopup="dialog"
+            aria-expanded={drawerOpen}
+            title="速度、循環、手、顯示方式…其他設定都收在這裡"
+            onClick={() => setDrawerOpen(true)}
+          >
+            ⚙
+          </button>
+        </div>
+      ) : (
+        controls
+      )}
 
       <div className="stage-slot">
       <div className="stage-fit">
-      {practice.on && (
+      {practice.on && !focus && (
         <PracticeBar
           state={practice}
           inputConnected={hub.inputId !== null}
@@ -1042,6 +1205,11 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
               {metroToggle}
               <CoachStatus loop={practiceLoop} />
               {hub.inputId !== null && <PedalIndicator down={hub.pedal} />}
+              {focusReady && (
+                <button type="button" className="btn" onClick={enterFocus} title="滿版顯示：譜放大，鍵盤縮成一條，其他設定收進 ⚙">
+                  專注練習
+                </button>
+              )}
             </>
           }
         />
@@ -1070,22 +1238,17 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         />
       )}
       <div className="stage-views">
-      {views.has('staff') && (
-        <Suspense fallback={<div className="roll staff staff-loading muted small">載入五線譜…</div>}>
-          <StaffView
-            notes={stageNotes}
-            timing={scoreTiming}
-            duration={duration}
-            position={bgPosition}
-            onSeek={seek}
-            onBpm={timing && !timing.assumed ? undefined : setBpm}
-            practice={practice.practice}
-            fitToBox={full}
-            fingers={pianoFingers}
-          />
-        </Suspense>
+      {focus ? (
+        // 譜佔掉頂列、提示、鍵盤以外的高度，整個放大（zoom）填滿：符頭、譜號、播放線一起變大
+        <div className="focus-staff" ref={focusStaffRef}>
+          <div className="focus-staff-zoom" style={{ zoom: staffZoom }}>
+            {staffEl}
+          </div>
+        </div>
+      ) : (
+        views.has('staff') && staffEl
       )}
-      {views.has('roll') && <PianoRoll notes={stageNotes} duration={duration} position={bgPosition} follow={running} onSeek={seek} />}
+      {!focus && views.has('roll') && <PianoRoll notes={stageNotes} duration={duration} position={bgPosition} follow={running} onSeek={seek} />}
 
       {stringInstrument && views.has('fall') && (
         // 光軌：彈中的音浮到 TAB 捲軸上方的弧上（可以收起來）
@@ -1127,6 +1290,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           </button>
         </div>
       )}
+      {focus && <PracticeCaption state={practice} fingers={pianoFingers} />}
       {stringInstrument ? (
         fretboardShown && (
           <Fretboard
@@ -1145,8 +1309,10 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         live={live}
         wrong={practice.wrong}
         names={keyNames}
+        strip={focus}
+        practiceKeys={focusKeys}
         above={
-          views.has('fall') ? (
+          (focus ? focusFall : views.has('fall')) ? (
             <Waterfall
               notes={stageNotes}
               position={bgPosition}
@@ -1170,6 +1336,38 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
       </div>
       </div>
       </div>
+      {focus && (
+        // 設定抽屜：原本舞台上面那幾列與練習列整組搬進來。showModal 讓焦點留在裡面，Esc 關掉後焦點回到 ⚙
+        <dialog ref={drawerRef} className="focus-drawer" aria-label="練習設定" onClose={closeDrawer}>
+          <div className="focus-drawer-head">
+            <strong>練習設定</strong>
+            <button type="button" className="btn" onClick={closeDrawer} autoFocus>
+              關閉
+            </button>
+          </div>
+          {controls}
+          <PracticeBar
+            state={practice}
+            inputConnected={hub.inputId !== null}
+            fingers={pianoFingers}
+            label="跟彈練習選項"
+            tools={
+              <>
+                {metroToggle}
+                <CoachStatus loop={practiceLoop} />
+                {hub.inputId !== null && <PedalIndicator down={hub.pedal} />}
+              </>
+            }
+          />
+          <KeyboardLegend />
+          <p className="muted small focus-drawer-note">
+            專注版面固定顯示五線譜，瀑布可以在上面開關（下次照這次的選擇）；卷簾與五線譜自己的速度、縮放，請按「離開專注版面」。
+          </p>
+          <button type="button" className="btn" onClick={leaveFocus}>
+            離開專注版面
+          </button>
+        </dialog>
+      )}
       {scoreOpen && (
         <Suspense fallback={<div className="score-overlay"><div className="score-busy muted">載入樂譜…</div></div>}>
           <FullScore
