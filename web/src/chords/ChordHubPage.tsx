@@ -288,7 +288,7 @@ function TabPathCard({ variant }: { variant: 'pair' | 'mini' }) {
       <div className="chord-demo-body">
         <span className="chord-demo-tag">指彈</span>
         <h2 id="tab-path-title">TAB 指彈</h2>
-        <p>音符沿著弦飛向判定線，看著指板和 TAB 彈，彈中就亮。先玩內建示範曲〈歡樂頌〉，也能開 TAB 譜（Guitar Pro、MusicXML）或我的曲子。</p>
+        <p>音符沿著弦飛向判定線，看著指板和 TAB 彈，彈中就點亮光軌。先玩內建示範曲〈歡樂頌〉，也能開 TAB 譜（Guitar Pro、MusicXML）、我的曲子，或把錄音轉成譜。</p>
       </div>
       <div className="chord-demo-actions">
         <Link to={TAB_DEMO_HREF} className="btn primary lg">

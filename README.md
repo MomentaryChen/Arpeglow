@@ -6,17 +6,26 @@
 
 **Demo: <https://free-vm.tail0aa9e3.ts.net>** · [Introduction](https://free-vm.tail0aa9e3.ts.net/intro)
 
-Arpeglow (formerly yt2MIDI) takes you from finding a song to playing it, in three steps:
+Arpeglow (formerly yt2MIDI) takes you from finding a song to playing it. Pick 鋼琴 (piano), 吉他 (guitar) or 烏克麗麗 (ukulele) in the header's instrument menu; each instrument has its own pages.
+
+**Piano**
 
 1. **Find it with yt2MIDI** (「yt2MIDI 找曲子」): type a song title and the site searches YouTube for MIDI videos and Synthesia piano tutorials, then lists and embeds them on the page.
    It also extracts the links creators put in each video's **full description** and flags the ones that look like MIDI downloads.
    The site itself **never downloads or re-hosts** any file, and its server never fetches audio or video from YouTube.
 2. **Audio to MIDI** (`/transcribe`): no MIDI out there? Transcribe your own audio file to MIDI with AI, entirely in the browser.
-   In desktop Chrome or Edge you can also record a YouTube video's sound while it plays in the embedded player and transcribe that; the recording stays in browser memory and is never saved or uploaded (see [Recording a YouTube video](#recording-a-youtube-video)).
-3. **Preview and practise** (`/midi`): play a MIDI file as a falling-notes waterfall, a scrolling staff or a full score, and play along.
+   You can also record a YouTube video's sound while it plays in the embedded player and transcribe it as it records (Beta): desktop Chrome and Edge capture the tab's audio, other browsers record the speakers with the microphone. The recording stays in browser memory and is never saved or uploaded (see [Recording a YouTube video](#recording-a-youtube-video)).
+3. **Practise** (`/midi`): play a MIDI file, the built-in demo or one of your songs as a falling-notes waterfall, a scrolling staff or a full score, and play along. The staff marks the notes to play, right and wrong, and in full stage play-along switches to a focus layout.
    Connect a MIDI piano or keyboard in Chrome or Firefox on the desktop (Safari and iPhone / iPad can't use Web MIDI; the on-screen keyboard, the computer keyboard and the microphone work everywhere), record what you play, and keep your songs in the browser.
+4. **Practice records** (`/practice`): wait-mode scores per song, best and trend.
 
-Guitar and ukulele players get a **chords mode** instead of MIDI: pick 吉他 (guitar) or 烏克麗麗 (ukulele) in the header's instrument menu and the site switches to a tuner (`/tuner`), chord diagrams and chord-sheet practice (`/chords`). See [Guitar and ukulele: chords mode](#guitar-and-ukulele-chords-mode).
+**Guitar and ukulele** (chords mode)
+
+- **Chords** (`/chords`, `/chords/play`, `/chords/find`): chord diagrams, chord-sheet play-along with strumming patterns and microphone timing, and a chord-sheet search.
+- **TAB practice** (`/tab`): a rhythm game on a scrolling TAB lane with a light trail, for Guitar Pro, MusicXML and MIDI files, My songs and a built-in demo, judged in wait mode or by the microphone in rhythm mode. Ukulele can be played with high or low G.
+- **Tuner** (`/tuner`), **transcription** (`/transcribe`, saving straight to TAB practice) and **practice records** (`/practice`, the instrument's own TAB scores and chord play-along log).
+
+See [Guitar and ukulele: chords mode](#guitar-and-ukulele-chords-mode).
 
 A mobile app is in development; it is not released yet.
 
@@ -33,11 +42,11 @@ pnpm workspaces:
 
 | Folder | Contents |
 |---|---|
-| `web/` | The React frontend: search, audio to MIDI (`web/src/transcribe/`, including the model and Web Worker), MIDI preview, practice, admin console, and the browser-only parts (Web MIDI access, IndexedDB "my songs" storage) |
-| `packages/midi-core/` | `@arpeglow/midi-core`: the DOM-free MIDI and practice logic (practice, score, timing, tempo, recording, MIDI export / parsing / output scheduling, song keys, MIDI message parsing and device hub, "my songs" logic). Pure TypeScript with no browser APIs, type-checked without the DOM library, so it can be shared by the web app and the mobile app in development. See [its README](packages/midi-core/README.md) |
+| `web/` | The React frontend: search, audio to MIDI (`web/src/transcribe/`, including the model and Web Worker), MIDI preview and piano practice, chords (`web/src/chords/`), TAB practice (`web/src/tab/`), the tuner (`web/src/tuner/`), sign-in and sync, the admin console, and the browser-only parts (Web MIDI access, IndexedDB storage) |
+| `packages/midi-core/` | `@arpeglow/midi-core`: the DOM-free MIDI and practice logic (practice, rhythm judging, score, timing, tempo, recording, MIDI export / parsing / output scheduling, song keys, MIDI message parsing and device hub, "my songs" logic, chord sheets and shapes, tunings, string arrangement, the TAB game score and light-trail layout). Pure TypeScript with no browser APIs, type-checked without the DOM library, so it can be shared by the web app and the mobile app in development. See [its README](packages/midi-core/README.md) |
 | `server/` | The Fastify backend: YouTube search, caching, usage tracking, practice scores, admin API, migrations |
 | `infra/` | Dockerfile and Docker Compose files for deployment and local PostgreSQL |
-| `docs/` | Design notes (`docs/admin-design.md`, `docs/mobile-version.md`) |
+| `docs/` | Design notes (`docs/admin-design.md`, `docs/account-sync-design.md`, `docs/mobile-version.md`, `docs/oauth-setup.md`), backup and restore runbooks (`docs/runbooks/`), research notes (`docs/research/`) and the introduction page's demo clips (`docs/demo/`) |
 
 ## Why Node.js for the backend
 
@@ -92,7 +101,7 @@ pnpm exec playwright install chromium   # once, downloads the browser
 pnpm --filter ./web test:e2e           # headless; the HTML report goes to web/playwright-report (not opened automatically)
 ```
 
-Right now there is only a smoke test that the home page loads; feature tests will follow. CI runs the same command in the `e2e` job and uploads the report when it fails.
+The specs cover the piano, chords, TAB, tuner, transcription and YouTube recording pages, with fixtures generated in the tests (`?midimock` and `?micmock` stand in for a MIDI device and the microphone). CI runs the same command in the `e2e` job and uploads the report when it fails.
 
 ## Production deployment (Docker Compose)
 
@@ -168,7 +177,7 @@ This happens with rubato, free time, or drift above about 3%. Slow drift is acce
 The score shows the detected tempo by default and you can still change it. The MIDI download always uses the same tempo the score shows.
 Known limits:
 - One tempo for the whole piece.
-- No downbeat or meter detection (always 4/4).
+- The MIDI file has no downbeat or meter detection (always 4/4); only the score view guesses them (last item).
 - Very fast pieces may come out at half tempo.
 - Triplets and 6/8 were not tested.
 - The score view guesses its first bar and meter (`placeBars` in `web/src/transcribe/analysis.ts`) on the beat grid from `estimatePhase`, moving it only by whole beats, so the staff and the quantized MIDI export use the same grid lines.
@@ -181,9 +190,9 @@ It is off by default: with a wrong tempo, an unquantized file still sounds right
 
 **Instrument in the video** (piano / guitar / other): only switches the post-processing preset, no model re-run; the last choice is remembered. Piano and "other (vocals, mix)" use exactly the defaults above.
 Guitar turns the harmonic filter on with a stricter 0.5× amplitude ratio (conservative, because guitar chords already contain many real octaves and twelfths). These values are **not measured on real guitar recordings** yet and need tuning.
-A guitar transcription saved to My songs is marked as a guitar source: opened from 「TAB 指彈」 (`/tab`) in guitar mode it starts on the original arrangement (照原譜) instead of the melody, unless the user has picked a method before. The piano practice page (`/midi`) always practises piano.
+A guitar transcription saved to My songs is marked as a guitar source: opened from 「TAB 指彈」 (`/tab`) in guitar mode it starts on the original arrangement (照原譜) instead of the melody, unless the user has picked a method before. On the piano practice page (`/midi`) it plays as piano, like every song there.
 
-**Guitar and ukulele mode.** `/transcribe` is not a piano-only page, so guitar and ukulele users never see the mode notice there. Its entry is 「🎙 從音檔或 YouTube 轉譜」 on `/tab` (no extra header item). In these modes the page:
+**Guitar and ukulele mode.** `/transcribe` belongs to both modes, so guitar and ukulele users never see the mode notice there. Its entry is 「🎙 從音檔或 YouTube 轉譜」 on `/tab` (no extra header item). In these modes the page:
 
 - starts on the guitar preset every time, and neither reads nor writes `yt2midi.transcribeSource`, so the piano-mode choice is untouched (`stringTranscribe.ts`). Ukulele uses the guitar preset too: it is also a plucked, decaying sound with strong octave and twelfth partials, and there is no ukulele recording to tune a separate preset against.
 - previews the result on the instrument's fretboard and TAB lane instead of the piano stage, without the note editor (the lane shows the arranged notes, whose order doesn't match the transcription).
@@ -248,15 +257,16 @@ The choice is `captureMode` in `ytLink.ts`: `tab` for desktop Chromium brands fr
 
 ## Guitar and ukulele: chords mode
 
-The instrument menu in the header (for example 「鋼琴 ▾」, piano) sets the practice mode for the whole site. Piano uses the notes mode described in the rest of this README. Guitar and ukulele use the **chords** mode, which has no MIDI search or MIDI practice (the TAB page can still open a MIDI file): the header, home page, footer and introduction page (`/intro`) only show chord features. Transcription (`/transcribe`) belongs to both modes: in guitar and ukulele mode it is reached from 「從音檔或 YouTube 轉譜」 on `/tab` and saves back to `/tab` (see [Audio to MIDI](#audio-to-midi-transcribe-prototype)). The choice is stored as `yt2midi.instrument` in `localStorage`.
+The instrument menu in the header (for example 「鋼琴 ▾」, piano) sets the practice mode for the whole site, and each instrument has its own pages. Piano uses the notes mode described in the rest of this README (`/midi`, `/transcribe`, `/practice`). Guitar and ukulele use the **chords** mode (`/chords`, `/tab`, `/tuner`, `/transcribe`, `/practice`), which has no MIDI search; the piano page `/midi` is piano only, and guitar and ukulele practise MIDI files on `/tab`. The header (練習 (practice, holding both chord play-along and TAB), 找譜, 調音器, 紀錄 (records, `/practice`), 介紹), home page, footer and introduction page (`/intro`) show the chord features. Transcription (`/transcribe`) belongs to both modes: in guitar and ukulele mode it is reached from 「從音檔或 YouTube 轉譜」 on `/tab` and saves back to `/tab` (see [Audio to MIDI](#audio-to-midi-transcribe-prototype)). So does 練習紀錄 (practice records, `/practice`), which shows only the current instrument's records. The choice is stored as `yt2midi.instrument` in `localStorage`.
 
 | Feature | Status |
 |---|---|
-| Tuner (`/tuner`) | Available. Standard guitar, ukulele (high or low G) or chromatic tuning with the microphone; the audio is analysed in the browser only. The tuning is stored as `yt2midi.tuning`. Choosing a ukulele tuning (high or low G) also sets string 4 for ukulele practice on `/tab` and the chord play-along's strums (`yt2midi.ukuleleStrings`); choosing guitar or chromatic leaves that setting alone |
+| Tuner (`/tuner`) | Available. Standard guitar, ukulele (high or low G) or chromatic tuning with the microphone; the audio is analysed in the browser only. The tuning is stored as `yt2midi.tuning`; when none has been chosen the tuner starts on standard guitar, also in ukulele mode. Choosing a ukulele tuning (high or low G) also sets string 4 for ukulele practice on `/tab` and the chord play-along's strums (`yt2midi.ukuleleStrings`); choosing guitar or chromatic leaves that setting alone |
 | Chord diagrams | Available on the chords home page (C, F, G for the chosen instrument) |
 | Chord play-along (`/chords/play`) | Available. The chord sheet moves with the beat, shows the next chord shape and a strumming pattern, strums the current chord along with the pattern in a synthesised guitar or ukulele sound (「和弦聲」, chord sound, can be turned off), and can simplify chords or suggest a capo. 「試聽」 (listen, `?listen=1`) just plays the chord accompaniment without a count-in (chords only, no melody). Player settings are stored as `yt2midi.chordPlay` |
 | My chord sheets (`/chords`, `/chords/edit`) | Available. Paste or write a chord sheet and keep it on this device (IndexedDB `arpeglow-chord-sheets`). It is uploaded only when the user signs in, and then kept privately for that account |
-| TAB fingerstyle practice (`/tab`) | Available. The guitar and ukulele practice page (reached from 「練習」 (practice) in the chords-mode navigation, where it has a card next to chord play-along; the piano page `/midi` is piano only). 「先玩示範曲」 (play the demo first, `/tab?demo=1`) loads the built-in Ode to Joy arranged for the site's instrument. Open a Guitar Pro (`.gp`, `.gp3`–`.gp5`, `.gpx`) or MusicXML (`.musicxml`, `.xml`, `.mxl`) file, a MIDI file, or a song from My songs (`/tab?song=<key>`), and practise it with the fretboard and the scrolling TAB lane. MIDI sources get the melody / chords / original method picker; TAB files play the file's own arrangement. The file's own strings and frets are used when it has them in standard tuning for the chosen instrument; otherwise the fingering is worked out by the app and labelled 「指法由程式推算」 (fingering worked out by the app). On ukulele, a 「4 弦」 (string 4) switch picks high G (G4, default) or low G (G3); it remembers the last ukulele tuning chosen there or in the tuner (`yt2midi.ukuleleStrings`; it also updates the tuner when the tuner is on a ukulele tuning, never a guitar or chromatic one), and with low G the arrangement keeps G3–B3 on string 4, and the fretboard, TAB lane, play-along judging and playback use G3. A ukulele TAB file in standard high-G or low-G tuning is played in the file's tuning, with a note when it differs from the switch. Files are read with [alphaTab](https://github.com/CoderLine/alphaTab) (MPL-2.0, import only, loaded only when a TAB file is opened) and the recently opened files are kept on this device (IndexedDB `arpeglow-tab-files`); when the user signs in they sync privately to the account |
+| TAB practice (`/tab`) | Available. The guitar and ukulele practice page, with a rhythm game; see [TAB practice](#tab-practice-tab) |
+| Practice records (`/practice`) | Available. TAB rhythm-mode and wait-mode scores kept in this browser and a summary of the chord play-along log; see [TAB practice](#tab-practice-tab) |
 
 Chord sheets are plain text, a small subset of ChordPro (full syntax in `packages/midi-core/src/chordSheet.ts`):
 
@@ -274,6 +284,26 @@ Chord sheets are plain text, a small subset of ChordPro (full syntax in `package
 - `| C | F G |`: a bar line; two chords in a bar split it, an empty bar keeps the previous chord.
 - `{title: …}`, `{artist: …}`, `{key: …}`, `{capo: …}`, `{tempo: …}`, `{time: 3/4}`: song information, one per line.
 - Section labels such as `[Chorus]`, `副歌：` or `{chorus}`; comments with `# …` or `{comment: …}`.
+
+### TAB practice (`/tab`)
+
+「TAB 指彈」 (`/tab`, reached from a card on the 「練習」 (practice) page, `/chords`) is the guitar and ukulele practice page.
+
+**Songs.** 「先玩示範曲」 (play the demo first, `/tab?demo=1`) loads the built-in Ode to Joy arranged for the site's instrument. The page also opens Guitar Pro (`.gp`, `.gp3`–`.gp5`, `.gpx`) and MusicXML (`.musicxml`, `.xml`, `.mxl`) files, MIDI files and songs from My songs (`/tab?song=<key>`), and 「🎙 從音檔或 YouTube 轉譜」 leads to transcription. MIDI sources get the 旋律／和弦／照原譜 (melody / chords / original) method picker and start on melody; TAB files play the file's own arrangement. The file's own strings and frets are used when it has them in standard tuning for the chosen instrument; otherwise the fingering is worked out by the app and labelled 「指法由程式推算」 (fingering worked out by the app). The open song stays in the URL (`?demo=1`, `?song=<key>`, `?file=<id>`). Files are read with [alphaTab](https://github.com/CoderLine/alphaTab) (MPL-2.0, import only, loaded only when a TAB file is opened); recently opened files are kept on this device (IndexedDB `arpeglow-tab-files`, at most 20) and sync privately to the account when the user signs in.
+
+**The lane.** Notes scroll along the strings into a hit zone as orbs with the fret number and a finger badge. Colour only means the finger (cyan index, blue middle, purple ring, pink little finger, hollow ring for an open string); judgements are shown by brightness, shape and text. Rhythm mode shows 準／早／晚／漏掉 (on time / early / late / missed) with the timing difference; wait mode shows a burst ring per finished step and 「錯音」 (wrong note). Chord names run above the lane and a bar below shows score, combo and accuracy in the current section (`@arpeglow/midi-core/gameScore`). Above the lane the **light trail** (「光軌」) lights one slot of a rising arc per note group you play, section by section (`@arpeglow/midi-core/lightTrail`; 「顯示光軌」, `yt2midi.lightTrail`). The fretboard (指板) is collapsed while the lane is shown; 「顯示指板」 (`yt2midi.showFretboard`) opens it, and clicking its cells is how to play without a microphone or instrument. Guitar is amber and ukulele hibiscus orchid on the stage (`web/src/instrumentPalette.ts`).
+
+**Modes.** 等待 (wait) stops at each step until it is played: by clicking the fretboard, a MIDI keyboard, or the microphone's single-note pitch. 節奏 (rhythm) keeps going and judges by the microphone: timing comes from the chord page's onset detector (a pitch note-on arrives 100–200 ms after the pluck), pitch identity from the pitch tracker. Chord steps are judged on onset time only; single notes on pitch and timing. The windows are ±75 / ±110 / ±150 ms (strict / standard / loose; piano uses ±50 / ±80 / ±120 ms). The settings are separate from piano (`yt2midi.stringPracticeMode`, `yt2midi.stringRhythmLevel`, `yt2midi.stringRhythmBacking`) and the microphone latency is shared with chord play-along (`yt2midi.chordLatency`).
+
+**Ukulele string 4.** A 「4 弦」 (string 4) switch picks high G (G4, default) or low G (G3). It remembers the last ukulele tuning chosen there or in the tuner (`yt2midi.ukuleleStrings`); it also updates the tuner when the tuner is on a ukulele tuning, never a guitar or chromatic one. With low G the arrangement keeps G3–B3 on string 4, and the fretboard, TAB lane, judging, playback, MusicXML export and the chord play-along's strums use G3. A ukulele TAB file in standard high-G or low-G tuning is played in the file's tuning, with a note when it differs from the switch.
+
+**Practice records.** In guitar or ukulele mode, 練習紀錄 (`/practice`) lists that instrument's records from this browser: rhythm-mode scores (`yt2midi.pianoRhythmScores`, tagged with instrument and method) and wait-mode results (`yt2midi.stringWaitScores`), one row per song and method with best and latest, expandable to the last 10 runs, plus a summary of the chord play-along log. Each instrument keeps its own latest 100 runs in each store. Nothing is sent to the server and no consent is needed; piano wait-mode scores still go to `/api/practice`.
+
+**Known limits**
+- Microphone judging was tested only with synthetic audio and a fake microphone: the onset path for strummed chords is unit-tested, and the browser test (`e2e/string-rhythm.spec.ts`) uses a silent stream with simulated pitches. It runs two microphone streams at once (onset detector and pitch tracker); Safari and iOS were not tested.
+- Backing played through speakers can leak into the microphone; the page recommends headphones.
+- In first position the fret number in an orb and its finger badge are often the same digit.
+- The tuner starts on standard guitar tuning when no tuning has been chosen, also in ukulele mode.
 
 ## Connect a MIDI piano (`/midi`, Web MIDI)
 
@@ -296,8 +326,8 @@ The top of the page has two tabs, "📂 開啟檔案" (Open a file) and "🎹 �
 | Play with the computer keyboard | The home row A S D F G H J K L ; ' plays white keys and the row above (W E T Y U O P) plays black keys; A is C of the current octave, 1.5 octaves in all (C4–F5 by default). The letters are shown on the on-screen keys; Z / X or the buttons below the keyboard change octave. Keys are matched by physical position, so it works with an IME switched on, and it never fires while typing in a text field or with Ctrl / ⌘ / Alt held. It can be switched off below the keyboard (stored as `yt2midi.computerKeys` in `localStorage`). Touch-only devices don't show the letters |
 | Play with the microphone | Without a MIDI keyboard, turn the microphone on and hum, whistle, or play a single-note instrument (recorder, flute, one string). A pitch has to hold for about 70 ms before it counts as a key, then it takes the same path as a real piano: the key lights up, the built-in piano sounds, and recording and play-along both hear it. Only one note at a time (about C2–C7); play chord tones one by one. To repeat the same note, leave a gap of about 70 ms. A held note has to drift about 70 cents before it moves to the next key, so vibrato is not scored as a wrong note. The built-in piano is on by default — use headphones, or the microphone hears the piano and counts it as you. That switch is stored as `yt2midi.micMonitor`. It works in Safari and on iPhone / iPad. The page must be allowed to use the microphone, over HTTPS or localhost |
 | Play to the piano | With an output selected, preview playback can use the piano, the built-in sound, or both. Notes follow the player's timeline. Pause, seeking, stop, the end of the piece, switching or unplugging the output and leaving the page all send a note off for every note still on, then sustain off (CC64 = 0) and all notes off (CC123) |
-| Play-along practice | "跟彈練習" (Play along) stops the playhead at the next group of notes until you play them on the piano; a chord counts once all its notes have been pressed. Wrong keys turn red until released. Practise both hands, the right hand or the left hand: middle C (60) and up is the right hand, the same split as the waterfall colours. A finished run shows accuracy, groups right first time, correct and wrong notes, and time. On the piano, practising in 「滿版」 (full stage) uses a focus layout: the staff fills most of the screen and is scaled up, the keyboard becomes a short strip, a line under the staff says what to press, and every other control sits behind the ⚙ button, where the waterfall can also be turned on (remembered for next time) |
-| Practice scores | After agreeing to the privacy policy, every finished wait-mode run is saved to the server (rhythm-mode runs stay in this browser) (no login) and the result shows that song's best, an accuracy trend and recent runs. Several players can share a browser, nicknames optional; the 練習紀錄 page (`/practice`) lists all songs. In guitar or ukulele mode the same page shows that instrument's own records instead: TAB rhythm-mode and wait-mode scores kept in this browser (`yt2midi.pianoRhythmScores`, `yt2midi.stringWaitScores`; per song and method, best and latest; each instrument keeps its own latest 100 of each) and a summary of the chord play-along log. Kept 365 days after the last practice; deletable from the privacy page. After sign-in the browser's players are claimed by the account (`POST /api/account/claim`) and kept until the account is deleted |
+| Play-along practice | "跟彈練習" (Play along) stops the playhead at the next group of notes until you play them on the piano; a chord counts once all its notes have been pressed. Wrong keys turn red until released. Practise both hands, the right hand or the left hand: middle C (60) and up is the right hand, the same split as the waterfall colours. On the scrolling staff the notes to play get a pulsing ring and their name, played notes turn green, a wrong key draws a red ghost note, and held notes show a sustain ribbon. Rhythm mode (節奏) keeps playing and judges each group on time, early or late. A finished run shows accuracy, groups right first time, correct and wrong notes, and time. On the piano, practising in 「滿版」 (full stage) uses a focus layout: the staff fills most of the screen and is scaled up, the keyboard becomes a short strip, a line under the staff says what to press, and every other control sits behind the ⚙ button, where the waterfall can also be turned on (remembered for next time) |
+| Practice scores | After agreeing to the privacy policy, every finished wait-mode run is saved to the server (no login) and the result shows that song's best, an accuracy trend and recent runs; rhythm-mode runs stay in this browser. Several players can share a browser, nicknames optional; the 練習紀錄 page (`/practice`) lists all songs (in guitar or ukulele mode it shows that instrument's own records instead, see [TAB practice](#tab-practice-tab)). Kept 365 days after the last practice; deletable from the privacy page. After sign-in the browser's players are claimed by the account (`POST /api/account/claim`) and kept until the account is deleted |
 | Record | "錄下我的彈奏" (Record) captures notes with velocity and the sustain pedal. The recording opens in the preview (waterfall, staff, full score) and "下載 .mid" downloads it: two tracks split like the transcription download, CC64 on both, and a tempo from `tempo.ts` (120 when it isn't reliable; it only sets the file's beat grid, note times are unchanged) |
 
 Code: in `packages/midi-core/src/`, `midiDevice.ts` (message parsing, key and pedal state, device hub), `pitchInput.ts` (microphone monophonic pitch: YIN estimate and note on / off), `midiOut.ts` (output scheduling and all-notes-off), `practice.ts`, `recording.ts`, `songLibrary.ts` (my songs); in `web/src/transcribe/`, `midiAccess.ts` (Web MIDI access), `songStore.ts` (IndexedDB storage), `screenPiano.ts` (on-screen keyboard), `computerKeys.ts` (computer keyboard), `micPitch.ts` (microphone), `MicPitchPanel.tsx`, `MidiDevicePanel.tsx`, `PracticePanel.tsx`, `MidiRecorder.tsx`, `MySongs.tsx`. The pure logic has unit tests that use a fake `MIDIAccess` and synthetic sine waves.
