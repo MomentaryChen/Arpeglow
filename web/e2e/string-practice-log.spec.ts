@@ -207,7 +207,7 @@ test.describe('等待模式的成績', () => {
     const board = page.getByRole('group', { name: '吉他指板' });
     const result = page.locator('.practice-result');
     for (let pass = 0; pass < 2; pass++) {
-      if (pass === 0) await page.getByRole('button', { name: '🎯 跟彈練習' }).click();
+      if (pass === 0) await page.getByTestId(/^(prepare-start|tab-start)$/).click();
       else await result.getByRole('button', { name: '再練一次' }).click();
       const target = board.locator('.fretboard-cell.target');
       for (let i = 0; i < 10 && !(await result.count()); i++) {

@@ -48,7 +48,7 @@ for (const inst of STRINGS) {
     await expect(page.locator('.song-stage .count')).toHaveText(/歡樂頌/);
     await expect(page.getByRole('radiogroup', { name: '練習方式' }).getByRole('radio', { name: '旋律' })).toBeChecked();
     await expect(page.getByRole('radiogroup', { name: '練習樂器' })).toHaveCount(0);
-    await page.getByRole('button', { name: /跟彈練習/ }).first().click();
+    await page.getByTestId(/^(prepare-start|tab-start)$/).click();
     const lane = page.locator('.tab-lane');
     await expect(lane).toBeVisible();
     await expect(lane).toHaveClass(new RegExp(inst.id));
