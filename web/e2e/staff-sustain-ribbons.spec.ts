@@ -89,3 +89,60 @@ test('減少動態效果：正在響的光帶整條直接亮，不跟著播放�
   const full = await widthOf(c2);
   await expect.poll(() => widthOf(fillOf(page, 36))).toBeGreaterThan(full - 2);
 });
+
+const keyOf = (page: Page, pitch: number) =>
+  page.getByRole('group', { name: /鋼琴鍵盤/ }).getByRole('button', { name: new RegExp(`^MIDI ${pitch}(\\D|$)`) });
+
+test('跟彈時光帶跟著琴鍵：按著才填色，放開就停在放開的地方；另一隻手照播放位置填', async ({ page }) => {
+  await openSustain(page);
+  await page.getByRole('radiogroup', { name: '練習哪隻手' }).getByLabel('左手').check();
+  await page.getByRole('button', { name: '🎯 跟彈練習' }).click();
+  const practiceBar = page.getByRole('group', { name: '跟彈練習' });
+  await expect(practiceBar).toContainText('1 / 6 組');
+  await expect(practiceBar.locator('.practice-hint')).toContainText('等你彈：C2', { timeout: 10_000 });
+  const c2 = ribbon(page, 36);
+  const fill = fillOf(page, 36);
+  // 還沒按：光帶不填
+  await expect(c2).not.toHaveClass(/staff-ribbon-on/);
+
+  // 按住 C2：播放走到下一組（0.5 秒）停著等，光帶填到播放線
+  const k = keyOf(page, 36);
+  await k.scrollIntoViewIfNeeded();
+  const b = (await k.boundingBox())!;
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height * 0.85);
+  await page.mouse.down();
+  await expect(practiceBar).toContainText('2 / 6 組');
+  await expect(c2).toHaveClass(/staff-ribbon-on/);
+  await expect.poll(() => widthOf(fill)).toBeGreaterThan(0.5 * PX_PER_SEC * 0.8);
+  const heldW = await widthOf(fill);
+  expect(heldW).toBeLessThan(0.5 * PX_PER_SEC * 1.2);
+
+  // 放開：不再是「正在按」，填色停在放開的地方
+  await page.mouse.up();
+  await expect(c2).toHaveClass(/staff-ribbon-part/);
+  await expect(c2).not.toHaveClass(/staff-ribbon-on/);
+  expect(Math.abs((await widthOf(fill)) - heldW)).toBeLessThan(2);
+
+  // 彈下一組（G2），播放繼續走到 1 秒：C2 的音還沒結束，但沒按著，填色不會跟著播放線長
+  await keyOf(page, 43).click();
+  await expect(practiceBar).toContainText('3 / 6 組');
+  await expect.poll(() => page.getByRole('slider', { name: '播放位置' }).inputValue().then(Number)).toBeGreaterThan(0.95);
+  expect(Math.abs((await widthOf(fill)) - heldW)).toBeLessThan(2);
+
+  // 一路彈到第 4 秒：右手（沒有在練）的 C5 照播放位置填色
+  for (const [pitch, step] of [[48, '4 / 6'], [43, '5 / 6'], [43, '6 / 6']] as const) {
+    await keyOf(page, pitch).click();
+    await expect(practiceBar).toContainText(`${step} 組`);
+  }
+  await expect.poll(() => page.getByRole('slider', { name: '播放位置' }).inputValue().then(Number), { timeout: 5_000 }).toBeGreaterThan(3.95);
+  await expect(ribbon(page, 72)).toHaveClass(/staff-ribbon-on/);
+  await expect.poll(() => widthOf(fillOf(page, 72))).toBeGreaterThan(0.8 * PX_PER_SEC);
+  // C2 早就過了
+  await expect(c2).toHaveClass(/staff-ribbon-past/);
+
+  // 重新開始：上一輪按著填的那段不留下來
+  await practiceBar.getByRole('button', { name: '重新開始' }).click();
+  await expect(practiceBar).toContainText('1 / 6 組');
+  await expect.poll(() => widthOf(fill)).toBe(0);
+  await expect(c2).not.toHaveClass(/staff-ribbon-(on|part|past)/);
+});

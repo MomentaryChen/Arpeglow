@@ -136,6 +136,15 @@ describe('RhythmPractice', () => {
     assert.deepEqual(w.playedIn(0), [60, 64]);
   });
 
+  test('held：彈到的鍵按著時在裡面，放開就拿掉；錯音不算', () => {
+    const p = rhythm([n(60, 0), n(64, 0), n(67, 2)]);
+    p.play(60, 0);
+    p.play(61, 0.01);
+    assert.deepEqual([...p.held], [60]);
+    p.release(60);
+    assert.equal(p.held.size, 0);
+  });
+
   test('附近沒有這個音算錯音，標紅到放開；重複按同一個已經彈到的音不算', () => {
     const p = rhythm([n(60, 0), n(64, 0), n(67, 2)]);
     assert.equal(p.play(61, 0).kind, 'wrong');
@@ -147,6 +156,13 @@ describe('RhythmPractice', () => {
     assert.equal(p.play(67, 1.0).kind, 'wrong');
     assert.equal(p.rhythmStats().wrong, 2);
     assert.deepEqual(p.missSpots().map((s) => s.pitch), [61, 67]);
+    // 五線譜畫幽靈符頭用：每個錯音按下的歌曲時間，放開了也留著
+    assert.deepEqual(p.recentWrong(), [
+      { pitch: 61, sec: 0 },
+      { pitch: 67, sec: 1.0 },
+    ]);
+    p.seek(0);
+    assert.deepEqual(p.recentWrong(), []);
   });
 
   test('配到離得最近的那一組（同音連彈）', () => {

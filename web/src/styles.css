@@ -701,6 +701,11 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 .staff-svg .cur { filter: var(--staff-cur, none); }
 .staff-svg .vf-notehead.hd-hit path { fill: var(--staff-hit); stroke: var(--staff-hit); }
 .staff-svg .past .vf-notehead.hd-played path { fill: var(--staff-played); stroke: var(--staff-played); }
+/* 節奏模式：一組判完，符頭短暫染成判定的顏色（和練習列的 .rhythm-dot 同一套：準綠、早藍、晚橘、漏彈紅） */
+.staff-svg .vf-notehead.hd-v-onTime path { fill: #22c55e; stroke: #22c55e; }
+.staff-svg .vf-notehead.hd-v-early path { fill: #3b82f6; stroke: #3b82f6; }
+.staff-svg .vf-notehead.hd-v-late path { fill: #f59e0b; stroke: #f59e0b; }
+.staff-svg .vf-notehead.hd-v-missed path { fill: var(--danger-solid); stroke: var(--danger-solid); }
 .staff-feedback { position: absolute; top: 0; overflow: visible; pointer-events: none; }
 .staff-feedback text { font-family: system-ui, sans-serif; font-weight: 700; stroke-width: 3px; paint-order: stroke; stroke-linejoin: round; }
 .staff-pulse { animation: staff-pulse 1.1s ease-in-out infinite; }

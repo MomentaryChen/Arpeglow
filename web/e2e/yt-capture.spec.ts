@@ -398,6 +398,11 @@ test.describe('真的跑模型', () => {
     await expect(page.locator('.tx-card .dropzone')).toContainText(`${TITLE}.webm`);
     // 「原音」試聽用的錄音檔照樣解碼
     await expect(page.getByRole('checkbox', { name: '原音' })).toBeVisible();
+    // 錄影片聲音用錄音的門檻預設（sourcePresets.ts 的 CAPTURE_THRESHOLDS），進階設定的滑桿顯示同樣的值
+    await page.locator('details.params summary').click();
+    await expect(page.locator('.slider', { hasText: '音符起始門檻' }).locator('.slider-value')).toHaveText('0.65');
+    await expect(page.locator('.slider', { hasText: '音符持續門檻' }).locator('.slider-value')).toHaveText('0.30');
+    await expect(page.locator('.slider', { hasText: '最短音長' }).locator('.slider-value')).toHaveText('60 ms');
     expect(fallbacks).toEqual([]);
   });
 

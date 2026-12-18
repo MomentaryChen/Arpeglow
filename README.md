@@ -162,6 +162,7 @@ most of the extra notes with the package defaults were octave and twelfth overto
 Before this, 42 seconds of audio left 268 tensors (42 MB) behind.
 
 **Tempo**: `tempo.ts` estimates one tempo and beat phase from the note onsets (onset autocorrelation with a prior around 110 BPM, then a fine search). The result is folded into 60–180 BPM.
+The beat phase is the weighted average of the onsets within a beat, then moved onto the nearest 16th-note grid line (`alignToSixteenths`, the same step the staff uses for its first bar), so dotted or uneven rhythms do not put the grid between two 16th lines. Music that does not sit on 16ths (mostly triplets) keeps the average.
 Reliability is checked in 10-second windows, each aligned to its own beat phase. If, after subtracting what random timing would give, less than 60% of the onsets land on the 16th-note grid, the estimate is discarded and the score falls back to 120 BPM.
 This happens with rubato, free time, or drift above about 3%. Slow drift is accepted, and the score uses the average tempo.
 The score shows the detected tempo by default and you can still change it. The MIDI download always uses the same tempo the score shows.
@@ -170,7 +171,7 @@ Known limits:
 - No downbeat or meter detection (always 4/4).
 - Very fast pieces may come out at half tempo.
 - Triplets and 6/8 were not tested.
-- The score view uses the tempo but not the beat phase: its grid starts at 0 s. Only the quantized MIDI export uses the phase (see the measurements).
+- The score view guesses its first bar and meter (`placeBars` in `web/src/transcribe/analysis.ts`) on the beat grid from `estimatePhase`, moving it only by whole beats, so the staff and the quantized MIDI export use the same grid lines.
 
 **MIDI export**: the file has the tempo and 4/4, and two tracks split at middle C: right hand from C4 up, left hand below, the same split as the treble and bass staves.
 "Align to beat" quantizes onsets and ends to 16ths with the same rule the score uses (`quantizeNote` in `score.ts`), on a grid starting at the detected beat phase.
@@ -182,14 +183,16 @@ It is off by default: with a wrong tempo, an unquantized file still sounds right
 Guitar turns the harmonic filter on with a stricter 0.5× amplitude ratio (conservative, because guitar chords already contain many real octaves and twelfths). These values are **not measured on real guitar recordings** yet and need tuning.
 A guitar transcription saved to My songs is marked as a guitar source: opened from 「TAB 指彈」 (`/tab`) in guitar mode it starts on the original arrangement (照原譜) instead of the melody, unless the user has picked a method before. The piano practice page (`/midi`) always practises piano.
 
-**Measurements** were run on 13 synthesized clips: 9 known scores rendered with the Salamander samples (about 30–55 s each) plus reverb versions of 4. Several clips deliberately include real octaves and twelfths where the upper note is softer. The model ran in Node on the tfjs CPU backend. The test harness is not in the repo.
+**Recorded video sound** (`/transcribe?yt=…`, Beta) uses lower thresholds than an uploaded file: onset 0.65 and a 60 ms minimum note length (frame threshold 0.3 as before), on top of the instrument preset. They were chosen by note F1 against known scores rendered with pedal, reverb, level changes and an opus round trip: macro onset F1 0.811 → 0.840 on the YouTube-like clips, unchanged (0.902) on dry clips. Uploaded files keep the defaults above. The evaluation script, the table and its limits are in `web/scripts/note-eval/README.md`.
+
+**Measurements** were run on 13 synthesized clips: 9 known scores rendered with the Salamander samples (about 30–55 s each) plus reverb versions of 4. Several clips deliberately include real octaves and twelfths where the upper note is softer. The model ran in Node on the tfjs CPU backend. The test harness for these measurements is not in the repo (the later capture threshold evaluation is: `web/scripts/note-eval/`).
 
 | Item | Result |
 |---|---|
 | Tempo, steady tempo (11 clips) | Within 0.1% on 10. The 16th-note scale with reverb was rejected as unreliable and fell back to 120 |
 | Tempo, rubato (±12%) and random onsets | Both rejected as unreliable (fall back to 120) |
 | Tempo, linear drift (synthetic onsets) | 1–2% drift accepted (average tempo); 3% over 30 s accepted, over 90 s rejected; 5% rejected |
-| 16th-note quantization (share of consecutive onset intervals quantized correctly; 10 clips with a detected tempo) | Export grid (detected tempo + phase): 100% on every clip, also with 0.03–0.37 s of silence added at the start. Score grid (detected tempo, phase 0): 100% without leading silence, 51–100% (average 0.80–0.99) with it. Fixed 120 BPM: 18–100% (most 55–80%) |
+| 16th-note quantization (share of consecutive onset intervals quantized correctly; 10 clips with a detected tempo) | Export grid (detected tempo + phase): 100% on every clip, also with 0.03–0.37 s of silence added at the start. Score grid (detected tempo, phase 0; measured before the score guessed its first bar): 100% without leading silence, 51–100% (average 0.80–0.99) with it. Fixed 120 BPM: 18–100% (most 55–80%) |
 | Harmonic filter, overall note F1 (onset ±50 ms) | 0.813 → 0.802 with the filter. Clips without real octaves improve slightly (for example 0.969 → 0.996), clips with octave/twelfth doublings drop (for example 0.669 → 0.590). Recall of real upper octaves/twelfths falls from 47% to 34%, so it stays off |
 
 These clips are a harsher, octave-heavy set, so their F1 is not comparable with the 0.89–0.99 above.

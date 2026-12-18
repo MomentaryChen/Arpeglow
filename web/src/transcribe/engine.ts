@@ -1,6 +1,6 @@
 // 這裡刻意不 import tfjs / basic-pitch：模型在 Web Worker（transcribe.worker.ts）裡跑，
 // 主執行緒退回方案才動態 import ./inference，TranscribePage 的 chunk 因此不含 tfjs
-import { DEFAULT_HARMONIC_PARAMS, frameToTime, suppressHarmonics, toFrameNotes, type Activations } from './postprocess';
+import type { Activations } from './postprocess';
 import type { NoteParams } from './sourcePresets';
 import { Midi } from '@tonejs/midi';
 import { encodeMidi, planMidi, type MidiExportOptions } from '@arpeglow/midi-core/midiExport';
@@ -22,6 +22,8 @@ export type RawOutput = Activations;
 
 // 後處理參數與預設值放在 sourcePresets.ts（不 import tfjs、@tonejs/midi，node 測試載得起來）；這裡轉出，既有的 import 不用改
 export { DEFAULT_PARAMS, SUPPRESS_HARMONICS_DEFAULT, type NoteParams } from './sourcePresets';
+// toNotes 放在 postprocess.ts（不 import @tonejs/midi，node 的測試與評估腳本載得起來）；這裡轉出，既有的 import 不用改
+export { toNotes } from './postprocess';
 
 export interface DecodedAudio {
   /** 原始音訊（原取樣率），給「原音」試聽用 */
@@ -493,29 +495,6 @@ function abortPromise(signal: AbortSignal): Promise<never> {
     if (signal.aborted) reject(abortError());
     else signal.addEventListener('abort', () => reject(abortError()), { once: true });
   });
-}
-
-/** 把模型輸出轉成音符。參數調整時會重跑這一步 */
-export function toNotes(raw: RawOutput, p: NoteParams): Note[] {
-  const minFrames = Math.max(1, Math.round((p.minNoteMs / 1000) * FRAMES_PER_SECOND));
-  let events = toFrameNotes(raw, {
-    onsetThreshold: p.onsetThreshold,
-    frameThreshold: p.frameThreshold,
-    minNoteFrames: minFrames,
-    melodiaTrick: p.melodiaTrick,
-  });
-  if (p.suppressHarmonics) events = suppressHarmonics(events, p.harmonic ?? DEFAULT_HARMONIC_PARAMS);
-  return events
-    .map((n) => {
-      const start = frameToTime(n.startFrame);
-      return {
-        pitch: n.pitchMidi,
-        start,
-        duration: frameToTime(n.startFrame + n.durationFrames) - start,
-        velocity: Math.min(1, Math.max(0.05, n.amplitude)),
-      };
-    })
-    .sort((a, b) => a.start - b.start || a.pitch - b.pitch);
 }
 
 /** 產生鋼琴 MIDI 檔：寫入速度、分左右手兩軌、可選擇量化（規則見 midiExport.ts） */
