@@ -61,10 +61,12 @@ interface Props {
    * undefined = 不記錄分數；null = 還在算（大檔案），算好再存。
    */
   practiceKey?: string | null;
-  /** 原曲樂器：上傳的 MIDI 從音色猜（parseMidiBytes 的 sourceInstrument），我的曲子裡的轉譜用轉譜時選的來源樂器。吉他預設用吉他照原譜彈 */
+  /** 練哪種樂器，由頁面決定：/midi、/transcribe 是鋼琴（預設），/tab 是網站目前的吉他或烏克麗麗 */
+  instrument?: InstrumentId;
+  /** 原曲樂器：上傳的 MIDI 從音色猜（parseMidiBytes 的 sourceInstrument），我的曲子裡的轉譜用轉譜時選的來源樂器。吉他譜在吉他上預設照原譜彈 */
   sourceInstrument?: InstrumentId | null;
-  /** TAB 指彈頁：固定用這把琴照原譜練，不顯示樂器與練法的選擇 */
-  fixedInstrument?: 'guitar' | 'ukulele' | null;
+  /** TAB 檔：固定照原譜練，不顯示練法的選擇 */
+  fixedMethod?: boolean;
   /** TAB 檔自己的指法；回 null（例如移調後對不上）就用程式推算的 */
   fingeringFor?: ((notes: Note[]) => Fingering | null) | null;
   /** 曲子的延音踏板（CC64）事件：瀑布右邊畫踏板條、彈完對照也畫一條。沒有就不畫 */
@@ -144,7 +146,7 @@ function loadViews(): Set<View> {
  * MIDI 試聽：播放列 + 可各自開關的檢視（五線譜、瀑布、卷簾）+ 88 鍵鍵盤。轉譜結果和使用者上傳的 MIDI 共用。
  * 換一首曲子請用 key 讓元件重新掛載；notes 在播放中改變（例如調轉譜參數）會從目前位置接著播。
  */
-export function MidiPreview({ notes, duration, original = null, timing, title, bpm: bpmProp, onBpm, bpmEstimated = false, practiceKey, sourceInstrument = null, fixedInstrument = null, fingeringFor = null, pedal }: Props) {
+export function MidiPreview({ notes, duration, original = null, timing, title, bpm: bpmProp, onBpm, bpmEstimated = false, practiceKey, instrument = 'piano', sourceInstrument = null, fixedMethod = false, fingeringFor = null, pedal }: Props) {
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(0);
   const [mixSynth, setMixSynth] = useState(true);
@@ -256,10 +258,9 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     countInRef,
     audibleRef: metroRef,
     synthAudibleRef: backingAudibleRef,
-    // 轉譜頁要跟原音對照，維持鋼琴
-    instruments: original === null && !fixedInstrument,
+    instrument,
     sourceInstrument,
-    fixedInstrument,
+    fixedMethod,
     fingeringFor,
     onPassEnd: passRef,
   });
@@ -657,6 +658,8 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   })();
   const instrumentName = practice.instrument === 'guitar' ? '吉他' : practice.instrument === 'ukulele' ? '烏克麗麗' : null;
   const methodName = instrumentInfo(practice.instrument).methods.find((m) => m.id === practice.method)?.label ?? '';
+  /** 鋼琴練習頁把練習設定放在舞台上面一列；轉譜頁（要跟原音對照）與 TAB 指彈頁放在檢視列旁邊 */
+  const setupOnTop = original === null && practice.instrument === 'piano';
   /** 照原譜時，跟同時的音按不下去的音數（照樣要彈，TAB 上另外標出來） */
   const unplacedCount = stringInstrument ? (practice.fingering?.unplaced.size ?? 0) : 0;
 
@@ -787,31 +790,13 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   /** 播放列、檢視開關、樂器：平常排在舞台上面，專注版面整組搬進 ⚙ 設定抽屜（同一份，不會出現兩次） */
   const controls = (
     <>
-      {practice.instruments && (
-        // 樂器會換掉整個舞台，放在最上面自己一列：切換時這一列和下面的按鈕都不會跑位
+      {setupOnTop && (
+        // 練哪隻手與模式放在最上面自己一列（鋼琴練習頁）：切換時下面的按鈕不會跑位
         <div className="practice-pick">
           <PracticeSetup state={practice} />
-          {practice.suggested && instrumentName && (
-            <span className="muted small" role="status">
-              這首 MIDI 的音色是{instrumentName}，先用{instrumentName}「{methodName}」{practice.method === 'original' ? '：音照檔案彈，不重新編' : ''}。
-            </span>
-          )}
-          {practice.sourceOffer && (
-            <span className="muted small">
-              這首 MIDI 的音色是吉他，現在{practice.instrument === 'guitar' ? `用「${methodName}」會重新編` : `用${instrumentInfo(practice.instrument).label}`}。{' '}
-              <button type="button" className="btn" onClick={practice.switchToSource}>
-                改用吉他照原譜
-              </button>
-            </span>
-          )}
-          {unplacedCount > 0 && (
-            <span className="muted small" role="status">
-              有 {unplacedCount} 個音跟同時的音在{instrumentName}上一起按不下去，TAB 上用 ✕ 標出（照樣要彈，可以分開按）。
-            </span>
-          )}
         </div>
       )}
-      {fixedInstrument && (
+      {stringInstrument && (
         <div className="practice-pick">
           <span className="muted small fingering-source" role="status">
             {practice.fileFingering
@@ -991,7 +976,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           })}
         </span>
         <span className="view-bar-end">
-        {!practice.instruments && <PracticeSetup state={practice} />}
+        {!setupOnTop && <PracticeSetup state={practice} />}
         {!practice.on && (
           <button
             className="btn practice-btn"

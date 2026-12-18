@@ -4,6 +4,14 @@
 .tab-open { display: grid; gap: 12px; }
 .tab-open.with-recent { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .tab-open.with-recent .dropzone { display: flex; align-items: center; justify-content: center; }
+/* 示範曲：還沒開曲子時放在最前面 */
+.tab-demo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.tab-demo-body { flex: 1 1 280px; min-width: 0; }
+.tab-demo-body h2 { margin: 0 0 4px; font-size: 18px; }
+.tab-demo-body p { margin: 0; }
+.tab-demo-actions { flex: none; }
+/* 最近開過的檔案與我的曲子疊在右邊一欄 */
+.tab-lists { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .tab-recent { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg); }
 .tab-recent-title { margin: 0; font-size: 15px; }
 .tab-recent ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 240px; overflow-y: auto; }

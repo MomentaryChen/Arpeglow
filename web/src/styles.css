@@ -1170,6 +1170,9 @@ body:has(.preview.stage-full) { overflow: hidden; }
 .my-song-pin:hover, .my-song-del:hover { color: var(--text); background: var(--surface-2); }
 .my-song-pin.on { color: var(--accent-text); }
 .my-songs-notice { margin: 0 0 12px; color: var(--text); }
+/* 吉他、烏克麗麗練習搬家的提示（只出現一次） */
+.practice-moved p { margin: 0; }
+.practice-moved-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .midi-chips { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .my-songs-note { margin-top: auto !important; padding-top: 4px; }
 .midi-device.embedded { padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }

@@ -4,7 +4,7 @@ import { transposeNotes } from '@arpeglow/midi-core/playback';
 import type { Note } from './engine';
 import type { InstrumentId, PracticeMethod } from '@arpeglow/midi-core/instrument';
 import type { ListenHand } from './transportPrefs';
-import { fingerNotes, fingerSong, fretSpotsFor, initialSetup, loadShowFingers, nextGroupSpots, nextPitches, saveShowFingers, soundingGroupPitches, soundingNotesFor, stageNotesFor } from './instrumentNotes';
+import { fingerNotes, fingerSong, fretSpotsFor, initialStringMethod, loadShowFingers, nextGroupSpots, nextPitches, saveShowFingers, soundingGroupPitches, soundingNotesFor, stageNotesFor } from './instrumentNotes';
 import { pitchAt, placeOnFretboard } from '@arpeglow/midi-core/instrument';
 
 function instrumentNotes(heard: Note[], instrument: InstrumentId, method: PracticeMethod, listenHand: ListenHand) {
@@ -123,16 +123,15 @@ test('the fretboard and the TAB lane use the same fingering', () => {
   assert.deepEqual(fretSpotsFor(null, 1.5, [67], 'guitar'), placeOnFretboard([67], 'guitar'));
 });
 
-test('a guitar MIDI opens as guitar / original unless the user already chose', () => {
-  const none = { instrument: null, method: null };
-  assert.deepEqual(initialSetup(none, 'guitar'), { instrument: 'guitar', stringMethod: 'original', suggested: true });
-  assert.deepEqual(initialSetup(none, null), { instrument: 'piano', stringMethod: 'melody', suggested: false });
-  // 自己選過鋼琴：照舊
-  assert.deepEqual(initialSetup({ instrument: 'piano', method: null }, 'guitar'), { instrument: 'piano', stringMethod: 'melody', suggested: false });
-  // 自己選過吉他但沒選過練法：吉他譜照原譜
-  assert.equal(initialSetup({ instrument: 'guitar', method: null }, 'guitar').stringMethod, 'original');
+test('a guitar MIDI starts on the original arrangement unless the user already chose a method', () => {
+  assert.equal(initialStringMethod(null, 'guitar', 'guitar'), 'original');
+  // 鋼琴曲、示範曲：先練旋律
+  assert.equal(initialStringMethod(null, 'guitar', null), 'melody');
+  assert.equal(initialStringMethod(null, 'guitar', 'piano'), 'melody');
+  // 吉他譜在烏克麗麗上：重新編，先練旋律
+  assert.equal(initialStringMethod(null, 'ukulele', 'guitar'), 'melody');
   // 自己選過練法：照舊
-  assert.equal(initialSetup({ instrument: null, method: 'chords' }, 'guitar').stringMethod, 'chords');
+  assert.equal(initialStringMethod('chords', 'guitar', 'guitar'), 'chords');
 });
 
 test('next group on the fretboard skips the rest of a strum the playhead is inside', () => {

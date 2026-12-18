@@ -42,7 +42,6 @@ import { TakeRecorder } from '@arpeglow/midi-core/takeCompare';
 import { notesForHand } from './listenHand';
 import {
   arrangeForPractice,
-  INSTRUMENTS,
   instrumentInfo,
   practiceHand,
   stringInstrument,
@@ -53,10 +52,9 @@ import {
 import { fmtMs, PlayerPicker, PracticeRecord, usePlayers } from './PracticeScores';
 import { fretSpotLabel } from './Fretboard';
 import { stepFingers } from './pianoFingers';
-import { fingerSong, fretSpotsFor, initialSetup, stageNotesFor, type Fingering, type StringMethod } from './instrumentNotes';
+import { fingerSong, fretSpotsFor, initialStringMethod, stageNotesFor, type Fingering, type StringMethod } from './instrumentNotes';
 
 const HAND_KEY = 'yt2midi.practiceHand';
-const INSTRUMENT_KEY = 'yt2midi.practiceInstrument';
 const STRING_METHOD_KEY = 'yt2midi.practiceStringMethod';
 const MODE_KEY = 'yt2midi.practiceMode';
 /** 節奏模式的伴奏選擇，單手與雙手各記一份（隱私權政策會列出） */
@@ -222,15 +220,6 @@ function loadHand(): Hand {
   return 'both';
 }
 
-/** 使用者自己選過的樂器（只有按過才會記）；沒選過是 null */
-function loadInstrument(): InstrumentId | null {
-  try {
-    const v = localStorage.getItem(INSTRUMENT_KEY);
-    if (v === 'piano' || v === 'guitar' || v === 'ukulele') return v;
-  } catch {}
-  return null;
-}
-
 /** 使用者自己選過的吉他／烏克麗麗練法；沒選過是 null */
 function loadStringMethod(): StringMethod | null {
   try {
@@ -270,12 +259,12 @@ interface Options {
   synthAudibleRef?: { current: boolean };
   /** 有勾預備拍時，開始練習前先響一個小節。回傳預備拍之後那一拍的 AudioContext 時間（節奏模式從那一拍開始走） */
   countInRef: { current: (() => Promise<number | void>) | null };
-  /** false：這一頁只練鋼琴（轉譜頁要跟原音對照）。記住的樂器不動，回到練習頁照舊 */
-  instruments?: boolean;
-  /** 原曲樂器（上傳的 MIDI 從音色猜；轉譜的曲子用轉譜時選的來源樂器）。使用者沒選過樂器時拿來當預設 */
+  /** 這一頁練哪種樂器（由頁面決定：/midi、/transcribe 是鋼琴，/tab 是網站目前的吉他或烏克麗麗）。頁面上不能換 */
+  instrument?: InstrumentId;
+  /** 原曲樂器（上傳的 MIDI 從音色猜；轉譜的曲子用轉譜時選的來源樂器）。吉他、烏克麗麗沒選過練法時拿來決定預設練法 */
   sourceInstrument?: InstrumentId | null;
-  /** 固定用這把琴照原譜練（TAB 指彈頁）：不顯示樂器與練法的選擇，也不動記住的樂器 */
-  fixedInstrument?: 'guitar' | 'ukulele' | null;
+  /** 固定照原譜練、不顯示練法的選擇（TAB 檔：本來就是這把琴的譜） */
+  fixedMethod?: boolean;
   /** 外面給的指法（TAB 檔自己的弦與品）。回 null 就用程式推算的 */
   fingeringFor?: ((notes: Note[]) => Fingering | null) | null;
   /**
@@ -293,7 +282,7 @@ export type PassEndHandler = (p: Practice, reason: PassEndReason, range: { a: nu
  * 跟彈練習的狀態與時鐘：播放位置由這裡推進（不經過 Player，不發聲），停在下一組音等使用者在琴上彈對。
  * 輸入來自 midiHub 的 MIDI 輸入裝置。
  */
-export function usePractice({ notes, duration, position, setPosition, stopPlayback, rateRef, loopRef, countInRef, instruments = true, sourceInstrument = null, fixedInstrument = null, fingeringFor = null, audibleRef, synthAudibleRef, onPassEnd }: Options) {
+export function usePractice({ notes, duration, position, setPosition, stopPlayback, rateRef, loopRef, countInRef, instrument = 'piano', sourceInstrument = null, fixedMethod = false, fingeringFor = null, audibleRef, synthAudibleRef, onPassEnd }: Options) {
   const [on, setOn] = useState(false);
   const [running, setRunning] = useState(false);
   const [counting, setCounting] = useState(false);
@@ -318,9 +307,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
   /** 節奏模式的拍點對照（給節拍器對齊樂譜的拍子、伴奏跟著播）；等待模式是 null。rate 是對照用的速度 */
   const [pulseAnchor, setPulseAnchor] = useState<RhythmClock | null>(null);
   // 換一首曲子元件會重新掛載，這裡每首曲子算一次
-  const [initial] = useState(() => initialSetup({ instrument: loadInstrument(), method: loadStringMethod() }, sourceInstrument));
-  const [chosenInstrument, setInstrument] = useState<InstrumentId>(fixedInstrument ?? initial.instrument);
-  const instrument: InstrumentId = fixedInstrument ?? (instruments ? chosenInstrument : 'piano');
+  const [initialMethod] = useState(() => initialStringMethod(loadStringMethod(), instrument, sourceInstrument));
   const piano = instrument === 'piano';
   /** 鋼琴與吉他、烏克麗麗各記各的模式。吉他、烏克麗麗的節奏模式用麥克風聽 */
   const effectiveMode: PracticeMode = piano ? mode : stringMode;
@@ -363,9 +350,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
   const clockRef = useRef<RhythmClock | null>(null);
   const runningRef = useRef(false);
   const calibratingRef = useRef<(() => void) | null>(null);
-  const [stringMethod, setStringMethod] = useState<StringMethod>(fixedInstrument ? 'original' : initial.stringMethod);
-  /** 樂器是看檔案自動選的（使用者還沒自己選過）：畫面上說一聲 */
-  const [suggested, setSuggested] = useState(!fixedInstrument && initial.suggested);
+  const [stringMethod, setStringMethod] = useState<StringMethod>(fixedMethod ? 'original' : initialMethod);
   const handRef = useRef(hand);
   const instrumentRef = useRef(instrument);
   instrumentRef.current = instrument;
@@ -733,16 +718,6 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
     if (on && instrumentRef.current === 'piano') begin(position);
   }
 
-  function chooseInstrument(id: InstrumentId) {
-    instrumentRef.current = id;
-    // 模式跟著樂器換（鋼琴與吉他、烏克麗麗各記各的）：begin 讀 modeRef，要在重畫之前就對
-    modeRef.current = id === 'piano' ? mode : stringMode;
-    setInstrument(id);
-    setSuggested(false);
-    remember(INSTRUMENT_KEY, id);
-    if (on) begin(position);
-  }
-
   function chooseMethod(m: PracticeMethod) {
     if (m === 'both' || m === 'right' || m === 'left') {
       chooseHand(m);
@@ -750,19 +725,8 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
     }
     stringMethodRef.current = m;
     setStringMethod(m);
-    setSuggested(false);
     remember(STRING_METHOD_KEY, m);
     if (on && instrumentRef.current !== 'piano') begin(position);
-  }
-
-  /** 照檔案的原曲樂器彈：樂器跟練法一起換（照原譜） */
-  function switchToSource() {
-    if (sourceInstrument !== 'guitar' && sourceInstrument !== 'ukulele') return;
-    instrumentRef.current = sourceInstrument;
-    modeRef.current = stringMode;
-    setInstrument(sourceInstrument);
-    remember(INSTRUMENT_KEY, sourceInstrument);
-    chooseMethod('original');
   }
 
   function restart() {
@@ -1079,7 +1043,6 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
     micIgnored,
     pulseAnchor,
     instrument,
-    instruments,
     method,
     practiceNotes,
     fingering,
@@ -1087,21 +1050,14 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
     fileFingering: given !== null,
     /** 檔案的指法裡有檔案自己寫的手指 */
     fileFingers: given?.fileFingers === true,
-    fixedInstrument,
-    suggested: instruments && suggested,
-    /** 檔案看起來是吉他譜，但使用者之前自己選了別的樂器或練法：提示可以換成吉他照原譜 */
-    sourceOffer:
-      instruments && (sourceInstrument === 'guitar' || sourceInstrument === 'ukulele') && (instrument !== sourceInstrument || stringMethod !== 'original')
-        ? sourceInstrument
-        : null,
-    switchToSource,
+    /** 練法固定照原譜（TAB 檔），不顯示練法的選擇 */
+    fixedMethod,
     start,
     stop,
     restart,
     toggleRun,
     seek,
     chooseHand,
-    chooseInstrument,
     chooseMethod,
     practice: p,
     sessionId: sessionRef.current,
@@ -1117,15 +1073,14 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
 export type PracticeState = ReturnType<typeof usePractice>;
 
 /**
- * 練什麼：樂器和手（鋼琴）或練法（吉他、烏克麗麗）放在同一組，緊鄰「跟彈練習」。
- * 練法的選項跟著樂器變，所以兩個不拆開。instruments 關掉時只剩手。
+ * 練什麼：手（鋼琴）或練法（吉他、烏克麗麗），緊鄰「跟彈練習」。樂器由頁面決定（/midi 鋼琴、/tab 吉他或烏克麗麗），這裡不能換。
  */
 export function PracticeSetup({ state }: { state: PracticeState }) {
   const info = instrumentInfo(state.instrument);
   const piano = state.instrument === 'piano';
   const rhythm = state.mode === 'rhythm';
-  // 固定的琴（TAB 指彈頁）：不選樂器與練法，只選等待／節奏
-  if (state.fixedInstrument)
+  // TAB 檔照原譜：不選練法，只選等待／節奏
+  if (state.fixedMethod)
     return (
       <span className="tool-group practice-setup">
         <ModeToggle state={state} />
@@ -1135,24 +1090,6 @@ export function PracticeSetup({ state }: { state: PracticeState }) {
     );
   return (
     <span className="tool-group practice-setup">
-      {state.instruments && (
-        <span className="setup-pair">
-          <span className="tool-label">樂器</span>
-          <span className="toggle-group" role="radiogroup" aria-label="練習樂器">
-            {INSTRUMENTS.map((inst) => (
-              <label key={inst.id}>
-                <input
-                  type="radio"
-                  name="practice-instrument"
-                  checked={state.instrument === inst.id}
-                  onChange={() => state.chooseInstrument(inst.id)}
-                />{' '}
-                {inst.label}
-              </label>
-            ))}
-          </span>
-        </span>
-      )}
       <span className="setup-pair">
         <span className="tool-label">{piano ? '手' : '練法'}</span>
         <span className="toggle-group" role="radiogroup" aria-label={piano ? '練習哪隻手' : '練習方式'}>

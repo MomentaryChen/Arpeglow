@@ -180,7 +180,7 @@ It is off by default: with a wrong tempo, an unquantized file still sounds right
 
 **Instrument in the video** (piano / guitar / other): only switches the post-processing preset, no model re-run; the last choice is remembered. Piano and "other (vocals, mix)" use exactly the defaults above.
 Guitar turns the harmonic filter on with a stricter 0.5× amplitude ratio (conservative, because guitar chords already contain many real octaves and twelfths). These values are **not measured on real guitar recordings** yet and need tuning.
-A guitar transcription saved to My songs opens for practice on guitar by default (unless the user has picked a practice instrument before).
+A guitar transcription saved to My songs is marked as a guitar source: opened from 「TAB 指彈」 (`/tab`) in guitar mode it starts on the original arrangement (照原譜) instead of the melody, unless the user has picked a method before. The piano practice page (`/midi`) always practises piano.
 
 **Measurements** were run on 13 synthesized clips: 9 known scores rendered with the Salamander samples (about 30–55 s each) plus reverb versions of 4. Several clips deliberately include real octaves and twelfths where the upper note is softer. The model ran in Node on the tfjs CPU backend. The test harness is not in the repo.
 

@@ -115,11 +115,14 @@ export function ChordHubPage({ profile }: { profile: InstrumentProfile }) {
         <div className="chord-demo-body">
           <span className="chord-demo-tag">指彈</span>
           <h2 id="chord-tab-title">TAB 指彈</h2>
-          <p>開一份 TAB 譜（Guitar Pro、MusicXML），看著指板和 TAB 一個音一個音練。</p>
+          <p>TAB 節奏遊戲：音符沿著弦飛向判定線，看著指板和 TAB 彈，彈中就亮。先玩內建示範曲「歡樂頌」，也能開 TAB 譜（Guitar Pro、MusicXML）或我的曲子。</p>
         </div>
         <div className="chord-demo-actions">
-          <Link to="/tab" className="btn primary lg">
-            開始練指彈
+          <Link to="/tab?demo=1" className="btn primary lg">
+            先玩示範曲
+          </Link>
+          <Link to="/tab" className="btn lg">
+            開自己的譜
           </Link>
         </div>
       </section>

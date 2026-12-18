@@ -12,7 +12,8 @@ import './history.css';
  */
 
 const PIANO_KINDS: readonly HistoryKind[] = ['video', 'song'];
-const CHORD_KINDS: readonly HistoryKind[] = ['chordSheet', 'demo', 'tab', 'video'];
+/** 吉他、烏克麗麗模式也列我的曲子：點了在 TAB 指彈（/tab）用這把琴開 */
+const CHORD_KINDS: readonly HistoryKind[] = ['chordSheet', 'demo', 'tab', 'song', 'video'];
 
 const KIND_LABEL: Record<HistoryKind, string> = {
   video: '影片',
@@ -67,7 +68,7 @@ export default function RecentlyViewed({ chords = false, onVideo }: { chords?: b
       </header>
       <ul className="recent-list">
         {shown.map((e) => {
-          const href = historyHref(e);
+          const href = historyHref(e, chords ? 'chords' : 'notes');
           const label = (
             <>
               <span className="recent-kind">{KIND_LABEL[e.kind]}</span>

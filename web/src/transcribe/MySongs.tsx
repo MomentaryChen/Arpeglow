@@ -75,10 +75,12 @@ interface Props {
   onOpen: (key: string) => void;
   onDelete: (song: SongMeta) => void;
   onPin: (song: SongMeta) => void;
+  /** 清單是空的時候的說明；沒給用鋼琴練習頁的 */
+  emptyHint?: string;
 }
 
 /** 我的曲子：存在這個瀏覽器裡的曲子，點了直接載入（登入時也私人同步到帳號）。備份檔在裝置上下載與讀取，不會上傳 */
-export function MySongs({ songs, currentKey, onOpen, onDelete, onPin }: Props) {
+export function MySongs({ songs, currentKey, onOpen, onDelete, onPin, emptyHint }: Props) {
   const synced = useCloudSynced();
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -159,7 +161,7 @@ export function MySongs({ songs, currentKey, onOpen, onDelete, onPin }: Props) {
         </p>
       )}
       {songs.length === 0 ? (
-        <p className="muted small">開過的 MIDI 檔和錄音會存在這個瀏覽器裡，下次直接從這裡點開彈奏，不用再選一次檔案。</p>
+        <p className="muted small">{emptyHint ?? '開過的 MIDI 檔和錄音會存在這個瀏覽器裡，下次直接從這裡點開彈奏，不用再選一次檔案。'}</p>
       ) : (
         <ul>
           {songs.map((s) => (

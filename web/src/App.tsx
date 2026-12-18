@@ -431,6 +431,9 @@ function PublicApp() {
               <Link to="/chords" className={underAny(path, ['/chords']) && path !== '/chords/find' ? 'active' : ''} {...preloadOn(ChordHubPage)}>
                 練習
               </Link>
+              <Link to="/tab" className={path === '/tab' ? 'active' : ''} {...preloadOn(TabPracticePage)}>
+                TAB 練習
+              </Link>
               <Link to="/chords/find" className={path === '/chords/find' ? 'active' : ''} {...preloadOn(FindSheetsPage)}>
                 找譜
               </Link>
