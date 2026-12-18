@@ -60,9 +60,20 @@ async function mockDisplayMedia(page: Page, { withAudio = true }: { withAudio?: 
         const ctx = new AudioContext();
         await ctx.resume();
         const osc = ctx.createOscillator();
-        osc.frequency.value = 440;
+        // 不重複的一串音（音高、長短都在變）：邊錄邊轉的頭尾對齊要對得出唯一的位移（一直響同一個音對不出來）
+        const gain = ctx.createGain();
+        gain.gain.value = 0;
+        let x = 7;
+        const rand = () => (x = (x * 16807) % 2147483647) / 2147483647;
+        for (let t = ctx.currentTime + 0.05, end = t + 600; t < end; ) {
+          const len = 0.12 + rand() * 0.3;
+          osc.frequency.setValueAtTime(220 * 2 ** (Math.floor(rand() * 24) / 12), t);
+          gain.gain.setValueAtTime(0.5, t);
+          gain.gain.setValueAtTime(0.05, t + len * 0.7);
+          t += len;
+        }
         const dest = ctx.createMediaStreamDestination();
-        osc.connect(dest);
+        osc.connect(gain).connect(dest);
         osc.start();
         tracks.push(...dest.stream.getAudioTracks());
       }
@@ -207,9 +218,20 @@ async function mockMic(page: Page, { allow = true }: { allow?: boolean } = {}) {
       const ctx = new AudioContext();
       await ctx.resume();
       const osc = ctx.createOscillator();
-      osc.frequency.value = 330;
+      // 不重複的一串音（音高、長短都在變）：邊錄邊轉的頭尾對齊要對得出唯一的位移（一直響同一個音對不出來）
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      let x = 11;
+      const rand = () => (x = (x * 16807) % 2147483647) / 2147483647;
+      for (let t = ctx.currentTime + 0.05, end = t + 600; t < end; ) {
+        const len = 0.12 + rand() * 0.3;
+        osc.frequency.setValueAtTime(220 * 2 ** (Math.floor(rand() * 24) / 12), t);
+        gain.gain.setValueAtTime(0.5, t);
+        gain.gain.setValueAtTime(0.05, t + len * 0.7);
+        t += len;
+      }
       const dest = ctx.createMediaStreamDestination();
-      osc.connect(dest);
+      osc.connect(gain).connect(dest);
       osc.start();
       w.__micTracks = dest.stream.getAudioTracks();
       return new MediaStream(w.__micTracks);
@@ -359,7 +381,7 @@ test.describe('真的跑模型', () => {
     await page.waitForTimeout(LIVE_RECORD_MS);
     await expect(status).toContainText(/已轉譜到 0:(0[3-9]|[1-5]\d)/);
     await card.getByRole('button', { name: '■ 停止並轉譜' }).click();
-    // 錄完只剩最後一兩個窗口，不用整段重跑（假的聲音是持續的單音，可能轉不出音符，這裡只看有沒有出結果）
+    // 錄完只剩最後一兩個窗口，不用整段重跑（假的聲音是合成的音，轉出幾個音不一定，這裡只看有沒有出結果）
     await expect(page.locator('.result-bar .count')).toContainText(/轉出 \d+ 個音符|沒有偵測到音符/, { timeout: 20_000 });
     await expect(page.locator('.result-bar')).toContainText('轉譜耗時');
   }

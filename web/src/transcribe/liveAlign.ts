@@ -56,6 +56,13 @@ function pearson(a: Float32Array, b: Float32Array, lag: number): number {
 const FINE_SAMPLES = 4 * 22050;
 /** 粗找時保留幾個候選位置（節奏規律的音樂，包絡每隔一拍都很像，要靠波形分辨） */
 const CANDIDATES = 4;
+/**
+ * 判斷「對得出來但不唯一」：離最佳位移至少這麼多樣本（約 1 ms）的地方，
+ * 波形相關係數只比最佳低不到 AMBIGUOUS_MARGIN，就當作對不出來。
+ * 例如一直響著同一個音（週期訊號）：差整數個週期都一樣像，找到的位移是亂猜的。
+ */
+const AMBIGUOUS_MIN_SEP = 24;
+const AMBIGUOUS_MARGIN = 0.05;
 
 /**
  * 找出 live 相對 ref 晚了幾個樣本：live[i + lag] ≈ ref[i]，lag 在 ±maxLag 之內。
@@ -82,6 +89,7 @@ export function estimateLag(live: Float32Array, ref: Float32Array, maxLag: numbe
   while (from < er.length && er[from] < loud) from++;
   const start = Math.min(from * ENV_BLOCK, Math.max(0, n - FINE_SAMPLES));
   let best = { lag: 0, fine: -Infinity, score: 0 };
+  const tried: { lag: number; fine: number }[] = [];
   for (const { s, c } of peaks) {
     for (let d = c * ENV_BLOCK - 2 * ENV_BLOCK; d <= c * ENV_BLOCK + 2 * ENV_BLOCK; d++) {
       if (Math.abs(d) > maxLag) continue;
@@ -90,10 +98,13 @@ export function estimateLag(live: Float32Array, ref: Float32Array, maxLag: numbe
       const len = Math.min(FINE_SAMPLES, n - i0, live.length - (i0 + d));
       if (len < 1024) continue;
       const f = pearson(ref.subarray(i0, i0 + len), live.subarray(i0 + d, i0 + d + len), 0);
+      tried.push({ lag: d, fine: f });
       if (f > best.fine) best = { lag: d, fine: f, score: s };
     }
   }
   if (!(best.fine >= MIN_SCORE)) return null;
+  // 別的位移幾乎一樣像：不唯一，不能拿來移動或判斷掉了聲音
+  if (tried.some(({ lag, fine }) => Math.abs(lag - best.lag) >= AMBIGUOUS_MIN_SEP && fine >= best.fine - AMBIGUOUS_MARGIN)) return null;
   return { lag: best.lag, score: best.fine };
 }
 

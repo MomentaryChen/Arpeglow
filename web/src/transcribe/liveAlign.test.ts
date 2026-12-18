@@ -76,6 +76,15 @@ test('全是靜音或兩段不相關：不移動', () => {
   assert.equal(estimateLag(a, b, 11025), null);
 });
 
+test('一直響同一個音（週期訊號）：差幾個週期都一樣像，當作對不出來', () => {
+  for (const hz of [330, 440]) {
+    const ref = Float32Array.from({ length: 10 * SR }, (_, i) => 0.5 * Math.sin((2 * Math.PI * hz * i) / SR));
+    for (const lag of [0, 900, -1500]) {
+      assert.equal(estimateLag(delayed(ref, lag), ref, 11025), null, `${hz} Hz、lag ${lag}`);
+    }
+  }
+});
+
 test('模型輸出整格移動：往前移切掉開頭、往後移前面補 0', () => {
   const nFrames = 5;
   const frames = Float32Array.from({ length: nFrames * N_PITCHES }, (_, i) => i);
