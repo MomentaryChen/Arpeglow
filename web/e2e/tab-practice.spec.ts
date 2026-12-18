@@ -69,11 +69,13 @@ test.describe('TAB 指彈', () => {
   test('和弦模式首頁與練習頁有 TAB 指彈的入口', async ({ page }) => {
     await setup(page);
     await page.goto('/');
-    await page.getByRole('link', { name: '開始練指彈 →' }).click();
-    await expect(page).toHaveURL(/\/tab$/);
+    await page.getByRole('link', { name: '先玩示範曲 →' }).click();
+    await expect(page).toHaveURL(/\/tab\?demo=1$/);
     await expect(page.getByRole('heading', { level: 1, name: 'TAB 指彈' })).toBeVisible();
+    await expect(page.locator('.song-stage .count')).toHaveText(/歡樂頌/);
     await page.goto('/chords');
-    await expect(page.getByRole('link', { name: '開始練指彈' })).toHaveAttribute('href', '/tab');
+    await expect(page.getByRole('link', { name: '先玩示範曲' })).toHaveAttribute('href', '/tab?demo=1');
+    await expect(page.getByRole('link', { name: '開自己的譜' })).toHaveAttribute('href', '/tab');
   });
 
   test('MusicXML TAB：TAB 與指板照檔案的弦、品和手指', async ({ page }) => {

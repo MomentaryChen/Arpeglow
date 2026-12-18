@@ -1,6 +1,6 @@
 /**
  * 光軌（吉他、烏克麗麗）：TAB 捲軸上方的弧，彈中的音會亮在上面；「顯示光軌」可以收起來，重新整理後記得。
- * 用練習頁的示範曲，不需要後端。一律無視窗。設定 LIGHT_TRAIL_SHOTS=資料夾 時順便存截圖。
+ * 用吉他、烏克麗麗模式 TAB 指彈（/tab）的示範曲，不需要後端。一律無視窗。設定 LIGHT_TRAIL_SHOTS=資料夾 時順便存截圖。
  */
 import { expect, test, type Page } from '@playwright/test';
 
@@ -10,12 +10,15 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/**', (route) => route.fulfill({ status: 503, json: { error: 'e2e: no backend' } }));
 });
 
+/** 網站的樂器（每次載入都設，這裡不測切換） */
+async function asProfile(page: Page, id: 'piano' | 'guitar' | 'ukulele') {
+  await page.addInitScript((inst) => localStorage.setItem('yt2midi.instrument', inst), id);
+}
+
 async function openPractice(page: Page, instrument: '吉他' | '烏克麗麗') {
-  await page.goto('/midi');
-  const instruments = page.getByRole('radiogroup', { name: '練習樂器' });
-  await expect(instruments).toBeVisible({ timeout: 20_000 });
-  await instruments.getByRole('radio', { name: instrument }).check();
-  await expect(page.locator('.tab-lane')).toBeVisible();
+  await asProfile(page, instrument === '吉他' ? 'guitar' : 'ukulele');
+  await page.goto('/tab?demo=1');
+  await expect(page.locator('.tab-lane')).toBeVisible({ timeout: 20_000 });
 }
 
 for (const [instrument, width] of [
@@ -85,14 +88,15 @@ test('「顯示光軌」關掉：只留一條開關，重新整理後還是關�
   await expect(trail.getByRole('img')).toHaveCount(0);
   expect((await trail.boundingBox())!.height).toBeLessThan(tall / 2);
   await page.reload();
-  await openPractice(page, '吉他');
+  await expect(page.locator('.tab-lane')).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('.light-trail').getByRole('button', { name: '顯示光軌' })).toHaveAttribute('aria-pressed', 'false');
   await page.locator('.light-trail').getByRole('button', { name: '顯示光軌' }).click();
   await expect(page.locator('.light-trail').getByRole('img')).toBeVisible();
 });
 
 test('鋼琴沒有光軌', async ({ page }) => {
-  await openPractice(page, '吉他');
-  await page.getByRole('radiogroup', { name: '練習樂器' }).getByRole('radio', { name: '鋼琴' }).check();
+  await asProfile(page, 'piano');
+  await page.goto('/midi');
+  await expect(page.locator('.fall canvas')).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('.light-trail')).toHaveCount(0);
 });

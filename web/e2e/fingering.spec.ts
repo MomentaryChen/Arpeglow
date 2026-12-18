@@ -1,21 +1,20 @@
 /**
  * 吉他練 MIDI：指板圓點裡有程式推算的手指、把位標記，TAB 捲軸的「顯示手指」開關（旋律預設開，重新整理後記得）。
- * 用練習頁的示範曲，不需要後端。設定 FINGERING_SHOTS=資料夾 時順便存 1280 與 360 寬的截圖。
+ * 用吉他模式 TAB 指彈（/tab）的示範曲，不需要後端。設定 FINGERING_SHOTS=資料夾 時順便存 1280 與 360 寬的截圖。
  */
 import { expect, test, type Page } from '@playwright/test';
 
 const SHOTS = process.env.FINGERING_SHOTS;
 
 test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('yt2midi.instrument', 'guitar'));
   await page.route('**/api/**', (route) => route.fulfill({ status: 503, json: { error: 'e2e: no backend' } }));
 });
 
-async function openGuitarPractice(page: Page) {
-  await page.goto('/midi');
-  const instruments = page.getByRole('radiogroup', { name: '練習樂器' });
-  await expect(instruments).toBeVisible({ timeout: 20_000 });
-  await instruments.getByRole('radio', { name: '吉他' }).check();
-  await expect(page.locator('.tab-lane')).toBeVisible();
+async function openGuitarPractice(page: Page, reload = false) {
+  if (reload) await page.reload();
+  else await page.goto('/tab?demo=1');
+  await expect(page.locator('.tab-lane')).toBeVisible({ timeout: 20_000 });
   // 有 TAB 捲軸時指板預設收起來：打開（打開過會記住，重新整理後已經是開的）
   const fold = page.getByRole('button', { name: '顯示指板' });
   if ((await fold.getAttribute('aria-pressed')) === 'false') await fold.click();
@@ -66,8 +65,7 @@ for (const width of [1280, 360]) {
     await expect(toggle).toHaveAttribute('aria-pressed', 'false');
     await expect(lane).toHaveAttribute('data-fingers', 'off');
     await expect(lane).toContainText('數字＝第幾品');
-    await page.reload();
-    await openGuitarPractice(page);
+    await openGuitarPractice(page, true);
     await expect(page.locator('.tab-lane').getByRole('button', { name: '顯示手指' })).toHaveAttribute('aria-pressed', 'false');
   });
 }
@@ -86,11 +84,8 @@ test('吉他和弦練法：TAB 預設不顯示手指，指板照樣有手指', a
 });
 
 test('有 TAB 捲軸時指板預設收起來，「顯示指板」打開後可以點格子彈，重新整理後記得', async ({ page }) => {
-  await page.goto('/midi');
-  const instruments = page.getByRole('radiogroup', { name: '練習樂器' });
-  await expect(instruments).toBeVisible({ timeout: 20_000 });
-  await instruments.getByRole('radio', { name: '吉他' }).check();
-  await expect(page.locator('.tab-lane')).toBeVisible();
+  await page.goto('/tab?demo=1');
+  await expect(page.locator('.tab-lane')).toBeVisible({ timeout: 20_000 });
   const board = page.getByRole('group', { name: '吉他指板' });
   const fold = page.getByRole('button', { name: '顯示指板' });
   await expect(fold).toHaveAttribute('aria-pressed', 'false');
@@ -108,8 +103,7 @@ test('有 TAB 捲軸時指板預設收起來，「顯示指板」打開後可以
   await expect(page.locator('.tab-lane-stats')).toContainText('×1');
 
   await page.reload();
-  await expect(page.getByRole('radiogroup', { name: '練習樂器' })).toBeVisible({ timeout: 20_000 });
-  await expect(page.locator('.tab-lane')).toBeVisible();
+  await expect(page.locator('.tab-lane')).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole('button', { name: '顯示指板' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('group', { name: '吉他指板' })).toBeVisible();
 });

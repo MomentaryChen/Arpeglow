@@ -7,7 +7,7 @@
  */
 import { devices, expect, test, type Page } from '@playwright/test';
 
-const PAGES = ['/', '/midi', '/chords', '/tuner', '/intro'];
+const PAGES = ['/', '/midi', '/chords', '/tuner', '/tab', '/tab?demo=1', '/intro'];
 
 async function noBackend(page: Page) {
   await page.route('**/api/**', (route) => route.fulfill({ status: 503, json: { error: 'e2e: no backend' } }));
@@ -22,7 +22,7 @@ for (const width of [360, 412]) {
     const { defaultBrowserType: _browser, ...pixel7 } = devices['Pixel 7'];
     test.use({ ...pixel7, viewport: { width, height: 800 } });
 
-    for (const instrument of ['piano', 'guitar']) {
+    for (const instrument of ['piano', 'guitar', 'ukulele']) {
       test(`${instrument} 模式：各頁不會橫向捲動`, async ({ page }) => {
         await noBackend(page);
         await page.addInitScript((inst) => localStorage.setItem('yt2midi.instrument', inst), instrument);

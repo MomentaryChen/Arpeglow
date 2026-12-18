@@ -49,14 +49,16 @@ function trackLabel(t: TabTrack): string {
   return `${t.name}（${kind}${t.tuning && !t.tuning.standard && t.tuning.kind ? '・非標準定弦' : ''}，${t.notes.length} 個音）`;
 }
 
-/** 網址參數：?demo=1 示範曲、?song=<key> 我的曲子、?file=<id> 最近開過的檔案（「最近看過」與首頁卡片連過來） */
-function tabUrl(params: Record<string, string> | null): string {
-  return params ? `/tab?${new URLSearchParams(params)}` : '/tab';
-}
+/** 這一頁用網址記住的曲子：?demo=1 示範曲、?song=<key> 我的曲子、?file=<id> 最近開過的檔案（「最近看過」與首頁卡片連過來） */
+const SONG_PARAMS = ['demo', 'song', 'file'];
 
-/** 換了曲子：網址跟著換（不留瀏覽紀錄），重新整理後還是這一首 */
+/** 換了曲子：網址跟著換（不留瀏覽紀錄），重新整理後還是這一首。其他參數（例如開發用的 ?micmock）照留 */
 function replaceUrl(params: Record<string, string> | null) {
-  const next = tabUrl(params);
+  const q = new URLSearchParams(location.search);
+  SONG_PARAMS.forEach((k) => q.delete(k));
+  Object.entries(params ?? {}).forEach(([k, v]) => q.set(k, v));
+  const search = q.toString();
+  const next = `${location.pathname}${search ? `?${search}` : ''}`;
   if (`${location.pathname}${location.search}` !== next) history.replaceState(history.state, '', next);
 }
 

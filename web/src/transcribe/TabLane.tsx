@@ -637,7 +637,7 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
 
   const instName = instrument === 'guitar' ? '吉他' : '烏克麗麗';
   return (
-    <div className={`tab-lane ${instrument}`} ref={boxRef} style={stageVars(instrument, theme) as CSSProperties} data-fingers={showFingers ? 'on' : 'off'} data-hit-x={hitPx ?? undefined}>
+    <div className={`tab-lane ${instrument}`} ref={boxRef} style={stageVars(instrument, theme) as CSSProperties} data-fingers={showFingers ? 'on' : 'off'} data-hit-x={hitPx ?? undefined} data-strings={inst?.open.length}>
       <div className="tab-lane-stage" ref={stageRef}>
         <canvas
           ref={canvasRef}
