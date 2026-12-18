@@ -144,6 +144,11 @@ export class Practice {
     return this.steps[this.idx] ?? null;
   }
 
+  /** 這一輪從第幾組開始練（seek 設定）。五線譜用來只把這一輪彈過的音標成彈過 */
+  get startStep(): number {
+    return this.first;
+  }
+
   get finished(): boolean {
     return this.idx >= this.steps.length;
   }
