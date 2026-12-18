@@ -5,7 +5,7 @@ import type { Practice, Step } from '@arpeglow/midi-core/practice';
 import { buildScore, DURATIONS, quantizeNote, vexKey, type Measure, type ScoreEvent } from '@arpeglow/midi-core/score';
 import { beatToSec, keySpec, type Timing } from '@arpeglow/midi-core/timing';
 import { useTheme } from '../theme';
-import { extentOfMeasures, staffBoxScale, stripGeometry, STRIP_SCALE as S, type StaffExtent, type StripGeometry } from './staffLayout';
+import { extentOfMeasures, FOCUS_BOTTOM_PAD, focusPxPerSec, shortNoteGap, staffBoxScale, stripGeometry, STRIP_SCALE as S, type StaffExtent, type StripGeometry } from './staffLayout';
 import { staffFingerKey, staffFingerMap } from './pianoFingers';
 import { matchHeads, type StaffName } from './staffHeadMatch';
 import StaffFeedback from './StaffFeedback';
@@ -562,6 +562,11 @@ interface Props {
   fingers?: Uint8Array | null;
   /** 跟彈時譜上的音名（等你彈、按錯的音）寫字母還是唱名：跟「音名」設定，關掉時寫字母 */
   noteNames?: NoteNameStyle;
+  /**
+   * 跟彈的專注版面（外層用 CSS zoom 放大）：低音譜下面不留一大片空白；橫向疏密改成播放線右邊大約看得到 5–6 拍，
+   * 不跟著放大倍數變稀（＋－縮放在這個版面看不到）
+   */
+  focus?: boolean;
 }
 
 interface Spark {
@@ -593,12 +598,13 @@ const reduceMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-red
  * 音和音之間依拍子自然地留空，不再拖一條代表長度的尾巴。
  * 播放時游標固定、譜面連續往左流；暫停時可以自己左右捲動看譜，點譜面就把那個位置拉到游標上。
  */
-export default function StaffView({ notes, timing, duration, position, onSeek, onBpm, practice = null, fitToBox = false, fingers = null, noteNames = 'letter' }: Props) {
+export default function StaffView({ notes, timing, duration, position, onSeek, onBpm, practice = null, fitToBox = false, fingers = null, noteNames = 'letter', focus = false }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
   const clefRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<HTMLDivElement>(null);
-  const [pxPerSec, setPxPerSec] = useState(180);
+  /** 使用者用 ＋－ 調的疏密（每秒幾 px）；專注版面不用這個，見下面的 pxPerSec */
+  const [userPx, setUserPx] = useState(180);
   const [viewW, setViewW] = useState(800);
   const [clefW, setClefW] = useState(80);
   const [strip, setStrip] = useState<Strip | null>(null);
@@ -616,7 +622,17 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
   const extent = useMemo(() => withFingerRoom(extentOfMeasures(measures, timing.fifths), measures, fingerMap), [measures, timing.fifths, fingerMap]);
   const naturalH = useMemo(() => stripGeometry(extent).height, [extent]);
   const [fit, setFit] = useState(1);
-  const layout = useMemo(() => stripGeometry(extent, S * fit), [extent, fit]);
+  const layout = useMemo(() => stripGeometry(extent, S * fit, focus ? FOCUS_BOTTOM_PAD : undefined), [extent, fit, focus]);
+  // 專注版面的橫向疏密要用的：平均一拍幾秒、常見的最短音符間距（秒）
+  const pace = useMemo(() => {
+    if (!focus) return null;
+    const qSec = (q: number) => beatToSec(timing, q / 4);
+    const last = measures[measures.length - 1];
+    const endQ = last ? last.start + last.length : 0;
+    const secPerBeat = endQ > 0 ? (qSec(endQ) - qSec(0)) / (endQ / 4) : 0.5;
+    const starts = (['treble', 'bass'] as const).map((staff) => measures.flatMap((m) => m[staff].filter((ev) => ev.pitches.length > 0).map((ev) => qSec(ev.start))));
+    return { secPerBeat, shortGap: shortNoteGap(starts) };
+  }, [focus, measures, timing]);
 
   // 滿版時量舞台剩下的高度。比例不看譜自己現在多高，視窗拉高才縮得回去
   useLayoutEffect(() => {
@@ -653,6 +669,8 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
 
   /** 時間 0 在捲動內容中的 x。前面留出游標左邊那段空白，從頭播放時游標就已經在固定位置 */
   const origin = clefW + Math.max(22, (viewW - clefW) * CURSOR_AT);
+  // viewW 是放大前的寬度（外層的 CSS zoom 不影響），所以放大越多，每秒的 px 越少，畫面上看得到的拍數不變
+  const pxPerSec = pace ? focusPxPerSec(viewW - origin, pace.secPerBeat, pace.shortGap) : userPx;
   const contentW = origin + (strip ? strip.width - strip.lead : duration * pxPerSec) + (viewW - origin);
 
   useEffect(() => {
@@ -927,7 +945,7 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
     const el = scrollRef.current!;
     const at = el.scrollLeft / pxPerSec; // 游標所在的時間，縮放後維持在游標上
     const next = Math.max(60, Math.min(600, pxPerSec * factor));
-    setPxPerSec(next);
+    setUserPx(next);
     requestAnimationFrame(() => (el.scrollLeft = at * next));
   }
 

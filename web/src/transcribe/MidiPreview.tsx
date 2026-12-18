@@ -17,7 +17,7 @@ import { TabLane } from './TabLane';
 import { LightTrail } from './LightTrail';
 import { useTheme } from '../theme';
 import { stageVars } from '../instrumentPalette';
-import { FOCUS_STAFF_MAX_SCALE, staffBoxScale } from './staffLayout';
+import { FOCUS_MIN_WIDTH, FOCUS_STAFF_MAX_SCALE, staffBoxScale } from './staffLayout';
 import { estimateKey, placeBars } from './analysis';
 import { displayFifths, noteLabel, pitchClassLabels, spellingForKey } from '@arpeglow/midi-core/noteNames'; // pragma: allowlist secret
 import { detectTempo } from '@arpeglow/midi-core/tempo';
@@ -743,7 +743,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   }, [focus, drawerOpen]);
 
   // 專注版面：量譜的盒子（CSS 決定的高度）和譜現在的高度，算出放大倍數。兩個都用畫面上的大小，比例不受外層縮放影響。
-  // 寬度也要顧：放太大一次看得到的拍子太少，可用寬度至少留 520px
+  // 看得到幾拍由 StaffView 自己的疏密顧（focus），這裡只顧寬度：放大後譜至少還有 FOCUS_MIN_WIDTH 寬，窄的視窗不要只剩譜號
   useLayoutEffect(() => {
     if (!focus) {
       staffZoomRef.current = 1;
@@ -759,7 +759,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
       const cur = staffZoomRef.current;
       const natural = inner.getBoundingClientRect().height / cur;
       if (!(r.height > 0) || !(natural > 0)) return;
-      const max = Math.max(1, Math.min(FOCUS_STAFF_MAX_SCALE, r.width / 520));
+      const max = Math.max(1, Math.min(FOCUS_STAFF_MAX_SCALE, r.width / FOCUS_MIN_WIDTH));
       const next = staffBoxScale(r.height, natural, max);
       if (Math.abs(next - cur) < 0.012) return;
       staffZoomRef.current = next;
@@ -1146,6 +1146,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         fitToBox={full && !focus}
         fingers={pianoFingers}
         noteNames={noteNames === 'solfege' ? 'solfege' : 'letter'}
+        focus={focus}
       />
     </Suspense>
   );

@@ -89,6 +89,24 @@ test.describe('桌機 1440×900', () => {
     const staff = await box(page, '.focus-staff .staff-view');
     expect(staff.y).toBeGreaterThanOrEqual(stage.y - 1);
     expect(staff.y + staff.height).toBeLessThanOrEqual(stage.y + stage.height + 1);
+    // 譜用掉直向的空間：低音譜最後一條線下面不留一大片空白（以前 1440×900 大約空 200 px）
+    const lastLine = await page.locator('.focus-staff .staff-lines > div').last().boundingBox();
+    expect(stage.y + stage.height - lastLine!.y).toBeLessThan(150);
+    expect(zoom).toBeGreaterThan(2.6);
+    // 放大了，播放線右邊還是看得到大約 5–6 拍（歡樂頌開頭是四分音符，一拍 = 兩個符頭的距離）
+    const beats = await page.locator('.focus-staff').evaluate((el) => {
+      const view = el.querySelector('.staff-view')!.getBoundingClientRect();
+      const cursor = el.querySelector('.staff-cursor')!.getBoundingClientRect();
+      const mid = (el.querySelectorAll('.staff-lines > div')[4].getBoundingClientRect().top + el.querySelectorAll('.staff-lines > div')[5].getBoundingClientRect().top) / 2;
+      const xs = [...el.querySelectorAll('.staff-svg .vf-notehead')]
+        .map((h) => h.getBoundingClientRect())
+        .filter((r) => r.width > 0 && r.top < mid && r.left > cursor.left - 40)
+        .map((r) => r.left + r.width / 2)
+        .sort((a, b) => a - b);
+      return (view.right - cursor.left) / (xs[1] - xs[0]);
+    });
+    expect(beats).toBeGreaterThan(4.5);
+    expect(beats).toBeLessThan(7);
     const keys = await box(page, '.kbd-strip');
     expect(keys.height).toBeLessThanOrEqual(90);
     expect(keys.y + keys.height).toBeLessThanOrEqual(900);
