@@ -23,6 +23,8 @@ interface Props {
   match: HeadMatch<StaffHead>;
   /** 等待模式而且播放線停在這一組（節奏模式不畫光圈、音名、幽靈符頭） */
   waiting: boolean;
+  /** 等待模式（不是節奏模式）：比播放線早按錯的鍵也畫幽靈符頭 */
+  waitMode: boolean;
   /** 這一層的左邊對齊譜的 SVG（px） */
   left: number;
   width: number;
@@ -39,7 +41,7 @@ interface Props {
 /** 符頭的 class：彈對了（綠）、還沒彈（等你彈）、這一輪彈過（淡綠） */
 type HeadClass = 'hd-hit' | 'hd-pending' | 'hd-played';
 
-export default function StaffFeedback({ practice, match, waiting, left, width, height, gap, stepX, fifths, lineY, colors: c }: Props) {
+export default function StaffFeedback({ practice, match, waiting, waitMode, left, width, height, gap, stepX, fifths, lineY, colors: c }: Props) {
   const idx = practice.idx;
   const current = match.stepHeads[idx] ?? [];
 
@@ -49,7 +51,7 @@ export default function StaffFeedback({ practice, match, waiting, left, width, h
   const at = wrongAt.current.at;
   for (const p of [...at.keys()]) if (!practice.wrong.has(p)) at.delete(p);
   for (const p of practice.wrong) if (!at.has(p)) at.set(p, idx);
-  const wrong = waiting ? [...practice.wrong].filter((p) => at.get(p) === idx).sort((a, b) => a - b) : [];
+  const wrong = waitMode && practice.current ? [...practice.wrong].filter((p) => at.get(p) === idx).sort((a, b) => a - b) : [];
 
   // 符頭變色：Practice 的 hit / wrong 是原地修改的，每次 render 都重新比對
   const applied = useRef({ match, classes: new Map<SVGElement, HeadClass>(), playedKey: '', played: [] as StaffHead[] });
@@ -89,12 +91,12 @@ export default function StaffFeedback({ practice, match, waiting, left, width, h
     [],
   );
 
-  if (!waiting) return null;
+  if (!waiting && !wrong.length) return null;
 
   const r = gap * 0.95;
   const font = Math.max(11, gap * 1.05);
   // 還沒彈的符頭：音名放在左邊（播放線左邊是空的），上下太擠就換到右邊
-  const pending = current.filter((h) => !practice.hit.has(h.pitch)).sort((a, b) => a.y - b.y);
+  const pending = waiting ? current.filter((h) => !practice.hit.has(h.pitch)).sort((a, b) => a.y - b.y) : [];
   let lastLeft = -Infinity;
   const labels = pending.map((h) => {
     const onLeft = h.y - lastLeft >= font * 0.95;

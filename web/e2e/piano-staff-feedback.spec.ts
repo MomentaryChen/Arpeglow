@@ -30,7 +30,7 @@ async function holdKey(page: Page, pitch: number) {
 
 test.use({ viewport: { width: 1280, height: 900 } });
 
-test('五線譜跟彈回饋：彈一半的和弦逐個符頭變綠、錯音畫紅色幽靈符頭、彈完換下一組', async ({ page }) => {
+async function openTwoHands(page: Page, hand: '雙手' | '右手') {
   await mockPianoApi(page);
   await startAsPiano(page);
   await page.addInitScript(() => localStorage.setItem('yt2midi.theme', 'dark'));
@@ -39,12 +39,15 @@ test('五線譜跟彈回饋：彈一半的和弦逐個符頭變綠、錯音畫�
   await page.getByRole('button', { name: '換一首' }).click();
   await page.locator('#midi-panel-file .dropzone input[type=file]').setInputFiles({ name: TWO_HANDS.name, mimeType: 'audio/midi', buffer: midiFixture() });
   await expect(page.locator('.song-stage .midi-info .count')).toHaveText(TWO_HANDS.title);
-  await page.getByRole('radiogroup', { name: '練習哪隻手' }).getByLabel('雙手').check();
+  await page.getByRole('radiogroup', { name: '練習哪隻手' }).getByLabel(hand).check();
   await page.getByRole('group', { name: '顯示方式（可以多選）' }).getByLabel('五線譜').check();
   await expect(page.locator('.staff-svg svg').first()).toBeVisible();
-
   await page.getByRole('button', { name: '🎯 跟彈練習' }).click();
   await expect(bar(page)).toContainText('1 / 4 組');
+}
+
+test('五線譜跟彈回饋：彈一半的和弦逐個符頭變綠、錯音畫紅色幽靈符頭、彈完換下一組', async ({ page }) => {
+  await openTwoHands(page, '雙手');
   await expect(bar(page).locator('.practice-hint')).toContainText('等你彈：C3 C4', { timeout: 10_000 });
 
   // 停著等：這一組兩個符頭都有光圈和音名
@@ -60,8 +63,11 @@ test('五線譜跟彈回饋：彈一半的和弦逐個符頭變綠、錯音畫�
   const hit = page.locator('.staff-svg .vf-notehead.hd-hit');
   await expect(hit).toHaveCount(1);
   await expect.poll(() => hit.locator('path').first().evaluate((el) => getComputedStyle(el).fill)).toBe('rgb(74, 222, 128)');
+  // 還在等的 C3 維持左手（低音譜）的藍色，不是「正在響」的綠色
   const waitingHead = page.locator('.staff-svg .vf-notehead.hd-pending path').first();
-  expect(await waitingHead.evaluate((el) => getComputedStyle(el).fill)).not.toBe('rgb(74, 222, 128)');
+  expect(await waitingHead.evaluate((el) => getComputedStyle(el).fill)).toBe('rgb(143, 216, 251)');
+  await expect(page.locator('.staff-svg .vf-stavenote.cur')).toHaveCount(2);
+  await expect(page.locator('.staff-svg .vf-stavenote.cur.on')).toHaveCount(0);
 
   // 按住錯的鍵（D4，這一組沒有）：高音譜出現紅色的幽靈符頭，放開就消失
   await holdKey(page, 62);
@@ -88,4 +94,19 @@ test('五線譜跟彈回饋：彈一半的和弦逐個符頭變綠、錯音畫�
   const trace = page.locator('.staff-svg .past .vf-notehead.hd-played path').first();
   await expect.poll(() => trace.evaluate((el) => getComputedStyle(el).fill)).toBe('rgba(74, 222, 128, 0.5)');
   await expect(page.locator('.staff-svg .vf-notehead.hd-hit')).toHaveCount(0);
+});
+
+test('五線譜跟彈回饋：按著的錯音在換下一組時就不畫了（還沒放開也一樣）', async ({ page }) => {
+  await openTwoHands(page, '右手');
+  await expect(bar(page).locator('.practice-hint')).toContainText('等你彈：C4', { timeout: 10_000 });
+  // 電腦鍵盤 D = E4：這一組（C4）沒有，按住不放
+  await page.keyboard.down('d');
+  const ghost = feedback(page).locator('.staff-ghost[data-pitch="64"]');
+  await expect(ghost).toContainText('E4 ✕');
+  await expect(ghost).toHaveAttribute('data-staff', 'treble');
+  // A = C4 彈對：換下一組，E4 還按著但幽靈符頭不畫了
+  await page.keyboard.press('a');
+  await expect(bar(page)).toContainText('2 / 4 組');
+  await expect(ghost).toHaveCount(0);
+  await page.keyboard.up('d');
 });

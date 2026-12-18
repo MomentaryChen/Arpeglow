@@ -368,6 +368,8 @@ interface Ring {
   x: number;
   y: number;
   age: number;
+  /** 跟彈彈完一組：外面多一圈擴散的光環 */
+  outline?: boolean;
 }
 const RING_SEC = 0.32;
 const MAX_SPARKS = 240;
@@ -563,7 +565,8 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
       rg.addColorStop(1, `rgba(${col.spark},0)`);
       g.fillStyle = rg;
       g.fillRect(r.x - rad, r.y - rad, rad * 2, rad * 2);
-      // 外面再擴散一圈細細的光環
+      // 跟彈彈完一組：外面再擴散一圈細細的光環
+      if (!r.outline) continue;
       g.strokeStyle = `rgba(${col.spark},${0.8 * (1 - t)})`;
       g.lineWidth = 1.5;
       g.beginPath();
@@ -605,8 +608,8 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
     f.prevIdx = practice?.idx ?? 0;
     f.prevStep = practice?.current ?? null;
     if (!strip || reduceMotion?.matches) return;
-    const burst = (y: number) => {
-      f.rings.push({ x: origin, y, age: 0 });
+    const burst = (y: number, outline = false) => {
+      f.rings.push({ x: origin, y, age: 0, outline });
       for (let i = 0; i < 9 && f.sparks.length < MAX_SPARKS; i++) {
         const ang = Math.random() * TAU;
         const speed = 35 + Math.random() * 110;
@@ -617,17 +620,22 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
     if (practice) {
       // 練習：這一組彈完（idx 前進一格）才放，只放要彈的那幾個音
       if (!same || !prevStep || practice.idx !== prevIdx + 1 || !practice.advancedByPlaying) return;
-      for (const ev of strip.events) {
-        if (ev.start > prevStep.waitAt + QUANT_SLACK) break;
-        if (ev.start < prevStep.time - QUANT_SLACK) continue;
-        ev.pitches.forEach((pitch, i) => practice.playedIn(prevIdx).includes(pitch) && burst(ev.ys[i]));
-      }
+      const got = practice.playedIn(prevIdx);
+      // 用對好的符頭（量化偏多一點也找得到）；沒有對照表時退回時間範圍
+      const heads = match?.stepHeads[prevIdx];
+      if (heads) for (const h of heads) got.includes(h.pitch) && burst(h.y, true);
+      else
+        for (const ev of strip.events) {
+          if (ev.start > prevStep.waitAt + QUANT_SLACK) break;
+          if (ev.start < prevStep.time - QUANT_SLACK) continue;
+          ev.pitches.forEach((pitch, i) => got.includes(pitch) && burst(ev.ys[i], true));
+        }
     } else {
       const d = position - prev;
       if (d <= 0 || d >= JUMP_SEC) return;
       for (const ev of strip.events) {
         if (ev.start > position) break;
-        if (ev.start > prev) ev.ys.forEach(burst);
+        if (ev.start > prev) ev.ys.forEach((y) => burst(y));
       }
     }
     if ((f.sparks.length || f.rings.length) && !f.raf) f.raf = requestAnimationFrame(runFx);
@@ -723,6 +731,7 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
                 practice={practice}
                 match={match}
                 waiting={waiting}
+                waitMode={!(practice instanceof RhythmPractice)}
                 left={origin - strip.lead}
                 width={strip.width}
                 height={layout.height}
