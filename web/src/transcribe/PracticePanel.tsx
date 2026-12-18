@@ -1506,6 +1506,29 @@ function TrialNote() {
   );
 }
 
+export interface SlowerAgain {
+  rate: string | null;
+  onClick: () => void;
+}
+
+/** 練完：「再練一次」，TAB 指彈頁再多一顆「放慢再練」（已經最慢時停用） */
+function AgainButtons({ state, slower }: { state: PracticeState; slower?: SlowerAgain }) {
+  const again = (
+    <button className="btn primary" onClick={state.restart} data-testid="practice-again">
+      再練一次
+    </button>
+  );
+  if (!slower) return again;
+  return (
+    <div className="practice-again">
+      {again}
+      <button className="btn" onClick={slower.onClick} disabled={slower.rate === null} data-testid="practice-slower">
+        {slower.rate === null ? '已經是最慢的速度' : `放慢再練（${slower.rate}）`}
+      </button>
+    </div>
+  );
+}
+
 /** 練完的統計；songKey 有給就存到伺服器並顯示這首曲子的歷史（試玩不存） */
 export function PracticeResult({
   state,
@@ -1515,6 +1538,7 @@ export function PracticeResult({
   spots,
   onSpot,
   extra,
+  slower,
 }: {
   state: PracticeState;
   stats: PracticeStats;
@@ -1526,9 +1550,11 @@ export function PracticeResult({
   onSpot: (at: number) => void;
   /** 放在錯音清單下面的東西（例如「看對照」） */
   extra?: ReactNode;
+  /** 「再練一次」旁邊的「放慢再練」（TAB 指彈頁）：rate 是慢一級的速度文字，已經最慢是 null */
+  slower?: SlowerAgain;
 }) {
   const groups = groupSpots(spots);
-  if (state.rhythm) return <RhythmResult state={state} rhythm={state.rhythm} songKey={songKey} songTitle={songTitle} groups={groups} onSpot={onSpot} extra={extra} />;
+  if (state.rhythm) return <RhythmResult state={state} rhythm={state.rhythm} songKey={songKey} songTitle={songTitle} groups={groups} onSpot={onSpot} extra={extra} slower={slower} />;
   return (
     <div className="practice-result" role="status">
       <div className="practice-result-title">練習完成</div>
@@ -1571,9 +1597,7 @@ export function PracticeResult({
         </div>
       )}
       {extra}
-      <button className="btn primary" onClick={state.restart}>
-        再練一次
-      </button>
+      <AgainButtons state={state} slower={slower} />
       {state.trial ? (
         <TrialNote />
       ) : state.instrument === 'piano' ? (
@@ -1633,6 +1657,7 @@ function RhythmResult({
   groups,
   onSpot,
   extra,
+  slower,
 }: {
   state: PracticeState;
   rhythm: RhythmPractice;
@@ -1641,6 +1666,7 @@ function RhythmResult({
   groups: { at: number; pitches: number[] }[];
   onSpot: (at: number) => void;
   extra?: ReactNode;
+  slower?: SlowerAgain;
 }) {
   const s = rhythm.rhythmStats();
   const [before, setBefore] = useState<RhythmScore[] | null>(null);
@@ -1702,9 +1728,7 @@ function RhythmResult({
         </div>
       )}
       {extra}
-      <button className="btn primary" onClick={state.restart}>
-        再練一次
-      </button>
+      <AgainButtons state={state} slower={slower} />
       {trial && <TrialNote />}
       <p className="muted small practice-local" hidden={trial}>
         {part ? (

@@ -10,11 +10,13 @@ import { DEMO_NAME, demoMidiBytes } from '@arpeglow/midi-core/demoSong'; // prag
 import { practiceInstrumentForSource, sourceInstrumentOf, type SongMeta } from '@arpeglow/midi-core/songLibrary'; // pragma: allowlist secret
 import type { InstrumentId } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
 import type { Note } from '../transcribe/engine';
-import { fmtTime, MidiPreview } from '../transcribe/MidiPreview';
-import { MicPitchPanel } from '../transcribe/MicPitchPanel';
+import { fmtTime, MidiPreview, type StringStage } from '../transcribe/MidiPreview';
 import { MySongs, useSongList } from '../transcribe/MySongs';
 import { notifySongsChanged, songLibrary } from '../transcribe/songStore';
-import { stopMic } from '../transcribe/micPitch';
+import { micMockEnabled, setMicMonitor, startMic, stopMic, useMicPitch } from '../transcribe/micPitch';
+import { openPrepareCard, PrepareCard, PrepareStatus } from '../prepare/PrepareCard';
+import { usePrepare, usePrepareTest, type PrepareProbe } from '../prepare/usePrepare';
+import { probeFromMicPitch } from './pitchProbe';
 import { defaultTrack, fileFingeringProblem, importTab, isMidiBytes, MAX_TAB_BYTES, TAB_ACCEPT, type TabFile, type TabTrack } from './importTab';
 import { fileFingering, stripFrets, type StringKind, type TabNote } from './tabFingering';
 import { tabFileStore, type TabFileKind, type TabFileMeta, type TabFileStore } from './tabFiles';
@@ -23,6 +25,7 @@ import { onSyncApplied, useCloudSynced } from '../sync/status';
 import { recordOpen } from '../history/record';
 import { StringTuningOverride, useUkuleleStrings } from '../ukuleleStrings';
 import { ukuleleOpen, type UkuleleStrings } from '@arpeglow/midi-core/tunings';
+import type { PrepareInstrument } from '../prepare/prepareState';
 import { UkuleleStringsToggle } from './UkuleleStringsToggle';
 import './tab.css';
 
@@ -96,6 +99,14 @@ export default function TabPracticePage() {
   const [libNotice, setLibNotice] = useState<string | null>(null);
   const bootOnce = useRef(false);
   const instName = instrument ? KIND_LABEL[instrument] : '';
+
+  // 開始前準備：麥克風走音高那一路（micPitch，一次一個音），只有按了按鈕才開
+  const mic = useMicPitch();
+  const reading = probeFromMicPitch(mic);
+  const probe: PrepareProbe = { ...reading, start: startMic, stop: stopMic };
+  const prepInstrument: PrepareInstrument = instrument ?? 'guitar';
+  const prep = usePrepare(prepInstrument, { playing: false, micOn: reading.status === 'on', micError: !!reading.error });
+  usePrepareTest(prep, probe);
 
   // 離開頁面就關掉麥克風
   useEffect(() => stopMic, []);
@@ -375,6 +386,46 @@ export default function TabPracticePage() {
   const fixedMethod = loaded?.kind === 'tab';
   const practiceKey = loaded?.kind === 'tab' ? hashBytes(new TextEncoder().encode(`${loaded.id}:${loaded.track}`)) : loaded?.practiceKey;
 
+  /** 還沒有譜：到找譜搜尋這首（有曲名就帶著） */
+  const findHref = `/chords/find${title ? `?${new URLSearchParams({ q: title.slice(0, 100) })}` : ''}`;
+
+  const stringsName = (s: UkuleleStrings) => (s === 'low-g' ? '低音 G' : '高音 G');
+  const stage: StringStage = {
+    status: (
+      <PrepareStatus
+        prep={prep}
+        probe={probe}
+        extra={
+          instrument === 'ukulele' && prep.view !== 'full' ? (
+            // 4 弦的選擇在準備卡裡：收起來時留一個小標籤，點了打開
+            <button type="button" className="pc-chip" onClick={() => openPrepareCard(prep)} data-testid="tab-strings-chip">
+              4 弦：{stringsName(strings)}
+              {fileStrings ? '（照檔案）' : ''}
+            </button>
+          ) : null
+        }
+      />
+    ),
+    prepare: ({ start, watch }) =>
+      prep.view === 'full' ? (
+        <PrepareCard
+          prep={prep}
+          probe={probe}
+          onStart={start}
+          onWatchOnly={watch}
+          stringsStep={instrument === 'ukulele' ? <UkuleleStringsToggle fileStrings={fileStrings} /> : undefined}
+        >
+          <label className="tab-monitor small">
+            <input type="checkbox" checked={mic.monitor} onChange={(e) => setMicMonitor(e.target.checked)} /> 把聽到的音用鋼琴音色彈出來（請戴耳機，不然麥克風會把喇叭的鋼琴聲也當成你彈的）
+          </label>
+          {micMockEnabled() && <p className="muted small">開發用：在 console 呼叫 micMock.tone(82.41) 餵一個音，不開啟麥克風。</p>}
+        </PrepareCard>
+      ) : null,
+    prepareOpen: prep.view === 'full',
+    noMic: prep.watchOnly || (!!reading.error && reading.status !== 'on'),
+    openPrepare: () => openPrepareCard(prep),
+  };
+
   const demoButton = (big: boolean) => (
     <button type="button" className={`btn primary${big ? ' lg' : ''}`} onClick={loadDemo} disabled={busy}>
       先玩示範曲
@@ -386,9 +437,7 @@ export default function TabPracticePage() {
       <div className="tx-head">
         <h1>TAB 指彈</h1>
         <p>
-          {instrument ? `${instName}的 TAB 節奏遊戲：` : ''}音符沿著弦往左飛向判定線，看著指板和 TAB 一個音一個音練，彈中就亮。沒有譜也能先玩內建示範曲；
-          也可以開 Guitar Pro（.gp、.gp3–.gp5、.gpx）、MusicXML（.musicxml、.xml、.mxl）或 MIDI 檔，或從「我的曲子」挑一首。
-          檔案有寫弦、品和手指就照檔案，沒寫的由程式推算。
+          {instrument ? `${instName}的 TAB 節奏遊戲：` : ''}音符沿著弦往左飛向判定線，看著指板和 TAB 一個音一個音彈，彈中就亮。
         </p>
         <span className="privacy-pill">
           {synced ? '🔒 檔案在這台裝置上讀取；最近開過的檔案私人同步到你的帳號，只有你看得到' : '🔒 檔案只在這台裝置上讀取與儲存，不會上傳'}
@@ -416,7 +465,7 @@ export default function TabPracticePage() {
               <div className="tab-demo-body">
                 <h2 id="tab-demo-title">先玩示範曲</h2>
                 <p className="muted">
-                  「歡樂頌」編成{instName}的旋律。打開後按「🎯 跟彈練習」，照著 TAB 和指板彈；沒接麥克風也能點指板上亮的格子。
+                  「歡樂頌」編成{instName}的旋律。打開後先讓麥克風聽得到你的琴，按「開始練習」就照著 TAB 和指板彈；沒有麥克風也能點指板上亮的格子。
                 </p>
               </div>
               <div className="tab-demo-actions">{demoButton(true)}</div>
@@ -459,7 +508,6 @@ export default function TabPracticePage() {
               {useFile && track?.hasFingers && (
                 <p className="muted small tab-fingers-hint">檔案有寫左手手指（1 食指、2 中指、3 無名指、4 小指）：指板圓點和 TAB 的手指照檔案，沒寫的由程式推算。</p>
               )}
-              {instrument === 'ukulele' && <UkuleleStringsToggle fileStrings={fileStrings} />}
               {notes.length > 0 && (
                 <StringTuningOverride.Provider value={fileStrings}>
                   <MidiPreview
@@ -473,13 +521,10 @@ export default function TabPracticePage() {
                     sourceInstrument={loaded.sourceInstrument}
                     fixedMethod={fixedMethod}
                     fingeringFor={useFile ? fingeringFor : null}
+                    stringStage={stage}
                   />
                 </StringTuningOverride.Provider>
               )}
-              {/* 沒接琴時用麥克風聽你彈（一次一個音），跟彈判定照樣算 */}
-              <div className="tab-mic">
-                <MicPitchPanel />
-              </div>
             </section>
           )}
 
@@ -511,7 +556,8 @@ export default function TabPracticePage() {
                     <div className="main">
                       拖曳 TAB 檔到這裡，或<u>點此選擇檔案</u>
                     </div>
-                    <div className="muted small">Guitar Pro、MusicXML；也可以開 MIDI 檔</div>
+                    <div className="muted small">Guitar Pro（.gp、.gp3–.gp5、.gpx）、MusicXML（.musicxml、.xml、.mxl）或 MIDI 檔</div>
+                    <div className="muted small">檔案有寫弦、品和手指就照檔案，沒寫的由程式推算</div>
                   </div>
                 )}
               </div>
@@ -559,6 +605,12 @@ export default function TabPracticePage() {
                 🎙 從音檔或 YouTube 轉譜
               </Link>
               <span className="muted small">沒有譜？用 AI 把錄音轉成譜，存到我的曲子後直接在這裡用{instName}練。</span>
+            </p>
+            <p className="tab-find small">
+              <Link to={findHref} data-testid="tab-find-link">
+                還沒有譜？找譜
+              </Link>
+              <span className="muted">{title ? `：找「${title}」的${instName}教學影片與譜` : `：輸入歌名，找${instName}的教學影片與譜`}</span>
             </p>
           </section>
         </>

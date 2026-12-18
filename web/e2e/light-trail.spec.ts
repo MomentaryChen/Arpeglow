@@ -55,7 +55,7 @@ for (const [instrument, width] of [
 
     // 跟彈：打開收起來的指板，在指板上彈亮的那格，彈完的組亮在光軌上
     await page.getByRole('button', { name: '顯示指板' }).click();
-    await page.getByRole('button', { name: /跟彈練習/ }).first().click();
+    await page.getByTestId(/^(prepare-start|tab-start)$/).click();
     const target = page.getByRole('group', { name: `${instrument}指板` }).locator('.fretboard-cell.target');
     for (let i = 0; i < 6; i++) {
       await expect(target.first()).toBeVisible();

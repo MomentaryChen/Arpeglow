@@ -98,7 +98,7 @@ test.describe('TAB 指彈', () => {
     await expect(page.locator('.fretboard-cell.next')).toHaveAttribute('aria-label', 'G3弦 7品');
     await expect(page.locator('.tab-lane, canvas').first()).toBeVisible();
     // 跟彈練習的提示也用檔案的位置
-    await page.getByRole('button', { name: '🎯 跟彈練習' }).click();
+    await page.getByTestId(/^(prepare-start|tab-start)$/).click();
     await expect(page.locator('.practice-hint')).toContainText('G3弦 5品', { timeout: 10_000 });
     await expectMidiOnlyAsFileType(page);
     await shot(page, '02-musicxml');

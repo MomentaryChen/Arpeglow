@@ -29,7 +29,7 @@ for (const width of [1280, 360]) {
 
     // 開始跟彈，在指板上一格一格彈（點亮的那格），直到要彈的那格是按弦的音：圓點裡寫 1–4
     const board = page.getByRole('group', { name: '吉他指板' });
-    await page.getByRole('button', { name: /跟彈練習/ }).first().click();
+    await page.getByTestId(/^(prepare-start|tab-start)$/).click();
     const target = board.locator('.fretboard-cell.target');
     const fingered = board.locator('.fretboard-cell.target .fret-finger');
     for (let i = 0; i < 8 && !(await fingered.count()); i++) {
@@ -92,7 +92,7 @@ test('有 TAB 捲軸時指板預設收起來，「顯示指板」打開後可以
   await expect(board).toHaveCount(0);
   // 收起來時寫出點格子是沒有麥克風時的彈法；跟彈的提示也叫人先打開指板
   await expect(page.locator('.fretboard-fold')).toContainText('打開指板就能點格子彈');
-  await page.getByRole('button', { name: /跟彈練習/ }).first().click();
+  await page.getByTestId(/^(prepare-start|tab-start)$/).click();
   await expect(page.locator('.practice-hint')).toContainText('按「顯示指板」點格子');
 
   await fold.click();

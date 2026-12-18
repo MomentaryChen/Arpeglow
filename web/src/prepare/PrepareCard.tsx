@@ -57,12 +57,18 @@ export function PrepareCard({
   prep,
   probe,
   onStart,
+  onWatchOnly,
+  stringsStep,
   children,
 }: {
   prep: PrepareState;
   probe: PrepareProbe;
   /** 「開始練習」：收起來並開始播放（沒有就不顯示這顆） */
   onStart?: () => void;
+  /** 「只看不判定」之後要做的事；沒給就跟「開始練習」一樣（呼叫 onStart） */
+  onWatchOnly?: () => void;
+  /** 烏克麗麗的 4 弦那一步換成頁面自己的（例如 TAB 檔寫了定弦時照檔案、停用切換）；沒給用內建的高音 G／低音 G */
+  stringsStep?: ReactNode;
   /** 頁面自己的設定：耳機、判斷標準、校準延遲… */
   children?: ReactNode;
 }) {
@@ -80,7 +86,7 @@ export function PrepareCard({
     probe.stop();
     prep.setWatchOnly(true);
     prep.setExpanded(false);
-    onStart?.();
+    (onWatchOnly ?? onStart)?.();
   };
   const begin = () => {
     prep.setExpanded(false);
@@ -154,6 +160,8 @@ export function PrepareCard({
               </p>
             )}
           </li>
+        ) : stringsStep ? (
+          <li className="pc-step">{stringsStep}</li>
         ) : (
           <li className="pc-step">
             <span className="pc-step-label" id="pc-strings-label">

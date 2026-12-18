@@ -51,7 +51,7 @@ test('吉他用麥克風練節奏：模式另外記、單音照音高與時間�
   // 鋼琴的模式不動
   expect(await page.evaluate(() => localStorage.getItem('yt2midi.practiceMode'))).toBeNull();
 
-  await page.getByRole('button', { name: '🎯 跟彈練習' }).click();
+  await page.getByTestId(/^(prepare-start|tab-start)$/).click();
   await expect(bar(page)).toContainText('跟彈練習（節奏）', { timeout: 10_000 });
   await expect(bar(page)).toContainText('在聽', { timeout: 10_000 });
 
@@ -108,7 +108,7 @@ test('鋼琴的節奏成績已經 100 筆：吉他練完一輪，舊的吉他成
   await page.goto('/tab?micmock');
   await page.getByTestId('tab-file-input').setInputFiles({ name: 'melody.mid', mimeType: 'audio/midi', buffer: midiBytes() });
   await page.getByRole('radiogroup', { name: '跟彈模式' }).getByLabel('節奏').check();
-  await page.getByRole('button', { name: '🎯 跟彈練習' }).click();
+  await page.getByTestId(/^(prepare-start|tab-start)$/).click();
   // 一個音都不彈：兩組都判漏彈，一樣記一筆
   await expect(page.locator('.practice-result')).toContainText('練習完成（節奏）', { timeout: 15_000 });
 

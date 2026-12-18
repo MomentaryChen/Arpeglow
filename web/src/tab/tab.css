@@ -27,7 +27,6 @@
 @media (max-width: 640px) {
   .tab-open.with-recent { grid-template-columns: minmax(0, 1fr); }
 }
-.tab-mic { margin-top: 14px; }
 /* 烏克麗麗 4 弦（高音 G / 低音 G）切換 */
 .tab-strings { margin: 10px 0; }
 .tab-strings-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -36,3 +35,18 @@
 /* 開檔區下方：沒有譜時自己轉譜（/transcribe） */
 .tab-transcribe { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 14px 0 0; }
 .tab-transcribe .muted { flex: 1 1 220px; min-width: 0; }
+
+/* 練習台上面的開始區：狀態燈 → 練法與模式 → 開始前準備卡或開始鍵（MidiPreview 的 stringStage） */
+.string-start { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; min-width: 0; }
+.string-start .pc-status { margin-bottom: 0; }
+.string-start .pc-card { margin: 0; }
+.string-start .tab-strings { margin: 0; }
+.string-start-setup { margin-bottom: 0; }
+.string-start-go { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.string-start-go .muted { flex: 1 1 200px; min-width: 0; }
+.string-start-note { margin: 0; }
+.preview.stage-full > .string-start,
+.preview:fullscreen > .string-start { flex: none; margin-bottom: 8px; }
+.tab-monitor { display: flex; gap: 6px; align-items: flex-start; }
+.practice-again { display: flex; flex-wrap: wrap; gap: 8px; }
+.tab-find { display: flex; flex-wrap: wrap; gap: 4px; margin: 10px 0 0; }
