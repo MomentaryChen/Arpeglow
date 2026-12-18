@@ -431,6 +431,10 @@ function PublicApp() {
               <Link to="/chords" className={underAny(path, ['/chords']) && path !== '/chords/find' ? 'active' : ''} {...preloadOn(ChordHubPage)}>
                 練習
               </Link>
+              <Link to="/tab" className={path === '/tab' ? 'active' : ''} aria-label="TAB 練習" {...preloadOn(TabPracticePage)}>
+                {/* 最窄的手機只寫「TAB」，導覽列才不會擠成兩行 */}
+                TAB<span className="nav-long"> 練習</span>
+              </Link>
               <Link to="/chords/find" className={path === '/chords/find' ? 'active' : ''} {...preloadOn(FindSheetsPage)}>
                 找譜
               </Link>

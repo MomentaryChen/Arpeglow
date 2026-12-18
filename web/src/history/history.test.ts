@@ -112,6 +112,11 @@ describe('瀏覽紀錄（本機）', () => {
     assert.equal(historyHref({ kind: 'chordSheet', ref: 'abc' }), '/chords/play?id=abc');
     assert.equal(historyHref({ kind: 'demo', ref: 'twinkle' }), '/chords/play?demo=twinkle');
     assert.equal(historyHref({ kind: 'song', ref: 'k 1' }), '/midi?song=k+1');
+    // 我的曲子在目前樂器的練習頁開：吉他、烏克麗麗模式到 TAB 指彈，鋼琴模式到 /midi
+    assert.equal(historyHref({ kind: 'song', ref: 'k 1' }, 'notes'), '/midi?song=k+1');
+    assert.equal(historyHref({ kind: 'song', ref: 'k 1' }, 'chords'), '/tab?song=k+1');
+    assert.equal(historyHref({ kind: 'tab', ref: 'f' }, 'chords'), '/tab?file=f');
+    assert.equal(historyHref({ kind: 'chordSheet', ref: 'abc' }, 'chords'), '/chords/play?id=abc');
     assert.equal(historyHref({ kind: 'tab', ref: 'f' }), '/tab?file=f');
     assert.equal(historyHref({ kind: 'video', ref: 'v' }), null);
   });

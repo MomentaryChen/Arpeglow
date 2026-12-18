@@ -1,6 +1,8 @@
 import { Midi } from '@tonejs/midi';
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from 'react';
-import { Link } from '../router';
+import { Link, navigate } from '../router';
+import { setInstrument } from '../instrumentMode';
+import { dismissMoved, movedInstrument } from '../practiceMove';
 import { MidiDevicePanel, useMidiHub } from './MidiDevicePanel';
 import { MicPitchPanel } from './MicPitchPanel';
 import { stopMic } from './micPitch';
@@ -13,7 +15,7 @@ import { transposeNotes } from '@arpeglow/midi-core/playback'; // pragma: allowl
 import { loadTranspose } from './transportPrefs';
 import { applySustain, encodeRecording, type Recording } from '@arpeglow/midi-core/recording';
 import { hashBytes, notesSongKey } from '@arpeglow/midi-core/songKey';
-import { MAX_SONGS, practiceInstrumentForSource, sourceInstrumentOf, type SaveInput, type SongMeta } from '@arpeglow/midi-core/songLibrary';
+import { MAX_SONGS, type SaveInput, type SongMeta } from '@arpeglow/midi-core/songLibrary';
 import { notifySongsChanged, songLibrary } from './songStore';
 import { detectTempo } from '@arpeglow/midi-core/tempo';
 import { assumedTiming } from '@arpeglow/midi-core/timing';
@@ -34,8 +36,6 @@ interface Loaded extends ParsedMidi {
    * MIDI 檔用檔案內容、錄音用錄到的音算，直接開檔或從「我的曲子」開都一樣，紀錄才不會分開。
    */
   practiceKey: string;
-  /** 原曲樂器：從「我的曲子」開吉他轉譜的曲子時是 'guitar'（使用者沒選過練習樂器時當預設） */
-  sourceInstrument?: 'guitar' | null;
 }
 
 /** 錄音的檔名：Arpeglow-錄音-20261207-1530 */
@@ -101,6 +101,19 @@ export default function MidiPreviewPage() {
   const [sourceOpen, setSourceOpen] = useState(false);
   /** 開場載入結束才拿掉「正在準備」 */
   const [bootDone, setBootDone] = useState(false);
+  /** 以前在這頁選過吉他或烏克麗麗：提示一次練習搬到吉他模式了 */
+  const [moved, setMoved] = useState(movedInstrument);
+
+  /** 搬家提示：換到那把琴的模式並到 TAB 指彈，或只是知道了。兩種都刪掉舊的設定，之後不再提示 */
+  function handleMoved(go: boolean) {
+    const inst = moved;
+    dismissMoved();
+    setMoved(null);
+    if (go && inst) {
+      setInstrument(inst);
+      navigate('/tab');
+    }
+  }
 
   function claim() {
     userChose.current = true;
@@ -194,9 +207,8 @@ export default function MidiPreviewPage() {
       const { meta, data } = got;
       const base = data.recording ? fromRecording(data.recording.rec, data.recording.bpm, meta.name) : { ...parseMidiBytes(data.bytes), name: meta.name, practiceKey: hashBytes(data.bytes) };
       if (boot && userChose.current) return false;
-      // 轉譜時說是吉他的曲子：練習預設用吉他（轉出的 MIDI 一律是鋼琴音色，看檔案猜不出來）
-      const fromTranscription = practiceInstrumentForSource(sourceInstrumentOf(meta));
-      setMidi({ ...base, id: ++seq.current, songKey: key, ...(fromTranscription ? { sourceInstrument: fromTranscription } : {}) });
+      // 鋼琴練習頁一律用鋼琴練（吉他轉譜的曲子在吉他模式的 TAB 指彈頁開）
+      setMidi({ ...base, id: ++seq.current, songKey: key });
       setLibNotice(null);
       notifySongsChanged();
       if (!boot || want) recordOpen('song', key, meta.name);
@@ -333,6 +345,23 @@ export default function MidiPreviewPage() {
           找曲子在<Link to="/">首頁</Link>。想把錄音轉成 MIDI？請用 <Link to="/transcribe">音檔轉 MIDI</Link>。
         </p>
       </div>
+
+      {moved && (
+        <section className="tx-card practice-moved" role="region" aria-label="練習搬家了">
+          <p>
+            <strong>{moved === 'guitar' ? '吉他' : '烏克麗麗'}的練習搬到{moved === 'guitar' ? '吉他' : '烏克麗麗'}模式了。</strong>
+            這一頁只練鋼琴；{moved === 'guitar' ? '吉他' : '烏克麗麗'}的跟彈（指板、TAB 捲軸、示範曲和我的曲子）在「TAB 指彈」。
+          </p>
+          <div className="practice-moved-actions">
+            <button type="button" className="btn primary" onClick={() => handleMoved(true)}>
+              換到{moved === 'guitar' ? '吉他' : '烏克麗麗'}模式，去 TAB 指彈
+            </button>
+            <button type="button" className="btn" onClick={() => handleMoved(false)}>
+              知道了
+            </button>
+          </div>
+        </section>
+      )}
 
       {!midi && !bootDone && (
         <p className="muted small" role="status">
@@ -483,7 +512,6 @@ export default function MidiPreviewPage() {
             timing={midi.timing}
             title={midi.name.replace(/\.midi?$/i, '')}
             practiceKey={midi.practiceKey}
-            sourceInstrument={midi.sourceInstrument ?? null}
             pedal={midi.pedal}
           />
         )}

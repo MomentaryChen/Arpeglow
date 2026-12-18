@@ -84,8 +84,4 @@
   .fs-preview-scroll { max-height: 46vh; }
 }
 
-/* 和弦模式導覽列多了「找譜」：最窄的手機（360px）上把連結間距縮一點，導覽列才不會擠成兩行 */
-@media (max-width: 380px) {
-  .app[data-mode='chords'] .topbar-inner { column-gap: 6px; }
-  .app[data-mode='chords'] .nav a { padding: 6px 6px; }
-}
+/* 和弦模式導覽列在手機上的間距改在 styles.css（每一頁都套得到，這份樣式要到和弦頁才載入） */

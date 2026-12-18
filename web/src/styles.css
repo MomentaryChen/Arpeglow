@@ -853,13 +853,32 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
   .chord-row { gap: 8px; }
   .chord-card { width: calc((100% - 16px) / 3); max-width: 128px; padding: 10px 4px 8px; }
   .inst-pick { padding: 12px 14px; margin-top: -16px; margin-bottom: 24px; }
-  /* 手機上鋼琴模式的導覽列已經滿了：樂器選單只顯示圖示，GitHub 連結收到頁尾（原始碼公開），導覽列維持一行 */
-  .app[data-mode='notes'] .inst-btn { gap: 4px; padding: 0 8px; }
-  .app[data-mode='notes'] .inst-btn-icon { display: inline; }
-  .app[data-mode='notes'] .inst-btn-label { display: none; }
+  /*
+   * 手機上導覽列已經滿了：樂器選單只顯示圖示（名稱留在 aria-label），GitHub 連結收到頁尾（原始碼公開），導覽列維持一行。
+   * 和弦模式也一樣：「TAB 練習」加進導覽列後，「吉他」「烏克麗麗」的文字按鈕加上登入／帳號按鈕在 412px 寬會擠成兩行
+   */
+  .app[data-mode] .inst-btn { gap: 4px; padding: 0 8px; }
+  .app[data-mode] .inst-btn-icon { display: inline; }
+  .app[data-mode] .inst-btn-label { display: none; }
   .app[data-mode='notes'] .gh-link { display: none; }
   .inst-chip { padding: 0 14px; }
   .chord-hero .hero-actions .btn.lg { flex: 1 1 100%; }
+}
+/*
+ * 和弦模式（吉他、烏克麗麗）的導覽列有「練習」「TAB 練習」「找譜」「調音器」：手機上「TAB 練習」只寫「TAB」、
+ * GitHub 圖示收起來（跟鋼琴模式一樣，頁尾有「原始碼公開」），導覽列才不會擠成兩行。放在全站的樣式，每一頁都套得到
+ */
+@media (max-width: 680px) {
+  .app[data-mode='chords'] .nav .nav-long { display: none; }
+}
+@media (max-width: 600px) {
+  .app[data-mode='chords'] .gh-link { display: none; }
+}
+/* 最窄的手機（360–400px）：間距再縮一點，連登入／帳號按鈕都在時導覽列也維持一行（首頁的「烏克麗麗」樂器卡片也比較寬） */
+@media (max-width: 400px) {
+  .app[data-mode='chords'] .topbar-inner { column-gap: 4px; }
+  .app[data-mode='chords'] .nav a { padding: 6px 5px; }
+  .app[data-mode='chords'] .inst-chip { padding: 0 8px; }
 }
 @media (max-width: 600px) {
   .nav .nav-about { display: none; }
@@ -1175,6 +1194,9 @@ body:has(.preview.stage-full) { overflow: hidden; }
 .my-song-pin:hover, .my-song-del:hover { color: var(--text); background: var(--surface-2); }
 .my-song-pin.on { color: var(--accent-text); }
 .my-songs-notice { margin: 0 0 12px; color: var(--text); }
+/* 吉他、烏克麗麗練習搬家的提示（只出現一次） */
+.practice-moved p { margin: 0; }
+.practice-moved-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .midi-chips { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .my-songs-note { margin-top: auto !important; padding-top: 4px; }
 .midi-device.embedded { padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }

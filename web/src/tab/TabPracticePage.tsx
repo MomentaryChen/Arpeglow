@@ -1,12 +1,19 @@
+import { Midi } from '@tonejs/midi';
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { Link } from '../router';
 import { setInstrument, useInstrument } from '../instrumentMode';
 import { MAX_MIDI_BYTES, parseMidiBytes } from '@arpeglow/midi-core/midiFile';
-import { hashBytes } from '@arpeglow/midi-core/songKey';
-import type { Timing } from '@arpeglow/midi-core/timing';
+import { hashBytes, notesSongKey } from '@arpeglow/midi-core/songKey';
+import { assumedTiming, type Timing } from '@arpeglow/midi-core/timing';
+import { applySustain } from '@arpeglow/midi-core/recording';
+import { DEMO_NAME, demoMidiBytes } from '@arpeglow/midi-core/demoSong'; // pragma: allowlist secret
+import { practiceInstrumentForSource, sourceInstrumentOf, type SongMeta } from '@arpeglow/midi-core/songLibrary'; // pragma: allowlist secret
+import type { InstrumentId } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
 import type { Note } from '../transcribe/engine';
 import { fmtTime, MidiPreview } from '../transcribe/MidiPreview';
 import { MicPitchPanel } from '../transcribe/MicPitchPanel';
+import { MySongs, useSongList } from '../transcribe/MySongs';
+import { notifySongsChanged, songLibrary } from '../transcribe/songStore';
 import { stopMic } from '../transcribe/micPitch';
 import { defaultTrack, fileFingeringProblem, importTab, isMidiBytes, MAX_TAB_BYTES, TAB_ACCEPT, type TabFile, type TabTrack } from './importTab';
 import { fileFingering, stripFrets, type StringKind, type TabNote } from './tabFingering';
@@ -16,11 +23,18 @@ import { onSyncApplied, useCloudSynced } from '../sync/status';
 import { recordOpen } from '../history/record';
 import './tab.css';
 
+/** 這一頁正在練的曲子從哪裡來：TAB／MIDI 檔（最近開過的檔案）、內建示範曲、我的曲子 */
+type LoadedKind = TabFileKind | 'demo' | 'song';
+
 interface Loaded {
-  /** 檔案內容的雜湊：最近開過的清單與練習紀錄用 */
+  /** 檔案：內容的雜湊（最近開過的清單與練習紀錄用）；我的曲子：曲庫的 key；示範曲：'demo' */
   id: string;
   name: string;
-  kind: TabFileKind;
+  kind: LoadedKind;
+  /** 練習紀錄用的曲子識別碼（跟鋼琴練習頁算法相同，同一首的紀錄歸在一起）；TAB 檔另外算（含音軌） */
+  practiceKey: string;
+  /** 原曲樂器（MIDI 的音色、或轉譜時選的來源樂器）：吉他譜在吉他上預設照原譜練 */
+  sourceInstrument: InstrumentId | null;
   /** TAB 檔才有 */
   tab: TabFile | null;
   /** MIDI 檔的音 */
@@ -33,6 +47,19 @@ const KIND_LABEL: Record<StringKind, string> = { guitar: '吉他', ukulele: '烏
 function trackLabel(t: TabTrack): string {
   const kind = t.tuning?.kind ? KIND_LABEL[t.tuning.kind] : t.tuning ? `${t.tuning.open.length} 弦` : t.percussion ? '鼓' : '沒有 TAB';
   return `${t.name}（${kind}${t.tuning && !t.tuning.standard && t.tuning.kind ? '・非標準定弦' : ''}，${t.notes.length} 個音）`;
+}
+
+/** 這一頁用網址記住的曲子：?demo=1 示範曲、?song=<key> 我的曲子、?file=<id> 最近開過的檔案（「最近看過」與首頁卡片連過來） */
+const SONG_PARAMS = ['demo', 'song', 'file'];
+
+/** 換了曲子：網址跟著換（不留瀏覽紀錄），重新整理後還是這一首。其他參數（例如開發用的 ?micmock）照留 */
+function replaceUrl(params: Record<string, string> | null) {
+  const q = new URLSearchParams(location.search);
+  SONG_PARAMS.forEach((k) => q.delete(k));
+  Object.entries(params ?? {}).forEach(([k, v]) => q.set(k, v));
+  const search = q.toString();
+  const next = `${location.pathname}${search ? `?${search}` : ''}`;
+  if (`${location.pathname}${location.search}` !== next) history.replaceState(history.state, '', next);
 }
 
 /** 檔名去掉副檔名 */
@@ -56,6 +83,10 @@ export default function TabPracticePage() {
   const [recent, setRecent] = useState<TabFileMeta[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
   const seq = useRef(0);
+  const { songs, available: libraryAvailable } = useSongList();
+  const [libNotice, setLibNotice] = useState<string | null>(null);
+  const bootOnce = useRef(false);
+  const instName = instrument ? KIND_LABEL[instrument] : '';
 
   // 離開頁面就關掉麥克風
   useEffect(() => stopMic, []);
@@ -69,7 +100,7 @@ export default function TabPracticePage() {
       setRecent(list);
       // 從「最近看過」連過來（/tab?file=<id>）：直接打開那個檔案
       const want = new URLSearchParams(location.search).get('file');
-      if (!want || !alive) return;
+      if (!want || !alive || seq.current > 0) return;
       const meta = list.find((f) => f.id === want);
       if (meta) void openRecent(meta, s);
       else setError('找不到這個檔案：可能已經從最近開過的檔案刪除，或還沒同步到這台裝置。');
@@ -84,25 +115,150 @@ export default function TabPracticePage() {
     };
   }, []);
 
+  // 網址帶 ?demo=1 或 ?song=<key>（首頁卡片、「最近看過」、我的曲子）：直接打開。
+  // 只在第一次曲庫就緒時跑；使用者在這之前已經自己開了別的（seq 動過）就不蓋掉
+  useEffect(() => {
+    if (!instrument || libraryAvailable === null || bootOnce.current) return;
+    bootOnce.current = true;
+    const q = new URLSearchParams(location.search);
+    const song = q.get('song');
+    if (seq.current > 0) return;
+    if (song) {
+      if (libraryAvailable) void openSong(song, true);
+      else setLibNotice('這個瀏覽器無法使用我的曲子。');
+    } else if (q.has('demo')) loadDemo();
+    // 只在曲庫第一次就緒時跑；openSong / loadDemo 用當下那次渲染
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [instrument, libraryAvailable]);
+
+  /** 內建示範曲（跟鋼琴練習頁同一首）：不寫進最近開過的檔案、也不記進「最近看過」 */
+  function loadDemo() {
+    ++seq.current;
+    setError(null);
+    setBusy(false);
+    try {
+      const bytes = demoMidiBytes(Midi);
+      const parsed = parseMidiBytes(bytes);
+      setLoaded({
+        id: 'demo',
+        name: DEMO_NAME,
+        kind: 'demo',
+        practiceKey: hashBytes(bytes),
+        sourceInstrument: null,
+        tab: null,
+        midi: { notes: parsed.notes, duration: parsed.duration, timing: parsed.timing },
+        track: 0,
+      });
+      replaceUrl({ demo: '1' });
+    } catch (e) {
+      console.warn('[tab] demo failed', e);
+      setError('示範曲載入失敗，請改開自己的檔案。');
+    }
+  }
+
+  /** 從「我的曲子」開：用網站目前的吉他或烏克麗麗練（want：從網址連過來的，失敗時說找不到） */
+  async function openSong(key: string, want = false) {
+    const mine = ++seq.current;
+    setError(null);
+    setLibNotice(null);
+    setBusy(true);
+    try {
+      const lib = await songLibrary();
+      const got = lib && (await lib.open(key));
+      if (mine !== seq.current) return;
+      if (!got) {
+        setLibNotice(want ? '找不到這首曲子：可能已經刪除，或還沒同步到這台裝置。' : '找不到這首曲子，可能已經在別的分頁刪除了。');
+        notifySongsChanged();
+        return;
+      }
+      const { meta, data } = got;
+      // 錄下的彈奏：站內播放不會播踏板，用踏板延長後的音長（跟鋼琴練習頁一樣）
+      const midi = data.recording
+        ? {
+            notes: applySustain(data.recording.rec.notes, data.recording.rec.pedal),
+            duration: data.recording.rec.duration,
+            timing: assumedTiming(data.recording.bpm),
+            source: null,
+            practiceKey: notesSongKey(data.recording.rec.notes),
+          }
+        : (() => {
+            const parsed = parseMidiBytes(data.bytes);
+            return { notes: parsed.notes, duration: parsed.duration, timing: parsed.timing, source: parsed.sourceInstrument ?? null, practiceKey: hashBytes(data.bytes) };
+          })();
+      // 轉譜時選了吉他的曲子（轉出的 MIDI 一律是鋼琴音色，看檔案猜不出來）：當成吉他譜
+      const source: InstrumentId | null = practiceInstrumentForSource(sourceInstrumentOf(meta)) ?? midi.source;
+      setLoaded({
+        id: key,
+        name: meta.name,
+        kind: 'song',
+        practiceKey: midi.practiceKey,
+        sourceInstrument: source,
+        tab: null,
+        midi: { notes: midi.notes, duration: midi.duration, timing: midi.timing },
+        track: 0,
+      });
+      replaceUrl({ song: key });
+      notifySongsChanged();
+      recordOpen('song', key, meta.name);
+    } catch (e) {
+      console.warn('[songs] open failed', e);
+      if (mine === seq.current) setLibNotice(`無法開啟這首曲子：${(e as Error).message}`);
+    } finally {
+      if (mine === seq.current) setBusy(false);
+    }
+  }
+
+  async function pinSong(song: SongMeta) {
+    try {
+      const lib = await songLibrary();
+      await lib?.togglePin(song.key);
+      notifySongsChanged();
+    } catch (e) {
+      console.warn('[songs] pin failed', e);
+      setLibNotice('釘選失敗，請重新整理頁面再試一次。');
+    }
+  }
+
+  async function deleteSong(song: SongMeta) {
+    if (!window.confirm(`從我的曲子刪除「${song.name}」？`)) return;
+    try {
+      const lib = await songLibrary();
+      await lib?.remove(song.key);
+      notifySongsChanged();
+    } catch (e) {
+      console.warn('[songs] delete failed', e);
+      setLibNotice('刪除失敗，請重新整理頁面再試一次。');
+    }
+  }
+
   async function refresh(s = store) {
     if (s) setRecent(await s.list());
   }
 
   /** 讀進來的位元組 → 可以練的曲子。track 是上次選的音軌 */
-  async function load(bytes: Uint8Array, name: string, track: number | null): Promise<Loaded> {
+  async function load(bytes: Uint8Array, name: string, track: number | null): Promise<Loaded & { kind: TabFileKind }> {
     const id = hashBytes(bytes);
     if (isMidiBytes(bytes)) {
       if (bytes.byteLength > MAX_MIDI_BYTES) throw new Error(`檔案太大（上限 ${MAX_MIDI_BYTES / 1024 / 1024} MB）。`);
       const parsed = parseMidiBytes(bytes);
-      return { id, name, kind: 'midi', tab: null, midi: { notes: parsed.notes, duration: parsed.duration, timing: parsed.timing }, track: 0 };
+      return {
+        id,
+        name,
+        kind: 'midi',
+        practiceKey: id,
+        sourceInstrument: parsed.sourceInstrument ?? null,
+        tab: null,
+        midi: { notes: parsed.notes, duration: parsed.duration, timing: parsed.timing },
+        track: 0,
+      };
     }
     const tab = await importTab(bytes);
     const pick = track !== null && track >= 0 && track < tab.tracks.length ? track : defaultTrack(tab.tracks, instrument ?? 'guitar');
     if (pick < 0) throw new Error('這個檔案裡沒有能練的音軌（只有鼓或沒有音符）。');
-    return { id, name, kind: 'tab', tab, midi: null, track: pick };
+    return { id, name, kind: 'tab', practiceKey: id, sourceInstrument: null, tab, midi: null, track: pick };
   }
 
-  async function show(bytes: Uint8Array, name: string, track: number | null, store = storeState) {
+  async function show(bytes: Uint8Array, name: string, track: number | null, given = storeState) {
     const mine = ++seq.current;
     setBusy(true);
     setError(null);
@@ -110,10 +266,15 @@ export default function TabPracticePage() {
       const next = await load(bytes, name, track);
       if (mine !== seq.current) return;
       setLoaded(next);
+      // 先清掉示範曲、我的曲子的參數；存進最近開過的檔案（而且存得住）之後網址改成 ?file=<id>，重新整理還是這個檔案
+      replaceUrl(null);
       recordOpen('tab', next.id, name);
+      // 頁面剛打開、清單還沒讀好就選了檔案：等它好了再存（不然這個檔案不會進最近開過的檔案）
+      const store = given ?? (await tabFileStore().catch(() => null));
       if (store) {
         try {
           await store.remember({ id: next.id, name, kind: next.kind, bytes, track: next.kind === 'tab' ? next.track : null });
+          if (store.persistent && mine === seq.current) replaceUrl({ file: next.id });
           await refresh(store);
         } catch (e) {
           console.warn('[tab-files] save failed', e);
@@ -164,7 +325,7 @@ export default function TabPracticePage() {
 
   function pickTrack(track: number) {
     setLoaded((l) => (l ? { ...l, track } : l));
-    if (loaded) void store?.setTrack(loaded.id, track);
+    if (loaded?.kind === 'tab') void store?.setTrack(loaded.id, track);
   }
 
   function pick(e: ChangeEvent<HTMLInputElement>) {
@@ -194,13 +355,23 @@ export default function TabPracticePage() {
   const duration = loaded?.midi?.duration ?? loaded?.tab?.duration ?? 0;
   const timing = loaded?.midi?.timing ?? loaded?.tab?.timing;
   const title = loaded ? loaded.tab?.title || baseName(loaded.name) : '';
+  /** TAB 檔照檔案的譜練（不選練法）；MIDI 來源（示範曲、我的曲子、MIDI 檔）由程式編成這把琴的版本，可以選旋律、和弦或照原譜 */
+  const fixedMethod = loaded?.kind === 'tab';
+  const practiceKey = loaded?.kind === 'tab' ? hashBytes(new TextEncoder().encode(`${loaded.id}:${loaded.track}`)) : loaded?.practiceKey;
+
+  const demoButton = (big: boolean) => (
+    <button type="button" className={`btn primary${big ? ' lg' : ''}`} onClick={loadDemo} disabled={busy}>
+      先玩示範曲
+    </button>
+  );
 
   return (
     <div className="transcribe tab-page">
       <div className="tx-head">
         <h1>TAB 指彈</h1>
         <p>
-          開一份 TAB 譜，看著指板和往左走的 TAB 一個音一個音練。支援 Guitar Pro（.gp、.gp3–.gp5、.gpx）與 MusicXML（.musicxml、.xml、.mxl）；也可以開 MIDI 檔。
+          {instrument ? `${instName}的 TAB 節奏遊戲：` : ''}音符沿著弦往左飛向判定線，看著指板和 TAB 一個音一個音練，彈中就亮。沒有譜也能先玩內建示範曲；
+          也可以開 Guitar Pro（.gp、.gp3–.gp5、.gpx）、MusicXML（.musicxml、.xml、.mxl）或 MIDI 檔，或從「我的曲子」挑一首。
           檔案有寫弦、品和手指就照檔案，沒寫的由程式推算。
         </p>
         <span className="privacy-pill">
@@ -223,63 +394,20 @@ export default function TabPracticePage() {
         </section>
       ) : (
         <>
-          <section className="tx-card">
-            <div className={`tab-open${recent.length ? ' with-recent' : ''}`}>
-              <div
-                className={`dropzone${dragging ? ' over' : ''}${busy ? ' busy' : ''}${loaded ? ' has-file' : ''}`}
-                onDragOver={(e) => (e.preventDefault(), setDragging(true))}
-                onDragLeave={() => setDragging(false)}
-                onDrop={drop}
-                onClick={() => inputRef.current?.click()}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && inputRef.current?.click()}
-              >
-                <input ref={inputRef} type="file" accept={`${TAB_ACCEPT},.mid,.midi`} hidden onChange={pick} data-testid="tab-file-input" />
-                {busy ? (
-                  <div className="main">讀取中…</div>
-                ) : loaded ? (
-                  <div>
-                    <div className="main">🎸 {loaded.name}</div>
-                    <div className="muted small">點這裡或拖曳換一個檔案</div>
-                  </div>
-                ) : (
-                  <div>
-                    <div className="big" aria-hidden>
-                      🎸
-                    </div>
-                    <div className="main">
-                      拖曳 TAB 檔到這裡，或<u>點此選擇檔案</u>
-                    </div>
-                    <div className="muted small">Guitar Pro、MusicXML；也可以開 MIDI 檔</div>
-                  </div>
-                )}
+          {/* 還沒開曲子：示範曲放最前面，按一下就能玩 */}
+          {!loaded && (
+            <section className="tx-card tab-demo" aria-labelledby="tab-demo-title">
+              <div className="tab-demo-body">
+                <h2 id="tab-demo-title">先玩示範曲</h2>
+                <p className="muted">
+                  「歡樂頌」編成{instName}的旋律。打開後按「🎯 跟彈練習」，照著 TAB 和指板彈；沒接麥克風也能點指板上亮的格子。
+                </p>
               </div>
-              {recent.length > 0 && (
-                <div className="tab-recent">
-                  <h2 className="tab-recent-title">最近開過的檔案</h2>
-                  <ul>
-                    {recent.map((f) => (
-                      <li key={f.id} className={loaded?.id === f.id ? 'current' : undefined}>
-                        <button type="button" className="tab-recent-open" onClick={() => void openRecent(f)} title={`開啟「${f.name}」`}>
-                          <span className="tab-recent-name">{f.name}</span>
-                          <span className="muted small">
-                            {f.kind === 'midi' ? 'MIDI 檔' : 'TAB'}
-                            {f.cloud && '・雲端'}
-                          </span>
-                        </button>
-                        <button type="button" className="btn tab-recent-del" onClick={() => void removeRecent(f)} aria-label={`刪除「${f.name}」`}>
-                          ✕
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                  {store && !store.persistent && <p className="muted small">這個瀏覽器不能把檔案存在裝置上（可能是隱私模式），重新整理後清單就會不見。</p>}
-                </div>
-              )}
-            </div>
-            {error && <div className="error">⚠️ {error}</div>}
-          </section>
+              <div className="tab-demo-actions">{demoButton(true)}</div>
+            </section>
+          )}
+
+          {libNotice && <p className="my-songs-notice small">⚠️ {libNotice}</p>}
 
           {loaded && (
             <section className="tx-card song-stage">
@@ -290,8 +418,10 @@ export default function TabPracticePage() {
                     {notes.length.toLocaleString()} 個音 · {fmtTime(duration)}
                     {loaded.tab?.artist ? ` · ${loaded.tab.artist}` : ''}
                     {track && track.capo > 0 ? ` · 移調夾第 ${track.capo} 格（品數從琴頭算）` : ''}
+                    {loaded.kind === 'song' ? ' · 我的曲子' : ''}
                   </div>
                 </div>
+                {loaded.kind !== 'demo' && <div className="midi-info-actions">{demoButton(false)}</div>}
               </div>
               {loaded.tab && loaded.tab.tracks.length > 1 && (
                 <label className="tab-track">
@@ -315,13 +445,15 @@ export default function TabPracticePage() {
               )}
               {notes.length > 0 && (
                 <MidiPreview
-                  key={`${loaded.id}:${loaded.track}:${instrument}:${useFile}`}
+                  key={`${loaded.kind}:${loaded.id}:${loaded.track}:${instrument}:${useFile}`}
                   notes={notes}
                   duration={duration}
                   timing={timing}
                   title={title}
-                  practiceKey={loaded.kind === 'tab' ? hashBytes(new TextEncoder().encode(`${loaded.id}:${loaded.track}`)) : loaded.id}
-                  fixedInstrument={instrument}
+                  practiceKey={practiceKey}
+                  instrument={instrument}
+                  sourceInstrument={loaded.sourceInstrument}
+                  fixedMethod={fixedMethod}
                   fingeringFor={useFile ? fingeringFor : null}
                 />
               )}
@@ -331,6 +463,78 @@ export default function TabPracticePage() {
               </div>
             </section>
           )}
+
+          <section className="tx-card" aria-label={loaded ? '換一首' : '開自己的譜'}>
+            <div className={`tab-open${recent.length || libraryAvailable ? ' with-recent' : ''}`}>
+              <div
+                className={`dropzone${dragging ? ' over' : ''}${busy ? ' busy' : ''}${loaded && loaded.kind !== 'demo' && loaded.kind !== 'song' ? ' has-file' : ''}`}
+                onDragOver={(e) => (e.preventDefault(), setDragging(true))}
+                onDragLeave={() => setDragging(false)}
+                onDrop={drop}
+                onClick={() => inputRef.current?.click()}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && inputRef.current?.click()}
+              >
+                <input ref={inputRef} type="file" accept={`${TAB_ACCEPT},.mid,.midi`} hidden onChange={pick} data-testid="tab-file-input" />
+                {busy ? (
+                  <div className="main">讀取中…</div>
+                ) : loaded && (loaded.kind === 'tab' || loaded.kind === 'midi') ? (
+                  <div>
+                    <div className="main">🎸 {loaded.name}</div>
+                    <div className="muted small">點這裡或拖曳換一個檔案</div>
+                  </div>
+                ) : (
+                  <div>
+                    <div className="big" aria-hidden>
+                      🎸
+                    </div>
+                    <div className="main">
+                      拖曳 TAB 檔到這裡，或<u>點此選擇檔案</u>
+                    </div>
+                    <div className="muted small">Guitar Pro、MusicXML；也可以開 MIDI 檔</div>
+                  </div>
+                )}
+              </div>
+              {(recent.length > 0 || libraryAvailable) && (
+                <div className="tab-lists">
+                  {recent.length > 0 && (
+                    <div className="tab-recent">
+                      <h2 className="tab-recent-title">最近開過的檔案</h2>
+                      <ul>
+                        {recent.map((f) => (
+                          <li key={f.id} className={loaded?.id === f.id ? 'current' : undefined}>
+                            <button type="button" className="tab-recent-open" onClick={() => void openRecent(f)} title={`開啟「${f.name}」`}>
+                              <span className="tab-recent-name">{f.name}</span>
+                              <span className="muted small">
+                                {f.kind === 'midi' ? 'MIDI 檔' : 'TAB'}
+                                {f.cloud && '・雲端'}
+                              </span>
+                            </button>
+                            <button type="button" className="btn tab-recent-del" onClick={() => void removeRecent(f)} aria-label={`刪除「${f.name}」`}>
+                              ✕
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                      {store && !store.persistent && <p className="muted small">這個瀏覽器不能把檔案存在裝置上（可能是隱私模式），重新整理後清單就會不見。</p>}
+                    </div>
+                  )}
+                  {libraryAvailable && (
+                    <MySongs
+                      songs={songs}
+                      currentKey={loaded?.kind === 'song' ? loaded.id : null}
+                      onOpen={(k) => void openSong(k)}
+                      onDelete={(song) => void deleteSong(song)}
+                      onPin={(song) => void pinSong(song)}
+                      emptyHint={`轉譜結果、開過的 MIDI 檔和錄音會存在「我的曲子」，點一首就用${instName}練。`}
+                    />
+                  )}
+                </div>
+              )}
+            </div>
+            {error && <div className="error">⚠️ {error}</div>}
+          </section>
         </>
       )}
 

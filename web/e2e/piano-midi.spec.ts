@@ -148,6 +148,6 @@ test('瀑布、五線譜、卷簾、全譜都畫得出來；可以選練哪隻�
   await hands.getByLabel('右手').check();
   await expect(hands.getByLabel('右手')).toBeChecked();
   expect(await page.evaluate(() => localStorage.getItem('yt2midi.practiceHand'))).toBe('right');
-  // 鋼琴模式的練習頁預設用鋼琴
-  await expect(page.getByRole('radiogroup', { name: '練習樂器' }).getByLabel('鋼琴')).toBeChecked();
+  // 鋼琴練習頁只練鋼琴：沒有換樂器的選項
+  await expect(page.getByRole('radiogroup', { name: '練習樂器' })).toHaveCount(0);
 });

@@ -10,7 +10,7 @@ import {
 /**
  * 使用者彈的樂器：整個網站的模式（導覽列、首頁都跟著換）。
  * 記在 localStorage；沒有這個 key 代表「還沒選過」，一律當鋼琴（網站原本的樣子），讀取時不寫入。
- * 跟 MIDI 練習頁自己的 yt2midi.practiceInstrument 是兩回事，互不影響。
+ * 以前 MIDI 練習頁自己的 yt2midi.practiceInstrument 已不再使用（只剩搬家提示會讀一次，見 practiceMove.ts）。
  * 模組載入時不碰 window / localStorage，Node 測試可以直接 import。
  */
 export const INSTRUMENT_KEY = 'yt2midi.instrument';

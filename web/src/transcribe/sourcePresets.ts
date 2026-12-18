@@ -1,6 +1,6 @@
 /**
  * 轉譜的後處理參數（NoteParams）與「影片裡的樂器」：依來源樂器選後處理預設（不用重跑模型），並記住上次的選擇。
- * 存進我的曲子時也一起存（SongMeta.sourceInstrument），打開練習時用來決定預設樂器。
+ * 存進我的曲子時也一起存（SongMeta.sourceInstrument）：在吉他模式的 TAB 指彈打開時，吉他來源預設照原譜彈。
  */
 import { isSourceInstrument, type SourceInstrument } from '@arpeglow/midi-core/songLibrary';
 import type { HarmonicParams } from './postprocess';

@@ -491,7 +491,7 @@ export default function TranscribePage() {
           </span>
           <span className="muted small">
             {source === 'guitar'
-              ? '會移除較弱的八度、十二度泛音；存到我的曲子後，沒選過練習樂器的話預設用吉他'
+              ? '會移除較弱的八度、十二度泛音；存到我的曲子後，在吉他模式的 TAB 指彈打開會照原譜彈'
               : '依樂器調整轉譜的後處理，轉完也能切換，不用重跑'}
           </span>
         </div>
@@ -570,6 +570,7 @@ export default function TranscribePage() {
                     練習
                   </Link>{' '}
                   的「我的曲子」開啟練習
+                  {source === 'guitar' && '；要用吉他練，換到吉他模式後在「TAB 指彈」的我的曲子打開'}
                 </div>
               )}
               {save.kind === 'error' && <div className="muted small">⚠ {save.message}</div>}

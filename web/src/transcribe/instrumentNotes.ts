@@ -197,17 +197,11 @@ export function soundingGroup(notes: Note[], position: number): Note[] | null {
 export type StringMethod = 'melody' | 'chords' | 'original';
 
 /**
- * 一開始用哪個樂器、哪種練法。使用者自己選過的一律照舊；沒選過才看這首曲子：
- * 原本就是吉他譜（MIDI 的音色是吉他）就用吉他照原譜，不重新編。
+ * 吉他、烏克麗麗一開始用哪種練法（樂器由頁面決定）。使用者自己選過的一律照舊；沒選過才看這首曲子：
+ * 原本就是這把琴的譜（MIDI 的音色是吉他、或轉譜時選了吉他）就照原譜，不重新編；其他（鋼琴曲、示範曲）先練旋律。
  */
-export function initialSetup(
-  stored: { instrument: InstrumentId | null; method: StringMethod | null },
-  source: InstrumentId | null,
-): { instrument: InstrumentId; stringMethod: StringMethod; suggested: boolean } {
-  const fromSource = source === 'guitar' || source === 'ukulele';
-  const instrument = stored.instrument ?? (fromSource ? source : 'piano');
-  const stringMethod = stored.method ?? (fromSource && instrument === source ? 'original' : 'melody');
-  return { instrument, stringMethod, suggested: fromSource && stored.instrument === null };
+export function initialStringMethod(stored: StringMethod | null, instrument: InstrumentId, source: InstrumentId | null): StringMethod {
+  return stored ?? (instrument !== 'piano' && source === instrument ? 'original' : 'melody');
 }
 
 const SHOW_FINGERS_KEY = 'yt2midi.tabFingers';
