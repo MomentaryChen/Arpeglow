@@ -291,3 +291,8 @@ html.cp-full-open { overflow: hidden; }
 .cp-root.is-compact .cp-listen .cp-listen-note,
 .cp-root.is-compact[data-playing='true'] .cp-calib { display: none; }
 .cp-root.is-compact .cp-listen { padding: 6px 8px; gap: 4px; }
+
+/* 彈完一輪：再練一次 / 放慢再練 */
+.cp-after { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--accent); border-radius: 14px; background: var(--accent-soft); }
+.cp-after-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.cp-after .btn { min-height: 44px; }

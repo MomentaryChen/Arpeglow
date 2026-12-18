@@ -1,7 +1,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import { TtlCache } from './cache.js';
 import type { Db } from './db.js';
-import { buildQuery, type SearchResponse } from './youtube.js';
+import type { SearchResponse } from './youtube.js';
 import { PROFILES, type SearchProfile } from './searchProfiles.js';
 
 /**
@@ -61,16 +61,18 @@ export function normalizeQuery(q: string): string {
 }
 
 /**
- * 快取看的樂器設定：key 的命名空間與查詢字串。
+ * 快取看的樂器設定：key 的命名空間、查詢範本版本與查詢字串。
  * 鋼琴的 cacheNamespace 是 null，key 與以前逐字相同；其他樂器的 key 多一段「樂器:」。
+ * templateTag：後台改過查詢範本時多一段「@版本:」（比對時忽略的字改了，查詢字串不變但相關度會變，
+ * 所以不能只靠查詢字串）；範本等於程式預設時是 null，key 與以前逐字相同，部署不會讓既有快取失效。
  */
-export type CacheScope = Pick<SearchProfile, 'cacheNamespace' | 'buildQuery'>;
+export type CacheScope = Pick<SearchProfile, 'cacheNamespace' | 'buildQuery'> & Partial<Pick<SearchProfile, 'templateTag'>>;
 
-/** 沒指定樂器 = 鋼琴（原本的行為） */
-const PIANO_SCOPE: CacheScope = { cacheNamespace: null, buildQuery };
+/** 沒指定樂器 = 鋼琴（原本的行為）；呼叫時才讀，範本改了會跟著換 */
+const pianoScope = (): CacheScope => PROFILES.piano;
 
 /** 快取 key 與 search_cache.query 欄位用的查詢字串：實際送給 YouTube 的查詢，再正規化 */
-export function cacheQuery(input: string, scope: CacheScope = PIANO_SCOPE): string {
+export function cacheQuery(input: string, scope: CacheScope = pianoScope()): string {
   return normalizeQuery(scope.buildQuery(input));
 }
 
@@ -99,9 +101,10 @@ export class SearchCache {
    */
   static readonly VERSION = 'v5';
 
-  key(query: string, pageToken?: string, scope: CacheScope = PIANO_SCOPE) {
+  key(query: string, pageToken?: string, scope: CacheScope = pianoScope()) {
     const ns = scope.cacheNamespace ? `${scope.cacheNamespace}:` : '';
-    return `${SearchCache.VERSION}:${ns}${cacheQuery(query, scope)}|${pageToken ?? ''}`;
+    const tpl = scope.templateTag ? `@${scope.templateTag}:` : '';
+    return `${SearchCache.VERSION}:${ns}${tpl}${cacheQuery(query, scope)}|${pageToken ?? ''}`;
   }
 
   /**
@@ -121,7 +124,7 @@ export class SearchCache {
     beforeFetch?: () => void,
     refresh?: RefreshHooks,
     local?: LocalLookup,
-    scope: CacheScope = PIANO_SCOPE,
+    scope: CacheScope = pianoScope(),
   ): Promise<{ value: CachedSearch; source: CacheSource }> {
     const key = this.key(query, pageToken, scope);
     const storedQuery = cacheQuery(query, scope);

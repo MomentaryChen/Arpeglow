@@ -7,14 +7,14 @@
  * 吉他 / 烏克麗麗：查詢補上樂器與「和弦」字，抽出譜連結與說明裡的和弦（sheetTiers.ts），依 tier 排序；
  * 不查站內目錄也不寫 videos 表（那是鋼琴 MIDI 的目錄，首頁 Dashboard 會用到）。
  */
-import { buildQuery as buildMidiQuery, sortRecommended, type SearchResponse, type VideoResult } from './youtube.js';
+import { sortRecommended, type SearchResponse, type VideoResult } from './youtube.js';
 import { queryTerms } from './relevance.js';
 import { sheetInfo, type SheetInfo } from './sheetTiers.js';
 import type { ExtractedLink } from './links.js';
+import { activeTemplates, onTemplatesChange, queryLang, type CompiledTemplate, type CompiledTemplates, type QueryLang } from './searchTemplates.js';
 
 export type InstrumentId = 'piano' | 'guitar' | 'ukulele';
-/** 查詢的語言：輸入裡有中日韓文字就用中文範本 */
-export type QueryLang = 'zh' | 'en';
+export type { QueryLang };
 
 export interface SearchProfile {
   id: InstrumentId;
@@ -28,6 +28,8 @@ export interface SearchProfile {
   rank(items: VideoResult[]): VideoResult[];
   /** 快取 key 的命名空間；null = 鋼琴沿用原本的 key（不能改，否則既有快取全部失效） */
   cacheNamespace: string | null;
+  /** 查詢範本的版本（searchTemplates.ts）；範本等於程式預設時為 null，快取 key 與以前相同 */
+  templateTag: string | null;
   /** 快取沒有時先查站內目錄、打完 YouTube 寫入 videos 表（只有鋼琴：目錄是 MIDI 影片） */
   useCatalog: boolean;
   /** 額外的 search.list 參數（目前沒有樂器需要） */
@@ -40,63 +42,28 @@ export interface SearchProfile {
   descriptionChords: boolean;
 }
 
-const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
-export const queryLang = (input: string): QueryLang => (CJK.test(input) ? 'zh' : 'en');
-
-/** 以空白或字界判斷使用者是不是已經打了某個字（中文沒有空白，直接找子字串） */
-const typed = (input: string, re: RegExp) => re.test(input.normalize('NFKC'));
+export { queryLang };
 
 // ---------------------------------------------------------------- 鋼琴
 
-const piano: SearchProfile = {
-  id: 'piano',
-  buildQuery: buildMidiQuery,
-  terms: queryTerms,
-  rank: sortRecommended,
-  cacheNamespace: null,
-  useCatalog: true,
-  responseExtra: {},
-  rerankAfterBlocklist: false,
-  descriptionChords: false,
-};
+function pianoProfile(t: CompiledTemplate): SearchProfile {
+  return {
+    id: 'piano',
+    buildQuery: t.buildQuery,
+    // 預設範本沒有 ignore 字：直接用 queryTerms，與以前相同
+    terms: t.tag === null ? queryTerms : (input) => queryTerms(t.stripIgnored(input)),
+    rank: sortRecommended,
+    cacheNamespace: null,
+    templateTag: t.tag,
+    useCatalog: true,
+    responseExtra: {},
+    rerankAfterBlocklist: false,
+    descriptionChords: false,
+  };
+}
 
 // ---------------------------------------------------------------- 和弦譜樂器（吉他、烏克麗麗）
-
-interface ChordTemplate {
-  /** 依語言要補上的字，依序補，已經打了（typed）的就跳過 */
-  words: Record<QueryLang, Array<{ word: string; typed: RegExp }>>;
-  /** 比對歌名前要從輸入拿掉的字（樂器、和弦、譜…） */
-  ignore: RegExp;
-}
-
-const CHORD_WORDS = { word: '和弦', typed: /和弦|chords?\b/i };
-const CHORDS_EN = { word: 'chords', typed: /\bchords?\b|和弦/i };
-/** 兩種樂器都會打、但跟歌名無關的字 */
-const COMMON_IGNORE = String.raw`\bchords?\b|\btabs?\b|\beasy\b|\btutorial\b|\blesson\b|\bcover\b|和弦|譜|谱|教學|教学|彈唱|弹唱|簡單|简单`;
-
-/** 查詢範本：等真實搜尋驗證後可以只改這張表（見 docs/research/chord-sheet-sources/README.md 的 Query templates） */
-export const CHORD_TEMPLATES: Record<'guitar' | 'ukulele', ChordTemplate> = {
-  guitar: {
-    words: {
-      zh: [{ word: '吉他', typed: /吉他|guitar/i }, CHORD_WORDS],
-      en: [{ word: 'guitar', typed: /guitar|吉他/i }, CHORDS_EN],
-    },
-    ignore: new RegExp(String.raw`\bguitars?\b|吉他|${COMMON_IGNORE}`, 'giu'),
-  },
-  ukulele: {
-    words: {
-      zh: [{ word: '烏克麗麗', typed: /烏克麗麗|乌克丽丽|尤克里里|ukulele|\buke\b/i }, CHORD_WORDS],
-      en: [{ word: 'ukulele', typed: /ukulele|\buke\b|烏克麗麗|乌克丽丽|尤克里里/i }, CHORDS_EN],
-    },
-    ignore: new RegExp(String.raw`\bukuleles?\b|\bukes?\b|烏克麗麗|乌克丽丽|尤克里里|${COMMON_IGNORE}`, 'giu'),
-  },
-};
-
-export function buildChordQuery(template: ChordTemplate, input: string): string {
-  const q = input.trim().replace(/\s+/g, ' ');
-  const extra = template.words[queryLang(q)].filter((w) => !typed(q, w.typed)).map((w) => w.word);
-  return [q, ...extra].join(' ');
-}
+// 查詢範本（補上的字、比對時忽略的字）在 searchTemplates.ts，後台「設定」可以改
 
 /** 吉他 / 烏克麗麗的排序：相關的在前；依 tier 1、2、3、4、沒有；同一個 tier 保持 YouTube 的順序 */
 export function rankBySheetTier(items: VideoResult[]): VideoResult[] {
@@ -108,15 +75,15 @@ export function rankBySheetTier(items: VideoResult[]): VideoResult[] {
     .map(([v]) => v);
 }
 
-function chordProfile(id: 'guitar' | 'ukulele'): SearchProfile {
-  const template = CHORD_TEMPLATES[id];
+function chordProfile(id: 'guitar' | 'ukulele', t: CompiledTemplate): SearchProfile {
   return {
     id,
-    buildQuery: (input) => buildChordQuery(template, input),
-    terms: (input) => queryTerms(input.replace(template.ignore, ' ')),
+    buildQuery: t.buildQuery,
+    terms: (input) => queryTerms(t.stripIgnored(input)),
     extract: (description, links, terms): Pick<VideoResult, keyof SheetInfo> => sheetInfo({ terms }, description, links),
     rank: rankBySheetTier,
     cacheNamespace: id,
+    templateTag: t.tag,
     useCatalog: false,
     responseExtra: { instrument: id },
     rerankAfterBlocklist: true,
@@ -124,11 +91,22 @@ function chordProfile(id: 'guitar' | 'ukulele'): SearchProfile {
   };
 }
 
-export const PROFILES: Readonly<Record<InstrumentId, SearchProfile>> = {
-  piano,
-  guitar: chordProfile('guitar'),
-  ukulele: chordProfile('ukulele'),
-};
+function buildProfiles(t: CompiledTemplates): Readonly<Record<InstrumentId, SearchProfile>> {
+  return Object.freeze({
+    piano: pianoProfile(t.piano),
+    guitar: chordProfile('guitar', t.guitar),
+    ukulele: chordProfile('ukulele', t.ukulele),
+  });
+}
+
+/**
+ * 目前生效的 profile（ES module live binding：範本改了就換成新的一份）。
+ * 每個請求用 profileFor 取一次，整個請求都用同一份，不會半途換範本。
+ */
+export let PROFILES: Readonly<Record<InstrumentId, SearchProfile>> = buildProfiles(activeTemplates());
+onTemplatesChange((t) => {
+  PROFILES = buildProfiles(t);
+});
 
 /** 依 instrument 參數找 profile：沒給 = 鋼琴；不認得回傳 null（路由回 400 BAD_INSTRUMENT） */
 export function profileFor(instrument: unknown): SearchProfile | null {
