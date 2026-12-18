@@ -36,6 +36,7 @@ import {
 } from '@arpeglow/midi-core/playAlong';
 import { PlayEngine } from './playEngine';
 import type { StrumSong } from '@arpeglow/midi-core/strummer';
+import { useStringOpen } from '../ukuleleStrings';
 import { recordOpen } from '../history/record';
 import { resolveSource, sourceFromSearch, type PlayableSource, type ResolveResult } from './playSource';
 import { sheetStore } from './sheetStore';
@@ -353,9 +354,12 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
   useEffect(() => engine.setMetronome(metronomeOn), [engine, metronomeOn]);
   useEffect(() => engine.setChordSound(chordSoundOn), [engine, chordSoundOn]);
   // 和弦聲刷的是畫面上的按法（移調、簡化之後），再加上移調夾：實際聽到的音高跟夾著移調夾彈出來的一樣
+  // 烏克麗麗低音 G（調音器的選擇）：按法一樣，4 弦刷出來是 G3
+  const strumOpen = useStringOpen(instrument);
   const strumSong: StrumSong = useMemo(
     () => ({
       instrument,
+      open: strumOpen,
       pattern,
       beatsPerBar,
       events,
@@ -364,7 +368,7 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
         return shape ? fretsWithCapo(shape.frets, capo) : null;
       }),
     }),
-    [instrument, pattern, beatsPerBar, events, settings.simplify, capo],
+    [instrument, strumOpen, pattern, beatsPerBar, events, settings.simplify, capo],
   );
   useEffect(() => engine.setStrumSong(strumSong), [engine, strumSong]);
   useEffect(() => engine.setSheet(totalBeats, beatsPerBar), [engine, totalBeats, beatsPerBar]);

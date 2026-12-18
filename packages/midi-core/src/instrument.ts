@@ -84,10 +84,15 @@ export const UKULELE: StringInstrument = {
 /** 按弦跨距：空弦不計，按下去的品格最大減最小不超過這個 */
 export const FRET_SPAN = 4;
 
-export function stringInstrument(id: InstrumentId): StringInstrument | null {
-  if (id === 'guitar') return GUITAR;
-  if (id === 'ukulele') return UKULELE;
-  return null;
+/**
+ * 這把琴。open 是另一組空弦音高（例如烏克麗麗低音 G），弦數要一樣才換，品數不變；
+ * 不給（或弦數不對）就是標準定弦。純邏輯：要用哪一組由呼叫的人決定（網頁讀調音器的選擇）。
+ */
+export function stringInstrument(id: InstrumentId, open?: readonly number[] | null): StringInstrument | null {
+  const base = id === 'guitar' ? GUITAR : id === 'ukulele' ? UKULELE : null;
+  if (!base) return null;
+  if (!open || open.length !== base.open.length || open.every((p, i) => p === base.open[i])) return base;
+  return { ...base, open };
 }
 
 export interface FretSpot {
@@ -96,8 +101,8 @@ export interface FretSpot {
   pitch: number;
 }
 
-export function pitchAt(id: 'guitar' | 'ukulele', stringIndex: number, fret: number): number | null {
-  const inst = stringInstrument(id);
+export function pitchAt(id: 'guitar' | 'ukulele', stringIndex: number, fret: number, open?: readonly number[] | null): number | null {
+  const inst = stringInstrument(id, open);
   if (!inst) return null;
   if (stringIndex < 0 || stringIndex >= inst.open.length) return null;
   if (fret < 0 || fret > inst.frets) return null;
@@ -259,9 +264,10 @@ function originalNotes(group: Note[], inst: StringInstrument): Note[] {
   return [...byPitch.values()].sort((a, b) => a.start - b.start || a.pitch - b.pitch);
 }
 
-export function arrangeForPractice(notes: Note[], instrument: InstrumentId, method: PracticeMethod): Note[] {
+/** open：這把琴的空弦音高（例如烏克麗麗低音 G 的 4 弦 G3，G3–B3 就不用移八度）；不給是標準定弦 */
+export function arrangeForPractice(notes: Note[], instrument: InstrumentId, method: PracticeMethod, open?: readonly number[] | null): Note[] {
   if (instrument === 'piano') return notes;
-  const inst = stringInstrument(instrument);
+  const inst = stringInstrument(instrument, open);
   if (!inst) return notes;
   const use = isMethodFor(instrument, method) ? method : defaultMethod(instrument);
   return groupNotes(notes).flatMap((group) => {
@@ -271,8 +277,8 @@ export function arrangeForPractice(notes: Note[], instrument: InstrumentId, meth
   });
 }
 
-export function placeOnFretboard(pitches: number[], id: 'guitar' | 'ukulele'): FretSpot[] {
-  const inst = stringInstrument(id);
+export function placeOnFretboard(pitches: number[], id: 'guitar' | 'ukulele', open?: readonly number[] | null): FretSpot[] {
+  const inst = stringInstrument(id, open);
   if (!inst) return [];
   const unique: number[] = [];
   for (const pitch of pitches) if (!unique.includes(pitch)) unique.push(pitch);
@@ -386,8 +392,8 @@ export interface GroupFingering {
  * 每一組按得下去的音數跟單獨找（placeOnFretboard）一樣多，只是挑的位置會顧到前後。
  * 每組最多 inst.frets 個把位，總共 O(組數 × 品數²)，幾千個音也很快；同樣的組只算一次。
  */
-export function fingerSequence(groups: number[][], id: 'guitar' | 'ukulele'): GroupFingering[] {
-  const inst = stringInstrument(id);
+export function fingerSequence(groups: number[][], id: 'guitar' | 'ukulele', open?: readonly number[] | null): GroupFingering[] {
+  const inst = stringInstrument(id, open);
   if (!inst || !groups.length) return groups.map((g) => ({ spots: [], missing: [...new Set(g)] }));
   const H = inst.frets;
   // 把位 1..H，索引 0 不用

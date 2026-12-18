@@ -10,3 +10,6 @@ export const GUITAR_OPEN: readonly number[] = [40, 45, 50, 55, 59, 64];
 
 /** 烏克麗麗標準高音 G（re-entrant）。4 弦 G4 比 3 弦 C4 高。 */
 export const UKULELE_OPEN: readonly number[] = [67, 60, 64, 69];
+
+/** 烏克麗麗低音 G（linear）：4 弦 G3，比 3 弦 C4 低。品格與按法跟高音 G 一樣，只有 4 弦的音高低一個八度 */
+export const UKULELE_LOW_G_OPEN: readonly number[] = [55, 60, 64, 69];

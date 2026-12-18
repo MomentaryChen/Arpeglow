@@ -101,8 +101,10 @@ test('falls back (null) when the frets no longer match the pitches', () => {
 test('tuning classification', () => {
   assert.deepEqual(classifyTuning([40, 45, 50, 55, 59, 64]), { kind: 'guitar', standard: true, label: 'E2 A2 D3 G3 B3 E4' });
   assert.equal(classifyTuning([38, 45, 50, 55, 59, 64]).standard, false);
-  assert.deepEqual(classifyTuning([67, 60, 64, 69]), { kind: 'ukulele', standard: true, label: 'G4 C4 E4 A4' });
-  assert.equal(classifyTuning([55, 60, 64, 69]).standard, false);
+  assert.deepEqual(classifyTuning([67, 60, 64, 69]), { kind: 'ukulele', standard: true, ukulele: 'high-g', label: 'G4 C4 E4 A4' });
+  // 低音 G 也是網站認得的標準定弦（照檔案用低音 G 練）
+  assert.deepEqual(classifyTuning([55, 60, 64, 69]), { kind: 'ukulele', standard: true, ukulele: 'low-g', label: 'G3 C4 E4 A4' });
+  assert.deepEqual(classifyTuning([67, 60, 64, 71]), { kind: 'ukulele', standard: false, label: 'G4 C4 E4 B4' });
   assert.equal(classifyTuning([28, 33, 38, 43]).kind, null);
 });
 
@@ -111,4 +113,16 @@ test('hasFrets / stripFrets', () => {
   const plain = stripFrets(song);
   assert.equal(hasFrets(plain), false);
   assert.deepEqual(Object.keys(plain[0]).sort(), ['duration', 'pitch', 'start', 'velocity']);
+});
+
+test('fileFingering: a low-G ukulele file only matches when the low-G open strings are given', () => {
+  // 4 弦空弦 G3、2 品 A3；3 弦空弦 C4
+  const low: TabNote[] = [t(55, 0, 0, 0), t(57, 0.5, 0, 2), t(60, 1, 1, 0)];
+  assert.equal(fileFingering(low, 'ukulele'), null);
+  const f = fileFingering(low, 'ukulele', [55, 60, 64, 69])!;
+  assert.ok(f);
+  assert.deepEqual(
+    f.groups.map((g) => g.spots.map((s) => [s.string, s.fret, s.pitch])),
+    [[[0, 0, 55]], [[0, 2, 57]], [[1, 0, 60]]],
+  );
 });

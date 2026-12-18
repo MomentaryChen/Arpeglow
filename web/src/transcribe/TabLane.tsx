@@ -7,6 +7,7 @@ import { gameScore, sectionAccuracy, type GameJudgement } from '@arpeglow/midi-c
 import { useTheme } from '../theme';
 import { stagePalette, stageVars } from '../instrumentPalette';
 import { defaultShowFingers, fingerSong, noteGroups, saveShowFingers, storedShowFingers, type Fingering } from './instrumentNotes';
+import { useStringOpen } from '../ukuleleStrings';
 import { pitchName } from './Fretboard';
 import {
   burstProgress,
@@ -141,7 +142,9 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
     setFingerChoice(next);
     saveShowFingers(next);
   };
-  const fingered = useMemo(() => fingering ?? fingerSong(notes, instrument), [fingering, notes, instrument]);
+  /** 空弦音高：烏克麗麗低音 G 時 4 弦是 G3 */
+  const tuning = useStringOpen(instrument);
+  const fingered = useMemo(() => fingering ?? fingerSong(notes, instrument, tuning), [fingering, notes, instrument, tuning]);
   const spots = fingered.spots;
   /** 跟同一組其他音一起按不下去的音：畫在最接近的弦上，用 ✕ 標出來 */
   const unplaced = fingered.unplaced;
@@ -161,7 +164,9 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
   }, [notes, spots]);
   /** 和弦名稱（三個音以上的組認得出和弦才標；旋律沒有） */
   const chords = useMemo(() => chordMarks(noteGroups(notes).map((grp) => ({ start: grp[0].start, pitches: grp.map((n) => n.pitch) }))), [notes]);
-  const inst = stringInstrument(instrument);
+  const inst = stringInstrument(instrument, tuning);
+  /** 烏克麗麗低音 G：4 弦比 3 弦低，弦名寫「低G」 */
+  const lowG = instrument === 'ukulele' && !!inst && inst.open[0] < inst.open[1];
 
   const rhythm = practice instanceof RhythmPractice;
   /** 每個音屬於哪一組（判定是一組一組給的） */
@@ -602,7 +607,11 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
       g.font = '12px system-ui';
       g.fillStyle = c.muted;
       const name = pitchName(inst.open[i]).replace(/-?\d+$/, '');
-      g.fillText(instrument === 'guitar' && num === 1 ? name.toLowerCase() : name, 25, y);
+      if (lowG && i === 0) {
+        // 低音 G 的 4 弦寫「低G」：字小一點，擠在弦號欄裡
+        g.font = '10px system-ui';
+        g.fillText(`低${name}`, 24, y, GUTTER - 25);
+      } else g.fillText(instrument === 'guitar' && num === 1 ? name.toLowerCase() : name, 25, y);
     }
     g.textAlign = 'start';
     g.textBaseline = 'alphabetic';
@@ -637,7 +646,7 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
 
   const instName = instrument === 'guitar' ? '吉他' : '烏克麗麗';
   return (
-    <div className={`tab-lane ${instrument}`} ref={boxRef} style={stageVars(instrument, theme) as CSSProperties} data-fingers={showFingers ? 'on' : 'off'} data-hit-x={hitPx ?? undefined} data-strings={inst?.open.length}>
+    <div className={`tab-lane ${instrument}`} ref={boxRef} style={stageVars(instrument, theme) as CSSProperties} data-fingers={showFingers ? 'on' : 'off'} data-hit-x={hitPx ?? undefined} data-strings={inst?.open.length} data-tuning={lowG ? 'low-g' : undefined}>
       <div className="tab-lane-stage" ref={stageRef}>
         <canvas
           ref={canvasRef}

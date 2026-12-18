@@ -9,6 +9,7 @@ import type { InstrumentId } from '@arpeglow/midi-core/instrument'; // pragma: a
 import { encodeMidi, planMidi } from '@arpeglow/midi-core/midiExport';
 import { useTheme } from '../theme';
 import { musicXmlFilename, scoreToMusicXml } from './scoreExport';
+import { useStringOpen } from '../ukuleleStrings';
 import { extentOfMeasures, FULL_SCORE_STAVE_GAP } from './staffLayout';
 
 /**
@@ -284,6 +285,8 @@ interface Props {
  * 播放時游標逐拍移動、正在響的音變色，自動捲到目前這一行；點譜面跳到該位置。
  */
 export default function FullScore({ notes, timing, title, duration, position, playing, onTogglePlay, onSeek, onClose, onBpm, instrument = 'piano' }: Props) {
+  /** 空弦音高（烏克麗麗低音 G）：匯出的 TAB 照它 */
+  const tuning = useStringOpen(instrument);
   const scrollRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const cursorRef = useRef<HTMLDivElement>(null);
@@ -449,7 +452,7 @@ export default function FullScore({ notes, timing, title, duration, position, pl
   }
 
   function downloadMusicXml() {
-    const xml = scoreToMusicXml(notes, timing, title, instrument);
+    const xml = scoreToMusicXml(notes, timing, title, instrument, tuning);
     save(new Blob([xml], { type: 'application/vnd.recordare.musicxml+xml' }), musicXmlFilename(title));
   }
 

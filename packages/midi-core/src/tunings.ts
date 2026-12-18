@@ -7,6 +7,7 @@
  * 要加樂器（貝斯、小提琴…）只要在 TUNINGS 加一筆。
  */
 import { GUITAR, UKULELE } from './instrument';
+import { UKULELE_LOW_G_OPEN, UKULELE_OPEN } from './openStrings';
 import { estimatePitch } from './pitchInput';
 
 export type TuningId = 'guitar-standard' | 'ukulele-standard' | 'ukulele-low-g' | 'chromatic';
@@ -24,13 +25,11 @@ export interface Tuning {
   strings: readonly number[];
 }
 
-/** 烏克麗麗低音 G：4 弦 G3，比 3 弦 C4 低（instrument.ts 只有高音 G） */
-const UKULELE_LOW_G: readonly number[] = [55, 60, 64, 69];
 
 export const TUNINGS: readonly Tuning[] = [
   { id: 'guitar-standard', name: '吉他・標準', detail: 'E A D G B E', strings: GUITAR.open },
   { id: 'ukulele-standard', name: '烏克麗麗・標準', detail: '高音 G：G C E A', strings: UKULELE.open },
-  { id: 'ukulele-low-g', name: '烏克麗麗・低音 G', detail: 'G C E A（4 弦低八度）', strings: UKULELE_LOW_G },
+  { id: 'ukulele-low-g', name: '烏克麗麗・低音 G', detail: 'G C E A（4 弦低八度）', strings: UKULELE_LOW_G_OPEN },
   { id: 'chromatic', name: '半音階', detail: '任何音', strings: [] },
 ];
 
@@ -38,6 +37,30 @@ export const DEFAULT_TUNING_ID: TuningId = 'guitar-standard';
 
 export function tuningById(id: string | null | undefined): Tuning | null {
   return TUNINGS.find((t) => t.id === id) ?? null;
+}
+
+/** 烏克麗麗 4 弦：高音 G（re-entrant，預設）或低音 G */
+export type UkuleleStrings = 'high-g' | 'low-g';
+
+/**
+ * 調音器選的定弦 → 烏克麗麗練習用哪一種 4 弦。
+ * 只有選了「烏克麗麗・低音 G」才是低音 G；其他（烏克麗麗・標準、吉他、半音階、沒選過）都是高音 G。
+ */
+export function ukuleleStringsOf(tuningId: string | null | undefined): UkuleleStrings {
+  return tuningId === 'ukulele-low-g' ? 'low-g' : 'high-g';
+}
+
+/** 烏克麗麗這一種 4 弦的空弦音高（順序跟 instrument.ts 一樣，index 0 是 4 弦） */
+export function ukuleleOpen(strings: UkuleleStrings): readonly number[] {
+  return strings === 'low-g' ? UKULELE_LOW_G_OPEN : UKULELE_OPEN;
+}
+
+/** 空弦音高是哪一種烏克麗麗定弦；不是標準高音 G 或低音 G 就是 null */
+export function ukuleleStringsFromOpen(open: readonly number[]): UkuleleStrings | null {
+  const same = (b: readonly number[]) => open.length === b.length && open.every((x, i) => x === b[i]);
+  if (same(UKULELE_OPEN)) return 'high-g';
+  if (same(UKULELE_LOW_G_OPEN)) return 'low-g';
+  return null;
 }
 
 /** 弦號：最細（最高音那側）的是 1 弦。index 跟 Tuning.strings 一樣 */

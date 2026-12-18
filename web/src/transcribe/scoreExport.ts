@@ -48,8 +48,9 @@ interface Tab {
   spots: Map<ScoreEvent, Map<number, FingeredSpot>>;
 }
 
-export function scoreToMusicXml(notes: Note[], timing: Timing, title?: string, instrument: InstrumentId = 'piano'): string {
-  const inst = stringInstrument(instrument);
+/** open：空弦音高（烏克麗麗低音 G），TAB 的弦與品、譜表上寫的定弦都照它；不給是標準定弦 */
+export function scoreToMusicXml(notes: Note[], timing: Timing, title?: string, instrument: InstrumentId = 'piano', open?: readonly number[]): string {
+  const inst = stringInstrument(instrument, open);
   const part = PART_OF[instrument];
   const measures = buildScore(notes, timing, { oneStaff: !!inst });
   const fifths = clampFifths(timing.fifths);
@@ -119,7 +120,7 @@ export function scoreToMusicXml(notes: Note[], timing: Timing, title?: string, i
  */
 function tabSpots(notes: Note[], timing: Timing, inst: StringInstrument, events: ScoreEvent[]): Map<ScoreEvent, Map<number, FingeredSpot>> {
   const byKey = new Map<string, FingeredSpot>();
-  for (const [n, spot] of fingerNotes(notes, inst.id)) {
+  for (const [n, spot] of fingerNotes(notes, inst.id, inst.open)) {
     const key = `${quantizeNote(n, timing).start}:${n.pitch}`;
     if (!byKey.has(key)) byKey.set(key, spot);
   }

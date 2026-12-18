@@ -204,3 +204,17 @@ test('showing fingers on the TAB lane: on for melody by default, then the user c
     else Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: prev });
   }
 });
+
+test('low-G ukulele: stage notes and fingering keep G3 on string 4', () => {
+  const lowG = [55, 60, 64, 69];
+  const heard = [
+    { pitch: 55, start: 0, duration: 0.4, velocity: 0.8 },
+    { pitch: 57, start: 0.5, duration: 0.4, velocity: 0.8 },
+  ];
+  assert.deepEqual(stageNotesFor(heard, 'ukulele', 'melody').map((n) => n.pitch), [67, 69]);
+  const stage = stageNotesFor(heard, 'ukulele', 'melody', lowG);
+  assert.deepEqual(stage.map((n) => n.pitch), [55, 57]);
+  const f = fingerSong(stage, 'ukulele', lowG);
+  assert.deepEqual(f.groups.map((g) => g.spots.map((s) => [s.string, s.fret])), [[[0, 0]], [[0, 2]]]);
+  assert.deepEqual(fretSpotsFor(null, null, [55], 'ukulele', lowG), [{ string: 0, fret: 0, pitch: 55 }]);
+});
