@@ -546,13 +546,20 @@ export default function TabPracticePage() {
                       onOpen={(k) => void openSong(k)}
                       onDelete={(song) => void deleteSong(song)}
                       onPin={(song) => void pinSong(song)}
-                      emptyHint={`轉譜結果、開過的 MIDI 檔和錄音會存在「我的曲子」，點一首就用${instName}練。`}
+                      emptyHint={`在「從音檔或 YouTube 轉譜」轉好的曲子、開過的 MIDI 檔和錄音會存在「我的曲子」，點一首就用${instName}練。`}
                     />
                   )}
                 </div>
               )}
             </div>
             {error && <div className="error">⚠️ {error}</div>}
+            {/* 沒有譜：自己把音檔或 YouTube 影片轉成譜（轉譜頁在吉他、烏克麗麗模式存好就回到這裡練） */}
+            <p className="tab-transcribe">
+              <Link to="/transcribe" className="btn">
+                🎙 從音檔或 YouTube 轉譜
+              </Link>
+              <span className="muted small">沒有譜？用 AI 把錄音轉成譜，存到我的曲子後直接在這裡用{instName}練。</span>
+            </p>
           </section>
         </>
       )}

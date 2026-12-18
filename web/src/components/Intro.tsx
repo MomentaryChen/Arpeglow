@@ -696,6 +696,13 @@ function ChordIntro({ name, profile }: { name: string; profile: InstrumentProfil
           <p>可以。調音器需要允許網站使用麥克風；周圍太吵時，把手機靠近琴再彈一次。</p>
         </details>
         <details>
+          <summary>沒有譜，可以把錄音轉成譜嗎？</summary>
+          <p>
+            可以。到<Link to="/tab">TAB 練習</Link>按「從音檔或 YouTube 轉譜」，上傳你有權使用的音檔，或貼上 YouTube 影片網址邊播邊錄下聲音，
+            在瀏覽器裡用 AI 轉譜（音檔不會上傳）。存到我的曲子後就直接在 TAB 練習用{label}練。轉譜還在原型階段，{label}獨奏、乾淨的錄音效果最好。
+          </p>
+        </details>
+        <details>
           <summary>吉他和烏克麗麗可以切換嗎？</summary>
           <p>可以，在最上面的「樂器」選單切換，和弦圖與調音器會跟著換成那把琴。</p>
         </details>
@@ -704,7 +711,7 @@ function ChordIntro({ name, profile }: { name: string; profile: InstrumentProfil
       <section id="piano">
         <h2>🎹 彈鋼琴？</h2>
         <p>
-          在最上面的「樂器」選單換成鋼琴，就會回到鋼琴模式：看著瀑布音符跟著彈，用 yt2MIDI 找 MIDI，或把音檔轉成 MIDI。
+          在最上面的「樂器」選單換成鋼琴，就會回到鋼琴模式：看著瀑布音符跟著彈，或用 yt2MIDI 找 MIDI。
           鋼琴模式的練習頁只練鋼琴；要把 MIDI 編成吉他、烏克麗麗彈得到的版本，請換到吉他或烏克麗麗模式，在「TAB 指彈」打開。
         </p>
       </section>

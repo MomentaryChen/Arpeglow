@@ -626,6 +626,15 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 .yt-capture .link-btn { font-size: inherit; color: var(--link); }
 .yt-capture .link-btn:hover { color: var(--link-hover); }
 .yt-mic-dialog { max-width: 520px; }
+/* 吉他、烏克麗麗模式的轉譜頁：貼上 YouTube 影片網址（沒有找 MIDI 的搜尋可以連過來） */
+.yt-link-form { display: flex; flex-direction: column; gap: 8px; }
+.yt-link-row { display: flex; gap: 8px; min-width: 0; }
+.yt-link-row input {
+  flex: 1; min-width: 0; padding: 9px 12px; font: inherit; font-size: 15px; color: var(--text);
+  background: var(--bg); border: 1px solid var(--border-strong); border-radius: 10px;
+}
+.yt-link-row input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.yt-link-row input[aria-invalid='true'] { border-color: var(--danger-text); }
 
 /* 轉譜頁「影片裡的樂器」：一行放不下時整組換行，選項本身也可以換行（手機寬度） */
 .tx-source { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 12px; }

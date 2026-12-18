@@ -7,7 +7,7 @@
  */
 import { devices, expect, test, type Page } from '@playwright/test';
 
-const PAGES = ['/', '/midi', '/chords', '/tuner', '/tab', '/tab?demo=1', '/intro'];
+const PAGES = ['/', '/midi', '/chords', '/tuner', '/tab', '/tab?demo=1', '/transcribe', '/intro'];
 
 async function noBackend(page: Page) {
   await page.route('**/api/**', (route) => route.fulfill({ status: 503, json: { error: 'e2e: no backend' } }));
