@@ -65,6 +65,11 @@ test('staffNoteName 照調號拼', () => {
   assert.equal(staffNoteName(55, 0), 'G3');
   assert.equal(staffNoteName(66, 1), 'F♯4');
   assert.equal(staffNoteName(70, -1), 'B♭4');
+  // 「音名」選了唱名：字母換成 Do Re Mi，升降照調號
+  assert.equal(staffNoteName(55, 0, 'solfege'), 'Sol3');
+  assert.equal(staffNoteName(66, 1, 'solfege'), 'Fa♯4');
+  assert.equal(staffNoteName(70, -1, 'solfege'), 'Si♭4');
+  assert.equal(staffNoteName(60, 0, 'letter'), 'C4');
 });
 
 test('staffForWrong：單手看那隻手，雙手看這一組最接近的音', () => {

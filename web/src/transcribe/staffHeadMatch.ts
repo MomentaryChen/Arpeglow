@@ -6,6 +6,7 @@
  */
 import type { Hand, Step } from '@arpeglow/midi-core/practice';
 import { staffStep, vexKey } from '@arpeglow/midi-core/score';
+import type { NoteNameStyle } from '@arpeglow/midi-core/noteNames'; // pragma: allowlist secret
 
 export type StaffName = 'treble' | 'bass';
 
@@ -106,10 +107,16 @@ export function matchHeads<H extends HeadLike>(events: readonly EventLike<H>[], 
   return { stepHeads, stepOf };
 }
 
-/** 譜上這個音的寫法（跟符頭一樣照調號拼），例如 F♯3、B♭4 */
-export function staffNoteName(pitch: number, fifths: number): string {
+const SOLFEGE: Record<string, string> = { C: 'Do', D: 'Re', E: 'Mi', F: 'Fa', G: 'Sol', A: 'La', B: 'Si' };
+
+/**
+ * 譜上這個音的寫法（跟符頭一樣照調號拼），例如 F♯3、B♭4。
+ * style = solfege（「音名」選了唱名）：字母換成固定唱名，升降和八度照舊，例如 Fa♯3、Si♭4
+ */
+export function staffNoteName(pitch: number, fifths: number, style: NoteNameStyle = 'letter'): string {
   const [name, octave] = vexKey(pitch, fifths).split('/');
-  return name[0].toUpperCase() + name.slice(1).replace(/#/g, '♯').replace(/b/g, '♭') + octave;
+  const letter = name[0].toUpperCase();
+  return (style === 'solfege' ? SOLFEGE[letter] : letter) + name.slice(1).replace(/#/g, '♯').replace(/b/g, '♭') + octave;
 }
 
 /**

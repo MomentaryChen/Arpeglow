@@ -19,7 +19,7 @@ import { useTheme } from '../theme';
 import { stageVars } from '../instrumentPalette';
 import { FOCUS_STAFF_MAX_SCALE, staffBoxScale } from './staffLayout';
 import { estimateKey, placeBars } from './analysis';
-import { displayFifths, pitchClassLabels, spellingForKey } from '@arpeglow/midi-core/noteNames'; // pragma: allowlist secret
+import { displayFifths, noteLabel, pitchClassLabels, spellingForKey } from '@arpeglow/midi-core/noteNames'; // pragma: allowlist secret
 import { detectTempo } from '@arpeglow/midi-core/tempo';
 import { assumedTiming, type Timing } from '@arpeglow/midi-core/timing';
 import { loopAroundMiss, loopRange, PLAYBACK_RATES, stepNoteEnd, transposeNotes, type PlaybackRate } from '@arpeglow/midi-core/playback'; // pragma: allowlist secret
@@ -337,6 +337,11 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   const nameSpelling = spellingForKey(songFifths);
   const nameLabels = useMemo(
     () => (noteNames === 'off' ? null : pitchClassLabels({ style: noteNames, spelling: nameSpelling })),
+    [noteNames, nameSpelling],
+  );
+  // 跟彈提示（等你彈、還差、不對）的音名：選了唱名就寫 Do Re Mi（升降跟鍵盤一樣照調），其他照舊寫字母
+  const practiceNoteName = useMemo(
+    () => (noteNames === 'solfege' ? (p: number) => noteLabel(p, { style: 'solfege', spelling: nameSpelling }) : undefined),
     [noteNames, nameSpelling],
   );
   const keyNames = useMemo(() => (nameLabels && noteNames !== 'off' ? { labels: nameLabels, style: noteNames } : null), [nameLabels, noteNames]);
@@ -1140,6 +1145,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         practice={practice.practice}
         fitToBox={full && !focus}
         fingers={pianoFingers}
+        noteNames={noteNames === 'solfege' ? 'solfege' : 'letter'}
       />
     </Suspense>
   );
@@ -1200,6 +1206,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           inputConnected={hub.inputId !== null}
           fretboardHidden={!fretboardShown}
           fingers={pianoFingers}
+          noteName={practiceNoteName}
           tools={
             <>
               {metroToggle}
@@ -1290,7 +1297,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           </button>
         </div>
       )}
-      {focus && <PracticeCaption state={practice} fingers={pianoFingers} />}
+      {focus && <PracticeCaption state={practice} fingers={pianoFingers} noteName={practiceNoteName} />}
       {stringInstrument ? (
         fretboardShown && (
           <Fretboard
@@ -1350,6 +1357,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
             state={practice}
             inputConnected={hub.inputId !== null}
             fingers={pianoFingers}
+            noteName={practiceNoteName}
             label="跟彈練習選項"
             tools={
               <>

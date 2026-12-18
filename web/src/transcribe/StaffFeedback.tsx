@@ -8,6 +8,7 @@
  */
 import { useEffect, useRef } from 'react';
 import type { Practice } from '@arpeglow/midi-core/practice';
+import type { NoteNameStyle } from '@arpeglow/midi-core/noteNames'; // pragma: allowlist secret
 import { ledgerLines, staffForWrong, staffLine, staffNoteName, type HeadMatch, type StaffName } from './staffHeadMatch';
 import type { StaffHead } from './StaffView';
 
@@ -32,6 +33,8 @@ interface Props {
   /** 這一組在譜上的 x（px，SVG 座標），這一組沒有符頭時用 */
   stepX: number;
   fifths: number;
+  /** 音名寫字母還是唱名（跟「音名」設定） */
+  nameStyle: NoteNameStyle;
   lineY: (staff: StaffName, line: number) => number;
   colors: FeedbackColors;
 }
@@ -39,7 +42,7 @@ interface Props {
 /** 符頭的 class：彈對了（綠）、還沒彈（等你彈）、這一輪彈過（淡綠） */
 type HeadClass = 'hd-hit' | 'hd-pending' | 'hd-played';
 
-export default function StaffFeedback({ practice, match, waiting, left, width, height, gap, stepX, fifths, lineY, colors: c }: Props) {
+export default function StaffFeedback({ practice, match, waiting, left, width, height, gap, stepX, fifths, nameStyle, lineY, colors: c }: Props) {
   const idx = practice.idx;
   const current = match.stepHeads[idx] ?? [];
 
@@ -126,7 +129,7 @@ export default function StaffFeedback({ practice, match, waiting, left, width, h
           fill={c.name}
           stroke={c.nameHalo}
         >
-          {staffNoteName(h.pitch, fifths)}
+          {staffNoteName(h.pitch, fifths, nameStyle)}
         </text>
       ))}
       {wrong.map((p) => {
@@ -140,7 +143,7 @@ export default function StaffFeedback({ practice, match, waiting, left, width, h
             ))}
             <ellipse cx={ghostX} cy={y} rx={gap * 0.66} ry={gap * 0.5} transform={`rotate(-20 ${ghostX} ${y})`} fill={c.wrong} fillOpacity={0.9} />
             <text x={ghostX + gap * 1.1} y={y} dominantBaseline="central" fontSize={font} fill={c.wrong} stroke={c.nameHalo}>
-              {staffNoteName(p, fifths)} ✕
+              {staffNoteName(p, fifths, nameStyle)} ✕
             </text>
           </g>
         );

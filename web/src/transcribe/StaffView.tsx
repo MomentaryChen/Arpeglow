@@ -10,6 +10,7 @@ import { staffFingerKey, staffFingerMap } from './pianoFingers';
 import { matchHeads, type StaffName } from './staffHeadMatch';
 import StaffFeedback from './StaffFeedback';
 import { RhythmPractice } from '@arpeglow/midi-core/rhythm';
+import type { NoteNameStyle } from '@arpeglow/midi-core/noteNames'; // pragma: allowlist secret
 
 /** 時間 0（或第一小節開頭，如果比較早）前面留的空間（px），放第一個音的升降記號 */
 const LEAD = 30;
@@ -545,6 +546,8 @@ interface Props {
   fitToBox?: boolean;
   /** 鋼琴的建議指法（「指法」開關）：fingers[i] 是 notes[i] 的手指（1–5，0 = 不標）；null = 不標 */
   fingers?: Uint8Array | null;
+  /** 跟彈時譜上的音名（等你彈、按錯的音）寫字母還是唱名：跟「音名」設定，關掉時寫字母 */
+  noteNames?: NoteNameStyle;
 }
 
 interface Spark {
@@ -576,7 +579,7 @@ const reduceMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-red
  * 音和音之間依拍子自然地留空，不再拖一條代表長度的尾巴。
  * 播放時游標固定、譜面連續往左流；暫停時可以自己左右捲動看譜，點譜面就把那個位置拉到游標上。
  */
-export default function StaffView({ notes, timing, duration, position, onSeek, onBpm, practice = null, fitToBox = false, fingers = null }: Props) {
+export default function StaffView({ notes, timing, duration, position, onSeek, onBpm, practice = null, fitToBox = false, fingers = null, noteNames = 'letter' }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
   const clefRef = useRef<HTMLDivElement>(null);
@@ -947,6 +950,7 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
                 gap={10 * layout.scale}
                 stepX={strip.lead + (step?.waitAt ?? 0) * pxPerSec}
                 fifths={timing.fifths}
+                nameStyle={noteNames}
                 lineY={strip.lineY}
                 colors={c}
               />

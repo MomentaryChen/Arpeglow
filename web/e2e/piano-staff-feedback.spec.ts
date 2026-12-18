@@ -23,6 +23,7 @@ const centerY = (loc: Locator) => loc.evaluate((el) => {
 
 /** 按住螢幕鍵盤的某個鍵（點白鍵的下半部，不會碰到黑鍵） */
 async function holdKey(page: Page, pitch: number) {
+  await key(page, pitch).scrollIntoViewIfNeeded();
   const box = (await key(page, pitch).boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.85);
   await page.mouse.down();
@@ -88,4 +89,35 @@ test('五線譜跟彈回饋：彈一半的和弦逐個符頭變綠、錯音畫�
   const trace = page.locator('.staff-svg .past .vf-notehead.hd-played path').first();
   await expect.poll(() => trace.evaluate((el) => getComputedStyle(el).fill)).toBe('rgba(74, 222, 128, 0.5)');
   await expect(page.locator('.staff-svg .vf-notehead.hd-hit')).toHaveCount(0);
+});
+
+/** 打開 TWO_HANDS、五線譜、雙手跟彈，停在第 1 組等你彈 */
+async function openTwoHands(page: Page, init?: () => void) {
+  await mockPianoApi(page);
+  await startAsPiano(page);
+  await page.addInitScript(() => localStorage.setItem('yt2midi.theme', 'dark'));
+  if (init) await page.addInitScript(init);
+  await page.goto('/midi');
+  await expect(page.locator('.song-stage .midi-info .count')).toContainText('歡樂頌');
+  await page.getByRole('button', { name: '換一首' }).click();
+  await page.locator('#midi-panel-file .dropzone input[type=file]').setInputFiles({ name: TWO_HANDS.name, mimeType: 'audio/midi', buffer: midiFixture() });
+  await expect(page.locator('.song-stage .midi-info .count')).toHaveText(TWO_HANDS.title);
+  await page.getByRole('radiogroup', { name: '練習哪隻手' }).getByLabel('雙手').check();
+  await page.getByRole('group', { name: '顯示方式（可以多選）' }).getByLabel('五線譜').check();
+  await expect(page.locator('.staff-svg svg').first()).toBeVisible();
+  await page.getByRole('button', { name: '🎯 跟彈練習' }).click();
+  await expect(bar(page)).toContainText('1 / 4 組');
+}
+
+test('「音名」選了唱名：譜上的音名、幽靈符頭和「等你彈」都寫 Do Re Mi', async ({ page }) => {
+  await openTwoHands(page, () => localStorage.setItem('yt2midi.noteNames', 'solfege'));
+  await expect(bar(page).locator('.practice-hint')).toContainText('等你彈：Do3 Do4', { timeout: 10_000 });
+  await expect(feedback(page).locator('.staff-name')).toHaveText(['Do4', 'Do3']);
+  await holdKey(page, 62);
+  await expect(feedback(page).locator('.staff-ghost[data-pitch="62"]')).toContainText('Re4 ✕');
+  await page.mouse.up();
+  // 換回字母：譜上跟著換
+  await page.getByRole('group', { name: '音名', exact: true }).getByRole('button', { name: '字母（C D E）' }).click();
+  await expect(feedback(page).locator('.staff-name')).toHaveText(['C4', 'C3']);
+  await expect(bar(page).locator('.practice-hint')).toContainText('等你彈：C3 C4');
 });
