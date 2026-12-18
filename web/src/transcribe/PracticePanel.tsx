@@ -27,7 +27,7 @@ import {
 } from '@arpeglow/midi-core/rhythm';
 import { getAudioContext } from './audio';
 import { scheduleClick, setSafeClicks } from './metronome';
-import { micPitchState, startMic, stopMic } from './micPitch';
+import { micMockEnabled, micPitchState, startMic, stopMic } from './micPitch';
 import { MicError, startListening, type ListenHandle } from '../chords/listenMic';
 import { scheduleSafeClick } from '../chords/listenClick';
 import {
@@ -925,7 +925,8 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
         if (!dead) setMicListen({ status: 'error', message: e instanceof MicError ? e.message : '無法開啟麥克風。' });
       },
     );
-    if (micPitchState().status === 'off') {
+    // 開發用的 micMock（?micmock）自己餵音高：不另外開麥克風，不然沒有聲音的那一路會把餵進來的音蓋掉
+    if (micPitchState().status === 'off' && !micMockEnabled()) {
       ownPitch = true;
       void startMic();
     }
