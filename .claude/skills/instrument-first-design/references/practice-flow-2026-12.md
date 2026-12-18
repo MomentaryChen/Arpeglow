@@ -1,7 +1,7 @@
 # Practice-flow proposal (December 2026)
 
-Based on `develop` at `8f6c5dc`. Status: design accepted and being implemented: groups A, B, C and F are merged into
-`develop`; D (TAB page without the piano shell) is in the `feat/tab-practice-stage` PR; G (search) is in progress. Shared with the user as a private artifact
+Based on `develop` at `8f6c5dc`. Status: A (#169), B (#168), C (#171) and F (#170) implemented in `develop`; D (#175, TAB page
+without the piano shell) and G (#174, unified search entry) implemented in open PRs. Shared with the user as a private artifact
 ("三種樂器的練習流程"). Use it as the worked example of this skill; update the status line when
 parts are built.
 
