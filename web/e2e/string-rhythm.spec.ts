@@ -93,3 +93,32 @@ test('吉他用麥克風練節奏：模式另外記、單音照音高與時間�
   await expect(row).toContainText('melody');
   await expect(row).toContainText('旋律');
 });
+
+test('鋼琴的節奏成績已經 100 筆：吉他練完一輪，舊的吉他成績不會被擠掉（上限每一把琴分開算）', async ({ page }) => {
+  await setup(page);
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('e2e-cap-seeded')) return;
+    sessionStorage.setItem('e2e-cap-seeded', '1');
+    const base = { rate: 1, level: 'standard', judged: 4, onTime: 4, early: 0, late: 0, missed: 0, wrong: 0, meanOffsetMs: 0 };
+    const guitar = { ...base, id: 'g-old', songKey: 'g-old', hand: 'both', instrument: 'guitar', method: 'melody', title: '舊的吉他曲', at: 1 };
+    // 沒有樂器標記的舊格式：算鋼琴
+    const piano = Array.from({ length: 100 }, (_, i) => ({ ...base, id: `p${i}`, songKey: 'piano-song', hand: 'right', at: 2 + i }));
+    localStorage.setItem('yt2midi.pianoRhythmScores', JSON.stringify([guitar, ...piano]));
+  });
+  await page.goto('/tab?micmock');
+  await page.getByTestId('tab-file-input').setInputFiles({ name: 'melody.mid', mimeType: 'audio/midi', buffer: midiBytes() });
+  await page.getByRole('radiogroup', { name: '跟彈模式' }).getByLabel('節奏').check();
+  await page.getByRole('button', { name: '🎯 跟彈練習' }).click();
+  // 一個音都不彈：兩組都判漏彈，一樣記一筆
+  await expect(page.locator('.practice-result')).toContainText('練習完成（節奏）', { timeout: 15_000 });
+
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('yt2midi.pianoRhythmScores') ?? '[]') as { id: string; instrument?: string }[]);
+  expect(saved.filter((s) => (s.instrument ?? 'piano') === 'piano')).toHaveLength(100);
+  const guitar = saved.filter((s) => s.instrument === 'guitar').map((s) => s.id);
+  expect(guitar).toHaveLength(2);
+  expect(guitar[0]).toBe('g-old');
+
+  await page.goto('/practice');
+  await expect(page.getByTestId('string-log-row')).toHaveCount(2);
+  await expect(page.getByText('舊的吉他曲')).toBeVisible();
+});

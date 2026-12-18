@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   bestRate,
+  capPerInstrument,
   groupRhythmScores,
   loadRhythmScores,
   MAX_RHYTHM_SCORES,
@@ -153,4 +154,36 @@ test('鋼琴的分組看手', () => {
     ['left', null],
     ['right', null],
   ]);
+});
+
+test('上限每一把琴分開算：鋼琴練再多也不會擠掉吉他、烏克麗麗；沒有樂器標記的舊成績算鋼琴', () => {
+  const s = mem();
+  saveRhythmScore(score('g-old', 2, { hand: 'both', instrument: 'guitar', method: 'melody' }), s);
+  saveRhythmScore(score('u-old', 2, { hand: 'both', instrument: 'ukulele', method: 'chords' }), s);
+  // 舊格式（沒有 instrument）的鋼琴成績先塞滿 100 筆
+  s.setItem(
+    RHYTHM_SCORES_KEY,
+    JSON.stringify([...JSON.parse(s.getItem(RHYTHM_SCORES_KEY)!), ...Array.from({ length: MAX_RHYTHM_SCORES }, (_, i) => score(`p${i}`, 1))]),
+  );
+  // 再練 5 次鋼琴：被刪的是最舊的鋼琴成績，吉他、烏克麗麗留著
+  for (let i = 0; i < 5; i++) saveRhythmScore(score(`more${i}`, 1, { instrument: 'piano' }), s);
+  const all = loadRhythmScores(s);
+  assert.equal(scoresFor(all, 'piano').length, MAX_RHYTHM_SCORES);
+  assert.deepEqual(scoresFor(all, 'guitar').map((r) => r.id), ['g-old']);
+  assert.deepEqual(scoresFor(all, 'ukulele').map((r) => r.id), ['u-old']);
+  assert.ok(!all.some((r) => ['p0', 'p1', 'p2', 'p3', 'p4'].includes(r.id)));
+  assert.ok(all.some((r) => r.id === 'p5'));
+  // 吉他自己超過上限時只刪吉他最舊的
+  for (let i = 0; i < MAX_RHYTHM_SCORES; i++) saveRhythmScore(score(`g${i}`, 1, { hand: 'both', instrument: 'guitar', method: 'melody' }), s);
+  const after = loadRhythmScores(s);
+  assert.equal(scoresFor(after, 'guitar').length, MAX_RHYTHM_SCORES);
+  assert.ok(!after.some((r) => r.id === 'g-old'));
+  assert.equal(scoresFor(after, 'piano').length, MAX_RHYTHM_SCORES);
+  assert.deepEqual(scoresFor(after, 'ukulele').map((r) => r.id), ['u-old']);
+});
+
+test('capPerInstrument：順序不變，每一組留最後 max 筆', () => {
+  const list = ['a1', 'b1', 'a2', 'a3', 'b2', 'a4'];
+  assert.deepEqual(capPerInstrument(list, 2, (x) => x[0]), ['b1', 'a3', 'b2', 'a4']);
+  assert.deepEqual(capPerInstrument([], 2, (x: string) => x), []);
 });

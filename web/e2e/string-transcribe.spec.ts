@@ -2,6 +2,7 @@
  * 吉他、烏克麗麗模式的轉譜：鋼琴是鋼琴、吉他是吉他，不用先換到鋼琴模式。一律無視窗。
  * - /tab 的「從音檔或 YouTube 轉譜」→ /transcribe：沒有模式提示，「影片裡的樂器」預設吉他（不讀鋼琴模式記住的選擇）。
  * - 貼上 YouTube 影片網址 → /transcribe?yt=<影片 ID> 的錄影片聲音卡片（YouTube 的網域一律用 route 回假內容）。
+ *   還沒同意隱私權政策時先顯示同意步驟（跟首頁搜尋同一份同意），同意前不嵌入影片、不連 YouTube。
  * - 真的跑模型（跟 yt-capture.spec.ts 一樣，無視窗 Chromium 用軟體 WebGL）：轉一段合成的撥弦聲音，
  *   存到我的曲子後到 /tab?song=<key>，TAB 跑道是 6 弦（吉他）或 4 弦（烏克麗麗）。
  * 設定 TRANSCRIBE_SHOTS=<資料夾> 會順便存截圖。
@@ -9,11 +10,13 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const SHOTS = process.env.TRANSCRIBE_SHOTS;
+/** 後續修正的截圖（同意步驟）：設定 FOLLOWUP_SHOTS=<資料夾> */
+const FOLLOWUP_SHOTS = process.env.FOLLOWUP_SHOTS;
 const MODEL = '**/models/basic-pitch/**';
 const VIDEO_ID = 'dQw4w9WgXcQ';
 
 // 截圖用深色主題（預設跟隨系統）
-if (SHOTS) test.use({ colorScheme: 'dark' });
+if (SHOTS || FOLLOWUP_SHOTS) test.use({ colorScheme: 'dark' });
 
 const INSTRUMENTS = [
   { id: 'guitar', name: '吉他', strings: 6, guitarLabel: '吉他' },
@@ -39,6 +42,17 @@ async function setup(page: Page, instrument: string, extra: Record<string, strin
 }
 
 const gate = (page: Page) => page.getByRole('complementary', { name: '練習模式提示' });
+const consentStep = (page: Page) => page.getByRole('region', { name: '使用前請先同意' });
+const CONSENTED = { 'yt2midi.consent': '1' };
+
+/** 記下連到 YouTube 網域的請求（同意之前不應該有） */
+function youTubeRequests(page: Page) {
+  const urls: string[] = [];
+  page.on('request', (r) => {
+    if (/^https:\/\/([a-z0-9-]+\.)*(youtube|youtube-nocookie|ytimg|googlevideo)\.com\//.test(r.url())) urls.push(r.url());
+  });
+  return urls;
+}
 const sourceGroup = (page: Page) => page.getByRole('radiogroup', { name: '影片裡的樂器' });
 
 /** 合成的撥弦聲：C4 E4 G4 C5 E4 G4，每個音 0.5 秒、起音後衰減（單聲道 22050 Hz 的 WAV） */
@@ -131,8 +145,8 @@ test('在轉譜頁用頂部選單換樂器：留在這一頁，來源樂器換�
   expect(await page.evaluate(() => localStorage.getItem('yt2midi.transcribeSource'))).toBe('other');
 });
 
-test('吉他模式貼上 YouTube 網址：認不出來時提示；認得出來就開錄影片聲音的卡片', async ({ page }) => {
-  await setup(page, 'guitar');
+test('吉他模式貼上 YouTube 網址（已同意）：認不出來時提示；認得出來就開錄影片聲音的卡片', async ({ page }) => {
+  await setup(page, 'guitar', CONSENTED);
   await page.goto('/transcribe');
   const form = page.getByRole('form', { name: '從 YouTube 影片轉譜' });
   const input = form.getByRole('textbox');
@@ -154,9 +168,67 @@ test('吉他模式貼上 YouTube 網址：認不出來時提示；認得出來�
   await expect(sourceGroup(page).getByRole('radio', { name: '吉他' })).toBeChecked();
 });
 
-test('吉他模式從 /transcribe?yt= 連結打開（分享的連結）：沒有模式提示，預設吉他', async ({ page }) => {
-  await page.context().route(MODEL, () => {});
+test('吉他模式貼上 YouTube 網址（還沒同意）：先顯示同意步驟，同意前不嵌入影片；取消回到貼網址，同意後開卡片', async ({ page }) => {
+  const yt = youTubeRequests(page);
   await setup(page, 'guitar');
+  await page.goto('/transcribe');
+  const form = page.getByRole('form', { name: '從 YouTube 影片轉譜' });
+  await form.getByRole('textbox').fill(`https://www.youtube.com/watch?v=${VIDEO_ID}`);
+  await form.getByRole('button', { name: '開啟影片' }).click();
+  await expect(page).toHaveURL(new RegExp(`/transcribe\\?yt=${VIDEO_ID}$`));
+
+  const step = consentStep(page);
+  await expect(step).toBeVisible();
+  await expect(step.getByRole('heading', { name: '開啟影片前，請先同意' })).toBeVisible();
+  await expect(step).toContainText(`YouTube 影片（${VIDEO_ID}）`);
+  await expect(step.getByRole('link', { name: 'YouTube 服務條款' })).toBeVisible();
+  await expect(step.getByRole('link', { name: '隱私權政策', exact: true })).toHaveAttribute('href', '/privacy');
+  await expect(page.locator('.yt-capture')).toHaveCount(0);
+  await expect(page.locator('iframe')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /開始錄音/ })).toHaveCount(0);
+  expect(yt).toEqual([]);
+  expect(await page.evaluate(() => localStorage.getItem('yt2midi.consent'))).toBeNull();
+  if (FOLLOWUP_SHOTS) await page.screenshot({ path: `${FOLLOWUP_SHOTS}/followup-consent-guitar-transcribe.png`, fullPage: true });
+
+  // 取消：回到沒有影片的轉譜頁，貼網址的欄位又出現
+  await step.getByRole('button', { name: '取消' }).click();
+  await expect(page).toHaveURL(/\/transcribe$/);
+  await expect(form).toBeVisible();
+  await expect(consentStep(page)).toHaveCount(0);
+  expect(yt).toEqual([]);
+
+  // 再貼一次，這次同意：開錄影片聲音的卡片，同意記下來（跟首頁搜尋同一個）
+  await form.getByRole('textbox').fill(VIDEO_ID);
+  await form.getByRole('button', { name: '開啟影片' }).click();
+  await consentStep(page).getByRole('button', { name: '我同意，開啟影片' }).click();
+  await expect(consentStep(page)).toHaveCount(0);
+  await expect(page.locator('.yt-capture-title')).toContainText('YouTube 影片');
+  await expect(page.getByRole('button', { name: '🎙 開始錄音' })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('yt2midi.consent'))).toBe('1');
+  await expect.poll(() => yt.length).toBeGreaterThan(0);
+
+  // 重新整理：已經同意過，不再問
+  await page.reload();
+  await expect(page.locator('.yt-capture-title')).toContainText('YouTube 影片');
+  await expect(consentStep(page)).toHaveCount(0);
+});
+
+for (const inst of ['piano', 'ukulele'] as const) {
+  test(`${inst === 'piano' ? '鋼琴' : '烏克麗麗'}模式打開分享的 /transcribe?yt= 連結（還沒同意）：先同意才開卡片`, async ({ page }) => {
+    const yt = youTubeRequests(page);
+    await setup(page, inst);
+    await page.goto(`/transcribe?yt=${VIDEO_ID}&title=${encodeURIComponent('Romance')}`);
+    await expect(consentStep(page)).toContainText('即將開啟：Romance');
+    await expect(page.locator('.yt-capture')).toHaveCount(0);
+    expect(yt).toEqual([]);
+    await consentStep(page).getByRole('button', { name: '我同意，開啟影片' }).click();
+    await expect(page.locator('.yt-capture-title')).toContainText('Romance');
+  });
+}
+
+test('吉他模式從 /transcribe?yt= 連結打開（分享的連結，已同意）：沒有模式提示，預設吉他', async ({ page }) => {
+  await page.context().route(MODEL, () => {});
+  await setup(page, 'guitar', CONSENTED);
   await page.goto(`/transcribe?yt=${VIDEO_ID}&title=${encodeURIComponent('Romance')}`);
   await expect(page.locator('.yt-capture-title')).toContainText('Romance');
   await expect(gate(page)).toHaveCount(0);

@@ -8,6 +8,7 @@ import type { ExtractedLink, SearchResponse, SheetInstrumentParam, SheetLink, Vi
 import { MOBILE_QUERY, useMediaQuery } from '../useMediaQuery';
 import { LinkGate } from '../components/LinkGate';
 import { ReportDialog } from '../components/ReportDialog';
+import { ConsentTerms } from '../components/ConsentTerms';
 import { SheetPreview } from './SheetPreview';
 import { sheetStore } from './sheetStore';
 import { summarize } from '@arpeglow/midi-core/sheetText';
@@ -318,21 +319,7 @@ export function FindSheetsPage({ profile }: { profile: InstrumentProfile }) {
             即將搜尋：<strong>{query}</strong>
           </p>
           <p>找譜會使用 YouTube API 服務搜尋影片。開始使用前，請閱讀並同意：</p>
-          <ul>
-            <li>
-              本站<Link to="/terms">服務條款</Link>，以及{' '}
-              <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">
-                YouTube 服務條款
-              </a>
-            </li>
-            <li>
-              本站<Link to="/privacy">隱私權政策</Link>，以及{' '}
-              <a href="http://www.google.com/policies/privacy" target="_blank" rel="noreferrer">
-                Google 隱私權政策
-              </a>
-            </li>
-          </ul>
-          <p className="muted small">本站會在你的瀏覽器儲存一組匿名 ID，並記錄搜尋與點擊，用於統計使用情況。這個選擇只需要做一次。</p>
+          <ConsentTerms />
           <button type="button" className="btn primary lg" onClick={agree} disabled={!consentVersion}>
             我同意，開始搜尋
           </button>

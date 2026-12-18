@@ -4,7 +4,11 @@
  * 節奏成績先寫進 localStorage（鋼琴、吉他、烏克麗麗各幾筆，含沒有樂器標記的舊鋼琴成績）。一律無視窗。
  */
 import type { Page } from '@playwright/test';
+import ToneMidi from '@tonejs/midi';
 import { expect, mockPianoApi, test } from './piano-helpers';
+
+/** 截圖（深色）：設定 FOLLOWUP_SHOTS=<資料夾> */
+const FOLLOWUP_SHOTS = process.env.FOLLOWUP_SHOTS;
 
 const base = { rate: 1, level: 'standard', judged: 4, early: 0, late: 0, missed: 0, wrong: 0, meanOffsetMs: 3 };
 const SCORES = [
@@ -165,5 +169,109 @@ test.describe('手機 360px 寬', () => {
     await expect(page.locator('.practice-log-detail')).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
+  });
+});
+
+// ---------- 吉他、烏克麗麗等待模式的成績（localStorage yt2midi.stringWaitScores） ----------
+
+const waitRows = (page: Page) => page.getByTestId('string-wait-row');
+
+function midiBytes(): Buffer {
+  const midi = new ToneMidi.Midi();
+  const track = midi.addTrack();
+  track.addNote({ midi: 60, time: 0, duration: 0.8 });
+  track.addNote({ midi: 64, time: 1, duration: 0.8 });
+  track.addNote({ midi: 67, time: 2, duration: 0.8 });
+  return Buffer.from(midi.toArray());
+}
+
+const waitBase = { method: 'melody', correct: 4, wrong: 1, steps: 4, cleanSteps: 3, startStep: 0, totalSteps: 4, elapsedMs: 65_000 };
+const WAIT_SEED = [
+  // 別首吉他曲（較早練的）與烏克麗麗的：烏克麗麗的不出現在吉他的頁面
+  { ...waitBase, id: 'w-g-old', songKey: 'other-song', instrument: 'guitar', title: '早一點練的曲子', at: Date.UTC(2026, 10, 1), accuracy: 0.8 },
+  { ...waitBase, id: 'w-u', songKey: 'u-song', instrument: 'ukulele', title: '烏克麗麗等待曲', at: Date.UTC(2026, 10, 2), accuracy: 0.5 },
+];
+
+test.describe('等待模式的成績', () => {
+  if (FOLLOWUP_SHOTS) test.use({ colorScheme: 'dark' });
+
+  test('吉他在 /tab 用指板練完等待模式：成績記在這台裝置，/practice 列出這首（練法、次數、最佳正確率）', async ({ page }) => {
+    const requests = practiceRequests(page);
+    await mockPianoApi(page);
+    await seed(page, 'guitar', { 'yt2midi.showFretboard': '1', 'yt2midi.stringWaitScores': JSON.stringify(WAIT_SEED) });
+    await page.goto('/tab');
+    await page.getByTestId('tab-file-input').setInputFiles({ name: '等待練習.mid', mimeType: 'audio/midi', buffer: midiBytes() });
+    await expect(page.getByRole('radiogroup', { name: '跟彈模式' }).getByLabel('等待')).toBeChecked();
+
+    // 練兩次：在指板上點亮的那一格，直到練完
+    const board = page.getByRole('group', { name: '吉他指板' });
+    const result = page.locator('.practice-result');
+    for (let pass = 0; pass < 2; pass++) {
+      if (pass === 0) await page.getByRole('button', { name: '🎯 跟彈練習' }).click();
+      else await result.getByRole('button', { name: '再練一次' }).click();
+      const target = board.locator('.fretboard-cell.target');
+      for (let i = 0; i < 10 && !(await result.count()); i++) {
+        await expect(target.first().or(result)).toBeVisible();
+        if (await result.count()) break;
+        await target.first().click();
+      }
+      await expect(result).toContainText('練習完成');
+      await expect(result).toContainText('100%');
+    }
+    // 結果卡不再說「不寫進練習紀錄」，連到練習紀錄
+    await expect(result).not.toContainText('不寫進練習紀錄');
+    await expect(result).toContainText('等待模式的成績只記在這台裝置的瀏覽器');
+
+    const saved = await page.evaluate(
+      () => JSON.parse(localStorage.getItem('yt2midi.stringWaitScores') ?? '[]') as { instrument: string; method: string; title?: string; accuracy: number; steps: number }[],
+    );
+    const mine = saved.filter((s) => s.title === '等待練習');
+    expect(mine.map((s) => [s.instrument, s.method, s.accuracy, s.steps])).toEqual([
+      ['guitar', 'melody', 1, 3],
+      ['guitar', 'melody', 1, 3],
+    ]);
+    // 節奏成績不動
+    expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('yt2midi.pianoRhythmScores') ?? '[]') as unknown[]).length)).toBe(SCORES.length);
+
+    await result.getByRole('link', { name: '練習紀錄' }).click();
+    await expect(page).toHaveURL(/\/practice$/);
+    await expect(waitRows(page)).toHaveCount(2);
+    const row = waitRows(page).first();
+    await expect(row).toContainText('等待練習');
+    await expect(row).toContainText('旋律');
+    await expect(row.locator('td').nth(2)).toHaveText('2');
+    await expect(row.locator('td').nth(3)).toHaveText('100%');
+    await expect(waitRows(page).nth(1)).toContainText('早一點練的曲子');
+    await expect(page.getByText('烏克麗麗等待曲')).toHaveCount(0);
+    // 節奏成績照舊
+    await expect(rows(page)).toHaveCount(2);
+
+    await row.getByRole('button', { name: /等待練習/ }).click();
+    const detail = page.locator('.practice-log-detail tbody tr');
+    await expect(detail).toHaveCount(2);
+    await expect(detail.first()).toContainText('3 / 3 組');
+    if (FOLLOWUP_SHOTS) {
+      await page.addStyleTag({ content: '.topbar { position: static !important; }' });
+      await page.screenshot({ path: `${FOLLOWUP_SHOTS}/followup-guitar-practice-wait.png`, fullPage: true });
+    }
+    expect(requests).toEqual([]);
+  });
+
+  test('烏克麗麗模式只看烏克麗麗的等待成績；沒有時提示', async ({ page }) => {
+    await mockPianoApi(page);
+    await seed(page, 'ukulele', { 'yt2midi.stringWaitScores': JSON.stringify(WAIT_SEED) });
+    await page.goto('/practice');
+    await expect(waitRows(page)).toHaveCount(1);
+    await expect(waitRows(page).first()).toContainText('烏克麗麗等待曲');
+    await expect(waitRows(page).first().locator('td').nth(3)).toHaveText('50%');
+    await expect(page.getByText('早一點練的曲子')).toHaveCount(0);
+  });
+
+  test('沒有等待成績、資料壞掉：顯示提示，不會出錯', async ({ page }) => {
+    await mockPianoApi(page);
+    await seed(page, 'guitar', { 'yt2midi.stringWaitScores': '{bad' });
+    await page.goto('/practice');
+    await expect(page.getByTestId('string-wait-empty')).toContainText('還沒有吉他的等待模式成績');
+    await expect(rows(page)).toHaveCount(2);
   });
 });
