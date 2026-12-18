@@ -9,7 +9,8 @@ import { Fretboard } from './Fretboard';
 import { KeyboardLegend, PianoKeyboard } from './PianoKeyboard';
 import { PianoRoll } from './PianoRoll';
 import { Player } from './player';
-import { PracticeBar, PracticeCaption, PracticeResult, PracticeSetup, usePractice, type PassEndHandler } from './PracticePanel';
+import { HandPicker, PracticeBar, PracticeCaption, PracticeResult, PracticeSetup, RhythmSettings, usePractice, type PassEndHandler, type PracticeMode } from './PracticePanel';
+import { loadSongPrefs, saveSongPrefs } from './pianoSongPrefs';
 import { CoachStatus, CoachToggle, SectionStrip, rateText, usePracticeLoop } from './PracticeLoop';
 import { fretSpotsFor, nextGroupSpots, nextPitches, soundingGroup, soundingNotesFor, type Fingering } from './instrumentNotes';
 import { instrumentInfo, type InstrumentId } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
@@ -71,6 +72,22 @@ interface Props {
   fingeringFor?: ((notes: Note[]) => Fingering | null) | null;
   /** 曲子的延音踏板（CC64）事件：瀑布右邊畫踏板條、彈完對照也畫一條。沒有就不畫 */
   pedal?: PedalEvent[];
+  /**
+   * 鋼琴練習頁（/midi）的開始畫面：還沒跟彈時，舞台上面是「學（等待）」「考（節奏）」兩個大按鈕、手與速度，
+   * 每首曲子記住上次的手、模式與速度（pianoSongPrefs.ts）。沒給就是原本的練習設定列（轉譜頁、TAB 頁）
+   */
+  startScreen?: StartScreen;
+}
+
+export interface StartScreen {
+  /** 選了螢幕鍵盤／電腦鍵盤：可以練，不算分 */
+  trial: boolean;
+  /** 選了麥克風：鋼琴的節奏模式不判麥克風聽到的音，「考」不能按 */
+  mic: boolean;
+  /** 按下學或考：頁面先確認輸入（第一次要先選），好了再呼叫 go 開始 */
+  requestStart: (go: () => void) => void;
+  /** 換輸入（「考」不能按時的說明裡用） */
+  changeInput: () => void;
 }
 
 type PianoState = 'loading' | 'ready' | 'failed';
@@ -146,7 +163,7 @@ function loadViews(): Set<View> {
  * MIDI 試聽：播放列 + 可各自開關的檢視（五線譜、瀑布、卷簾）+ 88 鍵鍵盤。轉譜結果和使用者上傳的 MIDI 共用。
  * 換一首曲子請用 key 讓元件重新掛載；notes 在播放中改變（例如調轉譜參數）會從目前位置接著播。
  */
-export function MidiPreview({ notes, duration, original = null, timing, title, bpm: bpmProp, onBpm, bpmEstimated = false, practiceKey, instrument = 'piano', sourceInstrument = null, fixedMethod = false, fingeringFor = null, pedal }: Props) {
+export function MidiPreview({ notes, duration, original = null, timing, title, bpm: bpmProp, onBpm, bpmEstimated = false, practiceKey, instrument = 'piano', sourceInstrument = null, fixedMethod = false, fingeringFor = null, pedal, startScreen }: Props) {
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(0);
   const [mixSynth, setMixSynth] = useState(true);
@@ -263,7 +280,11 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     fixedMethod,
     fingeringFor,
     onPassEnd: passRef,
+    trial: startScreen?.trial ?? false,
   });
+  /** 學／考按下後，等頁面確認完輸入才開始：那時用最新一次渲染的 practice */
+  const practiceRef = useRef(practice);
+  practiceRef.current = practice;
   /** 自動加速與段落熟練度。自動加速開著時實際的速度是 playRate（不存成播放列的速度） */
   const practiceLoop = usePracticeLoop({ notes, duration, timing, songKey: practiceKey, practice, loop, baseRate: rate, rateRef, passRef });
   const playRate = practiceLoop.playRate;
@@ -615,6 +636,40 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     saveListenHand(next);
   }
 
+  // 鋼琴練習頁：開曲子時照這首上次的手、模式、速度；之後改了就記下來（沒改過不寫，開過的曲子不會都留一筆）
+  const songPrefsKey = startScreen && practiceKey ? practiceKey : null;
+  const prefsSeen = useRef<string | null>(null);
+  const [prefsReady, setPrefsReady] = useState(false);
+  useEffect(() => {
+    if (!songPrefsKey) return;
+    const saved = loadSongPrefs(songPrefsKey);
+    const target = saved ?? { hand: practice.hand, mode: practice.mode, rate };
+    prefsSeen.current = JSON.stringify([target.hand, target.mode, target.rate]);
+    if (saved) {
+      practice.chooseHand(saved.hand);
+      practice.chooseMode(saved.mode);
+      chooseRate(saved.rate);
+    }
+    setPrefsReady(true);
+    // 只在換曲子時跑；practice / chooseRate 用當下那次渲染
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [songPrefsKey]);
+  useEffect(() => {
+    if (!songPrefsKey || !prefsReady) return;
+    const now = JSON.stringify([practice.hand, practice.mode, rate]);
+    if (now === prefsSeen.current) return;
+    prefsSeen.current = now;
+    saveSongPrefs(songPrefsKey, { hand: practice.hand, mode: practice.mode, rate });
+  }, [songPrefsKey, prefsReady, practice.hand, practice.mode, rate]);
+
+  /** 開始畫面的學／考：先解除瀏覽器的自動播放限制（要在這次點擊裡），再交給頁面確認輸入 */
+  function startAs(m: PracticeMode) {
+    if (!startScreen) return;
+    player().unlock();
+    practice.chooseMode(m);
+    startScreen.requestStart(() => practiceRef.current.start());
+  }
+
   // 右上角那一組就是換手：鋼琴試聽跟跟彈用同一隻手。吉他、烏克麗麗沒有左右手，聽全部。
   useEffect(() => {
     if (practice.instrument !== 'piano') {
@@ -795,11 +850,80 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   /** 播放列、檢視開關、樂器：平常排在舞台上面，專注版面整組搬進 ⚙ 設定抽屜（同一份，不會出現兩次） */
   const controls = (
     <>
-      {setupOnTop && (
-        // 練哪隻手與模式放在最上面自己一列（鋼琴練習頁）：切換時下面的按鈕不會跑位
-        <div className="practice-pick">
-          <PracticeSetup state={practice} />
+      {startScreen && !practice.on ? (
+        <div className="start-screen" role="group" aria-label="開始練習">
+          <div className="start-modes">
+            <button
+              type="button"
+              className={`start-mode start-learn${practice.mode === 'wait' ? ' last' : ''}`}
+              onClick={() => startAs('wait')}
+              disabled={practice.counting}
+            >
+              <span className="start-mode-title">學（等待）</span>
+              <span className="start-mode-hint">停在下一組，等你彈對才往下</span>
+            </button>
+            <button
+              type="button"
+              className={`start-mode start-test${practice.mode === 'rhythm' ? ' last' : ''}`}
+              onClick={() => startAs('rhythm')}
+              disabled={practice.counting || startScreen.mic}
+            >
+              <span className="start-mode-title">考（節奏）</span>
+              <span className="start-mode-hint">不停下來，照拍子往下走，判早、準、晚</span>
+            </button>
+          </div>
+          {practice.counting && (
+            <p className="start-counting small" role="status">
+              預備拍…{' '}
+              <button type="button" className="btn small" onClick={practice.start}>
+                取消預備拍
+              </button>
+            </p>
+          )}
+          {startScreen.mic && (
+            <p className="muted small">
+              用麥克風時「考（節奏）」不能判定：麥克風聽音高有延遲，抓不準早晚。要考節奏請接琴，或
+              <button type="button" className="link-btn" onClick={startScreen.changeInput}>
+                換輸入
+              </button>
+              。
+            </p>
+          )}
+          <div className="start-options">
+            <HandPicker state={practice} />
+            <span className="setup-pair" role="group" aria-label="開始速度">
+              <span className="tool-label">速度</span>
+              <span className="stage-step">
+                <button type="button" onClick={() => stepRate(-1)} disabled={rateIdx <= 0} aria-label="放慢">
+                  －
+                </button>
+                <span className="step-value">{rateText(rate)}</span>
+                <button type="button" onClick={() => stepRate(1)} disabled={rateIdx >= PLAYBACK_RATES.length - 1} aria-label="加快">
+                  ＋
+                </button>
+              </span>
+            </span>
+            {!startScreen.mic && (
+              <details className="start-rhythm-settings">
+                <summary className="small">考（節奏）的設定：判定、伴奏、延遲校準</summary>
+                <RhythmSettings state={practice} />
+              </details>
+            )}
+          </div>
+          <p className="muted small start-remember">這首的手、速度和上次選的學或考會記在這台裝置，下次開這首照舊。</p>
+          {startScreen.trial && (
+            <p className="practice-trial-note small" role="note">
+              <span className="trial-badge">試玩</span> 現在用螢幕鍵盤或電腦鍵盤彈：可以練，但成績不記錄（不存分數、段落熟練度與練習紀錄）。接上琴或用麥克風彈才會記錄。
+            </p>
+          )}
         </div>
+      ) : (
+        setupOnTop && (
+          // 練哪隻手與模式放在最上面自己一列（鋼琴練習頁）：切換時下面的按鈕不會跑位
+          <div className="practice-pick">
+            <PracticeSetup state={practice} />
+          </div>
+        )
       )}
       {stringInstrument && (
         <div className="practice-pick">
@@ -982,7 +1106,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         </span>
         <span className="view-bar-end">
         {!setupOnTop && <PracticeSetup state={practice} />}
-        {!practice.on && (
+        {!practice.on && !startScreen && (
           <button
             className="btn practice-btn"
             onClick={() => {
@@ -1000,7 +1124,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
             {practice.counting ? '取消預備拍' : '🎯 跟彈練習'}
           </button>
         )}
-        {practice.counting && <span className="muted small">預備拍…</span>}
+        {practice.counting && !startScreen && <span className="muted small">預備拍…</span>}
         <button className="btn score-btn" onClick={() => setScoreOpen(true)}>
           🎼 全譜
         </button>

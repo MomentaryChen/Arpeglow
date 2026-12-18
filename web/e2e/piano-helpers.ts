@@ -43,16 +43,58 @@ export { expect };
 /**
  * 第一次載入時設定成鋼琴模式（之後頁面裡的切換要留著，不能每次載入都蓋掉）。
  * consented：預先同意隱私權政策（搜尋、存跟彈分數都要先同意）。
+ * input：鋼琴練習頁（/midi）選好的輸入（yt2midi.pianoInput），按學或考時就不會先問。預設螢幕鍵盤（試玩，不計分）；
+ * 要測分數有沒有存，用 'midi' 加 ?midimock 的假琴（connectMockPiano、sendMock）。null = 不預設，測第一次的輸入選擇
  */
-export async function startAsPiano(page: Page, { consented = true }: { consented?: boolean } = {}) {
-  await page.addInitScript((consent) => {
-    try {
-      if (sessionStorage.getItem('e2e.seeded')) return;
-      sessionStorage.setItem('e2e.seeded', '1');
-      localStorage.setItem('yt2midi.instrument', 'piano');
-      if (consent) localStorage.setItem('yt2midi.consent', '1');
-    } catch {}
-  }, consented);
+export async function startAsPiano(
+  page: Page,
+  { consented = true, input = 'screen' }: { consented?: boolean; input?: 'midi' | 'mic' | 'screen' | null } = {},
+) {
+  await page.addInitScript(
+    ({ consent, choice }) => {
+      try {
+        if (sessionStorage.getItem('e2e.seeded')) return;
+        sessionStorage.setItem('e2e.seeded', '1');
+        localStorage.setItem('yt2midi.instrument', 'piano');
+        if (consent) localStorage.setItem('yt2midi.consent', '1');
+        if (choice) localStorage.setItem('yt2midi.pianoInput', choice);
+      } catch {}
+    },
+    { consent: consented, choice: input },
+  );
+}
+
+// ---------- 鋼琴練習頁（/midi） ----------
+
+/** 在「選一首曲子」開一個 MIDI 檔，等它成為這一頁的曲子 */
+export async function openMidiFile(page: Page, file: { name: string; buffer: Buffer }, title = file.name.replace(/\.midi?$/i, '')) {
+  await page.locator('.song-picker .dropzone input[type=file]').setInputFiles({ name: file.name, mimeType: 'audio/midi', buffer: file.buffer });
+  await expect(page.locator('.song-stage .midi-info .count')).toHaveText(title);
+}
+
+/** 開始畫面的兩個大按鈕：學（等待）／考（節奏） */
+export const learnButton = (page: Page) => page.getByRole('button', { name: /^學（等待）/ });
+export const testButton = (page: Page) => page.getByRole('button', { name: /^考（節奏）/ });
+
+/**
+ * 在「接琴與錄音」連接開發用的假琴（網址要帶 ?midimock），確認輸入選到「模擬鋼琴」後收起面板。
+ * 只有一台輸入時會自動選它
+ */
+export async function connectMockPiano(page: Page) {
+  const toggle = page.getByRole('button', { name: /接琴與錄音/ });
+  await toggle.click();
+  const device = page.getByRole('region', { name: '連接鋼琴' });
+  await device.getByRole('button', { name: '連接鋼琴 / 電子琴' }).click();
+  await expect(device.getByLabel('從琴彈進來（輸入）')).toHaveValue('mock-in');
+  await toggle.click();
+}
+
+/** 從假琴送一個 MIDI 訊息（timeStamp：performance.now() 的毫秒，不給就是現在） */
+export async function sendMock(page: Page, data: number[], timeStamp?: number) {
+  await page.evaluate(
+    ({ d, t }) => (window as unknown as { midiMock: { send(d: number[], t?: number): void } }).midiMock.send(d, t),
+    { d: data, t: timeStamp },
+  );
 }
 
 // ---------- 假的 /api ----------

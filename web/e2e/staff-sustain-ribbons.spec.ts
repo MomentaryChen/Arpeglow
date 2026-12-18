@@ -4,7 +4,7 @@
  * 所以譜上 C2 只印成四分音符；光帶要拉滿整小節。C5 跨小節拆成連結線，接下去那段不能再亮成「再彈一下」。
  * 一律無視窗；/api 用 page.route 擋掉。
  */
-import { expect, test, mockPianoApi, startAsPiano, SUSTAIN, sustainMidiFixture } from './piano-helpers';
+import { expect, test, mockPianoApi, startAsPiano, SUSTAIN, sustainMidiFixture, learnButton } from './piano-helpers';
 import type { Page } from '@playwright/test';
 
 /** 譜面預設每秒 180 px（StaffView 的 pxPerSec） */
@@ -19,7 +19,7 @@ async function openSustain(page: Page) {
   await mockPianoApi(page);
   await startAsPiano(page);
   await page.goto('/midi');
-  await page.locator('#midi-panel-file input[type=file][accept^=".mid"]').setInputFiles({ name: SUSTAIN.name, mimeType: 'audio/midi', buffer: sustainMidiFixture() });
+  await page.locator('.song-picker input[type=file][accept^=".mid"]').setInputFiles({ name: SUSTAIN.name, mimeType: 'audio/midi', buffer: sustainMidiFixture() });
   await expect(page.locator('.song-stage .midi-info .count')).toHaveText(SUSTAIN.title);
   const views = page.getByRole('group', { name: '顯示方式（可以多選）' });
   await views.getByLabel('五線譜').check();
@@ -96,7 +96,7 @@ const keyOf = (page: Page, pitch: number) =>
 test('跟彈時光帶跟著琴鍵：按著才填色，放開就停在放開的地方；另一隻手照播放位置填', async ({ page }) => {
   await openSustain(page);
   await page.getByRole('radiogroup', { name: '練習哪隻手' }).getByLabel('左手').check();
-  await page.getByRole('button', { name: '🎯 跟彈練習' }).click();
+  await learnButton(page).click();
   const practiceBar = page.getByRole('group', { name: '跟彈練習' });
   await expect(practiceBar).toContainText('1 / 6 組');
   await expect(practiceBar.locator('.practice-hint')).toContainText('等你彈：C2', { timeout: 10_000 });

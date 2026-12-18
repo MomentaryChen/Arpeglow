@@ -110,7 +110,8 @@ export function usePracticeLoop({ notes, duration, timing, songKey, practice, lo
 
   passRef.current = (p, reason, range) => {
     const rhythm = p instanceof RhythmPractice;
-    if (piano && sections.length) {
+    // 試玩（螢幕鍵盤、電腦鍵盤彈的）不記段落熟練度；自動加速照樣判
+    if (piano && sections.length && practice.counts()) {
       const scores = sectionPassScores(sections, p.steps, passOutcomes(p, reason === 'loop' && range ? range.b : undefined), rhythm);
       if (scores.length) record(p.hand, rhythm ? 'rhythm' : 'wait', scores);
     }

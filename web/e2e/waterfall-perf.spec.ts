@@ -74,7 +74,7 @@ async function openDense(page: Page, theme: 'dark' | 'light', effects?: 'simple'
   await page.addInitScript(instrument);
   await page.goto('/midi');
   await expect(page.locator('.fall canvas')).toBeVisible({ timeout: 20_000 });
-  await page.locator('#midi-panel-file input[type=file][accept^=".mid"]').setInputFiles({ name: 'dense.mid', mimeType: 'audio/midi', buffer: denseMidi() });
+  await page.locator('.song-picker input[type=file][accept^=".mid"]').setInputFiles({ name: 'dense.mid', mimeType: 'audio/midi', buffer: denseMidi() });
   await expect(page.getByText(/12,800 個音符/)).toBeVisible();
   await expect(page.locator('.fall canvas')).toBeVisible();
 }

@@ -69,13 +69,6 @@ function ensureRollInSavedViews(): boolean {
   }
 }
 
-/** 我的曲子在 MIDI 試聽的「開啟檔案」分頁：先把記住的分頁設成它（key 同 MidiPreviewPage.tsx 的 TAB_KEY） */
-function showMySongsTab() {
-  try {
-    localStorage.setItem('yt2midi.midiTab', 'file');
-  } catch {}
-}
-
 type SaveState = { kind: 'idle' | 'saving' | 'saved' } | { kind: 'error'; message: string };
 
 type Stage =
@@ -625,7 +618,7 @@ export default function TranscribePage() {
               {save.kind === 'saved' && !stringKind && (
                 <div className="muted small">
                   到{' '}
-                  <Link to="/midi" onClick={showMySongsTab}>
+                  <Link to="/midi">
                     練習
                   </Link>{' '}
                   的「我的曲子」開啟練習
