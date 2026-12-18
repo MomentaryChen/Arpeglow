@@ -69,3 +69,66 @@ test('public admin endpoints stay public when encoded', async () => {
   assert.equal(encoded.statusCode, plain.statusCode);
   await app.close();
 });
+
+test('search template preview requires an admin session (no YouTube call without login)', async () => {
+  const app = await build();
+  for (const url of ['/api/admin/search-templates/preview', '/api/%61dmin/search-templates/preview']) {
+    const res = await app.inject({
+      method: 'POST',
+      url,
+      headers: { 'content-type': 'application/json' },
+      payload: { instrument: 'piano', input: '晴天' },
+    });
+    assert.equal(res.statusCode, 401, url);
+    assert.equal(res.json().error, 'UNAUTHORIZED', url);
+  }
+  await app.close();
+});
+
+test('search template preview: logged-in admin gets the query without saving or calling YouTube', async () => {
+  const app = Fastify();
+  const fail = () => {
+    throw new Error('db write should not be used');
+  };
+  const { DEFAULT_SEARCH_TEMPLATES } = await import('./searchTemplates.js');
+  registerAdmin(app, {
+    // authenticate() 讀 session：直接回一個已登入的管理者
+    db: { enabled: true, exec: async () => ({ user: { username: 'admin' }, tokenHash: 'h' }), write: fail, tx: fail } as unknown as Db,
+    audit: { write: async () => {} } as unknown as Audit,
+    settings: { get: () => DEFAULT_SEARCH_TEMPLATES, getInt: () => 0 } as unknown as Settings,
+    adminToken: '',
+    trustProxy: false,
+    cookieSecure: true,
+    allowedOrigins: [],
+    secrets: { youtubeApiKey: true, adminToken: false, database: true },
+  });
+  await app.ready();
+  const post = (payload: unknown) =>
+    app.inject({
+      method: 'POST',
+      url: '/api/admin/search-templates/preview',
+      headers: { 'content-type': 'application/json', host: 'admin.test', origin: 'https://admin.test', cookie: 'yt2_admin_session=x' },
+      payload: payload as object,
+    });
+
+  let res = await post({ instrument: 'guitar', input: '晴天' });
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.json().query, '晴天 吉他 和弦');
+  assert.equal(res.json().isDefault, true);
+
+  const draft = JSON.parse(JSON.stringify(DEFAULT_SEARCH_TEMPLATES));
+  draft.guitar.append.zh = [{ word: '吉他譜', aliases: [] }];
+  res = await post({ instrument: 'guitar', input: '晴天', templates: draft });
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.json().query, '晴天 吉他譜');
+  assert.equal(res.json().liveQuery, '晴天 吉他 和弦');
+
+  draft.guitar.append.zh = [{ word: ' ', aliases: [] }];
+  res = await post({ instrument: 'guitar', input: '晴天', templates: draft });
+  assert.equal(res.statusCode, 400);
+  assert.equal(res.json().error, 'INVALID_VALUE');
+
+  assert.equal((await post({ instrument: 'bass', input: '晴天' })).json().error, 'BAD_INSTRUMENT');
+  assert.equal((await post({ instrument: 'piano', input: ' ' })).json().error, 'QUERY_REQUIRED');
+  await app.close();
+});

@@ -4,6 +4,8 @@ import type { Db } from './db.js';
 import { RateLimiter } from './limits.js';
 import { Audit, failedActor, writeAudit } from './audit.js';
 import { SettingError, type Settings } from './settings.js';
+import { parseSearchTemplates, previewSearchTemplate, TEMPLATE_INSTRUMENTS, TemplateError, type TemplateInstrument } from './searchTemplates.js';
+import { queryTerms } from './relevance.js';
 import {
   AdminStore,
   CHALLENGE_MAX_ATTEMPTS,
@@ -516,7 +518,8 @@ export function registerAdmin(app: FastifyInstance, o: AdminOptions) {
     throw err;
   };
 
-  app.put<{ Params: { key: string }; Body: { value?: unknown } }>('/api/admin/settings/:key', { bodyLimit: 4096 }, async (req, reply) => {
+  // 搜尋查詢範本（json）最多 6 KB（預設約 1 KB），所以這個路由放寬到 8 KB
+  app.put<{ Params: { key: string }; Body: { value?: unknown } }>('/api/admin/settings/:key', { bodyLimit: 8192 }, async (req, reply) => {
     try {
       return await settings.set(req.params.key, req.body?.value, actorOf(req), auditIpOf(req));
     } catch (err) {
@@ -531,6 +534,31 @@ export function registerAdmin(app: FastifyInstance, o: AdminOptions) {
       return settingError(reply, err);
     }
   });
+
+  // ---------- 搜尋查詢範本：試算（不打 YouTube、不花配額） ----------
+
+  app.post<{ Body: { instrument?: unknown; input?: unknown; templates?: unknown } }>(
+    '/api/admin/search-templates/preview',
+    { bodyLimit: 8192 },
+    async (req, reply) => {
+      const b = req.body ?? {};
+      const instrument = b.instrument;
+      if (typeof instrument !== 'string' || !(TEMPLATE_INSTRUMENTS as readonly string[]).includes(instrument)) {
+        return reply.code(400).send({ error: 'BAD_INSTRUMENT', message: '不支援的樂器' });
+      }
+      const input = typeof b.input === 'string' ? b.input.trim() : '';
+      if (!input) return reply.code(400).send({ error: 'QUERY_REQUIRED', message: '請輸入歌名或關鍵字' });
+      if (input.length > 100) return reply.code(400).send({ error: 'QUERY_TOO_LONG', message: '關鍵字太長（上限 100 字）' });
+      try {
+        // 沒帶 templates = 用目前生效的範本；帶了 = 試算還沒儲存的草稿
+        const templates = parseSearchTemplates(b.templates === undefined ? settings.get('searchTemplates') : b.templates);
+        return previewSearchTemplate(templates, instrument as TemplateInstrument, input, queryTerms);
+      } catch (err) {
+        if (err instanceof TemplateError) return reply.code(400).send({ error: 'INVALID_VALUE', message: err.message });
+        throw err;
+      }
+    },
+  );
 
   // ---------- 每小時清理 ----------
   const cleanup = () => {

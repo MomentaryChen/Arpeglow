@@ -1,6 +1,7 @@
 import { detectLicense, extractLinks, mentionsMidi, type ExtractedLink, type LicenseHint } from './links.js';
 import { queryTerms, scoreRelevance } from './relevance.js';
 import type { SearchProfile } from './searchProfiles.js';
+import { activeTemplates } from './searchTemplates.js';
 import type { SheetLink, SheetTier } from './sheetTiers.js';
 
 /** 測試時可用 YOUTUBE_API_BASE 指向假的 API 伺服器（執行時才讀，因為 .env 比模組晚載入） */
@@ -103,10 +104,12 @@ function formatDuration(iso?: string): string | null {
   return h ? `${h}:${pad(min)}:${pad(s)}` : `${min}:${pad(s)}`;
 }
 
-/** 使用者輸入的歌名若沒有 MIDI 相關字眼，自動補上 */
+/**
+ * 鋼琴的查詢：使用者輸入的歌名若沒有 MIDI 相關字眼，自動補上。
+ * 依目前生效的鋼琴範本（searchTemplates.ts，後台可以改）；預設範本與以前逐字相同
+ */
 export function buildQuery(input: string): string {
-  const q = input.trim();
-  return /midi|synthesia/i.test(q) ? q : `${q} midi`;
+  return activeTemplates().piano.buildQuery(input);
 }
 
 export async function searchMidiVideos(
@@ -123,7 +126,7 @@ export async function searchMidiVideos(
  */
 const PIANO: Pick<SearchProfile, 'buildQuery' | 'terms' | 'rank' | 'youtubeParams'> = {
   buildQuery,
-  terms: queryTerms,
+  terms: (input) => queryTerms(activeTemplates().piano.stripIgnored(input)),
   rank: (items) => sortRecommended(items),
 };
 

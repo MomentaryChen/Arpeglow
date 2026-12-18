@@ -66,6 +66,11 @@ Guitar and ukulele get their own practice pages: 「TAB 練習」 (`/tab`) is no
 
 - **YouTube links on `/transcribe` ask for consent first.** Opening `/transcribe?yt=<id>` without having agreed (a link pasted in guitar or ukulele mode, or a shared link in any mode) shows a 「開啟影片前，請先同意」 (agree before opening the video) step; nothing from YouTube is embedded or requested until the user agrees, and 取消 (cancel) drops `?yt=`. It shares the terms list (the `ConsentTerms` component, also used by the home-page dialog and 找譜) and the stored consent (`yt2midi.consent`) with search, so agreeing in either place counts for both. The consent version is unchanged.
 
+#### Admin and server
+
+- **Search query templates are editable in admin → 「設定」 (settings).** A new live setting `searchTemplates` (setting type `json`, validated server-side) holds, per instrument (piano, guitar, ukulele) and per input language (CJK input / other input), the ordered words appended to the user's search (each with aliases: a word is skipped when the input already contains it or an alias), and the words ignored when matching video titles. Admins type plain words; the server builds the regexes (escaped; CJK substring match, word boundaries on Latin letters, case-insensitive, NFKC). The editor has a 「試算」 (try it) box backed by `POST /api/admin/search-templates/preview`, which shows the query that would be sent without calling YouTube, a 「還原預設」 (restore default) button, and a warning before saving that new searches will hit YouTube again and use quota. Saves and resets are audited like other settings.
+- **Search cache keys carry a template version only when a template is edited.** With the built-in templates every query and cache key is byte-for-byte what it was, so deploying this keeps the existing cache; once an instrument's template differs from the default its keys gain `@<hash>:`, so results built with an old query or old ignore words are not served.
+
 ### Changed
 
 #### Guitar and ukulele
