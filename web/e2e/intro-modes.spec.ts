@@ -56,7 +56,7 @@ test('吉他模式的介紹頁：講和弦模式，段落外沒有 MIDI', async 
 test('烏克麗麗模式的介紹頁：跟著換成烏克麗麗', async ({ page }) => {
   await pickOnHome(page, '烏克麗麗');
   await page.goto('/intro');
-  await expect(page.getByText(/拿起烏克麗麗，跟著刷/)).toBeVisible();
+  await expect(page.getByText(/拿起烏克麗麗，邊彈邊唱/)).toBeVisible();
   await expect(page.locator('#start')).toContainText('4 根弦');
   expect(await textOutsideMidiSections(page)).not.toContain('MIDI');
 });

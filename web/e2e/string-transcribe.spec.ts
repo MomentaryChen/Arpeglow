@@ -100,9 +100,9 @@ for (const inst of INSTRUMENTS) {
     await expect(page.getByRole('heading', { level: 1, name: /音檔轉譜/ })).toBeVisible();
     await expect(gate(page)).toHaveCount(0);
     await expect(sourceGroup(page).getByRole('radio', { name: inst.guitarLabel })).toBeChecked();
-    // 鋼琴的說明與連結不出現：已經有檔案的人去 TAB 練習
+    // 鋼琴的說明與連結不出現：已經有檔案的人去 TAB 指彈
     await expect(page.locator('.tx-head')).not.toContainText('鋼琴');
-    await expect(page.locator('.tx-head .cross').getByRole('link', { name: 'TAB 練習' })).toHaveAttribute('href', '/tab');
+    await expect(page.locator('.tx-head .cross').getByRole('link', { name: 'TAB 指彈' })).toHaveAttribute('href', '/tab');
     await expect(page.locator('.tx-head').getByRole('link', { name: '練習', exact: true })).toHaveCount(0);
 
     // 換成「其他」不寫進鋼琴模式記住的選擇；重新整理後又從吉他開始
@@ -242,7 +242,7 @@ test.describe('真的跑模型', () => {
   test.describe.configure({ mode: 'serial' });
 
   for (const inst of INSTRUMENTS) {
-    test(`${inst.name}模式：轉完在這一頁用指板試聽，存到我的曲子就到 TAB 練習（${inst.strings} 弦）`, async ({ page }) => {
+    test(`${inst.name}模式：轉完在這一頁用指板試聽，存到我的曲子就到 TAB 指彈（${inst.strings} 弦）`, async ({ page }) => {
       test.slow();
       await setup(page, inst.id);
       await page.goto('/transcribe');

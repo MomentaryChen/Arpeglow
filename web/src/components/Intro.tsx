@@ -519,8 +519,18 @@ function ChordIntro({ name, profile }: { name: string; profile: InstrumentProfil
       <header className="intro-hero">
         <h1>認識 {name}</h1>
         <p className="lead">
-          {name} 陪你<strong>拿起{label}，跟著刷</strong>：看著和弦譜，照和弦圖按好，跟著節拍和刷法換和弦。
-          先用調音器把弦調準，從示範曲〈小星星〉開始，再貼上自己的和弦譜。免費、不用註冊，而且原始碼公開。
+          {profile.id === 'ukulele' ? (
+            <>
+              {name} 陪你<strong>拿起烏克麗麗，邊彈邊唱</strong>：看著和弦譜，照四根弦的和弦圖按好，跟著節拍和刷法換和弦。
+              每次彈之前先用調音器把弦調準，從示範曲〈小星星〉開始，再貼上自己的和弦譜。
+            </>
+          ) : (
+            <>
+              {name} 陪你<strong>拿起{label}，跟著刷</strong>：看著和弦譜，照和弦圖按好，跟著節拍和刷法換和弦；想彈旋律就照 TAB 譜指彈。
+              先用調音器把弦調準，從示範曲〈小星星〉開始，再貼上自己的和弦譜。
+            </>
+          )}
+          導覽列的「練習」裡有和弦跟彈和 TAB 指彈，練過的成績在「紀錄」。免費、不用註冊，而且原始碼公開。
         </p>
         <div className="intro-actions">
           <Link to="/chords" className="btn primary lg">
@@ -698,8 +708,8 @@ function ChordIntro({ name, profile }: { name: string; profile: InstrumentProfil
         <details>
           <summary>沒有譜，可以把錄音轉成譜嗎？</summary>
           <p>
-            可以。到<Link to="/tab">TAB 練習</Link>按「從音檔或 YouTube 轉譜」，上傳你有權使用的音檔，或貼上 YouTube 影片網址邊播邊錄下聲音，
-            在瀏覽器裡用 AI 轉譜（音檔不會上傳）。存到我的曲子後就直接在 TAB 練習用{label}練。轉譜還在原型階段，{label}獨奏、乾淨的錄音效果最好。
+            可以。到<Link to="/tab">TAB 指彈</Link>按「從音檔或 YouTube 轉譜」，上傳你有權使用的音檔，或貼上 YouTube 影片網址邊播邊錄下聲音，
+            在瀏覽器裡用 AI 轉譜（音檔不會上傳）。存到我的曲子後就直接在 TAB 指彈用{label}練。轉譜還在原型階段，{label}獨奏、乾淨的錄音效果最好。
           </p>
         </details>
         <details>

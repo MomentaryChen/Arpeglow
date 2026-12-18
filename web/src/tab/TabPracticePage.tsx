@@ -565,8 +565,8 @@ export default function TabPracticePage() {
       )}
 
       <p className="muted small credits">
-        TAB 檔用 <a href="https://www.alphatab.net/" target="_blank" rel="noreferrer">alphaTab</a>（MPL-2.0）讀取。找和弦譜在
-        <Link to="/chords">和弦練習</Link>，調弦用<Link to="/tuner">調音器</Link>，練過的成績在<Link to="/practice">練習紀錄</Link>。
+        TAB 檔用 <a href="https://www.alphatab.net/" target="_blank" rel="noreferrer">alphaTab</a>（MPL-2.0）讀取。和弦跟彈在
+        <Link to="/chords">練習</Link>，調弦用<Link to="/tuner">調音器</Link>，練過的成績在<Link to="/practice">練習紀錄</Link>。
       </p>
     </div>
   );

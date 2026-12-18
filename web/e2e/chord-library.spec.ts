@@ -16,13 +16,15 @@ test.beforeEach(async ({ page }) => {
 
 async function openHub(page: Page) {
   await page.getByRole('navigation', { name: '主要功能' }).getByRole('link', { name: '練習', exact: true }).click();
-  await expect(page.getByRole('heading', { level: 1, name: '和弦練習' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '練習', exact: true })).toBeVisible();
 }
 
 async function expectNoMidi(page: Page) {
   await expect(page.locator('body')).not.toContainText('MIDI');
 }
 
+/** 編輯頁上方的「練習 / 新增和弦譜」：回練習頁（/chords） */
+const crumb = (page: Page) => page.locator('.chord-crumb').getByRole('link', { name: '練習', exact: true });
 const sheetBox = (page: Page) => page.getByRole('textbox', { name: '和弦譜' });
 
 test('空的入口：示範曲、說明與新增按鈕，沒有 MIDI', async ({ page }) => {
@@ -75,7 +77,7 @@ test('新增、預覽（含看不懂的和弦）、儲存、出現在清單、�
   await expect(page.getByRole('textbox', { name: '歌名' })).toHaveValue('晚風小站');
   await expect(sheetBox(page)).toHaveValue(/\[Am\]燈光\[Xyz\]亮著/);
 
-  await page.getByRole('link', { name: '和弦練習' }).click();
+  await crumb(page).click();
   const item = page.getByTestId('sheet-item');
   await expect(item).toHaveCount(1);
   await expect(item).toContainText('晚風小站');
@@ -95,7 +97,7 @@ test('新增、預覽（含看不懂的和弦）、儲存、出現在清單、�
   await page.getByRole('textbox', { name: '歌名' }).fill('晚風小站（改）');
   await page.getByRole('button', { name: '儲存', exact: true }).click();
   await expect(page.getByText('已儲存在這台裝置上')).toBeVisible();
-  await page.getByRole('link', { name: '和弦練習' }).click();
+  await crumb(page).click();
   await expect(page.getByTestId('sheet-item')).toHaveCount(1);
   await expect(page.getByTestId('sheet-item')).toContainText('晚風小站（改）');
 
@@ -165,13 +167,13 @@ test('取消：有沒存的修改要先確認', async ({ page }) => {
 test('找不到的 id：說明並給回去的路', async ({ page }) => {
   await page.goto('/chords/edit?id=missing');
   await expect(page.getByText('找不到這份和弦譜')).toBeVisible();
-  await expect(page.getByRole('link', { name: '回和弦練習' })).toHaveAttribute('href', '/chords');
+  await expect(page.getByRole('link', { name: '回練習' })).toHaveAttribute('href', '/chords');
 });
 
 test('360px 手機版：不會橫向捲動，按鈕至少 44px', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto('/chords');
-  await expect(page.getByRole('heading', { level: 1, name: '和弦練習' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '練習', exact: true })).toBeVisible();
   const noOverflow = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   expect(await noOverflow()).toBe(true);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/hub-empty-360.png`, fullPage: true });
@@ -181,8 +183,8 @@ test('360px 手機版：不會橫向捲動，按鈕至少 44px', async ({ page }
   await sheetBox(page).fill('{key: G}\n副歌:\n[G]很長很長很長的一行歌詞[D]一直寫下去[Em]還沒結束[C]最後\n| G | D | Em | C |\n[Bad]錯');
   await expect(page.getByTestId('invalid-chords')).toBeVisible();
   expect(await noOverflow()).toBe(true);
-  const crumb = await page.getByRole('link', { name: '和弦練習' }).boundingBox();
-  expect(crumb!.height).toBeGreaterThanOrEqual(44);
+  const crumbBox = await crumb(page).boundingBox();
+  expect(crumbBox!.height).toBeGreaterThanOrEqual(44);
   for (const name of ['取消', '儲存', '儲存並練習', '升半音', '降半音', '匯入檔案']) {
     const box = await page.getByRole('button', { name, exact: true }).boundingBox();
     expect(box!.height, name).toBeGreaterThanOrEqual(44);
@@ -191,7 +193,7 @@ test('360px 手機版：不會橫向捲動，按鈕至少 44px', async ({ page }
 
   await page.getByRole('button', { name: '儲存', exact: true }).click();
   await expect(page.getByText('已儲存在這台裝置上')).toBeVisible();
-  await page.getByRole('link', { name: '和弦練習' }).click();
+  await crumb(page).click();
   await expect(page.getByTestId('sheet-item')).toHaveCount(1);
   expect(await noOverflow()).toBe(true);
   const item = page.getByTestId('sheet-item');
@@ -213,6 +215,6 @@ test('深色主題截圖（只在設定 CHORD_SHOTS 時）', async ({ page }) =>
   await sheetBox(page).fill('{key: G}\n{capo: 2}\n主歌:\n[G]晚風吹過[D]小小的窗\n[Em]燈光[Q7]亮著\n| C | D G |');
   await page.screenshot({ path: `${SHOTS}/editor-theme2-1280.png`, fullPage: true });
   await page.getByRole('button', { name: '儲存', exact: true }).click();
-  await page.getByRole('link', { name: '和弦練習' }).click();
+  await crumb(page).click();
   await page.screenshot({ path: `${SHOTS}/hub-theme2-1280.png`, fullPage: true });
 });
