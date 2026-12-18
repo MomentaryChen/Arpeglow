@@ -17,6 +17,7 @@ import {
 } from '@arpeglow/midi-core/lightTrail'; // pragma: allowlist secret
 import { useTheme, type Theme } from '../theme';
 import { fingerSong, type FingeredSpot, type Fingering } from './instrumentNotes';
+import { HIT_AT } from './tabLaneGame';
 import './lightTrail.css';
 
 /**
@@ -117,7 +118,7 @@ interface Props {
   paused?: boolean;
   /**
    * 判定區在寬度的哪裡（0–1）：彈中的音從這裡飛上去。
-   * 預設 0.18（設計稿）；TAB 捲軸改版後由整合時接上真正的位置。
+   * 預設跟 TAB 捲軸的判定線同一個位置（tabLaneGame 的 HIT_AT）。
    */
   hitX?: number;
 }
@@ -140,7 +141,7 @@ interface Flight {
  *
  * 畫法：一張 canvas 畫帶子（只在狀態變了才重畫），另一張蓋在上面（往下伸進跑道一點）只畫飛行中的球，有球在飛才跑 rAF。
  */
-export function LightTrail({ instrument, notes, fingering = null, sections, position, practice = null, paused = false, hitX = 0.18 }: Props) {
+export function LightTrail({ instrument, notes, fingering = null, sections, position, practice = null, paused = false, hitX = HIT_AT }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
   const bandRef = useRef<HTMLCanvasElement>(null);
   const flyRef = useRef<HTMLCanvasElement>(null);

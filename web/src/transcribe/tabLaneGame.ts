@@ -198,3 +198,6 @@ export function burstProgress(age: number): number | null {
 export function fxLive(fx: JudgeFx | null, now: number): boolean {
   return !!fx && now - fx.at < JUDGE_HOLD_MS + JUDGE_FADE_MS;
 }
+
+/** 判定線在 TAB 捲軸寬度的哪裡（設計稿 18%）。光軌（LightTrail）的音也從這裡飛上去 */
+export const HIT_AT = 0.18;

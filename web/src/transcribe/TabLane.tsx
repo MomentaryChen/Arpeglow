@@ -21,6 +21,7 @@ import {
   JudgeTracker,
   mapSteps,
   type JudgeFx,
+  HIT_AT,
 } from './tabLaneGame';
 
 /**
@@ -99,8 +100,6 @@ interface Props {
 
 /** 左邊弦號那一欄 */
 const GUTTER = 44;
-/** 判定線在跑道寬度的哪裡（設計稿 18%） */
-const HIT_AT = 0.18;
 /** 上面一條放和弦名稱 */
 const PAD_TOP = 30;
 const PAD_BOTTOM = 12;
