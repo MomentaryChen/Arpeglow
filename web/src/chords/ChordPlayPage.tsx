@@ -40,8 +40,12 @@ import { useStringOpen } from '../ukuleleStrings';
 import { recordOpen } from '../history/record';
 import { resolveSource, sourceFromSearch, type PlayableSource, type ResolveResult } from './playSource';
 import { sheetStore } from './sheetStore';
-import { ListenPanel, TimingBadge } from './ListenPanel';
+import { ListenSettings, ListenTally, TimingBadge } from './ListenPanel';
 import { usePracticeListen } from './practiceListen';
+import { useListenProbe } from './useListenProbe';
+import { PrepareCard, PrepareStatus } from '../prepare/PrepareCard';
+import { usePrepare, usePrepareTest, type PrepareProbe } from '../prepare/usePrepare';
+import type { TimingTally } from './listenTiming';
 import { onTimePct } from './listenTiming';
 import { notifyPracticeChange, practiceStore } from './practiceRecords';
 import { PracticeHistory } from './PracticeHistory';
@@ -270,6 +274,27 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
     pausePlayback: () => pauseRef.current(),
   });
   const micOn = listener.status !== 'off';
+
+  // 開始前準備：第一次整張打開，通過以後只留一行狀態燈。測試空弦時才在麥克風那一路上算音高
+  // 校準時刷的聲音不算測試
+  const prep = usePrepare(instrument, {
+    // 試聽不用麥克風：試聽時播放不收起準備卡
+    playing: playing && !listening,
+    micOn: listener.status === 'on' && listener.calib.phase !== 'running',
+    micError: !!listener.error,
+  });
+  const probeReading = useListenProbe(listener, prep.testing);
+  const probe: PrepareProbe = {
+    status: listener.status,
+    error: listener.error,
+    errorKind: listener.errorKind,
+    heard: listener.heard,
+    level: probeReading.level,
+    hz: probeReading.hz,
+    start: listener.startMic,
+    stop: listener.stopMic,
+  };
+  usePrepareTest(prep, probe);
   useEffect(() => setMicMutesChords(micOn && !settings.headphones), [micOn, settings.headphones]);
   useEffect(() => engine.setSafeClick(micOn), [engine, micOn]);
   changeRef.current = (index, beat) => {
@@ -294,6 +319,8 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tempo]);
 
+  /** 剛彈完的那一輪（開了麥克風、有判斷時）：彈完後顯示 */
+  const [lastRun, setLastRun] = useState<TimingTally | null>(null);
   // 練習紀錄：一次練習從按播放開始，暫停再繼續算同一次；彈完、換到試聽、離開頁面時存起來
   const session = useRef<{ startedAt: number; playedMs: number; since: number | null } | null>(null);
   const tempoRef = useRef(tempo);
@@ -313,6 +340,7 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
     const mic = listener.usedMic();
     const t = listener.takeTally();
     if (!s) return;
+    setLastRun(mic && t.onTime + t.early + t.late > 0 ? t : null);
     const record = {
       ...(source.kind === 'sheet' ? { sheetId: source.id } : { demoId: source.id }),
       title: source.title || '未命名的和弦譜',
@@ -351,6 +379,14 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
     return () => engine.dispose();
   }, [engine]);
   useEffect(() => engine.setBpm(tempo), [engine, tempo]);
+  // 「放慢再練」：速度換好（播放器與判斷都照新的速度）之後才開始，所以放在上面兩個 effect 後面
+  const pendingReplay = useRef(false);
+  const playRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    if (!pendingReplay.current) return;
+    pendingReplay.current = false;
+    playRef.current();
+  }, [tempo]);
   useEffect(() => engine.setMetronome(metronomeOn), [engine, metronomeOn]);
   useEffect(() => engine.setChordSound(chordSoundOn), [engine, chordSoundOn]);
   // 和弦聲刷的是畫面上的按法（移調、簡化之後），再加上移調夾：實際聽到的音高跟夾著移調夾彈出來的一樣
@@ -403,6 +439,14 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
     }
     beginRun(start, countIn);
     await engine.play(start, countIn);
+  };
+  playRef.current = () => void play();
+  const again = () => void play();
+  const slowDown = () => {
+    const next = clampTempo(tempo - TEMPO_STEP);
+    if (next === tempo) return;
+    pendingReplay.current = true;
+    setTempo(next);
   };
   /** 新的一輪：有預備拍時第一個和弦也要判斷（你知道什麼時候開始）；沒有就從下一個換和弦開始 */
   const beginRun = (start: number, countIn: number) => {
@@ -668,6 +712,20 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
     </div>
   );
 
+  // 開始前準備（試聽不用麥克風，不顯示）
+  const prepareCard = !listening && prep.view === 'full' && (
+    <PrepareCard prep={prep} probe={probe} onStart={() => void play()}>
+      <ListenSettings
+        listen={listener}
+        headphones={settings.headphones}
+        tolerance={settings.tolerance}
+        chordSoundWanted={settings.chordSound}
+        onHeadphones={(v) => updateSettings({ headphones: v })}
+        onTolerance={(v) => updateSettings({ tolerance: v })}
+      />
+    </PrepareCard>
+  );
+
   return (
     <div
       className={`cp-root cp${full ? ' is-full' : ''}${mobile && (playing || full) ? ' is-compact' : ''}`}
@@ -729,6 +787,7 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
       ) : (
         <div className="cp-layout">
           <div className="cp-main">
+            {!listening && <PrepareStatus prep={prep} probe={probe} extra={<ListenTally listen={listener} />} />}
             <section className="cp-stage" aria-label="現在與下一個和弦">
               <div className={`cp-now${counting ? ' is-counting' : ''}`}>
                 <div className="cp-now-label">{counting ? '準備' : '現在'}</div>
@@ -830,6 +889,8 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
               )}
             </div>
 
+            {/* 開始前準備：桌機放在播放鍵前面；手機的第一個畫面留給和弦與播放鍵，放在速度下面（上方的狀態燈會指過來） */}
+            {!mobile && prepareCard}
 
             <div className="cp-transport">
               <button type="button" className="cp-btn" onClick={restart} aria-label={loop ? '回到這段開頭' : '從頭開始'}>
@@ -877,18 +938,25 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
               {status}
             </p>
 
-            {/* 聽我彈：放在播放鍵下面，手機的第一個畫面留給和弦與播放鍵 */}
-            {!listening && (
-              <ListenPanel
-                listen={listener}
-                headphones={settings.headphones}
-                tolerance={settings.tolerance}
-                introSeen={settings.micIntroSeen}
-                chordSoundWanted={settings.chordSound}
-                onHeadphones={(v) => updateSettings({ headphones: v })}
-                onTolerance={(v) => updateSettings({ tolerance: v })}
-                onIntroSeen={() => updateSettings({ micIntroSeen: true })}
-              />
+            {mobile && prepareCard}
+
+            {finished && !listening && (
+              <div className="cp-after" data-testid="cp-after">
+                {lastRun && (
+                  <p className="cp-tally" data-testid="cp-last-run">
+                    這一輪換和弦：準 {lastRun.onTime}・早了 {lastRun.early}・晚了 {lastRun.late}
+                    {lastRun.missed ? `・沒聽到 ${lastRun.missed}` : ''}
+                  </p>
+                )}
+                <div className="cp-after-actions">
+                  <button type="button" className="btn primary" onClick={again} data-testid="cp-again">
+                    再練一次
+                  </button>
+                  <button type="button" className="btn" onClick={slowDown} disabled={tempo <= MIN_TEMPO} data-testid="cp-slower">
+                    放慢再練（{clampTempo(tempo - TEMPO_STEP)} BPM）
+                  </button>
+                </div>
+              </div>
             )}
 
             {!mobile && (

@@ -44,7 +44,12 @@ const loaded = new WeakSet<BaseAudioContext>();
  * 開始聽。onOnset 收到的 time 是 AudioContext 的時間（秒），還沒減掉延遲。
  * 失敗時丟 MicError。呼叫端一定要在不用的時候 stop()（換到試聽、離開頁面、切到背景）。
  */
-export async function startListening(ctx: AudioContext, onOnset: (o: Onset) => void): Promise<ListenHandle> {
+export async function startListening(
+  ctx: AudioContext,
+  onOnset: (o: Onset) => void,
+  /** 選用：原始取樣也交一份出去（準備卡的「撥一根空弦」量音高、音量用）；不改起音偵測 */
+  onSamples?: (samples: Float32Array, sampleRate: number) => void,
+): Promise<ListenHandle> {
   if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia)
     throw new MicError('unsupported', '這個瀏覽器沒有麥克風輸入。');
   let stream: MediaStream;
@@ -88,6 +93,7 @@ export async function startListening(ctx: AudioContext, onOnset: (o: Onset) => v
   const feed = (samples: Float32Array, frame: number) => {
     if (stopped) return;
     for (const o of detector.push(samples, frame)) onOnset(o);
+    onSamples?.(samples, ctx.sampleRate);
   };
 
   if (typeof AudioWorkletNode !== 'undefined' && ctx.audioWorklet) {

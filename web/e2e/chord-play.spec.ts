@@ -190,6 +190,17 @@ test('?id=：讀 IndexedDB 裡的和弦譜；看不懂的和弦顯示但跳過�
   await expect(page.getByTestId('cp-current')).toHaveText('Dm');
   // 彈完會停下來
   await expect(page.getByTestId('cp-status')).toHaveText(/彈完了/, { timeout: 8000 });
+  // 彈完：再練一次、放慢再練（慢一格速度，直接開始）
+  await expect(page.getByTestId('cp-again')).toBeVisible();
+  await expect(page.getByTestId('cp-slower')).toContainText('195 BPM');
+  await page.getByTestId('cp-slower').click();
+  await expect(page.getByTestId('cp-tempo')).toContainText('195');
+  await expect(player(page)).toHaveAttribute('data-playing', 'true');
+  await expect(page.getByTestId('cp-after')).toHaveCount(0);
+  await expect(page.getByTestId('cp-status')).toHaveText(/彈完了/, { timeout: 8000 });
+  await page.getByTestId('cp-again').click();
+  await expect(player(page)).toHaveAttribute('data-playing', 'true');
+  await expect(page.getByTestId('cp-tempo')).toContainText('195');
   await expectNoMidi(page);
 });
 
@@ -248,8 +259,8 @@ test('和弦聲開關：預設開著，關掉之後記在 yt2midi.chordPlay，�
   const toggle = page.getByRole('button', { name: /^和弦聲/ });
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   // 開關在節拍器旁邊
-  await expect(page.locator('.cp-toggle').nth(1)).toContainText('節拍器聲音');
-  await expect(page.locator('.cp-toggle').nth(2)).toContainText('和弦聲');
+  await expect(page.locator('.cp-settings .cp-toggle').nth(1)).toContainText('節拍器聲音');
+  await expect(page.locator('.cp-settings .cp-toggle').nth(2)).toContainText('和弦聲');
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('yt2midi.chordPlay') ?? '{}'));
