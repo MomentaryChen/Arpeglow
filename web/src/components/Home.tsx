@@ -66,7 +66,7 @@ export function Hero({
                 🎹
               </div>
               <h2>練習</h2>
-              <p>看著瀑布音符，用螢幕鍵盤、電腦鍵盤、麥克風或 MIDI 琴跟著彈。沒有檔案也能先練示範曲「歡樂頌」，並記下每次的正確率。</p>
+              <p>看著瀑布音符或五線譜，用螢幕鍵盤、電腦鍵盤、麥克風或 MIDI 琴跟著彈，彈對彈錯直接標在譜上。沒有檔案也能先練示範曲「歡樂頌」，並記下每次的正確率。</p>
               <Link to="/midi" className="btn">
                 開始練習 →
               </Link>
@@ -85,7 +85,7 @@ export function Hero({
                 🎙
               </div>
               <h2>音檔轉 MIDI</h2>
-              <p>上傳你有權使用的音檔，用 AI 在瀏覽器裡轉成 MIDI，可以試聽、比對原音再下載。檔案不會上傳到伺服器。</p>
+              <p>上傳你有權使用的音檔，或錄下 YouTube 影片的聲音（Beta），用 AI 在瀏覽器裡轉成 MIDI，可以試聽、比對原音再下載。聲音不會上傳到伺服器。</p>
               <Link to="/transcribe" className="btn">
                 開始轉譜 →
               </Link>
