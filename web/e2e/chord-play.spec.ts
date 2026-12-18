@@ -366,12 +366,14 @@ test('360px 試聽中：不會橫向捲動，仍看得到「試聽中」', async
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
-test('首頁：示範曲按鈕打開跟彈，貼上和弦譜打開編輯器', async ({ page }) => {
+test('首頁：示範曲按鈕打開跟彈；開始練習到練習頁，貼上和弦譜打開編輯器', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('link', { name: '開始練示範曲〈小星星〉' }).click();
   await expect(page).toHaveURL(/\/chords\/play\?demo=twinkle$/);
   await expect(page.getByRole('heading', { level: 1, name: '小星星' })).toBeVisible();
   await page.goto('/');
+  await page.locator('main').getByRole('link', { name: '開始練習', exact: true }).click();
+  await expect(page).toHaveURL(/\/chords$/);
   await page.getByRole('link', { name: '貼上和弦譜', exact: true }).click();
   await expect(page).toHaveURL(/\/chords\/edit$/);
 });

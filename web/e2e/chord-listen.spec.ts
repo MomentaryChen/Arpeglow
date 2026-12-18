@@ -177,7 +177,7 @@ test('試聽模式不開麥克風，也沒有「聽我彈」', async ({ page }) 
   expect((await mic(page)).gumCalls).toBe(0);
 });
 
-test('校準延遲 → 準 / 晚了 / 早了 → 存成練習紀錄，和弦練習首頁看得到', async ({ page }) => {
+test('校準延遲 → 準 / 晚了 / 早了 → 存成練習紀錄，練習頁看得到', async ({ page }) => {
   test.setTimeout(120_000);
   const OFFSET = 0.15;
   await fakeMic(page, OFFSET);
@@ -223,7 +223,7 @@ test('校準延遲 → 準 / 晚了 / 早了 → 存成練習紀錄，和弦練�
   await page.waitForTimeout(Math.max(0, 12_000 - (Date.now() - playedAt)));
   await page.getByTestId('cp-play').click();
   await page.getByRole('link', { name: '← 和弦譜' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: '和弦練習' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '練習', exact: true })).toBeVisible();
   expect((await mic(page)).states.every((s) => s === 'ended')).toBe(true);
   const line = page.locator('.chord-demo').getByTestId('practice-line');
   await expect(line).toContainText('上次練習 剛剛');

@@ -20,7 +20,9 @@ async function expectNoMidi(page: Page) {
 async function expectChordNav(page: Page) {
   await expect(nav(page).getByRole('link', { name: '練習', exact: true })).toHaveAttribute('href', '/chords');
   await expect(nav(page).getByRole('link', { name: '調音器' })).toHaveAttribute('href', '/tuner');
-  await expect(nav(page).getByRole('link', { name: '練習紀錄' })).toHaveCount(0);
+  await expect(nav(page).getByRole('link', { name: '紀錄', exact: true })).toHaveAttribute('href', '/practice');
+  // TAB 指彈在「練習」裡面，不另外放導覽列項目
+  await expect(nav(page).getByRole('link', { name: /TAB/ })).toHaveCount(0);
   await expect(nav(page).getByText('取得曲子')).toHaveCount(0);
 }
 
@@ -57,10 +59,12 @@ test('選吉他：導覽列與首頁換成和弦模式，沒有任何 MIDI，重
   await expect(page.getByRole('img', { name: /吉他 C 和弦/ })).toBeVisible();
   await expect(page.getByRole('img', { name: /吉他 F 和弦/ })).toBeVisible();
   await expect(page.getByRole('img', { name: /吉他 G 和弦/ })).toBeVisible();
+  await expect(page.locator('main').getByRole('link', { name: '開始練習', exact: true })).toHaveAttribute('href', '/chords');
+  await expect(page.locator('main').getByRole('link', { name: '開始練習', exact: true })).toHaveClass(/primary/);
   await expect(page.getByRole('link', { name: '開始練示範曲〈小星星〉' })).toHaveAttribute('href', '/chords/play?demo=twinkle');
-  await expect(page.getByRole('link', { name: '貼上和弦譜', exact: true })).toHaveAttribute('href', '/chords/edit');
-  await expect(page.getByRole('link', { name: '貼上和弦譜 →' })).toHaveAttribute('href', '/chords/edit');
-  await expect(page.getByRole('link', { name: '開始跟彈 →' })).toHaveAttribute('href', '/chords');
+  await expect(page.getByRole('link', { name: '先調音' })).toHaveAttribute('href', '/tuner');
+  // 練習頁已經有的入口（和弦跟彈、我的和弦譜、TAB 指彈）不在首頁再放一次卡片
+  await expect(page.getByRole('heading', { level: 2, name: 'TAB 指彈' })).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 2, name: '找譜' })).toBeVisible();
   await expect(page.getByRole('link', { name: '去找譜 →' })).toHaveAttribute('href', '/chords/find');
   await expect(page.getByText('製作中')).toHaveCount(0);
@@ -77,7 +81,7 @@ test('選吉他：導覽列與首頁換成和弦模式，沒有任何 MIDI，重
   // 練習連到 /chords 的和弦練習入口，也沒有 MIDI、也沒有找 MIDI 的搜尋框
   await nav(page).getByRole('link', { name: '練習', exact: true }).click();
   await expect(page).toHaveURL(/\/chords$/);
-  await expect(page.getByRole('heading', { level: 1, name: '和弦練習' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '練習', exact: true })).toBeVisible();
   await expect(page.getByRole('search')).toHaveCount(0);
   await expectNoMidi(page);
 });
@@ -105,8 +109,11 @@ test('頂部選單：鍵盤可操作，換成烏克麗麗再換回鋼琴', async
   await page.keyboard.press('ArrowDown');
   await expect(menu.getByRole('menuitemradio', { name: '烏克麗麗' })).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { level: 1, name: /拿起烏克麗麗，\s*跟著刷/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /拿起烏克麗麗，\s*邊彈邊唱/ })).toBeVisible();
   await expect(page.getByRole('img', { name: /烏克麗麗 C 和弦/ })).toBeVisible();
+  // 烏克麗麗：主要按鈕直接開示範曲，TAB 指彈只在下面提一行
+  await expect(page.getByRole('link', { name: '開始練示範曲〈小星星〉' })).toHaveClass(/primary/);
+  await expect(page.getByRole('link', { name: '試試 TAB 指彈 →' })).toHaveAttribute('href', '/tab?demo=1');
   await expectNoMidi(page);
 
   // 換回鋼琴：原本的首頁回來了，不再問「你彈什麼？」
