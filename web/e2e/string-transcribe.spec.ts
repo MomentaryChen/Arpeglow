@@ -108,14 +108,27 @@ test('鋼琴模式的轉譜頁不變：標題、來源樂器照上次的選擇�
   await expect(page.getByRole('form', { name: '從 YouTube 影片轉譜' })).toHaveCount(0);
 });
 
-test('吉他模式在轉譜頁停著換成鋼琴：來源樂器換回鋼琴模式記住的選擇', async ({ page }) => {
+test('在轉譜頁用頂部選單換樂器：留在這一頁，來源樂器換成新模式的預設', async ({ page }) => {
   await setup(page, 'guitar', { 'yt2midi.transcribeSource': 'other' });
   await page.goto('/transcribe');
   await expect(sourceGroup(page).getByRole('radio', { name: '吉他' })).toBeChecked();
-  await page.evaluate(() => localStorage.setItem('yt2midi.instrument', 'piano'));
-  await page.reload();
+  const instrumentButton = page.getByRole('button', { name: /^樂器：/ });
+
+  // 吉他 → 鋼琴：換回鋼琴模式記住的選擇
+  await instrumentButton.click();
+  await page.getByRole('menuitemradio', { name: '鋼琴' }).click();
+  await expect(page).toHaveURL(/\/transcribe$/);
   await expect(page.getByRole('heading', { level: 1, name: /音檔轉 MIDI/ })).toBeVisible();
   await expect(sourceGroup(page).getByRole('radio', { name: /其他/ })).toBeChecked();
+  await expect(gate(page)).toHaveCount(0);
+
+  // 鋼琴 → 烏克麗麗：又從吉他開始
+  await instrumentButton.click();
+  await page.getByRole('menuitemradio', { name: '烏克麗麗' }).click();
+  await expect(page).toHaveURL(/\/transcribe$/);
+  await expect(page.getByRole('heading', { level: 1, name: /音檔轉譜/ })).toBeVisible();
+  await expect(sourceGroup(page).getByRole('radio', { name: '吉他、烏克麗麗' })).toBeChecked();
+  expect(await page.evaluate(() => localStorage.getItem('yt2midi.transcribeSource'))).toBe('other');
 });
 
 test('吉他模式貼上 YouTube 網址：認不出來時提示；認得出來就開錄影片聲音的卡片', async ({ page }) => {
@@ -128,7 +141,8 @@ test('吉他模式貼上 YouTube 網址：認不出來時提示；認得出來�
   await expect(form.getByRole('alert')).toContainText('認不出這個網址');
   await expect(page).toHaveURL(/\/transcribe$/);
 
-  await input.fill(`https://youtu.be/${VIDEO_ID}?si=share`);
+  // 沒寫 https:// 也收（不能被瀏覽器的網址格式檢查擋掉）
+  await input.fill(`youtu.be/${VIDEO_ID}?si=share`);
   await expect(form.getByRole('alert')).toHaveCount(0);
   await form.getByRole('button', { name: '開啟影片' }).click();
   await expect(page).toHaveURL(new RegExp(`/transcribe\\?yt=${VIDEO_ID}$`));
@@ -168,7 +182,15 @@ test.describe('真的跑模型', () => {
       await expect(page.locator('.tab-lane')).toHaveAttribute('data-strings', String(inst.strings));
       await expect(page.locator('.note-edit-bar')).toHaveCount(0);
       await expect(page.locator('.result-bar')).not.toContainText('分左右手兩軌');
+      // 轉完就不再顯示貼網址的欄位
+      await expect(page.getByRole('form', { name: '從 YouTube 影片轉譜' })).toHaveCount(0);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/transcribe-${inst.id}-result.png`, fullPage: true });
+      // 手機寬度：結果列（較長的存檔按鈕）不會撐出橫向捲動
+      await page.setViewportSize({ width: 360, height: 800 });
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth))
+        .toBeLessThanOrEqual(0);
+      await page.setViewportSize({ width: 1280, height: 720 });
 
       await page.getByRole('button', { name: '🎸 存到我的曲子，用 TAB 練' }).click();
       await expect(page).toHaveURL(/\/tab\?song=[^&]+$/);

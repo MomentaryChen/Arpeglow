@@ -710,7 +710,7 @@ function ChordIntro({ name, profile }: { name: string; profile: InstrumentProfil
       <section id="piano">
         <h2>🎹 彈鋼琴？</h2>
         <p>
-          在最上面的「樂器」選單換成鋼琴，就會回到鋼琴模式：看著瀑布音符跟著彈，用 yt2MIDI 找 MIDI，或把音檔轉成 MIDI。
+          在最上面的「樂器」選單換成鋼琴，就會回到鋼琴模式：看著瀑布音符跟著彈，或用 yt2MIDI 找 MIDI。
           鋼琴模式的練習頁只練鋼琴；要把 MIDI 編成吉他、烏克麗麗彈得到的版本，請換到吉他或烏克麗麗模式，在「TAB 指彈」打開。
         </p>
       </section>

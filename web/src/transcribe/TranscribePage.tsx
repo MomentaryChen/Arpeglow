@@ -474,9 +474,6 @@ export default function TranscribePage() {
         })}
       </ol>
 
-      {/* 吉他、烏克麗麗模式沒有找 MIDI 的搜尋：貼上影片網址，開同一個錄影片聲音的卡片 */}
-      {stringKind && !ytTarget && <YouTubeLinkForm />}
-
       {ytTarget && (
         <YouTubeCapture
           key={ytTarget.videoId}
@@ -562,6 +559,9 @@ export default function TranscribePage() {
           </div>
         )}
       </section>
+
+      {/* 吉他、烏克麗麗模式沒有找 MIDI 的搜尋：貼上影片網址，開同一個錄影片聲音的卡片。轉完之後就不擋在結果前面 */}
+      {stringKind && !ytTarget && !(raw && audio) && <YouTubeLinkForm />}
 
       {raw && audio && (
         <section className="tx-card">
@@ -768,6 +768,8 @@ function YouTubeLinkForm() {
     <form
       className="tx-card yt-link-form"
       aria-label="從 YouTube 影片轉譜"
+      // 沒寫 https:// 的網址（youtu.be/…）、只有影片 ID 也要收：不用瀏覽器的網址格式檢查
+      noValidate
       onSubmit={(e) => {
         e.preventDefault();
         const id = parseYouTubeInput(value);
