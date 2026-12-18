@@ -6,7 +6,7 @@
  * - 彈完這一組：換下一組，彈過的符頭留淡綠
  * 一律無視窗；console.error / pageerror 一律判失敗。
  */
-import { expect, test, midiFixture, mockPianoApi, startAsPiano, TWO_HANDS } from './piano-helpers';
+import { expect, test, midiFixture, mockPianoApi, startAsPiano, TWO_HANDS, learnButton } from './piano-helpers';
 import type { Locator, Page } from '@playwright/test';
 
 const key = (page: Page, pitch: number) =>
@@ -37,14 +37,13 @@ test('五線譜跟彈回饋：彈一半的和弦逐個符頭變綠、錯音畫�
   await page.addInitScript(() => localStorage.setItem('yt2midi.theme', 'dark'));
   await page.goto('/midi');
   await expect(page.locator('.song-stage .midi-info .count')).toContainText('歡樂頌');
-  await page.getByRole('button', { name: '換一首' }).click();
-  await page.locator('#midi-panel-file .dropzone input[type=file]').setInputFiles({ name: TWO_HANDS.name, mimeType: 'audio/midi', buffer: midiFixture() });
+  await page.locator('.song-picker .dropzone input[type=file]').setInputFiles({ name: TWO_HANDS.name, mimeType: 'audio/midi', buffer: midiFixture() });
   await expect(page.locator('.song-stage .midi-info .count')).toHaveText(TWO_HANDS.title);
   await page.getByRole('radiogroup', { name: '練習哪隻手' }).getByLabel('雙手').check();
   await page.getByRole('group', { name: '顯示方式（可以多選）' }).getByLabel('五線譜').check();
   await expect(page.locator('.staff-svg svg').first()).toBeVisible();
 
-  await page.getByRole('button', { name: '🎯 跟彈練習' }).click();
+  await learnButton(page).click();
   await expect(bar(page)).toContainText('1 / 4 組');
   await expect(bar(page).locator('.practice-hint')).toContainText('等你彈：C3 C4', { timeout: 10_000 });
 
@@ -99,13 +98,12 @@ async function openTwoHands(page: Page, init?: () => void) {
   if (init) await page.addInitScript(init);
   await page.goto('/midi');
   await expect(page.locator('.song-stage .midi-info .count')).toContainText('歡樂頌');
-  await page.getByRole('button', { name: '換一首' }).click();
-  await page.locator('#midi-panel-file .dropzone input[type=file]').setInputFiles({ name: TWO_HANDS.name, mimeType: 'audio/midi', buffer: midiFixture() });
+  await page.locator('.song-picker .dropzone input[type=file]').setInputFiles({ name: TWO_HANDS.name, mimeType: 'audio/midi', buffer: midiFixture() });
   await expect(page.locator('.song-stage .midi-info .count')).toHaveText(TWO_HANDS.title);
   await page.getByRole('radiogroup', { name: '練習哪隻手' }).getByLabel('雙手').check();
   await page.getByRole('group', { name: '顯示方式（可以多選）' }).getByLabel('五線譜').check();
   await expect(page.locator('.staff-svg svg').first()).toBeVisible();
-  await page.getByRole('button', { name: '🎯 跟彈練習' }).click();
+  await learnButton(page).click();
   await expect(bar(page)).toContainText('1 / 4 組');
 }
 

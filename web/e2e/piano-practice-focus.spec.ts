@@ -5,7 +5,7 @@
  */
 import type { Page } from '@playwright/test';
 import tonejs from '@tonejs/midi';
-import { expect, test, mockPianoApi, startAsPiano } from './piano-helpers';
+import { expect, test, mockPianoApi, startAsPiano, learnButton } from './piano-helpers';
 
 const { Midi } = tonejs;
 
@@ -31,7 +31,7 @@ async function openFocus(page: Page, theme?: 'dark' | 'light') {
   await page.goto('/midi');
   await expect(page.locator('.song-stage .midi-info .count')).toContainText('歡樂頌');
   await page.getByRole('button', { name: '滿版' }).click();
-  await page.getByRole('button', { name: '🎯 跟彈練習' }).click();
+  await learnButton(page).click();
   const top = page.getByRole('group', { name: '跟彈練習' });
   await expect(top).toContainText(/1 \/ \d+ 組/);
   // 五線譜延後載入、排好、放大之後才量
@@ -153,7 +153,7 @@ test.describe('桌機 1440×900', () => {
     await drawer.getByRole('button', { name: '結束練習' }).click();
     await expect(drawer).toHaveCount(0);
     await expect(page.locator('.practice-focus')).toHaveCount(0);
-    await page.getByRole('button', { name: '🎯 跟彈練習' }).click();
+    await learnButton(page).click();
     await expect(page.locator('.preview.practice-focus')).toBeVisible();
   });
 
@@ -199,7 +199,7 @@ test.describe('桌機 1440×900', () => {
     await startAsPiano(page);
     await page.goto('/midi');
     await expect(page.locator('.song-stage .midi-info .count')).toContainText('歡樂頌');
-    await page.getByRole('button', { name: '🎯 跟彈練習' }).click();
+    await learnButton(page).click();
     await expect(page.locator('.practice-focus')).toHaveCount(0);
     await page.getByRole('group', { name: '跟彈練習' }).getByRole('button', { name: '專注練習' }).click();
     await expect(page.locator('.preview.practice-focus')).toBeVisible();
@@ -216,14 +216,13 @@ test.describe('桌機 1440×900', () => {
     await startAsPiano(page);
     await page.goto('/midi');
     await expect(page.locator('.song-stage .midi-info .count')).toContainText('歡樂頌');
-    await page.getByRole('button', { name: '換一首' }).click();
-    await page.locator('#midi-panel-file .dropzone input[type=file]').setInputFiles({ name: 'two-sections.mid', mimeType: 'audio/midi', buffer: sectionsFixture() });
+    await page.locator('.song-picker .dropzone input[type=file]').setInputFiles({ name: 'two-sections.mid', mimeType: 'audio/midi', buffer: sectionsFixture() });
     await expect(page.locator('.song-stage .midi-info .count')).toHaveText('two-sections');
     await page.getByRole('radiogroup', { name: '練習哪隻手' }).getByLabel('右手').check();
     await page.getByRole('checkbox', { name: '自動加速' }).check();
     await page.getByRole('group', { name: /^段落熟練度/ }).getByRole('button', { name: /^第 2 段/ }).click();
     await page.getByRole('button', { name: '滿版' }).click();
-    await page.getByRole('button', { name: '🎯 跟彈練習' }).click();
+    await learnButton(page).click();
     await expect(page.locator('.preview.practice-focus')).toBeVisible();
     // 記下專注版面有沒有離開過（離開再回來會重排整條譜）
     await page.evaluate(() => {
@@ -283,7 +282,7 @@ test.describe('桌機 1440×900', () => {
     await gear.click();
     await drawer.getByRole('button', { name: '結束練習' }).click();
     await expect(page.locator('.practice-focus')).toHaveCount(0);
-    await page.getByRole('button', { name: '🎯 跟彈練習' }).click();
+    await learnButton(page).click();
     await expect(page.locator('.practice-focus .fall canvas')).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem('yt2midi.focusWaterfall'))).toBe('1');
     expect(await views()).toBe(before);
@@ -295,7 +294,7 @@ test.describe('桌機 1440×900', () => {
     await page.reload();
     await expect(page.locator('.song-stage .midi-info .count')).toContainText('歡樂頌');
     await page.getByRole('button', { name: '滿版' }).click();
-    await page.getByRole('button', { name: '🎯 跟彈練習' }).click();
+    await learnButton(page).click();
     await expect(page.locator('.preview.practice-focus')).toBeVisible();
     await expect(page.locator('.fall')).toHaveCount(0);
   });

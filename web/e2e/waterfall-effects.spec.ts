@@ -47,7 +47,7 @@ test('吉他模式用 TAB 捲軸，不顯示簡潔特效開關', async ({ page }
 async function openDense(page: import('@playwright/test').Page) {
   await page.goto('/midi');
   await expect(page.locator('.fall canvas')).toBeVisible({ timeout: 20_000 });
-  await page.locator('#midi-panel-file input[type=file][accept^=".mid"]').setInputFiles({ name: 'dense.mid', mimeType: 'audio/midi', buffer: denseMidi() });
+  await page.locator('.song-picker input[type=file][accept^=".mid"]').setInputFiles({ name: 'dense.mid', mimeType: 'audio/midi', buffer: denseMidi() });
   await expect(page.getByText(/12,800 個音符/)).toBeVisible();
 }
 

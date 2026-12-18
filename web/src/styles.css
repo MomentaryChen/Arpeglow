@@ -775,10 +775,6 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 .midi-info-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .midi-info-actions .rec-dot { margin-left: 6px; }
 /* 換曲面板跟在曲名下面、播放器上面。有曲子時用曲名旁的按鈕開關，summary 只留給讀屏 */
-.song-stage > .midi-source > summary::-webkit-details-marker { display: none; }
-.song-stage > .midi-source > summary::marker { content: ''; }
-.song-stage > .midi-source > summary:not(.sr-only) { cursor: pointer; font-weight: 600; }
-.song-stage > .midi-source[open] { margin-bottom: 16px; }
 .tx-head + .tx-card { margin-top: 22px; }
 .tx-head .cross { margin-top: 10px; font-size: 14px; color: var(--muted); }
 .params { margin-top: 14px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); }
@@ -1180,15 +1176,53 @@ body:has(.preview.stage-full) { overflow: hidden; }
   body:has(.score-paper) .score-paper svg [fill='none'] { fill: none !important; }
 }
 
-/* MIDI 試聽：開啟檔案 / 彈奏・錄音 分頁 */
-.midi-tabs { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
-.midi-tabs .seg { margin: 0; padding: 0; flex-wrap: nowrap; }
-.midi-tabs .seg button { min-height: 38px; padding: 0 16px; font-size: 14px; }
-.midi-tabs .seg .rec-dot { width: 8px; height: 8px; }
-.midi-status-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); font-size: 12px; cursor: pointer; }
-.midi-status-chip:hover { border-color: var(--border-strong); color: var(--text); }
-.midi-status-chip.on { color: var(--text); }
-/* 我的曲子：在「開啟檔案」分頁、拖曳區旁邊；窄螢幕排到下方 */
+/* 鋼琴練習頁（/midi）：上面選曲子，下面是這首的開始畫面 */
+.song-picker { margin-bottom: 16px; }
+.song-picker-title { margin: 0 0 12px; font-size: 16px; }
+.song-stage { scroll-margin-top: 12px; }
+.midi-play-panel { margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+/* 輸入狀態燈：練習區最上面，點了打開輸入選擇 */
+.input-light { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; max-width: 100%; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+.input-light:hover { border-color: var(--border-strong); color: var(--text); }
+.input-light.on { color: var(--text); }
+.input-light-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 輸入選擇（第一次按學或考、或點狀態燈） */
+.input-chooser { margin-bottom: 16px; padding: 14px; border: 1px solid var(--accent); border-radius: 14px; background: var(--bg); }
+.input-chooser-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.input-chooser h2 { margin: 0; font-size: 17px; }
+.input-chooser h2:focus { outline: none; }
+.input-chooser > p { margin: 6px 0 0; }
+.input-nomidi { margin: 10px 0 0 !important; padding: 8px 10px; border-radius: 10px; background: var(--accent-soft); color: var(--text); }
+.input-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 12px; }
+.input-option { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); }
+.input-option.current { border-color: var(--accent); }
+.input-option h3 { margin: 0; font-size: 15px; }
+.input-option p { margin: 0; line-height: 1.6; }
+.input-confirm { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0; }
+/* 開始畫面：學（等待）／考（節奏）兩個大按鈕、手、速度 */
+.start-screen { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.start-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.start-mode { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 72px; padding: 12px 16px; border: 2px solid var(--border); border-radius: 14px; background: var(--panel); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.start-mode:hover:not(:disabled) { border-color: var(--accent); }
+.start-mode.last { border-color: var(--accent); background: var(--accent-soft); }
+.start-mode:disabled { opacity: 0.5; cursor: not-allowed; }
+.start-mode-title { font-size: 18px; font-weight: 700; }
+.start-mode-hint { font-size: 13px; color: var(--muted); }
+.start-options { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; }
+.start-options .stage-step button { min-width: 30px; min-height: 30px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--text); cursor: pointer; }
+.start-options .step-value { min-width: 3.4em; text-align: center; font-variant-numeric: tabular-nums; font-size: 13px; }
+.start-rhythm-settings { flex-basis: 100%; }
+.start-rhythm-settings summary { cursor: pointer; color: var(--muted); }
+.start-rhythm-settings .practice-setup { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.start-screen p { margin: 0; }
+@media (max-width: 480px) {
+  .start-modes { grid-template-columns: 1fr; }
+  .start-options .setup-pair { white-space: normal; flex-wrap: wrap; }
+}
+/* 試玩（鋼琴用螢幕鍵盤、電腦鍵盤彈）：不計分 */
+.trial-badge { display: inline-block; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.practice-trial-note { margin: 8px 0; }
+/* 我的曲子：拖曳區旁邊；窄螢幕排到下方 */
 .midi-file-body.with-songs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 320px); gap: 14px; align-items: stretch; }
 .midi-file-body.with-songs .dropzone { display: flex; align-items: center; justify-content: center; }
 @media (max-width: 760px) { .midi-file-body.with-songs { grid-template-columns: 1fr; } }
@@ -1211,7 +1245,6 @@ body:has(.preview.stage-full) { overflow: hidden; }
 /* 吉他、烏克麗麗練習搬家的提示（只出現一次） */
 .practice-moved p { margin: 0; }
 .practice-moved-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.midi-chips { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .my-songs-note { margin-top: auto !important; padding-top: 4px; }
 .midi-device.embedded { padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
 /* 連接鋼琴（Web MIDI） */
@@ -1262,6 +1295,7 @@ body:has(.preview.stage-full) { overflow: hidden; }
 .practice-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--accent); background: var(--accent-soft); font-size: 14px; }
 .practice-title { font-size: 14px; }
 .practice-hint { font-weight: 600; color: var(--accent-text); }
+.practice-hint-slot { visibility: hidden; font-weight: 600; }
 .practice-actions { display: inline-flex; gap: 8px; margin-left: auto; }
 .practice-result { margin-bottom: 10px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--ok-border); background: var(--ok-bg); }
 .practice-result-title { font-weight: 700; margin-bottom: 8px; color: var(--ok-text); }
@@ -1508,6 +1542,8 @@ body:has(.preview.stage-full) { overflow: hidden; }
 .practice-pick .practice-setup { display: flex; flex-wrap: wrap; align-items: center; }
 .preview.stage-full > .practice-pick,
 .preview:fullscreen > .practice-pick { flex: none; margin-bottom: 8px; }
+.preview.stage-full > .start-screen,
+.preview:fullscreen > .start-screen { flex: none; margin-bottom: 8px; }
 
 /* 吉他、烏克麗麗的 TAB 捲軸：在瀑布的位置。高度配合指板，讓整個舞台跟鋼琴（瀑布＋鍵盤）差不多高，換樂器時頁面不跳 */
 /* TAB 跑道（節奏遊戲）：上面是 canvas，下面一條細的資訊列（分數、連擊、這一段準確率、顯示手指） */

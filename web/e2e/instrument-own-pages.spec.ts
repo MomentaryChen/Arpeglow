@@ -131,7 +131,7 @@ for (const inst of STRINGS) {
     await seed(page, { 'yt2midi.instrument': 'piano' });
     await page.goto('/midi');
     await expect(page.locator('.fall canvas')).toBeVisible({ timeout: 20_000 });
-    await page.locator('#midi-panel-file input[type=file][accept^=".mid"]').setInputFiles({ name: 'scale.mid', mimeType: 'audio/midi', buffer: midiBytes() });
+    await page.locator('.song-picker input[type=file][accept^=".mid"]').setInputFiles({ name: 'scale.mid', mimeType: 'audio/midi', buffer: midiBytes() });
     // 存好了（換曲面板收起來了，按鈕在 DOM 裡）
     await expect(page.locator('.my-song[title="開啟 scale.mid"]')).toHaveCount(1);
 

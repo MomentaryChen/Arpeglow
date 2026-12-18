@@ -3,7 +3,7 @@
  * 開了自動加速，循環的每一輪都判，連續兩輪沒錯快 5%、彈錯慢回 5%，原速連續兩輪沒錯就「這段練好了」。
  * 用滑鼠點螢幕鍵盤（等待模式）彈。一律無視窗。
  */
-import { expect, test, mockPianoApi, startAsPiano } from './piano-helpers';
+import { connectMockPiano, expect, test, mockPianoApi, sendMock, startAsPiano, learnButton, testButton } from './piano-helpers';
 import type { Page } from '@playwright/test';
 import tonejs from '@tonejs/midi';
 
@@ -34,17 +34,24 @@ const cell = (page: Page, n: number) => strip(page).getByRole('button', { name: 
 const coach = (page: Page) => bar(page).getByRole('status', { name: '自動加速' });
 const speed = (page: Page) => page.getByRole('group', { name: '播放速度' }).locator('.step-value');
 
-async function openSong(page: Page) {
-  await page.goto('/midi');
+async function openSong(page: Page, path = '/midi') {
+  await page.goto(path);
   await expect(page.locator('.song-stage .midi-info .count')).toContainText('歡樂頌');
-  await page.getByRole('button', { name: '換一首' }).click();
-  await page.locator('#midi-panel-file .dropzone input[type=file]').setInputFiles({ name: `${TITLE}.mid`, mimeType: 'audio/midi', buffer: sectionsFixture() });
+  await page.locator('.song-picker .dropzone input[type=file]').setInputFiles({ name: `${TITLE}.mid`, mimeType: 'audio/midi', buffer: sectionsFixture() });
   await expect(page.locator('.song-stage .midi-info .count')).toHaveText(TITLE);
   await page.getByRole('radiogroup', { name: '練習哪隻手' }).getByLabel('右手').check();
 }
 
-/** 彈一輪第 1 段（C4 D4 E4 F4）；wrongBefore 有給就在那個音之前先按錯一個 C♯4 */
-async function playSection1(page: Page, wrongBefore?: string) {
+/**
+ * 彈一輪第 1 段（C4 D4 E4 F4）；wrongBefore 有給就在那個音之前先按錯一個 C♯4。
+ * mock：用假琴（?midimock）彈，算分；沒給就點螢幕鍵盤（試玩：自動加速照樣判，段落熟練度不記）
+ */
+async function playSection1(page: Page, wrongBefore?: string, mock = false) {
+  const press = async (pitch: number) => {
+    if (!mock) return key(page, pitch).click();
+    await sendMock(page, [0x90, pitch, 100]);
+    await sendMock(page, [0x80, pitch, 0]);
+  };
   for (const [pitch, name] of [
     [60, 'C4'],
     [62, 'D4'],
@@ -52,8 +59,8 @@ async function playSection1(page: Page, wrongBefore?: string) {
     [65, 'F4'],
   ] as const) {
     await expect(bar(page).locator('.practice-hint')).toContainText(`等你彈：${name}`, { timeout: 10_000 });
-    if (wrongBefore === name) await key(page, 61).click();
-    await key(page, pitch).click();
+    if (wrongBefore === name) await press(61);
+    await press(pitch);
   }
 }
 
@@ -72,13 +79,16 @@ test('段落熱度條：兩段都是灰的；點一段把 A–B 設在那一段�
   await expect(page.getByRole('button', { name: 'A 0:02' })).toBeVisible();
   await expect(page.getByRole('button', { name: /^B 0:0\d$/ })).toBeVisible();
 
-  await page.getByRole('radiogroup', { name: '跟彈模式' }).getByLabel('節奏').check();
+  // 按「考（節奏）」：熱度條換成準時率；結束之後回到開始畫面，熱度條照上次選的（考）
+  await testButton(page).click();
+  await expect(strip(page)).toHaveAttribute('aria-label', '段落熟練度（節奏模式的準時率）');
+  await bar(page).getByRole('button', { name: '結束練習' }).click();
   await expect(strip(page)).toHaveAttribute('aria-label', '段落熟練度（節奏模式的準時率）');
 
   // 自動加速預設關著：跟彈時練習列不顯示
-  await page.getByRole('radiogroup', { name: '跟彈模式' }).getByLabel('等待').check();
   await expect(page.getByRole('checkbox', { name: '自動加速' })).not.toBeChecked();
-  await page.getByRole('button', { name: '🎯 跟彈練習' }).click();
+  await learnButton(page).click();
+  await expect(strip(page)).toHaveAttribute('aria-label', '段落熟練度（等待模式的正確率）');
   await expect(bar(page)).toBeVisible();
   await expect(coach(page)).toHaveCount(0);
   await expect(bar(page).locator('.coach-status')).toHaveCount(0);
@@ -86,8 +96,10 @@ test('段落熱度條：兩段都是灰的；點一段把 A–B 設在那一段�
 
 test('自動加速：×0.75 連續兩輪沒錯加快到 ×0.8，彈錯一輪慢回 ×0.75；段落記下這三輪的正確率', async ({ page }) => {
   await mockPianoApi(page);
-  await startAsPiano(page);
-  await openSong(page);
+  // 段落熟練度只記用琴彈的（螢幕鍵盤是試玩）：用假琴
+  await startAsPiano(page, { input: 'midi' });
+  await openSong(page, '/midi?midimock');
+  await connectMockPiano(page);
 
   await page.getByRole('group', { name: '播放速度' }).getByRole('button', { name: '放慢' }).click();
   await expect(speed(page)).toHaveText('×0.75');
@@ -96,18 +108,18 @@ test('自動加速：×0.75 連續兩輪沒錯加快到 ×0.8，彈錯一輪慢�
   await expect(page.getByRole('button', { name: 'A 0:00' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'B 0:02' })).toBeVisible();
 
-  await page.getByRole('button', { name: '🎯 跟彈練習' }).click();
+  await learnButton(page).click();
   await expect(coach(page)).toContainText('自動加速 ×0.75');
   await expect(coach(page)).toContainText('連續 0 / 2 輪沒錯');
 
-  await playSection1(page);
+  await playSection1(page, undefined, true);
   await expect(coach(page)).toContainText('連續 1 / 2 輪沒錯', { timeout: 10_000 });
-  await playSection1(page);
+  await playSection1(page, undefined, true);
   await expect(coach(page)).toContainText('加快到 ×0.8', { timeout: 10_000 });
   await expect(coach(page)).toContainText('（從 ×0.75 開始）');
   await expect(speed(page)).toHaveText('×0.8');
 
-  await playSection1(page, 'D4');
+  await playSection1(page, 'D4', true);
   await expect(coach(page)).toContainText('彈錯了，放慢到 ×0.75', { timeout: 10_000 });
   await expect(speed(page)).toHaveText('×0.75');
   // 循環中沒有成績卡
@@ -129,8 +141,7 @@ test('自動加速：×0.75 連續兩輪沒錯加快到 ×0.8，彈錯一輪慢�
 
   // 重新整理之後熱度條還在（存在這台裝置）
   await page.reload();
-  await page.getByRole('button', { name: '換一首' }).click();
-  await page.locator('#midi-panel-file .dropzone input[type=file]').setInputFiles({ name: `${TITLE}.mid`, mimeType: 'audio/midi', buffer: sectionsFixture() });
+  await page.locator('.song-picker .dropzone input[type=file]').setInputFiles({ name: `${TITLE}.mid`, mimeType: 'audio/midi', buffer: sectionsFixture() });
   await expect(page.locator('.song-stage .midi-info .count')).toHaveText(TITLE);
   await expect(cell(page, 1)).toHaveAccessibleName(/正確率 93%/);
   await expect(page.getByRole('checkbox', { name: '自動加速' })).toBeChecked();
@@ -142,7 +153,7 @@ test('自動加速：原速連續兩輪沒錯就「這段練好了」', async ({
   await openSong(page);
   await expect(speed(page)).toHaveText('原速');
   await page.getByRole('checkbox', { name: '自動加速' }).check();
-  await page.getByRole('button', { name: '🎯 跟彈練習' }).click();
+  await learnButton(page).click();
   await expect(bar(page).locator('.coach-status')).toContainText('設好 A–B 循環');
 
   await cell(page, 1).click();
@@ -159,7 +170,7 @@ test('自動加速：循環包含最後一組時，每一輪練完不出成績�
   await openSong(page);
   await page.getByRole('checkbox', { name: '自動加速' }).check();
   await cell(page, 2).click();
-  await page.getByRole('button', { name: '🎯 跟彈練習' }).click();
+  await learnButton(page).click();
   await expect(coach(page)).toContainText('連續 0 / 2 輪沒錯');
   for (const [pitch, name] of [
     [67, 'G4'],
@@ -190,17 +201,10 @@ async function openRhythm(page: Page) {
   });
   await page.goto('/midi?midimock');
   await expect(page.locator('.song-stage .midi-info .count')).toContainText('歡樂頌');
-  await page.getByRole('button', { name: '換一首' }).click();
-  await page.locator('#midi-panel-file .dropzone input[type=file]').setInputFiles({ name: `${TITLE}.mid`, mimeType: 'audio/midi', buffer: sectionsFixture() });
+  await page.locator('.song-picker .dropzone input[type=file]').setInputFiles({ name: `${TITLE}.mid`, mimeType: 'audio/midi', buffer: sectionsFixture() });
   await expect(page.locator('.song-stage .midi-info .count')).toHaveText(TITLE);
-  await page.getByRole('button', { name: '換一首' }).click();
-  await page.getByRole('tab', { name: /彈奏 \/ 錄音/ }).click();
-  await page.getByRole('button', { name: '連接鋼琴 / 電子琴' }).click();
-  await page.getByRole('region', { name: '連接鋼琴' }).getByLabel('從琴彈進來（輸入）').selectOption({ label: '模擬鋼琴（開發用）' });
-  await expect(page.locator('.midi-status-chip.on')).toContainText('已連接：模擬鋼琴（開發用）');
-  await page.getByRole('button', { name: '收合' }).click();
+  await connectMockPiano(page);
   await page.getByRole('radiogroup', { name: '練習哪隻手' }).getByLabel('右手').check();
-  await page.getByRole('radiogroup', { name: '跟彈模式' }).getByLabel('節奏').check();
 }
 
 /**
@@ -268,15 +272,15 @@ async function rhythmPasses(page: Page, passes: [number, number | null][]): Prom
 
 test('節奏模式的自動加速：提早一點彈 A 上的第一個音也算準；兩輪沒錯快到 ×0.8，漏彈一輪慢回 ×0.75', async ({ page }) => {
   const calls = await mockPianoApi(page);
-  await startAsPiano(page);
+  await startAsPiano(page, { input: 'midi' });
   await openRhythm(page);
   await page.getByRole('group', { name: '播放速度' }).getByRole('button', { name: '放慢' }).click();
   await expect(speed(page)).toHaveText('×0.75');
   await page.getByRole('checkbox', { name: '節拍器' }).check();
   await page.getByRole('checkbox', { name: '自動加速' }).check();
   await cell(page, 1).click();
+  await testButton(page).click();
   await expect(strip(page)).toHaveAttribute('aria-label', '段落熟練度（節奏模式的準時率）');
-  await page.getByRole('button', { name: '🎯 跟彈練習' }).click();
   await expect(coach(page)).toContainText('自動加速 ×0.75');
 
   const snaps = await rhythmPasses(page, [
@@ -300,4 +304,17 @@ test('節奏模式的自動加速：提早一點彈 A 上的第一個音也算�
   await bar(page).getByRole('button', { name: '結束練習' }).click();
   await expect(page.locator('.practice-result')).toHaveCount(0);
   expect(calls.sessions).toHaveLength(0);
+});
+
+test('螢幕鍵盤（試玩）練完一輪：自動加速照樣判，段落熟練度不記', async ({ page }) => {
+  await mockPianoApi(page);
+  await startAsPiano(page);
+  await openSong(page);
+  await page.getByRole('checkbox', { name: '自動加速' }).check();
+  await cell(page, 1).click();
+  await learnButton(page).click();
+  await playSection1(page);
+  await expect(coach(page)).toContainText('連續 1 / 2 輪沒錯', { timeout: 10_000 });
+  await expect(cell(page, 1)).toHaveAccessibleName(/還沒練過$/);
+  expect(await page.evaluate(() => localStorage.getItem('yt2midi.sectionMastery'))).toBeNull();
 });

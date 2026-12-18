@@ -32,8 +32,7 @@ async function openFixture(page: Page) {
   await startAsPiano(page);
   await page.goto('/midi');
   await expect(page.locator('.song-stage .midi-info .count')).toContainText('歡樂頌');
-  await page.getByRole('button', { name: '換一首' }).click();
-  await page.locator('#midi-panel-file input[type=file]').first().setInputFiles({ name: TWO_HANDS.name, mimeType: 'audio/midi', buffer: midiFixture() });
+  await page.locator('.song-picker input[type=file]').first().setInputFiles({ name: TWO_HANDS.name, mimeType: 'audio/midi', buffer: midiFixture() });
   await expect(page.locator('.song-stage .midi-info .count')).toHaveText(TWO_HANDS.title);
 }
 
@@ -169,8 +168,7 @@ test.describe('調號跟著移調', () => {
     await startAsPiano(page);
     await page.goto('/midi');
     await expect(page.locator('.song-stage .midi-info .count')).toContainText('歡樂頌');
-    await page.getByRole('button', { name: '換一首' }).click();
-    await page.locator('#midi-panel-file input[type=file]').first().setInputFiles({ name: 'f-major.mid', mimeType: 'audio/midi', buffer: fMajorFixture() });
+    await page.locator('.song-picker input[type=file]').first().setInputFiles({ name: 'f-major.mid', mimeType: 'audio/midi', buffer: fMajorFixture() });
     await expect(page.locator('.song-stage .midi-info .count')).toHaveText('f-major');
     await names(page).getByRole('button', { name: '字母（C D E）' }).click();
     await page.getByRole('group', { name: '顯示方式（可以多選）' }).getByLabel('五線譜').check();

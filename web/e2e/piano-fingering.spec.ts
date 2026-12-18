@@ -3,7 +3,7 @@
  * 跟彈的「等你彈」在音名後面標手指，重新整理後保留。移調後跟著重算（升半音後 C♯4 不用姆指）。
  * 跟音名一起開也都畫得出來。一律無視窗；/api 用 page.route 擋掉。console.error / pageerror 一律判失敗（piano-helpers.ts）。
  */
-import { expect, test, midiFixture, mockPianoApi, startAsPiano, TWO_HANDS } from './piano-helpers';
+import { expect, test, midiFixture, mockPianoApi, startAsPiano, TWO_HANDS, learnButton } from './piano-helpers';
 import type { Page } from '@playwright/test';
 
 const fingerButton = (page: Page) => page.getByRole('button', { name: '指法', exact: true });
@@ -42,14 +42,13 @@ async function openFixture(page: Page) {
   await page.addInitScript(recordFingerDraws);
   await page.goto('/midi');
   await expect(page.locator('.song-stage .midi-info .count')).toContainText('歡樂頌');
-  await page.getByRole('button', { name: '換一首' }).click();
-  await page.locator('#midi-panel-file input[type=file]').first().setInputFiles({ name: TWO_HANDS.name, mimeType: 'audio/midi', buffer: midiFixture() });
+  await page.locator('.song-picker input[type=file]').first().setInputFiles({ name: TWO_HANDS.name, mimeType: 'audio/midi', buffer: midiFixture() });
   await expect(page.locator('.song-stage .midi-info .count')).toHaveText(TWO_HANDS.title);
 }
 
 async function practiceRight(page: Page) {
   await page.getByRole('radiogroup', { name: '練習哪隻手' }).getByLabel('右手').check();
-  await page.getByRole('button', { name: '🎯 跟彈練習' }).click();
+  await learnButton(page).click();
   await expect(bar(page)).toContainText('1 / 4 組');
 }
 
