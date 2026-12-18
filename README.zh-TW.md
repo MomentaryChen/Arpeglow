@@ -42,11 +42,11 @@ pnpm workspaces：
 
 | 資料夾 | 內容 |
 |---|---|
-| `web/` | React 前端：搜尋、音檔轉 MIDI（`web/src/transcribe/`，含模型與 Web Worker）、MIDI 預覽、練習、管理後台，以及只能在瀏覽器跑的部分（Web MIDI 存取、IndexedDB「我的曲子」儲存） |
-| `packages/midi-core/` | `@arpeglow/midi-core`：不依賴 DOM 的 MIDI 與練習邏輯（跟彈練習、樂譜、時間與速度、錄音、MIDI 匯出／解析／輸出排程、曲子雜湊、MIDI 訊息解析與裝置管理、「我的曲子」邏輯）。純 TypeScript、不用任何瀏覽器 API，型別檢查時不載入 DOM 函式庫，所以網頁版和開發中的手機 App 可以共用。詳見[它的 README](packages/midi-core/README.md) |
+| `web/` | React 前端：搜尋、音檔轉 MIDI（`web/src/transcribe/`，含模型與 Web Worker）、MIDI 預覽與鋼琴練習、和弦（`web/src/chords/`）、TAB 練習（`web/src/tab/`）、調音器（`web/src/tuner/`）、登入與同步、管理後台，以及只能在瀏覽器跑的部分（Web MIDI 存取、IndexedDB 儲存） |
+| `packages/midi-core/` | `@arpeglow/midi-core`：不依賴 DOM 的 MIDI 與練習邏輯（跟彈練習、節奏判定、樂譜、時間與速度、錄音、MIDI 匯出／解析／輸出排程、曲子雜湊、MIDI 訊息解析與裝置管理、「我的曲子」邏輯、和弦譜與和弦按法、定弦、弦樂器編曲、TAB 遊戲的計分與光軌排版）。純 TypeScript、不用任何瀏覽器 API，型別檢查時不載入 DOM 函式庫，所以網頁版和開發中的手機 App 可以共用。詳見[它的 README](packages/midi-core/README.md) |
 | `server/` | Fastify 後端：YouTube 搜尋、快取、使用紀錄、練習紀錄、管理 API、migration |
 | `infra/` | 部署與本機 PostgreSQL 用的 Dockerfile 與 Docker Compose 檔 |
-| `docs/` | 設計文件（`docs/admin-design.md`、`docs/mobile-version.md`） |
+| `docs/` | 設計文件（`docs/admin-design.md`、`docs/account-sync-design.md`、`docs/mobile-version.md`、`docs/oauth-setup.md`）、備份與還原手冊（`docs/runbooks/`）、研究筆記（`docs/research/`）與介紹頁的示範短片（`docs/demo/`） |
 
 ## 為什麼後端選 Node.js
 
@@ -101,7 +101,7 @@ pnpm exec playwright install chromium   # 第一次：下載瀏覽器
 pnpm --filter ./web test:e2e           # 無視窗執行；HTML 報告在 web/playwright-report（不會自動開啟）
 ```
 
-目前只有首頁載入的冒煙測試，功能測試之後再加。CI 的 `e2e` job 跑同一個指令，失敗時上傳報告。
+測試涵蓋鋼琴、和弦、TAB、調音器、轉譜與錄下 YouTube 影片聲音的頁面，測試資料在測試裡產生（`?midimock` 與 `?micmock` 代替 MIDI 裝置與麥克風）。CI 的 `e2e` job 跑同一個指令，失敗時上傳報告。
 
 ## 正式部署（Docker Compose）
 

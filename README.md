@@ -42,11 +42,11 @@ pnpm workspaces:
 
 | Folder | Contents |
 |---|---|
-| `web/` | The React frontend: search, audio to MIDI (`web/src/transcribe/`, including the model and Web Worker), MIDI preview, practice, admin console, and the browser-only parts (Web MIDI access, IndexedDB "my songs" storage) |
-| `packages/midi-core/` | `@arpeglow/midi-core`: the DOM-free MIDI and practice logic (practice, score, timing, tempo, recording, MIDI export / parsing / output scheduling, song keys, MIDI message parsing and device hub, "my songs" logic). Pure TypeScript with no browser APIs, type-checked without the DOM library, so it can be shared by the web app and the mobile app in development. See [its README](packages/midi-core/README.md) |
+| `web/` | The React frontend: search, audio to MIDI (`web/src/transcribe/`, including the model and Web Worker), MIDI preview and piano practice, chords (`web/src/chords/`), TAB practice (`web/src/tab/`), the tuner (`web/src/tuner/`), sign-in and sync, the admin console, and the browser-only parts (Web MIDI access, IndexedDB storage) |
+| `packages/midi-core/` | `@arpeglow/midi-core`: the DOM-free MIDI and practice logic (practice, rhythm judging, score, timing, tempo, recording, MIDI export / parsing / output scheduling, song keys, MIDI message parsing and device hub, "my songs" logic, chord sheets and shapes, tunings, string arrangement, the TAB game score and light-trail layout). Pure TypeScript with no browser APIs, type-checked without the DOM library, so it can be shared by the web app and the mobile app in development. See [its README](packages/midi-core/README.md) |
 | `server/` | The Fastify backend: YouTube search, caching, usage tracking, practice scores, admin API, migrations |
 | `infra/` | Dockerfile and Docker Compose files for deployment and local PostgreSQL |
-| `docs/` | Design notes (`docs/admin-design.md`, `docs/mobile-version.md`) |
+| `docs/` | Design notes (`docs/admin-design.md`, `docs/account-sync-design.md`, `docs/mobile-version.md`, `docs/oauth-setup.md`), backup and restore runbooks (`docs/runbooks/`), research notes (`docs/research/`) and the introduction page's demo clips (`docs/demo/`) |
 
 ## Why Node.js for the backend
 
@@ -101,7 +101,7 @@ pnpm exec playwright install chromium   # once, downloads the browser
 pnpm --filter ./web test:e2e           # headless; the HTML report goes to web/playwright-report (not opened automatically)
 ```
 
-Right now there is only a smoke test that the home page loads; feature tests will follow. CI runs the same command in the `e2e` job and uploads the report when it fails.
+The specs cover the piano, chords, TAB, tuner, transcription and YouTube recording pages, with fixtures generated in the tests (`?midimock` and `?micmock` stand in for a MIDI device and the microphone). CI runs the same command in the `e2e` job and uploads the report when it fails.
 
 ## Production deployment (Docker Compose)
 
