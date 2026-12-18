@@ -7,6 +7,9 @@ import { beatToSec, keySpec, type Timing } from '@arpeglow/midi-core/timing';
 import { useTheme } from '../theme';
 import { extentOfMeasures, staffBoxScale, stripGeometry, STRIP_SCALE as S, type StaffExtent, type StripGeometry } from './staffLayout';
 import { staffFingerKey, staffFingerMap } from './pianoFingers';
+import { matchHeads, type StaffName } from './staffHeadMatch';
+import StaffFeedback from './StaffFeedback';
+import { RhythmPractice } from '@arpeglow/midi-core/rhythm';
 
 /** 時間 0（或第一小節開頭，如果比較早）前面留的空間（px），放第一個音的升降記號 */
 const LEAD = 30;
@@ -40,6 +43,14 @@ const PALETTE = {
     blend: 'lighter' as GlobalCompositeOperation,
     num: '#6b7387',
     finger: '#fbbf24',
+    // 跟彈回饋：彈對的符頭、這一輪彈過的符頭（淡綠）、等你彈的光圈與音名、按錯的幽靈符頭
+    hit: '#4ade80',
+    played: 'rgba(74,222,128,0.5)',
+    cur: 'drop-shadow(0 0 4px rgba(245,247,255,0.55))',
+    ring: '#f5f7ff',
+    name: '#f5f7ff',
+    nameHalo: '#0b0d17',
+    wrong: '#f87171',
   },
   light: {
     bg: 'var(--panel)',
@@ -58,6 +69,13 @@ const PALETTE = {
     blend: 'source-over' as GlobalCompositeOperation,
     num: '#8a91a3',
     finger: '#b45309',
+    hit: '#16a34a',
+    played: 'rgba(22,163,74,0.55)',
+    cur: 'none',
+    ring: '#2563eb',
+    name: '#0f1115',
+    nameHalo: '#ffffff',
+    wrong: '#dc2626',
   },
 };
 type Colors = (typeof PALETTE)['dark'];
@@ -68,9 +86,34 @@ interface Strip {
   /** 時間 0 在 SVG 裡的 x（px） */
   lead: number;
   /** 依開始時間排序的音符（秒），用來把正在響 / 已經彈過的音變色 */
-  events: { start: number; end: number; el: SVGElement | undefined; pitches: number[]; ys: number[] }[];
+  events: StripEvent[];
   /** 點譜面可以跳到的時間（秒，排序過）：每個音的開始和每小節的開頭 */
   targets: number[];
+  /** 這一行譜第 line 條線（VexFlow 的 line，1 = 最下面那條）的 y（px）：錯音的幽靈符頭、加線用 */
+  lineY: (staff: StaffName, line: number) => number;
+}
+
+interface StripEvent {
+  start: number;
+  end: number;
+  el: SVGElement | undefined;
+  pitches: number[];
+  ys: number[];
+  staff: StaffName;
+  /** 每個符頭（由低到高）：跟彈時一個一個變色 */
+  heads: StaffHead[];
+}
+
+/** 譜上的一個符頭。x、y 是符頭中心在 SVG 裡的位置（px） */
+export interface StaffHead {
+  pitch: number;
+  staff: StaffName;
+  x: number;
+  y: number;
+  /** 符頭自己的 <g class="vf-notehead"> */
+  el: SVGElement | undefined;
+  /** 整個音符的 <g class="vf-stavenote"> */
+  note: SVGElement | undefined;
 }
 
 /**
@@ -232,6 +275,8 @@ function renderStrip(
       start: qSec(d.ev.start),
       end: qSec(d.ev.start + d.ev.dur),
       el: d.note.getSVGElement(),
+      staff: d.staff,
+      heads: headsOf(d.ev, d.note, d.staff, xOf(qSec(d.ev.start)) * S),
       // 每個符頭的音高和 y（px），由低到高：碰到播放線時在符頭上放小煙火
       pitches: [...d.ev.pitches].sort((a, b) => a - b),
       ys: d.note
@@ -243,7 +288,28 @@ function renderStrip(
   const targets = [...new Set([...events.map((e) => e.start), ...measures.map((m) => qSec(m.start))])]
     .filter((t) => t >= 0)
     .sort((a, b) => a - b);
-  return { width, lead, events, targets };
+  return { width, lead, events, targets, lineY: (staff, line) => staves[staff].getYForNote(line) * S };
+}
+
+/** 每個符頭的音高、位置和 SVG 元素，由低到高。noteHeads 照建立時 keys 的順序（= ev.pitches 的順序） */
+function headsOf(ev: ScoreEvent, note: StaveNote, staff: StaffName, cx: number): StaffHead[] {
+  const ys = note.getYs();
+  const noteEl = note.getSVGElement();
+  const heads = note.noteHeads;
+  return ev.pitches
+    .map((pitch, k) => {
+      const head = heads[k];
+      let x = cx;
+      try {
+        // 二度音程的符頭會被擠到符桿另一邊，用符頭自己的位置
+        const box = head?.getBoundingBox();
+        if (box) x = (box.getX() + box.getW() / 2) * S;
+      } catch {
+        // 沒有位置就用這個音的時間
+      }
+      return { pitch, staff, x, y: (ys[k] ?? ys[0]) * S, el: head?.getSVGElement(), note: noteEl };
+    })
+    .sort((a, b) => a.pitch - b.pitch);
 }
 
 /** 左側固定的譜號區：大譜表連接線 + 高低音譜號 + 調號 + 拍號。回傳寬度（px） */
@@ -327,7 +393,7 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
   const [clefW, setClefW] = useState(80);
   const [strip, setStrip] = useState<Strip | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const lit = useRef<Map<SVGElement, 'on' | 'past'>>(new Map());
+  const lit = useRef<Map<SVGElement, 'on' | 'past' | 'cur'>>(new Map());
   /** 滑鼠所在位置會跳到的時間（秒），顯示成一條虛線讓人點之前就知道 */
   const [hover, setHover] = useState<number | null>(null);
   const theme = useTheme();
@@ -418,19 +484,28 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
     glide.current = false;
   }, [position, pxPerSec, viewW, strip]);
 
-  // 正在響的音變綠、彈過的音變淡
+  // 跟彈：每一組對到譜上的符頭（一個一個符頭對，和弦可以分在兩行譜、量化後可以偏左偏右一點）
+  const match = useMemo(() => (strip && practice ? matchHeads(strip.events, practice.steps, practice.hand) : null), [strip, practice]);
+  const step = practice?.current ?? null;
+  /** 等待模式、播放線停在這一組等你彈 */
+  const waiting = !!(practice && step && !(practice instanceof RhythmPractice) && position >= step.waitAt - 1e-3);
+  const curHeads = waiting && match ? (match.stepHeads[practice!.idx] ?? []) : null;
+
+  // 正在響的音變綠、彈過的音變淡。跟彈停著等的那一組維持原本的顏色（cur），彈對的符頭才一個一個變綠
   useEffect(() => {
     if (!strip) return;
     const prev = lit.current;
-    const now = new Map<SVGElement, 'on' | 'past'>();
+    const now = new Map<SVGElement, 'on' | 'past' | 'cur'>();
     for (const ev of strip.events) {
       if (ev.start > position + 1e-3) break;
       if (ev.el) now.set(ev.el, ev.end > position + 1e-3 ? 'on' : 'past');
     }
+    // 譜上的音對齊到拍子，這一組有的符頭會在播放線右邊一點點：一樣算這一組
+    for (const h of curHeads ?? []) if (h.note) now.set(h.note, 'cur');
     for (const [el, cls] of prev) if (now.get(el) !== cls) el.classList.remove(cls);
     for (const [el, cls] of now) if (prev.get(el) !== cls) el.classList.add(cls);
     lit.current = now;
-  }, [strip, position]);
+  }, [strip, position, curHeads]);
 
   // 小煙火：音符碰到播放線（練習時是彈對）那一下，在符頭上爆開。畫在蓋在譜上的 canvas，有火花時才跑 rAF
   const fxRef = useRef<HTMLCanvasElement>(null);
@@ -488,6 +563,12 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
       rg.addColorStop(1, `rgba(${col.spark},0)`);
       g.fillStyle = rg;
       g.fillRect(r.x - rad, r.y - rad, rad * 2, rad * 2);
+      // 外面再擴散一圈細細的光環
+      g.strokeStyle = `rgba(${col.spark},${0.8 * (1 - t)})`;
+      g.lineWidth = 1.5;
+      g.beginPath();
+      g.arc(r.x, r.y, 9 + 26 * t, 0, TAU);
+      g.stroke();
     }
     f.rings.length = keep;
     keep = 0;
@@ -590,7 +671,15 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
 
   return (
     // data-fifths：畫出來的調號（升記號數，負數是降記號），e2e 拿來對照琴鍵上的音名
-    <div className="roll staff" data-fifths={timing.fifths} style={{ ['--staff-on' as string]: c.on, ['--staff-past' as string]: c.past, ['--staff-bg' as string]: c.bg, ['--staff-glow' as string]: c.glow }}>
+    <div className="roll staff" data-fifths={timing.fifths} style={{
+        ['--staff-on' as string]: c.on,
+        ['--staff-past' as string]: c.past,
+        ['--staff-bg' as string]: c.bg,
+        ['--staff-glow' as string]: c.glow,
+        ['--staff-hit' as string]: c.hit,
+        ['--staff-played' as string]: c.played,
+        ['--staff-cur' as string]: c.cur,
+      }}>
       <div className="roll-tools">
         <span className="view-title">
           五線譜 <span className="muted small hint">譜面往左流到綠線時彈奏，點譜面可以跳到該位置</span>
@@ -629,6 +718,21 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
         >
           <div style={{ width: contentW, height: layout.height, position: 'relative' }}>
             <div ref={stripRef} className="staff-svg" style={{ left: origin - (strip?.lead ?? LEAD) }} />
+            {strip && practice && match && (
+              <StaffFeedback
+                practice={practice}
+                match={match}
+                waiting={waiting}
+                left={origin - strip.lead}
+                width={strip.width}
+                height={layout.height}
+                gap={10 * S}
+                stepX={strip.lead + (step?.waitAt ?? 0) * pxPerSec}
+                fifths={timing.fifths}
+                lineY={strip.lineY}
+                colors={c}
+              />
+            )}
             <div className="staff-hit" aria-hidden />
             {hover !== null && Math.abs(hover - position) > 1e-3 && (
               <div

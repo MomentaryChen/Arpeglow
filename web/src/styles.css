@@ -676,6 +676,15 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 .staff-svg .past path, .staff-svg .past rect { fill: var(--staff-past); stroke: var(--staff-past); }
 .staff-svg .on .vf-staff-finger text { fill: var(--staff-on); }
 .staff-svg .past .vf-staff-finger text { fill: var(--staff-past); }
+/* 跟彈回饋：停著等的那一組維持原色、彈對的符頭一個一個變綠、這一輪彈過的符頭留淡綠；光圈、音名、幽靈符頭在 .staff-feedback */
+.staff-svg .cur { filter: var(--staff-cur, none); }
+.staff-svg .vf-notehead.hd-hit path { fill: var(--staff-hit); stroke: var(--staff-hit); }
+.staff-svg .past .vf-notehead.hd-played path { fill: var(--staff-played); stroke: var(--staff-played); }
+.staff-feedback { position: absolute; top: 0; overflow: visible; pointer-events: none; }
+.staff-feedback text { font-family: system-ui, sans-serif; font-weight: 700; stroke-width: 3px; paint-order: stroke; stroke-linejoin: round; }
+.staff-pulse { animation: staff-pulse 1.1s ease-in-out infinite; }
+@keyframes staff-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .staff-pulse { animation: none; } }
 .staff-clefs { position: absolute; left: 0; top: 0; background: var(--staff-bg, var(--panel)); pointer-events: none; }
 .staff-clefs::after { content: ''; position: absolute; top: 0; bottom: 0; left: 100%; width: 18px; background: var(--staff-bg, var(--panel)); -webkit-mask-image: linear-gradient(to right, #000, transparent); mask-image: linear-gradient(to right, #000, transparent); }
 .staff-fx { position: absolute; left: 0; top: 0; pointer-events: none; }
