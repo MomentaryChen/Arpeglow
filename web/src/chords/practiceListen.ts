@@ -4,6 +4,10 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MicError, startListening, type ListenHandle } from './listenMic';
+
+export type MicErrorKind = MicError['kind'];
+/** 原始取樣的監聽者（準備卡量音高、音量用） */
+export type SampleTap = (samples: Float32Array, sampleRate: number) => void;
 import type { Onset } from './listenOnset';
 import {
   CALIBRATION,
@@ -53,6 +57,8 @@ function saveCalibration(c: LatencyCalibration) {
 export interface PracticeListen {
   status: MicStatus;
   error: string | null;
+  /** 開不了麥克風的原因（權限被拒、找不到麥克風…）；沒有錯誤時是 null */
+  errorKind: MicErrorKind | null;
   /** 切到背景時自動關掉了 */
   stoppedInBackground: boolean;
   calibration: LatencyCalibration | null;
@@ -73,6 +79,8 @@ export interface PracticeListen {
   takeTally(): TimingTally;
   /** 這一輪有沒有開過麥克風 */
   usedMic(): boolean;
+  /** 也要原始取樣（不開麥克風；麥克風開著時才會收到）。回傳取消的函式 */
+  tap(fn: SampleTap): () => void;
 }
 
 export function usePracticeListen(opts: {
@@ -89,6 +97,7 @@ export function usePracticeListen(opts: {
   const { engine, listening, tolerance, bpm, perBeat, pausePlayback } = opts;
   const [status, setStatus] = useState<MicStatus>('off');
   const [error, setError] = useState<string | null>(null);
+  const [errorKind, setErrorKind] = useState<MicErrorKind | null>(null);
   const [stoppedInBackground, setStoppedInBackground] = useState(false);
   const [calibration, setCalibration] = useState<LatencyCalibration | null>(loadCalibration);
   const [calib, setCalib] = useState<CalibrationState>({ phase: 'idle' });
@@ -109,6 +118,16 @@ export function usePracticeListen(opts: {
   /** 校準中：收集起音 */
   const calibOnsets = useRef<number[] | null>(null);
   const calibTimers = useRef<number[]>([]);
+  const taps = useRef(new Set<SampleTap>());
+  const onSamples = useCallback<SampleTap>((samples, rate) => {
+    for (const fn of taps.current) fn(samples, rate);
+  }, []);
+  const tap = useCallback((fn: SampleTap) => {
+    taps.current.add(fn);
+    return () => {
+      taps.current.delete(fn);
+    };
+  }, []);
 
   const onOnset = useCallback((o: Onset) => {
     setHeard((h) => h + 1);
@@ -144,6 +163,7 @@ export function usePracticeListen(opts: {
     if (handle.current) return true;
     const my = ++token.current;
     setError(null);
+    setErrorKind(null);
     setStoppedInBackground(false);
     setStatus('starting');
     try {
@@ -152,7 +172,7 @@ export function usePracticeListen(opts: {
       if (!ctx) throw new MicError('unsupported', '這個瀏覽器的音訊沒辦法啟動，聽不了你彈。');
       // 開麥克風之前就換成聽不到的嘀嗒，第一下才不會被當成刷弦
       engine.setSafeClick(true);
-      const h = await startListening(ctx, onOnset);
+      const h = await startListening(ctx, onOnset, onSamples);
       if (my !== token.current) {
         h.stop();
         return false;
@@ -166,9 +186,10 @@ export function usePracticeListen(opts: {
       engine.setSafeClick(false);
       setStatus('off');
       setError(e instanceof MicError ? e.message : '無法開啟麥克風。');
+      setErrorKind(e instanceof MicError ? e.kind : 'other');
       return false;
     }
-  }, [engine, onOnset]);
+  }, [engine, onOnset, onSamples]);
 
   // 試聽模式一定關麥克風
   useEffect(() => {
@@ -281,6 +302,7 @@ export function usePracticeListen(opts: {
   return {
     status,
     error,
+    errorKind,
     stoppedInBackground,
     calibration,
     calib,
@@ -295,6 +317,7 @@ export function usePracticeListen(opts: {
     resetJudge,
     takeTally,
     usedMic,
+    tap,
   };
 }
 
