@@ -46,6 +46,7 @@ const TOC: [id: string, label: string][] = [
 const CHORD_TOC: [id: string, label: string][] = [
   ['features', '功能總覽'],
   ['start', '怎麼開始'],
+  ['tab', 'TAB 指彈'],
   ['chord-sheet', '和弦譜怎麼寫'],
   ['privacy', '隱私與安全'],
   ['faq', '常見問題'],
@@ -271,9 +272,9 @@ export function IntroPage({ config }: { config: SiteConfig }) {
               '選擇音檔',
               <>
                 到<Link to="/transcribe">音檔轉 MIDI</Link>，把音檔拖進框裡或點選檔案。支援 mp3、wav、m4a、ogg、flac，最長 10 分鐘。
-                也可以從搜尋結果的影片詳細資訊開啟它的轉譜頁，按下錄音，邊播放邊錄下影片的聲音來轉（最長 10 分鐘）：電腦版的 Chrome 或 Edge
+                也可以從搜尋結果的影片詳細資訊開啟它的轉譜頁，按下錄音，邊播放邊錄下影片的聲音來轉（Beta，最長 10 分鐘，影片要從頭播到尾）：電腦版的 Chrome 或 Edge
                 在瀏覽器的視窗選擇分享這個分頁與音訊；Firefox、Safari 和手機錄不到分頁聲音，會先提示，再用麥克風錄下喇叭播出的聲音（請用喇叭、不要戴耳機，轉出來會比較不準）。
-                錄到的聲音只留在瀏覽器的記憶體裡，不存檔也不上傳。
+                錄音的同時就在轉譜，停下來後很快就有結果。錄到的聲音只留在瀏覽器的記憶體裡，不存檔也不上傳。
               </>,
             ],
             [
@@ -322,12 +323,23 @@ export function IntroPage({ config }: { config: SiteConfig }) {
               </>,
             ],
             [
+              '跟彈練習',
+              <>
+                按「🎯 跟彈練習」，選左手、右手或兩手。「等待」模式停在下一組音等你彈對，五線譜上要彈的音會亮圈並標出音名，彈錯會出現紅色的錯音；
+                「節奏」模式不停下來，照拍子判斷準、早、晚。在「滿版」練鋼琴會換成專注版面：譜放大佔滿畫面，鍵盤縮成一條，其他設定收進 ⚙。
+              </>,
+            ],
+            [
+              '看進步',
+              <>
+                練完會顯示正確率；同意<Link to="/privacy">隱私權政策</Link>後，等待模式的分數會存起來，在<Link to="/practice">練習紀錄</Link>看每首曲子的進步。
+              </>,
+            ],
+            [
               '吉他、烏克麗麗',
               <>
-                在最上面的「樂器」換成吉他或烏克麗麗，到那個模式的「TAB 指彈」練（先玩內建示範曲，或開 TAB 檔、MIDI 檔、我的曲子），選要練「旋律」還是「和弦」，曲子會編成這把琴彈得到的版本。鋼琴鍵盤換成指板，瀑布換成「TAB 捲軸」：
-                每一列是一根弦（最細的弦在最上面，跟六線譜一樣），<b>方塊上的數字是第幾品，0 是空弦</b>，音符往左走到綠線時彈。
-                指板上實心圓點是現在要彈的位置，虛線圈是下一個。音色仍是鋼琴。
-                烏克麗麗是低音 G（4 弦 G3）的話，在「TAB 指彈」把「4 弦」切到低音 G（也可以在調音器選「烏克麗麗・低音 G」；會記住你最後選的烏克麗麗定弦，調音器換成吉他也不會改），編曲、指板和跟彈判定都會照低音 G。
+                這一頁只練鋼琴。彈吉他或烏克麗麗，在最上面的「樂器」換過去，到「TAB 指彈」玩 TAB 節奏遊戲：示範曲、TAB 檔、MIDI 檔或我的曲子都會編成那把琴彈得到的版本，
+                也有自己的練習紀錄。
               </>,
             ],
           ]}
@@ -342,7 +354,7 @@ export function IntroPage({ config }: { config: SiteConfig }) {
             {synced && '你登入了，所以「我的曲子」的 MIDI 會私人同步到你的帳號，只有你看得到；音檔本身從來不存。'}
           </li>
           <li>
-            <strong>練習分數不記名儲存：</strong>跟彈練習的分數（正確率、用時等）要你同意<Link to="/privacy">隱私權政策</Link>後才會存到伺服器。不需要帳號，也不收集姓名或 email，只用瀏覽器裡的一組隨機 ID 區分，本站不知道你是誰。暱稱可以留空，請不要填真實姓名。檔案本身和琴鍵資料不會上傳。換瀏覽器或清除瀏覽器資料就看不到紀錄，也可以在隱私權政策頁隨時刪除。
+            <strong>練習分數不記名儲存：</strong>鋼琴跟彈練習等待模式的分數（正確率、用時等）要你同意<Link to="/privacy">隱私權政策</Link>後才會存到伺服器。不需要帳號，也不收集姓名或 email，只用瀏覽器裡的一組隨機 ID 區分，本站不知道你是誰。暱稱可以留空，請不要填真實姓名。檔案本身和琴鍵資料不會上傳。換瀏覽器或清除瀏覽器資料就看不到紀錄，也可以在隱私權政策頁隨時刪除。節奏模式的成績只存在你的瀏覽器。
           </li>
           <li>
             <strong>本站不存放音樂：</strong>yt2MIDI 找曲子只是搜尋與導連工具，不託管、不儲存任何 MIDI 或音樂檔案，下載一律從作者提供的來源。
@@ -508,7 +520,7 @@ pnpm dev     # http://localhost:5173`}</code>
 }
 /**
  * 和弦模式（吉他、烏克麗麗）的介紹：和弦譜、和弦圖、跟著節拍刷、移調夾與簡化、調音器。
- * 不講 MIDI；只有「彈鋼琴？」與「原始碼公開」兩段提到鋼琴模式的功能。
+ * 不講 MIDI；只有「彈鋼琴？」與「原始碼公開」兩段提到鋼琴模式的功能。TAB 指彈（節奏遊戲）有自己一段。
  */
 function ChordIntro({ name, profile }: { name: string; profile: InstrumentProfile }) {
   const synced = useCloudSynced();
@@ -520,11 +532,14 @@ function ChordIntro({ name, profile }: { name: string; profile: InstrumentProfil
         <h1>認識 {name}</h1>
         <p className="lead">
           {name} 陪你<strong>拿起{label}，跟著刷</strong>：看著和弦譜，照和弦圖按好，跟著節拍和刷法換和弦。
-          先用調音器把弦調準，從示範曲〈小星星〉開始，再貼上自己的和弦譜。免費、不用註冊，而且原始碼公開。
+          先用調音器把弦調準，從示範曲〈小星星〉開始，再貼上自己的和弦譜；想彈旋律和指彈，就到「TAB 指彈」玩節奏遊戲。免費、不用註冊，而且原始碼公開。
         </p>
         <div className="intro-actions">
           <Link to="/chords" className="btn primary lg">
             <InstrumentIcon id={profile.id} fallback={profile.icon} /> 開始練習
+          </Link>
+          <Link to="/tab?demo=1" className="btn lg">
+            🎼 TAB 指彈
           </Link>
           <Link to="/tuner" className="btn lg">
             🎚 調音器
@@ -578,6 +593,38 @@ function ChordIntro({ name, profile }: { name: string; profile: InstrumentProfil
               打開調音器 →
             </Link>
           </div>
+          <div className="feature">
+            <div className="feature-icon" aria-hidden>
+              🎼
+            </div>
+            <h3>TAB 指彈</h3>
+            <p>
+              TAB 節奏遊戲：音符沿著弦飛向判定線，彈中就點亮光軌。可以停下來等你彈對，也可以用麥克風跟著節拍判定準、早、晚，每一輪的成績都記在練習紀錄。
+            </p>
+            <Link to="/tab?demo=1" className="btn">
+              先玩示範曲 →
+            </Link>
+          </div>
+          <div className="feature">
+            <div className="feature-icon" aria-hidden>
+              🔍
+            </div>
+            <h3>找譜</h3>
+            <p>還沒有和弦譜？用歌名找教學影片，影片說明裡有和弦的可以直接帶回來跟著彈。</p>
+            <Link to="/chords/find" className="btn">
+              去找譜 →
+            </Link>
+          </div>
+          <div className="feature">
+            <div className="feature-icon green" aria-hidden>
+              🎙
+            </div>
+            <h3>錄音轉成譜</h3>
+            <p>上傳你有權使用的音檔，或錄下 YouTube 影片的聲音，AI 在你的瀏覽器裡轉成譜，存到我的曲子就能在 TAB 指彈練。</p>
+            <Link to="/tab" className="btn">
+              到 TAB 指彈 →
+            </Link>
+          </div>
         </div>
       </section>
 
@@ -605,6 +652,45 @@ function ChordIntro({ name, profile }: { name: string; profile: InstrumentProfil
               '貼上自己的和弦譜',
               <>
                 把網路上或自己寫的和弦譜文字貼上（寫法見下一段），存起來之後就在清單裡，下次直接打開。和弦太難按就用簡化或移調夾。
+              </>,
+            ],
+          ]}
+        />
+      </section>
+
+      <section id="tab">
+        <h2>🎼 TAB 指彈：怎麼用</h2>
+        <Steps
+          items={[
+            [
+              '先玩示範曲',
+              <>
+                到<Link to="/tab?demo=1">TAB 指彈</Link>（上方的「TAB 練習」），示範曲〈歡樂頌〉已經編成{label}彈得到的版本。音符是發光的圓點，沿著弦往左飛向判定線，
+                圓點裡的數字是第幾格（0 是空弦），顏色代表用哪根手指。上方的「光軌」會把你彈中的音一顆顆點亮。
+              </>,
+            ],
+            [
+              '選練法和模式',
+              <>
+                「旋律」只彈主旋律，「和弦」加上和弦，「照原譜」照檔案原本的編排。「等待」模式停下來等你彈對；「節奏」模式不停，用麥克風聽你彈，
+                判定準、早、晚並計分與連擊（建議戴耳機，免得麥克風聽到伴奏）。
+              </>,
+            ],
+            [
+              '沒有麥克風也能練',
+              <>按「顯示指板」打開下方的指板，直接點格子彈。</>,
+            ],
+            [
+              '換一首',
+              <>
+                開 Guitar Pro、MusicXML 等 TAB 檔，或從「我的曲子」挑一首；沒有譜就按「從音檔或 YouTube 轉譜」，在瀏覽器裡用 AI 把錄音轉成譜，存到我的曲子再回來練。
+                {profile.id === 'ukulele' && '彈低音 G 的烏克麗麗，把「4 弦」切到低音 G（調音器選「烏克麗麗・低音 G」也可以），編曲、指板和判定都會照低音 G。'}
+              </>,
+            ],
+            [
+              '看紀錄',
+              <>
+                每一輪的成績記在這個瀏覽器，到<Link to="/practice">練習紀錄</Link>看每首曲子的最佳與最近成績，也看得到和弦跟彈的摘要。
               </>,
             ],
           ]}
@@ -655,10 +741,10 @@ function ChordIntro({ name, profile }: { name: string; profile: InstrumentProfil
             )}
           </li>
           <li>
-            <strong>麥克風聲音不上傳：</strong>調音器只在你的瀏覽器裡即時分析音高，不會錄成檔案，也不會上傳到伺服器；離開頁面就關掉麥克風。
+            <strong>麥克風聲音不上傳：</strong>調音器、和弦跟彈的「聽我彈」與 TAB 指彈的節奏模式只在你的瀏覽器裡即時分析聲音，不會錄成檔案，也不會上傳到伺服器；離開頁面就關掉麥克風。
           </li>
           <li>
-            <strong>設定記在瀏覽器：</strong>你選的樂器、調音器的定弦與跟彈的設定存在這個瀏覽器裡，方便下次接著用。
+            <strong>設定與成績記在瀏覽器：</strong>你選的樂器、調音器的定弦、跟彈的設定與 TAB 指彈的成績存在這個瀏覽器裡，方便下次接著用，不會上傳。
           </li>
           <li>
             <strong>不需要帳號：</strong>不收集姓名或 email。詳見<Link to="/privacy">隱私權政策</Link>。
@@ -698,13 +784,13 @@ function ChordIntro({ name, profile }: { name: string; profile: InstrumentProfil
         <details>
           <summary>沒有譜，可以把錄音轉成譜嗎？</summary>
           <p>
-            可以。到<Link to="/tab">TAB 練習</Link>按「從音檔或 YouTube 轉譜」，上傳你有權使用的音檔，或貼上 YouTube 影片網址邊播邊錄下聲音，
-            在瀏覽器裡用 AI 轉譜（音檔不會上傳）。存到我的曲子後就直接在 TAB 練習用{label}練。轉譜還在原型階段，{label}獨奏、乾淨的錄音效果最好。
+            可以。到<Link to="/tab">TAB 指彈</Link>按「從音檔或 YouTube 轉譜」，上傳你有權使用的音檔，或貼上 YouTube 影片網址邊播邊錄下聲音，
+            在瀏覽器裡用 AI 轉譜（音檔不會上傳）。存到我的曲子後就直接在 TAB 指彈用{label}練。轉譜還在原型階段，{label}獨奏、乾淨的錄音效果最好。
           </p>
         </details>
         <details>
           <summary>吉他和烏克麗麗可以切換嗎？</summary>
-          <p>可以，在最上面的「樂器」選單切換，和弦圖與調音器會跟著換成那把琴。</p>
+          <p>可以，在最上面的「樂器」選單切換，和弦圖、TAB 指彈與練習紀錄會跟著換成那把琴。調音器的定弦在調音器頁另外選，沒選過時是吉他標準定弦。</p>
         </details>
       </section>
 

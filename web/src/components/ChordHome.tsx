@@ -73,7 +73,7 @@ export function ChordHome({ profile, recent }: { profile: InstrumentProfile; rec
             🎼
           </div>
           <h2>TAB 指彈</h2>
-          <p>TAB 節奏遊戲：音符沿著弦飛向判定線，彈中就亮。先玩內建示範曲，也能開 TAB 譜（Guitar Pro、MusicXML）或我的曲子。</p>
+          <p>TAB 節奏遊戲：音符沿著弦飛向判定線，彈中就點亮光軌。先玩內建示範曲，也能開 TAB 譜（Guitar Pro、MusicXML）、我的曲子，或把錄音轉成譜。</p>
           <Link to="/tab?demo=1" className="btn">
             先玩示範曲 →
           </Link>
