@@ -21,6 +21,9 @@ import { tabFileStore, type TabFileKind, type TabFileMeta, type TabFileStore } f
 import { downloadFromCloud } from '../sync/hooks';
 import { onSyncApplied, useCloudSynced } from '../sync/status';
 import { recordOpen } from '../history/record';
+import { StringTuningOverride, useUkuleleStrings } from '../ukuleleStrings';
+import { ukuleleOpen, type UkuleleStrings } from '@arpeglow/midi-core/tunings';
+import { UkuleleStringsToggle } from './UkuleleStringsToggle';
 import './tab.css';
 
 /** 這一頁正在練的曲子從哪裡來：TAB／MIDI 檔（最近開過的檔案）、內建示範曲、我的曲子 */
@@ -45,7 +48,13 @@ interface Loaded {
 const KIND_LABEL: Record<StringKind, string> = { guitar: '吉他', ukulele: '烏克麗麗' };
 
 function trackLabel(t: TabTrack): string {
-  const kind = t.tuning?.kind ? KIND_LABEL[t.tuning.kind] : t.tuning ? `${t.tuning.open.length} 弦` : t.percussion ? '鼓' : '沒有 TAB';
+  const kind = t.tuning?.kind
+    ? `${KIND_LABEL[t.tuning.kind]}${t.tuning.ukulele === 'low-g' ? '・低音 G' : ''}`
+    : t.tuning
+      ? `${t.tuning.open.length} 弦`
+      : t.percussion
+        ? '鼓'
+        : '沒有 TAB';
   return `${t.name}（${kind}${t.tuning && !t.tuning.standard && t.tuning.kind ? '・非標準定弦' : ''}，${t.notes.length} 個音）`;
 }
 
@@ -351,7 +360,14 @@ export default function TabPracticePage() {
     if (!track) return [];
     return useFile ? track.notes : stripFrets(track.notes);
   }, [loaded, track, useFile]);
-  const fingeringFor = useCallback((stage: Note[]) => (instrument ? fileFingering(stage as TabNote[], instrument) : null), [instrument]);
+  /** TAB 檔自己寫了烏克麗麗定弦（高音 G 或低音 G）：照檔案，蓋過使用者的設定；其他（MIDI、示範曲）照設定 */
+  const fileStrings: UkuleleStrings | null = instrument === 'ukulele' && track?.tuning?.kind === 'ukulele' ? (track.tuning.ukulele ?? null) : null;
+  const ukuleleSetting = useUkuleleStrings();
+  const strings = fileStrings ?? ukuleleSetting;
+  const fingeringFor = useCallback(
+    (stage: Note[]) => (instrument ? fileFingering(stage as TabNote[], instrument, instrument === 'ukulele' ? ukuleleOpen(strings) : undefined) : null),
+    [instrument, strings],
+  );
   const duration = loaded?.midi?.duration ?? loaded?.tab?.duration ?? 0;
   const timing = loaded?.midi?.timing ?? loaded?.tab?.timing;
   const title = loaded ? loaded.tab?.title || baseName(loaded.name) : '';
@@ -443,19 +459,22 @@ export default function TabPracticePage() {
               {useFile && track?.hasFingers && (
                 <p className="muted small tab-fingers-hint">檔案有寫左手手指（1 食指、2 中指、3 無名指、4 小指）：指板圓點和 TAB 的手指照檔案，沒寫的由程式推算。</p>
               )}
+              {instrument === 'ukulele' && <UkuleleStringsToggle fileStrings={fileStrings} />}
               {notes.length > 0 && (
-                <MidiPreview
-                  key={`${loaded.kind}:${loaded.id}:${loaded.track}:${instrument}:${useFile}`}
-                  notes={notes}
-                  duration={duration}
-                  timing={timing}
-                  title={title}
-                  practiceKey={practiceKey}
-                  instrument={instrument}
-                  sourceInstrument={loaded.sourceInstrument}
-                  fixedMethod={fixedMethod}
-                  fingeringFor={useFile ? fingeringFor : null}
-                />
+                <StringTuningOverride.Provider value={fileStrings}>
+                  <MidiPreview
+                    key={`${loaded.kind}:${loaded.id}:${loaded.track}:${instrument}:${useFile}:${instrument === 'ukulele' ? strings : ''}`}
+                    notes={notes}
+                    duration={duration}
+                    timing={timing}
+                    title={title}
+                    practiceKey={practiceKey}
+                    instrument={instrument}
+                    sourceInstrument={loaded.sourceInstrument}
+                    fixedMethod={fixedMethod}
+                    fingeringFor={useFile ? fingeringFor : null}
+                  />
+                </StringTuningOverride.Provider>
               )}
               {/* 沒接琴時用麥克風聽你彈（一次一個音），跟彈判定照樣算 */}
               <div className="tab-mic">

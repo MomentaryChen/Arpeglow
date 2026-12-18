@@ -643,11 +643,11 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     if (!stringInstrument) return [];
     if (practice.on) {
       const step = practice.practice?.current;
-      return step ? fretSpotsFor(practice.fingering, step.time, step.pitches, stringInstrument) : [];
+      return step ? fretSpotsFor(practice.fingering, step.time, step.pitches, stringInstrument, practice.open) : [];
     }
     const group = soundingGroup(stageNotes, bgPosition);
     if (!group) return [];
-    return fretSpotsFor(practice.fingering, group[0].start, [...new Set(group.map((n) => n.pitch))], stringInstrument);
+    return fretSpotsFor(practice.fingering, group[0].start, [...new Set(group.map((n) => n.pitch))], stringInstrument, practice.open);
   })();
   // 沒跟彈時正在響的音也標成「現在」，綠色只留給跟彈時彈對的音
   const fretHit = practice.on ? practice.practice?.hit : undefined;
@@ -656,10 +656,10 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     if (!stringInstrument) return [];
     if (practice.on) {
       const step = practice.practice?.steps[practice.practice.idx + 1];
-      return step ? fretSpotsFor(practice.fingering, step.time, step.pitches, stringInstrument) : [];
+      return step ? fretSpotsFor(practice.fingering, step.time, step.pitches, stringInstrument, practice.open) : [];
     }
     if (practice.fingering) return nextGroupSpots(practice.fingering, bgPosition);
-    return fretSpotsFor(null, null, nextPitches(stageNotes, bgPosition), stringInstrument);
+    return fretSpotsFor(null, null, nextPitches(stageNotes, bgPosition), stringInstrument, practice.open);
   })();
   const instrumentName = practice.instrument === 'guitar' ? '吉他' : practice.instrument === 'ukulele' ? '烏克麗麗' : null;
   const methodName = instrumentInfo(practice.instrument).methods.find((m) => m.id === practice.method)?.label ?? '';

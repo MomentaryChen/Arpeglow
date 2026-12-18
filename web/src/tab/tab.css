@@ -28,6 +28,11 @@
   .tab-open.with-recent { grid-template-columns: minmax(0, 1fr); }
 }
 .tab-mic { margin-top: 14px; }
+/* 烏克麗麗 4 弦（高音 G / 低音 G）切換 */
+.tab-strings { margin: 10px 0; }
+.tab-strings-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tab-strings-seg { margin-bottom: 0; }
+.tab-strings-seg button:disabled { cursor: not-allowed; opacity: 0.7; }
 /* 開檔區下方：沒有譜時自己轉譜（/transcribe） */
 .tab-transcribe { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 14px 0 0; }
 .tab-transcribe .muted { flex: 1 1 220px; min-width: 0; }

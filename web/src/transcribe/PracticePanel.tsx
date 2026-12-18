@@ -54,6 +54,7 @@ import { fretSpotLabel } from './Fretboard';
 import { Link } from '../router';
 import { stepFingers } from './pianoFingers';
 import { fingerSong, fretSpotsFor, initialStringMethod, stageNotesFor, type Fingering, type StringMethod } from './instrumentNotes';
+import { useStringOpen } from '../ukuleleStrings';
 
 const HAND_KEY = 'yt2midi.practiceHand';
 const STRING_METHOD_KEY = 'yt2midi.practiceStringMethod';
@@ -360,6 +361,10 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
   const handRef = useRef(hand);
   const instrumentRef = useRef(instrument);
   instrumentRef.current = instrument;
+  /** 空弦音高（烏克麗麗低音 G 時 4 弦是 G3）；吉他、鋼琴是 undefined */
+  const open = useStringOpen(instrument);
+  const openRef = useRef(open);
+  openRef.current = open;
   const stringMethodRef = useRef(stringMethod);
   const countToken = useRef(0);
   const ref = useRef<Practice | null>(null);
@@ -463,7 +468,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
     const start = from >= cur.duration - 0.1 ? 0 : from;
     const inst = instrumentRef.current;
     const method: PracticeMethod = inst === 'piano' ? handRef.current : stringMethodRef.current;
-    const arranged = arrangeForPractice(cur.notes, inst, method);
+    const arranged = arrangeForPractice(cur.notes, inst, method, openRef.current);
     const judgedHand = practiceHand(inst, method);
     const steps = buildSteps(arranged, judgedHand);
     const rhythm = modeRef.current === 'rhythm';
@@ -739,6 +744,16 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
     begin(0);
   }
 
+  // 練習中換了烏克麗麗 4 弦（高音 G ↔ 低音 G）：用新的定弦重新編曲、重新判定
+  const openSeen = useRef(open);
+  useEffect(() => {
+    if (openSeen.current === open) return;
+    openSeen.current = open;
+    if (on && instrumentRef.current !== 'piano') begin(position);
+    // 只在定弦換了的時候跑；begin / position 用當下那次渲染
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
   /** 播放 / 暫停鍵 */
   function toggleRun() {
     const p = ref.current;
@@ -1009,15 +1024,15 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
   }, [on]);
 
   const method: PracticeMethod = instrument === 'piano' ? hand : stringMethod;
-  const practiceNotes = useMemo(() => stageNotesFor(notes, instrument, method), [notes, instrument, method]);
+  const practiceNotes = useMemo(() => stageNotesFor(notes, instrument, method, open), [notes, instrument, method, open]);
   /** 整首的指法：TAB 捲軸、指板、「等你彈」都用這一份 */
   const given = useMemo(
     () => (fingeringFor && (instrument === 'guitar' || instrument === 'ukulele') ? fingeringFor(practiceNotes) : null),
     [fingeringFor, practiceNotes, instrument],
   );
   const fingering = useMemo(
-    () => given ?? (instrument === 'guitar' || instrument === 'ukulele' ? fingerSong(practiceNotes, instrument) : null),
-    [given, practiceNotes, instrument],
+    () => given ?? (instrument === 'guitar' || instrument === 'ukulele' ? fingerSong(practiceNotes, instrument, open) : null),
+    [given, practiceNotes, instrument, open],
   );
   const p = ref.current;
   return {
@@ -1049,6 +1064,8 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
     micIgnored,
     pulseAnchor,
     instrument,
+    /** 空弦音高（烏克麗麗低音 G）；undefined 是標準定弦 */
+    open,
     method,
     practiceNotes,
     fingering,
@@ -1225,8 +1242,8 @@ function RhythmLatency({ state }: { state: PracticeState }) {
   );
 }
 
-function stringFingering(instrument: 'guitar' | 'ukulele', pitches: number[], hit: Set<number>, spots: FretSpot[]): string {
-  const inst = stringInstrument(instrument);
+function stringFingering(instrument: 'guitar' | 'ukulele', pitches: number[], hit: Set<number>, spots: FretSpot[], open?: readonly number[]): string {
+  const inst = stringInstrument(instrument, open);
   if (!inst) return pitches.filter((x) => !hit.has(x)).map(noteName).join(' ');
   const placed = new Set(spots.map((s) => s.pitch));
   const parts = [
@@ -1288,7 +1305,8 @@ function pendingText(state: PracticeState, fingers: Uint8Array | null | undefine
   const p = state.practice;
   const cur = p?.current;
   if (!p || !cur || !state.waiting) return null;
-  if (state.instrument !== 'piano') return stringFingering(state.instrument, cur.pitches, p.hit, fretSpotsFor(state.fingering, cur.time, cur.pitches, state.instrument));
+  if (state.instrument !== 'piano')
+    return stringFingering(state.instrument, cur.pitches, p.hit, fretSpotsFor(state.fingering, cur.time, cur.pitches, state.instrument, state.open), state.open);
   // 開了「指法」：音名後面標建議的手指（例如 C4（1））
   const fingerOf = fingers ? stepFingers(state.practiceNotes, fingers, cur) : null;
   return cur.pitches.filter((x) => !p.hit.has(x)).map((x) => name(x) + fingerMark(fingerOf?.get(x))).join(' ');

@@ -18,6 +18,7 @@ import {
 import { useTheme, type Theme } from '../theme';
 import { stagePalette, stageVars, type StagePalette } from '../instrumentPalette';
 import { fingerSong, type FingeredSpot, type Fingering } from './instrumentNotes';
+import { useStringOpen } from '../ukuleleStrings';
 import { HIT_AT } from './tabLaneGame';
 import './lightTrail.css';
 
@@ -148,7 +149,9 @@ export function LightTrail({ instrument, notes, fingering = null, sections, posi
   const theme = useTheme();
 
   const steps = useMemo(() => practice?.steps ?? buildSteps(notes, 'both'), [practice, notes]);
-  const fingered = useMemo(() => fingering ?? fingerSong(notes, instrument), [fingering, notes, instrument]);
+  /** 空弦音高：烏克麗麗低音 G 時 4 弦是 G3 */
+  const tuning = useStringOpen(instrument);
+  const fingered = useMemo(() => fingering ?? fingerSong(notes, instrument, tuning), [fingering, notes, instrument, tuning]);
   /** 每一組的球：用組的開始時間對到指法的那一組 */
   const orbs = useMemo(() => orbsFor(steps, fingered), [steps, fingered]);
 
