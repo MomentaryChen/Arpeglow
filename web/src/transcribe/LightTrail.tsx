@@ -121,6 +121,11 @@ interface Props {
    * 預設跟 TAB 捲軸的判定線同一個位置（tabLaneGame 的 HIT_AT）。
    */
   hitX?: number;
+  /**
+   * TAB 捲軸回報的判定線 x（px，從左緣算；兩邊一樣寬、左緣對齊）。有給就用這個，
+   * 手機寬時判定線會被弦號欄推到 18% 右邊，用比例會差一截。
+   */
+  hitPx?: number | null;
 }
 
 /** 一組在光軌上畫成一顆球：手指決定顏色，數字是品數。和弦取最高的那個音（旋律通常在最上面） */
@@ -141,7 +146,7 @@ interface Flight {
  *
  * 畫法：一張 canvas 畫帶子（只在狀態變了才重畫），另一張蓋在上面（往下伸進跑道一點）只畫飛行中的球，有球在飛才跑 rAF。
  */
-export function LightTrail({ instrument, notes, fingering = null, sections, position, practice = null, paused = false, hitX = HIT_AT }: Props) {
+export function LightTrail({ instrument, notes, fingering = null, sections, position, practice = null, paused = false, hitX = HIT_AT, hitPx = null }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
   const bandRef = useRef<HTMLCanvasElement>(null);
   const flyRef = useRef<HTMLCanvasElement>(null);
@@ -209,8 +214,8 @@ export function LightTrail({ instrument, notes, fingering = null, sections, posi
   }, [size, shown]);
 
   // ───── 畫帶子：狀態、尺寸、主題變了才畫 ─────
-  const latest = useRef({ layout, orbs, size, theme, paused, hitX, practice });
-  latest.current = { layout, orbs, size, theme, paused, hitX, practice };
+  const latest = useRef({ layout, orbs, size, theme, paused, hitX, hitPx, practice });
+  latest.current = { layout, orbs, size, theme, paused, hitX, hitPx, practice };
 
   const drawBand = () => {
     const s = latest.current;
@@ -243,7 +248,7 @@ export function LightTrail({ instrument, notes, fingering = null, sections, posi
         const slot = slotU.get(f.step);
         if (!slot) continue;
         const e = ease(Math.max(0, (now - f.t0) / FLIGHT_MS));
-        const a = { x: s.hitX * s.size.w, y: s.size.h + FLIGHT_DIP - 18 };
+        const a = { x: s.hitPx ?? s.hitX * s.size.w, y: s.size.h + FLIGHT_DIP - 18 };
         const z = geo.at(slot.u);
         const c = { x: a.x + 80, y: Math.max(4, Math.min(a.y, z.y) - 90) };
         const x = (1 - e) * (1 - e) * a.x + 2 * (1 - e) * e * c.x + e * e * z.x;
@@ -290,7 +295,7 @@ export function LightTrail({ instrument, notes, fingering = null, sections, posi
   }
 
   return (
-    <div className={`light-trail ${instrument}`} ref={boxRef} data-theme-band={theme}>
+    <div className={`light-trail ${instrument}`} ref={boxRef} data-theme-band={theme} data-hit-x={Math.round(hitPx ?? hitX * size.w)}>
       <canvas ref={bandRef} className="light-trail-band" role="img" aria-label={`${instName}光軌：${label}`} />
       <canvas ref={flyRef} className="light-trail-fly" aria-hidden="true" />
       <div className="light-trail-head">

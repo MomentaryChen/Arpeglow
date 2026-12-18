@@ -31,13 +31,24 @@ test('和弦伴奏：跑道上方標和弦名稱', async ({ page }) => {
   if (SHOTS) await page.locator('.tab-lane').screenshot({ path: `${SHOTS}/rhythm-guitar-chords.png` });
 });
 
-test('等待模式：彈完一組顯示「彈對」，沒有時間差', async ({ page }) => {
+test('等待模式：彈完一組只有爆開的圈，不寫「彈對」也沒有時間差', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 520 });
   await page.goto('/dev/tab-lane-game.html?inst=guitar&theme=dark&mode=wait');
   const lane = page.locator('.tab-lane');
-  await expect(lane).toHaveAttribute('data-judge', 'hit', { timeout: 20_000 });
+  await expect(lane).toHaveAttribute('data-judge', 'done', { timeout: 20_000 });
   await expect(lane.locator('.tab-lane-stats')).toContainText('×5');
   if (SHOTS) await lane.screenshot({ path: `${SHOTS}/wait-guitar-dark.png` });
+  await expect(lane).toHaveAttribute('data-judge', '', { timeout: 5_000 });
+});
+
+test('等待模式＋減少動態效果：彈完一組在目標圈外面留一圈不動的圈，停完後收掉', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1280, height: 520 });
+  await page.goto('/dev/tab-lane-game.html?inst=guitar&theme=dark&mode=wait');
+  const lane = page.locator('.tab-lane');
+  await expect(lane).toHaveAttribute('data-judge', 'done', { timeout: 20_000 });
+  if (SHOTS) await lane.screenshot({ path: `${SHOTS}/wait-guitar-reduced.png` });
+  await expect(lane).toHaveAttribute('data-judge', '', { timeout: 5_000 });
 });
 
 test('減少動態效果：判定字照樣顯示，停完後收掉', async ({ page }) => {

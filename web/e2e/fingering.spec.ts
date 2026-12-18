@@ -15,8 +15,11 @@ async function openGuitarPractice(page: Page) {
   const instruments = page.getByRole('radiogroup', { name: '練習樂器' });
   await expect(instruments).toBeVisible({ timeout: 20_000 });
   await instruments.getByRole('radio', { name: '吉他' }).check();
-  await expect(page.getByRole('group', { name: '吉他指板' })).toBeVisible();
   await expect(page.locator('.tab-lane')).toBeVisible();
+  // 有 TAB 捲軸時指板預設收起來：打開（打開過會記住，重新整理後已經是開的）
+  const fold = page.getByRole('button', { name: '顯示指板' });
+  if ((await fold.getAttribute('aria-pressed')) === 'false') await fold.click();
+  await expect(page.getByRole('group', { name: '吉他指板' })).toBeVisible();
 }
 
 for (const width of [1280, 360]) {
@@ -80,4 +83,33 @@ test('吉他和弦練法：TAB 預設不顯示手指，指板照樣有手指', a
     await page.locator('.tab-lane').scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${SHOTS}/guitar-chords-1280.png` });
   }
+});
+
+test('有 TAB 捲軸時指板預設收起來，「顯示指板」打開後可以點格子彈，重新整理後記得', async ({ page }) => {
+  await page.goto('/midi');
+  const instruments = page.getByRole('radiogroup', { name: '練習樂器' });
+  await expect(instruments).toBeVisible({ timeout: 20_000 });
+  await instruments.getByRole('radio', { name: '吉他' }).check();
+  await expect(page.locator('.tab-lane')).toBeVisible();
+  const board = page.getByRole('group', { name: '吉他指板' });
+  const fold = page.getByRole('button', { name: '顯示指板' });
+  await expect(fold).toHaveAttribute('aria-pressed', 'false');
+  await expect(board).toHaveCount(0);
+  // 收起來時寫出點格子是沒有麥克風時的彈法；跟彈的提示也叫人先打開指板
+  await expect(page.locator('.fretboard-fold')).toContainText('打開指板就能點格子彈');
+  await page.getByRole('button', { name: /跟彈練習/ }).first().click();
+  await expect(page.locator('.practice-hint')).toContainText('按「顯示指板」點格子');
+
+  await fold.click();
+  await expect(fold).toHaveAttribute('aria-pressed', 'true');
+  await expect(board).toBeVisible();
+  await expect(page.locator('.practice-hint')).toContainText('或點指板');
+  await board.locator('.fretboard-cell.target').first().click();
+  await expect(page.locator('.tab-lane-stats')).toContainText('×1');
+
+  await page.reload();
+  await expect(page.getByRole('radiogroup', { name: '練習樂器' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('.tab-lane')).toBeVisible();
+  await expect(page.getByRole('button', { name: '顯示指板' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('group', { name: '吉他指板' })).toBeVisible();
 });

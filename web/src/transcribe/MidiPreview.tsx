@@ -107,6 +107,26 @@ const NOTE_NAME_OPTIONS: [NoteNames, string, string][] = [
   ['solfege', 'Do Re Mi', '唱名（Do Re Mi）'],
 ];
 
+/**
+ * 吉他、烏克麗麗有 TAB 捲軸時，下面的大指板預設收起來（捲軸的圓球已經寫了品數和手指），
+ * 一個畫面放得下光軌、捲軸和控制列。使用者打開過就記住（這個瀏覽器）。
+ */
+const FRETBOARD_KEY = 'yt2midi.showFretboard';
+function loadShowFretboard(): boolean {
+  try {
+    return localStorage.getItem(FRETBOARD_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+function saveShowFretboard(on: boolean) {
+  try {
+    localStorage.setItem(FRETBOARD_KEY, on ? '1' : '0');
+  } catch {
+    /* 無痕模式或配額滿了：這次還是用記憶體裡的值 */
+  }
+}
+
 const DEFAULT_VIEWS: View[] = ['fall'];
 /** 檢視開關記在 localStorage：換一首曲子（元件重新掛載）或下次再來都維持 */
 function loadViews(): Set<View> {
@@ -161,6 +181,9 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   const [markB, setMarkB] = useState<number | null>(null);
   const [piano, setPiano] = useState<PianoState>('loading');
   const [views, setViews] = useState<Set<View>>(loadViews);
+  const [fretboardOn, setFretboardOn] = useState(loadShowFretboard);
+  /** TAB 捲軸回報的判定線 x（px）：光軌的球從同一個位置飛上去 */
+  const [laneHitX, setLaneHitX] = useState<number | null>(null);
   const [fallSpeed, setFallSpeed] = useState(loadFallSpeed);
   const fallPxPerSec = FALL_BASE_PX * fallSpeed;
   // 瀑布特效：使用者的選擇記在 localStorage；畫面太慢自動改簡潔只記在這次開網頁
@@ -579,6 +602,14 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   }, [practice.instrument, practice.method, listenHand]);
 
   const stringInstrument = practice.instrument === 'guitar' || practice.instrument === 'ukulele' ? practice.instrument : null;
+  /** 有 TAB 捲軸（吉他、烏克麗麗開著瀑布）時指板可以收起來；沒有捲軸時指板一直在 */
+  const fretboardFoldable = !!stringInstrument && views.has('fall');
+  const fretboardShown = !fretboardFoldable || fretboardOn;
+  const toggleFretboard = () => {
+    const next = !fretboardOn;
+    setFretboardOn(next);
+    saveShowFretboard(next);
+  };
   /**
    * 指板亮的格子：跟彈時是等你彈的那一組，還沒跟彈時是這一拍在這把琴上要彈的音。
    * 位置用整首的指法（practice.fingering），跟 TAB 捲軸、「等你彈」的文字一樣。
@@ -1001,6 +1032,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         <PracticeBar
           state={practice}
           inputConnected={hub.inputId !== null}
+          fretboardHidden={!fretboardShown}
           fingers={pianoFingers}
           tools={
             <>
@@ -1062,6 +1094,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           position={bgPosition}
           practice={practice.practice}
           paused={scoreOpen}
+          hitPx={laneHitX}
         />
       )}
       {stringInstrument && views.has('fall') && (
@@ -1077,17 +1110,31 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           paused={scoreOpen}
           method={practice.method}
           sections={practiceLoop.sections}
+          onHitLine={setLaneHitX}
         />
       )}
+      {fretboardFoldable && (
+        // 指板收起來時只留一條開關；點格子是沒有麥克風或琴時的彈法，所以收起來時寫出來
+        <div className={`fretboard-fold${fretboardOn ? '' : ' is-off'}`}>
+          <span className="fretboard-fold-note">
+            {fretboardOn ? '指板：格子可以直接點' : '指板已收起：沒有麥克風或琴時，打開指板就能點格子彈'}
+          </span>
+          <button type="button" className="fretboard-fold-toggle" aria-pressed={fretboardOn} onClick={toggleFretboard}>
+            顯示指板
+          </button>
+        </div>
+      )}
       {stringInstrument ? (
-        <Fretboard
-          instrument={stringInstrument}
-          spots={fretSpots}
-          nextSpots={fretNext}
-          hit={fretHit}
-          wrong={practice.on ? practice.wrong : undefined}
-          fileFingers={practice.fileFingers}
-        />
+        fretboardShown && (
+          <Fretboard
+            instrument={stringInstrument}
+            spots={fretSpots}
+            nextSpots={fretNext}
+            hit={fretHit}
+            wrong={practice.on ? practice.wrong : undefined}
+            fileFingers={practice.fileFingers}
+          />
+        )
       ) : (
       <PianoKeyboard
         notes={stageNotes}

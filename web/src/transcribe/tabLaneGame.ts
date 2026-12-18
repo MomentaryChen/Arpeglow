@@ -51,7 +51,7 @@ export function fingerTone(theme: 'dark' | 'light', fret: number, finger: number
   return { tone: tones[f], open: false };
 }
 
-/** 判定顯示的字 */
+/** 判定的種類（hit 是等待模式彈完一組，判定區不寫字） */
 export type JudgeKind = 'onTime' | 'early' | 'late' | 'missed' | 'hit' | 'wrong';
 
 export function judgeLabel(kind: string): string {
@@ -66,9 +66,8 @@ export function judgeLabel(kind: string): string {
       return '漏掉';
     case 'wrong':
       return '錯音';
-    case 'hit':
-      return '彈對';
     default:
+      // hit（等待模式彈完一組）不寫字：彈對才會往下走，寫了也沒有多的資訊
       return '';
   }
 }
@@ -201,3 +200,22 @@ export function fxLive(fx: JudgeFx | null, now: number): boolean {
 
 /** 判定線在 TAB 捲軸寬度的哪裡（設計稿 18%）。光軌（LightTrail）的音也從這裡飛上去 */
 export const HIT_AT = 0.18;
+/** TAB 捲軸左邊弦號那一欄的寬度（px） */
+export const LANE_GUTTER = 44;
+/** TAB 捲軸上面放和弦名稱那一條、下面留白（px） */
+export const LANE_PAD_TOP = 30;
+export const LANE_PAD_BOTTOM = 12;
+
+/** 判定區目標圈的半徑：跟著一根弦那一列的高度，11–28 px */
+export function laneRingR(stageH: number, rows: number): number {
+  const rowH = (stageH - LANE_PAD_TOP - LANE_PAD_BOTTOM) / Math.max(1, rows);
+  return Math.max(11, Math.min(28, rowH * 0.46));
+}
+
+/**
+ * 判定線的 x（px，從跑道 canvas 的左緣算）：寬度的 18%，但太窄（手機）時至少要讓開弦號欄和目標圈。
+ * TAB 捲軸畫判定線、光軌的球從這裡飛上去，兩邊用同一個算法。
+ */
+export function hitLineX(width: number, ringR: number): number {
+  return Math.round(Math.max(LANE_GUTTER + ringR + 16, width * HIT_AT));
+}

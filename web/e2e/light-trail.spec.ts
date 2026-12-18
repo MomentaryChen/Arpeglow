@@ -38,7 +38,20 @@ for (const [instrument, width] of [
     const canvas = trail.getByRole('img');
     await expect(canvas).toHaveAttribute('aria-label', /彈中 0 組/);
 
-    // 跟彈：在指板上彈亮的那格，彈完的組亮在光軌上
+    // 光軌的球從 TAB 捲軸的判定線飛上去：兩邊一樣寬、左緣對齊，判定線的 x 一樣（手機寬時判定線不在 18%）
+    const geo = await page.evaluate(() => {
+      const t = document.querySelector('.light-trail-fly')!.getBoundingClientRect();
+      const l = document.querySelector('.tab-lane canvas')!.getBoundingClientRect();
+      return { dl: Math.abs(t.left - l.left), dw: Math.abs(t.width - l.width) };
+    });
+    expect(geo.dl).toBeLessThan(1);
+    expect(geo.dw).toBeLessThan(1);
+    const laneHit = await page.locator('.tab-lane').getAttribute('data-hit-x');
+    expect(Number(laneHit)).toBeGreaterThan(0);
+    await expect(trail).toHaveAttribute('data-hit-x', laneHit!);
+
+    // 跟彈：打開收起來的指板，在指板上彈亮的那格，彈完的組亮在光軌上
+    await page.getByRole('button', { name: '顯示指板' }).click();
     await page.getByRole('button', { name: /跟彈練習/ }).first().click();
     const target = page.getByRole('group', { name: `${instrument}指板` }).locator('.fretboard-cell.target');
     for (let i = 0; i < 6; i++) {

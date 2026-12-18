@@ -18,6 +18,8 @@ async function setup(page: Page, instrument = 'guitar') {
     if (!sessionStorage.getItem('e2e-init')) {
       sessionStorage.setItem('e2e-init', '1');
       localStorage.setItem('yt2midi.instrument', inst);
+      // 這裡看的是指板上的弦、品和手指：先把指板打開（有 TAB 捲軸時預設收起來）
+      localStorage.setItem('yt2midi.showFretboard', '1');
     }
   }, instrument);
 }

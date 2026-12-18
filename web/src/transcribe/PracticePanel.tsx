@@ -1338,7 +1338,8 @@ function MicListenNote({ state }: { state: PracticeState }) {
 }
 
 /** 練習中的控制列：選手、進度、目前要彈的音、重新開始、結束。tools 是跟彈時要留在這列的節拍器 */
-export function PracticeBar({ state, inputConnected, tools, fingers }: { state: PracticeState; inputConnected: boolean; tools?: ReactNode; fingers?: Uint8Array | null }) {
+/** fretboardHidden：吉他、烏克麗麗的指板收起來了（提示改成先打開指板） */
+export function PracticeBar({ state, inputConnected, tools, fingers, fretboardHidden = false }: { state: PracticeState; inputConnected: boolean; tools?: ReactNode; fingers?: Uint8Array | null; fretboardHidden?: boolean }) {
   const p = state.practice;
   if (!p) return null;
   const cur = p.current;
@@ -1363,7 +1364,9 @@ export function PracticeBar({ state, inputConnected, tools, fingers }: { state: 
           {state.instrument === 'piano' ? (
             !inputConnected && <span className="muted">（沒接琴時可以開麥克風，或用滑鼠點下方鍵盤）</span>
           ) : (
-            <span className="muted"> 沒接琴時可以開麥克風，或點指板。音高對了就過。</span>
+            <span className="muted">
+              {fretboardHidden ? ' 沒接琴時可以開麥克風，或按「顯示指板」點格子。音高對了就過。' : ' 沒接琴時可以開麥克風，或點指板。音高對了就過。'}
+            </span>
           )}
         </span>
       )}

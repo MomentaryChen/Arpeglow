@@ -10,10 +10,14 @@ import {
   FINGER_TONES,
   fingerTone,
   formatDelta,
+  HIT_AT,
+  hitLineX,
   judgeAlpha,
   judgeLabel,
   judgementsOf,
   JudgeTracker,
+  laneRingR,
+  LANE_GUTTER,
   mapSteps,
 } from './tabLaneGame';
 
@@ -44,6 +48,8 @@ test('手指色：深淺色的字在球上對比都 ≥ 4.5:1，空弦是空心'
 
 test('判定字與時間差', () => {
   assert.deepEqual(['onTime', 'early', 'late', 'missed', 'wrong'].map(judgeLabel), ['準', '早', '晚', '漏掉', '錯音']);
+  // 等待模式彈完一組不寫字（彈對才會往下走）
+  assert.equal(judgeLabel('hit'), '');
   assert.equal(formatDelta(12.4), '+12 ms');
   assert.equal(formatDelta(-8), '−8 ms');
   assert.equal(formatDelta(0.2), '±0 ms');
@@ -116,4 +122,20 @@ test('特效的淡出', () => {
   assert.ok(judgeAlpha(1050) > 0 && judgeAlpha(1050) < 1);
   assert.equal(burstProgress(0), 0);
   assert.equal(burstProgress(BURST_MS + 1), null);
+});
+
+test('判定線：寬的跑道在 18%，窄的（手機）讓開弦號欄和目標圈；光軌用同一個算法', () => {
+  // 1280 寬、300 高的吉他跑道：目標圈 28（上限），18% = 230
+  const wide = laneRingR(300 - 36, 6);
+  assert.equal(wide, Math.max(11, Math.min(28, ((300 - 36 - 42) / 6) * 0.46)));
+  assert.equal(hitLineX(1280, wide), Math.round(1280 * HIT_AT));
+  // 390 寬的手機（跑道約 317 px）：18% 只有 57，被弦號欄和目標圈推到右邊
+  const narrow = laneRingR(260 - 36, 6);
+  assert.equal(hitLineX(317, narrow), Math.round(LANE_GUTTER + narrow + 16));
+  assert.ok(hitLineX(317, narrow) - 317 * HIT_AT > 15);
+  // 同樣高度，烏克麗麗只有 4 根弦，每一列比較高，目標圈比較大，判定線也比較右邊
+  assert.ok(laneRingR(224, 4) > laneRingR(224, 6));
+  assert.ok(hitLineX(317, laneRingR(224, 4)) > hitLineX(317, laneRingR(224, 6)));
+  // 很矮也不會小於 11
+  assert.equal(laneRingR(60, 6), 11);
 });
