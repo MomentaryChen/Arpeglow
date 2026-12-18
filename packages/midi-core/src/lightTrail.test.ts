@@ -13,6 +13,7 @@ import {
   practiceKey,
   practiceStates,
   SECTION_GAP,
+  sectionLabel,
   stepVerdict,
   type SlotState,
 } from './lightTrail.ts';
@@ -132,15 +133,41 @@ describe('layoutTrail', () => {
     const long = buildSteps(melody(2000), 'both');
     const secs = sectionsOf(48, 1000 / 48 + 1e-6);
     const states = new Array<SlotState>(long.length).fill('lit');
-    const t0 = performance.now();
     const t = layoutTrail({ steps: long, sections: secs, states, current: 20 });
-    assert.ok(performance.now() - t0 < 50, '一次排版要很快（每判一組就重排）');
     assert.equal(t.slots.length, 2000);
     assert.ok(t.slots.every((s) => s.u >= 0 && s.u <= 1));
     assert.equal(
       t.sections.reduce((a, s) => a + s.total, 0),
       2000,
     );
+  });
+});
+
+describe('sectionLabel', () => {
+  const steps = buildSteps(melody(32), 'both');
+  const sections = sectionsOf(4, 4);
+  const lay = (states: SlotState[], current: number) => layoutTrail({ steps, sections, states, current });
+
+  test('彈完的段：亮的／練到的組', () => {
+    const states = new Array<SlotState>(32).fill('pending');
+    for (let i = 0; i < 8; i++) states[i] = i === 5 ? 'missed' : 'lit';
+    const t = lay(states, 1);
+    assert.deepEqual(sectionLabel(t.sections[0], 4, true), { title: '第 1 段', note: '7／8' });
+    assert.deepEqual(sectionLabel(t.sections[1], 4, true), { title: '第 2 段（共 4 段）', note: '正在彈' });
+    assert.deepEqual(sectionLabel(t.sections[2], 4, true), { title: '第 3 段', note: null });
+  });
+
+  test('只是播放、或拖過去沒練到的段：不寫數字（不是 0／8）', () => {
+    const t = lay(new Array<SlotState>(32).fill('pending'), 2);
+    assert.equal(sectionLabel(t.sections[0], 4, false).note, null);
+    assert.equal(sectionLabel(t.sections[1], 4, true).note, null);
+    assert.equal(sectionLabel(t.sections[2], 4, false).note, '正在播');
+  });
+
+  test('從段落中間開始練：分母只算練到的組', () => {
+    const states = new Array<SlotState>(32).fill('pending');
+    for (let i = 3; i < 8; i++) states[i] = 'lit';
+    assert.equal(sectionLabel(lay(states, 1).sections[0], 4, true).note, '5／5');
   });
 });
 

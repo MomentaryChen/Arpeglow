@@ -9,9 +9,11 @@ import {
   newlyLit,
   practiceKey,
   practiceStates,
+  sectionLabel,
   stepVerdict,
   type SlotState,
   type TrailLayout,
+  type TrailSection,
 } from '@arpeglow/midi-core/lightTrail'; // pragma: allowlist secret
 import { useTheme, type Theme } from '../theme';
 import { fingerSong, type FingeredSpot, type Fingering } from './instrumentNotes';
@@ -26,6 +28,8 @@ const PALETTE: Record<Theme, {
   fingers: [string, string, string, string, string];
   orbText: string;
   openText: string;
+  /** 帶子的底色：空心圈裡面填這個，後面的虛線才不會穿過數字 */
+  bg: string;
   arc: string;
   doneArc: string;
   litArc: string;
@@ -41,6 +45,7 @@ const PALETTE: Record<Theme, {
     fingers: ['#d4d9e4', '#2ee4ff', '#6d92ff', '#b06cff', '#ff5d86'],
     orbText: '#0b0d12',
     openText: '#e7e9ef',
+    bg: '#0b0d12',
     arc: '#3a4152',
     doneArc: 'rgba(231,233,239,0.55)',
     litArc: 'rgba(255,255,255,0.9)',
@@ -56,6 +61,7 @@ const PALETTE: Record<Theme, {
     fingers: ['#5b6377', '#0891b2', '#4f6ef7', '#8b47e8', '#e11d63'],
     orbText: '#ffffff',
     openText: '#171a23',
+    bg: '#f8f9fc',
     arc: '#c3c8d6',
     doneArc: 'rgba(23,26,35,0.42)',
     litArc: 'rgba(106,70,245,0.85)',
@@ -438,10 +444,14 @@ function paintBand(
       x += widths[i] + 6;
     });
   };
-  if (cur) put(cur.index, [[`第 ${cur.index + 1} 段（共 ${total} 段）`, true], ['正在彈', false]], true);
+  const parts = (s: TrailSection, strong: boolean): [string, boolean][] => {
+    const { title, note } = sectionLabel(s, total, !!practice);
+    return note ? [[title, strong], [note, false]] : [[title, strong]];
+  };
+  if (cur) put(cur.index, parts(cur, true), true);
   const done = layout.sections.filter((s) => s.phase === 'done' && s.total > 0).reverse();
-  for (const s of done) put(s.index, [[`第 ${s.index + 1} 段`, true], [`${s.lit}／${s.total}`, false]], true);
-  for (const s of layout.sections) if (s.phase === 'upcoming' && s.total > 0) put(s.index, [[`第 ${s.index + 1} 段`, false]], false);
+  for (const s of done) put(s.index, parts(s, true), true);
+  for (const s of layout.sections) if (s.phase === 'upcoming' && s.total > 0) put(s.index, parts(s, false), false);
   g.textAlign = 'start';
   g.textBaseline = 'alphabetic';
 }
@@ -483,6 +493,8 @@ function drawOrb(
   g.beginPath();
   g.arc(x, y, r, 0, TAU);
   if (open) {
+    g.fillStyle = pal.bg;
+    g.fill();
     g.strokeStyle = color;
     g.lineWidth = big ? 2.5 : 1.6;
     g.stroke();

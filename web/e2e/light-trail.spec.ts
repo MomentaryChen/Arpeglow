@@ -28,9 +28,13 @@ for (const [instrument, width] of [
     await openPractice(page, instrument);
     const trail = page.locator('.light-trail');
     await expect(trail).toBeVisible();
-    // 光軌緊接在 TAB 捲軸上面
-    const [band, lane] = [await trail.boundingBox(), await page.locator('.tab-lane').boundingBox()];
-    expect(band && lane && Math.abs(band.y + band.height - lane.y)).toBeLessThan(2);
+    // 光軌緊接在 TAB 捲軸上面（同一次量，頁面上面的東西還在載入時位置會移動）
+    const gap = await page.evaluate(() => {
+      const b = document.querySelector('.light-trail')!.getBoundingClientRect();
+      const l = document.querySelector('.tab-lane')!.getBoundingClientRect();
+      return Math.abs(b.bottom - l.top);
+    });
+    expect(gap).toBeLessThan(2);
     const canvas = trail.getByRole('img');
     await expect(canvas).toHaveAttribute('aria-label', /彈中 0 組/);
 
@@ -50,6 +54,9 @@ for (const [instrument, width] of [
       const tag = `${instrument === '吉他' ? 'guitar' : 'ukulele'}-${width}`;
       await page.screenshot({ path: `${SHOTS}/page-${tag}.png`, fullPage: true });
       await page.locator('.stage-views').screenshot({ path: `${SHOTS}/stage-${tag}.png` });
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await page.waitForTimeout(200);
+      await page.locator('.stage-views').screenshot({ path: `${SHOTS}/stage-${tag}-dark.png` });
     }
   });
 }

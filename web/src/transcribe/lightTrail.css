@@ -30,3 +30,10 @@
 }
 .preview.stage-full .stage-views > .light-trail,
 .preview:fullscreen .stage-views > .light-trail { flex: none; }
+/* 滿版又很矮（手機橫放）：上面的控制列已經佔掉大半，跑道只剩一點點，光軌先不顯示，高度都給跑道和指板 */
+@media (max-height: 520px) {
+  .preview.stage-full .stage-views > .light-trail,
+  .preview:fullscreen .stage-views > .light-trail { display: none; }
+  .preview.stage-full .stage-views > .light-trail + .tab-lane,
+  .preview:fullscreen .stage-views > .light-trail + .tab-lane { border-radius: 12px 12px 0 0; }
+}
