@@ -40,11 +40,16 @@ function gapTo(step: Step, t: number): number {
  * events 依開始時間排序；只練一隻手時只找那隻手的譜（右手高音譜、左手低音譜，跟 buildSteps 同一套 splitHands）。
  */
 export function matchHeads<H extends HeadLike>(events: readonly EventLike<H>[], steps: readonly Step[], hand: Hand): HeadMatch<H> {
-  // 每個音高的符頭，依時間排序
-  const byPitch = new Map<number, { t: number; head: H }[]>();
+  // 每一行譜、每個音高的符頭，依時間排序。雙手時兩隻手可以同時彈同一個音高（高音譜、低音譜各一個符頭），
+  // Step 的 pitches 卻不重複，所以兩行譜各自對：同一組的同一個音高兩個符頭都算
+  const lists = new Map<StaffName, Map<number, { t: number; head: H }[]>>([
+    ['treble', new Map()],
+    ['bass', new Map()],
+  ]);
   for (const ev of events) {
     if (hand === 'right' && ev.staff !== 'treble') continue;
     if (hand === 'left' && ev.staff !== 'bass') continue;
+    const byPitch = lists.get(ev.staff)!;
     for (const head of ev.heads) {
       let list = byPitch.get(head.pitch);
       if (!list) byPitch.set(head.pitch, (list = []));
@@ -60,35 +65,41 @@ export function matchHeads<H extends HeadLike>(events: readonly EventLike<H>[], 
     for (const p of s.pitches) seen.set(p, s);
   }
 
-  const ptr = new Map<number, number>();
+  const ptrs = new Map<StaffName, Map<number, number>>([
+    ['treble', new Map()],
+    ['bass', new Map()],
+  ]);
   const stepHeads: H[][] = [];
   const stepOf = new Map<H, number>();
   steps.forEach((s, i) => {
     const mine: H[] = [];
     s.pitches.forEach((p, k) => {
-      const list = byPitch.get(p);
-      if (!list) return;
-      let j = ptr.get(p) ?? 0;
-      // 太早的符頭（比這一組早超過 MATCH_MAX_SEC）以後也用不到了
-      while (j < list.length && list[j].t < s.time - MATCH_MAX_SEC) j++;
-      ptr.set(p, j);
-      // 往後找最靠近這一組的
-      let best = -1;
-      let bestGap = Infinity;
-      for (let q = j; q < list.length && list[q].t <= s.waitAt + MATCH_MAX_SEC; q++) {
-        const g = gapTo(s, list[q].t);
-        if (g < bestGap) {
-          best = q;
-          bestGap = g;
+      for (const [staff, byPitch] of lists) {
+        const list = byPitch.get(p);
+        if (!list) continue;
+        const ptr = ptrs.get(staff)!;
+        let j = ptr.get(p) ?? 0;
+        // 太早的符頭（比這一組早超過 MATCH_MAX_SEC）以後也用不到了
+        while (j < list.length && list[j].t < s.time - MATCH_MAX_SEC) j++;
+        ptr.set(p, j);
+        // 往後找最靠近這一組的
+        let best = -1;
+        let bestGap = Infinity;
+        for (let q = j; q < list.length && list[q].t <= s.waitAt + MATCH_MAX_SEC; q++) {
+          const g = gapTo(s, list[q].t);
+          if (g < bestGap) {
+            best = q;
+            bestGap = g;
+          }
         }
+        if (best < 0) continue;
+        const next = nextSame[i][k];
+        if (next && gapTo(next, list[best].t) < bestGap) continue;
+        const head = list[best].head;
+        mine.push(head);
+        stepOf.set(head, i);
+        ptr.set(p, best + 1);
       }
-      if (best < 0) return;
-      const next = nextSame[i][k];
-      if (next && gapTo(next, list[best].t) < bestGap) return;
-      const head = list[best].head;
-      mine.push(head);
-      stepOf.set(head, i);
-      ptr.set(p, best + 1);
     });
     stepHeads.push(mine);
   });

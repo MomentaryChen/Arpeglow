@@ -39,6 +39,22 @@ describe('matchHeads', () => {
     assert.equal(matchHeads(events, [step(0, [60])], 'left').stepHeads[0][0], events[0].heads[0]);
   });
 
+  test('兩隻手同時彈同一個音（高音譜、低音譜各一個符頭）：兩個符頭都對到這一組', () => {
+    const events = [ev(0, 'bass', [60]), ev(0, 'treble', [60, 64]), ev(0.5, 'treble', [60])];
+    const m = matchHeads(events, [step(0, [60, 64]), step(0.5, [60])], 'both');
+    assert.equal(m.stepHeads[0].length, 3);
+    assert.ok(m.stepHeads[0].includes(events[0].heads[0]));
+    assert.ok(m.stepHeads[0].includes(events[1].heads[0]));
+    assert.deepEqual(ids(m.stepHeads[1]), ['0.5:60']);
+    assert.equal(m.stepOf.get(events[0].heads[0]), 0);
+  });
+
+  test('另一行譜同音高的符頭屬於下一組：不會被拉進這一組', () => {
+    const events = [ev(0, 'treble', [60]), ev(0.5, 'bass', [60])];
+    const m = matchHeads(events, [step(0, [60]), step(0.5, [60])], 'both');
+    assert.deepEqual(m.stepHeads.map(ids), [['0:60'], ['0.5:60']]);
+  });
+
   test('沒有符頭也沒有組都不會出錯', () => {
     assert.deepEqual(matchHeads([], [step(0, [60])], 'both').stepHeads, [[]]);
     assert.deepEqual(matchHeads([ev(0, 'treble', [60])], [], 'both').stepHeads, []);

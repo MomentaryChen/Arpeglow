@@ -108,14 +108,14 @@ export default function StaffFeedback({ practice, match, waiting, left, width, h
   return (
     <svg className="staff-feedback" style={{ left, width, height }} aria-hidden>
       {pending.map((h) => (
-        <g key={`p${h.pitch}`} className="staff-pending" data-pitch={h.pitch}>
+        <g key={`p${h.staff}${h.pitch}`} className="staff-pending" data-pitch={h.pitch} data-staff={h.staff}>
           <circle cx={h.x} cy={h.y} r={r * 1.45} fill="none" stroke={c.ring} strokeOpacity={0.25} strokeWidth={1} />
           <circle className="staff-pulse" cx={h.x} cy={h.y} r={r} fill="none" stroke={c.ring} strokeWidth={2} />
         </g>
       ))}
       {labels.map(({ h, onLeft }) => (
         <text
-          key={`n${h.pitch}`}
+          key={`n${h.staff}${h.pitch}`}
           className="staff-name"
           data-pitch={h.pitch}
           x={onLeft ? h.x - r * 1.45 - 3 : h.x + r * 1.45 + 3}
