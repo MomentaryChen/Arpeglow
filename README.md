@@ -162,6 +162,7 @@ most of the extra notes with the package defaults were octave and twelfth overto
 Before this, 42 seconds of audio left 268 tensors (42 MB) behind.
 
 **Tempo**: `tempo.ts` estimates one tempo and beat phase from the note onsets (onset autocorrelation with a prior around 110 BPM, then a fine search). The result is folded into 60–180 BPM.
+The beat phase is the weighted average of the onsets within a beat, then moved onto the nearest 16th-note grid line (`alignToSixteenths`, the same step the staff uses for its first bar), so dotted or uneven rhythms do not put the grid between two 16th lines. Music that does not sit on 16ths (mostly triplets) keeps the average.
 Reliability is checked in 10-second windows, each aligned to its own beat phase. If, after subtracting what random timing would give, less than 60% of the onsets land on the 16th-note grid, the estimate is discarded and the score falls back to 120 BPM.
 This happens with rubato, free time, or drift above about 3%. Slow drift is accepted, and the score uses the average tempo.
 The score shows the detected tempo by default and you can still change it. The MIDI download always uses the same tempo the score shows.
@@ -170,7 +171,7 @@ Known limits:
 - No downbeat or meter detection (always 4/4).
 - Very fast pieces may come out at half tempo.
 - Triplets and 6/8 were not tested.
-- The score view uses the tempo but not the beat phase: its grid starts at 0 s. Only the quantized MIDI export uses the phase (see the measurements).
+- The score view guesses its first bar and meter separately (`placeBars` in `web/src/transcribe/analysis.ts`), but moves it onto the 16th-note grid with the same `alignToSixteenths`, so the staff and the quantized MIDI export use the same grid lines.
 
 **MIDI export**: the file has the tempo and 4/4, and two tracks split at middle C: right hand from C4 up, left hand below, the same split as the treble and bass staves.
 "Align to beat" quantizes onsets and ends to 16ths with the same rule the score uses (`quantizeNote` in `score.ts`), on a grid starting at the detected beat phase.
