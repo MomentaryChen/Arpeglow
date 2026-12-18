@@ -154,3 +154,21 @@ for (const inst of STRINGS) {
     await expect(gate(page)).toHaveCount(0);
   });
 }
+
+for (const inst of STRINGS) {
+  test(`${inst.label}模式 360px：導覽列一行放得下「TAB」，沒有橫向捲動`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    await seed(page, { 'yt2midi.instrument': inst.id });
+    await page.goto('/tab');
+    await expect(page.getByRole('button', { name: '先玩示範曲' })).toBeVisible({ timeout: 20_000 });
+    const link = nav(page).getByRole('link', { name: 'TAB 練習' });
+    await expect(link).toBeVisible();
+    expect((await link.innerText()).trim()).toBe('TAB');
+    const rows = await page.evaluate(() => {
+      const tops = [...document.querySelectorAll('.topbar-inner > *')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => Math.round(e.getBoundingClientRect().top / 20));
+      return new Set(tops).size;
+    });
+    expect(rows).toBe(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  });
+}

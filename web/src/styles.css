@@ -856,6 +856,22 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
   .inst-chip { padding: 0 14px; }
   .chord-hero .hero-actions .btn.lg { flex: 1 1 100%; }
 }
+/*
+ * 和弦模式（吉他、烏克麗麗）的導覽列有「練習」「TAB 練習」「找譜」「調音器」：手機上「TAB 練習」只寫「TAB」、
+ * GitHub 圖示收起來（跟鋼琴模式一樣，頁尾有「原始碼公開」），導覽列才不會擠成兩行。放在全站的樣式，每一頁都套得到
+ */
+@media (max-width: 680px) {
+  .app[data-mode='chords'] .nav .nav-long { display: none; }
+}
+@media (max-width: 600px) {
+  .app[data-mode='chords'] .gh-link { display: none; }
+}
+/* 最窄的手機（360–400px）：「烏克麗麗」的樂器按鈕比較寬，間距再縮一點 */
+@media (max-width: 400px) {
+  .app[data-mode='chords'] .topbar-inner { column-gap: 4px; }
+  .app[data-mode='chords'] .nav a { padding: 6px 5px; }
+  .app[data-mode='chords'] .inst-chip { padding: 0 8px; }
+}
 @media (max-width: 600px) {
   .nav .nav-about { display: none; }
   .nav .nav-feature { display: none; }
