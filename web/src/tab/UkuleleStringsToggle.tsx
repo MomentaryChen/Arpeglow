@@ -5,7 +5,7 @@ const NAME: Record<UkuleleStrings, string> = { 'high-g': '高音 G', 'low-g': '�
 
 /**
  * /tab 練習的烏克麗麗 4 弦切換：高音 G（G4，預設）或低音 G（G3）。
- * 存在調音器的 yt2midi.tuning（同一個選擇，見 ukuleleStrings.ts）。
+ * 記在 yt2midi.ukuleleStrings（最後一次選的烏克麗麗定弦，調音器選烏克麗麗時也會改；見 ukuleleStrings.ts）。
  * fileStrings：TAB 檔自己寫了定弦時照檔案，切換暫時停用，並說明原因（不改使用者的設定）。
  */
 export function UkuleleStringsToggle({ fileStrings = null }: { fileStrings?: UkuleleStrings | null }) {
@@ -34,7 +34,7 @@ export function UkuleleStringsToggle({ fileStrings = null }: { fileStrings?: Uku
         </div>
         <span className="muted small">
           {effective === 'low-g' ? '4 弦 G3，比 3 弦低' : '4 弦 G4，比 3 弦高'}
-          {fileStrings === null ? '・跟調音器的選擇相同' : fileStrings === setting ? '・照檔案的定弦' : ''}
+          {fileStrings === null ? '・記住你最後選的烏克麗麗定弦' : fileStrings === setting ? '・照檔案的定弦' : ''}
         </span>
       </div>
       {fileStrings !== null && fileStrings !== setting && (

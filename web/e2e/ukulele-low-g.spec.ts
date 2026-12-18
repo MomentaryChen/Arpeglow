@@ -1,6 +1,7 @@
 /**
  * 烏克麗麗低音 G（/tab）。一律無視窗。
- * 4 弦用哪一種跟調音器的選擇（yt2midi.tuning）相同；/tab 的「4 弦」切換寫回同一個值。
+ * 4 弦記住最後一次選的烏克麗麗定弦（yt2midi.ukuleleStrings）：調音器選烏克麗麗定弦或 /tab 的「4 弦」切換會改它，
+ * 調音器選吉他、半音階不會改；調音器停在烏克麗麗定弦時，切換也會把調音器（yt2midi.tuning）一起改。
  * 示範曲用「照原譜」：第一組有 G3（左手），低音 G 時在 4 弦空弦（G3弦 空弦），高音 G 時要移高八度。
  * TAB 檔寫了低音 G 時照檔案。設定 LOWG_SHOTS=<資料夾> 會順便存截圖（深色）。
  */
@@ -105,6 +106,42 @@ test.describe('烏克麗麗低音 G', () => {
     await expect(string4(page)).toHaveText('G4');
   });
 
+  test('調音器選低音 G 之後換成吉他：烏克麗麗練習仍是低音 G', async ({ page }) => {
+    await setup(page, null);
+    await page.goto('/tuner');
+    await page.getByRole('radio', { name: /烏克麗麗・低音 G/ }).click();
+    await expect(page.getByRole('radio', { name: /烏克麗麗・低音 G/ })).toHaveAttribute('aria-checked', 'true');
+    await page.getByRole('radio', { name: /吉他/ }).click();
+    await expect(page.getByRole('radio', { name: /吉他/ })).toHaveAttribute('aria-checked', 'true');
+    expect(await page.evaluate(() => localStorage.getItem('yt2midi.tuning'))).toBe('guitar-standard');
+    await page.goto('/tab?demo=1');
+    await expect(page.locator('.song-stage .count')).toHaveText(/歡樂頌/);
+    await expect(page.getByTestId('ukulele-strings-low-g')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.fretboard')).toHaveAttribute('data-tuning', 'low-g');
+    await expect(string4(page)).toHaveText('G3');
+  });
+
+  test('調音器是吉他時在 /tab 切回高音 G：只改烏克麗麗，調音器仍是吉他', async ({ page }) => {
+    await setup(page, 'guitar-standard');
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem('e2e-uke') !== '1') {
+        sessionStorage.setItem('e2e-uke', '1');
+        localStorage.setItem('yt2midi.ukuleleStrings', 'low-g');
+      }
+    });
+    await page.goto('/tab?demo=1');
+    await expect(page.locator('.song-stage .count')).toHaveText(/歡樂頌/);
+    await expect(page.getByTestId('ukulele-strings-low-g')).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('ukulele-strings-high-g').click();
+    await expect(page.getByTestId('ukulele-strings-high-g')).toHaveAttribute('aria-pressed', 'true');
+    await expect(string4(page)).toHaveText('G4');
+    expect(await page.evaluate(() => localStorage.getItem('yt2midi.ukuleleStrings'))).toBe('high-g');
+    expect(await page.evaluate(() => localStorage.getItem('yt2midi.tuning'))).toBe('guitar-standard');
+    await page.goto('/tuner');
+    await expect(page.getByRole('radio', { name: /吉他/ })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByRole('radio', { name: /烏克麗麗・標準/ })).toHaveAttribute('aria-checked', 'false');
+  });
+
   test('TAB 檔寫了低音 G：照檔案，切換停用並說明原因', async ({ page }) => {
     await setup(page, null);
     await page.goto('/tab');
@@ -118,6 +155,7 @@ test.describe('烏克麗麗低音 G', () => {
     await expect(page.locator('.fretboard-cell.target')).toHaveAttribute('aria-label', 'G3弦 空弦');
     // 使用者的設定沒有被改
     expect(await page.evaluate(() => localStorage.getItem('yt2midi.tuning'))).toBeNull();
+    expect(await page.evaluate(() => localStorage.getItem('yt2midi.ukuleleStrings'))).toBeNull();
     await shot(page, 'lowg-tab-file');
   });
 });

@@ -40,7 +40,7 @@ function referenceVoice(id: TuningId): ReferenceVoice {
 /** 半音階模式的參考音 */
 const CHROMATIC_REFERENCE = 69;
 
-/** 存進 yt2midi.tuning（烏克麗麗練習的 4 弦也看這個，見 ukuleleStrings.ts） */
+/** 存進 yt2midi.tuning；選烏克麗麗定弦時也記成烏克麗麗練習的 4 弦（yt2midi.ukuleleStrings，見 ukuleleStrings.ts） */
 function saveTuning(id: TuningId) {
   saveTuningId(id);
 }
