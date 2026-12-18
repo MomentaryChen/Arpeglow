@@ -1063,6 +1063,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           waiting={practice.waiting}
           paused={scoreOpen}
           method={practice.method}
+          sections={practiceLoop.sections}
         />
       )}
       {stringInstrument ? (
