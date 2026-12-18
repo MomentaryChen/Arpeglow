@@ -1,5 +1,5 @@
 /**
- * 鋼琴跟彈「節奏」模式的成績：v1 只存在這台裝置的瀏覽器（localStorage），不上傳。
+ * 跟彈「節奏」模式的成績（鋼琴，以及用麥克風練的吉他、烏克麗麗）：v1 只存在這台裝置的瀏覽器（localStorage），不上傳。
  * 伺服器的練習分數（/api/practice）是等待模式的「正確率」，欄位（彈對的音、錯音、一次就彈對的組數）
  * 跟節奏模式的準 / 早 / 晚 / 漏彈對不上，混進去會把兩種成績算在一起，所以分開放。
  */
@@ -18,6 +18,10 @@ export interface RhythmScore {
   rate: number;
   /** 判定的寬嚴。這個欄位加進來之前記的成績都是標準 */
   level: RhythmLevel;
+  /** 練的樂器。沒有這個欄位的是鋼琴（吉他、烏克麗麗加進來之前記的） */
+  instrument?: 'piano' | 'guitar' | 'ukulele';
+  /** 吉他、烏克麗麗的練法（旋律／和弦／照原譜）；鋼琴沒有 */
+  method?: 'melody' | 'chords' | 'original';
   /** epoch ms */
   at: number;
   judged: number;
@@ -56,7 +60,9 @@ export function loadRhythmScores(s: StorageLike | null = storage()): RhythmScore
         typeof (r as RhythmScore).id === 'string' &&
         typeof (r as RhythmScore).songKey === 'string' &&
         ['both', 'right', 'left'].includes((r as RhythmScore).hand) &&
-        ['rate', 'at', 'judged', 'onTime', 'early', 'late', 'missed', 'wrong'].every((k) => num((r as unknown as Record<string, unknown>)[k])),
+        ['rate', 'at', 'judged', 'onTime', 'early', 'late', 'missed', 'wrong'].every((k) => num((r as unknown as Record<string, unknown>)[k])) &&
+        [undefined, 'piano', 'guitar', 'ukulele'].includes((r as RhythmScore).instrument) &&
+        [undefined, 'melody', 'chords', 'original'].includes((r as RhythmScore).method),
       )
       .map((r) => ({ ...r, level: parseRhythmLevel(r.level) }));
   } catch {
@@ -64,14 +70,34 @@ export function loadRhythmScores(s: StorageLike | null = storage()): RhythmScore
   }
 }
 
-export function scoreFrom(id: string, songKey: string, hand: RhythmScore['hand'], rate: number, level: RhythmLevel, s: RhythmStats, at = Date.now()): RhythmScore {
-  return { id, songKey, hand, rate, level, at, judged: s.judged, onTime: s.onTime, early: s.early, late: s.late, missed: s.missed, wrong: s.wrong, meanOffsetMs: s.meanOffsetMs };
+/** 吉他、烏克麗麗：哪一把琴、哪一種練法。鋼琴不給（舊的紀錄格式） */
+export interface StringPart {
+  instrument: 'guitar' | 'ukulele';
+  method: 'melody' | 'chords' | 'original';
 }
 
-/** 記一筆（同一個 id 不重複記）。回傳記之前、同一首同一隻手同一個寬嚴等級的紀錄（最佳成績只跟同等級比） */
+export function scoreFrom(
+  id: string,
+  songKey: string,
+  hand: RhythmScore['hand'],
+  rate: number,
+  level: RhythmLevel,
+  s: RhythmStats,
+  at = Date.now(),
+  part: StringPart | null = null,
+): RhythmScore {
+  const base: RhythmScore = { id, songKey, hand, rate, level, at, judged: s.judged, onTime: s.onTime, early: s.early, late: s.late, missed: s.missed, wrong: s.wrong, meanOffsetMs: s.meanOffsetMs };
+  return part ? { ...base, instrument: part.instrument, method: part.method } : base;
+}
+
+/** 同一種練法：鋼琴看手，吉他、烏克麗麗看琴與練法（彼此、跟鋼琴都不混在一起） */
+const samePart = (a: RhythmScore, b: RhythmScore) =>
+  (a.instrument ?? 'piano') === (b.instrument ?? 'piano') && a.method === b.method && a.hand === b.hand;
+
+/** 記一筆（同一個 id 不重複記）。回傳記之前、同一首同一種練法（鋼琴是同一隻手）同一個寬嚴等級的紀錄（最佳成績只跟同等級比） */
 export function saveRhythmScore(score: RhythmScore, s: StorageLike | null = storage()): RhythmScore[] {
   const all = loadRhythmScores(s);
-  const before = all.filter((r) => r.songKey === score.songKey && r.hand === score.hand && r.level === score.level && r.id !== score.id);
+  const before = all.filter((r) => r.songKey === score.songKey && samePart(r, score) && r.level === score.level && r.id !== score.id);
   if (score.judged > 0 && !all.some((r) => r.id === score.id)) {
     const next = [...all, score].slice(-MAX_RHYTHM_SCORES);
     try {

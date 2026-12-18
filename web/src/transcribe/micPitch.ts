@@ -61,6 +61,11 @@ const subscribe = (fn: () => void) => {
 };
 const getState = () => state;
 
+/** 現在的狀態（事件處理用，不訂閱） */
+export function micPitchState(): MicPitchState {
+  return state;
+}
+
 export function useMicPitch(): MicPitchState {
   return useSyncExternalStore(subscribe, getState, getState);
 }

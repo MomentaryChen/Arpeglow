@@ -1,9 +1,20 @@
 /**
  * 節拍器的嘀嗒。接到播放器的音量上，變速時由呼叫端把拍距拉長，音高不變。
  */
+import { scheduleSafeClick } from '../chords/listenClick';
+
+let safeClicks = false;
+/**
+ * 吉他、烏克麗麗用麥克風練節奏時打開：嘀嗒改用高頻、起音平滑的那一種（chords/listenClick.ts），
+ * 從喇叭漏進麥克風時起音偵測聽不到，不會被當成準時刷弦。關掉就回到平常的嘀嗒
+ */
+export function setSafeClicks(on: boolean) {
+  safeClicks = on;
+}
 
 /** 小節第一拍高一點、響一點 */
-export function scheduleClick(ctx: AudioContext, dest: AudioNode, when: number, accent: boolean) {
+export function scheduleClick(ctx: AudioContext, dest: AudioNode, when: number, accent: boolean): OscillatorNode {
+  if (safeClicks) return scheduleSafeClick(ctx, dest, when, accent);
   const osc = ctx.createOscillator();
   const g = ctx.createGain();
   osc.type = 'square';
