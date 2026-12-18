@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **The light trail (「光軌」) above the guitar and ukulele TAB lane.** When practising a MIDI on guitar or ukulele, a band above the TAB lane draws the brand mark's rising dotted arc, with one slot per note group. Each group you play floats up from the hit zone and lands in its slot, so the song builds its own glowing trail; a missed group (rhythm mode) leaves a dim dashed slot. The arc is split by song section: finished sections are compact dots with a 「第 n 段 lit／total」 summary, the section being played is large (orbs with the fret number), and upcoming sections are faint placeholders. The colour of a dot only means the finger (cyan index, blue middle, purple ring, pink little finger, hollow ring for an open string); played vs missed is shown by brightness and fill, not by green and red, and early or late groups are a little dimmer. With reduced motion the slot just lights without the flight. A 「顯示光軌」 (show light trail) toggle collapses the band to give the lane more room, remembered in this browser under `yt2midi.lightTrail`. The layout logic lives in `@arpeglow/midi-core/lightTrail`.
+
 ### Changed
 
 - **Recording a YouTube video's sound to transcribe it is now marked Beta.** The entries in the video detail panel (「錄下這部影片的聲音，轉成 MIDI」 (record this video's sound) and the smaller 「錄下影片聲音轉成 MIDI」 link under the MIDI links) and the recording card on `/transcribe?yt=…` carry a 「Beta」 badge. The entry's fine print and the recording card say the whole video has to play before it can be transcribed and that the notes may be fewer than in the original; the card adds that lowering 「音符起始門檻」 (note onset threshold) under 「⚙ 進階設定」 (advanced settings) recovers missed notes without recording again. A test on a 4:15 solo piano cover found the default onset threshold of 0.7 kept 963 notes, against 1,394 at 0.5, and the tab recording's opus encoding changed the count by under 2%, so the missing notes come from the thresholds, not from recording. No server or database changes.

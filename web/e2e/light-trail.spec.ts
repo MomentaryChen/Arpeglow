@@ -1,0 +1,78 @@
+/**
+ * 光軌（吉他、烏克麗麗）：TAB 捲軸上方的弧，彈中的音會亮在上面；「顯示光軌」可以收起來，重新整理後記得。
+ * 用練習頁的示範曲，不需要後端。一律無視窗。設定 LIGHT_TRAIL_SHOTS=資料夾 時順便存截圖。
+ */
+import { expect, test, type Page } from '@playwright/test';
+
+const SHOTS = process.env.LIGHT_TRAIL_SHOTS;
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/**', (route) => route.fulfill({ status: 503, json: { error: 'e2e: no backend' } }));
+});
+
+async function openPractice(page: Page, instrument: '吉他' | '烏克麗麗') {
+  await page.goto('/midi');
+  const instruments = page.getByRole('radiogroup', { name: '練習樂器' });
+  await expect(instruments).toBeVisible({ timeout: 20_000 });
+  await instruments.getByRole('radio', { name: instrument }).check();
+  await expect(page.locator('.tab-lane')).toBeVisible();
+}
+
+for (const [instrument, width] of [
+  ['吉他', 1280],
+  ['烏克麗麗', 1280],
+  ['吉他', 360],
+] as const) {
+  test(`${instrument}：光軌在 TAB 上方，彈對的組會亮（${width}px）`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width > 400 ? 900 : 780 });
+    await openPractice(page, instrument);
+    const trail = page.locator('.light-trail');
+    await expect(trail).toBeVisible();
+    // 光軌緊接在 TAB 捲軸上面
+    const [band, lane] = [await trail.boundingBox(), await page.locator('.tab-lane').boundingBox()];
+    expect(band && lane && Math.abs(band.y + band.height - lane.y)).toBeLessThan(2);
+    const canvas = trail.getByRole('img');
+    await expect(canvas).toHaveAttribute('aria-label', /彈中 0 組/);
+
+    // 跟彈：在指板上彈亮的那格，彈完的組亮在光軌上
+    await page.getByRole('button', { name: /跟彈練習/ }).first().click();
+    const target = page.getByRole('group', { name: `${instrument}指板` }).locator('.fretboard-cell.target');
+    for (let i = 0; i < 6; i++) {
+      await expect(target.first()).toBeVisible();
+      await target.first().click();
+    }
+    await expect(canvas).toHaveAttribute('aria-label', /彈中 [1-9]\d* 組、漏掉 0 組/);
+
+    if (SHOTS) {
+      await page.addStyleTag({ content: '.topbar { position: static !important; }' });
+      await trail.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(900); // 等飛上去的球落地
+      const tag = `${instrument === '吉他' ? 'guitar' : 'ukulele'}-${width}`;
+      await page.screenshot({ path: `${SHOTS}/page-${tag}.png`, fullPage: true });
+      await page.locator('.stage-views').screenshot({ path: `${SHOTS}/stage-${tag}.png` });
+    }
+  });
+}
+
+test('「顯示光軌」關掉：只留一條開關，重新整理後還是關的', async ({ page }) => {
+  await openPractice(page, '吉他');
+  const trail = page.locator('.light-trail');
+  const toggle = trail.getByRole('button', { name: '顯示光軌' });
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  const tall = (await trail.boundingBox())!.height;
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(trail.getByRole('img')).toHaveCount(0);
+  expect((await trail.boundingBox())!.height).toBeLessThan(tall / 2);
+  await page.reload();
+  await openPractice(page, '吉他');
+  await expect(page.locator('.light-trail').getByRole('button', { name: '顯示光軌' })).toHaveAttribute('aria-pressed', 'false');
+  await page.locator('.light-trail').getByRole('button', { name: '顯示光軌' }).click();
+  await expect(page.locator('.light-trail').getByRole('img')).toBeVisible();
+});
+
+test('鋼琴沒有光軌', async ({ page }) => {
+  await openPractice(page, '吉他');
+  await page.getByRole('radiogroup', { name: '練習樂器' }).getByRole('radio', { name: '鋼琴' }).check();
+  await expect(page.locator('.light-trail')).toHaveCount(0);
+});

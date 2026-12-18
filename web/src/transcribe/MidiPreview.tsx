@@ -14,6 +14,7 @@ import { CoachStatus, CoachToggle, SectionStrip, rateText, usePracticeLoop } fro
 import { fretSpotsFor, nextGroupSpots, nextPitches, soundingGroup, soundingNotesFor, type Fingering } from './instrumentNotes';
 import { instrumentInfo, type InstrumentId } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
 import { TabLane } from './TabLane';
+import { LightTrail } from './LightTrail';
 import { estimateKey, placeBars } from './analysis';
 import { displayFifths, pitchClassLabels, spellingForKey } from '@arpeglow/midi-core/noteNames'; // pragma: allowlist secret
 import { detectTempo } from '@arpeglow/midi-core/tempo';
@@ -1051,6 +1052,18 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
       )}
       {views.has('roll') && <PianoRoll notes={stageNotes} duration={duration} position={bgPosition} follow={running} onSeek={seek} />}
 
+      {stringInstrument && views.has('fall') && (
+        // 光軌：彈中的音浮到 TAB 捲軸上方的弧上（可以收起來）
+        <LightTrail
+          instrument={stringInstrument}
+          notes={stageNotes}
+          fingering={practice.fingering}
+          sections={practiceLoop.sections}
+          position={bgPosition}
+          practice={practice.practice}
+          paused={scoreOpen}
+        />
+      )}
       {stringInstrument && views.has('fall') && (
         // 吉他、烏克麗麗：TAB 捲軸在瀑布的位置，指板在鍵盤的位置
         <TabLane
