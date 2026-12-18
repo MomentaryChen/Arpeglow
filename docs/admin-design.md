@@ -300,7 +300,7 @@ env 是預設值，資料庫的值優先。
 | `rateLimitSearchPerMin` | RATE_LIMIT_SEARCH_PER_MIN | int 0–600 | 否 |
 | `rateLimitYoutubePerHour` | RATE_LIMIT_YOUTUBE_PER_HOUR | int 0–1000 | 否 |
 | `rateLimitYoutubePerDay` | RATE_LIMIT_YOUTUBE_PER_DAY | int 0–10000 | 否 |
-| `searchTemplates` | (none: admin only) | json, validated by `server/src/searchTemplates.ts` (≤ 12 KB) | 是 (editor in 設定 with 「試算」 preview: `POST /api/admin/search-templates/preview`) |
+| `searchTemplates` | (none: admin only) | json, validated by `server/src/searchTemplates.ts` (≤ 6 KB; PUT body limit raised from 4 KB to 8 KB) | 是 (editor in 設定 with 「試算」 preview: `POST /api/admin/search-templates/preview`) |
 
 - `/api/config`（公開）改成每次讀目前生效的設定（記憶體快取，設定修改時更新）。
 - 「否」的設定：啟動時讀 DB 的值；介面標示「重啟後生效」。

@@ -54,7 +54,7 @@ export const TEMPLATE_LIMITS = {
   /** 每種樂器最多幾個 ignore 字 */
   ignoreWords: 60,
   /** 整份範本 JSON 最多幾個位元組（UTF-8） */
-  totalBytes: 12_000,
+  totalBytes: 6_000,
 } as const;
 
 const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;

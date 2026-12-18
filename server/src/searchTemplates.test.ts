@@ -148,6 +148,21 @@ describe('預設範本與以前逐字相同', () => {
       for (const q of EDGE) assert.equal(c.buildQuery(q), frozenQuery(id, q), `${id}: ${q}`);
     }
     for (const q of EDGE) assert.equal(buildQuery(q), legacyMidiQuery(q), q);
+    // 對照組的吉他 / 烏克麗麗是 legacy 函式本身，所以另外釘住幾個邊角輸入的實際字串
+    const literal: Array<[TemplateInstrument, string, string]> = [
+      ['piano', 'Humidity', 'Humidity'],
+      ['piano', 'Canon  in D', 'Canon  in D midi'],
+      ['piano', 'ＭＩＤＩ 卡農', 'ＭＩＤＩ 卡農 midi'],
+      ['guitar', 'wonderwall chord', 'wonderwall chord guitar'],
+      ['guitar', 'wonderwall guitars', 'wonderwall guitars chords'],
+      ['guitar', 'guitarist', 'guitarist chords'],
+      ['guitar', 'Ｗｏｎｄｅｒｗａｌｌ ＧＵＩＴＡＲ', 'Ｗｏｎｄｅｒｗａｌｌ ＧＵＩＴＡＲ chords'],
+      ['guitar', '晴天吉他和弦', '晴天吉他和弦'],
+      ['ukulele', 'riptide ukes', 'riptide ukes ukulele chords'],
+      ['ukulele', 'duke', 'duke ukulele chords'],
+      ['ukulele', '尤克里里 稻香', '尤克里里 稻香 和弦'],
+    ];
+    for (const [id, q, want] of literal) assert.equal(profileFor(id)!.buildQuery(q), want, `${id}: ${q}`);
   });
 
   test('從預設範本產生的 regex：題目範例的查詢與以前相同', () => {

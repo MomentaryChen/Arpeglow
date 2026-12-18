@@ -518,8 +518,8 @@ export function registerAdmin(app: FastifyInstance, o: AdminOptions) {
     throw err;
   };
 
-  // 搜尋查詢範本（json）最多 12 KB，所以這個路由放寬到 16 KB
-  app.put<{ Params: { key: string }; Body: { value?: unknown } }>('/api/admin/settings/:key', { bodyLimit: 16384 }, async (req, reply) => {
+  // 搜尋查詢範本（json）最多 6 KB（預設約 1 KB），所以這個路由放寬到 8 KB
+  app.put<{ Params: { key: string }; Body: { value?: unknown } }>('/api/admin/settings/:key', { bodyLimit: 8192 }, async (req, reply) => {
     try {
       return await settings.set(req.params.key, req.body?.value, actorOf(req), auditIpOf(req));
     } catch (err) {
@@ -539,7 +539,7 @@ export function registerAdmin(app: FastifyInstance, o: AdminOptions) {
 
   app.post<{ Body: { instrument?: unknown; input?: unknown; templates?: unknown } }>(
     '/api/admin/search-templates/preview',
-    { bodyLimit: 16384 },
+    { bodyLimit: 8192 },
     async (req, reply) => {
       const b = req.body ?? {};
       const instrument = b.instrument;
