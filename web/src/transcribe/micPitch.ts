@@ -61,6 +61,11 @@ const subscribe = (fn: () => void) => {
 };
 const getState = () => state;
 
+/** 現在的狀態（事件處理用，不訂閱） */
+export function micPitchState(): MicPitchState {
+  return state;
+}
+
 export function useMicPitch(): MicPitchState {
   return useSyncExternalStore(subscribe, getState, getState);
 }
@@ -98,8 +103,18 @@ interface Live {
 let live: Live | null = null;
 let token = 0;
 
+/** 吉他、烏克麗麗用麥克風練節奏時暫停監聽的鋼琴聲：從喇叭放出來會被起音偵測聽成又刷了一下 */
+let monitorSuppressed = false;
+export function suppressMicMonitor(on: boolean) {
+  monitorSuppressed = on;
+  if (on && engine) {
+    for (const pitch of engine.sounded) player?.liveOff(pitch);
+    engine.sounded.clear();
+  }
+}
+
 function applyEdges(eng: Engine, edges: NoteEdge[]) {
-  const sound = state.monitor ? getPlayer() : null;
+  const sound = state.monitor && !monitorSuppressed ? getPlayer() : null;
   const now = performance.now();
   for (const e of edges) {
     if (e.type === 'on') {
@@ -147,6 +162,7 @@ export function setMicMonitor(on: boolean) {
     engine.sounded.clear();
     return;
   }
+  if (monitorSuppressed) return;
   const ctx = getAudioContext();
   const held = engine.tracker.reading().held;
   void ctx.resume().then(() => {
