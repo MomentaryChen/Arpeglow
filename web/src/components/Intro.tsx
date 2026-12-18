@@ -593,6 +593,38 @@ function ChordIntro({ name, profile }: { name: string; profile: InstrumentProfil
               打開調音器 →
             </Link>
           </div>
+          <div className="feature">
+            <div className="feature-icon" aria-hidden>
+              🎼
+            </div>
+            <h3>TAB 指彈</h3>
+            <p>
+              TAB 節奏遊戲：音符沿著弦飛向判定線，彈中就點亮光軌。可以停下來等你彈對，也可以用麥克風跟著節拍判定準、早、晚，每一輪的成績都記在練習紀錄。
+            </p>
+            <Link to="/tab?demo=1" className="btn">
+              先玩示範曲 →
+            </Link>
+          </div>
+          <div className="feature">
+            <div className="feature-icon" aria-hidden>
+              🔍
+            </div>
+            <h3>找譜</h3>
+            <p>還沒有和弦譜？用歌名找教學影片，影片說明裡有和弦的可以直接帶回來跟著彈。</p>
+            <Link to="/chords/find" className="btn">
+              去找譜 →
+            </Link>
+          </div>
+          <div className="feature">
+            <div className="feature-icon green" aria-hidden>
+              🎙
+            </div>
+            <h3>錄音轉成譜</h3>
+            <p>上傳你有權使用的音檔，或錄下 YouTube 影片的聲音，AI 在你的瀏覽器裡轉成譜，存到我的曲子就能在 TAB 指彈練。</p>
+            <Link to="/tab" className="btn">
+              到 TAB 指彈 →
+            </Link>
+          </div>
         </div>
       </section>
 
