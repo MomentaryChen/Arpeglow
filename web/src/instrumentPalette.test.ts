@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { contrast, stagePalette, stageVars, type StageInstrument } from './instrumentPalette';
+import { contrast, dotVars, neutralDot, stagePalette, stageVars, type StageInstrument } from './instrumentPalette';
 import type { Theme } from './theme';
 
 const INSTRUMENTS: StageInstrument[] = ['guitar', 'ukulele'];
@@ -43,6 +43,32 @@ describe('instrumentPalette', () => {
         assert.equal(v['--on-accent'], p.onAccent);
       });
     }
+  }
+
+  for (const theme of THEMES) {
+    test(`neutral dot ${theme}: finger number on the fill reads (>= 4.5:1)`, () => {
+      const d = neutralDot(theme);
+      const c = contrast(d.text, d.fill);
+      assert.ok(c >= 4.5, `${d.text} on ${d.fill} = ${c.toFixed(2)}`);
+    });
+    test(`neutral dot ${theme}: fill stands out from the fretboard / diagram (>= 3:1)`, () => {
+      const d = neutralDot(theme);
+      for (const bg of BACKGROUNDS[theme]) assert.ok(contrast(d.fill, bg) >= 3, `${d.fill} on ${bg}`);
+    });
+    test(`neutral dot ${theme}: the next ghost's number (fill colour, no fill under it) reads on the cell (>= 4.5:1)`, () => {
+      const d = neutralDot(theme);
+      const cell = theme === 'dark' ? '#1d222c' : '#f0f1f6'; // --surface-2
+      assert.ok(contrast(d.fill, cell) >= 4.5, `${d.fill} on ${cell}`);
+    });
+    test(`neutral dot ${theme}: same for guitar and ukulele, and not an instrument or finger colour`, () => {
+      const g = stageVars('guitar', theme);
+      const u = stageVars('ukulele', theme);
+      assert.equal(g['--stage-dot'], u['--stage-dot']);
+      assert.equal(g['--on-stage-dot'], u['--on-stage-dot']);
+      assert.deepEqual(dotVars(theme), { '--stage-dot': neutralDot(theme).fill, '--on-stage-dot': neutralDot(theme).text });
+      const taken = ['#2ee4ff', '#6d92ff', '#b06cff', '#ff5d86', ...INSTRUMENTS.map((i) => stagePalette(i, theme).accent)];
+      assert.ok(!taken.includes(neutralDot(theme).fill));
+    });
   }
 
   test('guitar and ukulele look different in both themes', () => {

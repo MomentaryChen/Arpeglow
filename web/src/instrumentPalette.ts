@@ -7,7 +7,9 @@
  *
  * 規則（設計已定案）：圓球、手指小圓、寫了手指號碼的彩色點的顏色只代表手指（青、藍、紫、粉），
  * 判定字（準、早、晚、漏掉、錯音）也不上樂器色。樂器色只用在判定線的光、判定區、目標圈、光軌的弧與空位、
- * 和弦名稱、資訊列、指板的「現在要彈」記號這些「不是手指」的東西。
+ * 和弦名稱、資訊列、把位、記號品數字這些「不是手指」的東西。
+ * 指板的「現在要彈」「下一個」和和弦圖的圓點、封閉橫條裡也寫了手指號碼，但不是每根手指一個顏色，
+ * 所以一律用中性色（NEUTRAL_DOT，兩個樂器一樣）：木槿紫的點寫著 3、4 會被看成無名指紫、小指粉。
  *
  * 純邏輯，不碰 DOM／React（node --test 直接測）。
  */
@@ -91,6 +93,30 @@ function derive(base: BaseTint, theme: Theme): StagePalette {
   };
 }
 
+/** 寫了手指號碼、但不分手指的點（指板「現在要彈」、和弦圖圓點與封閉橫條）：深色近白底深字、淺色墨色底白字 */
+export interface NeutralDot {
+  /** 點的填色；「下一個」的虛線圈和裡面的數字也用這個（沒有填色，直接寫在格子上） */
+  fill: string;
+  /** 寫在填色上面的手指號碼 */
+  text: string;
+}
+
+const NEUTRAL_DOT: Record<Theme, NeutralDot> = {
+  dark: { fill: '#eef0f6', text: '#11131a' },
+  light: { fill: '#23262f', text: '#ffffff' },
+};
+
+/** 某個主題的中性點色（吉他、烏克麗麗一樣） */
+export function neutralDot(theme: Theme): NeutralDot {
+  return NEUTRAL_DOT[theme];
+}
+
+/** 給 DOM 用：只有中性點色的變數（和弦圖沒指定樂器時也要有，不能退回頁面的 --accent） */
+export function dotVars(theme: Theme): Record<string, string> {
+  const d = neutralDot(theme);
+  return { '--stage-dot': d.fill, '--on-stage-dot': d.text };
+}
+
 const CACHE = new Map<string, StagePalette>();
 
 /** 某個樂器、某個主題的舞台色 */
@@ -116,6 +142,7 @@ export function stageVars(instrument: StageInstrument, theme: Theme): Record<str
     '--accent-text': p.text,
     '--accent-soft': p.soft,
     '--on-accent': p.onAccent,
+    ...dotVars(theme),
   };
 }
 

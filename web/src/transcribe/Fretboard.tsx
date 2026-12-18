@@ -105,7 +105,7 @@ export function Fretboard({ instrument, pitches = NONE, next = NONE, spots: give
   const frets = inst.frets;
 
   return (
-    // 「現在要彈」「下一個」、把位、記號品的顏色跟著這塊指板的樂器（不跟著網站目前的樂器）
+    // 把位、記號品的顏色跟著這塊指板的樂器（不跟著網站目前的樂器）；「現在要彈」「下一個」寫著手指號碼，用中性色 --stage-dot
     <div className={`fretboard ${instrument}`} style={stageVars(instrument, theme) as CSSProperties} role="group" aria-label={label}>
       {fingered && (
         // 一直留著這一列（全部空弦時是空的），換組時指板不會上下跳
