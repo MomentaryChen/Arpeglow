@@ -17,7 +17,7 @@ const SCORES = [
 ];
 
 /** 第一次載入時設定 localStorage（之後的切換要留著） */
-async function seed(page: Page, instrument: string, extra: Record<string, string> = {}) {
+async function seed(page: Page, instrument: string, extra: Record<string, string> = {}, scores: object[] = SCORES) {
   await page.addInitScript(
     ({ instrument, scores, extra }) => {
       if (sessionStorage.getItem('e2e.seeded')) return;
@@ -26,7 +26,7 @@ async function seed(page: Page, instrument: string, extra: Record<string, string
       localStorage.setItem('yt2midi.pianoRhythmScores', JSON.stringify(scores));
       for (const [k, v] of Object.entries(extra)) localStorage.setItem(k, v);
     },
-    { instrument, scores: SCORES, extra },
+    { instrument, scores, extra },
   );
 }
 
@@ -155,10 +155,12 @@ test('吉他模式沒有任何紀錄：提示到 TAB 練習', async ({ page }) =
 
 test.describe('手機 360px 寬', () => {
   test.use({ viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true });
-  test('吉他的練習紀錄（展開一首）不會橫向捲動', async ({ page }) => {
+  test('吉他的練習紀錄（展開一首、很長的檔名）不會橫向捲動', async ({ page }) => {
     await mockPianoApi(page);
-    await seed(page, 'guitar');
+    const long = { ...SCORES[1], id: 'long', songKey: 'long', title: 'my_very_long_guitar_tab_file_name_without_any_spaces_v2_final', at: Date.UTC(2026, 9, 1) };
+    await seed(page, 'guitar', {}, [...SCORES, long]);
     await page.goto('/practice');
+    await expect(rows(page).last()).toContainText('my_very_long_guitar_tab_file_name');
     await rows(page).nth(1).getByRole('button', { name: /吉他小品/ }).click();
     await expect(page.locator('.practice-log-detail')).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

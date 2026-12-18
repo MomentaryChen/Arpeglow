@@ -1346,6 +1346,7 @@ body:has(.preview.stage-full) { overflow: hidden; }
 .practice-log h2.string-log-title { margin: 8px 0 0; font-size: 18px; }
 .chord-hub-records-link { margin: 12px 0 0; }
 .string-log-table td:nth-child(2) { white-space: nowrap; }
+.string-log-table .song-toggle { overflow-wrap: anywhere; }
 .practice-log p.string-log-text { font-size: 14px; }
 @media (max-width: 640px) {
   .song-history-table th:nth-child(3), .song-history-table td:nth-child(3), .song-history-table th:nth-child(6), .song-history-table td:nth-child(6) { display: none; }
