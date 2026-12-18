@@ -2,7 +2,7 @@
  * 各樂器有自己的練習頁：鋼琴在 /midi（只練鋼琴，沒有「練習樂器」），吉他、烏克麗麗在 TAB 指彈（/tab，有示範曲與我的曲子）。
  * 以前在 /midi 選過吉他、烏克麗麗的人，/midi 提示一次「搬家了」。一律無視窗，不需要後端。
  */
-import { expect, test, type Page } from '@playwright/test';
+import { devices, expect, test, type Page } from '@playwright/test';
 import ToneMidi from '@tonejs/midi';
 
 test.beforeEach(async ({ page }) => {
@@ -155,20 +155,26 @@ for (const inst of STRINGS) {
   });
 }
 
-for (const inst of STRINGS) {
-  test(`${inst.label}模式 360px：導覽列一行放得下「TAB」，沒有橫向捲動`, async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 780 });
-    await seed(page, { 'yt2midi.instrument': inst.id });
-    await page.goto('/tab');
-    await expect(page.getByRole('button', { name: '先玩示範曲' })).toBeVisible({ timeout: 20_000 });
-    const link = nav(page).getByRole('link', { name: 'TAB 練習' });
-    await expect(link).toBeVisible();
-    expect((await link.innerText()).trim()).toBe('TAB');
-    const rows = await page.evaluate(() => {
-      const tops = [...document.querySelectorAll('.topbar-inner > *')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => Math.round(e.getBoundingClientRect().top / 20));
-      return new Set(tops).size;
+test.describe('手機 360px', () => {
+  // 手機模擬（捲軸不佔寬度），跟 layout-overflow 一樣；defaultBrowserType 不能寫在 describe 裡
+  const { defaultBrowserType: _browser, ...pixel7 } = devices['Pixel 7'];
+  test.use({ ...pixel7, viewport: { width: 360, height: 780 } });
+
+  for (const inst of STRINGS) {
+    test(`${inst.label}模式：導覽列一行放得下「TAB」，沒有橫向捲動`, async ({ page }) => {
+      await seed(page, { 'yt2midi.instrument': inst.id });
+      await page.goto('/tab');
+      await expect(page.getByRole('button', { name: '先玩示範曲' })).toBeVisible({ timeout: 20_000 });
+      const link = nav(page).getByRole('link', { name: 'TAB 練習' });
+      await expect(link).toBeVisible();
+      expect((await link.innerText()).trim()).toBe('TAB');
+      // 標誌、導覽列、樂器按鈕在同一行：上緣差不到一行的高度
+      const spread = await page.evaluate(() => {
+        const tops = [...document.querySelectorAll('.topbar-inner > *')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => e.getBoundingClientRect().top);
+        return Math.max(...tops) - Math.min(...tops);
+      });
+      expect(spread).toBeLessThan(20);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     });
-    expect(rows).toBe(1);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
-  });
-}
+  }
+});
