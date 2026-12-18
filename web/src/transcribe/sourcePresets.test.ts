@@ -87,8 +87,8 @@ function chordWithGhosts(upperAmp: number): Activations {
 }
 
 /**
- * 與 engine.ts 的 toNotes 相同的後處理步驟（engine.ts 引用 @tonejs/midi，node 測試載不起來）。
- * 最短音長 120 ms ≈ 10 frame，這裡的音長 35 frame 不受影響。
+ * 與 postprocess.ts 的 toNotes 相同的後處理步驟，只取音高（固定最短 10 frame，與各預設的最短音長無關）。
+ * 這裡的音長 35 frame 不受影響。
  */
 function pitches(raw: Activations, p: NoteParams): number[] {
   let ev = toFrameNotes(raw, { onsetThreshold: p.onsetThreshold, frameThreshold: p.frameThreshold, minNoteFrames: 10, melodiaTrick: p.melodiaTrick });
