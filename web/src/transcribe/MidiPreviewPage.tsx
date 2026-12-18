@@ -24,6 +24,7 @@ import { assumedTiming } from '@arpeglow/midi-core/timing';
 import { DEMO_NAME, demoMidiBytes } from '@arpeglow/midi-core/demoSong'; // pragma: allowlist secret
 import { useCloudSynced } from '../sync/status';
 import { recordOpen } from '../history/record';
+import { pianoSearchUrl } from '../searchEntry';
 
 interface Loaded extends ParsedMidi {
   name: string;
@@ -349,6 +350,9 @@ export default function MidiPreviewPage() {
     if (f) void open(f);
   }
 
+  /** 「還沒有曲子？」帶的歌名：目前這首（自己錄的不算） */
+  const songTitle = midi && !midi.recording ? midi.name.replace(/\.midi?$/i, '').replace(/（示範）$/, '').trim() : '';
+
   return (
     <div className="transcribe">
       <div className="tx-head">
@@ -360,7 +364,13 @@ export default function MidiPreviewPage() {
           {synced ? '🔒 檔案在你的瀏覽器裡讀取；「我的曲子」私人同步到你的帳號，只有你看得到' : '🔒 檔案只在你的瀏覽器裡讀取與儲存，不會上傳到伺服器'}
         </span>
         <p className="cross">
-          找曲子在<Link to="/">首頁</Link>。想把錄音轉成 MIDI？請用 <Link to="/transcribe">音檔轉 MIDI</Link>。
+          還沒有曲子？<Link to={pianoSearchUrl('')}>找曲子</Link>
+          {songTitle && (
+            <>
+              ，或<Link to={pianoSearchUrl(songTitle)}>找「{songTitle}」的 MIDI</Link>
+            </>
+          )}
+          。想把錄音轉成 MIDI？請用 <Link to="/transcribe">音檔轉 MIDI</Link>。
         </p>
       </div>
 

@@ -430,6 +430,22 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 .empty-state.compact { padding: 20px 16px; }
 .no-midi-note { margin: 0 0 12px; padding: 10px 14px; border-radius: 10px; background: var(--surface-2); color: var(--muted); font-size: 13px; line-height: 1.6; }
 .no-midi-note a { margin: 0 4px; }
+.no-midi-note p { margin: 0; }
+.no-midi-note .search-fallback { margin: 6px 0 0; text-align: left; }
+
+/* ---------- 找曲子／找譜共用：換樂器再找、找不到 MIDI、下載後到練習開啟 ---------- */
+.search-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 14px; font-size: 13px; }
+.search-switch-label { color: var(--muted); }
+.search-switch .btn.small { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; }
+.search-switch-note { flex-basis: 100%; }
+.search-switch-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; flex-basis: 100%; }
+.empty-state .search-switch { justify-content: center; margin: 14px 0 0; }
+.empty-state .search-switch .btn { margin-top: 0; }
+.empty-state .search-switch-note { text-align: center; }
+.search-fallback { margin: 12px 0 0; font-size: 14px; }
+.search-fallback a { margin: 0 2px; }
+.after-download h3 { margin-top: 0; }
+.after-download .btn { margin-top: 4px; }
 .off-topic { margin-top: 18px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .off-topic .list { width: 100%; opacity: 0.85; }
 
@@ -817,7 +833,7 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
   .results ul.list { grid-template-columns: 1fr; gap: 10px; }
   .results-head h1 { font-size: 19px; }
   .sort { width: 100%; }
-  .sort select { flex: 1; font-size: 16px; min-height: 40px; }
+  .sort select { flex: 1; min-width: 0; font-size: 16px; min-height: 40px; }
   .seg { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -14px 14px; padding: 0 14px; }
   .seg::-webkit-scrollbar { display: none; }
   .seg button { flex: none; min-height: 38px; font-size: 14px; }
@@ -883,10 +899,11 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 @media (max-width: 600px) {
   .app[data-mode='chords'] .gh-link { display: none; }
 }
-/* 最窄的手機（360–400px）：間距再縮一點，連登入／帳號按鈕都在時導覽列也維持一行（首頁的「烏克麗麗」樂器卡片也比較寬） */
+/* 最窄的手機（360–400px）：間距再縮一點，連登入／帳號按鈕都在時導覽列也維持一行（首頁的「烏克麗麗」樂器卡片也比較寬）。
+   鋼琴的「練習、找曲子、練習紀錄」也一樣 */
 @media (max-width: 400px) {
-  .app[data-mode='chords'] .topbar-inner { column-gap: 4px; }
-  .app[data-mode='chords'] .nav a { padding: 6px 5px; }
+  .topbar-inner { column-gap: 4px; }
+  .nav a { padding: 6px 5px; }
   .app[data-mode='chords'] .inst-chip { padding: 0 8px; }
 }
 @media (max-width: 600px) {

@@ -71,3 +71,32 @@ baritone ukulele, auto-detect high/low G with the tuner.
 2. The prepare card shows in full once, then one line; ukulele tune reminder each session,
    guitar only when out of tune.
 3. Piano screen/computer keys: practise yes, scores no, marked as a trial.
+
+## Search (group G)
+
+Decided with the user (2026-12-18), built on branch `feat/unified-search-entry`:
+
+1. **Unify the entry, keep querying per instrument.** The backend is one `/api/search` with a
+   profile per instrument; each instrument is a different YouTube query and cache namespace and
+   every new search spends site quota, so the front end never searches all instruments at once.
+2. **Nav label per instrument, same slot.** The second header item is 「找曲子」 for piano (promoted
+   out of 「取得曲子 ▾」) and 「找譜」 for guitar and ukulele. Labels are hard-coded. Piano's
+   「音檔轉 MIDI」 is its own item on wide screens; on phones it is reached from the home page, the
+   no-MIDI hint and the footer.
+3. **「換樂器再找」.** On a results page a row of buttons for the other instruments re-runs the same
+   title with that instrument only when pressed; the results use that instrument's card style.
+   It does not switch the site's instrument: piano results offer 「切換到鋼琴模式」, sheet results
+   offer 「切換到烏克麗麗模式」 (or the mode gate on `/chords/find` in piano mode).
+4. **Shared pieces, per-instrument cards.** Search box, consent text and the nothing-found state
+   are shared (`web/src/components/SearchShared.tsx`, `SearchBox.tsx`); cards stay per
+   instrument. One primary action back to practice per card: description chords → one-click
+   import → chord play; external MIDI / TAB / chord-sheet links → `LinkGate`, then
+   「下載後到練習開啟」 with a button to `/midi`, `/tab` or `/chords/edit` (`practiceTargetFor` in
+   `web/src/searchEntry.ts`). The site never downloads third-party files.
+5. **Piano with no MIDI:** 「找不到 MIDI？把音檔轉成 MIDI（Beta，準確度有限）」 → `/transcribe`.
+6. **Deep links.** `/?q=<title>` (piano) and `/chords/find?q=<title>[&in=guitar|ukulele]`.
+   `/midi` links 「還沒有曲子？」 with the current song's title; `/chords` links 「還沒有譜？」 with
+   the most recently practised title other than the demo.
+7. **Pages kept separate.** Piano results stay in `App.tsx` on `/`, sheets on `/chords/find`;
+   merging them would have changed the DOM most existing search specs rely on, for no user-visible
+   gain.
