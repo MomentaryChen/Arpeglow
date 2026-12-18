@@ -1324,6 +1324,17 @@ body:has(.preview.stage-full) { overflow: hidden; }
 .setup-pair { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 /* 指板在鋼琴鍵盤的位置（舞台最下面） */
 .stage-views > .fretboard { margin: 8px 0 0; }
+/* 有 TAB 捲軸時指板可以收起來：捲軸下面接一條開關（收起來時只剩這一條） */
+.fretboard-fold {
+  flex: none; display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 3px 8px 3px 12px;
+  border: 1px solid var(--border); border-radius: 0 0 12px 12px; background: var(--panel);
+}
+.fretboard-fold-note { min-width: 0; font-size: 12px; line-height: 1.4; color: var(--muted); }
+.fretboard-fold-toggle {
+  flex: none; margin-left: auto; padding: 0 10px; min-height: 26px; border-radius: 999px; font-size: 12px; line-height: 24px; cursor: pointer;
+  color: var(--text); background: var(--panel); border: 1px solid var(--border-strong);
+}
+.fretboard-fold-toggle[aria-pressed='true'] { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
 /* 滿版：指板照自己的高度，剩下的給譜 */
 /* 滿版：指板吃掉剩下的高度，不留空白。有開譜時兩個分，指板最多一半多一點 */
 .preview.stage-full .stage-views > .fretboard,

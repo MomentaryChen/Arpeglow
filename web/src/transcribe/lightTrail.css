@@ -1,0 +1,39 @@
+/* 光軌：TAB 捲軸上方的帶子（LightTrail.tsx）。下緣接跑道的上緣，所以底色從頁面色漸到跑道最上面的顏色 */
+.light-trail {
+  position: relative; z-index: 1; flex: none; height: 150px;
+  border: 1px solid var(--border); border-bottom: 0; border-radius: 12px 12px 0 0;
+  background: linear-gradient(180deg, #0e1014, #07080d);
+}
+[data-theme='light'] .light-trail { background: linear-gradient(180deg, #f6f7fb, #fbfbfe); }
+.light-trail-band { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border-radius: 12px 12px 0 0; }
+/* 飛行中的球：蓋在帶子上，往下伸進跑道一點（從判定區浮上來），不擋點擊 */
+.light-trail-fly { position: absolute; left: 0; top: 0; width: 100%; height: calc(100% + 56px); pointer-events: none; }
+.light-trail-head { position: absolute; left: 16px; top: 12px; max-width: min(240px, 20%); pointer-events: none; }
+.light-trail-head strong { display: block; font-size: 15px; font-weight: 700; color: var(--text); }
+.light-trail-head span { display: block; margin-top: 4px; font-size: 12px; line-height: 1.6; color: var(--muted); }
+.light-trail-toggle {
+  position: absolute; top: 8px; right: 8px; padding: 0 8px; min-height: 22px; border-radius: 999px; font-size: 11px; line-height: 20px; cursor: pointer;
+  color: var(--text); background: color-mix(in srgb, var(--panel) 82%, transparent); border: 1px solid var(--border);
+}
+.light-trail-toggle[aria-pressed='true'] { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+/* 收起來：只留一條放開關，下面的跑道變大的空間給跑道 */
+.light-trail.is-off { height: 32px; background: var(--panel); }
+.light-trail-off-title { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--muted); }
+.light-trail.is-off .light-trail-toggle { top: 4px; }
+/* 跟跑道接在一起：跑道的上緣不再是圓角 */
+.stage-views > .light-trail + .tab-lane { border-radius: 0; }
+@media (max-width: 720px) {
+  .light-trail { height: 112px; }
+  .light-trail-head { max-width: 50%; }
+  .light-trail-head strong { font-size: 13px; }
+  .light-trail-head span { display: none; }
+}
+.preview.stage-full .stage-views > .light-trail,
+.preview:fullscreen .stage-views > .light-trail { flex: none; }
+/* 滿版又很矮（手機橫放）：上面的控制列已經佔掉大半，跑道只剩一點點，光軌先不顯示，高度都給跑道和指板 */
+@media (max-height: 520px) {
+  .preview.stage-full .stage-views > .light-trail,
+  .preview:fullscreen .stage-views > .light-trail { display: none; }
+  .preview.stage-full .stage-views > .light-trail + .tab-lane,
+  .preview:fullscreen .stage-views > .light-trail + .tab-lane { border-radius: 12px 12px 0 0; }
+}

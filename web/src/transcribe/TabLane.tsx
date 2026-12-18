@@ -21,6 +21,11 @@ import {
   JudgeTracker,
   mapSteps,
   type JudgeFx,
+  hitLineX,
+  laneRingR,
+  LANE_GUTTER as GUTTER,
+  LANE_PAD_BOTTOM as PAD_BOTTOM,
+  LANE_PAD_TOP as PAD_TOP,
 } from './tabLaneGame';
 
 /**
@@ -95,15 +100,10 @@ interface Props {
   method?: PracticeMethod;
   /** 曲子的段落（循環練習的切法）：資訊列顯示「這一段」的準確率。沒給就算整次練習 */
   sections?: readonly { start: number; end: number }[];
+  /** 判定線現在的 x（px，從跑道左緣算）：尺寸變了就回報，光軌的球從同一個位置飛上去 */
+  onHitLine?: (x: number) => void;
 }
 
-/** 左邊弦號那一欄 */
-const GUTTER = 44;
-/** 判定線在跑道寬度的哪裡（設計稿 18%） */
-const HIT_AT = 0.18;
-/** 上面一條放和弦名稱 */
-const PAD_TOP = 30;
-const PAD_BOTTOM = 12;
 /** 還有多久會到判定線的音，那根弦的目標圈會亮起來（秒） */
 const ARRIVE_SEC = 0.6;
 const TAU = Math.PI * 2;
@@ -132,8 +132,9 @@ function glowSprite(rgb: string): HTMLCanvasElement {
  * 吉他、烏克麗麗的 TAB 跑道（節奏遊戲）：弦橫著排（1 弦在最上面，跟六線譜一樣），
  * 音符是發光的圓球，裡面寫第幾品、顏色是手指；從右往左滑到左邊 18% 的判定線時彈。
  * 判完的組在判定區顯示「準／早／晚／漏掉」和時間差，彈中時目標圈爆開一下，漏掉的音變暗滑過去。
+ * 等待模式彈對才會往下走，所以彈完一組不寫字，只有爆開的圈（減少動態效果時是一圈不動的圈）。
  */
-export function TabLane({ instrument, notes, fingering = null, position, pxPerSec, practice = null, waiting = false, paused = false, method, sections }: Props) {
+export function TabLane({ instrument, notes, fingering = null, position, pxPerSec, practice = null, waiting = false, paused = false, method, sections, onHitLine }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -196,6 +197,12 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
     return () => ro.disconnect();
   }, []);
 
+  // 判定線的位置跟畫的時候同一個算法（hitLineX），尺寸變了才回報
+  const hitPx = inst ? hitLineX(size.w, laneRingR(size.h, inst.open.length)) : null;
+  useEffect(() => {
+    if (hitPx !== null) onHitLine?.(hitPx);
+  }, [hitPx, onHitLine]);
+
   useEffect(() => {
     const cv = canvasRef.current;
     if (!cv) return;
@@ -241,9 +248,9 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
     const rowH = (H - PAD_TOP - PAD_BOTTOM) / rows;
     // 顯示第 row 列 = 第 open.length-1-row 根弦（最細的在上面）
     const yOfString = (stringIndex: number) => PAD_TOP + (rows - 1 - stringIndex + 0.5) * rowH;
-    const ringR = Math.max(11, Math.min(28, rowH * 0.46));
+    const ringR = laneRingR(H, rows);
     const orbR = Math.max(10, Math.round(ringR * 0.86));
-    const playX = Math.round(Math.max(GUTTER + ringR + 16, W * HIT_AT));
+    const playX = hitLineX(W, ringR);
     const xOf = (t: number) => playX + (t - s.position) * s.pxPerSec;
     const tLeft = s.position - (playX - GUTTER) / s.pxPerSec;
     const tRight = s.position + (W - playX) / s.pxPerSec;
@@ -548,6 +555,8 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
       const a = judgeAlpha(age);
       const ys = judgeRows(f.index);
       const hit = f.kind !== 'missed';
+      /** 等待模式彈完一組：彈對才會往下走，不寫「彈對」，只留爆開的圈 */
+      const done = !isRhythm && f.kind === 'hit';
       const bp = burstProgress(age);
       if (hit && bp !== null && !still) {
         for (const y of ys) {
@@ -560,9 +569,23 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
         }
         g.globalAlpha = 1;
       }
+      if (done && still && a > 0) {
+        // 減少動態效果時沒有爆開的圈：判定字停留的時間內，在那根弦的目標圈外面畫一圈不動的圈
+        // （畫在外面：下一組的目標圈就在原本的位置亮著，同一個大小會看不出來）
+        g.strokeStyle = `rgb(${c.ringHot})`;
+        g.lineWidth = 2;
+        for (const y of ys) {
+          g.beginPath();
+          g.arc(playX, y, ringR + 5, 0, TAU);
+          g.stroke();
+        }
+      }
       if (a > 0) {
-        drawJudge(judgeLabel(f.kind), formatDelta(f.deltaMs), ys[0], a, f.kind === 'onTime' || f.kind === 'hit', !hit);
-        shownJudge = f.kind;
+        if (done) shownJudge = 'done';
+        else {
+          drawJudge(judgeLabel(f.kind), formatDelta(f.deltaMs), ys[0], a, f.kind === 'onTime', !hit);
+          shownJudge = f.kind;
+        }
       }
     }
     // 給測試看現在判定區寫什麼（畫在 canvas 上讀不到）
@@ -619,7 +642,7 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
 
   const instName = instrument === 'guitar' ? '吉他' : '烏克麗麗';
   return (
-    <div className={`tab-lane ${instrument}`} ref={boxRef} data-fingers={showFingers ? 'on' : 'off'}>
+    <div className={`tab-lane ${instrument}`} ref={boxRef} data-fingers={showFingers ? 'on' : 'off'} data-hit-x={hitPx ?? undefined}>
       <div className="tab-lane-stage" ref={stageRef}>
         <canvas
           ref={canvasRef}
