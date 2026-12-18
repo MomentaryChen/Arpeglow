@@ -98,10 +98,16 @@ Browser tests live in `web/e2e/*.spec.ts` (outside the `pnpm test` glob). They a
 
 ```bash
 pnpm exec playwright install chromium   # once, downloads the browser
-pnpm --filter ./web test:e2e           # headless; the HTML report goes to web/playwright-report (not opened automatically)
+pnpm --filter ./web test:e2e           # everyday suite, headless; the HTML report goes to web/playwright-report (not opened automatically)
+pnpm --filter ./web test:e2e:slow      # release suite: only the @slow tests (alias: test:e2e:release)
+pnpm --filter ./web test:e2e:all       # both
 ```
 
-The specs cover the piano, chords, TAB, tuner, transcription and YouTube recording pages, with fixtures generated in the tests (`?midimock` and `?micmock` stand in for a MIDI device and the microphone). CI runs the same command in the `e2e` job and uploads the report when it fails.
+The specs cover the piano, chords, TAB, tuner, transcription and YouTube recording pages, with fixtures generated in the tests (`?midimock` and `?micmock` stand in for a MIDI device and the microphone).
+
+Tests tagged `@slow` (they run the real Basic Pitch model, or wait on real time for more than about 8 s) are left out of the everyday suite and run in the release suite. Running a file directly (`pnpm exec playwright test e2e/<file>` in `web/`) runs all of its tests.
+
+CI runs the everyday suite on every pull request and push (the `e2e` job, two shards with 4 workers each) and uploads the report when it fails. The release suite runs in `.github/workflows/e2e-release.yml` (the `E2E release suite` check) on pull requests to `main` and on demand (`workflow_dispatch`). Before a release, make sure it passes on the release PR.
 
 ## Production deployment (Docker Compose)
 

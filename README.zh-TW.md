@@ -98,10 +98,16 @@ pnpm dev        # 同時啟動 server (http://localhost:8787) 與 web (http://lo
 
 ```bash
 pnpm exec playwright install chromium   # 第一次：下載瀏覽器
-pnpm --filter ./web test:e2e           # 無視窗執行；HTML 報告在 web/playwright-report（不會自動開啟）
+pnpm --filter ./web test:e2e           # 平常的測試，無視窗執行；HTML 報告在 web/playwright-report（不會自動開啟）
+pnpm --filter ./web test:e2e:slow      # 發版前的測試：只跑標了 @slow 的（同 test:e2e:release）
+pnpm --filter ./web test:e2e:all       # 兩者都跑
 ```
 
-測試涵蓋鋼琴、和弦、TAB、調音器、轉譜與錄下 YouTube 影片聲音的頁面，測試資料在測試裡產生（`?midimock` 與 `?micmock` 代替 MIDI 裝置與麥克風）。CI 的 `e2e` job 跑同一個指令，失敗時上傳報告。
+測試涵蓋鋼琴、和弦、TAB、調音器、轉譜與錄下 YouTube 影片聲音的頁面，測試資料在測試裡產生（`?midimock` 與 `?micmock` 代替 MIDI 裝置與麥克風）。
+
+標了 `@slow` 的測試（真的跑 Basic Pitch 模型，或要等真實時間超過約 8 秒）不在平常的測試裡，改在發版前跑。直接跑某個檔案（在 `web/` 下 `pnpm exec playwright test e2e/<檔案>`）會跑那個檔案的全部測試。
+
+CI 在每個 PR 與 push 跑平常的測試（`e2e` job，分兩個 shard、各 4 個 worker），失敗時上傳報告。發版前的測試在 `.github/workflows/e2e-release.yml`（`E2E release suite` 檢查），在到 `main` 的 PR 上跑，也可以手動觸發（`workflow_dispatch`）。發版前要確認它在發版 PR 上通過。
 
 ## 正式部署（Docker Compose）
 

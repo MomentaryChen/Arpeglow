@@ -1,0 +1,58 @@
+name: E2E release suite
+
+# 發版前才跑的 e2e：標了 @slow 的測試（真的跑 Basic Pitch 模型、要等真實時間），平常的 CI（ci.yml）不跑這些。
+# 到 main 的 PR（發版 PR）跑，也可以手動觸發。
+# 平常那一份 ci.yml 在發版 PR 上一樣會跑，這裡只跑排除掉的部分。
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: e2e-release-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  e2e-release:
+    name: E2E release suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          # 版本取自根目錄 package.json 的 packageManager；standalone 自帶 Node，不受 runner 預設 Node 版本影響
+          standalone: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # 瀏覽器快取在 ~/.cache/ms-playwright，key 用 Playwright 的版本；系統套件（install-deps）不在快取裡，每次都裝
+      - id: playwright
+        run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+        working-directory: web
+      - uses: actions/cache@v4
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
+      - if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --with-deps chromium
+        working-directory: web
+      - if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install-deps chromium
+        working-directory: web
+      # 無視窗；真的跑 Basic Pitch 模型的測試在 CPU 上很慢，所以 timeout 比較長
+      - run: pnpm --filter ./web test:e2e:slow
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-release
+          path: |
+            web/playwright-report/
+            web/test-results/
+          retention-days: 7

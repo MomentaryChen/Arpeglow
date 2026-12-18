@@ -264,7 +264,7 @@ test('判定「嚴格」：標準下算準的 +65 ms 變成晚了、−65 ms 變
   expectShown(again[0], '準', 65);
 });
 
-test('伴奏：只練右手時預設播左手（有排程發聲），選「不播」就沒有；兩手都練預設不播', async ({ page }) => {
+test('伴奏：只練右手時預設播左手（有排程發聲），選「不播」就沒有；兩手都練預設不播', { tag: '@slow' }, async ({ page }) => {
   await spyAudio(page);
   await mockPianoApi(page);
   await startAsPiano(page, { input: 'midi' });
@@ -339,7 +339,7 @@ test('伴奏只從內建音色出聲、不送到外接琴（琴的 MIDI thru 會
   await bar(page).getByRole('button', { name: '結束練習' }).click();
 });
 
-test('節拍器：拖動、改速度重新對時後，已經排好的嘀嗒收回來，不會兩串嘀嗒疊在一起', async ({ page }) => {
+test('節拍器：拖動、改速度重新對時後，已經排好的嘀嗒收回來，不會兩串嘀嗒疊在一起', { tag: '@slow' }, async ({ page }) => {
   await spyAudio(page);
   await mockPianoApi(page);
   await startAsPiano(page, { input: 'midi' });

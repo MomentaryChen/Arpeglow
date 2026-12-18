@@ -360,7 +360,7 @@ test('MediaRecorder 錄下的 webm/opus 解碼得開（轉譜頁用同一個 dec
  * 只驗證「錄音中就有進度、錄完很快出結果」，不驗證速度比即時快（CI 機器快慢不一）。
  * 軟體 WebGL 很吃 CPU：這幾個測試彼此依序執行，同時開好幾個會互搶到編譯 shader 失敗。
  */
-test.describe('真的跑模型', () => {
+test.describe('真的跑模型', { tag: '@slow' }, () => {
   test.describe.configure({ mode: 'serial' });
 
   const LIVE_RECORD_MS = 9_000;
@@ -377,9 +377,15 @@ test.describe('真的跑模型', () => {
   /** 錄音中顯示「已轉譜到 m:ss」且秒數往前走；停止後很快出結果 */
   async function expectLiveTranscription(page: Page, card: ReturnType<Page['getByRole']>) {
     const status = card.getByRole('status');
-    await expect(status).toContainText(/已轉譜到 0:0[1-9]/, { timeout: 30_000 });
+    // 模型第一次載入（軟體 WebGL 編譯 shader）在 CPU 吃緊時可以超過 30 秒；之後只看進度有沒有往前走
+    const done = async () => {
+      const m = /已轉譜到 (\d+):(\d\d)/.exec((await status.textContent()) ?? '');
+      return m ? Number(m[1]) * 60 + Number(m[2]) : 0;
+    };
+    await expect.poll(done, { timeout: 60_000 }).toBeGreaterThan(0);
+    const first = await done();
     await page.waitForTimeout(LIVE_RECORD_MS);
-    await expect(status).toContainText(/已轉譜到 0:(0[3-9]|[1-5]\d)/);
+    await expect.poll(done).toBeGreaterThanOrEqual(first + 2);
     await card.getByRole('button', { name: '■ 停止並轉譜' }).click();
     // 錄完只剩最後一兩個窗口，不用整段重跑（假的聲音是合成的音，轉出幾個音不一定，這裡只看有沒有出結果）
     await expect(page.locator('.result-bar .count')).toContainText(/轉出 \d+ 個音符|沒有偵測到音符/, { timeout: 20_000 });
