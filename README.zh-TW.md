@@ -245,7 +245,7 @@ rubato、無固定節拍、漂移超過約 3% 時都會這樣；慢慢漂移的�
 | 和弦圖 | 已提供，在和弦模式的首頁（所選樂器的 C、F、G） |
 | 和弦跟彈（`/chords/play`） | 已提供。和弦譜跟著節拍往前走，提示下一個和弦的按法與刷法，用合成的吉他或烏克麗麗音色照刷法刷出目前的和弦（「和弦聲」可以關掉），可以簡化和弦或建議移調夾位置。「試聽」（`?listen=1`）不數預備拍，直接彈出和弦伴奏給你聽（只有和弦，沒有旋律）。播放設定存在 `yt2midi.chordPlay` |
 | 我的和弦譜（`/chords`、`/chords/edit`） | 已提供。貼上或自己寫和弦譜，存在這台裝置（IndexedDB `arpeglow-chord-sheets`）；只有使用者登入時才會上傳，並以私人方式存在該帳號 |
-| TAB 指彈（`/tab`） | 已提供。開 Guitar Pro（`.gp`、`.gp3`–`.gp5`、`.gpx`）或 MusicXML（`.musicxml`、`.xml`、`.mxl`）檔，也可以開 MIDI 檔，用指板與往左走的 TAB 捲軸練。檔案有寫弦與品、而且是所選樂器的標準定弦時照檔案；否則由程式推算指法，並標示「指法由程式推算」。檔案用 [alphaTab](https://github.com/CoderLine/alphaTab)（MPL-2.0，只用匯入功能，開 TAB 檔時才載入）讀取；最近開過的檔案存在這台裝置（IndexedDB `arpeglow-tab-files`）；使用者登入時以私人方式同步到帳號 |
+| TAB 指彈（`/tab`） | 已提供。吉他、烏克麗麗的練習頁（和弦模式的導覽列有「TAB 練習」；鋼琴練習頁 `/midi` 只練鋼琴）。「先玩示範曲」（`/tab?demo=1`）載入內建的歡樂頌，編成目前的樂器。開 Guitar Pro（`.gp`、`.gp3`–`.gp5`、`.gpx`）或 MusicXML（`.musicxml`、`.xml`、`.mxl`）檔、MIDI 檔，或「我的曲子」裡的一首（`/tab?song=<key>`），用指板與往左走的 TAB 捲軸練。MIDI 來源可以選旋律／和弦／照原譜；TAB 檔照檔案的譜。檔案有寫弦與品、而且是所選樂器的標準定弦時照檔案；否則由程式推算指法，並標示「指法由程式推算」。檔案用 [alphaTab](https://github.com/CoderLine/alphaTab)（MPL-2.0，只用匯入功能，開 TAB 檔時才載入）讀取；最近開過的檔案存在這台裝置（IndexedDB `arpeglow-tab-files`）；使用者登入時以私人方式同步到帳號 |
 
 和弦譜是純文字，取 ChordPro 的一小部分（完整語法見 `packages/midi-core/src/chordSheet.ts`）：
 

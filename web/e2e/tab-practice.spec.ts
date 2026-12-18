@@ -103,8 +103,11 @@ test.describe('TAB 指彈', () => {
     await expectMidiOnlyAsFileType(page);
     await shot(page, '02-musicxml');
 
-    // 最近開過的檔案：重新整理之後還在
+    // 網址記住這個檔案（?file=<id>，跟「最近看過」的連結一樣）：重新整理直接打開
+    await expect(page).toHaveURL(/\/tab\?file=/);
     await page.reload();
+    await expect(page.locator('.song-stage .count')).toHaveText('小練習', { timeout: 20_000 });
+    // 最近開過的檔案：重新整理之後還在
     await page.getByRole('button', { name: 'practice.musicxml TAB' }).click();
     await expect(page.locator('.fretboard-cell.target')).toHaveAttribute('aria-label', 'G3弦 5品');
   });

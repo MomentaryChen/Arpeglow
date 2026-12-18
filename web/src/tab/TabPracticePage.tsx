@@ -258,7 +258,7 @@ export default function TabPracticePage() {
     return { id, name, kind: 'tab', practiceKey: id, sourceInstrument: null, tab, midi: null, track: pick };
   }
 
-  async function show(bytes: Uint8Array, name: string, track: number | null, store = storeState) {
+  async function show(bytes: Uint8Array, name: string, track: number | null, given = storeState) {
     const mine = ++seq.current;
     setBusy(true);
     setError(null);
@@ -266,11 +266,15 @@ export default function TabPracticePage() {
       const next = await load(bytes, name, track);
       if (mine !== seq.current) return;
       setLoaded(next);
+      // 先清掉示範曲、我的曲子的參數；存進最近開過的檔案（而且存得住）之後網址改成 ?file=<id>，重新整理還是這個檔案
       replaceUrl(null);
       recordOpen('tab', next.id, name);
+      // 頁面剛打開、清單還沒讀好就選了檔案：等它好了再存（不然這個檔案不會進最近開過的檔案）
+      const store = given ?? (await tabFileStore().catch(() => null));
       if (store) {
         try {
           await store.remember({ id: next.id, name, kind: next.kind, bytes, track: next.kind === 'tab' ? next.track : null });
+          if (store.persistent && mine === seq.current) replaceUrl({ file: next.id });
           await refresh(store);
         } catch (e) {
           console.warn('[tab-files] save failed', e);
