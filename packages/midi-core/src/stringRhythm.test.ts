@@ -8,6 +8,7 @@ import { buildSteps } from './practice.ts';
 import { arrangeForPractice, practiceHand } from './instrument.ts';
 import {
   attributeOnset,
+  findOnset,
   isChordStep,
   MIC_ONSET_LOOKAHEAD_SEC,
   MIC_ONSET_LOOKBACK_SEC,
@@ -110,6 +111,24 @@ describe('和弦：只判起音的時間', () => {
     assert.deepEqual([s.onTime, s.early, s.late, s.missed, s.partial, s.wrong], [1, 1, 1, 0, 0, 0]);
   });
 
+  test('和弦之間聽到的音（和弦還在響、多刷了幾下）不算錯音', () => {
+    const notes = [...[43, 47, 50].map((p) => n(p, 0)), ...[48, 52, 55].map((p) => n(p, 2))];
+    const p = stringRhythm(notes);
+    p.strum(0, null);
+    assert.equal(p.micPlay(38, 1.0).kind, 'ignored');
+    assert.equal(p.micPlay(61, 1.3).kind, 'ignored');
+    assert.equal(p.strum(1.0, 38).kind, 'ignored');
+    assert.equal(p.rhythmStats().wrong, 0);
+    assert.equal(p.result(1), undefined);
+  });
+
+  test('單音：沒有自己的起音（用固定延遲推回去的時間）時配不到不算錯音', () => {
+    const p = stringRhythm(MELODY);
+    assert.equal(p.micPlay(61, 0.5, false).kind, 'ignored');
+    assert.equal(p.micPlay(61, 0.5, true).kind, 'wrong');
+    assert.equal(p.rhythmStats().wrong, 1);
+  });
+
   test('沒刷：配對範圍過了判漏彈', () => {
     const p = stringRhythm(CHORDS);
     p.strum(0, null);
@@ -143,6 +162,8 @@ describe('和弦：只判起音的時間', () => {
 describe('麥克風的時間：起音換算', () => {
   test('note on 前面最近的起音就是這個音的時間；找不到才用 note on 減掉固定的偵測延遲', () => {
     assert.equal(attributeOnset(10.2, [9.5, 10.05, 10.08]), 10.08);
+    assert.equal(findOnset(10.2, [9.5, 10.05, 10.08]), 10.08);
+    assert.equal(findOnset(10.2, [9.5]), null);
     // 太早的起音不算
     assert.equal(attributeOnset(10.2, [10.2 - MIC_ONSET_LOOKBACK_SEC - 0.01]), 10.2 - MIC_PITCH_LAG_SEC);
     // 稍晚一點才到的起音也算

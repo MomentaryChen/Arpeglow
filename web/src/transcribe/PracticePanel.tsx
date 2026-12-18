@@ -14,7 +14,8 @@ import {
   PIANO_LATENCY_OPTIONS,
   PIANO_LATENCY_RANGE,
   PIANO_RHYTHM_LEVEL_KEY,
-  attributeOnset,
+  findOnset,
+  MIC_PITCH_LAG_SEC,
   MIC_POLL_MARGIN_SEC,
   MIC_UNCALIBRATED_EXTRA_MS,
   RhythmPractice,
@@ -27,7 +28,7 @@ import {
 } from '@arpeglow/midi-core/rhythm';
 import { getAudioContext } from './audio';
 import { scheduleClick, setSafeClicks } from './metronome';
-import { micMockEnabled, micPitchState, startMic, stopMic } from './micPitch';
+import { micMockEnabled, micPitchState, startMic, stopMic, suppressMicMonitor } from './micPitch';
 import { MicError, startListening, type ListenHandle } from '../chords/listenMic';
 import { scheduleSafeClick } from '../chords/listenClick';
 import {
@@ -355,6 +356,10 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
   const micCalibRef = useRef<((t: number) => void) | null>(null);
   /** 練習中開著的起音偵測（吉他、烏克麗麗的節奏模式） */
   const listenRef = useRef<ListenHandle | null>(null);
+  /** 起音偵測已經在聽了。還沒好之前節奏模式的時鐘先停著（不然開麥克風、等權限的那段時間會被判成漏彈） */
+  const micReadyRef = useRef(false);
+  /** 時鐘是在麥克風還沒好的時候對的：好了之後從目前位置重新對 */
+  const needsAnchorRef = useRef(false);
   const clockRef = useRef<RhythmClock | null>(null);
   const runningRef = useRef(false);
   const calibratingRef = useRef<(() => void) | null>(null);
@@ -410,6 +415,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
     }
     clockRef.current = { ctxAt: at, songAt, rate };
     setPulseAnchor({ ctxAt: at, songAt, rate });
+    needsAnchorRef.current = instrumentRef.current !== 'piano' && !micReadyRef.current;
   }
 
   /**
@@ -838,6 +844,11 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
       const p = ref.current;
       let c = clockRef.current;
       if (!(p instanceof RhythmPractice) || !c) return;
+      // 吉他、烏克麗麗：麥克風還沒在聽，先停著等（好了會從目前位置重新對時鐘）
+      if (needsAnchorRef.current) {
+        id = requestAnimationFrame(loop);
+        return;
+      }
       const now = ctx.currentTime;
       const rate = Math.max(0.25, rateRef.current);
       if (rate !== c.rate) {
@@ -906,23 +917,33 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
     if (r.kind !== 'ignored') bump();
   }
 
-  const stringRhythm = on && !piano && effectiveMode === 'rhythm';
+  // 按下開始（含預備拍）就開麥克風：權限的詢問跟開始練習是同一下，預備拍的嘀嗒也換成聽不到的那一種
+  const stringRhythm = (on || counting) && !piano && effectiveMode === 'rhythm';
   // 吉他、烏克麗麗的節奏模式：開起音偵測（判時間）與音高偵測（單音判音高），嘀嗒換成麥克風聽不到的那一種
   useEffect(() => {
     if (!stringRhythm) return;
     let dead = false;
     let ownPitch = false;
     setSafeClicks(true);
+    suppressMicMonitor(true);
     setMicListen({ status: 'starting' });
     const ctx = getAudioContext();
     void startListening(ctx, (o) => onMicOnset(o.time)).then(
       (h) => {
         if (dead) return h.stop();
         listenRef.current = h;
+        micReadyRef.current = true;
         setMicListen({ status: 'on' });
+        // 時鐘是在等麥克風的時候對的：從目前位置重新對（下一組太近時先等一下）
+        if (needsAnchorRef.current && ref.current instanceof RhythmPractice && runningRef.current) anchor(posRef.current);
+        needsAnchorRef.current = false;
       },
       (e) => {
-        if (!dead) setMicListen({ status: 'error', message: e instanceof MicError ? e.message : '無法開啟麥克風。' });
+        if (dead) return;
+        setMicListen({ status: 'error', message: e instanceof MicError ? e.message : '無法開啟麥克風。' });
+        // 聽不到就不要一路判漏彈：停下來
+        setRunning(false);
+        needsAnchorRef.current = false;
       },
     );
     // 開發用的 micMock（?micmock）自己餵音高：不另外開麥克風，不然沒有聲音的那一路會把餵進來的音蓋掉
@@ -934,8 +955,11 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
       dead = true;
       listenRef.current?.stop();
       listenRef.current = null;
+      micReadyRef.current = false;
+      needsAnchorRef.current = false;
       onsetsRef.current = [];
       setSafeClicks(false);
+      suppressMicMonitor(false);
       // 是這裡開的音高偵測就一起關；使用者自己在「用聲音或樂器彈」開的不動
       if (ownPitch) stopMic();
       setMicListen({ status: 'off' });
@@ -950,13 +974,14 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
       const p = ref.current;
       if (!p || calibratingRef.current) return;
       if (p instanceof RhythmPractice && source === 'mic' && instrumentRef.current !== 'piano') {
-        // 吉他、烏克麗麗：音高偵測的 note on 比撥弦晚又不固定，時間改用它前面那一下起音（attributeOnset），再扣麥克風的延遲
+        // 吉他、烏克麗麗：音高偵測的 note on 比撥弦晚又不固定，時間改用它前面那一下起音（findOnset；聽不到起音就減掉固定的偵測延遲），再扣麥克風的延遲
         if (e.type === 'noteon') {
           if (!runningRef.current) return;
-          const ctx = getAudioContext();
-          const t = ctxToSong(attributeOnset(stampToCtx(ctx, stamp), onsetsRef.current) - micLatencyRef.current / 1000);
+          const heard = stampToCtx(getAudioContext(), stamp);
+          const onset = findOnset(heard, onsetsRef.current);
+          const t = ctxToSong((onset ?? heard - MIC_PITCH_LAG_SEC) - micLatencyRef.current / 1000);
           if (t === null) return;
-          const kind = p.micPlay(e.pitch, t).kind;
+          const kind = p.micPlay(e.pitch, t, onset !== null).kind;
           takeRec.press(sessionRef.current, e.pitch, t, e.velocity, kind, performance.now());
           if (kind !== 'ignored') bump();
         } else if (e.type === 'noteoff') {

@@ -231,25 +231,29 @@ export const MIC_POLL_MARGIN_SEC = 0.25;
 /** 麥克風還沒校準時，在裝置回報的輸出延遲之外再多扣這麼多（ms）：麥克風輸入與起音偵測的延遲 */
 export const MIC_UNCALIBRATED_EXTRA_MS = 40;
 
+export interface OnsetMatch {
+  lookbackSec: number;
+  lookaheadSec: number;
+  lagSec: number;
+}
+export const MIC_ONSET_MATCH: OnsetMatch = { lookbackSec: MIC_ONSET_LOOKBACK_SEC, lookaheadSec: MIC_ONSET_LOOKAHEAD_SEC, lagSec: MIC_PITCH_LAG_SEC };
+
 /**
  * 麥克風的一個 note on（noteOnSec）是哪一下起音彈出來的：noteOnSec 之前 lookback 秒內（含之後 lookahead 秒）最後一個起音的時間；
- * 沒有就是 noteOnSec − lagSec。onsets 跟 noteOnSec 是同一個時鐘（秒），不用排序。
+ * 沒有是 null。onsets 跟 noteOnSec 是同一個時鐘（秒），不用排序。
  */
-export function attributeOnset(
-  noteOnSec: number,
-  onsets: readonly number[],
-  o: { lookbackSec: number; lookaheadSec: number; lagSec: number } = {
-    lookbackSec: MIC_ONSET_LOOKBACK_SEC,
-    lookaheadSec: MIC_ONSET_LOOKAHEAD_SEC,
-    lagSec: MIC_PITCH_LAG_SEC,
-  },
-): number {
+export function findOnset(noteOnSec: number, onsets: readonly number[], o: OnsetMatch = MIC_ONSET_MATCH): number | null {
   let best: number | null = null;
   for (const t of onsets) {
     if (t < noteOnSec - o.lookbackSec || t > noteOnSec + o.lookaheadSec) continue;
     if (best === null || t > best) best = t;
   }
-  return best ?? noteOnSec - o.lagSec;
+  return best;
+}
+
+/** note on 的起音時間：找得到起音就用它（findOnset），沒有就是 noteOnSec − lagSec */
+export function attributeOnset(noteOnSec: number, onsets: readonly number[], o: OnsetMatch = MIC_ONSET_MATCH): number {
+  return findOnset(noteOnSec, onsets, o) ?? noteOnSec - o.lagSec;
 }
 
 export interface RhythmStepResult {
@@ -496,13 +500,29 @@ export class RhythmPractice extends Practice {
     return this.judgeOnset(i, songSec);
   }
 
+  /** 時間上離 songSec 最近的那一組（不管配對範圍、判完沒）；沒有組是 -1 */
+  private nearestAny(songSec: number): number {
+    let best = -1;
+    let bestD = Infinity;
+    for (let i = 0; i < this.steps.length; i++) {
+      const d = Math.abs(this.steps[i].time - songSec);
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    return best;
+  }
+
   /**
    * 吉他、烏克麗麗用麥克風：音高偵測確定了一個音。songSec 是這個音起音的歌曲時間（見 attributeOnset，已減掉延遲）。
+   * ownOnset：這個音前面有聽到自己的起音（不是用固定延遲推回去的時間）。
    * - 附近最近的一組是和弦：還沒判就當成起音判（起音偵測漏掉時的備援），判過了就不算。和弦裡聽到哪個音都不算錯。
    * - 附近已經判完、有彈到的單音剛好是這個音（起音已經判過了）：不重複算。
-   * - 其他照 play()：單音要音高對、時間準；配不到算錯音。
+   * - 其他照 play()：單音要音高對、時間準。配不到時，只有「有自己的起音、而且時間上最近的一組是單音」才算錯音；
+   *   和弦還在響時音高偵測換來換去、兩個和弦之間多刷的幾下，都不算錯音（麥克風分不出是不是彈錯）。
    */
-  micPlay(pitch: number, songSec: number): RhythmPress {
+  micPlay(pitch: number, songSec: number, ownOnset = true): RhythmPress {
     if (this.finished || this.foreign(pitch)) return { kind: 'ignored' };
     const near = this.nearestInWindow(songSec, true);
     if (near >= 0) {
@@ -511,7 +531,9 @@ export class RhythmPractice extends Practice {
       if (isChordStep(s)) return r ? { kind: 'ignored' } : this.judgeOnset(near, songSec);
       if (r && r.played > 0 && s.pitches.includes(pitch)) return { kind: 'ignored' };
     }
-    return this.play(pitch, songSec);
+    const closest = this.nearestAny(songSec);
+    const countWrong = ownOnset && closest >= 0 && !isChordStep(this.steps[closest]);
+    return this.play(pitch, songSec, countWrong);
   }
 
   /** 這一組的結果定下來 */
