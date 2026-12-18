@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bestRate, loadRhythmScores, MAX_RHYTHM_SCORES, RHYTHM_SCORES_KEY, saveRhythmScore, type RhythmScore } from './rhythmScores.ts';
+import { bestRate, loadRhythmScores, MAX_RHYTHM_SCORES, RHYTHM_SCORES_KEY, saveRhythmScore, scoreFrom, type RhythmScore } from './rhythmScores.ts';
 
 function mem() {
   const m = new Map<string, string>();
@@ -60,4 +60,27 @@ test('寬嚴等級：之前的紀錄只回傳同等級的（最佳成績不跨�
   assert.deepEqual(std.map((r) => r.id).sort(), ['old', 'std']);
   assert.equal(bestRate(std), 0.75);
   assert.equal(saveRhythmScore(score('loose2', 0, { level: 'loose' }), s).length, 1);
+});
+
+test('吉他、烏克麗麗的成績跟鋼琴分開：不同樂器、不同練法各比各的', () => {
+  const s = mem();
+  saveRhythmScore(score('piano', 4, { hand: 'both' }), s);
+  saveRhythmScore(score('g1', 1, { hand: 'both', instrument: 'guitar', method: 'chords' }), s);
+  saveRhythmScore(score('u1', 3, { hand: 'both', instrument: 'ukulele', method: 'chords' }), s);
+  saveRhythmScore(score('g2', 2, { hand: 'both', instrument: 'guitar', method: 'melody' }), s);
+  const before = saveRhythmScore(score('g3', 2, { hand: 'both', instrument: 'guitar', method: 'chords' }), s);
+  assert.deepEqual(before.map((r) => r.id), ['g1']);
+  // 鋼琴只跟鋼琴比
+  assert.deepEqual(saveRhythmScore(score('piano2', 1, { hand: 'both' }), s).map((r) => r.id), ['piano']);
+  const loaded = loadRhythmScores(s);
+  assert.equal(loaded.find((r) => r.id === 'g1')?.instrument, 'guitar');
+  assert.equal(loaded.find((r) => r.id === 'piano')?.instrument, undefined);
+});
+
+test('scoreFrom：吉他、烏克麗麗記下琴與練法，鋼琴維持舊的格式', () => {
+  const stats = { startStep: 0, totalSteps: 4, judged: 4, onTime: 3, early: 1, late: 0, missed: 0, partial: 0, wrong: 0, onTimeRate: 0.75, meanOffsetMs: -5, meanAbsOffsetMs: 10 };
+  assert.equal('instrument' in scoreFrom('a', 'k', 'both', 1, 'standard', stats, 1), false);
+  const g = scoreFrom('b', 'k', 'both', 1, 'loose', stats, 1, { instrument: 'ukulele', method: 'melody' });
+  assert.equal(g.instrument, 'ukulele');
+  assert.equal(g.method, 'melody');
 });

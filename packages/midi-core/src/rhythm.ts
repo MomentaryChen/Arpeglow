@@ -191,6 +191,71 @@ export function rhythmWindow(steps: readonly Step[], i: number, rate: number, o:
   return { windowMs, toleranceMs: Math.min(o.toleranceMs, windowMs * 0.8) };
 }
 
+// ───────────────────────── 吉他、烏克麗麗：節奏模式（麥克風） ─────────────────────────
+
+/** 兩個音以上的一組（和弦）：麥克風只判起音的時間 */
+export const isChordStep = (s: Step) => s.pitches.length > 1;
+
+/** 吉他、烏克麗麗節奏模式的判定寬嚴存在 localStorage 的 key（跟鋼琴的分開；隱私權政策會列出） */
+export const STRING_RHYTHM_LEVEL_KEY = 'yt2midi.stringRhythmLevel';
+
+/**
+ * 吉他、烏克麗麗（麥克風）的判定窗口，比鋼琴寬。原因：
+ * - 時間來自麥克風的起音偵測（web/src/chords/listenOnset.ts），本身就有一格 hop（約 5 ms）加上峰值確認的抖動；
+ *   鋼琴的 MIDI 事件帶著準確的 timeStamp，沒有這段。
+ * - 一下刷弦的六根弦是 10–40 ms 內陸續響起，偵測到的是第一個夠明顯的起音，刷得快慢不同就差一點。
+ * - 麥克風這條路（喇叭 → 耳朵 → 手 → 麥克風）的校準本身比較散（chordLatency 容許 MAD 到 35 ms）。
+ * 所以「準」各放寬約 25–30 ms：寬鬆 ±150、標準 ±110、嚴格 ±75。
+ * 配對範圍的下限也拉高（音高偵測要穩定一小段才確定，單音要留得住），上限多 50 ms，晚一點才判漏彈。
+ */
+export const STRING_RHYTHM_LEVELS: Record<RhythmLevel, RhythmOptions> = {
+  loose: { toleranceMs: 150, minWindowMs: 100, maxWindowMs: 450 },
+  standard: { toleranceMs: 110, minWindowMs: 90, maxWindowMs: 400 },
+  strict: { toleranceMs: 75, minWindowMs: 80, maxWindowMs: 350 },
+};
+
+/**
+ * 麥克風的音高偵測（pitchInput 的 PitchTracker）要音高穩定約 70 ms 才送 note on，再加上分析窗（2048 點約 43 ms）
+ * 與每 32 ms 一次的分析，note on 大約比實際撥弦晚 100–200 ms，而且不固定。所以單音的時間不用 note on，
+ * 而是用 note on 之前 MIC_ONSET_LOOKBACK_SEC 內最後一個起音；找不到起音才用 note on 減掉 MIC_PITCH_LAG_SEC。
+ */
+export const MIC_PITCH_LAG_SEC = 0.12;
+export const MIC_ONSET_LOOKBACK_SEC = 0.35;
+/** 起音偵測要等下一幀確認、從 worklet 送回來，可能比 note on 晚一點點到：note on 之後這麼久內的起音也算 */
+export const MIC_ONSET_LOOKAHEAD_SEC = 0.03;
+/**
+ * 麥克風判漏彈前多等這麼久（秒，再加上延遲）：note on 比起音晚 100–200 ms 才送到（見上），
+ * 太早判漏彈的話，晚到的音就配不到了。鋼琴是 30 ms
+ */
+export const MIC_POLL_MARGIN_SEC = 0.25;
+/** 麥克風還沒校準時，在裝置回報的輸出延遲之外再多扣這麼多（ms）：麥克風輸入與起音偵測的延遲 */
+export const MIC_UNCALIBRATED_EXTRA_MS = 40;
+
+export interface OnsetMatch {
+  lookbackSec: number;
+  lookaheadSec: number;
+  lagSec: number;
+}
+export const MIC_ONSET_MATCH: OnsetMatch = { lookbackSec: MIC_ONSET_LOOKBACK_SEC, lookaheadSec: MIC_ONSET_LOOKAHEAD_SEC, lagSec: MIC_PITCH_LAG_SEC };
+
+/**
+ * 麥克風的一個 note on（noteOnSec）是哪一下起音彈出來的：noteOnSec 之前 lookback 秒內（含之後 lookahead 秒）最後一個起音的時間；
+ * 沒有是 null。onsets 跟 noteOnSec 是同一個時鐘（秒），不用排序。
+ */
+export function findOnset(noteOnSec: number, onsets: readonly number[], o: OnsetMatch = MIC_ONSET_MATCH): number | null {
+  let best: number | null = null;
+  for (const t of onsets) {
+    if (t < noteOnSec - o.lookbackSec || t > noteOnSec + o.lookaheadSec) continue;
+    if (best === null || t > best) best = t;
+  }
+  return best;
+}
+
+/** note on 的起音時間：找得到起音就用它（findOnset），沒有就是 noteOnSec − lagSec */
+export function attributeOnset(noteOnSec: number, onsets: readonly number[], o: OnsetMatch = MIC_ONSET_MATCH): number {
+  return findOnset(noteOnSec, onsets, o) ?? noteOnSec - o.lagSec;
+}
+
 export interface RhythmStepResult {
   /** 第幾組（steps 的索引） */
   index: number;
@@ -264,11 +329,21 @@ export class RhythmPractice extends Practice {
   /** 用的等級（只給呼叫端記成績；判定看 opts） */
   readonly level: RhythmLevel;
 
-  /** opts 給等級就用那一級的窗口；給物件就在標準之上改 */
-  constructor(steps: Step[], hand: Hand, notes?: Note[], opts: Partial<RhythmOptions> | RhythmLevel = {}, rate = 1) {
+  /**
+   * opts 給等級就用那一級的窗口；給物件就在標準之上改。
+   * levels：等級對到的窗口表，預設是鋼琴的 RHYTHM_LEVELS；吉他、烏克麗麗用 STRING_RHYTHM_LEVELS（level 照樣記等級）
+   */
+  constructor(
+    steps: Step[],
+    hand: Hand,
+    notes?: Note[],
+    opts: Partial<RhythmOptions> | RhythmLevel = {},
+    rate = 1,
+    levels: Record<RhythmLevel, RhythmOptions> = RHYTHM_LEVELS,
+  ) {
     super(steps, hand, notes);
     this.level = typeof opts === 'string' ? opts : 'standard';
-    this.opts = typeof opts === 'string' ? RHYTHM_LEVELS[opts] : { ...DEFAULT_RHYTHM, ...opts };
+    this.opts = typeof opts === 'string' ? levels[opts] : { ...DEFAULT_RHYTHM, ...opts };
     this.setRate(rate);
   }
 
@@ -371,6 +446,94 @@ export class RhythmPractice extends Practice {
     if (got.size >= this.steps[best].pitches.length) result = this.judge(best);
     this.syncHit();
     return result ? { kind: 'step', result } : { kind: 'hit' };
+  }
+
+  /**
+   * songSec 附近（在各組自己的配對範圍內）離得最近、還沒判完的組；沒有是 -1。
+   * judged = true 時已經判完的組也算（看麥克風的音是不是屬於剛判完的那一組）
+   */
+  private nearestInWindow(songSec: number, judged = false): number {
+    let best = -1;
+    let bestD = Infinity;
+    const maxSong = (this.opts.maxWindowMs / 1000) * this.rate;
+    for (let i = judged ? 0 : this.idx; i < this.steps.length; i++) {
+      const s = this.steps[i];
+      if (s.time > songSec + maxSong) break;
+      if (s.time < songSec - maxSong) continue;
+      if (!judged && this.resultList[i]) continue;
+      const d = Math.abs(this.deltaMs(songSec, i));
+      if (d > this.windows[i].windowMs) continue;
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    return best;
+  }
+
+  /** 只看起音判這一組：整組當成在 songSec 彈到（麥克風聽不出每一根弦，不判少彈、不判錯音） */
+  private judgeOnset(i: number, songSec: number): RhythmPress {
+    const d = this.deltaMs(songSec, i);
+    let got = this.played.get(i);
+    if (!got) this.played.set(i, (got = new Map()));
+    got.clear();
+    for (const p of this.steps[i].pitches) got.set(p, d);
+    const result = this.judge(i);
+    this.syncHit();
+    return { kind: 'step', result };
+  }
+
+  /**
+   * 吉他、烏克麗麗用麥克風：聽到一下起音（刷弦或撥弦）。songSec 是起音的歌曲時間（已減掉延遲）。
+   * - 離得最近、還沒判完的那一組是和弦（兩個音以上）：只看起音的時間判，整組算彈到。
+   *   麥克風分不出六根弦各自有沒有響，所以和弦不判「少彈」，也不判錯音。
+   * - 是單音：heldPitch（麥克風現在聽到、還按著的音）剛好是這一組的音才算（同一個音連彈時音高偵測不會再送一次 note on）；
+   *   不然交給之後的 micPlay（音高確定了才判）。
+   * 起音不會算成錯音。
+   */
+  strum(songSec: number, heldPitch: number | null = null): RhythmPress {
+    if (this.finished) return { kind: 'ignored' };
+    const i = this.nearestInWindow(songSec);
+    if (i < 0) return { kind: 'ignored' };
+    const s = this.steps[i];
+    if (!isChordStep(s) && !(heldPitch !== null && s.pitches.includes(heldPitch))) return { kind: 'ignored' };
+    return this.judgeOnset(i, songSec);
+  }
+
+  /** 時間上離 songSec 最近的那一組（不管配對範圍、判完沒）；沒有組是 -1 */
+  private nearestAny(songSec: number): number {
+    let best = -1;
+    let bestD = Infinity;
+    for (let i = 0; i < this.steps.length; i++) {
+      const d = Math.abs(this.steps[i].time - songSec);
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    return best;
+  }
+
+  /**
+   * 吉他、烏克麗麗用麥克風：音高偵測確定了一個音。songSec 是這個音起音的歌曲時間（見 attributeOnset，已減掉延遲）。
+   * ownOnset：這個音前面有聽到自己的起音（不是用固定延遲推回去的時間）。
+   * - 附近最近的一組是和弦：還沒判就當成起音判（起音偵測漏掉時的備援），判過了就不算。和弦裡聽到哪個音都不算錯。
+   * - 附近已經判完、有彈到的單音剛好是這個音（起音已經判過了）：不重複算。
+   * - 其他照 play()：單音要音高對、時間準。配不到時，只有「有自己的起音、而且時間上最近的一組是單音」才算錯音；
+   *   和弦還在響時音高偵測換來換去、兩個和弦之間多刷的幾下，都不算錯音（麥克風分不出是不是彈錯）。
+   */
+  micPlay(pitch: number, songSec: number, ownOnset = true): RhythmPress {
+    if (this.finished || this.foreign(pitch)) return { kind: 'ignored' };
+    const near = this.nearestInWindow(songSec, true);
+    if (near >= 0) {
+      const s = this.steps[near];
+      const r = this.resultList[near];
+      if (isChordStep(s)) return r ? { kind: 'ignored' } : this.judgeOnset(near, songSec);
+      if (r && r.played > 0 && s.pitches.includes(pitch)) return { kind: 'ignored' };
+    }
+    const closest = this.nearestAny(songSec);
+    const countWrong = ownOnset && closest >= 0 && !isChordStep(this.steps[closest]);
+    return this.play(pitch, songSec, countWrong);
   }
 
   /** 這一組的結果定下來 */
