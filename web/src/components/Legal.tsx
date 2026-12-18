@@ -48,7 +48,7 @@ export function AboutPage({ config }: { config: SiteConfig }) {
     <Page title={`關於 ${config.siteName}`} config={config}>
       <p>
         {config.siteName} 陪你從找曲子到彈出來：彈鋼琴可以看著瀑布音符練習、找 MIDI、把音檔轉成 MIDI；彈吉他、烏克麗麗可以用調音器調音，
-        看著和弦譜與和弦圖跟著刷。其中「yt2MIDI 找曲子」是一個<strong>搜尋與導連工具</strong>：輸入歌名後，透過 YouTube API 服務搜尋 YouTube
+        看著和弦譜與和弦圖跟著刷，也能把音檔轉成譜、用 TAB 練。其中「yt2MIDI 找曲子」是一個<strong>搜尋與導連工具</strong>：輸入歌名後，透過 YouTube API 服務搜尋 YouTube
         上的 MIDI、鋼琴教學影片，並從影片說明中擷取作者附上的連結，方便你找到原始來源。找不到 MIDI 時，可以用音檔轉 MIDI
         在瀏覽器裡自己轉一份，再試聽、跟著練習。
       </p>

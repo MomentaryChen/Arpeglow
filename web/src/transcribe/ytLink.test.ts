@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canCaptureTabAudio, captureMode, parseYtTranscribe, ytFileBase, ytTranscribeHref } from './ytLink';
+import { canCaptureTabAudio, captureMode, parseYouTubeInput, parseYtTranscribe, ytFileBase, ytTranscribeHref } from './ytLink';
 
 test('網址來回：產生的連結讀得回同一部影片與曲名', () => {
   const href = ytTranscribeHref('dQw4w9WgXcQ', '  夜曲 Nocturne Op.9 & No.2 ');
@@ -47,4 +47,46 @@ test('錄音方式：能錄分頁就錄分頁，其他有麥克風的改用麥�
   assert.equal(captureMode({ hasGetDisplayMedia: false, hasMediaRecorder: true, hasGetUserMedia: false, secure: false }), 'none');
   assert.equal(captureMode({ ...chrome, brands: undefined, hasMediaRecorder: false }), 'none');
   assert.equal(captureMode({ hasGetDisplayMedia: false, hasMediaRecorder: true }), 'none');
+});
+
+test('貼上的 YouTube 網址：常見格式都認得出影片 ID', () => {
+  const id = 'dQw4w9WgXcQ';
+  for (const input of [
+    id,
+    `  ${id}  `,
+    `https://www.youtube.com/watch?v=${id}`,
+    `https://www.youtube.com/watch?feature=share&v=${id}&t=42s`,
+    `https://m.youtube.com/watch?v=${id}`,
+    `https://music.youtube.com/watch?v=${id}&list=RD`,
+    `https://youtu.be/${id}`,
+    `https://youtu.be/${id}?si=abc&t=10`,
+    `youtu.be/${id}`,
+    `www.youtube.com/watch?v=${id}`,
+    `https://www.youtube.com/shorts/${id}`,
+    `https://www.youtube.com/embed/${id}?rel=0`,
+    `https://www.youtube.com/live/${id}`,
+    `https://www.youtube-nocookie.com/embed/${id}`,
+    `http://youtube.com/watch?v=${id}`,
+  ]) {
+    assert.equal(parseYouTubeInput(input), id, input);
+  }
+});
+
+test('貼上的不是 YouTube 影片：回 null', () => {
+  for (const input of [
+    '',
+    '   ',
+    'Für Elise',
+    'https://www.youtube.com/',
+    'https://www.youtube.com/watch?v=short',
+    'https://www.youtube.com/channel/UCabcdefghijk',
+    'https://youtu.be/',
+    'https://youtu.be/dQw4w9WgXcQextra',
+    'https://example.com/watch?v=dQw4w9WgXcQ',
+    'https://youtube.com.evil.example/watch?v=dQw4w9WgXcQ',
+    'javascript:alert(1)//dQw4w9WgXcQ',
+    'ftp://youtube.com/watch?v=dQw4w9WgXcQ',
+  ]) {
+    assert.equal(parseYouTubeInput(input), null, input);
+  }
 });
