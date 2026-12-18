@@ -200,7 +200,7 @@ test('?id= 的譜裡沒有和弦：說明怎麼寫', async ({ page }) => {
   await expect(page.getByRole('link', { name: '編輯這份和弦譜' })).toHaveAttribute('href', '/chords/edit?id=e2e-empty');
 });
 
-test('360px 播放中：長的譜自動捲動，目前這一行一直在畫面裡', async ({ page }) => {
+test('360px 播放中：長的譜自動捲動，目前這一行一直在畫面裡', { tag: '@slow' }, async ({ page }) => {
   const lines = Array.from({ length: 30 }, (_, i) => `[C]第 ${i + 1} 行[G]歌詞`).join('\n');
   await seedSheet(page, { id: 'e2e-long', title: '很長的歌', text: `{tempo: 240}\n{beats: 1}\n${lines}`, createdAt: 1, updatedAt: 1 });
   await page.evaluate(() => localStorage.setItem('yt2midi.chordPlay', JSON.stringify({ countIn: false })));

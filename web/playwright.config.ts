@@ -5,12 +5,9 @@ import { defineConfig, devices } from '@playwright/test';
  * 埠預設 5317（避開平常開發用的 5173，不會誤測到別的分支開著的伺服器），可用 E2E_PORT 改。
  * /api 在測試裡用 page.route 擋掉，不需要後端與資料庫。
  *
- * 平常跑的（test:e2e，PR 的 CI）不含下面這些標籤的測試；發版前的完整測試（test:e2e:slow，到 main 的 PR）只跑這些，
- * test:e2e:all 全部跑。直接 `pnpm exec playwright test <檔案>` 不篩選，一個檔案的測試全部跑。
- * - @slow：真的跑 Basic Pitch 模型，或要等真實時間（每個超過約 8 秒）
- * - @flaky：CI 負載下時好時壞、一時修不好的
- * - @variation：同一個流程換寬度、樂器或主題重跑一次；平常的測試留一個代表
- * - @copy：只檢查靜態頁面的文字
+ * 標了 @slow 的測試（真的跑 Basic Pitch 模型，或要等真實時間、每個超過約 8 秒）不在平常的 test:e2e（PR 的 CI）裡，
+ * 發版前才跑（test:e2e:slow，到 main 的 PR，見 .github/workflows/e2e-release.yml）；test:e2e:all 全部跑。
+ * 篩選寫在 package.json 的 script：直接 `pnpm exec playwright test <檔案>` 不篩選，一個檔案的測試全部跑。
  */
 const CI = !!process.env.CI;
 const PORT = Number(process.env.E2E_PORT) || 5317;

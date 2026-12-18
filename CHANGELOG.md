@@ -91,6 +91,10 @@ Guitar and ukulele get their own practice pages: 「TAB 練習」 (`/tab`) is no
 - **The introduction, home cards, about page and meta description describe each instrument's own pages.** The guitar and ukulele introduction (`/intro` in chords mode) has a 「TAB 指彈」 section, button and cards for TAB practice, chord-sheet search and transcription; the piano introduction describes play-along with staff feedback and practice records, and points guitar and ukulele to `/tab`. Both READMEs are reorganised the same way, with their own TAB practice section.
 - **The privacy policy lists every key the site stores in the browser.** The on-device storage paragraph of section 3 is split into items by area, and now also names older keys it only described in general (playback, view, MIDI device and transcription preferences, `yt2midi.practiceHand`, `yt2midi.practiceStringMethod`, `arpeglow.accountId` and the `arpeglow-sync` database). The 100-run cap is stated once, per instrument. The terms no longer call TAB practice work in progress. Nothing new leaves the browser, so the consent version is unchanged.
 
+#### Development
+
+- The everyday Playwright suite (`pnpm --filter ./web test:e2e`, and CI on every pull request) leaves out tests tagged `@slow`: the ones that run the real Basic Pitch model or wait on real time. They run in the new `E2E release suite` workflow on pull requests to `main` and on demand (`test:e2e:slow` locally; `test:e2e:all` runs both). CI runs each E2E shard with 4 workers instead of 2 and caches the Playwright browser.
+
 ### Fixed
 
 #### Piano

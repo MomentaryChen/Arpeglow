@@ -36,7 +36,7 @@ jobs:
       # 測試不需要 YOUTUBE_API_KEY 或資料庫（YouTube API 由測試內的本機假伺服器代替）
       - run: pnpm test
 
-  # 平常的 e2e（不含 @slow / @flaky / @variation / @copy，那些在 e2e-release.yml 發版前跑）。
+  # 平常的 e2e（不含 @slow，那些在 e2e-release.yml 發版前跑）。
   # 分成兩個 shard 平行跑，各自 4 個 worker（playwright.config.ts，ubuntu-latest 有 4 個 vCPU）
   e2e:
     name: E2E (Playwright) ${{ matrix.shard }}/2

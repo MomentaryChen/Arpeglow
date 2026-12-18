@@ -238,7 +238,7 @@ test('吉他模式從 /transcribe?yt= 連結打開（分享的連結，已同意
 /*
  * 真的跑模型：軟體 WebGL 很吃 CPU，彼此依序執行。
  */
-test.describe('真的跑模型', () => {
+test.describe('真的跑模型', { tag: '@slow' }, () => {
   test.describe.configure({ mode: 'serial' });
 
   for (const inst of INSTRUMENTS) {
@@ -267,7 +267,8 @@ test.describe('真的跑模型', () => {
       await page.getByRole('button', { name: '🎸 存到我的曲子，用 TAB 練' }).click();
       await expect(page).toHaveURL(/\/tab\?song=[^&]+$/);
       await expect(page.locator('.app')).toHaveAttribute('data-instrument', inst.id);
-      await expect(page.locator('.song-stage .count')).toHaveText('pluck');
+      // /tab 是另一個 lazy chunk，跟另一個跑模型的測試同時跑時要等久一點
+      await expect(page.locator('.song-stage .count')).toHaveText('pluck', { timeout: 20_000 });
       await expect(page.locator('.song-stage')).toContainText('我的曲子');
       await expect(page.locator('.tab-lane')).toHaveAttribute('data-strings', String(inst.strings));
       await expect(gate(page)).toHaveCount(0);

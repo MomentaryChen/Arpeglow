@@ -84,7 +84,7 @@ test('段落熱度條：兩段都是灰的；點一段把 A–B 設在那一段�
   await expect(bar(page).locator('.coach-status')).toHaveCount(0);
 });
 
-test('自動加速：×0.75 連續兩輪沒錯加快到 ×0.8，彈錯一輪慢回 ×0.75；段落記下這三輪的正確率', async ({ page }) => {
+test('自動加速：×0.75 連續兩輪沒錯加快到 ×0.8，彈錯一輪慢回 ×0.75；段落記下這三輪的正確率', { tag: '@slow' }, async ({ page }) => {
   await mockPianoApi(page);
   await startAsPiano(page);
   await openSong(page);
@@ -266,7 +266,7 @@ async function rhythmPasses(page: Page, passes: [number, number | null][]): Prom
   }, passes);
 }
 
-test('節奏模式的自動加速：提早一點彈 A 上的第一個音也算準；兩輪沒錯快到 ×0.8，漏彈一輪慢回 ×0.75', async ({ page }) => {
+test('節奏模式的自動加速：提早一點彈 A 上的第一個音也算準；兩輪沒錯快到 ×0.8，漏彈一輪慢回 ×0.75', { tag: '@slow' }, async ({ page }) => {
   const calls = await mockPianoApi(page);
   await startAsPiano(page);
   await openRhythm(page);

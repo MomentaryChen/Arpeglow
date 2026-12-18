@@ -239,7 +239,7 @@ test('校準延遲 → 準 / 晚了 / 早了 → 存成練習紀錄，和弦練�
   await expect(page.getByTestId('cp-calib-status')).toContainText(`延遲約 ${ms} ms`);
 });
 
-test('沒有人刷、只有喇叭的嘀嗒漏進麥克風：校準失敗，不會把嘀嗒當成你', async ({ page }) => {
+test('沒有人刷、只有喇叭的嘀嗒漏進麥克風：校準失敗，不會把嘀嗒當成你', { tag: '@slow' }, async ({ page }) => {
   test.setTimeout(60_000);
   await fakeMic(page, 0.15);
   await page.goto('/chords/play?demo=twinkle');
@@ -252,7 +252,7 @@ test('沒有人刷、只有喇叭的嘀嗒漏進麥克風：校準失敗，不�
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/listen-calib-fail.png`, fullPage: true });
 });
 
-test('換到試聽就關掉麥克風；練習紀錄可以清除全部', async ({ page }) => {
+test('換到試聽就關掉麥克風；練習紀錄可以清除全部', { tag: '@slow' }, async ({ page }) => {
   test.setTimeout(60_000);
   await fakeMic(page, 0.15);
   await page.goto('/chords/play?demo=twinkle');
@@ -274,7 +274,7 @@ test('換到試聽就關掉麥克風；練習紀錄可以清除全部', async ({
   await expect(page.getByTestId('practice-line')).toHaveCount(0);
 });
 
-test('沒有 AudioWorklet 的瀏覽器：退回 AnalyserNode，一樣校準得出來', async ({ page }) => {
+test('沒有 AudioWorklet 的瀏覽器：退回 AnalyserNode，一樣校準得出來', { tag: '@slow' }, async ({ page }) => {
   test.setTimeout(60_000);
   await page.addInitScript(() => {
     delete (window as unknown as { AudioWorkletNode?: unknown }).AudioWorkletNode;
