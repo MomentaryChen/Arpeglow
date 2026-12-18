@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { DEFAULT_HARMONIC_PARAMS, N_PITCHES, suppressHarmonics, toFrameNotes, type Activations } from './postprocess.ts';
 import {
+  CAPTURE_THRESHOLDS,
   DEFAULT_PARAMS,
   GUITAR_HARMONIC_PARAMS,
   loadSourceInstrument,
@@ -36,11 +37,37 @@ describe('來源樂器的後處理預設', () => {
     assert.deepEqual(paramsForSource('other'), paramsForSource('piano'));
   });
 
+  test('錄影片聲音：鋼琴用錄音的門檻（起始 0.65、持續 0.3、最短 60 ms），其餘同鋼琴', () => {
+    assert.deepEqual(paramsForSource('piano', 'capture'), {
+      onsetThreshold: 0.65,
+      frameThreshold: 0.3,
+      minNoteMs: 60,
+      melodiaTrick: false,
+      suppressHarmonics: false,
+    });
+    // 上傳檔案（含沒指定來源）維持原本的預設
+    assert.deepEqual(paramsForSource('piano', 'file'), paramsForSource('piano'));
+    assert.equal(paramsForSource('piano').onsetThreshold, 0.7);
+  });
+
+  test('錄影片聲音：吉他保留泛音抑制，只換三個門檻', () => {
+    const g = paramsForSource('guitar', 'capture');
+    assert.equal(g.suppressHarmonics, true);
+    assert.equal(g.harmonic, GUITAR_HARMONIC_PARAMS);
+    assert.equal(g.onsetThreshold, CAPTURE_THRESHOLDS.onsetThreshold);
+    assert.equal(g.minNoteMs, CAPTURE_THRESHOLDS.minNoteMs);
+    assert.deepEqual(paramsForSource('other', 'capture'), paramsForSource('piano', 'capture'));
+  });
+
   test('每次回傳新物件，改了不會汙染預設', () => {
     const p = paramsForSource('piano');
     p.onsetThreshold = 0.1;
     assert.equal(paramsForSource('piano').onsetThreshold, 0.7);
     assert.equal(DEFAULT_PARAMS.onsetThreshold, 0.7);
+    const c = paramsForSource('piano', 'capture');
+    c.minNoteMs = 999;
+    assert.equal(paramsForSource('piano', 'capture').minNoteMs, 60);
+    assert.equal(CAPTURE_THRESHOLDS.minNoteMs, 60);
   });
 });
 

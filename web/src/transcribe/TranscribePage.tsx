@@ -29,6 +29,7 @@ import {
   paramsForSource,
   saveSourceInstrument,
   SOURCE_LABELS,
+  type AudioOrigin,
   type SourceInstrument,
 } from './sourcePresets';
 import { SOURCE_INSTRUMENTS } from '@arpeglow/midi-core/songLibrary';
@@ -95,6 +96,8 @@ function useSearch(): string {
 
 /** start 的選項：錄下的 YouTube 聲音 */
 interface StartOptions {
+  /** 聲音從哪來：錄影片聲音（capture）用錄音的門檻預設，沒給就是上傳的檔案 */
+  origin?: AudioOrigin;
   /** 練習紀錄用的曲子識別碼（用影片 ID 算，不用錄音內容算） */
   practiceKey?: string;
   /** 解碼後就不再持有原始錄音（只放記憶體、用完即丟） */
@@ -120,8 +123,10 @@ export default function TranscribePage() {
   const [raw, setRaw] = useState<RawOutput | null>(null);
   /** 影片裡的樂器：決定後處理預設（sourcePresets.ts），存進我的曲子後也決定練習時預設的樂器 */
   const [source, setSource] = useState<SourceInstrument>(loadSourceInstrument);
-  const [params, setParams] = useState<NoteParams>(() => paramsForSource(source));
-  const [appliedParams, setAppliedParams] = useState<NoteParams>(() => paramsForSource(source));
+  /** 目前這份轉譜的聲音來源：錄影片聲音與上傳檔案的門檻預設不同（sourcePresets.ts 的 CAPTURE_THRESHOLDS） */
+  const [origin, setOrigin] = useState<AudioOrigin>(() => (ytTarget ? 'capture' : 'file'));
+  const [params, setParams] = useState<NoteParams>(() => paramsForSource(source, origin));
+  const [appliedParams, setAppliedParams] = useState<NoteParams>(() => paramsForSource(source, origin));
   const [dragging, setDragging] = useState(false);
   /** 使用者在樂譜上改過的速度；null = 用偵測值（偵測不可信時 120） */
   const [userBpm, setUserBpm] = useState<number | null>(null);
@@ -180,7 +185,7 @@ export default function TranscribePage() {
   function chooseSource(s: SourceInstrument) {
     setSource(s);
     saveSourceInstrument(s);
-    setParams(paramsForSource(s));
+    setParams(paramsForSource(s, origin));
   }
 
   /** 錄下的聲音：只留檔名（下載、存檔的檔名用得到），內容不再持有 */
@@ -207,6 +212,15 @@ export default function TranscribePage() {
     }
     setRaw(null);
     setAudio(null);
+    // 聲音來源換了（上傳檔案 ↔ 錄影片聲音）才換成該來源的預設；同一種來源再轉一次，保留使用者調過的設定。
+    // params 與 appliedParams 一起換，第一次算出的音符就用新預設（不等滑桿的 250 ms 延遲）
+    const nextOrigin = opts.origin ?? 'file';
+    if (nextOrigin !== origin) {
+      const p = paramsForSource(source, nextOrigin);
+      setOrigin(nextOrigin);
+      setParams(p);
+      setAppliedParams(p);
+    }
     setUserBpm(null);
     setEditState(null);
     setSelection(null);
@@ -428,7 +442,7 @@ export default function TranscribePage() {
           key={ytTarget.videoId}
           target={ytTarget}
           busy={busy}
-          onCaptured={(f, live) => void start(f, { practiceKey: ytPracticeKey(ytTarget.videoId), dropAfterDecode: true, live })}
+          onCaptured={(f, live) => void start(f, { practiceKey: ytPracticeKey(ytTarget.videoId), origin: 'capture', dropAfterDecode: true, live })}
         />
       )}
 
@@ -653,7 +667,7 @@ export default function TranscribePage() {
               移除疑似泛音
               <span className="muted small"> 同時響起、高八度或十二度且明顯較弱的音當成泛音移除；真的八度也可能被拿掉</span>
             </label>
-            <button className="ghost" onClick={() => setParams(paramsForSource(source))}>
+            <button className="ghost" onClick={() => setParams(paramsForSource(source, origin))}>
               恢復預設
             </button>
           </details>
