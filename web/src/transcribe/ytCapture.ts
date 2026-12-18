@@ -86,22 +86,28 @@ export function micMediaOptions(): MediaStreamConstraints {
  * 否則瀏覽器會拒絕 getDisplayMedia。
  * 影像軌只是分享時拿到的附帶品，不錄進去，但錄完前不停掉（有些瀏覽器停掉影像軌會連聲音一起結束）。
  */
-export async function startTabRecording(limitSec: number): Promise<TabRecording> {
+export async function startTabRecording(limitSec: number, beforeStart?: BeforeStart): Promise<TabRecording> {
   const stream = await navigator.mediaDevices.getDisplayMedia(displayMediaOptions());
-  return recordStream(stream, limitSec);
+  return recordStream(stream, limitSec, beforeStart);
 }
 
 /**
  * 錄不到分頁聲音的瀏覽器（Firefox、Safari、手機）：用麥克風錄喇叭播出的影片聲音。
  * 跟分頁錄音一樣要在點擊後第一個呼叫；錄到的聲音同樣只放在記憶體。
  */
-export async function startMicRecording(limitSec: number): Promise<TabRecording> {
+export async function startMicRecording(limitSec: number, beforeStart?: BeforeStart): Promise<TabRecording> {
   const stream = await navigator.mediaDevices.getUserMedia(micMediaOptions());
-  return recordStream(stream, limitSec);
+  return recordStream(stream, limitSec, beforeStart);
 }
 
+/**
+ * 錄音器 start() 之前要做的事（例如接上邊錄邊轉）：拿到聲音軌、做完後錄音器立刻開始，兩邊的時間軸才對得齊。
+ * 不能丟錯（失敗就自己吞掉，錄音照常）。
+ */
+export type BeforeStart = (audioTracks: MediaStreamTrack[]) => Promise<void>;
+
 /** 錄 stream 裡的聲音軌；沒有聲音軌就停掉 stream 並丟 NoAudioTrackError */
-function recordStream(stream: MediaStream, limitSec: number): TabRecording {
+async function recordStream(stream: MediaStream, limitSec: number, beforeStart?: BeforeStart): Promise<TabRecording> {
   const stopTracks = () => stream.getTracks().forEach((t) => t.stop());
   const audioTracks = stream.getAudioTracks();
   if (audioTracks.length === 0) {
@@ -121,6 +127,14 @@ function recordStream(stream: MediaStream, limitSec: number): TabRecording {
   let reason: StopReason = 'user';
   let discarded = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
+
+  if (beforeStart) {
+    try {
+      await beforeStart(audioTracks);
+    } catch (e) {
+      console.warn('[yt-capture] beforeStart failed', e);
+    }
+  }
 
   const done = new Promise<{ blob: Blob | null; mimeType: string; reason: StopReason }>((resolve) => {
     recorder.ondataavailable = (e) => {
