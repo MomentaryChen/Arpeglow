@@ -69,6 +69,13 @@ test.describe('烏克麗麗低音 G', () => {
     // 第一組的 G3 在 4 弦空弦
     await expect(page.locator('.fretboard-cell.target[aria-label="G3弦 空弦"]')).toHaveCount(1);
     await shot(page, 'lowg-tab-low');
+    // 跟彈判定也是低音 G：等你彈的提示寫 G3 弦，點 4 弦空弦（G3）算彈對，不是按錯
+    await page.getByRole('button', { name: /跟彈練習/ }).first().click();
+    await expect(page.locator('.practice-hint')).toContainText('G3弦 空弦', { timeout: 10_000 });
+    const g3 = page.locator('.fretboard-cell[aria-label="G3弦 空弦"]');
+    await g3.click();
+    await expect(g3).toHaveClass(/\bhit\b/);
+    await expect(page.locator('.fretboard-cell.wrong')).toHaveCount(0);
 
     // 切回高音 G：寫回調音器的選擇，4 弦是 G4，沒有 G3 了
     await page.getByTestId('ukulele-strings-high-g').click();

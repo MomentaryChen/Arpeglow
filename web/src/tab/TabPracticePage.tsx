@@ -462,18 +462,18 @@ export default function TabPracticePage() {
               {instrument === 'ukulele' && <UkuleleStringsToggle fileStrings={fileStrings} />}
               {notes.length > 0 && (
                 <StringTuningOverride.Provider value={fileStrings}>
-                <MidiPreview
-                  key={`${loaded.kind}:${loaded.id}:${loaded.track}:${instrument}:${useFile}:${instrument === 'ukulele' ? strings : ''}`}
-                  notes={notes}
-                  duration={duration}
-                  timing={timing}
-                  title={title}
-                  practiceKey={practiceKey}
-                  instrument={instrument}
-                  sourceInstrument={loaded.sourceInstrument}
-                  fixedMethod={fixedMethod}
-                  fingeringFor={useFile ? fingeringFor : null}
-                />
+                  <MidiPreview
+                    key={`${loaded.kind}:${loaded.id}:${loaded.track}:${instrument}:${useFile}:${instrument === 'ukulele' ? strings : ''}`}
+                    notes={notes}
+                    duration={duration}
+                    timing={timing}
+                    title={title}
+                    practiceKey={practiceKey}
+                    instrument={instrument}
+                    sourceInstrument={loaded.sourceInstrument}
+                    fixedMethod={fixedMethod}
+                    fingeringFor={useFile ? fingeringFor : null}
+                  />
                 </StringTuningOverride.Provider>
               )}
               {/* 沒接琴時用麥克風聽你彈（一次一個音），跟彈判定照樣算 */}

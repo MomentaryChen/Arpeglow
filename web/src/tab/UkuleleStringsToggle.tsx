@@ -25,14 +25,17 @@ export function UkuleleStringsToggle({ fileStrings = null }: { fileStrings?: Uku
               className={effective === s ? 'active' : ''}
               aria-pressed={effective === s}
               disabled={fileStrings !== null}
-              onClick={() => setUkuleleStrings(s)}
+              onClick={() => s !== setting && setUkuleleStrings(s)}
               data-testid={`ukulele-strings-${s}`}
             >
               {NAME[s]}
             </button>
           ))}
         </div>
-        <span className="muted small">{effective === 'low-g' ? '4 弦 G3，比 3 弦低' : '4 弦 G4，比 3 弦高'}・跟調音器的選擇相同</span>
+        <span className="muted small">
+          {effective === 'low-g' ? '4 弦 G3，比 3 弦低' : '4 弦 G4，比 3 弦高'}
+          {fileStrings === null ? '・跟調音器的選擇相同' : fileStrings === setting ? '・照檔案的定弦' : ''}
+        </span>
       </div>
       {fileStrings !== null && fileStrings !== setting && (
         <p className="tab-note small" role="note">
