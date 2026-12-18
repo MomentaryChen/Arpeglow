@@ -2,12 +2,27 @@ import { useEffect, useState } from 'react';
 import { getSummary, playerName, type Player, type SongSummary } from '../practiceApi';
 import { Link } from '../router';
 import { MAX_NICKNAME, SongHistory, usePlayers } from '../transcribe/PracticeScores';
+import { useInstrument } from '../instrumentMode';
+import { StringPracticeLog } from './StringPracticeLog';
 
 const pct = (x: number | null) => (x === null ? '—' : `${Math.round(x * 100)}%`);
 const fmtDay = (iso: string) => new Date(iso).toLocaleDateString('zh-TW', { year: 'numeric', month: 'numeric', day: 'numeric' });
 
-/** /practice：這台電腦所有練習人、所有曲子的跟彈練習紀錄 */
+/**
+ * /practice：兩種模式都有這一頁，只顯示目前選的樂器自己的紀錄。
+ * 吉他、烏克麗麗看這把琴在這台裝置上的紀錄（StringPracticeLog，不連伺服器）；鋼琴照舊。
+ */
 export function PracticeLogPage() {
+  const { profile } = useInstrument();
+  useEffect(() => {
+    document.title = '練習紀錄 — Arpeglow';
+  }, []);
+  if (profile.id === 'guitar' || profile.id === 'ukulele') return <StringPracticeLog key={profile.id} instrument={profile.id} />;
+  return <PianoPracticeLog />;
+}
+
+/** 鋼琴：這台電腦所有練習人、所有曲子的跟彈練習紀錄（等待模式，存在伺服器） */
+function PianoPracticeLog() {
   const players = usePlayers();
   const [data, setData] = useState<{ players: Player[]; songs: SongSummary[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -25,10 +40,6 @@ export function PracticeLogPage() {
     };
     // players.list 變了（新增、改名、刪除）就重新讀
   }, [players.consented, players.list]);
-
-  useEffect(() => {
-    document.title = '練習紀錄 — Arpeglow';
-  }, []);
 
   if (players.consented === null) return <div className="empty">載入中…</div>;
   if (players.consented === false) {

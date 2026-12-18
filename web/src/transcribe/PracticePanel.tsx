@@ -51,6 +51,7 @@ import {
 } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
 import { fmtMs, PlayerPicker, PracticeRecord, usePlayers } from './PracticeScores';
 import { fretSpotLabel } from './Fretboard';
+import { Link } from '../router';
 import { stepFingers } from './pianoFingers';
 import { fingerSong, fretSpotsFor, initialStringMethod, stageNotesFor, type Fingering, type StringMethod } from './instrumentNotes';
 
@@ -1423,7 +1424,7 @@ export function PracticeResult({
   extra?: ReactNode;
 }) {
   const groups = groupSpots(spots);
-  if (state.rhythm) return <RhythmResult state={state} rhythm={state.rhythm} songKey={songKey} groups={groups} onSpot={onSpot} extra={extra} />;
+  if (state.rhythm) return <RhythmResult state={state} rhythm={state.rhythm} songKey={songKey} songTitle={songTitle} groups={groups} onSpot={onSpot} extra={extra} />;
   return (
     <div className="practice-result" role="status">
       <div className="practice-result-title">練習完成</div>
@@ -1481,7 +1482,9 @@ export function PracticeResult({
           />
         )
       ) : (
-        <p className="muted small practice-local">吉他和烏克麗麗的這次成績先留在畫面上，不寫進練習紀錄。</p>
+        <p className="muted small practice-local">
+          吉他和烏克麗麗等待模式的這次成績先留在畫面上，不寫進練習紀錄；節奏模式的成績會記在<Link to="/practice">練習紀錄</Link>。
+        </p>
       )}
     </div>
   );
@@ -1497,6 +1500,7 @@ function RhythmResult({
   state,
   rhythm,
   songKey,
+  songTitle,
   groups,
   onSpot,
   extra,
@@ -1504,6 +1508,7 @@ function RhythmResult({
   state: PracticeState;
   rhythm: RhythmPractice;
   songKey?: string | null;
+  songTitle?: string;
   groups: { at: number; pitches: number[] }[];
   onSpot: (at: number) => void;
   extra?: ReactNode;
@@ -1525,7 +1530,7 @@ function RhythmResult({
         : '左手';
   useEffect(() => {
     if (!songKey) return;
-    setBefore(saveRhythmScore(scoreFrom(session, songKey, part ? 'both' : state.hand, rhythm.playbackRate, rhythm.level, s, Date.now(), part)));
+    setBefore(saveRhythmScore(scoreFrom(session, songKey, part ? 'both' : state.hand, rhythm.playbackRate, rhythm.level, s, Date.now(), part, songTitle)));
     // 同一輪只記一次
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session, songKey]);
@@ -1571,7 +1576,14 @@ function RhythmResult({
         再練一次
       </button>
       <p className="muted small practice-local">
-        節奏模式的成績只記在這台裝置的瀏覽器，不寫進練習紀錄（跟等待模式的正確率分開）。
+        {part ? (
+          // 吉他、烏克麗麗：節奏成績就是這把琴在 /practice 看得到的紀錄
+          <>
+            節奏模式的成績只記在這台裝置的瀏覽器，可以在<Link to="/practice">練習紀錄</Link>看每首的進步。
+          </>
+        ) : (
+          '節奏模式的成績只記在這台裝置的瀏覽器，不寫進練習紀錄（跟等待模式的正確率分開）。'
+        )}
         {best !== null &&
           ` 這首（${partText}、判定${LEVEL_TEXT[rhythm.level]}）之前最好的準時率 ${pct(best)}。`}
       </p>

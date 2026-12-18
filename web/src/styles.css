@@ -1342,9 +1342,15 @@ body:has(.preview.stage-full) { overflow: hidden; }
 .practice-log-table tr.practice-log-detail > td { background: var(--surface-2); padding: 12px; }
 .song-toggle { background: none; border: 0; padding: 0; color: var(--text); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
 .song-toggle:hover { color: var(--accent-text); }
+/* /practice 的吉他、烏克麗麗頁面 */
+.practice-log h2.string-log-title { margin: 8px 0 0; font-size: 18px; }
+.chord-hub-records-link { margin: 12px 0 0; }
+.string-log-table td:nth-child(2) { white-space: nowrap; }
+.practice-log p.string-log-text { font-size: 14px; }
 @media (max-width: 640px) {
   .song-history-table th:nth-child(3), .song-history-table td:nth-child(3), .song-history-table th:nth-child(6), .song-history-table td:nth-child(6) { display: none; }
   .practice-log-table th:nth-child(3), .practice-log-table td:nth-child(3) { display: none; }
+  .string-log-table th:nth-child(6), .string-log-table td:nth-child(6) { display: none; }
 }
 
 /* ---------- 介紹頁（/intro） ---------- */

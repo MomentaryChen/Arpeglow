@@ -72,9 +72,10 @@ function Loading({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** 只屬於鋼琴（MIDI）模式的頁面；換到別的練習模式時離開這些頁面 */
-const NOTES_ONLY_PATHS = ['/midi', '/practice', '/transcribe'];
+const NOTES_ONLY_PATHS = ['/midi', '/transcribe'];
 /** 只屬於和弦模式的頁面（含底下的子頁面，例如 /chords/edit） */
 const CHORDS_ONLY_PATHS = ['/chords', '/tuner', '/tab'];
+// /practice（練習紀錄）兩種模式都有：各自只看目前樂器的紀錄，所以不在上面兩個清單裡
 
 const underAny = (path: string, roots: readonly string[]) => roots.some((r) => path === r || path.startsWith(`${r}/`));
 

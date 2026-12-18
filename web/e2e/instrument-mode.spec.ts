@@ -123,11 +123,20 @@ test('頂部選單：鍵盤可操作，換成烏克麗麗再換回鋼琴', async
 });
 
 test('在鋼琴專用的頁面換成吉他：回到吉他首頁，不留在 MIDI 頁面', async ({ page }) => {
-  await page.goto('/practice');
+  await page.goto('/midi');
   await instrumentButton(page).click();
   await page.getByRole('menuitemradio', { name: '吉他' }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('heading', { level: 1, name: /拿起吉他/ })).toBeVisible();
+});
+
+test('在練習紀錄換成吉他：兩種模式都有這一頁，留在 /practice 改看吉他的紀錄', async ({ page }) => {
+  await page.goto('/practice');
+  await instrumentButton(page).click();
+  await page.getByRole('menuitemradio', { name: '吉他' }).click();
+  await expect(page).toHaveURL(/\/practice$/);
+  await expect(page.locator('.string-log')).toHaveAttribute('data-instrument', 'guitar');
+  await expect(page.getByRole('complementary', { name: '練習模式提示' })).toHaveCount(0);
 });
 
 test('手機寬度 360px：選單整個在畫面內，選項至少 44px 高', async ({ page }) => {

@@ -18,7 +18,8 @@ import {
 
 const HISTORY_LIMIT = 5;
 
-function useSessions(): { store: PracticeStore | null; sessions: PracticeSession[] | null } {
+/** 和弦跟彈的紀錄（/practice 的吉他、烏克麗麗頁面也用來顯示摘要） */
+export function useSessions(): { store: PracticeStore | null; sessions: PracticeSession[] | null } {
   const [store, setStore] = useState<PracticeStore | null>(null);
   const [sessions, setSessions] = useState<PracticeSession[] | null>(null);
   const reload = useCallback(async (s: PracticeStore) => {

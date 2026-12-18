@@ -177,6 +177,10 @@ export function ChordHubPage({ profile }: { profile: InstrumentProfile }) {
       </section>
 
       <PracticeRecordsFooter />
+      {/* 吉他、烏克麗麗的練習紀錄（TAB 節奏成績＋和弦跟彈摘要）在 /practice；不另外加導覽列項目 */}
+      <p className="muted small chord-hub-records-link">
+        <Link to="/practice">練習紀錄 →</Link> 看 TAB 跟彈的節奏成績和這裡的和弦跟彈摘要。
+      </p>
     </div>
   );
 }
