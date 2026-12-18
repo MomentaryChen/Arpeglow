@@ -7,7 +7,7 @@
  * 2. 把事件畫成 100 Hz 的起音強度曲線（高斯平滑），算自相關；每個候選速度的分數 =
  *    該速度一拍長度的自相關 × 以 110 BPM 為中心的對數常態先驗（減少倍速/半速的誤判）。
  * 3. 在最佳候選 ±3% 內細調：讓事件在「拍」與「半拍」兩層的圓周統計量最集中。
- *    相位：拍層的平均決定哪一拍是拍點，再對到十六分音符格線（alignToSixteenths，樂譜的第一拍也用這個）。
+ *    相位（estimatePhase）：拍層的平均決定哪一拍是拍點，再對到十六分音符格線（alignToSixteenths）；樂譜的第一拍也用這個。
  * 4. 可信度：每 10 秒一個視窗、各自對齊相位後，落在十六分音符格線容許範圍內（±15% 格寬）的事件權重比例，
  *    扣掉隨機分布時的期望值（30%）後正規化。無節拍的音樂或明顯的 rubato 對不上格線，可信度就低；
  *    慢慢漂移的速度在每個視窗內仍對得上，可信度不受影響（另外回報整首同一條格線的 globalConfidence）。
@@ -24,8 +24,9 @@ export interface TempoEstimate {
   /** 0–1：各 10 秒視窗內，起音落在十六分音符格線上的程度（扣掉隨機期望值） */
   confidence: number;
   /**
-   * 0–1：整首用同一條格線（bpm + phase）時的吻合度。速度有漂移時會比 confidence 低很多，
-   * 代表量化匯出（整首同一條格線）越到後面越對不準
+   * 0–1：整首用同一條格線（bpm，相位對齊全部的起音事件）時的吻合度。速度有漂移時會比 confidence 低很多，
+   * 代表量化匯出（整首同一條格線）越到後面越對不準。格線的相位和 phase 只差合併事件造成的幾 ms（事件取最早的那個音），
+   * 用 phase 量的話，抖動大、速度快的曲子會被誤當成速度漂移
    */
   globalConfidence: number;
   /** confidence ≥ TEMPO_MIN_CONFIDENCE 且事件數夠多 */
@@ -141,23 +142,44 @@ function alignEvents(events: OnsetEvent[], origin: number, beat: number): number
   return sixteenth.r < MIN_SIXTEENTH_SYNC ? origin : snapTo(origin, beat / 4, sixteenth.angle);
 }
 
-/**
- * 拍點的相位（秒，0 ≤ phase < 一拍）：拍層的加權平均（決定哪一拍是拍點），再對到十六分音符格線（alignToSixteenths）。
- * 以前直接用平均（拍層太弱時改用半拍層的平均），起音點在一拍裡分布不均時會落在兩條十六分音符格線中間，
- * 量化匯出的每個音都卡在四捨五入的邊界，格線吻合度（可信度）也變成 0。
- */
-function phaseOf(events: OnsetEvent[], bpm: number, align: OnsetEvent[]): number {
+/** 事件的拍層加權平均對到十六分音符格線後的相位（秒，0 ≤ phase < 一拍）。可信度用：格線對齊它要量的那些事件 */
+function phaseOf(events: OnsetEvent[], bpm: number): number {
   const beat = 60 / bpm;
   const centroid = (circular(events, beat).angle / (2 * Math.PI)) * beat;
-  let phase = alignEvents(align, centroid, beat) % beat;
+  let phase = alignEvents(events, centroid, beat) % beat;
   if (phase < 0) phase += beat;
   return phase;
 }
 
-/** 給定速度時，拍點的相位（秒，0 ≤ phase < 一拍）。使用者手動改速度後，量化匯出用這個重新對齊格線 */
+/**
+ * 拍層的加權平均（秒，0 ≤ phase < 一拍），決定哪一拍是拍點：同時（40 ms 內）開始的音合成一個起音點，
+ * 權重 = 0.3 + 力度，同時按的其他音再加一半。web analysis.ts 的 placeBars 以前自己算這個，現在用 estimatePhase，
+ * 兩邊從同一個平均出發，對到同一條格線
+ */
+function beatCentroid(notes: { start: number; velocity: number }[], beat: number): number {
+  const sorted = [...notes].sort((a, b) => a.start - b.start);
+  const onsets: OnsetEvent[] = [];
+  for (const n of sorted) {
+    const last = onsets[onsets.length - 1];
+    const w = 0.3 + n.velocity;
+    if (last && n.start - last.t < 0.04) last.w += w * 0.5;
+    else onsets.push({ t: n.start, w });
+  }
+  return (circular(onsets, beat).angle / (2 * Math.PI)) * beat;
+}
+
+/**
+ * 給定速度時，拍點的相位（秒，0 ≤ phase < 一拍）：拍層的加權平均，再對到十六分音符格線（alignToSixteenths）。
+ * 量化的 MIDI 匯出、detectTempo 的 phase 和樂譜的第一拍（placeBars）都用這個，三邊的格線一樣。
+ * 以前直接用平均（拍層太弱時改用半拍層的平均），起音點在一拍裡分布不均時會落在兩條十六分音符格線中間，
+ * 量化匯出的每個音都卡在四捨五入的邊界，格線吻合度（可信度）也變成 0。
+ */
 export function estimatePhase(notes: { start: number; velocity: number }[], bpm: number): number {
-  const events = onsetEvents(notes);
-  return events.length > 0 ? phaseOf(events, bpm, noteOnsets(notes)) : 0;
+  if (notes.length === 0 || !(bpm > 0)) return 0;
+  const beat = 60 / bpm;
+  let phase = alignToSixteenths(notes, beatCentroid(notes, beat), beat) % beat;
+  if (phase < 0) phase += beat;
+  return phase;
 }
 
 export function detectTempo(notes: { start: number; velocity: number }[]): TempoEstimate | null {
@@ -220,7 +242,7 @@ export function detectTempo(notes: { start: number; velocity: number }[]): Tempo
   while (fine < FOLD_MIN) fine *= 2;
   while (fine >= FOLD_MAX) fine /= 2;
 
-  const phase = phaseOf(events, fine, noteOnsets(notes));
+  const phase = estimatePhase(notes, fine);
   const random = 2 * GRID_TOL;
   const norm = (fit: number) => Math.max(0, Math.min(1, (fit - random) / (1 - random)));
   // 可信度看局部：每個 10 秒視窗各自對齊相位再算格線吻合度，加權平均。
@@ -232,14 +254,14 @@ export function detectTempo(notes: { start: number; velocity: number }[]): Tempo
     const win = events.filter((e) => e.t >= w0 && e.t < w0 + LOCAL_WINDOW_SEC);
     if (win.length < 4) continue;
     const w = win.reduce((a, e) => a + e.w, 0);
-    fitSum += w * gridFit(win, fine, phaseOf(win, fine, win));
+    fitSum += w * gridFit(win, fine, phaseOf(win, fine));
     wSum += w;
     if (w0 + LOCAL_WINDOW_SEC >= t0 + span) break;
   }
   const confidence = wSum > 0 ? norm(fitSum / wSum) : 0;
   // 吻合度量的是合併後的起音事件，格線也用事件對齊（和局部的一樣）。事件取的是最早的那個音，比 phase（每個音各自對齊）
   // 早幾 ms；用 phase 量的話，抖動大、速度快的曲子格線容許範圍窄，會差到被當成速度漂移
-  const globalConfidence = norm(gridFit(events, fine, phaseOf(events, fine, events)));
+  const globalConfidence = norm(gridFit(events, fine, phaseOf(events, fine)));
   return {
     bpm: fine,
     phase,

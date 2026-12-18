@@ -191,16 +191,20 @@ test('拍層集中度弱的曲子：速度可信', () => {
 });
 
 describe('樂譜的第一拍和 MIDI 匯出的格線（estimatePhase）一致', () => {
-  // 兩邊共用 midi-core tempo.ts 的 alignToSixteenths；以前匯出的格線差了將近半個十六分音符（第四首差半拍）
+  // placeBars 的拍點格線就是 estimatePhase（midi-core tempo.ts），只挪整數拍；以前匯出的格線差了將近半個十六分音符（第四首差半拍）。
+  // 也試音剛好在格線上（沒有誤差）的版本：以前圓舞曲那首兩邊差一個十六分音符
   for (const song of allGridSongs) {
-    test(song.name, () => {
-      const beat = 60 / song.bpm;
-      const g = placeBars(song.notes, song.bpm)!;
-      const diff = (g.origin - estimatePhase(song.notes, song.bpm)) % beat;
-      const d = diff > beat / 2 ? diff - beat : diff < -beat / 2 ? diff + beat : diff;
-      // 十六分音符的曲子在同一條格線上（同一拍）；三連音不微調，兩邊各自取拍層平均，只差幾 ms
-      assert.ok(Math.abs(d) < (song.subdiv === 4 ? 0.001 : 0.015), `差了 ${(d * 1000).toFixed(1)} ms`);
-    });
+    const beat = 60 / song.bpm;
+    const unit = beat / song.subdiv;
+    const snapped = song.notes.map((n) => ({ ...n, start: song.origin + Math.round((n.start - song.origin) / unit) * unit }));
+    for (const [label, notes] of [['', song.notes], ['（音在格線上）', snapped]] as const) {
+      test(`${song.name}${label}`, () => {
+        const g = placeBars(notes, song.bpm)!;
+        const diff = (g.origin - estimatePhase(notes, song.bpm)) % beat;
+        const d = diff > beat / 2 ? diff - beat : diff < -beat / 2 ? diff + beat : diff;
+        assert.ok(Math.abs(d) < 1e-6, `差了 ${(d * 1000).toFixed(1)} ms`);
+      });
+    }
   }
 });
 
