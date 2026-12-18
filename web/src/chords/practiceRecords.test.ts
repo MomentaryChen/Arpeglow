@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MemorySessionBackend, MIN_SESSION_SEC, PracticeStore, sourceKey, type SessionDraft } from './practiceRecords.ts';
+import { instrumentSummary, MemorySessionBackend, MIN_SESSION_SEC, PracticeStore, sourceKey, type PracticeSession, type SessionDraft } from './practiceRecords.ts';
 
 const draft = (o: Partial<SessionDraft> = {}): SessionDraft => ({
   sheetId: 'a',
@@ -63,4 +63,16 @@ test(`太短（< ${MIN_SESSION_SEC} 秒）的練習不存`, async () => {
 test('曲子的 key：和弦譜與示範曲分開', () => {
   assert.equal(sourceKey({ sheetId: 'x' }), 'sheet:x');
   assert.equal(sourceKey({ demoId: 'twinkle' }), 'demo:twinkle');
+});
+
+test('一把琴的摘要：吉他、烏克麗麗分開算；沒有紀錄是 null', () => {
+  const all: PracticeSession[] = [
+    { ...draft({ startedAt: 1000, onTimePct: 70 }), id: '1' },
+    { ...draft({ sheetId: 'b', startedAt: 5000 }), id: '2' },
+    { ...draft({ startedAt: 3000, onTimePct: 90, instrument: 'ukulele' }), id: '3' },
+  ];
+  assert.deepEqual(instrumentSummary(all, 'guitar'), { lastAt: 5000, sessions: 2, songs: 2, bestOnTimePct: 70 });
+  assert.deepEqual(instrumentSummary(all, 'ukulele'), { lastAt: 3000, sessions: 1, songs: 1, bestOnTimePct: 90 });
+  assert.equal(instrumentSummary(all.slice(1, 2), 'guitar')?.bestOnTimePct, undefined);
+  assert.equal(instrumentSummary([], 'guitar'), null);
 });

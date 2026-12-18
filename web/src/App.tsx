@@ -71,10 +71,11 @@ function Loading({ label, children }: { label: string; children: ReactNode }) {
   return <Suspense fallback={<div className="empty">{label}</div>}>{children}</Suspense>;
 }
 
-/** 只屬於鋼琴（MIDI）模式的頁面；換到別的練習模式時離開這些頁面（/transcribe 兩個模式都能用，不在這裡） */
-const NOTES_ONLY_PATHS = ['/midi', '/practice'];
+/** 只屬於鋼琴（MIDI）模式的頁面；換到別的練習模式時離開這些頁面（/transcribe、/practice 兩個模式都能用，不在這裡） */
+const NOTES_ONLY_PATHS = ['/midi'];
 /** 只屬於和弦模式的頁面（含底下的子頁面，例如 /chords/edit） */
 const CHORDS_ONLY_PATHS = ['/chords', '/tuner', '/tab'];
+// /practice（練習紀錄）兩種模式都有：各自只看目前樂器的紀錄，所以不在上面兩個清單裡
 
 const underAny = (path: string, roots: readonly string[]) => roots.some((r) => path === r || path.startsWith(`${r}/`));
 

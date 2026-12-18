@@ -82,4 +82,14 @@ test('吉他用麥克風練節奏：模式另外記、單音照音高與時間�
   // 在 TAB 指彈頁沒有曲子的識別碼時不記成績；有記的話一定帶著樂器
   const scores = await page.evaluate(() => JSON.parse(localStorage.getItem('yt2midi.pianoRhythmScores') ?? '[]') as { instrument?: string }[]);
   for (const s of scores) expect(s.instrument).toBe('guitar');
+
+  // 成績記下曲名（檔名），練完的畫面連到練習紀錄，那裡看得到這一首（吉他・旋律）
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('yt2midi.pianoRhythmScores') ?? '[]') as { title?: string; method?: string }[]);
+  expect(saved.map((s) => [s.title, s.method])).toEqual([['melody', 'melody']]);
+  await result.getByRole('link', { name: '練習紀錄' }).click();
+  await expect(page).toHaveURL(/\/practice$/);
+  const row = page.getByTestId('string-log-row');
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText('melody');
+  await expect(row).toContainText('旋律');
 });

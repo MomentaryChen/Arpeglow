@@ -120,6 +120,21 @@ export class PracticeStore {
   }
 }
 
+/** 一把琴（吉他或烏克麗麗）全部和弦跟彈紀錄的摘要（/practice 用）；沒有紀錄是 null */
+export function instrumentSummary(all: readonly PracticeSession[], instrument: PracticeSession['instrument']): (SourceSummary & { songs: number }) | null {
+  const mine = all.filter((s) => s.instrument === instrument);
+  if (!mine.length) return null;
+  const songs = summarize(mine);
+  let best: number | undefined;
+  for (const v of songs.values()) if (v.bestOnTimePct !== undefined && (best === undefined || v.bestOnTimePct > best)) best = v.bestOnTimePct;
+  return {
+    lastAt: Math.max(...mine.map((s) => s.startedAt)),
+    sessions: mine.length,
+    songs: songs.size,
+    ...(best !== undefined ? { bestOnTimePct: best } : {}),
+  };
+}
+
 export function summarize(all: readonly PracticeSession[]): Map<string, SourceSummary> {
   const out = new Map<string, SourceSummary>();
   for (const s of all) {

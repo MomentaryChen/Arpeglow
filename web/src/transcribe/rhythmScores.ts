@@ -22,6 +22,8 @@ export interface RhythmScore {
   instrument?: 'piano' | 'guitar' | 'ukulele';
   /** 吉他、烏克麗麗的練法（旋律／和弦／照原譜）；鋼琴沒有 */
   method?: 'melody' | 'chords' | 'original';
+  /** 曲名（練習紀錄頁顯示用）。這個欄位加進來之前記的成績沒有 */
+  title?: string;
   /** epoch ms */
   at: number;
   judged: number;
@@ -62,13 +64,17 @@ export function loadRhythmScores(s: StorageLike | null = storage()): RhythmScore
         ['both', 'right', 'left'].includes((r as RhythmScore).hand) &&
         ['rate', 'at', 'judged', 'onTime', 'early', 'late', 'missed', 'wrong'].every((k) => num((r as unknown as Record<string, unknown>)[k])) &&
         [undefined, 'piano', 'guitar', 'ukulele'].includes((r as RhythmScore).instrument) &&
-        [undefined, 'melody', 'chords', 'original'].includes((r as RhythmScore).method),
+        [undefined, 'melody', 'chords', 'original'].includes((r as RhythmScore).method) &&
+        ((r as RhythmScore).title === undefined || typeof (r as RhythmScore).title === 'string'),
       )
       .map((r) => ({ ...r, level: parseRhythmLevel(r.level) }));
   } catch {
     return [];
   }
 }
+
+/** 曲名最多記幾個字（太長的檔名截掉） */
+export const MAX_TITLE = 120;
 
 /** 吉他、烏克麗麗：哪一把琴、哪一種練法。鋼琴不給（舊的紀錄格式） */
 export interface StringPart {
@@ -85,9 +91,12 @@ export function scoreFrom(
   s: RhythmStats,
   at = Date.now(),
   part: StringPart | null = null,
+  title?: string,
 ): RhythmScore {
   const base: RhythmScore = { id, songKey, hand, rate, level, at, judged: s.judged, onTime: s.onTime, early: s.early, late: s.late, missed: s.missed, wrong: s.wrong, meanOffsetMs: s.meanOffsetMs };
-  return part ? { ...base, instrument: part.instrument, method: part.method } : base;
+  const t = title?.trim().slice(0, MAX_TITLE);
+  const named = t ? { ...base, title: t } : base;
+  return part ? { ...named, instrument: part.instrument, method: part.method } : named;
 }
 
 /** 同一種練法：鋼琴看手，吉他、烏克麗麗看琴與練法（彼此、跟鋼琴都不混在一起） */
@@ -120,4 +129,60 @@ export function bestRate(list: RhythmScore[]): number | null {
     if (x !== null && (best === null || x > best)) best = x;
   }
   return best;
+}
+
+// ---------- 練習紀錄頁（/practice）用 ----------
+
+export type ScoreInstrument = NonNullable<RhythmScore['instrument']>;
+
+/** 這筆成績是哪一把琴練的：沒有標記的是鋼琴（吉他、烏克麗麗加進來之前只有鋼琴會記） */
+export const scoreInstrument = (r: Pick<RhythmScore, 'instrument'>): ScoreInstrument => r.instrument ?? 'piano';
+
+/** 只留這一把琴的成績（鋼琴、吉他、烏克麗麗彼此不混） */
+export const scoresFor = (list: RhythmScore[], inst: ScoreInstrument) => list.filter((r) => scoreInstrument(r) === inst);
+
+/** 一首曲子 × 一種練法（鋼琴是手）的成績摘要 */
+export interface RhythmGroup {
+  songKey: string;
+  /** 最近一筆有記到的曲名；都沒有是 null */
+  title: string | null;
+  /** 吉他、烏克麗麗的練法；鋼琴沒有 */
+  method: RhythmScore['method'] | null;
+  hand: RhythmScore['hand'];
+  /** 練了幾輪 */
+  count: number;
+  /** 最好的一輪（準時率最高，同分取較新的）；判定寬嚴不同的成績不好比，畫面要跟著標等級 */
+  best: RhythmScore;
+  /** 最近一輪 */
+  latest: RhythmScore;
+  /** 新到舊 */
+  runs: RhythmScore[];
+}
+
+/** 照曲子與練法分組，最近練過的在前 */
+export function groupRhythmScores(list: RhythmScore[]): RhythmGroup[] {
+  const map = new Map<string, RhythmScore[]>();
+  for (const r of list) {
+    const k = `${scoreInstrument(r)}|${r.songKey}|${r.method ?? ''}|${r.method ? 'both' : r.hand}`;
+    const arr = map.get(k);
+    if (arr) arr.push(r);
+    else map.set(k, [r]);
+  }
+  const groups: RhythmGroup[] = [];
+  for (const arr of map.values()) {
+    const runs = [...arr].sort((a, b) => b.at - a.at);
+    let best = runs[0];
+    for (const r of runs) if ((onTimeRate(r) ?? -1) > (onTimeRate(best) ?? -1)) best = r;
+    groups.push({
+      songKey: runs[0].songKey,
+      title: runs.find((r) => r.title)?.title ?? null,
+      method: runs[0].method ?? null,
+      hand: runs[0].method ? 'both' : runs[0].hand,
+      count: runs.length,
+      best,
+      latest: runs[0],
+      runs,
+    });
+  }
+  return groups.sort((a, b) => b.latest.at - a.latest.at);
 }
