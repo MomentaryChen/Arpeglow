@@ -127,12 +127,20 @@ interface Ribbon {
   end: number;
   x1: number;
   x2: number;
+  pitch: number;
+  staff: StaffName;
   base: SVGRectElement;
   fill: SVGRectElement | null;
   color: string;
   c: Colors;
-  state: 'on' | 'past' | null;
+  state: RibbonState;
+  /** 跟彈時按著這個鍵填到哪（VexFlow 單位）；還沒按過是 null */
+  heldTo: number | null;
 }
+/**
+ * null = 還沒彈到；on = 正在響（跟彈時是正在按著），填色到 x；part = 跟彈時按了一段就放開，填色停在放開的地方；past = 彈過，變淡
+ */
+type RibbonState = 'on' | 'part' | 'past' | null;
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 function ribbonRect(parent: Element, x: number, y: number, w: number, fill: string, opacity: number, pitch: number): SVGRectElement {
@@ -356,6 +364,9 @@ function renderStrip(
           end: qSec(end),
           x1,
           x2,
+          pitch: p,
+          staff,
+          heldTo: null,
           base: ribbonRect(ribbonLayer, x1, ys[k], x2 - x1, c[staff], c.ribbon, p),
           fill: null,
           color: c[staff],
@@ -445,16 +456,19 @@ function renderStrip(
 }
 
 /**
- * 光帶的狀態：null = 還沒彈到；on = 正在響，從符頭填綠色到播放線（減少動態效果時整條直接亮，不跟著長）；past = 彈過，變淡。
+ * 光帶的狀態：null = 還沒彈到；on = 正在響，從符頭填綠色到 x（減少動態效果時整條直接亮，不跟著長）；
+ * part = 跟彈時按了一段就放開：填色停在 x（放開的地方），不發光；past = 彈過，變淡。
  */
-function paintRibbon(r: Ribbon, state: 'on' | 'past' | null, x: number) {
-  if (state === r.state && state !== 'on') return;
+function paintRibbon(r: Ribbon, state: RibbonState, x: number) {
+  if (state === r.state && state !== 'on' && state !== 'part') return;
+  if (state === null) r.heldTo = null;
   r.state = state;
   const { c } = r;
   r.base.setAttribute('fill', state === 'past' ? c.past : r.color);
   r.base.classList.toggle('staff-ribbon-on', state === 'on');
+  r.base.classList.toggle('staff-ribbon-part', state === 'part');
   r.base.classList.toggle('staff-ribbon-past', state === 'past');
-  if (state !== 'on') {
+  if (state !== 'on' && state !== 'part') {
     r.fill?.setAttribute('width', '0');
     return;
   }
@@ -464,12 +478,12 @@ function paintRibbon(r: Ribbon, state: 'on' | 'past' | null, x: number) {
     r.fill.setAttribute('class', 'staff-ribbon-fill');
     r.fill.setAttribute('fill', c.on);
     r.fill.setAttribute('opacity', String(c.ribbonOn));
-    if (c.glow !== 'none') r.fill.style.filter = c.glow;
     r.base.after(r.fill);
   }
   const full = r.x2 - r.x1;
-  const w = reduceMotion?.matches ? full : Math.max(0, Math.min(full, x - r.x1));
+  const w = reduceMotion?.matches && state === 'on' ? full : Math.max(0, Math.min(full, x - r.x1));
   r.fill.setAttribute('width', w.toFixed(1));
+  r.fill.style.filter = state === 'on' && c.glow !== 'none' ? c.glow : '';
 }
 
 /** 第一條開始時間晚於 sec 的光帶的位置（二分搜尋） */
@@ -710,7 +724,10 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
   }, [strip, position, curHeads]);
 
   // 長音光帶：只看播放線附近的那幾條（開始得比播放線早超過最長一條的，一定已經彈過），密的曲子每格才不會掃過全部。
-  // 正在響的每一格都要重填到播放線，其他的只在狀態變了才動
+  // 正在響的每一格都要重填到播放線，其他的只在狀態變了才動。
+  // 跟彈時，正在練的那隻手的光帶跟著琴鍵：按著這個音才往前填，放開就停在放開的地方（另一隻手照播放位置填）
+  const held = practice?.held;
+  const heldKey = held ? [...held].sort((a, b) => a - b).join(',') : '';
   useEffect(() => {
     if (!strip) return;
     const rs = strip.ribbons;
@@ -719,12 +736,24 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
     const hi = firstAfter(rs, p);
     const lo = Math.min(hi, firstAfter(rs, p - strip.ribbonSpan - 1e-3));
     const x = strip.xAt(position);
+    const hand = practice?.hand;
+    const followsKeys = (r: Ribbon) => !!held && (hand === 'both' || (hand === 'right') === (r.staff === 'treble'));
     for (let i = hi; i < mark.hi; i++) paintRibbon(rs[i], null, x);
     for (let i = mark.past; i < lo; i++) paintRibbon(rs[i], 'past', x);
-    for (let i = lo; i < hi; i++) paintRibbon(rs[i], rs[i].end > p ? 'on' : 'past', x);
+    for (let i = lo; i < hi; i++) {
+      const r = rs[i];
+      if (r.end <= p) paintRibbon(r, 'past', x);
+      else if (!followsKeys(r)) paintRibbon(r, 'on', x);
+      else if (held!.has(r.pitch)) {
+        r.heldTo = Math.max(r.heldTo ?? r.x1, x);
+        paintRibbon(r, 'on', r.heldTo);
+      } else paintRibbon(r, r.heldTo === null ? null : 'part', r.heldTo ?? x);
+    }
     mark.past = lo;
     mark.hi = hi;
-  }, [strip, position]);
+    // heldKey：按著的鍵變了（例如等你彈時放開長音）也要重畫；held 本身是同一個物件
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [strip, position, practice, heldKey]);
 
   // 小煙火：音符碰到播放線（練習時是彈對）那一下，在符頭上爆開。畫在蓋在譜上的 canvas，有火花時才跑 rAF
   const fxRef = useRef<HTMLCanvasElement>(null);

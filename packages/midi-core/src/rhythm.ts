@@ -442,6 +442,7 @@ export class RhythmPractice extends Practice {
     let got = this.played.get(best);
     if (!got) this.played.set(best, (got = new Map()));
     got.set(pitch, this.deltaMs(songSec, best));
+    this.down.add(pitch);
     let result: RhythmStepResult | undefined;
     if (got.size >= this.steps[best].pitches.length) result = this.judge(best);
     this.syncHit();

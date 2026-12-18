@@ -193,6 +193,11 @@ export type CalibrationState =
   | { phase: 'done'; ms: number }
   | { phase: 'failed'; reason: 'tooFew' | 'unsteady' };
 const NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+/** 放開一個鍵。回傳畫面要不要重畫：拿掉了錯音的紅色，或放開了按著的長音（五線譜的光帶停止填色） */
+function releaseKey(p: Practice, pitch: number): boolean {
+  const wasHeld = p.held.has(pitch);
+  return p.release(pitch) || wasHeld;
+}
 const noteName = (p: number) => `${NAMES[p % 12]}${Math.floor(p / 12) - 1}`;
 /** 「等你彈」音名後面的建議手指，例如 C4（1）；沒有就不標 */
 const fingerMark = (f: number | undefined) => (f ? `（${f}）` : '');
@@ -986,7 +991,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
           if (kind !== 'ignored') bump();
         } else if (e.type === 'noteoff') {
           takeRec.release(sessionRef.current, e.pitch, stampToSong(stamp), performance.now());
-          if (p.release(e.pitch)) bump();
+          if (releaseKey(p, e.pitch)) bump();
         }
         return;
       }
@@ -1007,7 +1012,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
           if (kind !== 'ignored') bump();
         } else if (e.type === 'noteoff') {
           takeRec.release(sessionRef.current, e.pitch, stampToSong(stamp), performance.now());
-          if (p.release(e.pitch)) bump();
+          if (releaseKey(p, e.pitch)) bump();
         } else if (e.type === 'sustain') {
           const t = stampToSong(stamp);
           if (t !== null) takeRec.pedal(sessionRef.current, e.down, e.value, t);
@@ -1031,7 +1036,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
         bump();
       } else if (e.type === 'noteoff') {
         takeRec.release(sessionRef.current, e.pitch, null, performance.now());
-        if (p.release(e.pitch)) bump();
+        if (releaseKey(p, e.pitch)) bump();
       } else if (e.type === 'sustain') {
         takeRec.pedal(sessionRef.current, e.down, e.value, posRef.current);
       }

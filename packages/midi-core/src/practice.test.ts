@@ -61,6 +61,21 @@ describe('Practice', () => {
     assert.deepEqual(p.stats(5000), { startStep: 0, totalSteps: 2, steps: 2, cleanSteps: 1, correct: 4, wrong: 1, accuracy: 0.8, elapsedMs: 1300, misses: [61] });
   });
 
+  test('held：彈對的鍵按著時在裡面，放開、換位置就拿掉；錯音不算', () => {
+    const p = new Practice(buildSteps(song, 'both'), 'both');
+    p.press(48, 0);
+    assert.deepEqual([...p.held], [48]);
+    p.press(61, 10);
+    assert.deepEqual([...p.held], [48], '錯音不算按著的長音');
+    for (const x of [60, 64, 67]) p.press(x, 20);
+    assert.equal(p.idx, 1);
+    assert.deepEqual([...p.held].sort((a, b) => a - b), [48, 60, 64, 67], '換下一組時還按著的鍵照樣算');
+    assert.equal(p.release(48), false);
+    assert.equal(p.held.has(48), false);
+    p.seek(0);
+    assert.equal(p.held.size, 0);
+  });
+
   test('只練右手：按到左手的音不算錯', () => {
     const p = new Practice(buildSteps(song, 'right'), 'right', song);
     assert.equal(p.press(48, 0), 'ignored');
