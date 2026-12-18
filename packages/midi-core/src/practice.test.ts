@@ -142,6 +142,7 @@ describe('Practice', () => {
     p.press(50, 0);
     p.seek(0.5);
     assert.equal(p.idx, 1);
+    assert.equal(p.startStep, 1);
     assert.deepEqual(p.stats(0), { startStep: 1, totalSteps: p.steps.length, steps: 0, cleanSteps: 0, correct: 0, wrong: 0, accuracy: null, elapsedMs: 0, misses: [] });
     p.seek(99);
     assert.equal(p.finished, true);
