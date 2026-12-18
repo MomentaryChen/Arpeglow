@@ -4,14 +4,18 @@ import { ukuleleOpen, ukuleleStringsOf, type UkuleleStrings } from '@arpeglow/mi
 /**
  * 烏克麗麗的 4 弦：高音 G（預設）或低音 G。
  *
- * 規則（只有一個來源）：沿用調音器的 yt2midi.tuning，不另外開 key。
- * - 值是 'ukulele-low-g' → 烏克麗麗練習（TAB 捲軸、指板、編曲、跟彈判定、和弦聲）用低音 G；
- * - 其他值（'ukulele-standard'、吉他、半音階、沒選過）→ 高音 G。
- * - /tab 的「4 弦」切換寫回同一個 key（'ukulele-low-g' / 'ukulele-standard'），所以調音器打開時也會是同一種定弦。
- * - TAB 檔自己寫了烏克麗麗定弦時照檔案（StringTuningOverride），不寫回這個 key。
+ * 規則：烏克麗麗練習照「最後一次選的烏克麗麗定弦」，存在 yt2midi.ukuleleStrings（'low-g' / 'high-g'）。
+ * - 調音器選了烏克麗麗定弦（'ukulele-low-g' / 'ukulele-standard'）→ 同時寫 yt2midi.tuning 與 yt2midi.ukuleleStrings；
+ * - 調音器選吉他、半音階 → 只寫 yt2midi.tuning，烏克麗麗的 4 弦不變（以前會被悄悄改回高音 G）；
+ * - /tab 的「4 弦」切換 → 寫 yt2midi.ukuleleStrings；調音器正好停在烏克麗麗定弦時也把 yt2midi.tuning 一起改，
+ *   調音器是吉他、半音階或沒選過（預設吉他）時不動它；
+ * - 舊資料（只有 yt2midi.tuning）：還沒有 yt2midi.ukuleleStrings 時，照 yt2midi.tuning 推（'ukulele-low-g' = 低音 G，其他 = 高音 G）；
+ *   調音器要把它換成非烏克麗麗的定弦之前，先把推出來的值寫進 yt2midi.ukuleleStrings，所以不會遺失。
+ * - TAB 檔自己寫了烏克麗麗定弦時照檔案（StringTuningOverride），兩個 key 都不寫。
  * 吉他、鋼琴不受影響。模組載入時不碰 window / localStorage，Node 測試可以直接 import。
  */
 export const TUNING_KEY = 'yt2midi.tuning';
+export const UKULELE_STRINGS_KEY = 'yt2midi.ukuleleStrings';
 
 type KV = Pick<Storage, 'getItem' | 'setItem'>;
 
@@ -23,46 +27,89 @@ function defaultStorage(): KV | null {
   }
 }
 
-/** 調音器存的定弦 id；讀不到是 null */
-export function readStoredTuning(storage: KV | null = defaultStorage()): string | null {
+function read(storage: KV | null, key: string): string | null {
   try {
-    return storage?.getItem(TUNING_KEY) ?? null;
+    return storage?.getItem(key) ?? null;
   } catch {
     return null;
   }
 }
 
+/** 寫進去，再讀回來確認；存不進去回 false */
+function write(storage: KV | null, key: string, value: string): boolean {
+  try {
+    storage?.setItem(key, value);
+  } catch {}
+  return read(storage, key) === value;
+}
+
+/** 調音器存的定弦 id；讀不到是 null */
+export function readStoredTuning(storage: KV | null = defaultStorage()): string | null {
+  return read(storage, TUNING_KEY);
+}
+
+/** 是不是烏克麗麗的定弦 id */
+export function isUkuleleTuning(id: string | null | undefined): boolean {
+  return id === 'ukulele-standard' || id === 'ukulele-low-g';
+}
+
+function asStrings(v: string | null): UkuleleStrings | null {
+  return v === 'low-g' || v === 'high-g' ? v : null;
+}
+
 const listeners = new Set<() => void>();
 /** localStorage 存不進去（隱私模式等）時，這次瀏覽先記在記憶體 */
 let sessionTuning: string | null = null;
+let sessionStrings: UkuleleStrings | null = null;
 
-/** 寫入調音器的定弦（調音器與 /tab 的切換共用），並通知這個分頁裡用到的地方 */
-export function saveTuningId(id: string, storage: KV | null = defaultStorage()) {
-  try {
-    storage?.setItem(TUNING_KEY, id);
-  } catch {}
-  sessionTuning = readStoredTuning(storage) === id ? null : id;
+function notify() {
   listeners.forEach((l) => l());
 }
 
+/** 只讀不寫（useSyncExternalStore 的 snapshot 也用它） */
 export function currentUkuleleStrings(storage: KV | null = defaultStorage()): UkuleleStrings {
-  return ukuleleStringsOf(sessionTuning ?? readStoredTuning(storage));
+  return sessionStrings ?? asStrings(read(storage, UKULELE_STRINGS_KEY)) ?? ukuleleStringsOf(sessionTuning ?? readStoredTuning(storage));
 }
 
-/** 切換烏克麗麗 4 弦（寫回調音器的選擇） */
+function rememberStrings(strings: UkuleleStrings, storage: KV | null) {
+  sessionStrings = write(storage, UKULELE_STRINGS_KEY, strings) ? null : strings;
+}
+
+/** 寫入調音器的定弦（調音器用）；是烏克麗麗定弦時也記成烏克麗麗練習的 4 弦，其他定弦不動它 */
+export function saveTuningId(id: string, storage: KV | null = defaultStorage()) {
+  if (isUkuleleTuning(id)) {
+    rememberStrings(ukuleleStringsOf(id), storage);
+  } else if (sessionStrings === null && asStrings(read(storage, UKULELE_STRINGS_KEY)) === null) {
+    // 舊資料搬家：在蓋掉 yt2midi.tuning 之前，先把它代表的烏克麗麗 4 弦記下來
+    rememberStrings(currentUkuleleStrings(storage), storage);
+  }
+  sessionTuning = write(storage, TUNING_KEY, id) ? null : id;
+  notify();
+}
+
+/**
+ * /tab 的「4 弦」切換：記成烏克麗麗練習的 4 弦；
+ * 調音器正好是烏克麗麗定弦時一起改，吉他、半音階或沒選過時不動調音器。
+ */
 export function setUkuleleStrings(strings: UkuleleStrings, storage: KV | null = defaultStorage()) {
-  saveTuningId(strings === 'low-g' ? 'ukulele-low-g' : 'ukulele-standard', storage);
+  rememberStrings(strings, storage);
+  if (isUkuleleTuning(sessionTuning ?? readStoredTuning(storage))) {
+    const id = strings === 'low-g' ? 'ukulele-low-g' : 'ukulele-standard';
+    sessionTuning = write(storage, TUNING_KEY, id) ? null : id;
+  }
+  notify();
 }
 
 /** 測試用：清掉記憶體裡的狀態 */
 export function resetUkuleleStringsMemory() {
   sessionTuning = null;
+  sessionStrings = null;
 }
 
 function subscribe(cb: () => void): () => void {
   listeners.add(cb);
   // 別的分頁（例如調音器）改了定弦，這個分頁也跟著換
-  const onStorage = (e: StorageEvent) => e.key === TUNING_KEY && cb();
+  const onStorage = (e: StorageEvent) => (e.key === TUNING_KEY || e.key === UKULELE_STRINGS_KEY || e.key === null) && cb();
   if (typeof addEventListener === 'function') addEventListener('storage', onStorage);
   return () => {
     listeners.delete(cb);
