@@ -985,6 +985,9 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
                 practice={practice}
                 match={match}
                 waiting={waiting}
+                rhythm={practice instanceof RhythmPractice ? practice : null}
+                position={position}
+                xAt={(sec) => strip.lead + sec * pxPerSec}
                 left={origin - strip.lead}
                 width={strip.width}
                 height={layout.height}
