@@ -312,6 +312,13 @@ export interface RhythmPress {
  *
  * idx 是第一個還沒判完的組（等你彈的下一組），hit 是那一組已經彈到的音。
  */
+/** 節奏模式的一個錯音：音高和按下時的歌曲時間（秒，已減掉延遲） */
+export interface WrongPress {
+  pitch: number;
+  sec: number;
+}
+const WRONG_LOG = 16;
+
 export class RhythmPractice extends Practice {
   private rate = 1;
   private readonly opts: RhythmOptions;
@@ -324,6 +331,8 @@ export class RhythmPractice extends Practice {
   private wrongPresses = 0;
   private spots: { pitch: number; at: number }[] = [];
   private wrongPitches: number[] = [];
+  /** 最近的錯音和按下的歌曲時間（五線譜在按下的位置畫幽靈符頭），只留最後 WRONG_LOG 個 */
+  private wrongLog: WrongPress[] = [];
   /** 最近一次 idx 前進是不是因為漏彈（瀑布、五線譜看這個決定要不要放「彈對了」的火花） */
   private lastAdvanceMissed = false;
   /** 用的等級（只給呼叫端記成績；判定看 opts） */
@@ -385,6 +394,7 @@ export class RhythmPractice extends Practice {
     this.wrongPresses = 0;
     this.spots = [];
     this.wrongPitches = [];
+    this.wrongLog = [];
     this.lastAdvanceMissed = false;
   }
 
@@ -437,11 +447,14 @@ export class RhythmPractice extends Practice {
       this.wrongPresses++;
       this.wrongPitches.push(pitch);
       this.spots.push({ pitch, at });
+      this.wrongLog.push({ pitch, sec: songSec });
+      if (this.wrongLog.length > WRONG_LOG) this.wrongLog.shift();
       return { kind: 'wrong' };
     }
     let got = this.played.get(best);
     if (!got) this.played.set(best, (got = new Map()));
     got.set(pitch, this.deltaMs(songSec, best));
+    this.down.add(pitch);
     let result: RhythmStepResult | undefined;
     if (got.size >= this.steps[best].pitches.length) result = this.judge(best);
     this.syncHit();
@@ -594,6 +607,11 @@ export class RhythmPractice extends Practice {
     for (let i = this.idx; i < this.steps.length; i++) if (!this.resultList[i]) out.push(this.judge(i));
     this.syncHit();
     return out;
+  }
+
+  /** 最近的錯音（按下的先後），每個都有按下時的歌曲時間（已減掉延遲）。放開了也留著，最多 WRONG_LOG 個 */
+  recentWrong(): readonly WrongPress[] {
+    return this.wrongLog;
   }
 
   /** 第 i 組的結果；還沒判是 undefined */

@@ -376,3 +376,77 @@ test('節拍器：拖動、改速度重新對時後，已經排好的嘀嗒收�
   // 收回的嘀嗒真的有（不然這個測試沒測到東西）
   expect((await audioLog(page)).some((r) => r.kind === 'square' && !audible(r))).toBe(true);
 });
+
+test('節奏模式的五線譜：快到的那一組標光圈和音名，判完的符頭短暫染成判定的顏色，錯音的幽靈符頭畫在按下的位置', async ({ page }) => {
+  await mockPianoApi(page);
+  await startAsPiano(page);
+  await openWithMidiMock(page);
+  await page.getByRole('group', { name: '顯示方式（可以多選）' }).getByLabel('五線譜').check();
+  await expect(page.locator('.staff-svg svg').first()).toBeVisible();
+  await page.getByRole('radiogroup', { name: '跟彈模式' }).getByLabel('節奏').check();
+  await page.getByRole('button', { name: '🎯 跟彈練習' }).click();
+  await expect(bar(page)).toContainText('跟彈練習（節奏）');
+
+  const fb = page.locator('.staff .staff-feedback[data-mode="rhythm"]');
+  // 第一組（C4）快到了：光圈和音名
+  await expect(fb.locator('.staff-pending[data-pitch="60"]')).toBeVisible({ timeout: 10_000 });
+  await expect(fb.locator('.staff-name')).toHaveText(['C4']);
+
+  // 每按一下，等一下就記下譜上的狀態（判定的顏色只留一下，要在瀏覽器裡當下量）
+  const snaps = await page.evaluate(async (plan) => {
+    const w = window as unknown as {
+      __rhythmClock: { songToPerf(sec: number): number | null };
+      midiMock: { send(d: number[], ts?: number): void };
+    };
+    const snap = () => {
+      const count = (cls: string) => document.querySelectorAll(`.staff-svg .vf-notehead.${cls}`).length;
+      const ghost = document.querySelector('.staff-feedback .staff-ghost ellipse');
+      const cursor = document.querySelector('.staff .staff-cursor')!.getBoundingClientRect();
+      const g = ghost?.getBoundingClientRect();
+      return {
+        onTime: count('hd-v-onTime'),
+        late: count('hd-v-late'),
+        early: count('hd-v-early'),
+        ghost: ghost ? Number(ghost.closest('.staff-ghost')!.getAttribute('data-pitch')) : null,
+        ghostX: g ? g.left + g.width / 2 : null,
+        cursorX: cursor.left,
+        names: [...document.querySelectorAll('.staff-feedback .staff-name')].map((t) => t.textContent),
+      };
+    };
+    const out: ReturnType<typeof snap>[] = [];
+    for (const [pitch, sec, offMs] of plan) {
+      const target = w.__rhythmClock.songToPerf(sec)! + offMs;
+      while (performance.now() < target) await new Promise((r) => setTimeout(r, 4));
+      w.midiMock.send([0x90, pitch, 100], target);
+      w.midiMock.send([0x80, pitch, 0], target + 40);
+      await new Promise((r) => setTimeout(r, 90));
+      out.push(snap());
+    }
+    // 錯音放開之後過一下：幽靈符頭還在，跟著譜往左流
+    await new Promise((r) => setTimeout(r, 200));
+    out.push(snap());
+    return out;
+  }, [
+    [60, 0, 0],
+    [62, 0.5, 150],
+    [64, 1, -120],
+    [61, 1.2, 0],
+  ] as [number, number, number][]);
+  expect(snaps[0].onTime, JSON.stringify(snaps[0])).toBe(1);
+  // 下一組（D4）接著標出來
+  expect(snaps[0].names).toEqual(['D4']);
+  expect(snaps[1].late, JSON.stringify(snaps[1])).toBe(1);
+  expect(snaps[2].early, JSON.stringify(snaps[2])).toBe(1);
+  // 錯音：紅色幽靈符頭在按下那一刻的播放線附近，之後往左流
+  expect(snaps[3].ghost).toBe(61);
+  expect(Math.abs(snaps[3].ghostX! - snaps[3].cursorX)).toBeLessThan(40);
+  expect(snaps[4].ghost).toBe(61);
+  expect(snaps[4].ghostX!).toBeLessThan(snaps[3].ghostX! - 10);
+
+  // G4 沒彈：判漏彈，符頭染紅；幽靈符頭過一陣子消失
+  await expect(page.locator('.staff-svg .vf-notehead.hd-v-missed')).toHaveCount(1, { timeout: 5_000 });
+  await expect(fb.locator('.staff-ghost')).toHaveCount(0, { timeout: 5_000 });
+  // 顏色褪掉之後，彈到的三個符頭留下「彈過」的淡綠
+  await expect(page.locator('.staff-svg .vf-notehead.hd-played')).toHaveCount(3, { timeout: 5_000 });
+  await expect(page.locator('.staff-svg .vf-notehead.hd-v-onTime')).toHaveCount(0);
+});

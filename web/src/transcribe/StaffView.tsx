@@ -5,11 +5,12 @@ import type { Practice, Step } from '@arpeglow/midi-core/practice';
 import { buildScore, DURATIONS, quantizeNote, vexKey, type Measure, type ScoreEvent } from '@arpeglow/midi-core/score';
 import { beatToSec, keySpec, type Timing } from '@arpeglow/midi-core/timing';
 import { useTheme } from '../theme';
-import { extentOfMeasures, staffBoxScale, stripGeometry, STRIP_SCALE as S, type StaffExtent, type StripGeometry } from './staffLayout';
+import { extentOfMeasures, FOCUS_BOTTOM_PAD, focusPxPerSec, shortNoteGap, staffBoxScale, stripGeometry, STRIP_SCALE as S, type StaffExtent, type StripGeometry } from './staffLayout';
 import { staffFingerKey, staffFingerMap } from './pianoFingers';
 import { matchHeads, type StaffName } from './staffHeadMatch';
 import StaffFeedback from './StaffFeedback';
 import { RhythmPractice } from '@arpeglow/midi-core/rhythm';
+import type { NoteNameStyle } from '@arpeglow/midi-core/noteNames'; // pragma: allowlist secret
 
 /** 時間 0（或第一小節開頭，如果比較早）前面留的空間（px），放第一個音的升降記號 */
 const LEAD = 30;
@@ -126,12 +127,20 @@ interface Ribbon {
   end: number;
   x1: number;
   x2: number;
+  pitch: number;
+  staff: StaffName;
   base: SVGRectElement;
   fill: SVGRectElement | null;
   color: string;
   c: Colors;
-  state: 'on' | 'past' | null;
+  state: RibbonState;
+  /** 跟彈時按著這個鍵填到哪（VexFlow 單位）；還沒按過是 null */
+  heldTo: number | null;
 }
+/**
+ * null = 還沒彈到；on = 正在響（跟彈時是正在按著），填色到 x；part = 跟彈時按了一段就放開，填色停在放開的地方；past = 彈過，變淡
+ */
+type RibbonState = 'on' | 'part' | 'past' | null;
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 function ribbonRect(parent: Element, x: number, y: number, w: number, fill: string, opacity: number, pitch: number): SVGRectElement {
@@ -355,6 +364,9 @@ function renderStrip(
           end: qSec(end),
           x1,
           x2,
+          pitch: p,
+          staff,
+          heldTo: null,
           base: ribbonRect(ribbonLayer, x1, ys[k], x2 - x1, c[staff], c.ribbon, p),
           fill: null,
           color: c[staff],
@@ -444,16 +456,19 @@ function renderStrip(
 }
 
 /**
- * 光帶的狀態：null = 還沒彈到；on = 正在響，從符頭填綠色到播放線（減少動態效果時整條直接亮，不跟著長）；past = 彈過，變淡。
+ * 光帶的狀態：null = 還沒彈到；on = 正在響，從符頭填綠色到 x（減少動態效果時整條直接亮，不跟著長）；
+ * part = 跟彈時按了一段就放開：填色停在 x（放開的地方），不發光；past = 彈過，變淡。
  */
-function paintRibbon(r: Ribbon, state: 'on' | 'past' | null, x: number) {
-  if (state === r.state && state !== 'on') return;
+function paintRibbon(r: Ribbon, state: RibbonState, x: number) {
+  if (state === r.state && state !== 'on' && state !== 'part') return;
+  if (state === null) r.heldTo = null;
   r.state = state;
   const { c } = r;
   r.base.setAttribute('fill', state === 'past' ? c.past : r.color);
   r.base.classList.toggle('staff-ribbon-on', state === 'on');
+  r.base.classList.toggle('staff-ribbon-part', state === 'part');
   r.base.classList.toggle('staff-ribbon-past', state === 'past');
-  if (state !== 'on') {
+  if (state !== 'on' && state !== 'part') {
     r.fill?.setAttribute('width', '0');
     return;
   }
@@ -463,12 +478,12 @@ function paintRibbon(r: Ribbon, state: 'on' | 'past' | null, x: number) {
     r.fill.setAttribute('class', 'staff-ribbon-fill');
     r.fill.setAttribute('fill', c.on);
     r.fill.setAttribute('opacity', String(c.ribbonOn));
-    if (c.glow !== 'none') r.fill.style.filter = c.glow;
     r.base.after(r.fill);
   }
   const full = r.x2 - r.x1;
-  const w = reduceMotion?.matches ? full : Math.max(0, Math.min(full, x - r.x1));
+  const w = reduceMotion?.matches && state === 'on' ? full : Math.max(0, Math.min(full, x - r.x1));
   r.fill.setAttribute('width', w.toFixed(1));
+  r.fill.style.filter = state === 'on' && c.glow !== 'none' ? c.glow : '';
 }
 
 /** 第一條開始時間晚於 sec 的光帶的位置（二分搜尋） */
@@ -545,6 +560,13 @@ interface Props {
   fitToBox?: boolean;
   /** 鋼琴的建議指法（「指法」開關）：fingers[i] 是 notes[i] 的手指（1–5，0 = 不標）；null = 不標 */
   fingers?: Uint8Array | null;
+  /** 跟彈時譜上的音名（等你彈、按錯的音）寫字母還是唱名：跟「音名」設定，關掉時寫字母 */
+  noteNames?: NoteNameStyle;
+  /**
+   * 跟彈的專注版面（外層用 CSS zoom 放大）：低音譜下面不留一大片空白；橫向疏密改成播放線右邊大約看得到 5–6 拍，
+   * 不跟著放大倍數變稀（＋－縮放在這個版面看不到）
+   */
+  focus?: boolean;
 }
 
 interface Spark {
@@ -555,12 +577,15 @@ interface Spark {
   life: number;
   max: number;
   size: number;
+  /** true：x 是畫面上的位置（停在播放線上）；false：x 是捲動內容裡的位置（跟著符頭往左流），畫的時候才減掉捲動量 */
+  fixed: boolean;
 }
-/** 符頭上往外擴的一圈光 */
+/** 符頭上往外擴的一圈光。x 的意思同 Spark.fixed */
 interface Ring {
   x: number;
   y: number;
   age: number;
+  fixed: boolean;
 }
 const RING_SEC = 0.32;
 const MAX_SPARKS = 240;
@@ -576,12 +601,13 @@ const reduceMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-red
  * 音和音之間依拍子自然地留空，不再拖一條代表長度的尾巴。
  * 播放時游標固定、譜面連續往左流；暫停時可以自己左右捲動看譜，點譜面就把那個位置拉到游標上。
  */
-export default function StaffView({ notes, timing, duration, position, onSeek, onBpm, practice = null, fitToBox = false, fingers = null }: Props) {
+export default function StaffView({ notes, timing, duration, position, onSeek, onBpm, practice = null, fitToBox = false, fingers = null, noteNames = 'letter', focus = false }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
   const clefRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<HTMLDivElement>(null);
-  const [pxPerSec, setPxPerSec] = useState(180);
+  /** 使用者用 ＋－ 調的疏密（每秒幾 px）；專注版面不用這個，見下面的 pxPerSec */
+  const [userPx, setUserPx] = useState(180);
   const [viewW, setViewW] = useState(800);
   const [clefW, setClefW] = useState(80);
   const [strip, setStrip] = useState<Strip | null>(null);
@@ -599,7 +625,17 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
   const extent = useMemo(() => withFingerRoom(extentOfMeasures(measures, timing.fifths), measures, fingerMap), [measures, timing.fifths, fingerMap]);
   const naturalH = useMemo(() => stripGeometry(extent).height, [extent]);
   const [fit, setFit] = useState(1);
-  const layout = useMemo(() => stripGeometry(extent, S * fit), [extent, fit]);
+  const layout = useMemo(() => stripGeometry(extent, S * fit, focus ? FOCUS_BOTTOM_PAD : undefined), [extent, fit, focus]);
+  // 專注版面的橫向疏密要用的：平均一拍幾秒、常見的最短音符間距（秒）
+  const pace = useMemo(() => {
+    if (!focus) return null;
+    const qSec = (q: number) => beatToSec(timing, q / 4);
+    const last = measures[measures.length - 1];
+    const endQ = last ? last.start + last.length : 0;
+    const secPerBeat = endQ > 0 ? (qSec(endQ) - qSec(0)) / (endQ / 4) : 0.5;
+    const starts = (['treble', 'bass'] as const).map((staff) => measures.flatMap((m) => m[staff].filter((ev) => ev.pitches.length > 0).map((ev) => qSec(ev.start))));
+    return { secPerBeat, shortGap: shortNoteGap(starts) };
+  }, [focus, measures, timing]);
 
   // 滿版時量舞台剩下的高度。比例不看譜自己現在多高，視窗拉高才縮得回去
   useLayoutEffect(() => {
@@ -636,6 +672,8 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
 
   /** 時間 0 在捲動內容中的 x。前面留出游標左邊那段空白，從頭播放時游標就已經在固定位置 */
   const origin = clefW + Math.max(22, (viewW - clefW) * CURSOR_AT);
+  // viewW 是放大前的寬度（外層的 CSS zoom 不影響），所以放大越多，每秒的 px 越少，畫面上看得到的拍數不變
+  const pxPerSec = pace ? focusPxPerSec(viewW - origin, pace.secPerBeat, pace.shortGap) : userPx;
   const contentW = origin + (strip ? strip.width - strip.lead : duration * pxPerSec) + (viewW - origin);
 
   useEffect(() => {
@@ -707,7 +745,11 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
   }, [strip, position, curHeads]);
 
   // 長音光帶：只看播放線附近的那幾條（開始得比播放線早超過最長一條的，一定已經彈過），密的曲子每格才不會掃過全部。
-  // 正在響的每一格都要重填到播放線，其他的只在狀態變了才動
+  // 正在響的每一格都要重填到播放線，其他的只在狀態變了才動。
+  // 跟彈時，正在練的那隻手的光帶跟著琴鍵：按著這個音才往前填，放開就停在放開的地方（另一隻手照播放位置填）
+  const held = practice?.held;
+  const ribbonOwner = useRef<{ strip: Strip | null; practice: Practice | null }>({ strip: null, practice: null });
+  const heldKey = held ? [...held].sort((a, b) => a - b).join(',') : '';
   useEffect(() => {
     if (!strip) return;
     const rs = strip.ribbons;
@@ -716,12 +758,33 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
     const hi = firstAfter(rs, p);
     const lo = Math.min(hi, firstAfter(rs, p - strip.ribbonSpan - 1e-3));
     const x = strip.xAt(position);
+    const hand = practice?.hand;
+    // 換了一次練習：上一輪按著填到哪不算數
+    if (ribbonOwner.current.strip !== strip || ribbonOwner.current.practice !== practice) {
+      for (const r of rs) r.heldTo = null;
+      ribbonOwner.current = { strip, practice };
+    }
+    const followsKeys = (r: Ribbon) => !!held && (hand === 'both' || (hand === 'right') === (r.staff === 'treble'));
     for (let i = hi; i < mark.hi; i++) paintRibbon(rs[i], null, x);
     for (let i = mark.past; i < lo; i++) paintRibbon(rs[i], 'past', x);
-    for (let i = lo; i < hi; i++) paintRibbon(rs[i], rs[i].end > p ? 'on' : 'past', x);
+    for (let i = lo; i < hi; i++) {
+      const r = rs[i];
+      if (r.end <= p) paintRibbon(r, 'past', x);
+      else if (!followsKeys(r)) paintRibbon(r, 'on', x);
+      else {
+        // 播放位置往回跳（重新開始、往回拖、循環回到 A）：比播放線右邊的填色是上一輪的，不算
+        if (r.heldTo !== null && r.heldTo > x + 0.5) r.heldTo = null;
+        if (held!.has(r.pitch)) {
+          r.heldTo = Math.max(r.heldTo ?? r.x1, x);
+          paintRibbon(r, 'on', r.heldTo);
+        } else paintRibbon(r, r.heldTo === null ? null : 'part', r.heldTo ?? x);
+      }
+    }
     mark.past = lo;
     mark.hi = hi;
-  }, [strip, position]);
+    // heldKey：按著的鍵變了（例如等你彈時放開長音）也要重畫；held 本身是同一個物件
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [strip, position, practice, heldKey]);
 
   // 小煙火：音符碰到播放線（練習時是彈對）那一下，在符頭上爆開。畫在蓋在譜上的 canvas，有火花時才跑 rAF
   const fxRef = useRef<HTMLCanvasElement>(null);
@@ -766,6 +829,9 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
     const g = cv.getContext('2d')!;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, W, H);
+    // 跟彈的火花跟著符頭：譜面往左流（彈完這一組、播放繼續）時一起移，不會留在播放線上往右飄
+    const scroll = scrollRef.current?.scrollLeft ?? 0;
+    const ox = (p: { fixed: boolean }) => (p.fixed ? 0 : -scroll);
     g.globalCompositeOperation = col.blend;
     let keep = 0;
     for (const r of f.rings) {
@@ -774,16 +840,17 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
       f.rings[keep++] = r;
       const t = r.age / RING_SEC;
       const rad = 7 + 22 * t;
-      const rg = g.createRadialGradient(r.x, r.y, 0, r.x, r.y, rad);
+      const x = r.x + ox(r);
+      const rg = g.createRadialGradient(x, r.y, 0, x, r.y, rad);
       rg.addColorStop(0, `rgba(${col.spark},${0.75 * (1 - t) * (1 - t)})`);
       rg.addColorStop(1, `rgba(${col.spark},0)`);
       g.fillStyle = rg;
-      g.fillRect(r.x - rad, r.y - rad, rad * 2, rad * 2);
+      g.fillRect(x - rad, r.y - rad, rad * 2, rad * 2);
       // 外面再擴散一圈細細的光環
       g.strokeStyle = `rgba(${col.spark},${0.8 * (1 - t)})`;
       g.lineWidth = 1.5;
       g.beginPath();
-      g.arc(r.x, r.y, 9 + 26 * t, 0, TAU);
+      g.arc(x, r.y, 9 + 26 * t, 0, TAU);
       g.stroke();
     }
     f.rings.length = keep;
@@ -799,7 +866,7 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
       const a = q.life / q.max;
       g.globalAlpha = a;
       g.beginPath();
-      g.arc(q.x, q.y, q.size * (0.5 + 0.5 * a), 0, TAU);
+      g.arc(q.x + ox(q), q.y, q.size * (0.5 + 0.5 * a), 0, TAU);
       g.fill();
     }
     f.sparks.length = keep;
@@ -821,29 +888,40 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
     f.prevIdx = practice?.idx ?? 0;
     f.prevStep = practice?.current ?? null;
     if (!strip || reduceMotion?.matches) return;
-    const burst = (y: number) => {
-      f.rings.push({ x: origin, y, age: 0 });
+    // x、y：符頭的位置（px）。fixed = false 時 x 是捲動內容裡的位置，跟著譜往左流；true 時是畫面上的位置
+    const burst = (x: number, y: number, fixed = false) => {
+      f.rings.push({ x, y, age: 0, fixed });
       for (let i = 0; i < 9 && f.sparks.length < MAX_SPARKS; i++) {
         const ang = Math.random() * TAU;
         const speed = 35 + Math.random() * 110;
         const max = 0.3 + Math.random() * 0.45;
-        f.sparks.push({ x: origin, y, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed - 20, life: max, max, size: 0.9 + Math.random() * 1.4 });
+        f.sparks.push({ x, y, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed - 20, life: max, max, size: 0.9 + Math.random() * 1.4, fixed });
       }
     };
+    /** 譜的 SVG 在捲動內容裡的左邊 */
+    const svgLeft = origin - strip.lead;
     if (practice) {
-      // 練習：這一組彈完（idx 前進一格）才放，只放要彈的那幾個音
+      // 練習：這一組彈完（idx 前進一格）才放，只放要彈的那幾個音，放在對到的符頭上（不是播放線上：符頭可以量化得偏一點）
       if (!same || !prevStep || practice.idx !== prevIdx + 1 || !practice.advancedByPlaying) return;
-      for (const ev of strip.events) {
-        if (ev.start > prevStep.waitAt + QUANT_SLACK) break;
-        if (ev.start < prevStep.time - QUANT_SLACK) continue;
-        ev.pitches.forEach((pitch, i) => practice.playedIn(prevIdx).includes(pitch) && burst(ev.ys[i]));
+      const got = practice.playedIn(prevIdx);
+      const heads = match?.stepHeads[prevIdx];
+      if (heads?.length) {
+        for (const h of heads) if (got.includes(h.pitch)) burst(svgLeft + h.x, h.y);
+      } else {
+        // 對不到符頭（例如被連結線接著）：退回這一組時間附近的音符
+        for (const ev of strip.events) {
+          if (ev.start > prevStep.waitAt + QUANT_SLACK) break;
+          if (ev.start < prevStep.time - QUANT_SLACK) continue;
+          ev.pitches.forEach((pitch, i) => got.includes(pitch) && burst(origin + ev.start * pxPerSec, ev.ys[i]));
+        }
       }
     } else {
       const d = position - prev;
       if (d <= 0 || d >= JUMP_SEC) return;
       for (const ev of strip.events) {
         if (ev.start > position) break;
-        if (ev.start > prev) ev.ys.forEach(burst);
+        // 一般播放：音符碰到播放線那一下，火花留在播放線上
+        if (ev.start > prev) for (const y of ev.ys) burst(origin, y, true);
       }
     }
     if ((f.sparks.length || f.rings.length) && !f.raf) f.raf = requestAnimationFrame(runFx);
@@ -883,7 +961,7 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
     const el = scrollRef.current!;
     const at = el.scrollLeft / pxPerSec; // 游標所在的時間，縮放後維持在游標上
     const next = Math.max(60, Math.min(600, pxPerSec * factor));
-    setPxPerSec(next);
+    setUserPx(next);
     requestAnimationFrame(() => (el.scrollLeft = at * next));
   }
 
@@ -941,12 +1019,16 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
                 practice={practice}
                 match={match}
                 waiting={waiting}
+                rhythm={practice instanceof RhythmPractice ? practice : null}
+                position={position}
+                xAt={(sec) => strip.lead + sec * pxPerSec}
                 left={origin - strip.lead}
                 width={strip.width}
                 height={layout.height}
                 gap={10 * layout.scale}
                 stepX={strip.lead + (step?.waitAt ?? 0) * pxPerSec}
                 fifths={timing.fifths}
+                nameStyle={noteNames}
                 lineY={strip.lineY}
                 colors={c}
               />

@@ -193,6 +193,11 @@ export type CalibrationState =
   | { phase: 'done'; ms: number }
   | { phase: 'failed'; reason: 'tooFew' | 'unsteady' };
 const NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+/** 放開一個鍵。回傳畫面要不要重畫：拿掉了錯音的紅色，或放開了按著的長音（五線譜的光帶停止填色） */
+function releaseKey(p: Practice, pitch: number): boolean {
+  const wasHeld = p.held.has(pitch);
+  return p.release(pitch) || wasHeld;
+}
 const noteName = (p: number) => `${NAMES[p % 12]}${Math.floor(p / 12) - 1}`;
 /** 「等你彈」音名後面的建議手指，例如 C4（1）；沒有就不標 */
 const fingerMark = (f: number | undefined) => (f ? `（${f}）` : '');
@@ -986,7 +991,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
           if (kind !== 'ignored') bump();
         } else if (e.type === 'noteoff') {
           takeRec.release(sessionRef.current, e.pitch, stampToSong(stamp), performance.now());
-          if (p.release(e.pitch)) bump();
+          if (releaseKey(p, e.pitch)) bump();
         }
         return;
       }
@@ -1007,7 +1012,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
           if (kind !== 'ignored') bump();
         } else if (e.type === 'noteoff') {
           takeRec.release(sessionRef.current, e.pitch, stampToSong(stamp), performance.now());
-          if (p.release(e.pitch)) bump();
+          if (releaseKey(p, e.pitch)) bump();
         } else if (e.type === 'sustain') {
           const t = stampToSong(stamp);
           if (t !== null) takeRec.pedal(sessionRef.current, e.down, e.value, t);
@@ -1031,7 +1036,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
         bump();
       } else if (e.type === 'noteoff') {
         takeRec.release(sessionRef.current, e.pitch, null, performance.now());
-        if (p.release(e.pitch)) bump();
+        if (releaseKey(p, e.pitch)) bump();
       } else if (e.type === 'sustain') {
         takeRec.pedal(sessionRef.current, e.down, e.value, posRef.current);
       }
@@ -1341,21 +1346,30 @@ function MicListenNote({ state }: { state: PracticeState }) {
  * 「等你彈」後面那串：這一組還沒彈對的音（鋼琴是音名，開了「指法」再標手指；吉他、烏克麗麗是弦與品）。
  * 練習列和專注版面譜下的提示共用。沒有在等就是 null
  */
-function pendingText(state: PracticeState, fingers: Uint8Array | null | undefined): string | null {
+function pendingText(state: PracticeState, fingers: Uint8Array | null | undefined, name: (p: number) => string = noteName): string | null {
   const p = state.practice;
   const cur = p?.current;
   if (!p || !cur || !state.waiting) return null;
   if (state.instrument !== 'piano') return stringFingering(state.instrument, cur.pitches, p.hit, fretSpotsFor(state.fingering, cur.time, cur.pitches, state.instrument));
   // 開了「指法」：音名後面標建議的手指（例如 C4（1））
   const fingerOf = fingers ? stepFingers(state.practiceNotes, fingers, cur) : null;
-  return cur.pitches.filter((x) => !p.hit.has(x)).map((x) => noteName(x) + fingerMark(fingerOf?.get(x))).join(' ');
+  return cur.pitches.filter((x) => !p.hit.has(x)).map((x) => name(x) + fingerMark(fingerOf?.get(x))).join(' ');
 }
 
 /**
  * 專注版面譜下面的一行提示：這一組彈對了哪些、還差哪些、按錯了哪個鍵。
  * 節奏模式不停下來等，改顯示最近一組的判定。高度固定，譜才不會每一組跟著跳
  */
-export function PracticeCaption({ state, fingers }: { state: PracticeState; fingers?: Uint8Array | null }) {
+export function PracticeCaption({
+  state,
+  fingers,
+  noteName: name = noteName,
+}: {
+  state: PracticeState;
+  fingers?: Uint8Array | null;
+  /** 音名的寫法（「音名」開了唱名就是 Do Re Mi）；沒給就是字母 */
+  noteName?: (pitch: number) => string;
+}) {
   const p = state.practice;
   const rhythm = state.rhythm;
   let body: ReactNode = null;
@@ -1364,16 +1378,16 @@ export function PracticeCaption({ state, fingers }: { state: PracticeState; fing
     body = <span className={`rhythm-last${last ? ` verdict-${last.verdict}` : ''}`}>{last ? verdictText(last) : '跟著拍子彈，不會停下來等'}</span>;
   } else if (p?.current) {
     const cur = p.current;
-    const pending = pendingText(state, fingers);
+    const pending = pendingText(state, fingers, name);
     const hit = state.instrument === 'piano' ? cur.pitches.filter((x) => p.hit.has(x)) : [];
     const wrong = [...state.wrong].sort((a, b) => a - b);
     body =
       pending === null ? (
-        <span className="muted">下一組：{cur.pitches.map(noteName).join(' ')}</span>
+        <span className="muted">下一組：{cur.pitches.map(name).join(' ')}</span>
       ) : (
         <>
-          {wrong.length > 0 && <span className="caption-wrong">{wrong.map(noteName).join(' ')} 不對</span>}
-          {hit.length > 0 && <span className="caption-hit">{hit.map((x) => `${noteName(x)} ✓`).join(' ')}</span>}
+          {wrong.length > 0 && <span className="caption-wrong">{wrong.map(name).join(' ')} 不對</span>}
+          {hit.length > 0 && <span className="caption-hit">{hit.map((x) => `${name(x)} ✓`).join(' ')}</span>}
           <span className="practice-hint">
             {hit.length > 0 || wrong.length > 0 ? '還差' : '等你彈'}：<b>{pending}</b>
           </span>
@@ -1399,6 +1413,7 @@ export function PracticeBar({
   fingers,
   label = '跟彈練習',
   fretboardHidden = false,
+  noteName: name = noteName,
 }: {
   state: PracticeState;
   inputConnected: boolean;
@@ -1406,11 +1421,13 @@ export function PracticeBar({
   fingers?: Uint8Array | null;
   label?: string;
   fretboardHidden?: boolean;
+  /** 音名的寫法，同 PracticeCaption */
+  noteName?: (pitch: number) => string;
 }) {
   const p = state.practice;
   if (!p) return null;
   const cur = p.current;
-  const pending = pendingText(state, fingers);
+  const pending = pendingText(state, fingers, name);
   const rhythm = state.rhythm;
   return (
     <div className="practice-bar" role="group" aria-label={label}>
