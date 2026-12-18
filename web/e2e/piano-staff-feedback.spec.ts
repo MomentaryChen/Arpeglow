@@ -121,3 +121,38 @@ test('「音名」選了唱名：譜上的音名、幽靈符頭和「等你彈�
   await expect(feedback(page).locator('.staff-name')).toHaveText(['C4', 'C3']);
   await expect(bar(page).locator('.practice-hint')).toContainText('等你彈：C3 C4');
 });
+
+test('彈完一組的光圈畫在符頭上，播放繼續時跟著符頭往左流，不會留在播放線上', async ({ page }) => {
+  await openTwoHands(page);
+  await expect(bar(page).locator('.practice-hint')).toContainText('等你彈：C3 C4', { timeout: 10_000 });
+  await key(page, 60).click();
+  await key(page, 48).click();
+  await expect(bar(page)).toContainText('2 / 4 組');
+  // 播放繼續了一陣子（光圈還在）：火花、光圈的重心要跟剛彈完的兩個符頭同一個 x
+  await page.waitForTimeout(180);
+  const r = await page.evaluate(() => {
+    const cv = document.querySelector<HTMLCanvasElement>('.staff .staff-fx')!;
+    const g = cv.getContext('2d')!;
+    const { data, width, height } = g.getImageData(0, 0, cv.width, cv.height);
+    let sum = 0;
+    let wx = 0;
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++) {
+        const a = data[(y * width + x) * 4 + 3];
+        sum += a;
+        wx += a * x;
+      }
+    const box = cv.getBoundingClientRect();
+    const fxX = sum ? box.left + (wx / sum) * (box.width / width) : NaN;
+    const heads = [...document.querySelectorAll('.staff-svg .vf-notehead.hd-played')].map((h) => {
+      const b = h.getBoundingClientRect();
+      return b.left + b.width / 2;
+    });
+    const cursor = document.querySelector('.staff .staff-cursor')!.getBoundingClientRect();
+    return { fxX, headX: heads.reduce((a, b) => a + b, 0) / heads.length, cursorX: cursor.left, alpha: sum };
+  });
+  expect(r.alpha).toBeGreaterThan(0);
+  // 播放線已經往右離開那兩個符頭（譜面往左流了）
+  expect(r.cursorX - r.headX).toBeGreaterThan(15);
+  expect(Math.abs(r.fxX - r.headX), JSON.stringify(r)).toBeLessThan(8);
+});

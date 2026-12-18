@@ -559,7 +559,7 @@ interface Spark {
   max: number;
   size: number;
 }
-/** 符頭上往外擴的一圈光 */
+/** 符頭上往外擴的一圈光。火花和光圈的 x 都是捲動內容裡的位置（跟符頭一起往左流），畫的時候才減掉捲動量 */
 interface Ring {
   x: number;
   y: number;
@@ -769,6 +769,8 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
     const g = cv.getContext('2d')!;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, W, H);
+    // 火花跟著符頭：譜面往左流（彈完這一組、播放繼續）時一起移，不會留在播放線上往右飄
+    g.translate(-(scrollRef.current?.scrollLeft ?? 0), 0);
     g.globalCompositeOperation = col.blend;
     let keep = 0;
     for (const r of f.rings) {
@@ -824,29 +826,39 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
     f.prevIdx = practice?.idx ?? 0;
     f.prevStep = practice?.current ?? null;
     if (!strip || reduceMotion?.matches) return;
-    const burst = (y: number) => {
-      f.rings.push({ x: origin, y, age: 0 });
+    // x、y：符頭在捲動內容裡的位置（px）
+    const burst = (x: number, y: number) => {
+      f.rings.push({ x, y, age: 0 });
       for (let i = 0; i < 9 && f.sparks.length < MAX_SPARKS; i++) {
         const ang = Math.random() * TAU;
         const speed = 35 + Math.random() * 110;
         const max = 0.3 + Math.random() * 0.45;
-        f.sparks.push({ x: origin, y, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed - 20, life: max, max, size: 0.9 + Math.random() * 1.4 });
+        f.sparks.push({ x, y, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed - 20, life: max, max, size: 0.9 + Math.random() * 1.4 });
       }
     };
+    /** 譜的 SVG 在捲動內容裡的左邊 */
+    const svgLeft = origin - strip.lead;
     if (practice) {
-      // 練習：這一組彈完（idx 前進一格）才放，只放要彈的那幾個音
+      // 練習：這一組彈完（idx 前進一格）才放，只放要彈的那幾個音，放在對到的符頭上（不是播放線上：符頭可以量化得偏一點）
       if (!same || !prevStep || practice.idx !== prevIdx + 1 || !practice.advancedByPlaying) return;
-      for (const ev of strip.events) {
-        if (ev.start > prevStep.waitAt + QUANT_SLACK) break;
-        if (ev.start < prevStep.time - QUANT_SLACK) continue;
-        ev.pitches.forEach((pitch, i) => practice.playedIn(prevIdx).includes(pitch) && burst(ev.ys[i]));
+      const got = practice.playedIn(prevIdx);
+      const heads = match?.stepHeads[prevIdx];
+      if (heads?.length) {
+        for (const h of heads) if (got.includes(h.pitch)) burst(svgLeft + h.x, h.y);
+      } else {
+        // 對不到符頭（例如被連結線接著）：退回這一組時間附近的音符
+        for (const ev of strip.events) {
+          if (ev.start > prevStep.waitAt + QUANT_SLACK) break;
+          if (ev.start < prevStep.time - QUANT_SLACK) continue;
+          ev.pitches.forEach((pitch, i) => got.includes(pitch) && burst(origin + ev.start * pxPerSec, ev.ys[i]));
+        }
       }
     } else {
       const d = position - prev;
       if (d <= 0 || d >= JUMP_SEC) return;
       for (const ev of strip.events) {
         if (ev.start > position) break;
-        if (ev.start > prev) ev.ys.forEach(burst);
+        if (ev.start > prev) for (const y of ev.ys) burst(origin + ev.start * pxPerSec, y);
       }
     }
     if ((f.sparks.length || f.rings.length) && !f.raf) f.raf = requestAnimationFrame(runFx);
