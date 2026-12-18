@@ -36,7 +36,8 @@ jobs:
       # 測試不需要 YOUTUBE_API_KEY 或資料庫（YouTube API 由測試內的本機假伺服器代替）
       - run: pnpm test
 
-  # 分成兩個 shard 平行跑，各自 2 個 worker：牆鐘時間減半，但每台 runner 的負載不變（節奏／練習測試對時間敏感，CPU 吃緊會不穩）
+  # 平常的 e2e（不含 @slow，那些在 e2e-release.yml 發版前跑）。
+  # 分成兩個 shard 平行跑，各自 4 個 worker（playwright.config.ts，ubuntu-latest 有 4 個 vCPU）
   e2e:
     name: E2E (Playwright) ${{ matrix.shard }}/2
     runs-on: ubuntu-latest
@@ -57,8 +58,23 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
+      # 瀏覽器快取在 ~/.cache/ms-playwright，key 用 Playwright 的版本；系統套件（install-deps）不在快取裡，每次都裝
+      - id: playwright
+        run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
         working-directory: web
+      - uses: actions/cache@v4
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
+      - if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --with-deps chromium
+        working-directory: web
+      - if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install-deps chromium
+        working-directory: web
+      # 記下 runner 的 CPU 數，worker 數（playwright.config.ts）照這個定
+      - run: nproc
       # 無視窗執行；Playwright 自己開 Vite 開發伺服器，/api 在測試裡擋掉，不需要後端或資料庫
       # pnpm 11 會把 script 後面的參數直接傳給 playwright；不要加 `--`，否則 `--` 會原樣傳進去
       - run: pnpm --filter ./web test:e2e --shard=${{ matrix.shard }}/2
@@ -105,7 +121,20 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter ./server test
-      - run: pnpm exec playwright install --with-deps chromium
+      # 瀏覽器快取在 ~/.cache/ms-playwright，key 用 Playwright 的版本；系統套件（install-deps）不在快取裡，每次都裝
+      - id: playwright
+        run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+        working-directory: web
+      - uses: actions/cache@v4
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
+      - if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --with-deps chromium
+        working-directory: web
+      - if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install-deps chromium
         working-directory: web
       # 無視窗；Playwright 自己開 API 伺服器（AUTH_STUB=1）與 Vite，見 web/playwright.account.config.ts
       - run: pnpm --filter ./web test:e2e:account

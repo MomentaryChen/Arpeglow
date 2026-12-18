@@ -4,6 +4,14 @@
 .tab-open { display: grid; gap: 12px; }
 .tab-open.with-recent { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .tab-open.with-recent .dropzone { display: flex; align-items: center; justify-content: center; }
+/* 示範曲：還沒開曲子時放在最前面 */
+.tab-demo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.tab-demo-body { flex: 1 1 280px; min-width: 0; }
+.tab-demo-body h2 { margin: 0 0 4px; font-size: 18px; }
+.tab-demo-body p { margin: 0; }
+.tab-demo-actions { flex: none; }
+/* 最近開過的檔案與我的曲子疊在右邊一欄 */
+.tab-lists { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .tab-recent { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg); }
 .tab-recent-title { margin: 0; font-size: 15px; }
 .tab-recent ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 240px; overflow-y: auto; }
@@ -19,4 +27,26 @@
 @media (max-width: 640px) {
   .tab-open.with-recent { grid-template-columns: minmax(0, 1fr); }
 }
-.tab-mic { margin-top: 14px; }
+/* 烏克麗麗 4 弦（高音 G / 低音 G）切換 */
+.tab-strings { margin: 10px 0; }
+.tab-strings-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tab-strings-seg { margin-bottom: 0; }
+.tab-strings-seg button:disabled { cursor: not-allowed; opacity: 0.7; }
+/* 開檔區下方：沒有譜時自己轉譜（/transcribe） */
+.tab-transcribe { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 14px 0 0; }
+.tab-transcribe .muted { flex: 1 1 220px; min-width: 0; }
+
+/* 練習台上面的開始區：狀態燈 → 練法與模式 → 開始前準備卡或開始鍵（MidiPreview 的 stringStage） */
+.string-start { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; min-width: 0; }
+.string-start .pc-status { margin-bottom: 0; }
+.string-start .pc-card { margin: 0; }
+.string-start .tab-strings { margin: 0; }
+.string-start-setup { margin-bottom: 0; }
+.string-start-go { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.string-start-go .muted { flex: 1 1 200px; min-width: 0; }
+.string-start-note { margin: 0; }
+.preview.stage-full > .string-start,
+.preview:fullscreen > .string-start { flex: none; margin-bottom: 8px; }
+.tab-monitor { display: flex; gap: 6px; align-items: flex-start; }
+.practice-again { display: flex; flex-wrap: wrap; gap: 8px; }
+.tab-find { display: flex; flex-wrap: wrap; gap: 4px; margin: 10px 0 0; }

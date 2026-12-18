@@ -263,7 +263,7 @@ export function defaultTrack(tracks: TabTrack[], instrument: StringKind): number
 
 /**
  * 這一軌能不能用檔案的指法練，不能的話為什麼（給畫面顯示）。
- * 指板與 TAB 捲軸只有標準定弦，定弦不同或樂器不同時改用程式推算的指法。
+ * 指板與 TAB 捲軸只有標準定弦（烏克麗麗高音 G、低音 G 都算），定弦不同或樂器不同時改用程式推算的指法。
  */
 export function fileFingeringProblem(track: TabTrack, instrument: StringKind): string | null {
   const label = instrument === 'guitar' ? '吉他' : '烏克麗麗';
@@ -272,7 +272,7 @@ export function fileFingeringProblem(track: TabTrack, instrument: StringKind): s
   if (kind === null) return `這一軌是 ${track.tuning.open.length} 弦的樂器（${track.tuning.label}），不是吉他或烏克麗麗。`;
   if (kind !== instrument) return `這一軌是${kind === 'guitar' ? '吉他' : '烏克麗麗'}譜，你目前選的是${label}。`;
   if (!standard)
-    return `這一軌用的定弦是 ${track.tuning.label}，網站的指板只有${label}的標準定弦（${instrument === 'guitar' ? 'E A D G B E' : '高音 G：G C E A'}）。`;
+    return `這一軌用的定弦是 ${track.tuning.label}，網站的指板只有${label}的標準定弦（${instrument === 'guitar' ? 'E A D G B E' : 'G C E A，高音 G 或低音 G'}）。`;
   const frets = instrument === 'guitar' ? GUITAR.frets : UKULELE.frets;
   const high = Math.max(...track.notes.map((n) => n.fret ?? 0));
   if (high > frets) return `這一軌有音按在第 ${high} 品${track.capo ? '（從琴頭算，含移調夾）' : ''}，網站的${label}指板只畫到第 ${frets} 品。`;

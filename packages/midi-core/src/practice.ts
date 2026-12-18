@@ -89,6 +89,8 @@ export class Practice {
   readonly hit = new Set<number>();
   /** 按著的錯音（標紅） */
   readonly wrong = new Set<number>();
+  /** 按著、而且彈對了（hit / step）的鍵，放開才拿掉。五線譜的長音光帶只在按著時填色 */
+  protected readonly down = new Set<number>();
   private first = 0;
   private correct = 0;
   private wrongCount = 0;
@@ -140,8 +142,18 @@ export class Practice {
     return !inHand(pitch, this.hand);
   }
 
+  /** 現在按著、而且按下時彈對了的鍵（唯讀） */
+  get held(): ReadonlySet<number> {
+    return this.down;
+  }
+
   get current(): Step | null {
     return this.steps[this.idx] ?? null;
+  }
+
+  /** 這一輪從第幾組開始練（seek 設定）。五線譜用來只把這一輪彈過的音標成彈過 */
+  get startStep(): number {
+    return this.first;
   }
 
   get finished(): boolean {
@@ -171,6 +183,7 @@ export class Practice {
     this.first = this.idx;
     this.hit.clear();
     this.wrong.clear();
+    this.down.clear();
     this.correct = 0;
     this.wrongCount = 0;
     this.cleanSteps = 0;
@@ -199,6 +212,7 @@ export class Practice {
     }
     if (this.hit.has(pitch)) return 'ignored';
     this.hit.add(pitch);
+    this.down.add(pitch);
     this.correct++;
     if (this.hit.size < step.pitches.length) return 'hit';
     if (!this.stepHadWrong) this.cleanSteps++;
@@ -209,8 +223,9 @@ export class Practice {
     return 'step';
   }
 
-  /** 使用者放開一個鍵：錯音的紅色拿掉 */
+  /** 使用者放開一個鍵：錯音的紅色拿掉。回傳有沒有拿掉錯音（按著的鍵另外看 held） */
   release(pitch: number): boolean {
+    this.down.delete(pitch);
     return this.wrong.delete(pitch);
   }
 

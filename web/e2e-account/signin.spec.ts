@@ -142,18 +142,21 @@ for (const width of [360, 412]) {
 
     test('登入按鈕與帳號按鈕不會讓頁面橫向捲動', async ({ page }) => {
       await useSubject(page, `mobile${width}`);
-      for (const inst of ['piano', 'guitar']) {
-        await page.goto('/intro');
-        await page.evaluate((i) => localStorage.setItem('yt2midi.instrument', i), inst);
-        await page.reload();
-        await expect(page.getByRole('button', { name: /^(登入|帳號)$/ })).toBeVisible();
-        expect(await overflow(page), `${inst}`).toBeLessThanOrEqual(0);
-        if (width >= 412) {
-          // 帳號按鈕在手機上只有圖示：412px（Pixel 7）寬時導覽列不會因為它多一行。360px 寬時會多一行（已知限制）
-          const headerHeight = () => page.locator('.topbar').evaluate((el) => el.getBoundingClientRect().height);
-          const withMenu = await headerHeight();
-          await page.locator('.acct-menu').evaluate((el) => ((el as HTMLElement).style.display = 'none'));
-          expect(withMenu, `${inst} 導覽列變高`).toBe(await headerHeight());
+      // 吉他、烏克麗麗的導覽列有「練習」「找譜」「調音器」「紀錄」，/tab 是它們的練習頁之一，所以兩頁都量
+      for (const inst of ['piano', 'guitar', 'ukulele']) {
+        for (const path of ['/intro', '/tab']) {
+          await page.goto('/intro');
+          await page.evaluate((i) => localStorage.setItem('yt2midi.instrument', i), inst);
+          await page.goto(path);
+          await expect(page.getByRole('button', { name: /^(登入|帳號)$/ })).toBeVisible();
+          expect(await overflow(page), `${inst} ${path}`).toBeLessThanOrEqual(0);
+          if (width >= 412) {
+            // 帳號按鈕在手機上只有圖示：412px（Pixel 7）寬時導覽列不會因為它多一行。360px 寬時會多一行（已知限制）
+            const headerHeight = () => page.locator('.topbar').evaluate((el) => el.getBoundingClientRect().height);
+            const withMenu = await headerHeight();
+            await page.locator('.acct-menu').evaluate((el) => ((el as HTMLElement).style.display = 'none'));
+            expect(withMenu, `${inst} ${path} 導覽列變高`).toBe(await headerHeight());
+          }
         }
       }
       await page.goto('/intro');

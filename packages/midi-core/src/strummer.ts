@@ -29,6 +29,8 @@ export interface StrumSong {
   events: readonly ChordEvent[];
   /** 每個事件要刷的格數（已經加上移調夾）；沒有按法的是 null，那一段不刷 */
   frets: readonly (readonly StringFret[] | null)[];
+  /** 空弦音高（例如烏克麗麗低音 G，按法一樣、4 弦低一個八度）；沒給是這把琴的標準定弦 */
+  open?: readonly number[];
 }
 
 export class ChordStrummer {
@@ -64,7 +66,7 @@ export class ChordStrummer {
   private songPitches(): number[] {
     const s = this.song;
     if (!s) return [];
-    const open = openStrings(s.instrument);
+    const open = s.open ?? openStrings(s.instrument);
     const pitches = new Set<number>();
     for (const f of s.frets) if (f) for (const p of shapePitches(open, f)) pitches.add(p);
     return [...pitches];
@@ -114,6 +116,7 @@ export class ChordStrummer {
       const handles = playStrum(this.ctx, this.bus, {
         instrument: s.instrument,
         shape: { frets: frets as StringFret[] },
+        open: s.open,
         direction: hit.dir,
         when: Math.max(when, now),
         velocity: STRUM_VELOCITY,

@@ -179,8 +179,7 @@ test('同時修改：A、B 改同一份 → 多一份「（衝突副本）」，
 
 test('我的曲子：A 開一個 MIDI 檔 → B 拿到同樣的 MIDI 內容', async () => {
   await open(A.page, '/midi', 'piano');
-  await A.page.getByRole('button', { name: '換一首' }).click();
-  await A.page.locator('#midi-panel-file .dropzone input[type=file]').setInputFiles({ name: `song-${RUN}.mid`, mimeType: 'audio/midi', buffer: SONG });
+  await A.page.locator('.song-picker .dropzone input[type=file]').setInputFiles({ name: `song-${RUN}.mid`, mimeType: 'audio/midi', buffer: SONG });
   await expect.poll(async () => live(await serverItems(db, SUBJECT, 'song')).filter((i) => i.has_blob).length, { timeout: 20_000 }).toBe(1);
   const [song] = live(await serverItems(db, SUBJECT, 'song'));
   expect(song.data?.name).toBe(`song-${RUN}.mid`);

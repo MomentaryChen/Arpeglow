@@ -28,6 +28,35 @@ export function ytTranscribeHref(videoId: string, title: string): string {
   return `/transcribe?${params.toString()}`;
 }
 
+/**
+ * 使用者貼上的 YouTube 網址（或 11 碼影片 ID）→ 影片 ID；認不出來回 null。
+ * 支援 youtube.com/watch?v=、youtu.be/、/shorts/、/embed/、/live/，m.、music. 與 youtube-nocookie.com；沒寫 https:// 也可以。
+ * 與伺服器的 parseVideoId（server/src/youtube.ts）認得的格式相同。
+ */
+export function parseYouTubeInput(input: string): string | null {
+  const s = input.trim();
+  if (isVideoId(s)) return s;
+  let u: URL;
+  try {
+    u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(s) ? s : `https://${s}`);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+  const host = u.hostname.toLowerCase().replace(/^(www|m|music)\./, '');
+  if (host === 'youtu.be') {
+    const m = u.pathname.match(/^\/([A-Za-z0-9_-]{11})(?:\/|$)/);
+    return m ? m[1] : null;
+  }
+  if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+    const v = u.searchParams.get('v');
+    if (v && isVideoId(v)) return v;
+    const m = u.pathname.match(/^\/(?:shorts|embed|live)\/([A-Za-z0-9_-]{11})(?:\/|$)/);
+    if (m) return m[1];
+  }
+  return null;
+}
+
 /** 讀 location.search；沒有或 ID 不合法就回 null */
 export function parseYtTranscribe(search: string): YtTranscribeTarget | null {
   const params = new URLSearchParams(search);
@@ -97,4 +126,26 @@ export function browserCaptureEnv(): CaptureEnv {
     mobile: uaData?.mobile,
     secure: typeof window === 'undefined' ? true : window.isSecureContext !== false,
   };
+}
+
+/**
+ * 錄影片聲音轉 MIDI 還是 Beta：錄音要播完整首（錄音中邊錄邊轉，錄完只剩最後幾秒要轉），轉出的音符也常比原曲少
+ * （預設門檻依乾淨的鋼琴錄音調整，快速琶音、踏板殘響裡的音容易被刷掉）。影片詳細的入口與轉譜頁共用這段說明。
+ */
+export const BETA_NOTE = 'Beta 功能：要播完整首影片才能轉，轉出的音符可能比原曲少。';
+
+/**
+ * /transcribe?yt= 的錄影片聲音卡片要不要開：嵌入 YouTube 播放器前要先同意（跟首頁搜尋同一份同意）。
+ * - none：網址沒有影片
+ * - pending：還不知道有沒有同意（讀設定中）：什麼都不顯示，也不載入 YouTube
+ * - consent：還沒同意，先顯示同意步驟
+ * - capture：已同意，開卡片
+ * 貼上的網址、分享的連結、從搜尋結果點過來的都走這裡，鋼琴、吉他、烏克麗麗模式一樣。
+ */
+export type CaptureGate = 'none' | 'pending' | 'consent' | 'capture';
+
+export function captureGate(target: YtTranscribeTarget | null, consented: boolean | null): CaptureGate {
+  if (!target) return 'none';
+  if (consented === null) return 'pending';
+  return consented ? 'capture' : 'consent';
 }

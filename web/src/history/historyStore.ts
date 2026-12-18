@@ -1,5 +1,6 @@
 import { cleanTitle, dedupeNewest, isExpired, overCap, planRecord, type HistoryEntry } from '@arpeglow/midi-core/history';
 import type { HistoryKind } from '@arpeglow/midi-core/sync/types';
+import type { PracticeMode } from '@arpeglow/midi-core/instrumentProfiles';
 import { beforeLocalReplace, noteLocalReplace, noteLocalWrite } from '../sync/hooks';
 
 /**
@@ -219,8 +220,11 @@ export async function recordHistory(kind: HistoryKind, ref: string, title: strin
   }
 }
 
-/** 點「最近看過」的一筆要去哪裡；影片沒有自己的網址，由呼叫的地方處理（用標題搜尋） */
-export function historyHref(e: Pick<HistoryEntry, 'kind' | 'ref'>): string | null {
+/**
+ * 點「最近看過」的一筆要去哪裡；影片沒有自己的網址，由呼叫的地方處理（用標題搜尋）。
+ * 我的曲子在目前樂器的練習頁開：鋼琴模式到 /midi，吉他、烏克麗麗模式到 TAB 指彈（/tab），不會被送到另一個模式的頁面。
+ */
+export function historyHref(e: Pick<HistoryEntry, 'kind' | 'ref'>, mode: PracticeMode = 'notes'): string | null {
   const q = (k: string) => new URLSearchParams({ [k]: e.ref }).toString();
   switch (e.kind) {
     case 'chordSheet':
@@ -228,7 +232,7 @@ export function historyHref(e: Pick<HistoryEntry, 'kind' | 'ref'>): string | nul
     case 'demo':
       return `/chords/play?${q('demo')}`;
     case 'song':
-      return `/midi?${q('song')}`;
+      return mode === 'chords' ? `/tab?${q('song')}` : `/midi?${q('song')}`;
     case 'tab':
       return `/tab?${q('file')}`;
     default:

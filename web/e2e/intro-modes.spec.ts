@@ -39,6 +39,8 @@ test('吉他模式的介紹頁：講和弦模式，段落外沒有 MIDI', async 
   }
   await expect(intro.getByRole('heading', { level: 2, name: /怎麼開始/ })).toBeVisible();
   await expect(intro.getByRole('heading', { level: 2, name: /和弦譜怎麼寫/ })).toBeVisible();
+  await expect(intro.locator('#tab')).toContainText('節奏');
+  await expect(intro.getByRole('link', { name: /TAB 指彈/ }).first()).toHaveAttribute('href', '/tab?demo=1');
   await expect(intro.locator('#chord-sheet')).toContainText('{title: 小星星}');
   await expect(intro.locator('#chord-sheet')).toContainText('[C]一閃一閃');
   await expect(intro.locator('#privacy')).toContainText('和弦譜只存在這台裝置');
@@ -56,7 +58,7 @@ test('吉他模式的介紹頁：講和弦模式，段落外沒有 MIDI', async 
 test('烏克麗麗模式的介紹頁：跟著換成烏克麗麗', async ({ page }) => {
   await pickOnHome(page, '烏克麗麗');
   await page.goto('/intro');
-  await expect(page.getByText(/拿起烏克麗麗，跟著刷/)).toBeVisible();
+  await expect(page.getByText(/拿起烏克麗麗，邊彈邊唱/)).toBeVisible();
   await expect(page.locator('#start')).toContainText('4 根弦');
   expect(await textOutsideMidiSections(page)).not.toContain('MIDI');
 });
@@ -71,5 +73,5 @@ test('鋼琴模式的介紹頁：維持原本的內容', async ({ page }) => {
     await expect(intro.locator(`section#${id}`)).toHaveCount(1);
   }
   await expect(intro.getByRole('heading', { level: 2, name: /和弦譜怎麼寫/ })).toHaveCount(0);
-  await expect(intro.locator('#preview')).toContainText('TAB 捲軸');
+  await expect(intro.locator('#preview')).toContainText('TAB 指彈');
 });

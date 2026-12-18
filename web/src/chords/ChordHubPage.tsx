@@ -1,12 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { InstrumentProfile } from '@arpeglow/midi-core/instrumentProfiles';
 import { Link } from '../router';
 import type { ChordSheetRecord, SheetStore } from '@arpeglow/midi-core/chordSheetStore';
 import { sheetStore } from './sheetStore';
 import { formatEdited, summarize } from '@arpeglow/midi-core/sheetText';
-import { PracticeLine, PracticeRecordsFooter, usePracticeSummaries } from './PracticeHistory';
-import type { SourceSummary } from './practiceRecords';
+import { PracticeLine, PracticeRecordsFooter, useSessions } from './PracticeHistory';
+import { summarize as summarizeSessions, type SourceSummary } from './practiceRecords';
+import { mixRecentPractice, type RecentPracticeItem } from './recentPractice';
+import { tabFileStore, type TabFileMeta } from '../tab/tabFiles';
 import { onSyncApplied } from '../sync/status';
+import { formatRelative } from '../format';
+import { findUrl } from '../searchEntry';
 import './chordLibrary.css';
 
 const PREVIEW_CHORDS = 6;
@@ -18,19 +22,29 @@ export const editHref = (id: string) => `/chords/edit?id=${encodeURIComponent(id
 export const DEMO_HREF = '/chords/play?demo=twinkle';
 /** 試聽：只聽和弦伴奏，不數預備拍 */
 export const listenHref = (href: string) => `${href}&listen=1`;
+const TAB_DEMO_HREF = '/tab?demo=1';
 
 const INSTRUMENT_LABEL = { guitar: '吉他', ukulele: '烏克麗麗' } as const;
 
-/** /chords：和弦練習的入口——示範曲、我的和弦譜、新增和弦譜 */
+/**
+ * /chords：吉他、烏克麗麗的「練習」入口（導覽列的「練習」）。和弦跟彈與 TAB 指彈都從這裡進。
+ * 依樂器排版，不是同一個版面換名字：
+ * - 吉他：和弦跟彈、TAB 指彈兩張一樣大的卡片並排（手機上上下排）
+ * - 烏克麗麗：和弦跟彈是主要的大卡片；TAB 指彈是下面一張小卡片
+ * - 其他（鋼琴模式打開分享的連結）：照吉他的版面
+ * 下面是「最近練習」（和弦跟彈的紀錄與 TAB 最近開過的檔案混在一起），再來是「我的和弦譜」。
+ */
 export function ChordHubPage({ profile }: { profile: InstrumentProfile }) {
-  const chordMode = profile.mode === 'chords';
-  const instrumentLabel = chordMode ? profile.label : '吉他、烏克麗麗';
+  const kind = profile.id === 'ukulele' ? 'ukulele' : profile.id === 'guitar' ? 'guitar' : null;
+  const instrumentLabel = kind ? profile.label : '吉他、烏克麗麗';
   const [store, setStore] = useState<SheetStore | null>(null);
   const [sheets, setSheets] = useState<ChordSheetRecord[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [deleted, setDeleted] = useState<ChordSheetRecord | null>(null);
   const undoTimer = useRef<number | undefined>(undefined);
-  const practice = usePracticeSummaries();
+  const { sessions } = useSessions();
+  const practice = useMemo(() => (sessions ? summarizeSessions(sessions) : null), [sessions]);
+  const tabFiles = useTabFiles();
 
   async function reload(s: SheetStore) {
     try {
@@ -63,6 +77,14 @@ export function ChordHubPage({ profile }: { profile: InstrumentProfile }) {
     };
   }, []);
 
+  const recent = useMemo(
+    () =>
+      sessions && sheets && tabFiles
+        ? mixRecentPractice({ sessions, instrument: kind, sheetIds: new Set(sheets.map((s) => s.id)), tabFiles })
+        : null,
+    [sessions, sheets, tabFiles, kind],
+  );
+
   async function remove(sheet: ChordSheetRecord) {
     if (!store) return;
     await store.delete(sheet.id);
@@ -80,49 +102,44 @@ export function ChordHubPage({ profile }: { profile: InstrumentProfile }) {
     await reload(store);
   }
 
+  const demoSummary = practice?.get('demo:twinkle');
+  /** 「還沒有譜？」帶的歌名：最近練過的一首（示範曲以外；TAB 檔去掉副檔名） */
+  const recentTitle = recent?.find((r) => !r.href.includes('demo='))?.title.replace(/\.[a-z0-9]{2,5}$/i, '').trim() || '';
+
   return (
-    <div className="chord-lib">
+    <div className="chord-lib practice-hub" data-instrument={kind ?? 'other'}>
       <header className="chord-lib-head">
-        <h1>和弦練習</h1>
+        <h1>練習</h1>
         <p className="chord-lib-lead">
-          用{instrumentLabel}跟著和弦譜彈：先練示範曲，或貼上自己的和弦譜，存在這台裝置上隨時回來練。
+          {kind === 'ukulele'
+            ? '拿起烏克麗麗，跟著和弦譜邊彈邊唱：先練示範曲，或貼上自己的和弦譜，存在這台裝置上隨時回來練。'
+            : `用${instrumentLabel}跟著和弦譜刷，或照 TAB 譜指彈。和弦譜和 TAB 譜都從這裡開始。`}
         </p>
       </header>
 
-      <section className="chord-demo" aria-labelledby="chord-demo-title">
-        <div className="chord-demo-body">
-          <span className="chord-demo-tag">示範曲</span>
-          <h2 id="chord-demo-title">〈小星星〉</h2>
-          <p>只用三個和弦，適合第一次跟彈。</p>
-          <PracticeLine summary={practice?.get('demo:twinkle')} />
-          <ul className="chord-chips" aria-label="用到的和弦">
-            {['C', 'F', 'G'].map((c) => (
-              <li key={c}>{c}</li>
-            ))}
-          </ul>
+      {kind === 'ukulele' ? (
+        <>
+          <ChordPathCard variant="main" instrument="ukulele" demoSummary={demoSummary} />
+          <TabPathCard variant="mini" />
+        </>
+      ) : (
+        <div className="practice-paths">
+          <ChordPathCard variant="pair" instrument="guitar" demoSummary={demoSummary} />
+          <TabPathCard variant="pair" />
         </div>
-        <div className="chord-demo-actions">
-          <Link to={listenHref(DEMO_HREF)} className="btn lg" aria-label="試聽示範曲〈小星星〉">
-            🎧 試聽
-          </Link>
-          <Link to={DEMO_HREF} className="btn primary lg">
-            開始練示範曲
-          </Link>
-        </div>
-      </section>
+      )}
 
-      <section className="chord-demo chord-tab" aria-labelledby="chord-tab-title">
-        <div className="chord-demo-body">
-          <span className="chord-demo-tag">指彈</span>
-          <h2 id="chord-tab-title">TAB 指彈</h2>
-          <p>開一份 TAB 譜（Guitar Pro、MusicXML），看著指板和 TAB 一個音一個音練。</p>
-        </div>
-        <div className="chord-demo-actions">
-          <Link to="/tab" className="btn primary lg">
-            開始練指彈
-          </Link>
-        </div>
-      </section>
+      {/* 還沒有譜：到找譜用歌名找（有最近練過的曲子就帶它的歌名，例如想找另一個版本或 TAB） */}
+      <p className="hub-find-hint" data-testid="hub-find-hint">
+        還沒有譜？<Link to={findUrl('')}>用歌名找譜</Link>
+        {recentTitle && (
+          <>
+            ，或<Link to={findUrl(recentTitle)}>找〈{recentTitle}〉的譜</Link>
+          </>
+        )}
+      </p>
+
+      {recent && recent.length > 0 && <RecentPracticeList items={recent} />}
 
       <section className="chord-mine" aria-labelledby="chord-mine-title">
         <div className="chord-mine-head">
@@ -174,7 +191,149 @@ export function ChordHubPage({ profile }: { profile: InstrumentProfile }) {
       </section>
 
       <PracticeRecordsFooter />
+      {/* 吉他、烏克麗麗的練習紀錄（TAB 節奏成績＋和弦跟彈摘要）在 /practice，導覽列的「紀錄」 */}
+      <p className="muted small chord-hub-records-link">
+        <Link to="/practice">練習紀錄 →</Link> 看 TAB 指彈的成績和這裡的和弦跟彈摘要。
+      </p>
     </div>
+  );
+}
+
+/** TAB 指彈最近開過的檔案（只要清單，不讀檔案內容）；讀不到就當作沒有 */
+function useTabFiles(): TabFileMeta[] | null {
+  const [files, setFiles] = useState<TabFileMeta[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const load = () =>
+      void tabFileStore()
+        .then((s) => s.list())
+        .then((list) => alive && setFiles(list))
+        .catch((e) => {
+          console.warn('[tab-files] list failed', e);
+          if (alive) setFiles([]);
+        });
+    load();
+    const off = onSyncApplied((c) => c === 'tabFile' && load());
+    return () => {
+      alive = false;
+      off();
+    };
+  }, []);
+  return files;
+}
+
+/**
+ * 和弦跟彈的卡片。
+ * - pair：吉他，跟 TAB 指彈並排、一樣大
+ * - main：烏克麗麗，整排的主要卡片，強調刷法和邊彈邊唱
+ */
+function ChordPathCard({
+  variant,
+  instrument,
+  demoSummary,
+}: {
+  variant: 'pair' | 'main';
+  instrument: 'guitar' | 'ukulele';
+  demoSummary: SourceSummary | undefined;
+}) {
+  return (
+    <section className={`chord-demo practice-path practice-path-${variant}`} aria-labelledby="chord-play-title" data-testid="practice-path-chords">
+      <div className="chord-demo-body">
+        <span className="chord-demo-tag">和弦</span>
+        <h2 id="chord-play-title">和弦跟彈</h2>
+        <p>
+          {instrument === 'ukulele'
+            ? '看著四根弦的和弦圖按好，跟著節拍和刷法換和弦，邊彈邊唱。'
+            : '看著和弦圖按好，和弦譜跟著節拍往前走，換和弦前先提示下一個，照刷法刷。'}
+        </p>
+        <div className="practice-path-demo">
+          <span className="practice-path-demo-title">示範曲〈小星星〉</span>
+          <ul className="chord-chips" aria-label="用到的和弦">
+            {['C', 'F', 'G'].map((c) => (
+              <li key={c}>{c}</li>
+            ))}
+          </ul>
+          <PracticeLine summary={demoSummary} />
+        </div>
+      </div>
+      <div className="chord-demo-actions">
+        <Link to={DEMO_HREF} className="btn primary lg">
+          開始練示範曲
+        </Link>
+        <Link to={listenHref(DEMO_HREF)} className="btn lg" aria-label="試聽示範曲〈小星星〉">
+          🎧 試聽
+        </Link>
+      </div>
+      <p className="practice-path-more">
+        <a href="#chord-mine-title">我的和弦譜 ↓</a>
+        <Link to="/chords/edit">貼上和弦譜</Link>
+        <Link to="/chords/find">找譜</Link>
+      </p>
+    </section>
+  );
+}
+
+/**
+ * TAB 指彈的卡片。
+ * - pair：吉他，跟和弦跟彈一樣大
+ * - mini：烏克麗麗，次要的小卡片（一行說明＋兩個按鈕）
+ */
+function TabPathCard({ variant }: { variant: 'pair' | 'mini' }) {
+  if (variant === 'mini')
+    return (
+      <section className="practice-tab-mini" aria-labelledby="tab-path-title" data-testid="practice-path-tab">
+        <div className="practice-tab-mini-body">
+          <h2 id="tab-path-title">TAB 指彈</h2>
+          <p>想彈旋律？照 TAB 譜一個音一個音彈，彈中就亮。</p>
+        </div>
+        <div className="practice-tab-mini-actions">
+          <Link to={TAB_DEMO_HREF} className="btn">
+            先玩示範曲
+          </Link>
+          <Link to="/tab" className="btn">
+            開自己的譜
+          </Link>
+        </div>
+      </section>
+    );
+  return (
+    <section className="chord-demo practice-path practice-path-pair" aria-labelledby="tab-path-title" data-testid="practice-path-tab">
+      <div className="chord-demo-body">
+        <span className="chord-demo-tag">指彈</span>
+        <h2 id="tab-path-title">TAB 指彈</h2>
+        <p>音符沿著弦飛向判定線，看著指板和 TAB 彈，彈中就點亮光軌。先玩內建示範曲〈歡樂頌〉，也能開 TAB 譜（Guitar Pro、MusicXML）、我的曲子，或把錄音轉成譜。</p>
+      </div>
+      <div className="chord-demo-actions">
+        <Link to={TAB_DEMO_HREF} className="btn primary lg">
+          先玩示範曲
+        </Link>
+        <Link to="/tab" className="btn lg">
+          開自己的譜
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+const RECENT_KIND_LABEL: Record<RecentPracticeItem['kind'], string> = { chord: '和弦', tab: 'TAB' };
+
+/** 最近練習：和弦跟彈（最後練的時間）與 TAB 指彈（最後開的時間）混在一起 */
+function RecentPracticeList({ items }: { items: RecentPracticeItem[] }) {
+  return (
+    <section className="practice-recent" aria-labelledby="practice-recent-title" data-testid="practice-recent">
+      <h2 id="practice-recent-title">最近練習</h2>
+      <ul>
+        {items.map((i) => (
+          <li key={i.key}>
+            <Link to={i.href} className="practice-recent-item" data-kind={i.kind}>
+              <span className="practice-recent-kind">{RECENT_KIND_LABEL[i.kind]}</span>
+              <span className="practice-recent-title">{i.title}</span>
+              <span className="practice-recent-time">{formatRelative(new Date(i.at).toISOString())}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

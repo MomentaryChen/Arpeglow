@@ -2,12 +2,15 @@
  * 吉他 / 烏克麗麗指板。一格一個音，點下去跟螢幕鍵盤一樣發聲並送進跟彈判定。
  * 跟六線譜一樣，最細（最高）的弦在最上面：吉他由上而下 E4 B3 G3 D3 A2 E2，烏克麗麗 A4 E4 C4 G4。
  */
-import { Fragment, useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { pitchAt, placeOnFretboard, stringInstrument } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
+import { Fragment, useEffect, useRef, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { placeOnFretboard, stringInstrument } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
 import { fingerName } from '@arpeglow/midi-core/fingerNumbers'; // pragma: allowlist secret
 import { noteLabel } from '@arpeglow/midi-core/noteNames'; // pragma: allowlist secret
 import type { SpotLike } from './instrumentNotes';
+import { useStringOpen } from '../ukuleleStrings';
 import { pressScreenKey, releaseScreenKey } from './screenPiano';
+import { useTheme } from '../theme';
+import { stageVars } from '../instrumentPalette';
 
 /** 音名（升降取常見寫法：C♯ E♭ F♯ A♭ B♭），例如 E2、B♭3 */
 export function pitchName(pitch: number): string {
@@ -42,10 +45,13 @@ const NONE: number[] = [];
 const INLAYS = [3, 5, 7, 9, 12, 15];
 
 export function Fretboard({ instrument, pitches = NONE, next = NONE, spots: given, nextSpots, hit = EMPTY, wrong = EMPTY, fileFingers = false }: Props) {
-  const inst = stringInstrument(instrument);
-  const spots: SpotLike[] = given ?? (inst ? placeOnFretboard(pitches, instrument) : []);
+  /** 空弦音高：烏克麗麗低音 G 時 4 弦是 G3（品格一樣，音低一個八度） */
+  const tuning = useStringOpen(instrument);
+  const inst = stringInstrument(instrument, tuning);
+  const theme = useTheme();
+  const spots: SpotLike[] = given ?? (inst ? placeOnFretboard(pitches, instrument, tuning) : []);
   const spotAt = new Map(spots.map((s) => [`${s.string}:${s.fret}`, s]));
-  const nexts: SpotLike[] = nextSpots ?? (inst && next.length ? placeOnFretboard(next, instrument) : []);
+  const nexts: SpotLike[] = nextSpots ?? (inst && next.length ? placeOnFretboard(next, instrument, tuning) : []);
   const nextAt = new Map(nexts.map((s) => [`${s.string}:${s.fret}`, s]));
   /** 有程式推算的手指（整首一起找的指法）才顯示手指與把位 */
   const fingered = spots.some((s) => s.finger !== undefined) || nexts.some((s) => s.finger !== undefined);
@@ -98,11 +104,13 @@ export function Fretboard({ instrument, pitches = NONE, next = NONE, spots: give
   }, []);
 
   if (!inst) return null;
-  const label = instrument === 'guitar' ? '吉他指板' : '烏克麗麗指板';
+  const lowG = instrument === 'ukulele' && inst.open[0] < inst.open[1];
+  const label = instrument === 'guitar' ? '吉他指板' : lowG ? '烏克麗麗指板（低音 G）' : '烏克麗麗指板';
   const frets = inst.frets;
 
   return (
-    <div className="fretboard" role="group" aria-label={label}>
+    // 把位、記號品的顏色跟著這塊指板的樂器（不跟著網站目前的樂器）；「現在要彈」「下一個」寫著手指號碼，用中性色 --stage-dot
+    <div className={`fretboard ${instrument}`} style={stageVars(instrument, theme) as CSSProperties} role="group" aria-label={label} data-tuning={lowG ? 'low-g' : undefined}>
       {fingered && (
         // 一直留著這一列（全部空弦時是空的），換組時指板不會上下跳
         <div className={`fretboard-position${shift ? ' shift' : ''}`} role="status">
@@ -125,9 +133,11 @@ export function Fretboard({ instrument, pitches = NONE, next = NONE, spots: give
             .reverse()
             .map(({ open, stringIndex }) => (
             <Fragment key={stringIndex}>
-              <span className="fretboard-string">{pitchName(open)}</span>
+              <span className="fretboard-string" title={lowG && stringIndex === 0 ? '低音 G：4 弦比 3 弦低' : undefined}>
+                {pitchName(open)}
+              </span>
               {Array.from({ length: frets + 1 }, (_, fret) => {
-                const pitch = pitchAt(instrument, stringIndex, fret)!;
+                const pitch = inst.open[stringIndex] + fret;
                 const here = spotAt.get(`${stringIndex}:${fret}`);
                 const spot = here !== undefined;
                 const isWrong = wrong.has(pitch);

@@ -1,4 +1,4 @@
-/* 和弦練習入口（/chords）與和弦譜編輯（/chords/edit）。顏色一律用主題變數，和弦模式會換成琥珀色 */
+/* 練習入口（/chords，吉他、烏克麗麗）與和弦譜編輯（/chords/edit）。顏色一律用主題變數，和弦模式會換成樂器主色（吉他琥珀、烏克麗麗扶桑花紫） */
 
 .chord-lib { max-width: 1080px; margin: 0 auto; }
 .chord-lib .btn { min-height: 44px; }
@@ -24,7 +24,6 @@
   margin-bottom: 28px; padding: 18px 20px; border-radius: 16px;
   border: 1px solid var(--accent); background: linear-gradient(135deg, var(--accent-soft), transparent 70%), var(--panel);
 }
-.chord-demo.chord-tab { border-color: var(--border); background: var(--panel); }
 .chord-demo h2 { margin: 4px 0; font-size: 22px; }
 .chord-demo p { margin: 0; color: var(--muted); }
 .chord-demo-actions { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -156,3 +155,57 @@
 .practice-line { font-size: 12px; color: var(--accent-text, var(--muted)); }
 .practice-records { margin-top: 16px; font-size: 14px; color: var(--muted); }
 .practice-records p { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; }
+
+/* ---------- 練習入口（/chords）：依樂器排版 ---------- */
+/* 吉他：和弦跟彈、TAB 指彈兩張一樣大的卡片並排；窄螢幕上下排 */
+.practice-paths { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 28px; }
+.practice-paths .chord-demo { margin-bottom: 0; }
+.practice-path-pair { flex-direction: column; align-items: stretch; justify-content: flex-start; flex-wrap: nowrap; }
+.practice-path-pair .chord-demo-actions { margin-top: auto; }
+.practice-path-pair .chord-demo-actions .btn.lg { flex: 1 1 0; }
+.practice-path-demo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 12px; }
+.practice-path-demo .chord-chips { margin: 0; }
+.practice-path-demo-title { font-weight: 700; }
+.practice-path-demo .practice-line { flex: 1 1 100%; }
+.practice-path-more { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; font-size: 14px; }
+.practice-path-more a { color: var(--accent-text); display: inline-flex; align-items: center; min-height: 32px; }
+/* 烏克麗麗：和弦跟彈是整排的大卡片，TAB 指彈是下面的小卡片 */
+.practice-path-main { margin-bottom: 12px; padding: 24px; }
+.practice-path-main h2 { font-size: 26px; }
+.practice-path-main .practice-path-more { flex: 1 1 100%; }
+.practice-tab-mini {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap;
+  margin-bottom: 28px; padding: 10px 14px; border-radius: 12px; border: 1px dashed var(--border); background: var(--panel);
+}
+.practice-tab-mini h2 { margin: 0; font-size: 16px; }
+.practice-tab-mini p { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
+.practice-tab-mini-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* 最近練習：和弦跟彈與 TAB 指彈混在一起 */
+.practice-recent { margin-bottom: 28px; }
+.practice-recent h2 { margin: 0 0 10px; font-size: 20px; }
+.practice-recent ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.practice-recent-item {
+  display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 12px; border-radius: 10px;
+  border: 1px solid var(--border); background: var(--panel); color: var(--text); text-decoration: none;
+}
+.practice-recent-item:hover { border-color: var(--accent); }
+.practice-recent-kind {
+  flex: none; min-width: 40px; padding: 2px 6px; border-radius: 6px; text-align: center; font-size: 12px; font-weight: 700;
+  background: var(--accent-soft); color: var(--accent-text);
+}
+.practice-recent-item[data-kind='tab'] .practice-recent-kind { background: var(--surface-2); color: var(--muted); }
+.practice-recent-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.practice-recent-time { flex: none; font-size: 12px; color: var(--muted); }
+
+@media (max-width: 760px) {
+  .practice-paths { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .practice-path-main { padding: 18px 16px; }
+  .practice-path-main h2 { font-size: 22px; }
+  .practice-tab-mini-actions { flex: 1 1 100%; }
+  .practice-tab-mini-actions .btn { flex: 1 1 0; }
+}
+.hub-find-hint { margin: 4px 0 18px; font-size: 14px; color: var(--muted); }
+.hub-find-hint a { margin: 0 2px; }

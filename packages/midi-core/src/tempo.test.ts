@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { detectTempo, estimatePhase, onsetEvents } from './tempo.ts';
+import { alignToSixteenths, detectTempo, estimatePhase, onsetEvents } from './tempo.ts';
+import { gridTiming } from './timing.ts';
+import { quantizeNote } from './score.ts';
+import { gridSongs, makeGridSongs } from './testing/gridSongs.ts';
 
 function rng(seed: number) {
   let s = seed >>> 0;
@@ -88,5 +91,75 @@ describe('detectTempo', () => {
   test('音符太少或太短時回傳 null', () => {
     assert.equal(detectTempo([]), null);
     assert.equal(detectTempo(steady(120, { seconds: 3 })), null);
+  });
+});
+
+/** d 摺進 (−period/2, period/2] */
+function wrap(d: number, period: number) {
+  d %= period;
+  if (d > period / 2) d -= period;
+  if (d <= -period / 2) d += period;
+  return d;
+}
+
+describe('相位對到十六分音符格線（MIDI 匯出的格線）', () => {
+  // 起音點在一拍裡分布不均的四首：以前的相位（拍層的加權平均）差了 70–87 ms（將近半個十六分音符），
+  // 第四首（拍層弱）差了半拍，可信度也是 0。現在要在真正的拍點 ±5 ms 內（同一拍，不只是同一條十六分音符格線）
+  for (const song of gridSongs.filter((s) => s.subdiv === 4)) {
+    const beat = 60 / song.bpm;
+    test(`${song.name}：estimatePhase 在真正的拍點上`, () => {
+      const off = wrap(estimatePhase(song.notes, song.bpm) - song.origin, beat);
+      assert.ok(Math.abs(off) < 0.005, `偏了 ${(off * 1000).toFixed(1)} ms`);
+    });
+    test(`${song.name}：量化匯出時同時按的音在同一格`, () => {
+      const t = gridTiming(song.bpm, estimatePhase(song.notes, song.bpm));
+      for (const c of song.chords) {
+        const qs = new Set(c.notes.map((n) => quantizeNote(n, t).start));
+        assert.equal(qs.size, 1, `第 ${c.q} 個十六分音符的和弦被拆成 ${[...qs].join('、')}`);
+      }
+    });
+    test(`${song.name}：detectTempo 速度可信、相位在拍點上`, () => {
+      const d = detectTempo(song.notes)!;
+      assert.ok(d.reliable, `confidence ${d.confidence}`);
+      assert.ok(Math.abs(d.bpm / song.bpm - 1) < 0.005, `速度 ${d.bpm}`);
+      const off = wrap(d.phase - song.origin, 60 / d.bpm);
+      assert.ok(Math.abs(off) < 0.01, `偏了 ${(off * 1000).toFixed(1)} ms`);
+    });
+    test(`${song.name}：音剛好在格線上時可信度接近 1`, () => {
+      const s16 = beat / 4;
+      const snapped = song.notes.map((n) => ({ ...n, start: song.origin + Math.round((n.start - song.origin) / s16) * s16 }));
+      const d = detectTempo(snapped)!;
+      assert.ok(d.confidence > 0.9 && d.globalConfidence > 0.9, `confidence ${d.confidence} / ${d.globalConfidence}`);
+      // 在真正的拍點上（不只是同一條十六分音符格線）
+      const off = wrap(d.phase - song.origin, 60 / d.bpm);
+      assert.ok(Math.abs(off) < 0.005, `偏了 ${(off * 1000).toFixed(1)} ms`);
+    });
+  }
+
+  test('換 20 組隨機誤差：estimatePhase 仍在真正的拍點 ±5 ms 內', () => {
+    for (let k = 1; k <= 20; k++) {
+      for (const song of makeGridSongs(k * 1000).filter((s) => s.subdiv === 4)) {
+        const off = wrap(estimatePhase(song.notes, song.bpm) - song.origin, 60 / song.bpm);
+        assert.ok(Math.abs(off) < 0.005, `${song.name}（第 ${k} 組）偏了 ${(off * 1000).toFixed(1)} ms`);
+      }
+    }
+  });
+
+  test('三連音為主：十六分音符層不集中，不微調（仍是拍層的平均，在拍點附近）', () => {
+    const song = gridSongs.find((s) => s.subdiv === 3)!;
+    const beat = 60 / song.bpm;
+    for (const x of [0.1, 0.37, 0.55]) assert.equal(alignToSixteenths(song.notes, x, beat), x);
+    const off = wrap(estimatePhase(song.notes, song.bpm) - song.origin, beat);
+    assert.ok(Math.abs(off) < 0.015, `偏了 ${(off * 1000).toFixed(1)} ms`);
+  });
+
+  test('alignToSixteenths：挪到最近的十六分音符格線，不超過半格', () => {
+    const song = gridSongs[0];
+    const beat = 60 / song.bpm;
+    const s16 = beat / 4;
+    for (const shift of [-0.45, -0.2, 0.2, 0.45]) {
+      const got = alignToSixteenths(song.notes, song.origin + shift * s16, beat);
+      assert.ok(Math.abs(got - song.origin) < 0.005, `從 ${shift} 格挪到 ${((got - song.origin) / s16).toFixed(2)} 格`);
+    }
   });
 });

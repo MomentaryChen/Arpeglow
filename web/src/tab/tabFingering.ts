@@ -7,6 +7,7 @@
  */
 import { fingerNumbers } from '@arpeglow/midi-core/fingerNumbers'; // pragma: allowlist secret
 import { GUITAR, UKULELE } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
+import { ukuleleStringsFromOpen, type UkuleleStrings } from '@arpeglow/midi-core/tunings';
 import type { Note } from '../transcribe/engine';
 import { noteGroups, type FingeredSpot, type Fingering } from '../transcribe/instrumentNotes';
 
@@ -28,8 +29,10 @@ export type TabSpot = FingeredSpot;
 export interface TuningInfo {
   /** 這組定弦是哪種樂器；認不出來（貝斯、七弦…）是 null */
   kind: StringKind | null;
-  /** 跟網站的指板一樣（吉他 EADGBE、烏克麗麗高音 G GCEA） */
+  /** 跟網站的指板一樣（吉他 EADGBE、烏克麗麗高音 G 或低音 G 的 GCEA） */
   standard: boolean;
+  /** 烏克麗麗的標準定弦是哪一種 4 弦（高音 G / 低音 G）；其他是 undefined */
+  ukulele?: UkuleleStrings;
   /** 給人看的定弦，例如 D2 A2 D3 G3 B3 E4 */
   label: string;
 }
@@ -46,25 +49,30 @@ const same = (a: readonly number[], b: readonly number[]) => a.length === b.leng
 export function classifyTuning(open: readonly number[]): TuningInfo {
   const label = open.map(name).join(' ');
   if (open.length === 6) return { kind: 'guitar', standard: same(open, GUITAR.open), label };
-  if (open.length === 4 && Math.max(...open) >= 60) return { kind: 'ukulele', standard: same(open, UKULELE.open), label };
+  if (open.length === 4 && Math.max(...open) >= 60) {
+    // 高音 G、低音 G 都是網站認得的標準定弦：練習時照檔案用那一種
+    const strings = ukuleleStringsFromOpen(open);
+    return strings ? { kind: 'ukulele', standard: true, ukulele: strings, label } : { kind: 'ukulele', standard: false, label };
+  }
   return { kind: null, standard: false, label };
 }
 
-function openStrings(instrument: StringKind): readonly number[] {
+function openStrings(instrument: StringKind, open?: readonly number[]): readonly number[] {
+  if (open && open.length === (instrument === 'guitar' ? GUITAR.open.length : UKULELE.open.length)) return open;
   return instrument === 'guitar' ? GUITAR.open : UKULELE.open;
 }
 
 /**
  * 用檔案的弦與品組成整首的指法（跟 fingerSong 同一個形狀，TAB 捲軸、指板、「等你彈」都用它）。
- * 每個音都要有弦、品，而且在這把琴的標準定弦上按下去剛好是那個音高；有一個對不上
+ * 每個音都要有弦、品，而且在這把琴的定弦（tuning；不給是標準定弦，烏克麗麗低音 G 由呼叫的人給）上按下去剛好是那個音高；有一個對不上
  * （例如移調了、或不是這把琴的譜）就回 null，讓練習頁改用程式推算的指法。
  *
  * 手指：檔案有寫（1–4）就照檔案；沒寫的（含拇指，匯入時已經拿掉）用 fingerNumbers 在檔案自己的弦與品上推算。
  * 把位、換把位、小指伸展一律用推算的結果。空弦一律是 0。
  */
-export function fileFingering(notes: readonly TabNote[], instrument: StringKind): Fingering | null {
+export function fileFingering(notes: readonly TabNote[], instrument: StringKind, tuning?: readonly number[]): Fingering | null {
   if (!notes.length) return null;
-  const open = openStrings(instrument);
+  const open = openStrings(instrument, tuning);
   for (const n of notes) {
     if (n.string === undefined || n.fret === undefined) return null;
     if (n.string < 0 || n.string >= open.length || n.fret < 0) return null;

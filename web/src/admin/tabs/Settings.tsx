@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { adminApi } from '../api';
-import type { SettingItem, SettingsResponse } from '../types';
+import type { SettingItem, SettingsResponse, SettingValue } from '../types';
+import { SearchTemplatesEditor } from '../SearchTemplatesEditor';
 import { PageHeader, ErrorBox, errorText, fmtTime, useConfirm, useLoad } from '../ui';
 
 const SOURCE_TEXT: Record<SettingItem['source'], string> = { db: '後台設定', env: '環境變數', default: '程式預設' };
@@ -33,10 +34,17 @@ export function Settings() {
       {data.data && (
         <>
           <div className="adm-settings">
-            {data.data.items.map((item) => (
-              <SettingRow key={item.key} item={item} onSaved={replace} />
-            ))}
+            {data.data.items
+              .filter((item) => item.type !== 'json')
+              .map((item) => (
+                <SettingRow key={item.key} item={item} onSaved={replace} />
+              ))}
           </div>
+          {data.data.items
+            .filter((item) => item.key === 'searchTemplates')
+            .map((item) => (
+              <SearchTemplatesEditor key={item.key} item={item} onSaved={replace} />
+            ))}
           <section className="adm-panel">
             <h3>機密設定</h3>
             <p className="adm-muted adm-small">機密只能由伺服器的環境變數設定，後台無法查看或修改。</p>
@@ -55,8 +63,8 @@ export function Settings() {
   );
 }
 
-function toInput(v: string | number | null): string {
-  return v == null ? '' : String(v);
+function toInput(v: SettingValue): string {
+  return v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
 }
 
 function SettingRow({ item, onSaved }: { item: SettingItem; onSaved: (i: SettingItem) => void }) {

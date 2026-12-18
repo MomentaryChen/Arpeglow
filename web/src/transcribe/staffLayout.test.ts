@@ -6,6 +6,10 @@ import {
   FULL_SCORE_STAVE_GAP,
   STRIP_SCALE,
   grandStaffExtent,
+  FOCUS_BOTTOM_PAD,
+  FOCUS_STAFF_MAX_SCALE,
+  focusPxPerSec,
+  shortNoteGap,
   staffBoxScale,
   stripGeometry,
   type StripGeometry,
@@ -102,6 +106,44 @@ describe('大譜表的垂直空間', () => {
     const small = staffBoxScale(180, 276);
     assert.ok(small < 1 && small >= 0.38, `scale=${small}`);
     assert.equal(staffBoxScale(0, 276), 1);
+  });
+
+  test('專注版面可以放大，但不超過上限、也不超出盒子', () => {
+    assert.equal(staffBoxScale(600, 276), 1);
+    const big = staffBoxScale(600, 276, FOCUS_STAFF_MAX_SCALE);
+    assert.ok(big > 2 && big * 276 <= 599, `scale=${big}`);
+    assert.equal(staffBoxScale(2000, 276, FOCUS_STAFF_MAX_SCALE), FOCUS_STAFF_MAX_SCALE);
+    assert.equal(staffBoxScale(280, 276, FOCUS_STAFF_MAX_SCALE), 1);
+    const small = staffBoxScale(180, 276, FOCUS_STAFF_MAX_SCALE);
+    assert.ok(small < 1 && small >= 0.38, `scale=${small}`);
+  });
+
+  test('專注版面：低音譜下面只留播放線的尾巴，加線、指法多的時候照樣撐開', () => {
+    const plain = grandStaffExtent([67], [48], 0);
+    const normal = stripGeometry(plain);
+    const focus = stripGeometry(plain, STRIP_SCALE, FOCUS_BOTTOM_PAD);
+    assert.equal(normal.height, 276);
+    assert.ok(focus.height < normal.height - 30, `focus=${focus.height}`);
+    // 譜線的位置不變，只有底下變矮
+    assert.deepEqual(focus.staffLineYs, normal.staffLineYs);
+    assert.ok(focus.cursorTop + focus.cursorHeight <= focus.height);
+    const low = { ...plain, below: 90 };
+    assert.equal(stripGeometry(low, STRIP_SCALE, FOCUS_BOTTOM_PAD).height, stripGeometry(low).height);
+  });
+
+  test('專注版面的橫向疏密：看得到大約 5–6 拍，密的曲子不讓音符擠在一起', () => {
+    // 播放線右邊 550 px、一拍 0.5 秒：每秒 200 px，一拍 100 px
+    assert.equal(focusPxPerSec(550, 0.5, 0.25), 200);
+    // 十六分音符（0.125 秒）一個接一個：至少 22 px 一個，寧可少看幾拍
+    assert.equal(focusPxPerSec(550, 0.5, 0.125), 200);
+    assert.equal(focusPxPerSec(550, 0.5, 0.0625), 352);
+    assert.equal(focusPxPerSec(0, 0.5, 0), 180);
+    assert.equal(shortNoteGap([[0, 0.5, 1, 1.25], [0, 2]]), 0.25);
+    assert.equal(shortNoteGap([[0], []]), 0);
+    // 一個很快的音不影響整首
+    const many = Array.from({ length: 40 }, (_, i) => i * 0.5);
+    many.push(many[many.length - 1] + 0.05);
+    assert.equal(shortNoteGap([many]), 0.5);
   });
 
   test('全譜用 100 的最小距離時，和改之前的算法相同', () => {

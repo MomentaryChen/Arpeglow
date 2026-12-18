@@ -7,7 +7,7 @@
  */
 import tonejs from '@tonejs/midi';
 import type { Page } from '@playwright/test';
-import { expect, test, mockPianoApi, startAsPiano } from './piano-helpers';
+import { connectMockPiano, expect, test, mockPianoApi, startAsPiano, learnButton, testButton } from './piano-helpers';
 
 const { Midi } = tonejs;
 
@@ -46,16 +46,10 @@ async function openWithMidiMock(page: Page) {
   });
   await page.goto('/midi?midimock');
   await expect(page.locator('.song-stage .midi-info .count')).toContainText('歡樂頌');
-  await page.getByRole('button', { name: '換一首' }).click();
-  await page.locator('#midi-panel-file .dropzone input[type=file]').setInputFiles({ name: 'pedal-song.mid', mimeType: 'audio/midi', buffer: pedalFixture() });
+  await page.locator('.song-picker .dropzone input[type=file]').setInputFiles({ name: 'pedal-song.mid', mimeType: 'audio/midi', buffer: pedalFixture() });
   await expect(page.locator('.song-stage .midi-info .count')).toHaveText('pedal-song');
 
-  await page.getByRole('button', { name: '換一首' }).click();
-  await page.getByRole('tab', { name: /彈奏 \/ 錄音/ }).click();
-  await page.getByRole('button', { name: '連接鋼琴 / 電子琴' }).click();
-  await page.getByRole('region', { name: '連接鋼琴' }).getByLabel('從琴彈進來（輸入）').selectOption({ label: '模擬鋼琴（開發用）' });
-  await expect(page.locator('.midi-status-chip.on')).toContainText('已連接：模擬鋼琴（開發用）');
-  await page.getByRole('button', { name: '收合' }).click();
+  await connectMockPiano(page);
 
   await page.getByRole('radiogroup', { name: '練習哪隻手' }).getByLabel('右手').check();
 }
@@ -85,14 +79,13 @@ async function playAt(page: Page, plan: [number | 'down' | 'up', number, number]
 
 test('節奏模式彈完看對照：準、晚了、早了、漏彈、多彈都對得上；踏板條、踏板狀態、點一下設 A–B', async ({ page }) => {
   const calls = await mockPianoApi(page);
-  await startAsPiano(page);
+  await startAsPiano(page, { input: 'midi' });
   await openWithMidiMock(page);
 
   // 曲子有一段踏板：瀑布右邊畫一條
   await expect(page.locator('.fall')).toHaveAttribute('data-pedal-spans', '1');
 
-  await page.getByRole('radiogroup', { name: '跟彈模式' }).getByLabel('節奏').check();
-  await page.getByRole('button', { name: '🎯 跟彈練習' }).click();
+  await testButton(page).click();
   await expect(bar(page)).toContainText('跟彈練習（節奏）');
   const pedal = bar(page).locator('.pedal-indicator');
   await expect(pedal).toHaveText('踏板放開');
@@ -146,9 +139,9 @@ test('節奏模式彈完看對照：準、晚了、早了、漏彈、多彈都�
 
 test('等待模式彈完也能看對照：彈對的是綠色，錯音是多彈', async ({ page }) => {
   await mockPianoApi(page);
-  await startAsPiano(page);
+  await startAsPiano(page, { input: 'midi' });
   await openWithMidiMock(page);
-  await page.getByRole('button', { name: '🎯 跟彈練習' }).click();
+  await learnButton(page).click();
   await expect(bar(page)).not.toContainText('（節奏）');
   const hint = bar(page).locator('.practice-hint');
   const send = (d: number[]) => page.evaluate((d) => (window as unknown as { midiMock: { send(d: number[]): void } }).midiMock.send(d), d);

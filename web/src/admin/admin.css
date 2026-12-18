@@ -181,6 +181,11 @@
 .adm-setting { display: flex; flex-direction: column; gap: 8px; }
 .adm-setting-head { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .adm-setting-label { font-weight: 600; font-size: 14px; }
+/* 搜尋查詢範本 */
+.adm-templates-lang { border: 1px solid var(--border); border-radius: var(--adm-radius); padding: 8px 10px; margin: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.adm-templates-word .adm-input:first-child { flex: 0 1 120px; min-width: 80px; }
+.adm-templates-trial { border-top: 1px solid var(--border); padding-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+@media (max-width: 720px) { .adm-templates .adm-grid2 { grid-template-columns: minmax(0, 1fr); } }
 .adm-secrets { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .adm-secrets li { display: flex; justify-content: space-between; gap: 10px; }
 

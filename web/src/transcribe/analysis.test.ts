@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { estimateKey, placeBars } from './analysis.ts';
-import { detectTempo } from '@arpeglow/midi-core/tempo';
+import { detectTempo, estimatePhase } from '@arpeglow/midi-core/tempo';
+import { buildScore, quantizeNote } from '@arpeglow/midi-core/score';
+import { assumedTiming } from '@arpeglow/midi-core/timing';
+import { buildSteps } from '@arpeglow/midi-core/practice';
 import type { Note } from './engine.ts';
+import { gridSongs as allGridSongs } from '@arpeglow/midi-core/testing/gridSongs';
 
 /** 可重現的亂數（mulberry32） */
 function rng(seed: number) {
@@ -122,6 +126,85 @@ describe('detectTempo + placeBars（樂譜實際的流程）', () => {
       assert.ok(Math.abs(d.bpm / p.bpm - 1) < 0.03, `速度 ${d.bpm}，應該是 ${p.bpm}`);
       assertBars(p, notes, d.bpm);
     });
+  }
+});
+
+/** 拍層相位會偏的合成曲（附點、十六分 + 十六分 + 八分等節奏）與三連音曲，和 midi-core 的 tempo 測試共用 */
+const gridSongs = allGridSongs.filter((s) => s.subdiv === 4);
+
+describe('placeBars：第一拍對到十六分音符格線的正中間', () => {
+  for (const song of gridSongs) {
+    const s16 = 60 / song.bpm / 4;
+    const g = placeBars(song.notes, song.bpm);
+    const timing = () => assumedTiming(song.bpm, true, g!.origin, g!.num);
+    test(`${song.name}：拍號、第一拍不變，只挪不到半個十六分音符`, () => {
+      assert.ok(g);
+      assert.equal(g.num, song.num, '拍號');
+      // 第一小節的開頭要在真正的第一拍（差整數小節沒關係），誤差不到半個十六分音符
+      const bar = s16 * 4 * song.num;
+      let off = (g.origin - song.origin) % bar;
+      if (off > bar / 2) off -= bar;
+      if (off < -bar / 2) off += bar;
+      assert.ok(Math.abs(off) < s16 / 2, `第一拍偏了 ${(off * 1000).toFixed(1)} ms`);
+    });
+    test(`${song.name}：音離格線的誤差以 0 為中心`, () => {
+      const res = song.notes.map((n) => {
+        const x = (n.start - g!.origin) / s16;
+        return (x - Math.round(x)) * s16;
+      });
+      const mean = res.reduce((a, b) => a + b, 0) / res.length;
+      assert.ok(Math.abs(mean) < 0.008, `平均偏 ${(mean * 1000).toFixed(1)} ms`);
+      const near = res.filter((d) => Math.abs(d) <= 0.025).length / res.length;
+      assert.ok(near > 0.95, `只有 ${(near * 100).toFixed(0)}% 的音在格線 ±25 ms 內`);
+    });
+    test(`${song.name}：同時按的音在樂譜上是同一格、同一個練習步驟也是同一格`, () => {
+      const t = timing();
+      for (const c of song.chords) {
+        const qs = new Set(c.notes.map((n) => quantizeNote(n, t).start));
+        assert.equal(qs.size, 1, `第 ${c.q} 個十六分音符的和弦被拆成 ${[...qs].join('、')}`);
+      }
+      // buildScore 畫出來的：每個和弦的音都在同一個開始位置（左右手的 x 一樣）
+      const at = new Map<number, Set<number>>();
+      for (const m of buildScore(song.notes, t)) {
+        for (const e of [...m.treble, ...m.bass]) {
+          if (!at.has(e.start)) at.set(e.start, new Set());
+          for (const p of e.pitches) at.get(e.start)!.add(p);
+        }
+      }
+      for (const c of song.chords) {
+        const q = quantizeNote(c.notes[0], t).start;
+        for (const n of c.notes) assert.ok(at.get(q)?.has(n.pitch), `和弦（第 ${c.q} 格）的 ${n.pitch} 不在 q=${q} 那一欄`);
+      }
+      for (const step of buildSteps(song.notes, 'both')) {
+        const members = song.notes.filter((n) => n.start >= step.time && n.start <= step.waitAt);
+        const qs = new Set(members.map((n) => quantizeNote(n, t).start));
+        assert.equal(qs.size, 1, `${step.time.toFixed(3)} 秒的練習步驟在譜上分成 ${qs.size} 欄`);
+      }
+    });
+  }
+});
+
+test('拍層集中度弱的曲子：速度可信', () => {
+  const song = gridSongs[3];
+  const d = detectTempo(song.notes);
+  assert.ok(d?.reliable && Math.abs(d.bpm - song.bpm) < 0.5, `速度 ${d?.bpm}`);
+});
+
+describe('樂譜的第一拍和 MIDI 匯出的格線（estimatePhase）一致', () => {
+  // placeBars 的拍點格線就是 estimatePhase（midi-core tempo.ts），只挪整數拍；以前匯出的格線差了將近半個十六分音符（第四首差半拍）。
+  // 也試音剛好在格線上（沒有誤差）的版本：以前圓舞曲那首兩邊差一個十六分音符
+  for (const song of allGridSongs) {
+    const beat = 60 / song.bpm;
+    const unit = beat / song.subdiv;
+    const snapped = song.notes.map((n) => ({ ...n, start: song.origin + Math.round((n.start - song.origin) / unit) * unit }));
+    for (const [label, notes] of [['', song.notes], ['（音在格線上）', snapped]] as const) {
+      test(`${song.name}${label}`, () => {
+        const g = placeBars(notes, song.bpm)!;
+        const diff = (g.origin - estimatePhase(notes, song.bpm)) % beat;
+        const d = diff > beat / 2 ? diff - beat : diff < -beat / 2 ? diff + beat : diff;
+        assert.ok(Math.abs(d) < 1e-6, `差了 ${(d * 1000).toFixed(1)} ms`);
+      });
+    }
   }
 });
 

@@ -1,6 +1,6 @@
 /**
  * 轉譜的後處理參數（NoteParams）與「影片裡的樂器」：依來源樂器選後處理預設（不用重跑模型），並記住上次的選擇。
- * 存進我的曲子時也一起存（SongMeta.sourceInstrument），打開練習時用來決定預設樂器。
+ * 存進我的曲子時也一起存（SongMeta.sourceInstrument）：在吉他模式的 TAB 指彈打開時，吉他來源預設照原譜彈。
  */
 import { isSourceInstrument, type SourceInstrument } from '@arpeglow/midi-core/songLibrary';
 import type { HarmonicParams } from './postprocess';
@@ -73,9 +73,26 @@ const PRESETS: Record<SourceInstrument, NoteParams> = {
   other: DEFAULT_PARAMS,
 };
 
-/** 來源樂器的後處理預設（回傳新物件，呼叫端可以放心修改） */
-export function paramsForSource(source: SourceInstrument): NoteParams {
-  return { ...PRESETS[source] };
+/** 聲音從哪來：上傳的檔案，或在「錄影片聲音轉 MIDI」錄下的影片聲音 */
+export type AudioOrigin = 'file' | 'capture';
+
+/**
+ * 錄影片聲音時的門檻（蓋過來源樂器預設的這三項，其餘如泛音抑制照樂器預設）。
+ *
+ * 依已知樂譜合成、模擬 YouTube 翻彈影片（踏板、殘響、音量起伏、opus 壓縮）的量測選出
+ * （web/scripts/note-eval/README.md）：這類聲音裡起音峰值變弱、尾音被殘響拖長，
+ * 0.7 / 120 ms 會漏掉很多音，尤其是快速的十六分音符。起始 0.65、最短 60 ms 的 F1 最高的一帶，
+ * 再往下（0.5）多出的音大多是錯的，F1 反而比原本低。
+ */
+export const CAPTURE_THRESHOLDS: Pick<NoteParams, 'onsetThreshold' | 'frameThreshold' | 'minNoteMs'> = {
+  onsetThreshold: 0.65,
+  frameThreshold: 0.3,
+  minNoteMs: 60,
+};
+
+/** 來源樂器的後處理預設（回傳新物件，呼叫端可以放心修改）；錄影片聲音時套用 CAPTURE_THRESHOLDS */
+export function paramsForSource(source: SourceInstrument, origin: AudioOrigin = 'file'): NoteParams {
+  return origin === 'capture' ? { ...PRESETS[source], ...CAPTURE_THRESHOLDS } : { ...PRESETS[source] };
 }
 
 const SOURCE_KEY = 'yt2midi.transcribeSource';

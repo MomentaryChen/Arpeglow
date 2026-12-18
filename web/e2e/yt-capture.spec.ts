@@ -60,9 +60,20 @@ async function mockDisplayMedia(page: Page, { withAudio = true }: { withAudio?: 
         const ctx = new AudioContext();
         await ctx.resume();
         const osc = ctx.createOscillator();
-        osc.frequency.value = 440;
+        // 不重複的一串音（音高、長短都在變）：邊錄邊轉的頭尾對齊要對得出唯一的位移（一直響同一個音對不出來）
+        const gain = ctx.createGain();
+        gain.gain.value = 0;
+        let x = 7;
+        const rand = () => (x = (x * 16807) % 2147483647) / 2147483647;
+        for (let t = ctx.currentTime + 0.05, end = t + 600; t < end; ) {
+          const len = 0.12 + rand() * 0.3;
+          osc.frequency.setValueAtTime(220 * 2 ** (Math.floor(rand() * 24) / 12), t);
+          gain.gain.setValueAtTime(0.5, t);
+          gain.gain.setValueAtTime(0.05, t + len * 0.7);
+          t += len;
+        }
         const dest = ctx.createMediaStreamDestination();
-        osc.connect(dest);
+        osc.connect(gain).connect(dest);
         osc.start();
         tracks.push(...dest.stream.getAudioTracks());
       }
@@ -87,6 +98,8 @@ test('錄下影片聲音：顯示曲名與播放器，錄完交給轉譜，檔�
   const card = await openCapture(page);
 
   await expect(card.getByRole('heading', { name: TITLE })).toBeVisible();
+  await expect(card.locator('.yt-capture-title .badge-beta')).toHaveText('Beta');
+  await expect(card).toContainText('轉出的音符可能比原曲少');
   const iframe = card.locator('iframe');
   await expect(iframe).toHaveAttribute('src', new RegExp(`^https://www\\.youtube-nocookie\\.com/embed/${VIDEO_ID}\\?enablejsapi=1&rel=0&origin=`));
   await expect(iframe).toHaveAttribute('allow', /autoplay/);
@@ -205,9 +218,20 @@ async function mockMic(page: Page, { allow = true }: { allow?: boolean } = {}) {
       const ctx = new AudioContext();
       await ctx.resume();
       const osc = ctx.createOscillator();
-      osc.frequency.value = 330;
+      // 不重複的一串音（音高、長短都在變）：邊錄邊轉的頭尾對齊要對得出唯一的位移（一直響同一個音對不出來）
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      let x = 11;
+      const rand = () => (x = (x * 16807) % 2147483647) / 2147483647;
+      for (let t = ctx.currentTime + 0.05, end = t + 600; t < end; ) {
+        const len = 0.12 + rand() * 0.3;
+        osc.frequency.setValueAtTime(220 * 2 ** (Math.floor(rand() * 24) / 12), t);
+        gain.gain.setValueAtTime(0.5, t);
+        gain.gain.setValueAtTime(0.05, t + len * 0.7);
+        t += len;
+      }
       const dest = ctx.createMediaStreamDestination();
-      osc.connect(dest);
+      osc.connect(gain).connect(dest);
       osc.start();
       w.__micTracks = dest.stream.getAudioTracks();
       return new MediaStream(w.__micTracks);
@@ -329,4 +353,89 @@ test('MediaRecorder 錄下的 webm/opus 解碼得開（轉譜頁用同一個 dec
   });
   expect(result.mime).toContain('audio/webm');
   expect(result.duration).toBeGreaterThan(1);
+});
+
+/*
+ * 邊錄邊轉：以下測試真的跑模型（不擋 /models/basic-pitch/**），無視窗 Chromium 用軟體 WebGL 也跑得動。
+ * 只驗證「錄音中就有進度、錄完很快出結果」，不驗證速度比即時快（CI 機器快慢不一）。
+ * 軟體 WebGL 很吃 CPU：這幾個測試彼此依序執行，同時開好幾個會互搶到編譯 shader 失敗。
+ */
+test.describe('真的跑模型', { tag: '@slow' }, () => {
+  test.describe.configure({ mode: 'serial' });
+
+  const LIVE_RECORD_MS = 9_000;
+
+  /** 記下「改為整段轉譜」的警告：邊錄邊轉的測試不能悄悄退回整段轉譜（那樣也會出結果，測不出問題） */
+  function watchFallback(page: Page) {
+    const seen: string[] = [];
+    page.on('console', (m) => {
+      if (m.text().includes('整段轉譜')) seen.push(m.text());
+    });
+    return seen;
+  }
+
+  /** 錄音中顯示「已轉譜到 m:ss」且秒數往前走；停止後很快出結果 */
+  async function expectLiveTranscription(page: Page, card: ReturnType<Page['getByRole']>) {
+    const status = card.getByRole('status');
+    // 模型第一次載入（軟體 WebGL 編譯 shader）在 CPU 吃緊時可以超過 30 秒；之後只看進度有沒有往前走
+    const done = async () => {
+      const m = /已轉譜到 (\d+):(\d\d)/.exec((await status.textContent()) ?? '');
+      return m ? Number(m[1]) * 60 + Number(m[2]) : 0;
+    };
+    await expect.poll(done, { timeout: 60_000 }).toBeGreaterThan(0);
+    const first = await done();
+    await page.waitForTimeout(LIVE_RECORD_MS);
+    await expect.poll(done).toBeGreaterThanOrEqual(first + 2);
+    await card.getByRole('button', { name: '■ 停止並轉譜' }).click();
+    // 錄完只剩最後一兩個窗口，不用整段重跑（假的聲音是合成的音，轉出幾個音不一定，這裡只看有沒有出結果）
+    await expect(page.locator('.result-bar .count')).toContainText(/轉出 \d+ 個音符|沒有偵測到音符/, { timeout: 20_000 });
+    await expect(page.locator('.result-bar')).toContainText('轉譜耗時');
+  }
+
+  test('邊錄邊轉：錄音中就開始轉譜，停止後很快出結果', async ({ page }) => {
+    test.slow();
+    const fallbacks = watchFallback(page);
+    await mockDisplayMedia(page);
+    const card = await openCapture(page);
+    await page.waitForFunction(() => (window as unknown as { __ytPlayers?: unknown[] }).__ytPlayers?.length === 1);
+    await card.getByRole('button', { name: '🎙 開始錄音' }).click();
+    await expect(card.getByRole('status')).toContainText('錄音中');
+    await expectLiveTranscription(page, card);
+    await expect(page.locator('.tx-card .dropzone')).toContainText(`${TITLE}.webm`);
+    // 「原音」試聽用的錄音檔照樣解碼
+    await expect(page.getByRole('checkbox', { name: '原音' })).toBeVisible();
+    // 錄影片聲音用錄音的門檻預設（sourcePresets.ts 的 CAPTURE_THRESHOLDS），進階設定的滑桿顯示同樣的值
+    await page.locator('details.params summary').click();
+    await expect(page.locator('.slider', { hasText: '音符起始門檻' }).locator('.slider-value')).toHaveText('0.65');
+    await expect(page.locator('.slider', { hasText: '音符持續門檻' }).locator('.slider-value')).toHaveText('0.30');
+    await expect(page.locator('.slider', { hasText: '最短音長' }).locator('.slider-value')).toHaveText('60 ms');
+    expect(fallbacks).toEqual([]);
+  });
+
+  test('邊錄邊轉：麥克風錄音（Firefox 等）也一樣', async ({ page }) => {
+    test.slow();
+    const fallbacks = watchFallback(page);
+    await asFirefox(page);
+    await mockMic(page);
+    const card = await openCapture(page);
+    await card.getByRole('button', { name: '🎙 開始錄音' }).click();
+    await page.getByRole('dialog', { name: '改用麥克風錄音' }).getByRole('button', { name: '🎙 用麥克風開始錄音' }).click();
+    await expect(card.getByRole('status')).toContainText('麥克風錄音中');
+    await expectLiveTranscription(page, card);
+    expect(fallbacks).toEqual([]);
+  });
+
+  test('沒有 AudioWorklet 的瀏覽器：不邊錄邊轉，錄完照舊整段轉譜', async ({ page }) => {
+    test.slow();
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'AudioWorkletNode', { configurable: true, value: undefined });
+    });
+    await mockDisplayMedia(page);
+    const card = await openCapture(page);
+    await card.getByRole('button', { name: '🎙 開始錄音' }).click();
+    await expect(card.getByRole('status')).toContainText('0:02', { timeout: 10_000 });
+    await expect(card.getByRole('status')).not.toContainText('轉譜');
+    await card.getByRole('button', { name: '■ 停止並轉譜' }).click();
+    await expect(page.locator('.result-bar .count')).toContainText(/轉出 \d+ 個音符|沒有偵測到音符/, { timeout: 60_000 });
+  });
 });

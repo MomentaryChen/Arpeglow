@@ -16,15 +16,15 @@ import {
 import { pitchName } from '../transcribe/computerKeys';
 import { playReference, stopReference, type ReferenceVoice } from './referenceTone';
 import { startTuner, stopTuner, tunerMockEnabled, useTunerMic } from './tunerMic';
+import { readStoredTuning, saveTuningId } from '../ukuleleStrings';
 import './tuner.css';
 
-const TUNING_KEY = 'yt2midi.tuning';
 /** 低於這個音量算「沒有聲音」；介於它和偵測門檻之間算「太小聲」 */
 const SOUND_RMS = 0.002;
 
 function loadTuning(): Tuning {
   try {
-    return tuningById(localStorage.getItem(TUNING_KEY)) ?? tuningById(DEFAULT_TUNING_ID)!;
+    return tuningById(readStoredTuning()) ?? tuningById(DEFAULT_TUNING_ID)!;
   } catch {
     return tuningById(DEFAULT_TUNING_ID)!;
   }
@@ -40,10 +40,9 @@ function referenceVoice(id: TuningId): ReferenceVoice {
 /** 半音階模式的參考音 */
 const CHROMATIC_REFERENCE = 69;
 
+/** 存進 yt2midi.tuning；選烏克麗麗定弦時也記成烏克麗麗練習的 4 弦（yt2midi.ukuleleStrings，見 ukuleleStrings.ts） */
 function saveTuning(id: TuningId) {
-  try {
-    localStorage.setItem(TUNING_KEY, id);
-  } catch {}
+  saveTuningId(id);
 }
 
 /** 「偏低 12 音分」「準」 */

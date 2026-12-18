@@ -41,9 +41,9 @@ test('吉他模式打開 /midi：頁面照常顯示，提示「這是鋼琴模�
   await expect(gate(page)).toHaveCount(0);
 });
 
-test('烏克麗麗模式打開 /transcribe：「回烏克麗麗首頁」回到和弦首頁，樂器不變', async ({ page }) => {
+test('烏克麗麗模式打開 /midi：「回烏克麗麗首頁」回到和弦首頁，樂器不變', async ({ page }) => {
   await startAs(page, 'ukulele');
-  await page.goto('/transcribe');
+  await page.goto('/midi');
   await expect(gate(page)).toContainText('這是鋼琴模式的功能');
   await gate(page).getByRole('button', { name: '回烏克麗麗首頁' }).click();
   await expect(page).toHaveURL(/\/$/);
@@ -51,6 +51,16 @@ test('烏克麗麗模式打開 /transcribe：「回烏克麗麗首頁」回到�
   await expect(page.getByRole('heading', { level: 1, name: /烏克麗麗/ })).toBeVisible();
   await expect(gate(page)).toHaveCount(0);
 });
+
+for (const id of ['guitar', 'ukulele']) {
+  test(`${id} 模式打開 /transcribe：轉譜兩個模式都能用，不提示`, async ({ page }) => {
+    await startAs(page, id);
+    await page.goto('/transcribe');
+    await expect(page.locator('.app')).toHaveAttribute('data-instrument', id);
+    await expect(page.getByRole('heading', { level: 1, name: /音檔轉譜/ })).toBeVisible();
+    await expect(gate(page)).toHaveCount(0);
+  });
+}
 
 test('鋼琴模式打開 /chords/find：可以切換到吉他或烏克麗麗；選烏克麗麗後留在找譜頁', async ({ page }) => {
   await startAs(page, 'piano');

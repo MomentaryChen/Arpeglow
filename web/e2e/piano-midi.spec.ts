@@ -22,10 +22,9 @@ async function openPractice(page: Page) {
   await expect(songName(page)).toContainText('歡樂頌');
 }
 
-/** 打開「換一首」面板，按拖放區開檔案選擇視窗選檔 */
+/** 按「選一首曲子」的拖放區開檔案選擇視窗選檔（選曲子一直在頁面上面，不用先打開） */
 async function openViaButton(page: Page) {
-  await page.getByRole('button', { name: '換一首' }).click();
-  const zone = page.locator('#midi-panel-file .dropzone');
+  const zone = page.locator('.song-picker .dropzone');
   await expect(zone).toBeVisible();
   const chooser = page.waitForEvent('filechooser');
   await zone.click();
@@ -41,26 +40,25 @@ test('進來先放示範曲；用按鈕開 MIDI 檔，存進我的曲子，重�
   await openViaButton(page);
   await expect(stage(page).locator('.midi-info')).toContainText(`${TWO_HANDS.notes} 個音符`);
   await expect(stage(page).locator('.midi-info')).toContainText('2 軌');
-  // 開好檔就收合來源面板
-  await expect(page.getByRole('button', { name: '換一首' })).toBeVisible();
+  // 開好檔，這首的開始畫面就在下面：學（等待）／考（節奏）
+  await expect(page.getByRole('group', { name: '開始練習' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^學（等待）/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^考（節奏）/ })).toBeVisible();
 
   // 存進我的曲子：重新整理後自動開這一首，不是示範曲
   await page.reload();
   await expect(songName(page)).toHaveText(TWO_HANDS.title);
-  await page.getByRole('button', { name: '換一首' }).click();
-  await expect(page.locator('#midi-panel-file')).toContainText(TWO_HANDS.name.replace(/\.mid$/, ''));
+  await expect(page.locator('.song-picker')).toContainText(TWO_HANDS.name.replace(/\.mid$/, ''));
 });
 
 test('拖放開檔；拖進不是 MIDI 的檔案顯示錯誤，原本的曲子不受影響', async ({ page }) => {
   await openPractice(page);
-  await page.getByRole('button', { name: '換一首' }).click();
-  await dropFile(page, '#midi-panel-file .dropzone', { name: TWO_HANDS.name, mimeType: 'audio/midi', buffer: midiFixture() });
+  await dropFile(page, '.song-picker .dropzone', { name: TWO_HANDS.name, mimeType: 'audio/midi', buffer: midiFixture() });
   await expect(songName(page)).toHaveText(TWO_HANDS.title);
   await expect(stage(page).locator('.midi-info')).toContainText(`${TWO_HANDS.notes} 個音符`);
 
-  await page.getByRole('button', { name: '換一首' }).click();
-  await dropFile(page, '#midi-panel-file .dropzone', { name: 'broken.mid', mimeType: 'audio/midi', buffer: Buffer.from('not a midi file') });
-  await expect(page.locator('#midi-panel-file .error')).toContainText('無法讀取這個檔案');
+  await dropFile(page, '.song-picker .dropzone', { name: 'broken.mid', mimeType: 'audio/midi', buffer: Buffer.from('not a midi file') });
+  await expect(page.locator('.song-picker .error')).toContainText('無法讀取這個檔案');
   await expect(songName(page)).toHaveText(TWO_HANDS.title);
 });
 
@@ -148,6 +146,6 @@ test('瀑布、五線譜、卷簾、全譜都畫得出來；可以選練哪隻�
   await hands.getByLabel('右手').check();
   await expect(hands.getByLabel('右手')).toBeChecked();
   expect(await page.evaluate(() => localStorage.getItem('yt2midi.practiceHand'))).toBe('right');
-  // 鋼琴模式的練習頁預設用鋼琴
-  await expect(page.getByRole('radiogroup', { name: '練習樂器' }).getByLabel('鋼琴')).toBeChecked();
+  // 鋼琴練習頁只練鋼琴：沒有換樂器的選項
+  await expect(page.getByRole('radiogroup', { name: '練習樂器' })).toHaveCount(0);
 });

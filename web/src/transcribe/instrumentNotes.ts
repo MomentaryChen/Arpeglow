@@ -16,8 +16,8 @@ import type { ListenHand } from './transportPrefs';
  * 換樂器後整頁用同一份音符：譜面、瀑布、卷簾、鍵盤、指板、全譜、跟彈判定。
  * 鋼琴是原曲（已移調）；吉他、烏克麗麗是移調後再編成這把琴的旋律、和弦，或照原譜。
  */
-export function stageNotesFor(heard: Note[], instrument: InstrumentId, method: PracticeMethod): Note[] {
-  return instrument === 'piano' ? heard : arrangeForPractice(heard, instrument, method);
+export function stageNotesFor(heard: Note[], instrument: InstrumentId, method: PracticeMethod, open?: readonly number[]): Note[] {
+  return instrument === 'piano' ? heard : arrangeForPractice(heard, instrument, method, open);
 }
 
 /** 試聽要出聲的音。鋼琴可以只聽一隻手；吉他、烏克麗麗沒有左右手，聽編好的那一份 */
@@ -90,12 +90,14 @@ export interface Fingering {
 /**
  * 整首一起找指法（fingerSequence）：手盡量待在同一個把位，不會一組一組各自跳回低把位。
  * 同時按下的音（noteGroups，跟 buildSteps 同一種分法）一起找。
+ * open：空弦音高（烏克麗麗低音 G）；不給是標準定弦。
  */
-export function fingerSong(notes: Note[], instrument: 'guitar' | 'ukulele'): Fingering {
+export function fingerSong(notes: Note[], instrument: 'guitar' | 'ukulele', open?: readonly number[]): Fingering {
   const groups = noteGroups(notes);
   const plan = fingerSequence(
     groups.map((g) => g.map((n) => n.pitch)),
     instrument,
+    open,
   );
   // 手指：每組新做一份位置物件（fingerSequence 對同樣的音會回傳同一個快取的物件，不能直接改）
   const fingers = fingerNumbers(
@@ -127,15 +129,21 @@ export function fingerSong(notes: Note[], instrument: 'guitar' | 'ukulele'): Fin
  * 每個音符在指板上的位置，給 TAB 捲軸畫「哪根弦、第幾品」。
  * 整首一起找指法，跟指板上亮的那組一致。找不到位置的音（同時按不下去或超出音域）不放進來。
  */
-export function fingerNotes(notes: Note[], instrument: 'guitar' | 'ukulele'): Map<Note, FingeredSpot> {
-  return fingerSong(notes, instrument).spots;
+export function fingerNotes(notes: Note[], instrument: 'guitar' | 'ukulele', open?: readonly number[]): Map<Note, FingeredSpot> {
+  return fingerSong(notes, instrument, open).spots;
 }
 
 /**
  * 指板要亮的格子：start 開始的那一組，用整首的指法（跟 TAB 捲軸同一個位置），只留 pitches 裡的音。
  * 找不到那一組（例如還沒算好）才單獨找。
  */
-export function fretSpotsFor(fingering: Fingering | null, start: number | null, pitches: number[], instrument: 'guitar' | 'ukulele'): SpotLike[] {
+export function fretSpotsFor(
+  fingering: Fingering | null,
+  start: number | null,
+  pitches: number[],
+  instrument: 'guitar' | 'ukulele',
+  open?: readonly number[],
+): SpotLike[] {
   if (!pitches.length) return [];
   const groups = fingering?.groups ?? [];
   if (start !== null && groups.length) {
@@ -153,7 +161,7 @@ export function fretSpotsFor(fingering: Fingering | null, start: number | null, 
       return g.spots.filter((s) => want.has(s.pitch));
     }
   }
-  return placeOnFretboard(pitches, instrument);
+  return placeOnFretboard(pitches, instrument, open);
 }
 
 /**
@@ -197,17 +205,11 @@ export function soundingGroup(notes: Note[], position: number): Note[] | null {
 export type StringMethod = 'melody' | 'chords' | 'original';
 
 /**
- * 一開始用哪個樂器、哪種練法。使用者自己選過的一律照舊；沒選過才看這首曲子：
- * 原本就是吉他譜（MIDI 的音色是吉他）就用吉他照原譜，不重新編。
+ * 吉他、烏克麗麗一開始用哪種練法（樂器由頁面決定）。使用者自己選過的一律照舊；沒選過才看這首曲子：
+ * 原本就是這把琴的譜（MIDI 的音色是吉他、或轉譜時選了吉他）就照原譜，不重新編；其他（鋼琴曲、示範曲）先練旋律。
  */
-export function initialSetup(
-  stored: { instrument: InstrumentId | null; method: StringMethod | null },
-  source: InstrumentId | null,
-): { instrument: InstrumentId; stringMethod: StringMethod; suggested: boolean } {
-  const fromSource = source === 'guitar' || source === 'ukulele';
-  const instrument = stored.instrument ?? (fromSource ? source : 'piano');
-  const stringMethod = stored.method ?? (fromSource && instrument === source ? 'original' : 'melody');
-  return { instrument, stringMethod, suggested: fromSource && stored.instrument === null };
+export function initialStringMethod(stored: StringMethod | null, instrument: InstrumentId, source: InstrumentId | null): StringMethod {
+  return stored ?? (instrument !== 'piano' && source === instrument ? 'original' : 'melody');
 }
 
 const SHOW_FINGERS_KEY = 'yt2midi.tabFingers';

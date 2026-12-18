@@ -38,18 +38,16 @@ test('簡潔特效：預設關，勾選後瀑布改簡潔並記在瀏覽器', as
 });
 
 test('吉他模式用 TAB 捲軸，不顯示簡潔特效開關', async ({ page }) => {
-  await page.goto('/midi');
-  const instruments = page.getByRole('radiogroup', { name: '練習樂器' });
-  await expect(instruments).toBeVisible({ timeout: 20_000 });
-  await instruments.getByRole('radio', { name: '吉他' }).check();
-  await expect(page.locator('.tab-lane')).toBeVisible();
+  await page.addInitScript(() => localStorage.setItem('yt2midi.instrument', 'guitar'));
+  await page.goto('/tab?demo=1');
+  await expect(page.locator('.tab-lane')).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole('checkbox', { name: /簡潔特效/ })).toHaveCount(0);
 });
 
 async function openDense(page: import('@playwright/test').Page) {
   await page.goto('/midi');
   await expect(page.locator('.fall canvas')).toBeVisible({ timeout: 20_000 });
-  await page.locator('#midi-panel-file input[type=file][accept^=".mid"]').setInputFiles({ name: 'dense.mid', mimeType: 'audio/midi', buffer: denseMidi() });
+  await page.locator('.song-picker input[type=file][accept^=".mid"]').setInputFiles({ name: 'dense.mid', mimeType: 'audio/midi', buffer: denseMidi() });
   await expect(page.getByText(/12,800 個音符/)).toBeVisible();
 }
 

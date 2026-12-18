@@ -3,7 +3,7 @@
  * 只在這個檔案用手機設定（test.use），不另外開一個 Playwright project，整套測試不會因此多跑一輪。
  */
 import { devices, type Page } from '@playwright/test';
-import { expect, test, midiFixture, mockPianoApi, startAsPiano, TWO_HANDS, video } from './piano-helpers';
+import { expect, test, midiFixture, mockPianoApi, startAsPiano, TWO_HANDS, video, learnButton } from './piano-helpers';
 
 test.use({ ...devices['Pixel 7'] });
 
@@ -48,20 +48,24 @@ test('手機：搜尋、看結果、全螢幕的影片詳細，返回鍵回到�
   await expect(cards).toHaveCount(1);
 });
 
-test('手機：開 MIDI 檔，點螢幕鍵盤跟彈，練完存紀錄', async ({ page }) => {
+test('手機：開 MIDI 檔，第一次按「學」先選輸入，點螢幕鍵盤跟彈（試玩，不存紀錄）', async ({ page }) => {
   const calls = await mockPianoApi(page);
-  await startAsPiano(page);
+  await startAsPiano(page, { input: null });
   await page.goto('/midi');
   await expect(page.locator('.song-stage .midi-info .count')).toContainText('歡樂頌');
-  await page.getByRole('button', { name: '換一首' }).tap();
-  await page.locator('#midi-panel-file .dropzone input[type=file]').setInputFiles({ name: TWO_HANDS.name, mimeType: 'audio/midi', buffer: midiFixture() });
+  await page.locator('.song-picker .dropzone input[type=file]').setInputFiles({ name: TWO_HANDS.name, mimeType: 'audio/midi', buffer: midiFixture() });
   await expect(page.locator('.song-stage .midi-info .count')).toHaveText(TWO_HANDS.title);
   await page.getByRole('radiogroup', { name: '練習哪隻手' }).getByLabel('右手').tap();
   // 瀑布有畫面
   await expect(page.locator('.fall canvas')).toBeVisible();
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 
-  await page.getByRole('button', { name: '🎯 跟彈練習' }).tap();
+  await learnButton(page).tap();
+  // 輸入選擇在手機上也不會撐出畫面
+  const chooser = page.getByRole('region', { name: '用什麼彈' });
+  await expect(chooser).toBeVisible();
+  expect(await overflow(page)).toBeLessThanOrEqual(0);
+  await chooser.getByRole('button', { name: '用螢幕鍵盤試玩' }).tap();
   const bar = page.getByRole('group', { name: '跟彈練習' });
   await expect(bar).toContainText('1 / 4 組');
   const keys = page.getByRole('group', { name: /鋼琴鍵盤/ });
@@ -80,9 +84,9 @@ test('手機：開 MIDI 檔，點螢幕鍵盤跟彈，練完存紀錄', async ({
   const result = page.locator('.practice-result');
   await expect(result).toContainText('練習完成');
   await expect(result.locator('dd').first()).toHaveText('100%');
-  await expect(result).toContainText('✓ 已記錄到「我」');
-  expect(calls.sessions).toHaveLength(1);
-  expect(calls.sessions[0]).toMatchObject({ hand: 'right', correct: 4, wrong: 0 });
+  await expect(result.locator('.practice-trial-note')).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(calls.sessions).toHaveLength(0);
 });
 
 // 迴歸測試：手機寬度時 .hero::before 的光暈曾超出版面邊界，首頁可往右多捲 6px（#102 修正）

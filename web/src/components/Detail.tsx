@@ -3,10 +3,12 @@ import { track } from '../api';
 import { decodeHtml, formatCount, formatDate } from '../format';
 import { LICENSE_DISCLAIMER, licenseBadges } from '../license';
 import { Link } from '../router';
-import { browserCaptureEnv, captureMode, isVideoId, ytTranscribeHref } from '../transcribe/ytLink';
+import { BETA_NOTE, browserCaptureEnv, captureMode, isVideoId, ytTranscribeHref } from '../transcribe/ytLink';
 import type { ExtractedLink, VideoResult } from '../types';
 import { LinkGate } from './LinkGate';
 import { ReportDialog } from './ReportDialog';
+import { AfterDownloadHint } from './SearchShared';
+import { practiceTargetFor } from '../searchEntry';
 
 /**
  * 影片詳細：左邊影片與資訊，右邊是使用者真正要找的「MIDI 與下載連結」。
@@ -15,6 +17,8 @@ import { ReportDialog } from './ReportDialog';
 export function Detail({ video }: { video: VideoResult }) {
   const [report, setReport] = useState<{ url?: string } | null>(null);
   const [gate, setGate] = useState<ExtractedLink | null>(null);
+  /** 前往過 MIDI／下載連結：顯示「下載後到練習開啟」（這張卡片唯一的主要動作：回到練習） */
+  const [wentOut, setWentOut] = useState(false);
   const lic = licenseBadges(video);
   const midi = video.links.filter((l) => l.kind === 'midi');
   const downloads = video.links.filter((l) => l.kind === 'download');
@@ -90,6 +94,7 @@ export function Detail({ video }: { video: VideoResult }) {
       </div>
 
       <aside className="detail-side" aria-label="MIDI 與下載連結">
+        {wentOut && <AfterDownloadHint target={practiceTargetFor('piano', { kind: 'midi' })} />}
         <div className="side-card">
           <h3>🎼 MIDI 與下載連結</h3>
           {main.length > 0 ? (
@@ -101,7 +106,7 @@ export function Detail({ video }: { video: VideoResult }) {
               {captureHref &&
                 (canCapture ? (
                   <p className="fineprint capture-alt">
-                    找不到能用的 MIDI？<Link to={captureHref}>錄下影片聲音轉成 MIDI</Link>
+                    找不到能用的 MIDI？<Link to={captureHref}>錄下影片聲音轉成 MIDI</Link> <span className="badge-beta">Beta</span>
                   </p>
                 ) : (
                   captureNote
@@ -121,10 +126,10 @@ export function Detail({ video }: { video: VideoResult }) {
                 (canCapture ? (
                   <div className="capture-cta">
                     <Link className="btn primary capture-btn" to={captureHref}>
-                      🎙 錄下這部影片的聲音，轉成 MIDI
+                      🎙 錄下這部影片的聲音，轉成 MIDI <span className="badge-beta">Beta</span>
                     </Link>
                     <p className="fineprint">
-                      在你的瀏覽器裡錄音與轉譜，不會上傳；僅供個人練習。
+                      在你的瀏覽器裡錄音與轉譜，不會上傳；僅供個人練習。{BETA_NOTE}
                       {mode === 'mic' && '這個瀏覽器會改用麥克風錄下喇叭播出的聲音。'}
                     </p>
                   </div>
@@ -180,6 +185,7 @@ export function Detail({ video }: { video: VideoResult }) {
           onClose={() => setGate(null)}
           onGo={() => {
             trackLink(gate.url);
+            if (gate.kind !== 'other') setWentOut(true);
             setGate(null);
           }}
           onReport={() => {

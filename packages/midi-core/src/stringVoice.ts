@@ -71,6 +71,8 @@ export interface PlayStrumOptions {
   timbre?: StringTimbre;
   /** 每根弦只響這麼久（秒） */
   duration?: number;
+  /** 空弦音高（例如烏克麗麗低音 G）；沒給是這把琴的標準定弦 */
+  open?: readonly number[];
 }
 
 interface Voice {
@@ -237,7 +239,7 @@ export function playStrum(ctx: BufferContextLike, destination: AudioNodeLike, o:
   const timbre = o.timbre ?? defaultTimbre(instrument);
   const strumMs = o.strumMs ?? (instrument === 'guitar' ? 30 : 18);
   const when = Math.max(o.when ?? 0, ctx.currentTime);
-  const strokes = strumStrokes(openStrings(instrument), o.shape.frets, o.direction ?? 'down', strumMs, o.velocity ?? 0.8);
+  const strokes = strumStrokes(o.open ?? openStrings(instrument), o.shape.frets, o.direction ?? 'down', strumMs, o.velocity ?? 0.8);
   // 這次不彈（x）的弦：上一個和弦留下的音在刷弦開始時悶掉，像左手把它按住
   const s = stateOf(ctx);
   o.shape.frets.forEach((f, i) => {

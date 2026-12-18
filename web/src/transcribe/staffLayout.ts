@@ -101,21 +101,62 @@ export interface StripGeometry {
   /** 播放線、懸停線（px） */
   cursorTop: number;
   cursorHeight: number;
+  /** VexFlow 單位 → px 的倍數（STRIP_SCALE × 縮放）。譜線、符頭、譜號都用這一個，才會對在一起 */
+  scale: number;
+}
+
+/**
+ * 跟彈的專注版面：譜最多放大到自然大小的這麼多倍。橫向的疏密另外算（focusPxPerSec），放大不會讓一次看得到的拍子變少
+ */
+export const FOCUS_STAFF_MAX_SCALE = 3;
+/** 專注版面：譜（放大後）至少要有這麼寬（px，放大前的單位）才放大到這個倍數，窄的視窗不要只剩譜號 */
+export const FOCUS_MIN_WIDTH = 460;
+/** 專注版面：低音譜最後一條線下面留的空間（一般是 BOTTOM_PAD）。只要放得下播放線的尾巴，下面不留一大片空白 */
+export const FOCUS_BOTTOM_PAD = 36;
+/** 專注版面：播放線右邊大約看得到幾拍（原型大約 5–6 拍） */
+export const FOCUS_BEATS_AHEAD = 5.5;
+/** 專注版面：常見的最短音符間距至少這麼多 px（放大前），密的曲子寧可少看幾拍，符頭也不要擠在一起 */
+export const FOCUS_MIN_NOTE_GAP = 22;
+
+/**
+ * 專注版面每秒幾 px（放大前的單位）：播放線右邊 aheadPx 放得下大約 FOCUS_BEATS_AHEAD 拍；
+ * 但常見的最短音符間距（shortGapSec）不能小於 FOCUS_MIN_NOTE_GAP。
+ */
+export function focusPxPerSec(aheadPx: number, secPerBeat: number, shortGapSec: number): number {
+  const want = secPerBeat > 0 && aheadPx > 0 ? aheadPx / FOCUS_BEATS_AHEAD / secPerBeat : 180;
+  const floor = shortGapSec > 0 ? FOCUS_MIN_NOTE_GAP / shortGapSec : 0;
+  return Math.round(Math.max(40, Math.min(600, Math.max(want, floor))));
+}
+
+/**
+ * 常見的最短音符間距（秒）：每一行譜相鄰兩個音的開始時間差，取第 10 百分位（偶爾一個很快的音不要拖累整首）。
+ * starts：每一行譜的音（不含休止符）的開始時間（秒），各自排序過。沒有間距時回 0
+ */
+export function shortNoteGap(starts: readonly (readonly number[])[]): number {
+  const gaps: number[] = [];
+  for (const list of starts) for (let i = 1; i < list.length; i++) if (list[i] - list[i - 1] > 1e-4) gaps.push(list[i] - list[i - 1]);
+  if (!gaps.length) return 0;
+  gaps.sort((a, b) => a - b);
+  return gaps[Math.floor(gaps.length * 0.1)];
 }
 
 /**
  * 滿版時譜面盒子比自然高度矮，就把 STRIP_SCALE 乘上這個比例，整條譜縮進盒子。
- * 盒子夠高就回 1，不把譜放大。
+ * max 預設 1：盒子夠高就回 1，不把譜放大。跟彈的專注版面傳 FOCUS_STAFF_MAX_SCALE，盒子比譜高時放大填滿（往下取整，不會超出盒子）。
  */
-export function staffBoxScale(available: number, natural: number): number {
+export function staffBoxScale(available: number, natural: number, max = 1): number {
   if (!(available > 0) || !(natural > 0)) return 1;
-  const ratio = Math.min(1, (available - 1) / natural);
-  if (ratio > 0.985) return 1;
+  const ratio = Math.min(max, (available - 1) / natural);
+  if (ratio > 0.985 && ratio < 1.025) return 1;
+  if (ratio > 1) return Math.floor(ratio * 40) / 40;
   return Math.max(0.38, Math.round(ratio * 40) / 40);
 }
 
-/** 一整條捲動譜的垂直位置。音域正常時和高音譜 y=0、低音譜 y=90、高度 276 相同。 */
-export function stripGeometry(extent: StaffExtent, scale = STRIP_SCALE): StripGeometry {
+/**
+ * 一整條捲動譜的垂直位置。音域正常時和高音譜 y=0、低音譜 y=90、高度 276 相同。
+ * minBottom：低音譜下面至少留多少（VexFlow 單位）；專注版面傳 FOCUS_BOTTOM_PAD，加線、指法比這段長時照樣撐開
+ */
+export function stripGeometry(extent: StaffExtent, scale = STRIP_SCALE, minBottom = BOTTOM_PAD): StripGeometry {
   const topPad = Math.max(LINE_TOP, extent.above);
   // 加線已經佔掉譜表上方時，小節號再往上挪一列，才不會壓到符頭
   const numberBand = extent.above > LINE_TOP ? 18 : 0;
@@ -124,11 +165,11 @@ export function stripGeometry(extent: StaffExtent, scale = STRIP_SCALE): StripGe
   const trebleTop = trebleY + LINE_TOP;
   const bassTop = bassY + LINE_TOP;
   const bassBottom = bassTop + 40;
-  const bottomPad = Math.max(BOTTOM_PAD, extent.below);
+  const bottomPad = Math.max(minBottom, extent.below);
   const height = Math.round((bassBottom + bottomPad) * scale);
   const staffLineYs = [trebleTop, bassTop].flatMap((top) => [0, 1, 2, 3, 4].map((i) => Math.round((top + i * 10) * scale)));
   const numberY = numberBand > 0 ? 12 : trebleY + 11;
   const cursorTop = (trebleTop - CURSOR_PAD) * scale;
   const cursorHeight = (bassBottom - trebleTop + CURSOR_PAD * 2) * scale;
-  return { trebleY, bassY, trebleTop, bassBottom, numberY, height, staffLineYs, cursorTop, cursorHeight };
+  return { trebleY, bassY, trebleTop, bassBottom, numberY, height, staffLineYs, cursorTop, cursorHeight, scale };
 }

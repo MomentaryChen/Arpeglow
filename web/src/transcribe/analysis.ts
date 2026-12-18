@@ -1,4 +1,5 @@
 import { majorKeyFifths } from '@arpeglow/midi-core/noteNames';
+import { estimatePhase } from '@arpeglow/midi-core/tempo';
 import type { Note } from './engine';
 
 /**
@@ -69,25 +70,10 @@ function onsetsOf(notes: Note[]): Onset[] {
   return out;
 }
 
-/** 起音點對週期 period 的同步程度（0…1）與相位（秒，0 ≤ phase < period） */
-function sync(onsets: Onset[], period: number, weight: (o: Onset) => number = (o) => o.w) {
-  let re = 0;
-  let im = 0;
-  let sum = 0;
-  for (const o of onsets) {
-    const a = (2 * Math.PI * o.t) / period;
-    const w = weight(o);
-    re += w * Math.cos(a);
-    im += w * Math.sin(a);
-    sum += w;
-  }
-  const phase = ((Math.atan2(im, re) / (2 * Math.PI)) * period + period) % period;
-  return { r: sum ? Math.hypot(re, im) / sum : 0, phase };
-}
-
 /**
  * 已知速度（tempo.ts 偵測的或使用者設的），找第一小節的開頭與拍號：
- * 1. 第一個音落在拍點格線上（格線相位取起音點最集中的位置）。第一個音明顯早於最近的拍點就算前一拍。
+ * 1. 第一個音落在拍點格線上（格線相位 = tempo.ts estimatePhase：起音點最集中的位置，對到十六分音符格線）。
+ *    第一個音明顯早於最近的拍點就算前一拍。
  * 2. 每小節 3 或 4 拍、第一個音在第幾拍（弱起），看重音（低音加重）最集中在每小節第一拍的組合。
  * 差不多時偏好 4 拍、沒有弱起（猜錯成 3 拍比猜錯成 4 拍更礙眼）。
  * 起音點太少時回傳 null。
@@ -96,7 +82,8 @@ export function placeBars(notes: Note[], bpm: number): { origin: number; num: nu
   const onsets = onsetsOf(notes);
   if (onsets.length < 8 || !(bpm > 0)) return null;
   const beat = 60 / bpm;
-  const { phase } = sync(onsets, beat);
+  // 拍點格線：起音點的拍層平均，再對到十六分音符格線的正中間（和 MIDI 匯出的格線同一個函式，見 tempo.ts estimatePhase）
+  const phase = estimatePhase(notes, bpm);
   const t0 = onsets[0].t;
   let firstBeat = phase + Math.round((t0 - phase) / beat) * beat;
   if (t0 < firstBeat - beat / 8) firstBeat -= beat;
@@ -123,5 +110,6 @@ export function placeBars(notes: Note[], bpm: number): { origin: number; num: nu
       if (s > best.s) best = { origin, num: n, s };
     }
   }
+  // 只挪整數拍，第一拍仍在 estimatePhase 的格線上
   return { origin: best.origin, num: best.num };
 }

@@ -17,10 +17,13 @@ const HOP_MS = 32;
 const FFT = 2048;
 
 export type MicStatus = 'off' | 'requesting' | 'on' | 'denied' | 'unsupported';
+/** 開不了的原因（準備卡顯示對應的說明用）；沒有錯誤是 null */
+export type MicErrorKind = 'denied' | 'insecure' | 'notFound' | 'unsupported' | 'other';
 
 export interface MicPitchState {
   status: MicStatus;
   error: string | null;
+  errorKind: MicErrorKind | null;
   /** 用內建鋼琴把偵測到的音彈出來 */
   monitor: boolean;
   /** 最近聽到的音；安靜時是 null */
@@ -29,6 +32,8 @@ export interface MicPitchState {
   rms: number;
   /** 已經送出 note on 的音 */
   held: number | null;
+  /** 開麥克風以來送出 note on 的次數（每聽到一個新的音加一；準備卡的「聽到了」用） */
+  onsets: number;
 }
 
 function loadMonitor(): boolean {
@@ -42,11 +47,13 @@ function loadMonitor(): boolean {
 let state: MicPitchState = {
   status: 'off',
   error: null,
+  errorKind: null,
   monitor: typeof localStorage === 'undefined' ? true : loadMonitor(),
   pitch: null,
   cents: 0,
   rms: 0,
   held: null,
+  onsets: 0,
 };
 const listeners = new Set<() => void>();
 
@@ -60,6 +67,11 @@ const subscribe = (fn: () => void) => {
   return () => listeners.delete(fn);
 };
 const getState = () => state;
+
+/** 現在的狀態（事件處理用，不訂閱） */
+export function micPitchState(): MicPitchState {
+  return state;
+}
 
 export function useMicPitch(): MicPitchState {
   return useSyncExternalStore(subscribe, getState, getState);
@@ -98,11 +110,23 @@ interface Live {
 let live: Live | null = null;
 let token = 0;
 
+/** 吉他、烏克麗麗用麥克風練節奏時暫停監聽的鋼琴聲：從喇叭放出來會被起音偵測聽成又刷了一下 */
+let monitorSuppressed = false;
+export function suppressMicMonitor(on: boolean) {
+  monitorSuppressed = on;
+  if (on && engine) {
+    for (const pitch of engine.sounded) player?.liveOff(pitch);
+    engine.sounded.clear();
+  }
+}
+
 function applyEdges(eng: Engine, edges: NoteEdge[]) {
-  const sound = state.monitor ? getPlayer() : null;
+  const sound = state.monitor && !monitorSuppressed ? getPlayer() : null;
   const now = performance.now();
+  let onsets = 0;
   for (const e of edges) {
     if (e.type === 'on') {
+      onsets++;
       if (sound) {
         sound.liveOn(e.pitch, e.velocity / 127);
         eng.sounded.add(e.pitch);
@@ -113,6 +137,7 @@ function applyEdges(eng: Engine, edges: NoteEdge[]) {
       midiHub().handle([0x80, e.pitch, 0], now, 'mic');
     }
   }
+  if (onsets) patch({ onsets: state.onsets + onsets });
 }
 
 function publish(eng: Engine) {
@@ -147,6 +172,7 @@ export function setMicMonitor(on: boolean) {
     engine.sounded.clear();
     return;
   }
+  if (monitorSuppressed) return;
   const ctx = getAudioContext();
   const held = engine.tracker.reading().held;
   void ctx.resume().then(() => {
@@ -159,13 +185,13 @@ export function setMicMonitor(on: boolean) {
 function fail(e: unknown) {
   const name = e instanceof DOMException ? e.name : '';
   if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
-    patch({ status: 'denied', error: '沒有麥克風權限。請在瀏覽器的網站設定允許麥克風，再按一次。' });
+    patch({ status: 'denied', error: '沒有麥克風權限。請在瀏覽器的網站設定允許麥克風，再按一次。', errorKind: 'denied' });
   } else if (name === 'SecurityError') {
-    patch({ status: 'denied', error: '開啟麥克風需要 HTTPS（或在本機 localhost）。' });
+    patch({ status: 'denied', error: '開啟麥克風需要 HTTPS（或在本機 localhost）。', errorKind: 'insecure' });
   } else if (name === 'NotFoundError' || name === 'OverconstrainedError') {
-    patch({ status: 'off', error: '找不到麥克風。' });
+    patch({ status: 'off', error: '找不到麥克風。', errorKind: 'notFound' });
   } else {
-    patch({ status: 'off', error: '無法開啟麥克風。' });
+    patch({ status: 'off', error: '無法開啟麥克風。', errorKind: 'other' });
   }
 }
 
@@ -173,11 +199,11 @@ function fail(e: unknown) {
 export async function startMic() {
   if (live || state.status === 'requesting') return;
   if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-    patch({ status: 'unsupported', error: '這個瀏覽器沒有麥克風輸入。' });
+    patch({ status: 'unsupported', error: '這個瀏覽器沒有麥克風輸入。', errorKind: 'unsupported' });
     return;
   }
   const my = ++token;
-  patch({ status: 'requesting', error: null });
+  patch({ status: 'requesting', error: null, errorKind: null });
   let stream: MediaStream | null = null;
   try {
     const ctx = getAudioContext();
@@ -221,7 +247,7 @@ export async function startMic() {
     };
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pagehide', stopMic);
-    patch({ status: 'on', error: null, pitch: null, cents: 0, rms: 0, held: null });
+    patch({ status: 'on', error: null, errorKind: null, pitch: null, cents: 0, rms: 0, held: null });
     session.raf = requestAnimationFrame(tick);
   } catch (e) {
     stream?.getTracks().forEach((t) => t.stop());
@@ -257,7 +283,7 @@ export function stopMic() {
   releaseAll();
   engine = null;
   if (state.status !== 'off' || state.pitch != null || state.held != null) {
-    patch({ status: 'off', error: null, pitch: null, cents: 0, rms: 0, held: null });
+    patch({ status: 'off', error: null, errorKind: null, pitch: null, cents: 0, rms: 0, held: null });
   }
 }
 
@@ -271,7 +297,7 @@ if (micMockEnabled()) {
   let release: number | null = null;
   const mock = {
     push(frame: { hz: number | null; rms?: number; confidence?: number; nowMs?: number }) {
-      if (state.status !== 'on') patch({ status: 'on', error: null });
+      if (state.status !== 'on') patch({ status: 'on', error: null, errorKind: null });
       pushFrame({
         hz: frame.hz,
         rms: frame.rms ?? (frame.hz == null ? 0 : 0.08),

@@ -127,10 +127,25 @@ test('找不到的示範曲：友善訊息與回清單的連結', async ({ page 
   await expect(page.getByRole('heading', { name: '找不到這份和弦譜' })).toBeVisible();
 });
 
-test('360px 手機：不會橫向捲動，控制按鈕至少 44px', async ({ page }) => {
+test('360px 手機：第一次先看到開始前準備；之後和弦與播放鍵在第一個畫面裡', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
+  // 第一次：狀態燈在第一個畫面裡，準備卡在播放鍵前面
   await page.goto('/chords/play?demo=twinkle');
+  await expect(page.getByTestId('prepare-status')).toBeInViewport();
+  const cardY = (await page.getByTestId('prepare-card').boundingBox())!.y;
+  expect(cardY).toBeLessThan((await page.getByTestId('cp-play').boundingBox())!.y);
+  const smallInCard = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('.pc-card button, .pc-card a, .pc-status button')]
+      .filter((el) => el.offsetParent !== null)
+      .map((el) => ({ text: el.textContent?.trim().slice(0, 20), w: el.getBoundingClientRect().width, h: el.getBoundingClientRect().height }))
+      .filter((r) => r.w < 44 || r.h < 44),
+  );
+  expect(smallInCard).toEqual([]);
+  // 通過過準備以後（只留一行狀態燈）
+  await page.evaluate(() => localStorage.setItem('yt2midi.stringPrepare', JSON.stringify({ guitar: { passedAt: 1, tune: 'in' } })));
+  await page.reload();
   await expect(page.getByTestId('cp-current')).toHaveText('C');
+  await expect(page.getByTestId('prepare-card')).toHaveCount(0);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
   const small = await page.evaluate(() =>
@@ -190,6 +205,17 @@ test('?id=：讀 IndexedDB 裡的和弦譜；看不懂的和弦顯示但跳過�
   await expect(page.getByTestId('cp-current')).toHaveText('Dm');
   // 彈完會停下來
   await expect(page.getByTestId('cp-status')).toHaveText(/彈完了/, { timeout: 8000 });
+  // 彈完：再練一次、放慢再練（慢一格速度，直接開始）
+  await expect(page.getByTestId('cp-again')).toBeVisible();
+  await expect(page.getByTestId('cp-slower')).toContainText('195 BPM');
+  await page.getByTestId('cp-slower').click();
+  await expect(page.getByTestId('cp-tempo')).toContainText('195');
+  await expect(player(page)).toHaveAttribute('data-playing', 'true');
+  await expect(page.getByTestId('cp-after')).toHaveCount(0);
+  await expect(page.getByTestId('cp-status')).toHaveText(/彈完了/, { timeout: 8000 });
+  await page.getByTestId('cp-again').click();
+  await expect(player(page)).toHaveAttribute('data-playing', 'true');
+  await expect(page.getByTestId('cp-tempo')).toContainText('195');
   await expectNoMidi(page);
 });
 
@@ -200,7 +226,7 @@ test('?id= 的譜裡沒有和弦：說明怎麼寫', async ({ page }) => {
   await expect(page.getByRole('link', { name: '編輯這份和弦譜' })).toHaveAttribute('href', '/chords/edit?id=e2e-empty');
 });
 
-test('360px 播放中：長的譜自動捲動，目前這一行一直在畫面裡', async ({ page }) => {
+test('360px 播放中：長的譜自動捲動，目前這一行一直在畫面裡', { tag: '@slow' }, async ({ page }) => {
   const lines = Array.from({ length: 30 }, (_, i) => `[C]第 ${i + 1} 行[G]歌詞`).join('\n');
   await seedSheet(page, { id: 'e2e-long', title: '很長的歌', text: `{tempo: 240}\n{beats: 1}\n${lines}`, createdAt: 1, updatedAt: 1 });
   await page.evaluate(() => localStorage.setItem('yt2midi.chordPlay', JSON.stringify({ countIn: false })));
@@ -248,8 +274,8 @@ test('和弦聲開關：預設開著，關掉之後記在 yt2midi.chordPlay，�
   const toggle = page.getByRole('button', { name: /^和弦聲/ });
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   // 開關在節拍器旁邊
-  await expect(page.locator('.cp-toggle').nth(1)).toContainText('節拍器聲音');
-  await expect(page.locator('.cp-toggle').nth(2)).toContainText('和弦聲');
+  await expect(page.locator('.cp-settings .cp-toggle').nth(1)).toContainText('節拍器聲音');
+  await expect(page.locator('.cp-settings .cp-toggle').nth(2)).toContainText('和弦聲');
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('yt2midi.chordPlay') ?? '{}'));
@@ -340,12 +366,14 @@ test('360px 試聽中：不會橫向捲動，仍看得到「試聽中」', async
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
-test('首頁：示範曲按鈕打開跟彈，貼上和弦譜打開編輯器', async ({ page }) => {
+test('首頁：示範曲按鈕打開跟彈；開始練習到練習頁，貼上和弦譜打開編輯器', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('link', { name: '開始練示範曲〈小星星〉' }).click();
   await expect(page).toHaveURL(/\/chords\/play\?demo=twinkle$/);
   await expect(page.getByRole('heading', { level: 1, name: '小星星' })).toBeVisible();
   await page.goto('/');
+  await page.locator('main').getByRole('link', { name: '開始練習', exact: true }).click();
+  await expect(page).toHaveURL(/\/chords$/);
   await page.getByRole('link', { name: '貼上和弦譜', exact: true }).click();
   await expect(page).toHaveURL(/\/chords\/edit$/);
 });

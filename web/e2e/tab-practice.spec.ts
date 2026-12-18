@@ -18,6 +18,8 @@ async function setup(page: Page, instrument = 'guitar') {
     if (!sessionStorage.getItem('e2e-init')) {
       sessionStorage.setItem('e2e-init', '1');
       localStorage.setItem('yt2midi.instrument', inst);
+      // 這裡看的是指板上的弦、品和手指：先把指板打開（有 TAB 捲軸時預設收起來）
+      localStorage.setItem('yt2midi.showFretboard', '1');
     }
   }, instrument);
 }
@@ -64,14 +66,16 @@ async function expectMidiOnlyAsFileType(page: Page) {
 }
 
 test.describe('TAB 指彈', () => {
-  test('和弦模式首頁與練習頁有 TAB 指彈的入口', async ({ page }) => {
+  test('練習頁有 TAB 指彈的入口', async ({ page }) => {
     await setup(page);
-    await page.goto('/');
-    await page.getByRole('link', { name: '開始練指彈 →' }).click();
-    await expect(page).toHaveURL(/\/tab$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'TAB 指彈' })).toBeVisible();
     await page.goto('/chords');
-    await expect(page.getByRole('link', { name: '開始練指彈' })).toHaveAttribute('href', '/tab');
+    await page.getByTestId('practice-path-tab').getByRole('link', { name: '先玩示範曲' }).click();
+    await expect(page).toHaveURL(/\/tab\?demo=1$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'TAB 指彈' })).toBeVisible();
+    await expect(page.locator('.song-stage .count')).toHaveText(/歡樂頌/);
+    await page.goto('/chords');
+    await expect(page.getByRole('link', { name: '先玩示範曲' })).toHaveAttribute('href', '/tab?demo=1');
+    await expect(page.getByRole('link', { name: '開自己的譜' })).toHaveAttribute('href', '/tab');
   });
 
   test('MusicXML TAB：TAB 與指板照檔案的弦、品和手指', async ({ page }) => {
@@ -94,13 +98,16 @@ test.describe('TAB 指彈', () => {
     await expect(page.locator('.fretboard-cell.next')).toHaveAttribute('aria-label', 'G3弦 7品');
     await expect(page.locator('.tab-lane, canvas').first()).toBeVisible();
     // 跟彈練習的提示也用檔案的位置
-    await page.getByRole('button', { name: '🎯 跟彈練習' }).click();
+    await page.getByTestId(/^(prepare-start|tab-start)$/).click();
     await expect(page.locator('.practice-hint')).toContainText('G3弦 5品', { timeout: 10_000 });
     await expectMidiOnlyAsFileType(page);
     await shot(page, '02-musicxml');
 
-    // 最近開過的檔案：重新整理之後還在
+    // 網址記住這個檔案（?file=<id>，跟「最近看過」的連結一樣）：重新整理直接打開
+    await expect(page).toHaveURL(/\/tab\?file=/);
     await page.reload();
+    await expect(page.locator('.song-stage .count')).toHaveText('小練習', { timeout: 20_000 });
+    // 最近開過的檔案：重新整理之後還在
     await page.getByRole('button', { name: 'practice.musicxml TAB' }).click();
     await expect(page.locator('.fretboard-cell.target')).toHaveAttribute('aria-label', 'G3弦 5品');
   });

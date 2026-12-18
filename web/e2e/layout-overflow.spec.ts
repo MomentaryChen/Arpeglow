@@ -7,7 +7,7 @@
  */
 import { devices, expect, test, type Page } from '@playwright/test';
 
-const PAGES = ['/', '/midi', '/chords', '/tuner', '/intro'];
+const PAGES = ['/', '/midi', '/chords', '/tuner', '/tab', '/tab?demo=1', '/transcribe', '/intro'];
 
 async function noBackend(page: Page) {
   await page.route('**/api/**', (route) => route.fulfill({ status: 503, json: { error: 'e2e: no backend' } }));
@@ -22,7 +22,7 @@ for (const width of [360, 412]) {
     const { defaultBrowserType: _browser, ...pixel7 } = devices['Pixel 7'];
     test.use({ ...pixel7, viewport: { width, height: 800 } });
 
-    for (const instrument of ['piano', 'guitar']) {
+    for (const instrument of ['piano', 'guitar', 'ukulele']) {
       test(`${instrument} 模式：各頁不會橫向捲動`, async ({ page }) => {
         await noBackend(page);
         await page.addInitScript((inst) => localStorage.setItem('yt2midi.instrument', inst), instrument);
@@ -46,7 +46,7 @@ test('我的和弦譜：譜名 16px 粗體，影片詳細面板的標題不受�
   await page.getByRole('textbox', { name: '和弦譜' }).fill('[C]晚風吹過[G]小小的窗');
   await page.getByRole('button', { name: '儲存', exact: true }).click();
   await expect(page.getByText('已儲存在這台裝置上')).toBeVisible();
-  await page.getByRole('link', { name: '和弦練習' }).click();
+  await page.locator('.chord-crumb').getByRole('link', { name: '練習', exact: true }).click();
 
   const title = page.getByTestId('sheet-item').locator('.sheet-title');
   await expect(title).toHaveText('晚風小站');

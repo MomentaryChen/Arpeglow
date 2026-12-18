@@ -1,5 +1,6 @@
 import type { Db } from './db.js';
 import { writeAudit } from './audit.js';
+import { DEFAULT_SEARCH_TEMPLATES, parseSearchTemplates, TemplateError } from './searchTemplates.js';
 
 /**
  * 線上設定（settings 表）：env 是預設值，資料庫的值優先。
@@ -7,12 +8,14 @@ import { writeAudit } from './audit.js';
  * YOUTUBE_API_KEY、資料庫密碼、ADMIN_TOKEN 不在這裡，介面看不到也改不了。
  */
 
-export type SettingType = 'string' | 'int' | 'date' | 'email';
-export type SettingValue = string | number | null;
+export type SettingType = 'string' | 'int' | 'date' | 'email' | 'json';
+/** json 型別的值是驗證過的物件（例如 searchTemplates） */
+export type SettingValue = string | number | null | Record<string, unknown>;
 
 type Def = {
   key: string;
-  env: string;
+  /** 對應的環境變數；json 型別沒有（只能在後台改） */
+  env?: string;
   label: string;
   description: string;
   type: SettingType;
@@ -21,6 +24,8 @@ type Def = {
   min?: number;
   max?: number;
   maxLen?: number;
+  /** json 型別：驗證並正規化（不合法丟 TemplateError 之類的錯誤，訊息會原樣給管理者看） */
+  parse?: (v: unknown) => Record<string, unknown>;
 };
 
 export const SETTING_DEFS: Def[] = [
@@ -37,6 +42,15 @@ export const SETTING_DEFS: Def[] = [
   { key: 'rateLimitSearchPerMin', env: 'RATE_LIMIT_SEARCH_PER_MIN', label: '每 IP 每分鐘搜尋數', description: '含快取命中；0 = 不限制', type: 'int', live: false, def: 20, min: 0, max: 600 },
   { key: 'rateLimitYoutubePerHour', env: 'RATE_LIMIT_YOUTUBE_PER_HOUR', label: '每 IP 每小時新搜尋數', description: '真的打到 YouTube 的搜尋；0 = 不限制', type: 'int', live: false, def: 10, min: 0, max: 1000 },
   { key: 'rateLimitYoutubePerDay', env: 'RATE_LIMIT_YOUTUBE_PER_DAY', label: '每 IP 每天新搜尋數', description: '真的打到 YouTube 的搜尋；0 = 不限制', type: 'int', live: false, def: 30, min: 0, max: 10000 },
+  {
+    key: 'searchTemplates',
+    label: '搜尋查詢範本',
+    description: '各樂器搜尋時補在歌名後面的字（鋼琴補 midi、吉他與烏克麗麗補樂器與「和弦」），以及比對歌名時忽略的字',
+    type: 'json',
+    live: true,
+    def: DEFAULT_SEARCH_TEMPLATES as unknown as Record<string, unknown>,
+    parse: (v) => parseSearchTemplates(v) as unknown as Record<string, unknown>,
+  },
 ];
 
 const DEFS = new Map(SETTING_DEFS.map((d) => [d.key, d]));
@@ -66,6 +80,7 @@ export class SettingError extends Error {
 }
 
 function envValue(d: Def): SettingValue | undefined {
+  if (!d.env || d.type === 'json') return undefined;
   const raw = process.env[d.env];
   if (raw === undefined || raw === '') return undefined;
   if (d.type === 'int') {
@@ -79,6 +94,14 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function validate(d: Def, v: unknown): SettingValue {
   const bad = (msg: string) => new SettingError('INVALID_VALUE', msg);
+  if (d.type === 'json') {
+    try {
+      return d.parse!(v);
+    } catch (err) {
+      if (err instanceof TemplateError) throw bad(err.message);
+      throw err;
+    }
+  }
   if (d.type === 'int') {
     const n = typeof v === 'number' ? v : typeof v === 'string' && /^-?\d+$/.test(v.trim()) ? Number(v) : NaN;
     if (!Number.isInteger(n)) throw bad('必須是整數');

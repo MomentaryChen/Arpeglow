@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { MAX_DURATION_SEC } from './engine';
-import { browserCaptureEnv, captureMode, ytFileBase, type YtTranscribeTarget } from './ytLink';
+import { startLiveTranscription, type LiveStatus, type LiveTranscription } from './liveTranscribe';
+import { BETA_NOTE, browserCaptureEnv, captureMode, ytFileBase, type YtTranscribeTarget } from './ytLink';
 import {
   extensionForMime,
   fmtElapsed,
@@ -45,7 +46,8 @@ export default function YouTubeCapture({
   target: YtTranscribeTarget;
   /** 轉譜進行中：不能再開始錄 */
   busy: boolean;
-  onCaptured: (file: File) => void;
+  /** live：錄音中已經邊錄邊轉的部分（沒辦法邊錄邊轉時是 null）；交出去後由轉譜頁負責 finish 或 discard */
+  onCaptured: (file: File, live: LiveTranscription | null) => void;
 }) {
   const [env] = useState(browserCaptureEnv);
   const mode = captureMode(env);
@@ -59,10 +61,14 @@ export default function YouTubeCapture({
   const [embedError, setEmbedError] = useState<string | null>(null);
   /** IFrame API 沒載到時，提醒使用者自己按播放 */
   const [manualPlay, setManualPlay] = useState(false);
+  /** 邊錄邊轉的進度；null = 這次沒有邊錄邊轉 */
+  const [liveStatus, setLiveStatus] = useState<LiveStatus | null>(null);
 
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const playerRef = useRef<YtPlayer | null>(null);
   const recRef = useRef<TabRecording | null>(null);
+  /** 還沒交給轉譜頁的邊錄邊轉 */
+  const liveRef = useRef<LiveTranscription | null>(null);
   const aliveRef = useRef(true);
 
   useEffect(() => {
@@ -98,6 +104,8 @@ export default function YouTubeCapture({
       // 離開頁面：停止分享並丟掉錄到的聲音
       recRef.current?.discard();
       recRef.current = null;
+      liveRef.current?.discard();
+      liveRef.current = null;
     };
   }, []);
 
@@ -115,11 +123,18 @@ export default function YouTubeCapture({
     setNotice(null);
     setSource(kind);
     setPhase('asking');
+    setLiveStatus(null);
     let rec: TabRecording;
+    let live: LiveTranscription | null = null;
+    // 錄音器開始前接上邊錄邊轉（也從這時開始載入模型）
+    const attachLive = async (tracks: MediaStreamTrack[]) => {
+      live = await startLiveTranscription(tracks);
+    };
     try {
       // 必須是點擊後第一個非同步動作，前面不能 await 別的東西
-      rec = await (kind === 'tab' ? startTabRecording(LIMIT_SEC) : startMicRecording(LIMIT_SEC));
+      rec = await (kind === 'tab' ? startTabRecording(LIMIT_SEC, attachLive) : startMicRecording(LIMIT_SEC, attachLive));
     } catch (e) {
+      (live as LiveTranscription | null)?.discard();
       if (!aliveRef.current) return;
       setPhase('idle');
       const name = (e as Error).name;
@@ -140,9 +155,16 @@ export default function YouTubeCapture({
     }
     if (!aliveRef.current) {
       rec.discard();
+      (live as LiveTranscription | null)?.discard();
       return;
     }
     recRef.current = rec;
+    const liveNow = live as LiveTranscription | null;
+    liveRef.current = liveNow;
+    if (liveNow) {
+      setLiveStatus({ ready: false, transcribedSec: 0 });
+      liveNow.onStatus = (s) => aliveRef.current && liveRef.current === liveNow && setLiveStatus(s);
+    }
     setPhase('recording');
     setElapsed(0);
     const t0 = performance.now();
@@ -169,8 +191,18 @@ export default function YouTubeCapture({
     clearInterval(tick);
     clearTimeout(playCheck);
     if (recRef.current === rec) recRef.current = null;
-    if (!aliveRef.current) return;
+    if (liveRef.current === liveNow) liveRef.current = null;
+    if (liveNow) {
+      liveNow.onStatus = null;
+      // 錄音停了就不再收聲音（不然模型載入、解碼的這段時間會多收一段靜音）
+      void liveNow.stop();
+    }
+    if (!aliveRef.current) {
+      liveNow?.discard();
+      return;
+    }
     setPhase('idle');
+    setLiveStatus(null);
     setManualPlay(false);
     if (reason !== 'ended') {
       try {
@@ -178,13 +210,14 @@ export default function YouTubeCapture({
       } catch {}
     }
     if (!blob) {
+      liveNow?.discard();
       setError(kind === 'tab' ? NO_TAB_AUDIO : NO_MIC_AUDIO);
       return;
     }
     if (reason === 'limit') {
       setNotice(`錄音已達 ${MAX_DURATION_SEC / 60} 分鐘上限，只轉前 ${fmtElapsed(LIMIT_SEC)} 的部分。`);
     }
-    onCaptured(new File([blob], `${ytFileBase(target)}.${extensionForMime(mimeType)}`, { type: mimeType }));
+    onCaptured(new File([blob], `${ytFileBase(target)}.${extensionForMime(mimeType)}`, { type: mimeType }), liveNow);
   }
 
   const origin = typeof location === 'undefined' ? '' : location.origin;
@@ -193,7 +226,12 @@ export default function YouTubeCapture({
 
   return (
     <section className="tx-card yt-capture" aria-label="錄下 YouTube 影片的聲音">
-      <h2 className="yt-capture-title">▶ {title}</h2>
+      <h2 className="yt-capture-title">
+        ▶ {title} <span className="badge-beta">Beta</span>
+      </h2>
+      <p className="muted small yt-capture-beta">
+        {BETA_NOTE}轉完覺得漏音，可以打開下方「⚙ 進階設定」調低「音符起始門檻」，不用重新錄音。
+      </p>
       <div className="player">
         <iframe
           ref={iframeRef}
@@ -212,6 +250,12 @@ export default function YouTubeCapture({
               <>
                 <span className="yt-capture-rec" role="status">
                   ● {source === 'mic' ? '麥克風錄音中' : '錄音中'} {fmtElapsed(elapsed)}
+                  {liveStatus && (
+                    <span className="yt-capture-live">
+                      {' · '}
+                      {liveStatus.ready ? `已轉譜到 ${fmtElapsed(liveStatus.transcribedSec)}` : '準備邊錄邊轉…'}
+                    </span>
+                  )}
                 </span>
                 <button type="button" className="btn primary" onClick={() => recRef.current?.stop('user')}>
                   ■ 停止並轉譜

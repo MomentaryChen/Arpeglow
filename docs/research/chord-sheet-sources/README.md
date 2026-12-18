@@ -495,6 +495,14 @@ These are weak signals from titles, not from queries. Recommendations:
 The language of the template could follow the input script (Han characters → Mandarin words).
 That is also untested.
 
+**The templates are now editable without a deploy.** Admin → 「設定」 (settings) → 搜尋查詢範本 edits
+the `searchTemplates` setting: for each instrument (piano too) and each input language, the ordered
+words to append with their aliases, and the words ignored when matching titles. The 「試算」 (try it)
+box shows the query a song name would produce, without calling YouTube, so a template from the table
+above can be tried in production by saving it and watching the tiers. Saving an edited template
+gives that instrument new cache keys, so every new search for it spends quota until the cache fills
+again; 「還原預設」 (restore default) returns to the original keys and cache.
+
 ### Quota plan for a real check
 
 The minimal plan below was run later; see [Follow-up: title-only queries](#follow-up-title-only-queries).
