@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { MAX_DURATION_SEC } from './engine';
-import { browserCaptureEnv, captureMode, ytFileBase, type YtTranscribeTarget } from './ytLink';
+import { BETA_NOTE, browserCaptureEnv, captureMode, ytFileBase, type YtTranscribeTarget } from './ytLink';
 import {
   extensionForMime,
   fmtElapsed,
@@ -193,7 +193,12 @@ export default function YouTubeCapture({
 
   return (
     <section className="tx-card yt-capture" aria-label="錄下 YouTube 影片的聲音">
-      <h2 className="yt-capture-title">▶ {title}</h2>
+      <h2 className="yt-capture-title">
+        ▶ {title} <span className="badge-beta">Beta</span>
+      </h2>
+      <p className="muted small yt-capture-beta">
+        {BETA_NOTE}轉完覺得漏音，可以打開下方「⚙ 進階設定」調低「音符起始門檻」，不用重新錄音。
+      </p>
       <div className="player">
         <iframe
           ref={iframeRef}
