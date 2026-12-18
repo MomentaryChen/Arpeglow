@@ -16,6 +16,8 @@ import {
   judgeAlpha,
   judgeLabel,
   judgementsOf,
+  JUDGE_FADE_MS,
+  JUDGE_HOLD_MS,
   JudgeTracker,
   mapSteps,
   type JudgeFx,
@@ -181,6 +183,7 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
   const latest = useRef({ notes, position, pxPerSec, practice, waiting, paused, size, theme, spots, ends, unplaced, showFingers, chords, stepMap, judgements });
   latest.current = { notes, position, pxPerSec, practice, waiting, paused, size, theme, spots, ends, unplaced, showFingers, chords, stepMap, judgements };
   const raf = useRef(0);
+  const clearTimer = useRef(0);
   const tracker = useRef(new JudgeTracker());
   /** 判定區現在顯示的判定（字、爆開的圈） */
   const fx = useRef<JudgeFx | null>(null);
@@ -335,10 +338,21 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
     }
     g.globalAlpha = 1;
 
+    // 判定線：白色的線加一圈紫光（畫在音符下面，停在線上的圓球才看得到品數）
+    const glowW = 22;
+    const lg = g.createLinearGradient(playX - glowW, 0, playX + glowW, 0);
+    lg.addColorStop(0, `rgba(${c.lineGlow},0)`);
+    lg.addColorStop(0.5, `rgba(${c.lineGlow},0.28)`);
+    lg.addColorStop(1, `rgba(${c.lineGlow},0)`);
+    g.fillStyle = lg;
+    g.fillRect(playX - glowW, PAD_TOP - 6, glowW * 2, H - PAD_TOP + 6);
+    g.fillStyle = c.line;
+    g.fillRect(playX - 1.5, PAD_TOP - 6, 3, H - PAD_TOP + 6);
+
     const barH = Math.max(5, Math.min(10, orbR * 0.42));
     const fretFont = `800 ${Math.round(orbR * 0.95)}px system-ui`;
-    const badgeR = Math.max(6, Math.round(orbR * 0.42));
-    const badgeFont = `700 ${Math.max(9, Math.round(badgeR * 1.25))}px system-ui`;
+    const badgeR = Math.max(8, Math.round(orbR * 0.45));
+    const badgeFont = `700 ${Math.max(11, Math.round(badgeR * 1.3))}px system-ui`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
 
@@ -476,17 +490,6 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
     }
     g.globalAlpha = 1;
 
-    // 判定線：白色的線加一圈紫光
-    const glowW = 22;
-    const lg = g.createLinearGradient(playX - glowW, 0, playX + glowW, 0);
-    lg.addColorStop(0, `rgba(${c.lineGlow},0)`);
-    lg.addColorStop(0.5, `rgba(${c.lineGlow},0.28)`);
-    lg.addColorStop(1, `rgba(${c.lineGlow},0)`);
-    g.fillStyle = lg;
-    g.fillRect(playX - glowW, PAD_TOP - 6, glowW * 2, H - PAD_TOP + 6);
-    g.fillStyle = c.line;
-    g.fillRect(playX - 1.5, PAD_TOP - 6, 3, H - PAD_TOP + 6);
-
     // 判定：爆開的圈（彈中才有，減少動態效果時不放）、判定字與時間差
     const judgeRows = (index: number) => {
       const ys: number[] = [];
@@ -593,13 +596,26 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
         drawRef.current(t);
       });
     }
+    // 減少動態效果：不一格一格淡出，判定字停完後重畫一次把它收掉
+    if (still && fxLive(fx.current, now) && !clearTimer.current) {
+      clearTimer.current = window.setTimeout(() => {
+        clearTimer.current = 0;
+        drawRef.current(performance.now());
+      }, JUDGE_HOLD_MS + JUDGE_FADE_MS - (now - fx.current!.at) + 20);
+    }
   };
 
   useEffect(() => {
     drawRef.current(performance.now());
   });
 
-  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(raf.current);
+      clearTimeout(clearTimer.current);
+    },
+    [],
+  );
 
   const instName = instrument === 'guitar' ? '吉他' : '烏克麗麗';
   return (

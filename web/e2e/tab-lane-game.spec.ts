@@ -40,12 +40,14 @@ test('等待模式：彈完一組顯示「彈對」，沒有時間差', async ({
   if (SHOTS) await lane.screenshot({ path: `${SHOTS}/wait-guitar-dark.png` });
 });
 
-test('減少動態效果：判定字照樣顯示', async ({ page }) => {
+test('減少動態效果：判定字照樣顯示，停完後收掉', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1280, height: 520 });
   await page.goto('/dev/tab-lane-game.html?inst=guitar&theme=dark&mode=rhythm');
   await expect(page.locator('.tab-lane')).toHaveAttribute('data-judge', 'onTime', { timeout: 20_000 });
   if (SHOTS) await page.locator('.tab-lane').screenshot({ path: `${SHOTS}/rhythm-guitar-reduced.png` });
+  // 不一格一格淡出，但停完後還是會收掉
+  await expect(page.locator('.tab-lane')).toHaveAttribute('data-judge', '', { timeout: 5_000 });
 });
 
 test('手機寬（360px）：判定字改放在判定線上方，開關不被裁掉', async ({ page }) => {
