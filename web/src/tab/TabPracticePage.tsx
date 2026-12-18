@@ -105,7 +105,9 @@ export default function TabPracticePage() {
   const reading = probeFromMicPitch(mic);
   const probe: PrepareProbe = { ...reading, start: startMic, stop: stopMic };
   const prepInstrument: PrepareInstrument = instrument ?? 'guitar';
-  const prep = usePrepare(prepInstrument, { playing: false, micOn: reading.status === 'on', micError: !!reading.error });
+  /** 練習台在播放或跟彈：喇叭的聲音不算撥空弦的測試 */
+  const [stageRunning, setStageRunning] = useState(false);
+  const prep = usePrepare(prepInstrument, { playing: false, micOn: reading.status === 'on' && !stageRunning, micError: !!reading.error });
   usePrepareTest(prep, probe);
 
   // 離開頁面就關掉麥克風
@@ -424,6 +426,7 @@ export default function TabPracticePage() {
     prepareOpen: prep.view === 'full',
     noMic: prep.watchOnly || (!!reading.error && reading.status !== 'on'),
     openPrepare: () => openPrepareCard(prep),
+    onRunning: setStageRunning,
   };
 
   const demoButton = (big: boolean) => (

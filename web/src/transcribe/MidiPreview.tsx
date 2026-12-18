@@ -95,6 +95,8 @@ export interface StringStage {
   noMic: boolean;
   /** 打開準備卡（節奏模式沒有麥克風時的說明裡用） */
   openPrepare: () => void;
+  /** 播放或跟彈在走（喇叭有聲音）：準備卡這時不拿麥克風聽到的當測試 */
+  onRunning?: (running: boolean) => void;
 }
 
 export interface StartScreen {
@@ -541,6 +543,10 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [practice.running, practice.pulseAnchor, backingNotes, duration, playRate]);
   const running = playing || practice.running;
+  const onRunningRef = useRef(stringStage?.onRunning);
+  onRunningRef.current = stringStage?.onRunning;
+  useEffect(() => onRunningRef.current?.(running), [running]);
+  useEffect(() => () => onRunningRef.current?.(false), []);
 
   useEffect(() => {
     const onChange = () => setFull(document.fullscreenElement === stageRef.current);
@@ -920,141 +926,9 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     </label>
   );
 
-  /** 播放列、檢視開關、樂器：平常排在舞台上面，專注版面整組搬進 ⚙ 設定抽屜（同一份，不會出現兩次） */
-  const controls = (
+  /** 播放列與檢視列。TAB 指彈頁放在舞台下面（練習台是主畫面），其他頁在舞台上面 */
+  const transport = (
     <>
-      {stringStart && (
-        // TAB 指彈頁：狀態燈 → 練法與模式 → 開始前準備卡（打開時它的「開始練習」就是開始鍵）或開始鍵
-        <div className="string-start" data-testid="string-start">
-          {stringStart.status}
-          {!practice.on && (
-            <div className="practice-pick string-start-setup">
-              <PracticeSetup state={practice} />
-            </div>
-          )}
-          {stringStart.prepare({ start: startStrings, watch: watchStrings })}
-          {!practice.on && !stringStart.prepareOpen && (
-            <div className="string-start-go">
-              <button
-                type="button"
-                className="btn primary lg"
-                onClick={startStrings}
-                data-testid="tab-start"
-                title={practice.mode === 'rhythm' ? '照速度往下走，用麥克風聽你彈，判早、準、晚' : '停在下一組，等你彈對才往下（麥克風聽，或點指板）'}
-              >
-                {practice.counting ? '取消預備拍' : `▶ 開始練習（${practice.mode === 'rhythm' ? '節奏' : '等待'}）`}
-              </button>
-              <span className="muted small">
-                {practice.counting
-                  ? '預備拍…'
-                  : practice.mode === 'rhythm'
-                    ? '不停下來，照拍子往下走，用麥克風判早、準、晚'
-                    : '停在下一組，等你彈對才往下；沒有麥克風也能點指板'}
-              </span>
-            </div>
-          )}
-          {!practice.on && practice.mode === 'rhythm' && stringStart.noMic && (
-            <p className="small string-start-note" role="note" data-testid="tab-rhythm-needs-mic">
-              節奏模式要用麥克風聽你彈，現在是只看不判定。
-              <button type="button" className="link-btn" onClick={stringStart.openPrepare}>
-                開麥克風
-              </button>
-              ，或改用「等待」模式（點指板也能彈）。
-            </p>
-          )}
-        </div>
-      )}
-      {startScreen && !practice.on ? (
-        <div className="start-screen" role="group" aria-label="開始練習">
-          <div className="start-modes">
-            <button
-              type="button"
-              className={`start-mode start-learn${practice.mode === 'wait' ? ' last' : ''}`}
-              onClick={() => startAs('wait')}
-              disabled={practice.counting}
-            >
-              <span className="start-mode-title">學（等待）</span>
-              <span className="start-mode-hint">停在下一組，等你彈對才往下</span>
-            </button>
-            <button
-              type="button"
-              className={`start-mode start-test${practice.mode === 'rhythm' ? ' last' : ''}`}
-              onClick={() => startAs('rhythm')}
-              disabled={practice.counting || startScreen.mic}
-            >
-              <span className="start-mode-title">考（節奏）</span>
-              <span className="start-mode-hint">不停下來，照拍子往下走，判早、準、晚</span>
-            </button>
-          </div>
-          {practice.counting && (
-            <p className="start-counting small" role="status">
-              預備拍…{' '}
-              <button type="button" className="btn small" onClick={practice.start}>
-                取消預備拍
-              </button>
-            </p>
-          )}
-          {startScreen.mic && (
-            <p className="muted small">
-              用麥克風時「考（節奏）」不能判定：麥克風聽音高有延遲，抓不準早晚。要考節奏請接琴，或
-              <button type="button" className="link-btn" onClick={startScreen.changeInput}>
-                換輸入
-              </button>
-              。
-            </p>
-          )}
-          <div className="start-options">
-            <HandPicker state={practice} />
-            <span className="setup-pair" role="group" aria-label="開始速度">
-              <span className="tool-label">速度</span>
-              <span className="stage-step">
-                <button type="button" onClick={() => stepRate(-1)} disabled={rateIdx <= 0} aria-label="放慢">
-                  －
-                </button>
-                <span className="step-value">{rateText(rate)}</span>
-                <button type="button" onClick={() => stepRate(1)} disabled={rateIdx >= PLAYBACK_RATES.length - 1} aria-label="加快">
-                  ＋
-                </button>
-              </span>
-            </span>
-            {!startScreen.mic && (
-              <details className="start-rhythm-settings">
-                <summary className="small">考（節奏）的設定：判定、伴奏、延遲校準</summary>
-                <RhythmSettings state={practice} />
-              </details>
-            )}
-          </div>
-          <p className="muted small start-remember">這首的手、速度和上次選的學或考會記在這台裝置，下次開這首照舊。</p>
-          {startScreen.trial && (
-            <p className="practice-trial-note small" role="note">
-              <span className="trial-badge">試玩</span> 現在用螢幕鍵盤或電腦鍵盤彈：可以練，但成績不記錄（不存分數、段落熟練度與練習紀錄）。接上琴或用麥克風彈才會記錄。
-            </p>
-          )}
-        </div>
-      ) : (
-        setupOnTop && (
-          // 練哪隻手與模式放在最上面自己一列（鋼琴練習頁）：切換時下面的按鈕不會跑位
-          <div className="practice-pick">
-            <PracticeSetup state={practice} />
-          </div>
-        )
-      )}
-      {stringInstrument && (
-        <div className="practice-pick">
-          <span className="muted small fingering-source" role="status">
-            {practice.fileFingering
-              ? practice.fileFingers
-                ? '弦、品和手指照檔案'
-                : '弦與品照檔案，手指由程式推算'
-              : fingeringFor && semitones !== 0 ? '已移調，指法由程式推算' : '指法由程式推算'}
-          </span>
-          {unplacedCount > 0 && (
-            <span className="muted small" role="status">
-              有 {unplacedCount} 個音跟同時的音在{instrumentName}上一起按不下去，TAB 上用 ✕ 標出（照樣要彈，可以分開按）。
-            </span>
-          )}
-        </div>
-      )}
       <div className="player-bar">
         <div className="player-main">
         <button className="play" onClick={togglePlay} aria-label={running ? '暫停' : '播放'}>
@@ -1356,6 +1230,144 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
       </div>
     </>
   );
+  /** 播放列、檢視開關、樂器：平常排在舞台上面，專注版面整組搬進 ⚙ 設定抽屜（同一份，不會出現兩次） */
+  const controls = (
+    <>
+      {stringStart && (
+        // TAB 指彈頁：狀態燈 → 練法與模式 → 開始前準備卡（打開時它的「開始練習」就是開始鍵）或開始鍵
+        <div className="string-start" data-testid="string-start">
+          {stringStart.status}
+          {!practice.on && (
+            <div className="practice-pick string-start-setup">
+              <PracticeSetup state={practice} />
+            </div>
+          )}
+          {stringStart.prepare({ start: startStrings, watch: watchStrings })}
+          {!practice.on && !stringStart.prepareOpen && (
+            <div className="string-start-go">
+              <button
+                type="button"
+                className="btn primary lg"
+                onClick={startStrings}
+                data-testid="tab-start"
+                title={practice.mode === 'rhythm' ? '照速度往下走，用麥克風聽你彈，判早、準、晚' : '停在下一組，等你彈對才往下（麥克風聽，或點指板）'}
+              >
+                {practice.counting ? '取消預備拍' : `▶ 開始練習（${practice.mode === 'rhythm' ? '節奏' : '等待'}）`}
+              </button>
+              <span className="muted small">
+                {practice.counting
+                  ? '預備拍…'
+                  : practice.mode === 'rhythm'
+                    ? '不停下來，照拍子往下走，用麥克風判早、準、晚'
+                    : '停在下一組，等你彈對才往下；沒有麥克風也能點指板'}
+              </span>
+            </div>
+          )}
+          {!practice.on && practice.mode === 'rhythm' && stringStart.noMic && (
+            <p className="small string-start-note" role="note" data-testid="tab-rhythm-needs-mic">
+              節奏模式要用麥克風聽你彈，現在是只看不判定。
+              <button type="button" className="link-btn" onClick={stringStart.openPrepare}>
+                開麥克風
+              </button>
+              ，或改用「等待」模式（點指板也能彈）。
+            </p>
+          )}
+        </div>
+      )}
+      {startScreen && !practice.on ? (
+        <div className="start-screen" role="group" aria-label="開始練習">
+          <div className="start-modes">
+            <button
+              type="button"
+              className={`start-mode start-learn${practice.mode === 'wait' ? ' last' : ''}`}
+              onClick={() => startAs('wait')}
+              disabled={practice.counting}
+            >
+              <span className="start-mode-title">學（等待）</span>
+              <span className="start-mode-hint">停在下一組，等你彈對才往下</span>
+            </button>
+            <button
+              type="button"
+              className={`start-mode start-test${practice.mode === 'rhythm' ? ' last' : ''}`}
+              onClick={() => startAs('rhythm')}
+              disabled={practice.counting || startScreen.mic}
+            >
+              <span className="start-mode-title">考（節奏）</span>
+              <span className="start-mode-hint">不停下來，照拍子往下走，判早、準、晚</span>
+            </button>
+          </div>
+          {practice.counting && (
+            <p className="start-counting small" role="status">
+              預備拍…{' '}
+              <button type="button" className="btn small" onClick={practice.start}>
+                取消預備拍
+              </button>
+            </p>
+          )}
+          {startScreen.mic && (
+            <p className="muted small">
+              用麥克風時「考（節奏）」不能判定：麥克風聽音高有延遲，抓不準早晚。要考節奏請接琴，或
+              <button type="button" className="link-btn" onClick={startScreen.changeInput}>
+                換輸入
+              </button>
+              。
+            </p>
+          )}
+          <div className="start-options">
+            <HandPicker state={practice} />
+            <span className="setup-pair" role="group" aria-label="開始速度">
+              <span className="tool-label">速度</span>
+              <span className="stage-step">
+                <button type="button" onClick={() => stepRate(-1)} disabled={rateIdx <= 0} aria-label="放慢">
+                  －
+                </button>
+                <span className="step-value">{rateText(rate)}</span>
+                <button type="button" onClick={() => stepRate(1)} disabled={rateIdx >= PLAYBACK_RATES.length - 1} aria-label="加快">
+                  ＋
+                </button>
+              </span>
+            </span>
+            {!startScreen.mic && (
+              <details className="start-rhythm-settings">
+                <summary className="small">考（節奏）的設定：判定、伴奏、延遲校準</summary>
+                <RhythmSettings state={practice} />
+              </details>
+            )}
+          </div>
+          <p className="muted small start-remember">這首的手、速度和上次選的學或考會記在這台裝置，下次開這首照舊。</p>
+          {startScreen.trial && (
+            <p className="practice-trial-note small" role="note">
+              <span className="trial-badge">試玩</span> 現在用螢幕鍵盤或電腦鍵盤彈：可以練，但成績不記錄（不存分數、段落熟練度與練習紀錄）。接上琴或用麥克風彈才會記錄。
+            </p>
+          )}
+        </div>
+      ) : (
+        setupOnTop && (
+          // 練哪隻手與模式放在最上面自己一列（鋼琴練習頁）：切換時下面的按鈕不會跑位
+          <div className="practice-pick">
+            <PracticeSetup state={practice} />
+          </div>
+        )
+      )}
+      {stringInstrument && (
+        <div className="practice-pick">
+          <span className="muted small fingering-source" role="status">
+            {practice.fileFingering
+              ? practice.fileFingers
+                ? '弦、品和手指照檔案'
+                : '弦與品照檔案，手指由程式推算'
+              : fingeringFor && semitones !== 0 ? '已移調，指法由程式推算' : '指法由程式推算'}
+          </span>
+          {unplacedCount > 0 && (
+            <span className="muted small" role="status">
+              有 {unplacedCount} 個音跟同時的音在{instrumentName}上一起按不下去，TAB 上用 ✕ 標出（照樣要彈，可以分開按）。
+            </span>
+          )}
+        </div>
+      )}
+      {!stringStart && transport}
+    </>
+  );
   const staffEl = (
     <Suspense fallback={<div className="roll staff staff-loading muted small">載入五線譜…</div>}>
       <StaffView
@@ -1568,6 +1580,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
       </div>
       </div>
       </div>
+      {stringStart && transport}
       {focus && (
         // 設定抽屜：原本舞台上面那幾列與練習列整組搬進來。showModal 讓焦點留在裡面，Esc 關掉後焦點回到 ⚙
         <dialog ref={drawerRef} className="focus-drawer" aria-label="練習設定" onClose={closeDrawer}>
