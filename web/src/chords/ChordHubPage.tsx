@@ -284,7 +284,7 @@ function TabPathCard({ variant }: { variant: 'pair' | 'mini' }) {
       </section>
     );
   return (
-    <section className="chord-demo chord-tab practice-path practice-path-pair" aria-labelledby="tab-path-title" data-testid="practice-path-tab">
+    <section className="chord-demo practice-path practice-path-pair" aria-labelledby="tab-path-title" data-testid="practice-path-tab">
       <div className="chord-demo-body">
         <span className="chord-demo-tag">指彈</span>
         <h2 id="tab-path-title">TAB 指彈</h2>
