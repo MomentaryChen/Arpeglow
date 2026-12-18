@@ -72,6 +72,7 @@ test('用接上的琴（假琴）跟彈右手：彈錯一個音，成績 80%，�
   await openSong(page, '/midi?midimock');
   // 選過接上的琴：按「學」就在這次點擊裡連線，只有一台琴時直接用它開始
   await startPractice(page);
+  await expect(chooser(page)).toHaveCount(0);
   await expect(page.locator('.input-light.on')).toContainText('鋼琴：模擬鋼琴（開發用）');
   await expect(bar(page).locator('.trial-badge')).toHaveCount(0);
 

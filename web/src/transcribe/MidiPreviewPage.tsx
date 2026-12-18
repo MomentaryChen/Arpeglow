@@ -115,8 +115,8 @@ export default function MidiPreviewPage() {
   }
 
   /**
-   * 使用者自己選了一首：開始畫面在畫面下半部以下（清單長、窄螢幕）才捲過去，一次跳到、不用平滑捲動
-   * （平滑捲動時畫面會在滑鼠或手指底下移動，按著的螢幕琴鍵會被當成滑走而放開）
+   * 使用者自己選了一首：開始畫面在畫面下半部以下（清單長、窄螢幕）才捲過去，一次跳到。
+   * 不用平滑捲動，免得開始練習時畫面還在移動
    */
   function showStage() {
     requestAnimationFrame(() => {
@@ -127,6 +127,8 @@ export default function MidiPreviewPage() {
 
   /** 選好輸入（琴按了一個鍵、麥克風聽到一個音、按了試玩）：記下來，剛才按的學或考接著開始 */
   function chooseInput(c: PianoInput) {
+    // 從麥克風換成別的：按「學」時開的麥克風也要關掉（不在用的輸入不留著聽）
+    if (c !== 'mic') stopMic();
     savePianoInput(c);
     setInput(c);
     setChooserOpen(false);
