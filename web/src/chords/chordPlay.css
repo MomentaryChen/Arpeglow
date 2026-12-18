@@ -1,16 +1,19 @@
 /* 和弦跟彈（/chords/play）。手機優先：放在譜架上、手不碰螢幕也看得清楚。
-   顏色只用主題變數；不在和弦模式（例如鋼琴模式的人點進來）也用琥珀色，跟和弦模式首頁一致 */
+   顏色只用主題變數：在和弦模式時直接沿用 .app 的樂器主色（吉他琥珀、烏克麗麗扶桑花紫）；
+   不在和弦模式（例如鋼琴模式的人點進來）才在這裡補上琥珀色，避免跟彈頁變成鋼琴紫 */
 .cp-root {
+  max-width: 1180px;
+  margin: 8px auto 24px;
+  min-width: 0;
+}
+.app:not([data-mode='chords']) .cp-root {
   --accent: #f2a541;
   --accent-hover: #f6b65c;
   --accent-soft: rgba(242, 165, 65, 0.16);
   --accent-text: #f6b65c;
   --on-accent: #1a1206;
-  max-width: 1180px;
-  margin: 8px auto 24px;
-  min-width: 0;
 }
-[data-theme='light'] .cp-root {
+[data-theme='light'] .app:not([data-mode='chords']) .cp-root {
   --accent: #c77800;
   --accent-hover: #d98a12;
   --accent-soft: rgba(199, 120, 0, 0.12);

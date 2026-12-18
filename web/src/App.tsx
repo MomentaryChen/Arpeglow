@@ -419,7 +419,7 @@ function PublicApp() {
   );
 
   return (
-    <div className="app" data-mode={profile.mode}>
+    <div className="app" data-mode={profile.mode} data-instrument={profile.id}>
       <header className="topbar">
         <div className="container topbar-inner">
           <a href="/" className="brand" onClick={(e) => (e.preventDefault(), goHome())}>
