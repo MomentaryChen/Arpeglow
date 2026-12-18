@@ -10,6 +10,7 @@ import { Db } from './db.js';
 import { Catalog } from './catalog.js';
 import { Audit } from './audit.js';
 import { Settings } from './settings.js';
+import { applySearchTemplates } from './searchTemplates.js';
 import { registerAdmin } from './admin.js';
 import { errorHandler } from './errors.js';
 import { ajvOptions, allowEmptyJsonBody } from './http.js';
@@ -109,7 +110,11 @@ const limits = {
 const quota = new QuotaGuard(settings.getInt('dailyYoutubeSearchBudget'));
 settings.onChange((key, value) => {
   if (key === 'dailyYoutubeSearchBudget') quota.setBudget(Number(value));
+  // 搜尋查詢範本（後台可以改）：改了立刻套用；範本版本會進快取 key，不會沿用舊查詢的結果
+  if (key === 'searchTemplates') applySearchTemplates(value);
 });
+// settings.load() 在上面已經跑過（那時還沒註冊 onChange），這裡補套用一次
+applySearchTemplates(settings.get('searchTemplates'));
 
 // 錯誤一律在這裡轉成 { error, message? }：LimitError、AppError、資料庫 / YouTube 的既有錯誤、Fastify 的 4xx
 app.setErrorHandler(errorHandler);

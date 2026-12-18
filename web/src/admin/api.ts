@@ -13,6 +13,9 @@ import type {
   Report,
   ResolveResult,
   SettingItem,
+  SearchTemplates,
+  TemplateInstrument,
+  TemplatePreview,
   SettingsResponse,
   Stats,
   StatsInstrument,
@@ -155,8 +158,11 @@ export const adminApi = {
 
   // ---- 設定 ----
   settings: () => request<SettingsResponse>('GET', '/api/admin/settings'),
-  updateSetting: (key: string, value: string | number) =>
+  updateSetting: (key: string, value: string | number | SearchTemplates) =>
     request<SettingItem>('PUT', `/api/admin/settings/${enc(key)}`, { value }),
+  /** 搜尋查詢範本試算：不打 YouTube；templates 不給 = 用目前生效的範本 */
+  previewSearchTemplate: (instrument: TemplateInstrument, input: string, templates?: SearchTemplates) =>
+    request<TemplatePreview>('POST', '/api/admin/search-templates/preview', { instrument, input, templates }),
   resetSetting: (key: string) => request<SettingItem>('DELETE', `/api/admin/settings/${enc(key)}`),
 
   // ---- 使用者帳號：下架通知與停用（docs/account-sync-design.md §10.1）----

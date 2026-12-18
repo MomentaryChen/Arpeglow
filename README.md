@@ -810,9 +810,15 @@ not read or write the catalog, which holds MIDI videos.
 
 **Query.** Input with CJK characters gets `<q> 吉他 和弦` / `<q> 烏克麗麗 和弦` (guitar / ukulele,
 chords); other input gets `<q> guitar chords` / `<q> ukulele chords`. A word the user already typed
-(吉他, guitar, 烏克麗麗, ukulele, uke, 和弦, chords) is not added again. The templates are one table,
-`CHORD_TEMPLATES`, so they can be swapped after a real-query check. The cache key is
-`v5:<instrument>:<query>|<pageToken>`; piano keys have no instrument part. Usage events log the
+(吉他, guitar, 烏克麗麗, ukulele, uke, 和弦, chords) is not added again. The templates for all three
+instruments, including piano's ` midi`, are editable in admin → 「設定」 (settings) → 搜尋查詢範本
+(the `searchTemplates` setting, `server/src/searchTemplates.ts`): per instrument and input language,
+the ordered words to append with their aliases, plus the words ignored when matching titles. Admins
+type plain words; the server builds the regexes. 「試算」 (try it) shows the resulting query without
+calling YouTube. The cache key is `v5:<instrument>:<query>|<pageToken>`; piano keys have no
+instrument part. While an instrument's template equals the built-in default its queries and keys are
+exactly as before; an edited template adds `@<hash>:` after the instrument part, so old results are
+not reused. Usage events log the
 user's own text, as for piano, plus the instrument (`events.instrument`, migration
 `005_events_instrument.sql`): search events record the instrument profile the search used, page views
 the site's instrument mode at the time. Rows from before the column are `NULL`, shown as 「未記錄」

@@ -59,21 +59,45 @@ export interface AuditPage {
 
 // ---------- 設定 ----------
 
-export type SettingType = 'string' | 'int' | 'date' | 'email';
+export type SettingType = 'string' | 'int' | 'date' | 'email' | 'json';
+/** json 型別（searchTemplates）的值是物件 */
+export type SettingValue = string | number | null | Record<string, unknown>;
 
 export interface SettingItem {
   key: string;
   label: string;
   description: string;
   type: SettingType;
-  value: string | number | null;
-  default: string | number | null;
+  value: SettingValue;
+  default: SettingValue;
   source: 'db' | 'env' | 'default';
   live: boolean;
   min?: number;
   max?: number;
   updatedAt: string | null;
   updatedBy: string | null;
+}
+
+// ---------- 搜尋查詢範本（server/src/searchTemplates.ts） ----------
+
+export type TemplateInstrument = 'piano' | 'guitar' | 'ukulele';
+export type TemplateLang = 'zh' | 'en';
+export interface TemplateWord {
+  word: string;
+  aliases: string[];
+}
+export interface InstrumentTemplate {
+  append: Record<TemplateLang, TemplateWord[]>;
+  ignore: string[];
+}
+export type SearchTemplates = Record<TemplateInstrument, InstrumentTemplate>;
+export interface TemplatePreview {
+  instrument: TemplateInstrument;
+  lang: TemplateLang;
+  query: string;
+  liveQuery: string;
+  terms: string[];
+  isDefault: boolean;
 }
 
 export interface SettingsResponse {
