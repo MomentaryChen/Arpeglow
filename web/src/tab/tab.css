@@ -28,3 +28,6 @@
   .tab-open.with-recent { grid-template-columns: minmax(0, 1fr); }
 }
 .tab-mic { margin-top: 14px; }
+/* 開檔區下方：沒有譜時自己轉譜（/transcribe） */
+.tab-transcribe { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 14px 0 0; }
+.tab-transcribe .muted { flex: 1 1 220px; min-width: 0; }

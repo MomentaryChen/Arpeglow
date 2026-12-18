@@ -28,6 +28,35 @@ export function ytTranscribeHref(videoId: string, title: string): string {
   return `/transcribe?${params.toString()}`;
 }
 
+/**
+ * 使用者貼上的 YouTube 網址（或 11 碼影片 ID）→ 影片 ID；認不出來回 null。
+ * 支援 youtube.com/watch?v=、youtu.be/、/shorts/、/embed/、/live/，m.、music. 與 youtube-nocookie.com；沒寫 https:// 也可以。
+ * 與伺服器的 parseVideoId（server/src/youtube.ts）認得的格式相同。
+ */
+export function parseYouTubeInput(input: string): string | null {
+  const s = input.trim();
+  if (isVideoId(s)) return s;
+  let u: URL;
+  try {
+    u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(s) ? s : `https://${s}`);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+  const host = u.hostname.toLowerCase().replace(/^(www|m|music)\./, '');
+  if (host === 'youtu.be') {
+    const m = u.pathname.match(/^\/([A-Za-z0-9_-]{11})(?:\/|$)/);
+    return m ? m[1] : null;
+  }
+  if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+    const v = u.searchParams.get('v');
+    if (v && isVideoId(v)) return v;
+    const m = u.pathname.match(/^\/(?:shorts|embed|live)\/([A-Za-z0-9_-]{11})(?:\/|$)/);
+    if (m) return m[1];
+  }
+  return null;
+}
+
 /** 讀 location.search；沒有或 ID 不合法就回 null */
 export function parseYtTranscribe(search: string): YtTranscribeTarget | null {
   const params = new URLSearchParams(search);
