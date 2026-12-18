@@ -27,6 +27,7 @@ import { getProfile, type ProfileId } from '@arpeglow/midi-core/instrumentProfil
 import { InstrumentMenu } from './components/InstrumentMenu';
 import { InstrumentPicker } from './components/InstrumentPicker';
 import { ModeGate } from './components/ModeGate';
+import { ConsentTerms } from './components/ConsentTerms';
 import { AccountMenu } from './account/AccountMenu';
 import { recordOpen } from './history/record';
 
@@ -724,21 +725,7 @@ function PublicApp() {
               即將搜尋：<strong>{pendingQuery}</strong>
             </p>
             <p>{config.siteName} 使用 YouTube API 服務搜尋影片。開始使用前，請閱讀並同意：</p>
-            <ul>
-              <li>
-                本站<Link to="/terms">服務條款</Link>，以及{' '}
-                <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">
-                  YouTube 服務條款
-                </a>
-              </li>
-              <li>
-                本站<Link to="/privacy">隱私權政策</Link>，以及{' '}
-                <a href="http://www.google.com/policies/privacy" target="_blank" rel="noreferrer">
-                  Google 隱私權政策
-                </a>
-              </li>
-            </ul>
-            <p className="muted small">本站會在你的瀏覽器儲存一組匿名 ID，並記錄搜尋與點擊，用於統計使用情況。這個選擇只需要做一次。</p>
+            <ConsentTerms />
             <div className="actions">
               <button onClick={() => setPendingQuery(null)}>取消</button>
               <button className="primary" onClick={agree}>

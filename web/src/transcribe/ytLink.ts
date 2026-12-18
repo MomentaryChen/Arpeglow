@@ -133,3 +133,19 @@ export function browserCaptureEnv(): CaptureEnv {
  * （預設門檻依乾淨的鋼琴錄音調整，快速琶音、踏板殘響裡的音容易被刷掉）。影片詳細的入口與轉譜頁共用這段說明。
  */
 export const BETA_NOTE = 'Beta 功能：要播完整首影片才能轉，轉出的音符可能比原曲少。';
+
+/**
+ * /transcribe?yt= 的錄影片聲音卡片要不要開：嵌入 YouTube 播放器前要先同意（跟首頁搜尋同一份同意）。
+ * - none：網址沒有影片
+ * - pending：還不知道有沒有同意（讀設定中）：什麼都不顯示，也不載入 YouTube
+ * - consent：還沒同意，先顯示同意步驟
+ * - capture：已同意，開卡片
+ * 貼上的網址、分享的連結、從搜尋結果點過來的都走這裡，鋼琴、吉他、烏克麗麗模式一樣。
+ */
+export type CaptureGate = 'none' | 'pending' | 'consent' | 'capture';
+
+export function captureGate(target: YtTranscribeTarget | null, consented: boolean | null): CaptureGate {
+  if (!target) return 'none';
+  if (consented === null) return 'pending';
+  return consented ? 'capture' : 'consent';
+}

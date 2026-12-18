@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canCaptureTabAudio, captureMode, parseYouTubeInput, parseYtTranscribe, ytFileBase, ytTranscribeHref } from './ytLink';
+import { canCaptureTabAudio, captureGate, captureMode, parseYouTubeInput, parseYtTranscribe, ytFileBase, ytTranscribeHref } from './ytLink';
 
 test('網址來回：產生的連結讀得回同一部影片與曲名', () => {
   const href = ytTranscribeHref('dQw4w9WgXcQ', '  夜曲 Nocturne Op.9 & No.2 ');
@@ -89,4 +89,16 @@ test('貼上的不是 YouTube 影片：回 null', () => {
   ]) {
     assert.equal(parseYouTubeInput(input), null, input);
   }
+});
+
+test('錄影片聲音的卡片：還沒同意先問，不知道同意狀態時什麼都不開，同意後才開', () => {
+  const target = parseYtTranscribe('?yt=dQw4w9WgXcQ');
+  assert.equal(captureGate(null, true), 'none');
+  assert.equal(captureGate(null, false), 'none');
+  assert.equal(captureGate(target, null), 'pending');
+  assert.equal(captureGate(target, false), 'consent');
+  assert.equal(captureGate(target, true), 'capture');
+  // 貼上的網址走同一條：轉成 /transcribe?yt= 再判斷
+  const pasted = parseYtTranscribe(ytTranscribeHref(parseYouTubeInput('youtu.be/dQw4w9WgXcQ')!, '').split('?')[1]);
+  assert.equal(captureGate(pasted, false), 'consent');
 });

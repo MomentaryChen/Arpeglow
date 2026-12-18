@@ -635,6 +635,11 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 }
 .yt-link-row input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .yt-link-row input[aria-invalid='true'] { border-color: var(--danger-text); }
+/* 還沒同意就開了 /transcribe?yt=：先同意才嵌入影片 */
+.yt-consent h2 { margin: 0 0 8px; font-size: 20px; }
+.yt-consent p { line-height: 1.7; overflow-wrap: anywhere; }
+.yt-consent ul { padding-left: 20px; line-height: 1.8; }
+.yt-consent-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 
 /* 轉譜頁「影片裡的樂器」：一行放不下時整組換行，選項本身也可以換行（手機寬度） */
 .tx-source { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 12px; }

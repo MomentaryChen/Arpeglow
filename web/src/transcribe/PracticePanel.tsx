@@ -38,6 +38,7 @@ import {
   parseCalibration as parseMicCalibration,
 } from '../chords/listenTiming';
 import { bestRate, saveRhythmScore, scoreFrom, type RhythmScore, type StringPart } from './rhythmScores';
+import { saveWaitScore, waitScoreFrom } from './waitScores';
 import { TakeRecorder } from '@arpeglow/midi-core/takeCompare';
 import { notesForHand } from './listenHand';
 import {
@@ -1500,11 +1501,34 @@ export function PracticeResult({
           />
         )
       ) : (
-        <p className="muted small practice-local">
-          吉他和烏克麗麗等待模式的這次成績先留在畫面上，不寫進練習紀錄；節奏模式的成績會記在<Link to="/practice">練習紀錄</Link>。
-        </p>
+        <StringWaitRecord state={state} stats={stats} songKey={songKey} songTitle={songTitle} />
       )}
     </div>
+  );
+}
+
+/** 吉他、烏克麗麗等待模式練完：成績記在這台裝置的瀏覽器（waitScores.ts），在 /practice 看得到；不送到伺服器 */
+function StringWaitRecord({ state, stats, songKey, songTitle }: { state: PracticeState; stats: PracticeStats; songKey?: string | null; songTitle?: string }) {
+  const inst = state.instrument;
+  const method = state.method;
+  useEffect(() => {
+    if (!songKey || inst === 'piano' || !(method === 'melody' || method === 'chords' || method === 'original')) return;
+    saveWaitScore(waitScoreFrom(state.sessionId, songKey, inst, method, stats, Date.now(), songTitle));
+    // 同一輪只記一次
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.sessionId, songKey]);
+  return (
+    <p className="muted small practice-local">
+      {songKey ? (
+        <>
+          等待模式的成績只記在這台裝置的瀏覽器，可以在<Link to="/practice">練習紀錄</Link>看每首的進步。
+        </>
+      ) : (
+        <>
+          這首沒有曲子的識別碼，這次成績只留在畫面上；其他曲子的成績記在<Link to="/practice">練習紀錄</Link>。
+        </>
+      )}
+    </p>
   );
 }
 

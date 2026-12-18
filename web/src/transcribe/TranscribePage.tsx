@@ -34,7 +34,8 @@ import {
   type SourceInstrument,
 } from './sourcePresets';
 import { practiceInstrumentForSource, SOURCE_INSTRUMENTS } from '@arpeglow/midi-core/songLibrary';
-import { parseYouTubeInput, parseYtTranscribe, ytTranscribeHref } from './ytLink';
+import { captureGate, parseYouTubeInput, parseYtTranscribe, ytTranscribeHref, type YtTranscribeTarget } from './ytLink';
+import { ConsentTerms, useConsent } from '../components/ConsentTerms';
 import { initialSource, remembersSource, stringKindOf, tabSongHref } from './stringTranscribe';
 import { ytPracticeKey } from './ytCapture';
 import YouTubeCapture from './YouTubeCapture';
@@ -123,6 +124,9 @@ export default function TranscribePage() {
   const instName = stringKind ? STRING_NAMES[stringKind] : '';
   /** 從搜尋結果「錄下影片聲音轉 MIDI」過來的影片 */
   const ytTarget = useMemo(() => parseYtTranscribe(search), [search]);
+  /** 嵌入 YouTube 之前要先同意（跟首頁搜尋同一份）：貼上的網址、分享的連結都一樣 */
+  const consent = useConsent();
+  const ytGate = captureGate(ytTarget, consent.consented);
   const [file, setFile] = useState<File | null>(null);
   /** 跟彈練習記分數用：音檔內容的雜湊值（調轉譜參數不會變，紀錄不會被拆開） */
   const [practiceKey, setPracticeKey] = useState<string | null>(null);
@@ -474,7 +478,8 @@ export default function TranscribePage() {
         })}
       </ol>
 
-      {ytTarget && (
+      {ytTarget && ytGate === 'consent' && <YtConsent target={ytTarget} onAgree={consent.agree} />}
+      {ytTarget && ytGate === 'capture' && (
         <YouTubeCapture
           key={ytTarget.videoId}
           target={ytTarget}
@@ -757,6 +762,33 @@ export default function TranscribePage() {
         （Apache-2.0）；鋼琴音色：Salamander Grand Piano（Alexander Holm，CC BY 3.0）。轉出的 MIDI 是聽寫草稿，通常還需要在 MuseScore 或 DAW 裡整理。請只轉換你有權使用的音訊。
       </p>
     </div>
+  );
+}
+
+/** 還沒同意就開了 /transcribe?yt=：先同意才嵌入影片（同意前不載入 YouTube 的任何東西） */
+function YtConsent({ target, onAgree }: { target: YtTranscribeTarget; onAgree: () => void }) {
+  // 取消：拿掉 ?yt=，留在轉譜頁（navigate 只比路徑，同一頁換查詢字串要自己通知）
+  const cancel = () => {
+    history.pushState(null, '', '/transcribe');
+    dispatchEvent(new PopStateEvent('popstate'));
+  };
+  return (
+    <section className="tx-card yt-consent" role="region" aria-label="使用前請先同意">
+      <h2>開啟影片前，請先同意</h2>
+      <p>
+        即將開啟：<strong>{target.title || `YouTube 影片（${target.videoId}）`}</strong>
+      </p>
+      <p>這一頁會用 YouTube API 服務嵌入播放影片，再錄下聲音轉譜。開始使用前，請閱讀並同意：</p>
+      <ConsentTerms />
+      <div className="yt-consent-actions">
+        <button type="button" className="btn" onClick={cancel}>
+          取消
+        </button>
+        <button type="button" className="btn primary" onClick={onAgree}>
+          我同意，開啟影片
+        </button>
+      </div>
+    </section>
   );
 }
 

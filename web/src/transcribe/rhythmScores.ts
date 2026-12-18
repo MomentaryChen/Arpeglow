@@ -6,8 +6,25 @@
 import { parseRhythmLevel, type RhythmLevel, type RhythmStats } from '@arpeglow/midi-core/rhythm';
 
 export const RHYTHM_SCORES_KEY = 'yt2midi.pianoRhythmScores';
-/** 最多留幾筆，超過時最舊的先刪 */
+/** 每一把琴最多留幾筆（鋼琴、吉他、烏克麗麗各自算），超過時那把琴最舊的先刪 */
 export const MAX_RHYTHM_SCORES = 100;
+
+/**
+ * 每一把琴只留最近 max 筆，順序不變（陣列是舊到新）。
+ * 上限分開算：鋼琴練得多，也不會把吉他、烏克麗麗的成績擠掉。沒有樂器標記的舊成績由 instOf 決定算哪一把（節奏成績算鋼琴）。
+ */
+export function capPerInstrument<T>(list: T[], max: number, instOf: (r: T) => string): T[] {
+  const kept = new Map<string, number>();
+  const out: T[] = [];
+  for (let i = list.length - 1; i >= 0; i--) {
+    const k = instOf(list[i]);
+    const n = kept.get(k) ?? 0;
+    if (n >= max) continue;
+    kept.set(k, n + 1);
+    out.push(list[i]);
+  }
+  return out.reverse();
+}
 
 export interface RhythmScore {
   /** 這一輪的 id（同一輪只記一次） */
@@ -108,7 +125,7 @@ export function saveRhythmScore(score: RhythmScore, s: StorageLike | null = stor
   const all = loadRhythmScores(s);
   const before = all.filter((r) => r.songKey === score.songKey && samePart(r, score) && r.level === score.level && r.id !== score.id);
   if (score.judged > 0 && !all.some((r) => r.id === score.id)) {
-    const next = [...all, score].slice(-MAX_RHYTHM_SCORES);
+    const next = capPerInstrument([...all, score], MAX_RHYTHM_SCORES, scoreInstrument);
     try {
       s?.setItem(RHYTHM_SCORES_KEY, JSON.stringify(next));
     } catch {
