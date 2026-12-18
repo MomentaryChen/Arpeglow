@@ -109,7 +109,7 @@
   color-scheme: light;
 }
 
-/* 和弦模式（吉他、烏克麗麗）：主色換成琥珀色，一眼就看得出是哪個模式；鋼琴維持紫色。
+/* 和弦模式的主色依樂器分開，一眼就看得出現在是哪個樂器：吉他＝琥珀色、烏克麗麗＝扶桑花紫（下方另一組）；鋼琴維持紫色。
    琥珀色上的字用深色（白字對比只有約 2:1）；淺色主題改用較深的琥珀，文字與焦點框才看得清楚 */
 .app[data-mode='chords'] {
   --accent: #f2a541;
@@ -126,6 +126,26 @@
   --accent-text: #8a5300;
   --on-accent: #000000;
   --hero-glow: radial-gradient(80% 120% at 50% 0%, rgba(242, 165, 65, 0.18), transparent 70%);
+}
+
+/* 烏克麗麗：扶桑花紫，和吉他的琥珀色、鋼琴紫、指法四色、MIDI 綠、錯誤紅都分得開。
+   選擇器比上面的和弦模式多一個條件，淺色主題那組才不會被「淺色＋和弦模式」蓋掉；
+   淺色主題用深紫，文字在白底與 #f6f7fb 上都有 4.5:1 以上 */
+.app[data-mode='chords'][data-instrument='ukulele'] {
+  --accent: #f4adfa;
+  --accent-hover: #f8c2fb;
+  --accent-soft: rgba(244, 173, 250, 0.16);
+  --accent-text: #f4adfa;
+  --on-accent: #1a0a1a;
+  --hero-glow: radial-gradient(80% 120% at 50% 0%, rgba(244, 173, 250, 0.18), transparent 70%);
+}
+[data-theme='light'] .app[data-mode='chords'][data-instrument='ukulele'] {
+  --accent: #9c2a8f;
+  --accent-hover: #b0349f;
+  --accent-soft: rgba(156, 42, 143, 0.1);
+  --accent-text: #8a1f7e;
+  --on-accent: #ffffff;
+  --hero-glow: radial-gradient(80% 120% at 50% 0%, rgba(244, 173, 250, 0.16), transparent 70%);
 }
 
 :root {

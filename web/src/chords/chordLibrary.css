@@ -1,4 +1,4 @@
-/* 和弦練習入口（/chords）與和弦譜編輯（/chords/edit）。顏色一律用主題變數，和弦模式會換成琥珀色 */
+/* 和弦練習入口（/chords）與和弦譜編輯（/chords/edit）。顏色一律用主題變數，和弦模式會換成樂器主色（吉他琥珀、烏克麗麗扶桑花紫） */
 
 .chord-lib { max-width: 1080px; margin: 0 auto; }
 .chord-lib .btn { min-height: 44px; }

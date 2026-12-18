@@ -1,4 +1,4 @@
-/* 找譜（/chords/find）。顏色一律用主題變數，和弦模式會換成琥珀色 */
+/* 找譜（/chords/find）。顏色一律用主題變數，和弦模式會換成樂器主色（吉他琥珀、烏克麗麗扶桑花紫） */
 
 .find-sheets { max-width: 1180px; margin: 0 auto; }
 .find-sheets .btn { min-height: 44px; }
