@@ -192,6 +192,8 @@ test('沒有結果：顯示「沒有找到相關影片」', async ({ page }) => 
   await search(page, 'zzzz no such song');
   await expect(page.getByRole('heading', { level: 1, name: '「zzzz no such song」的搜尋結果' })).toBeVisible();
   await expect(page.getByText('沒有找到相關影片')).toBeVisible();
+  // 找不到 MIDI 的備案：把音檔轉成 MIDI（Beta）
+  await expect(page.getByTestId('transcribe-fallback').getByRole('link', { name: '把音檔轉成 MIDI' })).toHaveAttribute('href', '/transcribe');
   await expect(page.locator('.results-meta')).toContainText('找到 0 部相關影片');
   await expect(page.locator('.results .card')).toHaveCount(0);
 });
@@ -204,7 +206,8 @@ test('有結果但都沒有 MIDI：顯示全部，提示可以用音檔轉 MIDI'
   await expect(tab(page, '全部')).toHaveAttribute('aria-selected', 'true');
   await expect(titles(page)).toHaveText(['Canon in D Cover']);
   await expect(page.locator('.no-midi-note')).toContainText('目前載入的相關影片都沒有附 MIDI 連結');
-  await page.locator('.no-midi-note').getByRole('link', { name: '音檔轉 MIDI' }).click();
+  await expect(page.locator('.no-midi-note')).toContainText('找不到 MIDI？把音檔轉成 MIDI（Beta，準確度有限）');
+  await page.locator('.no-midi-note').getByRole('link', { name: '把音檔轉成 MIDI' }).click();
   await expect(page).toHaveURL(/\/transcribe$/);
   await expect(page.getByRole('heading', { level: 1, name: /音檔轉 MIDI/ })).toBeVisible();
 });

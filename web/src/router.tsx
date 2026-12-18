@@ -12,7 +12,8 @@ export function usePath(): string {
 }
 
 export function navigate(to: string) {
-  if (to === location.pathname) return;
+  // 比對完整的路徑加查詢字串：在 /?q=歌名 按「回首頁」（/）也要換網址
+  if (to === location.pathname + location.search) return;
   history.pushState(null, '', to);
   dispatchEvent(new PopStateEvent('popstate'));
   scrollTo(0, 0);

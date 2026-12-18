@@ -17,7 +17,18 @@ async function expectNoMidi(page: Page) {
   expect(await page.title()).not.toContain('MIDI');
 }
 
+/** 鋼琴：練習、找曲子（導覽列第二個，跟吉他、烏克麗麗的「找譜」同一個位置）、練習紀錄、音檔轉 MIDI */
+async function expectPianoNav(page: Page) {
+  const links = nav(page).getByRole('link');
+  await expect(links.nth(0)).toHaveText('練習');
+  await expect(links.nth(1)).toHaveText('找曲子');
+  await expect(nav(page).getByRole('link', { name: '找曲子' })).toHaveAttribute('href', '/');
+  await expect(nav(page).getByRole('link', { name: '音檔轉 MIDI' })).toHaveAttribute('href', '/transcribe');
+  await expect(nav(page).getByText('取得曲子')).toHaveCount(0);
+}
+
 async function expectChordNav(page: Page) {
+  await expect(nav(page).getByRole('link').nth(1)).toHaveText('找譜');
   await expect(nav(page).getByRole('link', { name: '練習', exact: true })).toHaveAttribute('href', '/chords');
   await expect(nav(page).getByRole('link', { name: '調音器' })).toHaveAttribute('href', '/tuner');
   await expect(nav(page).getByRole('link', { name: '紀錄', exact: true })).toHaveAttribute('href', '/practice');
@@ -32,7 +43,7 @@ test('沒選過：看到原本的鋼琴首頁，加上「你彈什麼？」', as
   await expect(instrumentButton(page)).toHaveAccessibleName('樂器：鋼琴，切換樂器');
   await expect(nav(page).getByRole('link', { name: '練習', exact: true })).toHaveAttribute('href', '/midi');
   await expect(nav(page).getByRole('link', { name: '練習紀錄' })).toBeVisible();
-  await expect(nav(page).getByText('取得曲子')).toBeVisible();
+  await expectPianoNav(page);
   await expect(page.getByText('用歌名找 MIDI')).toBeVisible();
   await expect(page.getByRole('heading', { name: '你彈什麼？' })).toBeVisible();
   await expect(page.locator('.app')).toHaveAttribute('data-mode', 'notes');
@@ -121,7 +132,7 @@ test('頂部選單：鍵盤可操作，換成烏克麗麗再換回鋼琴', async
   await page.getByRole('menuitemradio', { name: '鋼琴' }).click();
   await expect(page.getByRole('heading', { level: 1, name: /打開琴，\s*跟著彈/ })).toBeVisible();
   await expect(nav(page).getByRole('link', { name: '練習', exact: true })).toHaveAttribute('href', '/midi');
-  await expect(nav(page).getByText('取得曲子')).toBeVisible();
+  await expectPianoNav(page);
   await expect(page.getByText('用歌名找 MIDI')).toBeVisible();
   await expect(page.locator('.app')).toHaveAttribute('data-mode', 'notes');
   await expect(page.getByRole('heading', { name: '你彈什麼？' })).toHaveCount(0);

@@ -7,6 +7,8 @@ import { BETA_NOTE, browserCaptureEnv, captureMode, isVideoId, ytTranscribeHref 
 import type { ExtractedLink, VideoResult } from '../types';
 import { LinkGate } from './LinkGate';
 import { ReportDialog } from './ReportDialog';
+import { AfterDownloadHint } from './SearchShared';
+import { practiceTargetFor } from '../searchEntry';
 
 /**
  * 影片詳細：左邊影片與資訊，右邊是使用者真正要找的「MIDI 與下載連結」。
@@ -15,6 +17,8 @@ import { ReportDialog } from './ReportDialog';
 export function Detail({ video }: { video: VideoResult }) {
   const [report, setReport] = useState<{ url?: string } | null>(null);
   const [gate, setGate] = useState<ExtractedLink | null>(null);
+  /** 前往過 MIDI／下載連結：顯示「下載後到練習開啟」（這張卡片唯一的主要動作：回到練習） */
+  const [wentOut, setWentOut] = useState(false);
   const lic = licenseBadges(video);
   const midi = video.links.filter((l) => l.kind === 'midi');
   const downloads = video.links.filter((l) => l.kind === 'download');
@@ -90,6 +94,7 @@ export function Detail({ video }: { video: VideoResult }) {
       </div>
 
       <aside className="detail-side" aria-label="MIDI 與下載連結">
+        {wentOut && <AfterDownloadHint target={practiceTargetFor('piano', { kind: 'midi' })} />}
         <div className="side-card">
           <h3>🎼 MIDI 與下載連結</h3>
           {main.length > 0 ? (
@@ -180,6 +185,7 @@ export function Detail({ video }: { video: VideoResult }) {
           onClose={() => setGate(null)}
           onGo={() => {
             trackLink(gate.url);
+            if (gate.kind !== 'other') setWentOut(true);
             setGate(null);
           }}
           onReport={() => {
