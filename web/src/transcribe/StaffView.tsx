@@ -577,12 +577,15 @@ interface Spark {
   life: number;
   max: number;
   size: number;
+  /** true：x 是畫面上的位置（停在播放線上）；false：x 是捲動內容裡的位置（跟著符頭往左流），畫的時候才減掉捲動量 */
+  fixed: boolean;
 }
-/** 符頭上往外擴的一圈光。火花和光圈的 x 都是捲動內容裡的位置（跟符頭一起往左流），畫的時候才減掉捲動量 */
+/** 符頭上往外擴的一圈光。x 的意思同 Spark.fixed */
 interface Ring {
   x: number;
   y: number;
   age: number;
+  fixed: boolean;
 }
 const RING_SEC = 0.32;
 const MAX_SPARKS = 240;
@@ -745,6 +748,7 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
   // 正在響的每一格都要重填到播放線，其他的只在狀態變了才動。
   // 跟彈時，正在練的那隻手的光帶跟著琴鍵：按著這個音才往前填，放開就停在放開的地方（另一隻手照播放位置填）
   const held = practice?.held;
+  const ribbonOwner = useRef<{ strip: Strip | null; practice: Practice | null }>({ strip: null, practice: null });
   const heldKey = held ? [...held].sort((a, b) => a - b).join(',') : '';
   useEffect(() => {
     if (!strip) return;
@@ -755,6 +759,11 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
     const lo = Math.min(hi, firstAfter(rs, p - strip.ribbonSpan - 1e-3));
     const x = strip.xAt(position);
     const hand = practice?.hand;
+    // 換了一次練習：上一輪按著填到哪不算數
+    if (ribbonOwner.current.strip !== strip || ribbonOwner.current.practice !== practice) {
+      for (const r of rs) r.heldTo = null;
+      ribbonOwner.current = { strip, practice };
+    }
     const followsKeys = (r: Ribbon) => !!held && (hand === 'both' || (hand === 'right') === (r.staff === 'treble'));
     for (let i = hi; i < mark.hi; i++) paintRibbon(rs[i], null, x);
     for (let i = mark.past; i < lo; i++) paintRibbon(rs[i], 'past', x);
@@ -762,10 +771,14 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
       const r = rs[i];
       if (r.end <= p) paintRibbon(r, 'past', x);
       else if (!followsKeys(r)) paintRibbon(r, 'on', x);
-      else if (held!.has(r.pitch)) {
-        r.heldTo = Math.max(r.heldTo ?? r.x1, x);
-        paintRibbon(r, 'on', r.heldTo);
-      } else paintRibbon(r, r.heldTo === null ? null : 'part', r.heldTo ?? x);
+      else {
+        // 播放位置往回跳（重新開始、往回拖、循環回到 A）：比播放線右邊的填色是上一輪的，不算
+        if (r.heldTo !== null && r.heldTo > x + 0.5) r.heldTo = null;
+        if (held!.has(r.pitch)) {
+          r.heldTo = Math.max(r.heldTo ?? r.x1, x);
+          paintRibbon(r, 'on', r.heldTo);
+        } else paintRibbon(r, r.heldTo === null ? null : 'part', r.heldTo ?? x);
+      }
     }
     mark.past = lo;
     mark.hi = hi;
@@ -816,8 +829,9 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
     const g = cv.getContext('2d')!;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, W, H);
-    // 火花跟著符頭：譜面往左流（彈完這一組、播放繼續）時一起移，不會留在播放線上往右飄
-    g.translate(-(scrollRef.current?.scrollLeft ?? 0), 0);
+    // 跟彈的火花跟著符頭：譜面往左流（彈完這一組、播放繼續）時一起移，不會留在播放線上往右飄
+    const scroll = scrollRef.current?.scrollLeft ?? 0;
+    const ox = (p: { fixed: boolean }) => (p.fixed ? 0 : -scroll);
     g.globalCompositeOperation = col.blend;
     let keep = 0;
     for (const r of f.rings) {
@@ -826,16 +840,17 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
       f.rings[keep++] = r;
       const t = r.age / RING_SEC;
       const rad = 7 + 22 * t;
-      const rg = g.createRadialGradient(r.x, r.y, 0, r.x, r.y, rad);
+      const x = r.x + ox(r);
+      const rg = g.createRadialGradient(x, r.y, 0, x, r.y, rad);
       rg.addColorStop(0, `rgba(${col.spark},${0.75 * (1 - t) * (1 - t)})`);
       rg.addColorStop(1, `rgba(${col.spark},0)`);
       g.fillStyle = rg;
-      g.fillRect(r.x - rad, r.y - rad, rad * 2, rad * 2);
+      g.fillRect(x - rad, r.y - rad, rad * 2, rad * 2);
       // 外面再擴散一圈細細的光環
       g.strokeStyle = `rgba(${col.spark},${0.8 * (1 - t)})`;
       g.lineWidth = 1.5;
       g.beginPath();
-      g.arc(r.x, r.y, 9 + 26 * t, 0, TAU);
+      g.arc(x, r.y, 9 + 26 * t, 0, TAU);
       g.stroke();
     }
     f.rings.length = keep;
@@ -851,7 +866,7 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
       const a = q.life / q.max;
       g.globalAlpha = a;
       g.beginPath();
-      g.arc(q.x, q.y, q.size * (0.5 + 0.5 * a), 0, TAU);
+      g.arc(q.x + ox(q), q.y, q.size * (0.5 + 0.5 * a), 0, TAU);
       g.fill();
     }
     f.sparks.length = keep;
@@ -873,14 +888,14 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
     f.prevIdx = practice?.idx ?? 0;
     f.prevStep = practice?.current ?? null;
     if (!strip || reduceMotion?.matches) return;
-    // x、y：符頭在捲動內容裡的位置（px）
-    const burst = (x: number, y: number) => {
-      f.rings.push({ x, y, age: 0 });
+    // x、y：符頭的位置（px）。fixed = false 時 x 是捲動內容裡的位置，跟著譜往左流；true 時是畫面上的位置
+    const burst = (x: number, y: number, fixed = false) => {
+      f.rings.push({ x, y, age: 0, fixed });
       for (let i = 0; i < 9 && f.sparks.length < MAX_SPARKS; i++) {
         const ang = Math.random() * TAU;
         const speed = 35 + Math.random() * 110;
         const max = 0.3 + Math.random() * 0.45;
-        f.sparks.push({ x, y, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed - 20, life: max, max, size: 0.9 + Math.random() * 1.4 });
+        f.sparks.push({ x, y, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed - 20, life: max, max, size: 0.9 + Math.random() * 1.4, fixed });
       }
     };
     /** 譜的 SVG 在捲動內容裡的左邊 */
@@ -905,7 +920,8 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
       if (d <= 0 || d >= JUMP_SEC) return;
       for (const ev of strip.events) {
         if (ev.start > position) break;
-        if (ev.start > prev) for (const y of ev.ys) burst(origin + ev.start * pxPerSec, y);
+        // 一般播放：音符碰到播放線那一下，火花留在播放線上
+        if (ev.start > prev) for (const y of ev.ys) burst(origin, y, true);
       }
     }
     if ((f.sparks.length || f.rings.length) && !f.raf) f.raf = requestAnimationFrame(runFx);

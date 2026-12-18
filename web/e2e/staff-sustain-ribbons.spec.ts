@@ -139,4 +139,10 @@ test('跟彈時光帶跟著琴鍵：按著才填色，放開就停在放開的�
   await expect.poll(() => widthOf(fillOf(page, 72))).toBeGreaterThan(0.8 * PX_PER_SEC);
   // C2 早就過了
   await expect(c2).toHaveClass(/staff-ribbon-past/);
+
+  // 重新開始：上一輪按著填的那段不留下來
+  await practiceBar.getByRole('button', { name: '重新開始' }).click();
+  await expect(practiceBar).toContainText('1 / 6 組');
+  await expect.poll(() => widthOf(fill)).toBe(0);
+  await expect(c2).not.toHaveClass(/staff-ribbon-(on|part|past)/);
 });

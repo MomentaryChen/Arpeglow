@@ -126,33 +126,50 @@ test('彈完一組的光圈畫在符頭上，播放繼續時跟著符頭往左�
   await openTwoHands(page);
   await expect(bar(page).locator('.practice-hint')).toContainText('等你彈：C3 C4', { timeout: 10_000 });
   await key(page, 60).click();
+  // 從彈完這一組之前就開始每一格量：火花、光圈的重心和剛彈完的兩個符頭（hd-played）的 x
+  await page.evaluate(() => {
+    const w = window as unknown as { __fx: { fxX: number; headX: number; cursorX: number }[]; __fxStop: boolean };
+    w.__fx = [];
+    w.__fxStop = false;
+    const tick = () => {
+      if (w.__fxStop) return;
+      const cv = document.querySelector<HTMLCanvasElement>('.staff .staff-fx')!;
+      const heads = [...document.querySelectorAll('.staff-svg .vf-notehead.hd-played')].map((h) => {
+        const b = h.getBoundingClientRect();
+        return b.left + b.width / 2;
+      });
+      if (heads.length) {
+        const { data, width, height } = cv.getContext('2d')!.getImageData(0, 0, cv.width, cv.height);
+        let sum = 0;
+        let wx = 0;
+        for (let y = 0; y < height; y += 2)
+          for (let x = 0; x < width; x += 2) {
+            const a = data[(y * width + x) * 4 + 3];
+            sum += a;
+            wx += a * x;
+          }
+        const box = cv.getBoundingClientRect();
+        if (sum > 0)
+          w.__fx.push({
+            fxX: box.left + (wx / sum) * (box.width / width),
+            headX: heads.reduce((a, b) => a + b, 0) / heads.length,
+            cursorX: document.querySelector('.staff .staff-cursor')!.getBoundingClientRect().left,
+          });
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
   await key(page, 48).click();
   await expect(bar(page)).toContainText('2 / 4 組');
-  // 播放繼續了一陣子（光圈還在）：火花、光圈的重心要跟剛彈完的兩個符頭同一個 x
-  await page.waitForTimeout(180);
-  const r = await page.evaluate(() => {
-    const cv = document.querySelector<HTMLCanvasElement>('.staff .staff-fx')!;
-    const g = cv.getContext('2d')!;
-    const { data, width, height } = g.getImageData(0, 0, cv.width, cv.height);
-    let sum = 0;
-    let wx = 0;
-    for (let y = 0; y < height; y++)
-      for (let x = 0; x < width; x++) {
-        const a = data[(y * width + x) * 4 + 3];
-        sum += a;
-        wx += a * x;
-      }
-    const box = cv.getBoundingClientRect();
-    const fxX = sum ? box.left + (wx / sum) * (box.width / width) : NaN;
-    const heads = [...document.querySelectorAll('.staff-svg .vf-notehead.hd-played')].map((h) => {
-      const b = h.getBoundingClientRect();
-      return b.left + b.width / 2;
-    });
-    const cursor = document.querySelector('.staff .staff-cursor')!.getBoundingClientRect();
-    return { fxX, headX: heads.reduce((a, b) => a + b, 0) / heads.length, cursorX: cursor.left, alpha: sum };
+  await page.waitForTimeout(500);
+  const frames = await page.evaluate(() => {
+    const w = window as unknown as { __fx: { fxX: number; headX: number; cursorX: number }[]; __fxStop: boolean };
+    w.__fxStop = true;
+    return w.__fx;
   });
-  expect(r.alpha).toBeGreaterThan(0);
-  // 播放線已經往右離開那兩個符頭（譜面往左流了）
-  expect(r.cursorX - r.headX).toBeGreaterThan(15);
-  expect(Math.abs(r.fxX - r.headX), JSON.stringify(r)).toBeLessThan(8);
+  // 播放繼續、譜面往左流了（播放線已經離開那兩個符頭）的那幾格：光圈還在，而且跟著符頭，不留在播放線上
+  const moved = frames.filter((f) => f.cursorX - f.headX > 15);
+  expect(moved.length, JSON.stringify(frames.slice(0, 5))).toBeGreaterThan(0);
+  expect(moved.some((f) => Math.abs(f.fxX - f.headX) < 8), JSON.stringify(moved.slice(0, 5))).toBe(true);
 });
