@@ -53,6 +53,9 @@ interface Onset {
   bass: number;
 }
 
+/** 十六分音符層的同步程度低於這個值就不微調第一拍（alignToSixteenths） */
+const MIN_SIXTEENTH_SYNC = 0.3;
+
 /** 同時（40 ms 內）開始的音合成一個起音點 */
 function onsetsOf(notes: Note[]): Onset[] {
   const sorted = [...notes].sort((a, b) => a.start - b.start);
@@ -123,5 +126,26 @@ export function placeBars(notes: Note[], bpm: number): { origin: number; num: nu
       if (s > best.s) best = { origin, num: n, s };
     }
   }
-  return { origin: best.origin, num: best.num };
+  return { origin: alignToSixteenths(notes, best.origin, beat), num: best.num };
+}
+
+/**
+ * 把第一拍的位置微調到十六分音符格線的正中間（樂譜的量化用這個格線，buildScore → quantizeNote）。
+ * 拍層的相位是起音點在一拍裡的加權平均，不一定在格線上：例如附點八分 + 十六分（每拍第 1、4 個十六分音符）
+ * 平均起來剛好落在兩條格線中間，所有的音都卡在四捨五入的邊界，同一個和弦被拆成兩格、左右手對不齊。
+ * 十六分音符層的相位直接就是格線的位置；只挪不到半個十六分音符，拍號與哪一拍是第一拍都不變。
+ * 十六分音符層不集中（例如三連音為主）時不動。
+ * 用每個音各自的起音時間，不用合併後的起音點：合併後取的是最早的那個音，和弦越大越偏早。
+ */
+function alignToSixteenths(notes: Note[], origin: number, beat: number): number {
+  const sixteenth = beat / 4;
+  const { r, phase } = sync(
+    notes.map((n) => ({ t: n.start, w: 0.3 + n.velocity, bass: 0 })),
+    sixteenth,
+  );
+  if (r < MIN_SIXTEENTH_SYNC) return origin;
+  let shift = (phase - origin) % sixteenth;
+  if (shift >= sixteenth / 2) shift -= sixteenth;
+  else if (shift < -sixteenth / 2) shift += sixteenth;
+  return origin + shift;
 }
