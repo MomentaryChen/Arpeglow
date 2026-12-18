@@ -1503,7 +1503,7 @@ body:has(.preview.stage-full) { overflow: hidden; }
 .preview.stage-full .fretboard-legend,
 .preview:fullscreen .fretboard-legend { flex: none; }
 
-/* 練習樂器：在播放器最上面自己一列。換樂器時這一列跟下面的按鈕都不跑位 */
+/* 練習設定：在播放器最上面自己一列。換模式時這一列跟下面的按鈕都不跑位 */
 .practice-pick { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .practice-pick .practice-setup { display: flex; flex-wrap: wrap; align-items: center; }
 .preview.stage-full > .practice-pick,
