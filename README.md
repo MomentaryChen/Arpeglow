@@ -15,13 +15,14 @@ Arpeglow (formerly yt2MIDI) takes you from finding a song to playing it. Pick �
    The site itself **never downloads or re-hosts** any file, and its server never fetches audio or video from YouTube.
 2. **Audio to MIDI** (`/transcribe`): no MIDI out there? Transcribe your own audio file to MIDI with AI, entirely in the browser.
    You can also record a YouTube video's sound while it plays in the embedded player and transcribe it as it records (Beta): desktop Chrome and Edge capture the tab's audio, other browsers record the speakers with the microphone. The recording stays in browser memory and is never saved or uploaded (see [Recording a YouTube video](#recording-a-youtube-video)).
-3. **Practise** (`/midi`): play a MIDI file, the built-in demo or one of your songs as a falling-notes waterfall, a scrolling staff or a full score, and play along. The staff marks the notes to play, right and wrong, and in full stage play-along switches to a focus layout.
-   Connect a MIDI piano or keyboard in Chrome or Firefox on the desktop (Safari and iPhone / iPad can't use Web MIDI; the on-screen keyboard, the computer keyboard and the microphone work everywhere), record what you play, and keep your songs in the browser.
+3. **Practise** (`/midi`): play a MIDI file, the built-in demo or one of your songs as a falling-notes waterfall, a scrolling staff or a full score, and play along. Each song opens on a start screen with 「學（等待）」 (learn, wait mode) and 「考（節奏）」 (test, rhythm mode); the first Start asks what you play with. The staff marks the notes to play, right and wrong, and in full stage play-along switches to a focus layout.
+   Connect a MIDI piano or keyboard in Chrome or Firefox on the desktop (Safari and iPhone / iPad can't use Web MIDI; the on-screen keyboard, the computer keyboard and the microphone work everywhere, but the on-screen and computer keyboards are a trial that is not scored), record what you play, and keep your songs in the browser.
 4. **Practice records** (`/practice`): wait-mode scores per song, best and trend.
 
 **Guitar and ukulele** (chords mode)
 
-- **Chords** (`/chords`, `/chords/play`, `/chords/find`): chord diagrams, chord-sheet play-along with strumming patterns and microphone timing, and a chord-sheet search.
+- **Practice** (「練習」, `/chords`): one entry for both kinds of practice, laid out per instrument. Guitar gets two equal cards, chord play-along and 「TAB 指彈」 (TAB fingerstyle); ukulele puts chord play-along and singing first, with TAB as a smaller card. A 「最近練習」 (recently practised) list mixes both.
+- **Chords** (`/chords/play`, `/chords/find`): chord diagrams, chord-sheet play-along with strumming patterns and microphone timing, and a chord-sheet search. Before play-along a 「開始前準備」 (get ready) card sets up the microphone: acoustic or electric guitar, or high or low G on ukulele, then one open string to check that the mic hears it and that it is in tune.
 - **TAB practice** (`/tab`): a rhythm game on a scrolling TAB lane with a light trail, for Guitar Pro, MusicXML and MIDI files, My songs and a built-in demo, judged in wait mode or by the microphone in rhythm mode. Ukulele can be played with high or low G.
 - **Tuner** (`/tuner`), **transcription** (`/transcribe`, saving straight to TAB practice) and **practice records** (`/practice`, the instrument's own TAB scores and chord play-along log).
 
@@ -270,8 +271,9 @@ The instrument menu in the header (for example 「鋼琴 ▾」, piano) sets the
 | Tuner (`/tuner`) | Available. Standard guitar, ukulele (high or low G) or chromatic tuning with the microphone; the audio is analysed in the browser only. The tuning is stored as `yt2midi.tuning`; when none has been chosen the tuner starts on standard guitar, also in ukulele mode. Choosing a ukulele tuning (high or low G) also sets string 4 for ukulele practice on `/tab` and the chord play-along's strums (`yt2midi.ukuleleStrings`); choosing guitar or chromatic leaves that setting alone |
 | Chord diagrams | Available on the chords home page (C, F, G for the chosen instrument) |
 | Chord play-along (`/chords/play`) | Available. The chord sheet moves with the beat, shows the next chord shape and a strumming pattern, strums the current chord along with the pattern in a synthesised guitar or ukulele sound (「和弦聲」, chord sound, can be turned off), and can simplify chords or suggest a capo. 「試聽」 (listen, `?listen=1`) just plays the chord accompaniment without a count-in (chords only, no melody). Player settings are stored as `yt2midi.chordPlay` |
+| Prepare card (`/chords/play`, practice mode) | Available. 「開始前準備」 (get ready) sits before the play button: guitar picks 木吉他／電吉他 (acoustic / electric, `yt2midi.guitarKind`; an unplugged electric guitar needs an amp or an audio interface), ukulele picks string 4 high or low G (`yt2midi.ukuleleStrings`); a one-line reason and 「開啟麥克風」 (turn on the mic) button (the mic never opens on page load); then string 6 (guitar) or string 1, A (ukulele) is checked for level and pitch (±15 cents), with 「音不準 → 開調音器」 (out of tune, open the tuner). Denied or missing mic offers 「只看不判定」 (play along without judging). After one pass it collapses to a status light above the chord stage (「🎤 聽得到 · 已調音」, 「重新檢查」 check again), stored per instrument as `yt2midi.stringPrepare`. Ukulele is reminded to tune every visit; guitar only when the last check was out of tune. After a run, 「再練一次」 (again) and 「放慢再練」 (slow down, 5 BPM slower) restart the song |
 | My chord sheets (`/chords`, `/chords/edit`) | Available. Paste or write a chord sheet and keep it on this device (IndexedDB `arpeglow-chord-sheets`). It is uploaded only when the user signs in, and then kept privately for that account |
-| TAB practice (`/tab`) | Available. The guitar and ukulele practice page, with a rhythm game; see [TAB practice](#tab-practice-tab) |
+| TAB practice (`/tab`) | Available. The guitar and ukulele TAB rhythm game, opened from the 「TAB 指彈」 card on the practice page; see [TAB practice](#tab-practice-tab) |
 | Practice records (`/practice`) | Available. TAB rhythm-mode and wait-mode scores kept in this browser and a summary of the chord play-along log; see [TAB practice](#tab-practice-tab) |
 
 Chord sheets are plain text, a small subset of ChordPro (full syntax in `packages/midi-core/src/chordSheet.ts`):
@@ -386,7 +388,7 @@ node server/dist/cli.js unlock <username>          # clear failed attempts and l
 - **Audit log** (`admin_audit`): one entry for every change and every login / logout (who, what, target, before/after values, result).
   Actions by logged-in admins record the IP; **failed logins by unauthenticated users record only the attempted username, not the IP**. Passwords, codes, secrets and tokens are never recorded.
   Kept for `AUDIT_RETENTION_DAYS` days (default 730).
-- **Live settings** (`settings`): site name, operator, contact email, terms date, consent version, daily YouTube search cap, cache duration, rate limits, etc. can be edited in the console;
+- **Live settings** (`settings`): site name, operator, contact email, terms date, consent version, daily YouTube search cap, cache duration, rate limits, the search query templates (`searchTemplates`, see [Chord-sheet search](#chord-sheet-search-guitar-and-ukulele)), etc. can be edited in the console;
   database values take precedence over env. Settings marked "applies after restart" (cache duration, retention days, per-IP rate limits) need a restart.
   `YOUTUBE_API_KEY`, the database password, and `ADMIN_TOKEN` cannot be viewed or changed from the UI.
 
