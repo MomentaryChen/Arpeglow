@@ -102,7 +102,7 @@ test('吉他模式：/practice 只列吉他的節奏成績（分練法、最佳�
 
   // 和弦跟彈的摘要與連結
   await expect(page.getByTestId('string-log-chords')).toContainText('還沒有吉他的和弦跟彈紀錄');
-  await expect(page.getByTestId('string-log-chords').getByRole('link', { name: '和弦練習' })).toHaveAttribute('href', '/chords');
+  await expect(page.getByTestId('string-log-chords').getByRole('link', { name: '練習', exact: true })).toHaveAttribute('href', '/chords');
   expect(requests).toEqual([]);
 });
 
@@ -127,12 +127,12 @@ for (const inst of [
   { id: 'guitar', label: '吉他' },
   { id: 'ukulele', label: '烏克麗麗' },
 ] as const) {
-  test(`${inst.label}模式：從 /tab 與和弦練習頁的連結進練習紀錄，導覽列不多加項目`, async ({ page }) => {
+  test(`${inst.label}模式：從導覽列的「紀錄」、/tab 與練習頁的連結進練習紀錄`, async ({ page }) => {
     await mockPianoApi(page);
     await seed(page, inst.id);
     await page.goto('/tab');
     const nav = page.getByRole('navigation', { name: '主要功能' });
-    await expect(nav.getByRole('link', { name: '練習紀錄' })).toHaveCount(0);
+    await expect(nav.getByRole('link', { name: '紀錄', exact: true })).toHaveAttribute('href', '/practice');
     await page.locator('.credits').getByRole('link', { name: '練習紀錄' }).click();
     await expect(page).toHaveURL(/\/practice$/);
     await expect(page.locator('.string-log')).toHaveAttribute('data-instrument', inst.id);
@@ -144,7 +144,7 @@ for (const inst of [
   });
 }
 
-test('吉他模式沒有任何紀錄：提示到 TAB 練習', async ({ page }) => {
+test('吉他模式沒有任何紀錄：提示到 TAB 指彈', async ({ page }) => {
   await mockPianoApi(page);
   await page.addInitScript(() => {
     if (sessionStorage.getItem('e2e.seeded')) return;
@@ -153,7 +153,7 @@ test('吉他模式沒有任何紀錄：提示到 TAB 練習', async ({ page }) =
   });
   await page.goto('/practice');
   await expect(page.getByTestId('string-log-empty')).toContainText('還沒有吉他的節奏成績');
-  await page.getByTestId('string-log-empty').getByRole('link', { name: 'TAB 練習' }).click();
+  await page.getByTestId('string-log-empty').getByRole('link', { name: 'TAB 指彈' }).click();
   await expect(page).toHaveURL(/\/tab$/);
 });
 

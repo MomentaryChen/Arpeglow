@@ -178,7 +178,7 @@ export function ChordEditorPage({ profile }: { profile: InstrumentProfile }) {
           <p>可能已經刪除了，或是存在別的瀏覽器、別的裝置上。</p>
           <div className="editor-actions center">
             <Link to="/chords" className="btn lg">
-              回和弦練習
+              回練習
             </Link>
           </div>
         </div>
@@ -194,7 +194,7 @@ export function ChordEditorPage({ profile }: { profile: InstrumentProfile }) {
     <div className="chord-lib chord-editor">
       <header className="chord-lib-head">
         <p className="chord-crumb">
-          <Link to="/chords">和弦練習</Link> / {id ? '編輯和弦譜' : '新增和弦譜'}
+          <Link to="/chords">練習</Link> / {id ? '編輯和弦譜' : '新增和弦譜'}
         </p>
         <h1>{id ? '編輯和弦譜' : '新增和弦譜'}</h1>
         <p className="chord-notice" role="note">

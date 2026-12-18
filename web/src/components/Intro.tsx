@@ -531,8 +531,18 @@ function ChordIntro({ name, profile }: { name: string; profile: InstrumentProfil
       <header className="intro-hero">
         <h1>認識 {name}</h1>
         <p className="lead">
-          {name} 陪你<strong>拿起{label}，跟著刷</strong>：看著和弦譜，照和弦圖按好，跟著節拍和刷法換和弦。
-          先用調音器把弦調準，從示範曲〈小星星〉開始，再貼上自己的和弦譜；想彈旋律和指彈，就到「TAB 指彈」玩節奏遊戲。免費、不用註冊，而且原始碼公開。
+          {profile.id === 'ukulele' ? (
+            <>
+              {name} 陪你<strong>拿起烏克麗麗，邊彈邊唱</strong>：看著和弦譜，照四根弦的和弦圖按好，跟著節拍和刷法換和弦。
+              每次彈之前先用調音器把弦調準，從示範曲〈小星星〉開始，再貼上自己的和弦譜；想彈旋律，也可以到「TAB 指彈」玩節奏遊戲。
+            </>
+          ) : (
+            <>
+              {name} 陪你<strong>拿起{label}，跟著刷</strong>：看著和弦譜，照和弦圖按好，跟著節拍和刷法換和弦。
+              先用調音器把弦調準，從示範曲〈小星星〉開始，再貼上自己的和弦譜；想彈旋律和指彈，就到「TAB 指彈」玩節奏遊戲。
+            </>
+          )}
+          和弦跟彈和 TAB 指彈都在導覽列的「練習」裡，練過的成績在「紀錄」。免費、不用註冊，而且原始碼公開。
         </p>
         <div className="intro-actions">
           <Link to="/chords" className="btn primary lg">
@@ -665,7 +675,7 @@ function ChordIntro({ name, profile }: { name: string; profile: InstrumentProfil
             [
               '先玩示範曲',
               <>
-                到<Link to="/tab?demo=1">TAB 指彈</Link>（上方的「TAB 練習」），示範曲〈歡樂頌〉已經編成{label}彈得到的版本。音符是發光的圓點，沿著弦往左飛向判定線，
+                到<Link to="/tab?demo=1">TAB 指彈</Link>（導覽列「練習」裡的「TAB 指彈」卡片），示範曲〈歡樂頌〉已經編成{label}彈得到的版本。音符是發光的圓點，沿著弦往左飛向判定線，
                 圓點裡的數字是第幾格（0 是空弦），顏色代表用哪根手指。上方的「光軌」會把你彈中的音一顆顆點亮。
               </>,
             ],

@@ -257,7 +257,7 @@ The choice is `captureMode` in `ytLink.ts`: `tab` for desktop Chromium brands fr
 
 ## Guitar and ukulele: chords mode
 
-The instrument menu in the header (for example 「鋼琴 ▾」, piano) sets the practice mode for the whole site, and each instrument has its own pages. Piano uses the notes mode described in the rest of this README (`/midi`, `/transcribe`, `/practice`). Guitar and ukulele use the **chords** mode (`/chords`, `/tab`, `/tuner`, `/transcribe`, `/practice`), which has no MIDI search; the piano page `/midi` is piano only, and guitar and ukulele practise MIDI files on `/tab`. The header (練習, 「TAB 練習」, 找譜, 調音器, 介紹), home page, footer and introduction page (`/intro`) show the chord features. Transcription (`/transcribe`) belongs to both modes: in guitar and ukulele mode it is reached from 「從音檔或 YouTube 轉譜」 on `/tab` and saves back to `/tab` (see [Audio to MIDI](#audio-to-midi-transcribe-prototype)). So does 練習紀錄 (practice records, `/practice`), which shows only the current instrument's records. The choice is stored as `yt2midi.instrument` in `localStorage`.
+The instrument menu in the header (for example 「鋼琴 ▾」, piano) sets the practice mode for the whole site, and each instrument has its own pages. Piano uses the notes mode described in the rest of this README (`/midi`, `/transcribe`, `/practice`). Guitar and ukulele use the **chords** mode (`/chords`, `/tab`, `/tuner`, `/transcribe`, `/practice`), which has no MIDI search; the piano page `/midi` is piano only, and guitar and ukulele practise MIDI files on `/tab`. The header (練習 (practice, holding both chord play-along and TAB), 找譜, 調音器, 紀錄 (records, `/practice`), 介紹), home page, footer and introduction page (`/intro`) show the chord features. Transcription (`/transcribe`) belongs to both modes: in guitar and ukulele mode it is reached from 「從音檔或 YouTube 轉譜」 on `/tab` and saves back to `/tab` (see [Audio to MIDI](#audio-to-midi-transcribe-prototype)). So does 練習紀錄 (practice records, `/practice`), which shows only the current instrument's records. The choice is stored as `yt2midi.instrument` in `localStorage`.
 
 | Feature | Status |
 |---|---|
@@ -287,7 +287,7 @@ Chord sheets are plain text, a small subset of ChordPro (full syntax in `package
 
 ### TAB practice (`/tab`)
 
-「TAB 指彈」 (`/tab`, the 「TAB 練習」 item in the chords-mode navigation) is the guitar and ukulele practice page.
+「TAB 指彈」 (`/tab`, reached from a card on the 「練習」 (practice) page, `/chords`) is the guitar and ukulele practice page.
 
 **Songs.** 「先玩示範曲」 (play the demo first, `/tab?demo=1`) loads the built-in Ode to Joy arranged for the site's instrument. The page also opens Guitar Pro (`.gp`, `.gp3`–`.gp5`, `.gpx`) and MusicXML (`.musicxml`, `.xml`, `.mxl`) files, MIDI files and songs from My songs (`/tab?song=<key>`), and 「🎙 從音檔或 YouTube 轉譜」 leads to transcription. MIDI sources get the 旋律／和弦／照原譜 (melody / chords / original) method picker and start on melody; TAB files play the file's own arrangement. The file's own strings and frets are used when it has them in standard tuning for the chosen instrument; otherwise the fingering is worked out by the app and labelled 「指法由程式推算」 (fingering worked out by the app). The open song stays in the URL (`?demo=1`, `?song=<key>`, `?file=<id>`). Files are read with [alphaTab](https://github.com/CoderLine/alphaTab) (MPL-2.0, import only, loaded only when a TAB file is opened); recently opened files are kept on this device (IndexedDB `arpeglow-tab-files`, at most 20) and sync privately to the account when the user signs in.
 

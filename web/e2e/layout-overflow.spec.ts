@@ -46,7 +46,7 @@ test('我的和弦譜：譜名 16px 粗體，影片詳細面板的標題不受�
   await page.getByRole('textbox', { name: '和弦譜' }).fill('[C]晚風吹過[G]小小的窗');
   await page.getByRole('button', { name: '儲存', exact: true }).click();
   await expect(page.getByText('已儲存在這台裝置上')).toBeVisible();
-  await page.getByRole('link', { name: '和弦練習' }).click();
+  await page.locator('.chord-crumb').getByRole('link', { name: '練習', exact: true }).click();
 
   const title = page.getByTestId('sheet-item').locator('.sheet-title');
   await expect(title).toHaveText('晚風小站');

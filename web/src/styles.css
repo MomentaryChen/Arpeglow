@@ -291,6 +291,8 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
 .chord-open { fill: none; stroke: var(--text); stroke-width: 1.5; }
 .chord-mute line { stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; }
 .chord-tuner-line { margin: 18px 0 0; color: var(--muted); font-size: 14px; }
+/* 烏克麗麗首頁：TAB 指彈只提一行（次要） */
+.chord-tab-line { margin: 16px 0 0; text-align: center; }
 
 /* ---------- 搜尋框 ---------- */
 .search {
@@ -869,7 +871,7 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
   .inst-pick { padding: 12px 14px; margin-top: -16px; margin-bottom: 24px; }
   /*
    * 手機上導覽列已經滿了：樂器選單只顯示圖示（名稱留在 aria-label），GitHub 連結收到頁尾（原始碼公開），導覽列維持一行。
-   * 和弦模式也一樣：「TAB 練習」加進導覽列後，「吉他」「烏克麗麗」的文字按鈕加上登入／帳號按鈕在 412px 寬會擠成兩行
+   * 和弦模式也一樣：導覽列有四項（練習、找譜、調音器、紀錄），「吉他」「烏克麗麗」的文字按鈕加上登入／帳號按鈕在 412px 寬會擠成兩行
    */
   .app[data-mode] .inst-btn { gap: 4px; padding: 0 8px; }
   .app[data-mode] .inst-btn-icon { display: inline; }
@@ -879,12 +881,9 @@ button.ghost { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--bo
   .chord-hero .hero-actions .btn.lg { flex: 1 1 100%; }
 }
 /*
- * 和弦模式（吉他、烏克麗麗）的導覽列有「練習」「TAB 練習」「找譜」「調音器」：手機上「TAB 練習」只寫「TAB」、
- * GitHub 圖示收起來（跟鋼琴模式一樣，頁尾有「原始碼公開」），導覽列才不會擠成兩行。放在全站的樣式，每一頁都套得到
+ * 和弦模式（吉他、烏克麗麗）的導覽列有「練習」「找譜」「調音器」「紀錄」：手機上 GitHub 圖示收起來
+ * （跟鋼琴模式一樣，頁尾有「原始碼公開」），導覽列才不會擠成兩行。放在全站的樣式，每一頁都套得到
  */
-@media (max-width: 680px) {
-  .app[data-mode='chords'] .nav .nav-long { display: none; }
-}
 @media (max-width: 600px) {
   .app[data-mode='chords'] .gh-link { display: none; }
 }

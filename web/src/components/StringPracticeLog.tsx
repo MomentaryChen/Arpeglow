@@ -11,7 +11,7 @@ import { instrumentSummary } from '../chords/practiceRecords';
  * /practice 在吉他、烏克麗麗模式：只看這把琴自己的紀錄，不跟鋼琴（或另一把琴）的數字混在一起。
  * - TAB 跟彈的節奏成績（localStorage yt2midi.pianoRhythmScores 裡標成這把琴的那些）
  * - TAB 跟彈的等待模式成績（localStorage yt2midi.stringWaitScores，見 waitScores.ts）
- * - 和弦跟彈的紀錄摘要（IndexedDB arpeglow-chord-practice），細節在和弦練習頁
+ * - 和弦跟彈的紀錄摘要（IndexedDB arpeglow-chord-practice），細節在練習頁（/chords）
  * 都只在這台裝置上；這一頁不連伺服器（伺服器上的「跟彈練習分數」只有鋼琴的等待模式）。
  */
 
@@ -55,7 +55,7 @@ export function StringPracticeLog({ instrument }: { instrument: 'guitar' | 'ukul
       <h2 className="string-log-title">TAB 跟彈（節奏模式）</h2>
       {groups.length === 0 ? (
         <p className="muted string-log-text" data-testid="string-log-empty">
-          還沒有{label}的節奏成績。到 <Link to="/tab">TAB 練習</Link> 開一首曲子，跟彈選「節奏」模式，練完會記在這裡。
+          還沒有{label}的節奏成績。到 <Link to="/tab">TAB 指彈</Link> 開一首曲子，跟彈選「節奏」模式，練完會記在這裡。
         </p>
       ) : (
         <table className="practice-log-table string-log-table">
@@ -134,7 +134,7 @@ export function StringPracticeLog({ instrument }: { instrument: 'guitar' | 'ukul
       <h2 className="string-log-title">TAB 跟彈（等待模式）</h2>
       {waitGroups.length === 0 ? (
         <p className="muted string-log-text" data-testid="string-wait-empty">
-          還沒有{label}的等待模式成績。到 <Link to="/tab">TAB 練習</Link> 開一首曲子，跟彈選「等待」模式，練完會記在這裡。
+          還沒有{label}的等待模式成績。到 <Link to="/tab">TAB 指彈</Link> 開一首曲子，跟彈選「等待」模式，練完會記在這裡。
         </p>
       ) : (
         <table className="practice-log-table string-log-table">
@@ -213,11 +213,11 @@ export function StringPracticeLog({ instrument }: { instrument: 'guitar' | 'ukul
       {chords ? (
         <p className="string-log-text" data-testid="string-log-chords">
           {chords.songs} 首、{chords.sessions} 次練習，上次 {formatEdited(chords.lastAt)}
-          {chords.bestOnTimePct !== undefined ? `，換和弦最佳 ${chords.bestOnTimePct}% 準` : ''}。每首的紀錄在 <Link to="/chords">和弦練習</Link>。
+          {chords.bestOnTimePct !== undefined ? `，換和弦最佳 ${chords.bestOnTimePct}% 準` : ''}。每首的紀錄在 <Link to="/chords">練習</Link>。
         </p>
       ) : (
         <p className="muted string-log-text" data-testid="string-log-chords">
-          {sessions ? `還沒有${label}的和弦跟彈紀錄。` : '讀取中…'}到 <Link to="/chords">和弦練習</Link> 挑一首跟著刷，練完會記在那裡。
+          {sessions ? `還沒有${label}的和弦跟彈紀錄。` : '讀取中…'}到 <Link to="/chords">練習</Link> 挑一首跟著刷，練完會記在那裡。
         </p>
       )}
     </section>

@@ -142,7 +142,7 @@ for (const width of [360, 412]) {
 
     test('登入按鈕與帳號按鈕不會讓頁面橫向捲動', async ({ page }) => {
       await useSubject(page, `mobile${width}`);
-      // 吉他、烏克麗麗的導覽列多了「TAB 練習」，/tab 是它們的練習頁，所以兩頁都量
+      // 吉他、烏克麗麗的導覽列有「練習」「找譜」「調音器」「紀錄」，/tab 是它們的練習頁之一，所以兩頁都量
       for (const inst of ['piano', 'guitar', 'ukulele']) {
         for (const path of ['/intro', '/tab']) {
           await page.goto('/intro');

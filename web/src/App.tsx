@@ -380,7 +380,7 @@ function PublicApp() {
         <ChordPlayPage />
       </Loading>
     ) : path === '/chords' ? (
-      <Loading label="載入和弦練習…">
+      <Loading label="載入練習…">
         <ChordHubPage profile={profile} />
       </Loading>
     ) : path === '/chords/edit' ? (
@@ -430,18 +430,23 @@ function PublicApp() {
           </a>
           {chordMode ? (
             <nav className="nav" aria-label="主要功能">
-              <Link to="/chords" className={underAny(path, ['/chords']) && path !== '/chords/find' ? 'active' : ''} {...preloadOn(ChordHubPage)}>
+              {/* 「練習」包含和弦跟彈（/chords/*）與 TAB 指彈（/tab）：TAB 從練習頁進，不另外放導覽列項目 */}
+              <Link
+                to="/chords"
+                className={underAny(path, ['/chords', '/tab']) && path !== '/chords/find' ? 'active' : ''}
+                {...preloadOn(ChordHubPage)}
+              >
                 練習
-              </Link>
-              <Link to="/tab" className={path === '/tab' ? 'active' : ''} aria-label="TAB 練習" {...preloadOn(TabPracticePage)}>
-                {/* 最窄的手機只寫「TAB」，導覽列才不會擠成兩行 */}
-                TAB<span className="nav-long"> 練習</span>
               </Link>
               <Link to="/chords/find" className={path === '/chords/find' ? 'active' : ''} {...preloadOn(FindSheetsPage)}>
                 找譜
               </Link>
               <Link to="/tuner" className={path === '/tuner' ? 'active' : ''} {...preloadOn(TunerPage)}>
                 調音器
+              </Link>
+              {/* 練習紀錄（/practice 兩種模式都有，只看這把琴的紀錄）；導覽列寫短一點，手機上才放得下一行 */}
+              <Link to="/practice" className={path === '/practice' ? 'active' : ''} {...preloadOn(PracticeLogPage)}>
+                紀錄
               </Link>
               <Link to="/intro" className={`nav-about${path === '/intro' ? ' active' : ''}`} {...preloadOn(IntroPage)}>
                 介紹

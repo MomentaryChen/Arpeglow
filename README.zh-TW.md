@@ -257,7 +257,7 @@ rubato、無固定節拍、漂移超過約 3% 時都會這樣；慢慢漂移的�
 
 ## 吉他與烏克麗麗：和弦模式
 
-頂部的樂器選單（例如「鋼琴 ▾」）決定整個網站的練習方式，每種樂器都有自己的頁面。鋼琴使用本文件其他段落說明的音符模式（`/midi`、`/transcribe`、`/practice`）；吉他與烏克麗麗使用**和弦**模式（`/chords`、`/tab`、`/tuner`、`/transcribe`、`/practice`），沒有找 MIDI；鋼琴練習頁 `/midi` 只練鋼琴，吉他、烏克麗麗在 `/tab` 練 MIDI 檔。導覽列（練習、「TAB 練習」、找譜、調音器、介紹）、首頁、頁尾與介紹頁（`/intro`）都顯示和弦模式的功能。轉譜（`/transcribe`）兩個模式都能用：吉他、烏克麗麗模式從 `/tab` 的「從音檔或 YouTube 轉譜」進去，存好回到 `/tab` 練（見[音檔轉 MIDI](#音檔轉-miditranscribe原型)）。「練習紀錄」（`/practice`）也一樣，只顯示目前這把琴的紀錄。選擇存在 `localStorage` 的 `yt2midi.instrument`。
+頂部的樂器選單（例如「鋼琴 ▾」）決定整個網站的練習方式，每種樂器都有自己的頁面。鋼琴使用本文件其他段落說明的音符模式（`/midi`、`/transcribe`、`/practice`）；吉他與烏克麗麗使用**和弦**模式（`/chords`、`/tab`、`/tuner`、`/transcribe`、`/practice`），沒有找 MIDI；鋼琴練習頁 `/midi` 只練鋼琴，吉他、烏克麗麗在 `/tab` 練 MIDI 檔。導覽列（練習（和弦跟彈與 TAB 都在這裡）、找譜、調音器、紀錄（`/practice`）、介紹）、首頁、頁尾與介紹頁（`/intro`）都顯示和弦模式的功能。轉譜（`/transcribe`）兩個模式都能用：吉他、烏克麗麗模式從 `/tab` 的「從音檔或 YouTube 轉譜」進去，存好回到 `/tab` 練（見[音檔轉 MIDI](#音檔轉-miditranscribe原型)）。「練習紀錄」（`/practice`）也一樣，只顯示目前這把琴的紀錄。選擇存在 `localStorage` 的 `yt2midi.instrument`。
 
 | 功能 | 狀態 |
 |---|---|
@@ -287,7 +287,7 @@ rubato、無固定節拍、漂移超過約 3% 時都會這樣；慢慢漂移的�
 
 ### TAB 練習（`/tab`）
 
-「TAB 指彈」（`/tab`，和弦模式導覽列的「TAB 練習」）是吉他、烏克麗麗的練習頁。
+「TAB 指彈」（`/tab`，從「練習」頁 `/chords` 的卡片進入）是吉他、烏克麗麗的練習頁。
 
 **曲子。** 「先玩示範曲」（`/tab?demo=1`）載入內建的歡樂頌，編成目前的樂器。也可以開 Guitar Pro（`.gp`、`.gp3`–`.gp5`、`.gpx`）、MusicXML（`.musicxml`、`.xml`、`.mxl`）檔、MIDI 檔與「我的曲子」裡的一首（`/tab?song=<key>`）；「🎙 從音檔或 YouTube 轉譜」通往轉譜。MIDI 來源可以選旋律／和弦／照原譜，從旋律開始；TAB 檔照檔案的編排。檔案有寫弦與品、而且是所選樂器的標準定弦時照檔案；否則由程式推算指法，並標示「指法由程式推算」。開著的曲子記在網址（`?demo=1`、`?song=<key>`、`?file=<id>`）。檔案用 [alphaTab](https://github.com/CoderLine/alphaTab)（MPL-2.0，只用匯入功能，開 TAB 檔時才載入）讀取；最近開過的檔案存在這台裝置（IndexedDB `arpeglow-tab-files`，最多 20 個），使用者登入時以私人方式同步到帳號。
 
