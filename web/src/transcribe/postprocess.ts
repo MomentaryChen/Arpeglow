@@ -10,6 +10,9 @@
  * 結果與原版一致（數值完全相同的平手除外，取出順序可能不同）。
  */
 
+import type { Note } from '@arpeglow/midi-core/note';
+import type { NoteParams } from './sourcePresets';
+
 export const N_PITCHES = 88;
 const MIDI_OFFSET = 21;
 const MAX_FREQ_IDX = N_PITCHES - 1;
@@ -204,4 +207,27 @@ export function suppressHarmonics(notes: FrameNote[], p: HarmonicParams = DEFAUL
     }
   }
   return notes.filter((_, i) => !remove[i]);
+}
+
+/** 把模型輸出轉成音符。參數調整時會重跑這一步 */
+export function toNotes(raw: Activations, p: NoteParams): Note[] {
+  const minFrames = Math.max(1, Math.round((p.minNoteMs / 1000) * ANNOTATIONS_FPS));
+  let events = toFrameNotes(raw, {
+    onsetThreshold: p.onsetThreshold,
+    frameThreshold: p.frameThreshold,
+    minNoteFrames: minFrames,
+    melodiaTrick: p.melodiaTrick,
+  });
+  if (p.suppressHarmonics) events = suppressHarmonics(events, p.harmonic ?? DEFAULT_HARMONIC_PARAMS);
+  return events
+    .map((n) => {
+      const start = frameToTime(n.startFrame);
+      return {
+        pitch: n.pitchMidi,
+        start,
+        duration: frameToTime(n.startFrame + n.durationFrames) - start,
+        velocity: Math.min(1, Math.max(0.05, n.amplitude)),
+      };
+    })
+    .sort((a, b) => a.start - b.start || a.pitch - b.pitch);
 }
