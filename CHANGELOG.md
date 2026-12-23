@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **With an API key** (Claude or OpenRouter), the browser calls the AI service directly. The key never reaches our server and is forgotten on reload unless 「記住這把 key」 (remember this key) is ticked.
   - **With a chat subscription**, copy the prompt into any AI and paste the reply back. Broken replies are rejected with a follow-up prompt to copy.
   - The AI cannot hear the recording, and it can only add notes the detector heard. In a pilot on six synthetic piano clips the onset F1 rose from 0.866 to 0.898; real performances have not been measured (`web/scripts/note-eval/README.md`).
+- **Content-Security-Policy.** Pages run only the site's own scripts and the YouTube player API, and connect only to listed hosts, so an injected script cannot run and read an API key. Other sites can no longer show Arpeglow in a frame. The dev server sends the same host list; add new external hosts in `server/src/csp.ts`.
 
 - **Say whether the connected piano makes its own sound.** The input chooser on `/midi` asks 「這台琴自己會出聲嗎？」 (does this piano make its own sound?) next to the key press that confirms a MIDI piano, and a 「電腦發聲」 (computer sound) switch is now in the practice bar and in the focus layout's ⚙ drawer. A digital piano was heard twice, with the only switch inside the collapsed 「接琴與錄音」 (piano connection and recording) panel. It is the same setting as before (`yt2midi.midiMonitor`): stored choices are kept, and the sound stays on for anyone who never answered.
 

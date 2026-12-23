@@ -27,7 +27,7 @@ self.onmessage = (e) => {
 };`;
 
 async function transcribe(page: Page) {
-  await page.route(/transcribe\.worker\.ts/, (r) => r.fulfill({ contentType: 'text/javascript', body: FAKE_WORKER }));
+  await page.route(/transcribe\.worker/, (r) => r.fulfill({ contentType: 'text/javascript', body: FAKE_WORKER }));
   await mockPianoApi(page);
   await startAsPiano(page);
   await page.goto('/transcribe');
