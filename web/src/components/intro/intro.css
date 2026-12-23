@@ -1,0 +1,201 @@
+/* 介紹頁（/intro）：桌面上攤開的練習畫面，後面是幾張紙。顏色只用 scoreTokens.css 的 --sc-*。
+   第一眼（.in-open）的高度跟著視窗：標題、練習畫面和主要按鈕要同時看得到 */
+.intro { line-height: 1.75; }
+.intro h2 { margin: 0 0 14px; font-size: 26px; display: flex; align-items: center; gap: 8px; }
+.intro h3 { margin: 26px 0 8px; font-size: 18px; }
+.intro figure { margin: 0; }
+.intro section { scroll-margin-top: 80px; }
+.intro .muted.small { font-size: 14px; }
+.in-body { width: calc(100% - 128px); max-width: 1312px; margin: 0 auto; padding: 24px 0 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+.in-sheet { padding: 32px 56px 36px; background: var(--sc-paper); color: var(--sc-ink); box-shadow: var(--shadow-sheet); font-size: 16px; }
+.in-sheet > p, .in-sheet > ul { max-width: 46em; }
+.in-sheet p { margin: 0 0 10px; }
+.in-sheet ul { padding-left: 1.3em; }
+.in-sheet li { margin: 6px 0; }
+.in-sheet code { overflow-wrap: anywhere; }
+.in-sheet > .in-aside { max-width: none; margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--sc-rule); color: var(--sc-ink2); font-size: 15px; }
+.intro figcaption { color: var(--sc-ink2); font-size: 15px; line-height: 1.6; }
+.intro figcaption strong { margin-right: 0.6em; color: var(--sc-ink); font-family: var(--font-score); font-size: 18px; }
+
+/* 目錄：直接寫在桌面上 */
+.in-toc { display: flex; flex-wrap: wrap; gap: 0 8px; }
+.in-toc a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; padding: 0 12px; color: var(--sc-ink); font-size: 15px; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; }
+.in-toc a:hover { background: var(--sc-desk2); color: var(--sc-ink); }
+
+/* ───── 第一眼 ───── */
+.in-open { --in-top: 64px; }
+.in-open h1 { margin: 0; font-size: clamp(28px, 3.4vw, 46px); line-height: 1.25; }
+.in-open h1 small { display: block; font: 600 15px/1.6 var(--font-ui); color: var(--sc-ink2); }
+.in-open h1 span { display: block; }
+.in-lead { margin: 6px 0 0; font-size: 16px; line-height: 1.7; color: var(--sc-ink2); }
+.in-stage { position: relative; overflow: hidden; background: var(--sc-paper); }
+.in-stage > div { position: absolute; inset: 0; display: flex; flex-direction: column; }
+/* 練習元件的襯線字由 .cp-root 給，這裡沒有那一層 */
+.in-stage, .in-result, .in-rendered { --cp-serif: var(--font-score); }
+
+/* 鋼琴：一張攤開的寬譜，鍵盤貼在紙的下緣 */
+.in-open-piano .in-spread { width: calc(100% - 128px); max-width: 1312px; margin: 8px auto 0; padding-top: 20px; }
+.in-spread-head { display: grid; grid-template-columns: auto minmax(0, 34em); justify-content: space-between; align-items: end; gap: 4px 48px; padding: 0 56px; }
+.in-piano-stage { display: flex; flex-direction: column; }
+.in-piano-art { width: auto; max-width: 100%; height: clamp(220px, calc(100svh - 440px), 460px); margin: 8px 56px 0; }
+.in-wait { margin: 0; padding: 6px 56px 10px; font-size: 18px; color: var(--sc-ink2); }
+.in-wait b { color: var(--sc-ink); }
+.in-head { stroke: var(--sc-inst); stroke-width: 0.34; }
+.in-ring { fill: none; stroke: var(--sc-blue); stroke-width: 0.26; }
+.in-ring.far { stroke-width: 0.12; }
+.in-hold { fill: var(--sc-ghost); }
+.art .in-bar-no { fill: var(--sc-ink2); font-size: 1.4px; font-weight: 500; }
+.art .in-note-name { fill: var(--sc-blue); font-size: 1.8px; text-anchor: end; }
+.in-keys { display: block; width: 100%; height: auto; background: var(--key-black); }
+.in-keys .white { fill: var(--key-white); }
+.in-keys .black { fill: var(--key-black); }
+.in-keys .on { fill: var(--sc-inst); }
+.in-keys text { font-size: 0.46px; font-weight: 700; text-anchor: middle; fill: var(--key-label); }
+.in-keys .on-text { fill: var(--sc-onhead); }
+
+/* 吉他：和弦與 TAB 兩份譜一樣大，並排攤開 */
+.in-guitar-head { width: calc(100% - 128px); max-width: 1312px; margin: 0 auto; padding: 12px 0 16px; display: grid; grid-template-columns: auto minmax(0, 32em); justify-content: space-between; align-items: end; gap: 4px 48px; }
+.in-guitar-pair { width: calc(100% - 128px); max-width: 1312px; margin: 0 auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.in-guitar-pair .in-stage { height: clamp(260px, calc(100svh - 340px), 520px); }
+.in-guitar-pair figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; padding: 6px 24px; border-top: 1px solid var(--sc-rule); }
+.in-guitar-pair figcaption strong { margin: 0; }
+.in-guitar-pair figcaption a { display: inline-flex; align-items: center; min-height: 44px; margin-left: auto; font-weight: 600; }
+
+/* 烏克麗麗：歌本的一頁，標題直排在書背那一側，要唱的字最大 */
+.in-songbook { width: calc(100% - 128px); max-width: 1180px; margin: 8px auto 0; display: grid; grid-template-columns: auto minmax(0, 1fr); }
+.in-songbook h1 { padding: 28px 22px; writing-mode: vertical-rl; border-right: 1px solid var(--sc-rule); font-size: clamp(28px, 5.4vh, 44px); letter-spacing: 0.06em; }
+.in-songbook h1 small { letter-spacing: 0; }
+.in-songbook .in-stage { height: clamp(300px, calc(100svh - 240px), 640px); }
+.in-songbook figcaption { margin: 0; padding: 10px 28px 14px; font-size: 16px; }
+
+/* TAB 跑道：只留畫面，下面的分數列與按鈕在這裡沒有用 */
+.in-tab-stage .tab-lane { flex: 1; height: auto; min-height: 0; border: 0; }
+.in-tab-stage .tab-lane-bar { display: none; }
+
+/* ───── 後面的紙 ───── */
+.in-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 48px; margin: 28px 0 8px; }
+.in-with-clip { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px 48px; align-items: start; }
+.in-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px 56px; align-items: start; }
+
+/* 步驟：編號像小節號，寫在行首 */
+.intro-steps { list-style: none; margin: 0; padding: 0; counter-reset: step; }
+.intro-steps li { position: relative; margin: 0; padding: 10px 0 12px 44px; }
+.intro-steps li + li { border-top: 1px solid var(--sc-rule); }
+.intro-steps li::before { counter-increment: step; content: counter(step); position: absolute; left: 4px; top: 6px; font: 700 26px/1.3 var(--font-score); }
+.intro-steps strong { display: block; font-size: 17px; }
+.intro-steps li > div { color: var(--sc-ink2); }
+
+/* 判定：形狀加字 */
+.in-v path { stroke: none; fill: currentColor; }
+.in-v.is-ok path { fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+.art .in-v text { fill: currentColor; font-size: 1.5px; }
+.in-v.is-ok, .is-hit { color: var(--sc-v-ok); }
+.in-v.is-early { color: var(--sc-v-early); }
+.in-v.is-late { color: var(--sc-v-late); }
+.is-hit .art-ink { fill: currentColor; }
+.is-hit .art-stem { stroke: currentColor; }
+.in-sample { margin: 6px 0 0; color: var(--sc-ink2); font-size: 14px; }
+.in-sample b { display: inline-block; margin-right: 6px; padding: 0 8px; border: 1px solid currentColor; color: var(--sc-ink); }
+
+/* 拖出來的循環 */
+.in-loop rect { fill: var(--sc-hl); }
+.in-loop line { stroke: var(--sc-inst); stroke-width: 0.3; }
+.in-loop circle { fill: var(--sc-inst); }
+.intro .in-loop-figure { max-width: 1000px; margin-bottom: 24px; }
+
+.in-inputs { width: 100%; max-width: 46em; margin: 0 0 14px; border-collapse: collapse; line-height: 1.5; }
+.in-inputs th, .in-inputs td { padding: 10px 12px 10px 0; border-bottom: 1px solid var(--sc-rule); text-align: left; font-weight: 400; }
+.in-inputs thead th { border-bottom: 2px solid var(--sc-ink); font-size: 14px; color: var(--sc-ink2); }
+.in-inputs tbody th { font-weight: 700; }
+.in-inputs td:nth-child(2) { white-space: nowrap; }
+
+/* 名詞與說明：節目單那樣用線分開 */
+.in-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 48px; margin: 0; }
+.in-list > div { padding-top: 10px; border-top: 1px solid var(--sc-rule); }
+.in-list dt { font-family: var(--font-score); font-size: 18px; font-weight: 700; }
+.in-list dd { margin: 2px 0 0; color: var(--sc-ink2); }
+.in-notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 48px; }
+.in-notes > div { padding-top: 10px; border-top: 1px solid var(--sc-rule); }
+.in-notes h3 { margin: 0 0 2px; }
+.in-notes p { margin: 0; color: var(--sc-ink2); }
+.in-notes a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+.in-note-wide { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 48px; align-items: start; }
+.in-easy { display: flex; gap: 32px; }
+.in-easy figure { display: grid; justify-items: center; gap: 6px; }
+
+/* 彈完的譜 */
+.in-result { padding: 4px 0 12px; }
+.in-result-figure .in-sample { margin: 0 0 4px; }
+.in-result .cp-sheet-inner.is-marked .cp-line + .cp-line { margin-top: 30px; }
+.in-result .cp-lyric { font-size: 38px; }
+.in-result .cp-chord { font-size: 22px; }
+.in-result .cp-seg { margin-right: 22px; }
+.in-result.is-ukulele .cp-lyric { font-size: clamp(32px, 5vw, 56px); }
+.in-result-figure { margin-top: 8px; }
+
+/* 烏克麗麗的四根弦 */
+.in-hands { display: grid; grid-template-columns: minmax(0, 34em) auto; justify-content: space-between; align-items: start; gap: 24px 48px; margin-bottom: 20px; }
+.in-strings ol { list-style: none; margin: 0 0 8px; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); }
+.in-strings li { display: grid; justify-items: center; margin: 0; background: linear-gradient(var(--sc-rule), var(--sc-rule)) center / 2px 100% no-repeat; }
+.in-strings li b { padding: 0 12px; background: var(--sc-paper); font: 700 46px/1.2 var(--font-score); }
+.in-strings li span { margin: 16px 0; padding: 0 8px; background: var(--sc-paper); font-size: 14px; color: var(--sc-ink2); }
+.in-chords { list-style: none; display: flex; flex-wrap: wrap; gap: 16px 32px; margin: 0 0 8px; }
+.in-sheet .in-chords, .in-sheet ol { padding: 0; }
+.in-chords li { display: grid; justify-items: center; gap: 4px; margin: 0; }
+.in-chords b { font-size: 24px; line-height: 1.2; }
+
+.intro .in-tab-figure { margin-bottom: 24px; }
+.in-tab-figure .in-stage { height: 220px; margin-bottom: 8px; border-top: 1px solid var(--sc-rule); border-bottom: 1px solid var(--sc-rule); }
+
+.in-write { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 48px; margin: 16px 0 20px; }
+.in-write .os-code { font-size: 15px; line-height: 1.8; }
+
+/* 示範短片 */
+.intro-demo { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid var(--sc-rule); background: var(--sc-sheet2); }
+.intro .in-sheet > .intro-demo { max-width: 760px; margin: 20px 0; }
+.intro-demo video { display: block; width: 100%; height: 100%; object-fit: contain; }
+.intro-demo .intro-demo-status { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 16px; text-align: center; background: var(--sc-paper); color: var(--sc-ink); }
+
+.intro details { border-bottom: 1px solid var(--sc-rule); }
+.intro summary { min-height: 48px; padding: 10px 0; cursor: pointer; font-weight: 700; }
+.intro details p { max-width: 46em; margin: 0 0 14px; color: var(--sc-ink2); }
+
+@media (max-width: 1100px) {
+  .in-body, .in-guitar-head, .in-guitar-pair, .in-open-piano .in-spread, .in-songbook { width: calc(100% - 48px); }
+  .in-sheet { padding-left: 32px; padding-right: 32px; }
+  .in-spread-head, .in-wait { padding-left: 32px; padding-right: 32px; }
+  .in-piano-art { margin-left: 32px; margin-right: 32px; }
+}
+@media (max-width: 900px) {
+  .in-spread-head, .in-guitar-head { grid-template-columns: minmax(0, 1fr); }
+  .in-guitar-pair { grid-template-columns: minmax(0, 1fr); }
+  .in-guitar-pair .in-stage { height: clamp(220px, calc((100svh - 420px) / 2), 380px); }
+  .in-split, .in-with-clip, .in-hands { grid-template-columns: minmax(0, 1fr); }
+  .in-piano-art { height: auto; }
+}
+@media (max-width: 760px) {
+  .in-body, .in-guitar-head, .in-guitar-pair, .in-open-piano .in-spread, .in-songbook { width: calc(100% - 16px); }
+  .in-body { padding-top: 12px; gap: 14px; }
+  .in-sheet { padding: 22px 16px 26px; }
+  .intro h2 { font-size: 23px; }
+  .in-open h1 { font-size: 27px; }
+  .in-lead { font-size: 15px; line-height: 1.6; }
+  .in-two, .in-list, .in-notes, .in-write { grid-template-columns: minmax(0, 1fr); }
+  .in-note-wide { grid-template-columns: minmax(0, 1fr); }
+  .in-open-piano .in-spread { padding-top: 14px; }
+  .in-spread-head, .in-wait { padding-left: 16px; padding-right: 16px; }
+  .in-piano-art { height: auto; max-height: calc(100svh - 470px); min-height: 200px; margin: 4px 12px 0; }
+  .in-guitar-head { padding: 4px 8px 10px; }
+  .in-guitar-pair { gap: 12px; }
+  .in-guitar-pair figcaption { padding: 0 14px; }
+  .in-guitar-pair figcaption span { display: none; }
+  .in-guitar-pair .in-stage { height: clamp(180px, calc((100svh - 448px) / 2), 300px); }
+  .in-songbook { grid-template-columns: minmax(0, 1fr); margin-top: 4px; }
+  .in-songbook h1 { writing-mode: horizontal-tb; padding: 14px 16px 10px; border-right: 0; border-bottom: 1px solid var(--sc-rule); letter-spacing: 0; }
+  .in-songbook .in-stage { height: clamp(280px, calc(100svh - 400px), 480px); }
+  .in-songbook figcaption { padding: 8px 16px 12px; font-size: 15px; }
+  .in-chords { gap: 16px 24px; }
+  .in-result .cp-lyric, .in-result.is-ukulele .cp-lyric { font-size: 27px; }
+  .in-result .cp-chord { font-size: 18px; }
+  .in-result .cp-seg { margin-right: 20px; }
+}

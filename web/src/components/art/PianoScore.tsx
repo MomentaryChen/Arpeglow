@@ -6,7 +6,7 @@ import { Bar, Glyph, Lines, Sheet } from './engrave';
  * 鋼琴首頁的大譜表：/midi 的示範曲〈歡樂頌〉，音符與指法都來自 App 真正在用的資料（demoSong、pianoFingering）。
  * 只畫得出這首用到的東西（C 大調、4/4、沒有升降），不是一般的排譜；一般的譜由 VexFlow 畫。
  */
-interface ArtNote {
+export interface ArtNote {
   beat: number;
   beats: number;
   pitch: number;
@@ -15,7 +15,7 @@ interface ArtNote {
 }
 
 const BEATS_PER_BAR = 4;
-const SONG: ArtNote[] = (() => {
+export const SONG: ArtNote[] = (() => {
   const notes = demoNotes();
   const fingers = pianoFingering(notes);
   // 示範曲 96 BPM；彈奏長度比譜面短一點（斷句），取最接近的半拍
@@ -34,12 +34,12 @@ const DEGREE = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6];
 /** 白鍵的順位（C0 = 0），差 1 就是譜上差半格 */
 const degree = (pitch: number) => Math.floor(pitch / 12) * 7 + DEGREE[pitch % 12];
 
-const TREBLE = 4.6;
-const BASS = TREBLE + 9.4;
+export const TREBLE = 4.6;
+export const BASS = TREBLE + 9.4;
 const SYSTEM_H = BASS + 9.4;
 const CLEF_W = 4.2;
 
-const yOf = (n: ArtNote) => (n.left ? BASS + 4 - (degree(n.pitch) - degree(43)) / 2 : TREBLE + 4 - (degree(n.pitch) - degree(64)) / 2);
+export const yOf = (n: ArtNote) => (n.left ? BASS + 4 - (degree(n.pitch) - degree(43)) / 2 : TREBLE + 4 - (degree(n.pitch) - degree(64)) / 2);
 
 export default function PianoScore({ barsPerLine, lines }: { barsPerLine: number; lines: number }) {
   const barW = 21;
