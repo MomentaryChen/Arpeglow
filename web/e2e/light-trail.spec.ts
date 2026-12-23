@@ -86,7 +86,10 @@ test('「顯示光軌」關掉：只留一條開關，重新整理後還是關�
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await expect(trail.getByRole('img')).toHaveCount(0);
-  expect((await trail.boundingBox())!.height).toBeLessThan(tall / 2);
+  // 剩一條開關：高度剛好是 44 px 的按鈕
+  const closed = (await trail.boundingBox())!.height;
+  expect(closed).toBeLessThanOrEqual(44);
+  expect(closed).toBeLessThan(tall);
   await page.reload();
   await expect(page.locator('.tab-lane')).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('.light-trail').getByRole('button', { name: '顯示光軌' })).toHaveAttribute('aria-pressed', 'false');
