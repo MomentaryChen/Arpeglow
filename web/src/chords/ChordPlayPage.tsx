@@ -118,14 +118,15 @@ function PlayMessage({ result }: { result: Exclude<ResolveResult, { status: 'ok'
           : ['還沒選要彈哪一首', '從和弦譜清單挑一首，或先彈示範曲〈小星星〉。'];
   return (
     <div className="cp-root">
-      <section className="cp-message" data-testid="cp-message">
+      <div className="cp-desk" aria-hidden="true" />
+      <section className="cp-paper cp-message" data-testid="cp-message">
         <h1>{title}</h1>
         <p>{body}</p>
         <div className="cp-message-actions">
-          <Link to="/chords" className="btn primary lg">
+          <Link to="/chords" className="cp-act is-main">
             回和弦譜清單
           </Link>
-          <Link to="/chords/play?demo=twinkle" className="btn lg">
+          <Link to="/chords/play?demo=twinkle" className="cp-act">
             彈示範曲〈小星星〉
           </Link>
         </div>
