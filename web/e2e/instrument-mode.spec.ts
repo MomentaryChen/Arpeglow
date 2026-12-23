@@ -32,7 +32,7 @@ async function expectPianoNav(page: Page) {
   const links = nav(page).getByRole('link');
   await expect(links.nth(0)).toHaveText('練習');
   await expect(links.nth(1)).toHaveText('找曲子');
-  await expect(nav(page).getByRole('link', { name: '找曲子' })).toHaveAttribute('href', '/');
+  await expect(nav(page).getByRole('link', { name: '找曲子' })).toHaveAttribute('href', '/find');
   await expect(nav(page).getByRole('link', { name: '音檔轉 MIDI' })).toHaveAttribute('href', '/transcribe');
   await expect(nav(page).getByText('取得曲子')).toHaveCount(0);
 }

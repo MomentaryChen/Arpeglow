@@ -23,7 +23,10 @@ test('手機：搜尋、看結果、全螢幕的影片詳細，返回鍵回到�
   });
   await startAsPiano(page);
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: /打開琴，\s*跟著彈/ })).toBeVisible();
+  // 首頁沒有搜尋框，點「找曲子」進去；手機不自動放游標，不會一進來就跳出鍵盤
+  await page.getByRole('navigation', { name: '主要功能' }).getByRole('link', { name: '找曲子' }).tap();
+  await expect(page.getByRole('heading', { level: 1, name: '找曲子' })).toBeVisible();
+  await expect(page.getByRole('searchbox')).not.toBeFocused();
   // 首頁的橫向捲動另外測（下面「手機首頁不會橫向捲動」）
 
   const box = page.getByRole('searchbox', { name: '搜尋歌名' }).first();
