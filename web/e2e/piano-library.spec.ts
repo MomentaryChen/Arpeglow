@@ -14,7 +14,8 @@ async function openLibrary(page: Page, input: 'midi' | 'mic' | 'screen' = 'scree
   await mockPianoApi(page);
   await startAsPiano(page, { input });
   await page.goto('/midi');
-  await expect(page.getByTestId('continue-song')).toContainText('歡樂頌');
+  // 開發伺服器第一次載入要現編，比較久
+  await expect(page.getByTestId('continue-song')).toContainText('歡樂頌', { timeout: 20_000 });
 }
 
 /** 開一個檔案（到歌曲頁），再回曲庫等它出現在我的曲子 */
