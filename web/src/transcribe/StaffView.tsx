@@ -9,6 +9,8 @@ import { FOCUS_PADS, FOCUS_STRIP_SCALE, focusPxPerSec, shortNoteGap, staffBoxSca
 import { staffFingerKey, staffFingerMap } from './pianoFingers';
 import { matchHeads, type StaffName } from './staffHeadMatch';
 import StaffFeedback from './StaffFeedback';
+import { barBounds } from './staffLoop';
+import { LoopBand, LoopControls, useScreenUnit, useStaffLoop, type LoopGeometry } from './StaffLoopOverlay';
 import { RhythmPractice } from '@arpeglow/midi-core/rhythm';
 import type { NoteNameStyle } from '@arpeglow/midi-core/noteNames'; // pragma: allowlist secret
 
@@ -605,7 +607,7 @@ const reduceMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-red
  * 音和音之間依拍子自然地留空，不再拖一條代表長度的尾巴。
  * 播放時游標固定、譜面連續往左流；暫停時可以自己左右捲動看譜，點譜面就把那個位置拉到游標上。
  */
-export default function StaffView({ notes, timing, duration, position, onSeek, onBpm, practice = null, fitToBox = false, fingers = null, noteNames = 'letter', focus = false }: Props) {
+export default function StaffView({ notes, timing, duration, position, onSeek, onBpm, practice = null, fitToBox = false, fingers = null, noteNames = 'letter', focus = false, loop = null, onLoop }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
   const clefRef = useRef<HTMLDivElement>(null);
@@ -712,12 +714,43 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
   // 位置一變（播放、拖進度條、點譜面）譜面就對齊到游標，游標本身不動。
   // 點譜面跳轉時用平滑捲動：直接瞬移的話，剛點的音會從滑鼠底下消失，看不出跳去哪
   const glide = useRef(false);
+
+  // 在譜上拖一段就循環那幾小節（只有給了 onLoop 才有；沒給時下面的 DOM、class、事件都和以前一樣）
+  const loopable = !!onLoop;
+  const lastBar = measures[measures.length - 1];
+  const scoreEnd = lastBar ? beatToSec(timing, (lastBar.start + lastBar.length) / 4) : 0;
+  const bounds = useMemo(() => (loopable ? barBounds(timing, duration, scoreEnd) : []), [loopable, timing, duration, scoreEnd]);
+  const loopGeom: LoopGeometry = {
+    bounds,
+    clefW,
+    viewW,
+    origin,
+    pxPerSec,
+    barGap: BAR_GAP * layout.scale,
+    endSec: Math.max(scoreEnd, bounds[bounds.length - 1] ?? 0),
+    position,
+  };
+  const staffLoop = useStaffLoop({
+    scrollRef,
+    geometry: loopGeom,
+    loop,
+    onLoop,
+    onDragStart: () => setHover(null),
+    onWillSeek: () => {
+      glide.current = true;
+    },
+  });
+  const unit = useScreenUnit(scrollRef, loopable, viewW);
+
   useEffect(() => {
     const el = scrollRef.current;
-    if (!el) return;
+    // 正在拖循環、已經捲到邊緣外面：放開才跟上播放位置
+    if (!el || staffLoop.holding.current) return;
     if (glide.current) el.scrollTo({ left: position * pxPerSec, behavior: 'smooth' });
     else el.scrollLeft = position * pxPerSec;
     glide.current = false;
+    // holding 是 ref，不用列
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [position, pxPerSec, viewW, strip]);
 
   // 跟彈：每一組對到譜上的符頭（一個一個符頭對，和弦可以分在兩行譜、量化後可以偏左偏右一點）
@@ -1014,13 +1047,18 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
           ))}
         </div>
         <div
-          className="roll-scroll"
+          className={loopable ? 'roll-scroll staff-loopable' : 'roll-scroll'}
           ref={scrollRef}
-          onClick={(e) => seekAt(e.clientX)}
-          onMouseMove={(e) => setHover(targetAt(e.clientX))}
+          onClick={(e) => {
+            if (loopable && staffLoop.takeClick()) return;
+            seekAt(e.clientX);
+          }}
+          onMouseMove={(e) => setHover(loopable && (staffLoop.busy() || (e.target as Element).closest('.staff-loop-handle, .staff-loop-clear')) ? null : targetAt(e.clientX))}
           onMouseLeave={() => setHover(null)}
+          {...(staffLoop.enabled ? { ...staffLoop.handlers, style: { touchAction: 'none' } } : null)}
         >
           <div style={{ width: contentW, height: layout.height, position: 'relative' }}>
+            {loopable && <LoopBand state={staffLoop} geometry={loopGeom} top={layout.cursorTop} height={layout.cursorHeight} lineYs={layout.staffLineYs} lineColor={c.line} unit={unit} />}
             <div ref={stripRef} className="staff-svg" style={{ left: origin - (strip?.lead ?? LEAD) }} />
             {strip && practice && match && (
               <StaffFeedback
@@ -1048,6 +1086,7 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
                 style={{ left: origin + hover * pxPerSec - 1, top: layout.cursorTop, height: layout.cursorHeight, borderColor: c.head }}
               />
             )}
+            {loopable && <LoopControls state={staffLoop} geometry={loopGeom} midY={(layout.staffLineYs[4] + layout.staffLineYs[5]) / 2} unit={unit} />}
           </div>
         </div>
         <div className="staff-cursor" style={{ left: origin - 1, top: layout.cursorTop, height: layout.cursorHeight, background: c.head, boxShadow: c.cursorGlow }} />
