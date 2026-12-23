@@ -84,3 +84,8 @@ export function scoreNotes(ref: TimedNote[], est: TimedNote[]): Counts {
     offsetErrors: on.map(([i, j]) => est[j].offset - ref[i].offset),
   };
 }
+
+/** 對得到正解的偵測音（只看起始）的索引 */
+export function matchedEst(ref: TimedNote[], est: TimedNote[]): Set<number> {
+  return new Set(match(ref, est, false).map(([, j]) => j));
+}
