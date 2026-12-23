@@ -30,6 +30,20 @@
 .pf-dialog-head h2 { margin: 0; font-family: var(--pf-serif); font-size: 26px; }
 .pf-page .pf-dialog-head .pf-square { border-color: transparent; }
 
+/* 「你要用什麼彈」「接琴與錄音」：裡面的元件和音檔轉譜頁共用，在彈窗裡換成譜紙的樣子 */
+.pf-dialog .btn { min-height: 48px; border: 1px solid var(--sc-rule); border-radius: 0; background: var(--sc-paper); color: var(--sc-ink); font-size: 16px; }
+.pf-dialog .btn:hover:not(:disabled) { background: var(--sc-hl); color: var(--sc-ink); border-color: var(--sc-rule); }
+.pf-dialog .btn.primary { background: var(--sc-inst); border-color: var(--sc-inst); color: var(--sc-onhead); }
+.pf-dialog .btn.primary:hover:not(:disabled) { background: var(--sc-inst); color: var(--sc-onhead); filter: brightness(1.08); }
+.pf-dialog .muted { color: var(--sc-ink2); font-size: 14px; }
+.pf-dialog .input-chooser { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; }
+/* 標題和關閉已經在彈窗的頂列；留給螢幕閱讀器 */
+.pf-dialog .input-chooser-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.pf-dialog .input-option { padding: 16px; border-color: var(--sc-rule); border-radius: 0; background: none; }
+.pf-dialog .input-option.current { border: 2px solid var(--sc-inst); padding: 15px; }
+.pf-dialog .input-option h3 { font-size: 17px; }
+.pf-dialog .input-option .btn { margin-top: auto; }
+
 /* 整頁練習：蓋住整個視窗，頁面不捲動 */
 html:has(.pf-stage) { overflow: hidden; scrollbar-gutter: auto; }
 body:has(.pf-stage) { overflow: hidden; }
@@ -55,6 +69,22 @@ body:has(.pf-stage) { overflow: hidden; }
 .pf-stage .kbd-strip.with-fall .fall { flex: 1 1 0; height: 0; min-height: 0; border-bottom: 0; }
 .pf-stage .kbd-strip.with-fall .kbd { flex: none; }
 
+/* 譜上的判定、琴鍵：跟譜同一套色票。要按的鍵是「下一個」的藍，彈對綠、彈錯紅，正在按的灰墨 */
+.pf-page .staff-svg .hd-v-onTime path { fill: var(--sc-v-ok); stroke: var(--sc-v-ok); }
+.pf-page .staff-svg .hd-v-early path { fill: var(--sc-v-early); stroke: var(--sc-v-early); }
+.pf-page .staff-svg .hd-v-late path { fill: var(--sc-v-late); stroke: var(--sc-v-late); }
+.pf-page .staff-svg .hd-v-missed path { fill: var(--sc-v-miss); stroke: var(--sc-v-miss); }
+.pf-page .kbd-white.on, .pf-page .kbd-black.on { background: var(--sc-inst); box-shadow: none; }
+.pf-page .pf-stage .kbd-white.on, .pf-page .pf-stage .kbd-black.on { background: var(--sc-v-ok); }
+.pf-page .kbd-white.live, .pf-page .kbd-black.live { background: var(--sc-ink2); box-shadow: none; }
+.pf-page .pf-stage .kbd-white.target, .pf-page .pf-stage .kbd-black.target { background: var(--sc-blue); box-shadow: none; }
+.pf-page .pf-stage .kbd-white.wrong, .pf-page .pf-stage .kbd-black.wrong { background: var(--sc-v-miss); }
+.pf-page .pf-stage .practice-caption .caption-hit { color: var(--sc-v-ok); }
+.pf-page .pf-stage .practice-caption .caption-wrong { color: var(--sc-v-miss); }
+.pf-page .kbd-scroll.kbd-strip { border-radius: 0; }
+.pf-page .kbd-white .kbd-hint { background: var(--sc-inst); color: var(--sc-onhead); }
+.pf-page .trial-badge { border-radius: 0; border: 1px solid var(--sc-rule); background: none; color: var(--sc-ink); }
+
 /* 輸入狀態燈：窄畫面只留燈，名字留給螢幕閱讀器 */
 .pf-top .input-light { min-height: 44px; min-width: 44px; justify-content: center; border-radius: 0; background: none; border-color: transparent; color: var(--sc-ink2); font-size: 14px; }
 .pf-top .input-light:hover { background: var(--sc-hl); }
@@ -63,9 +93,21 @@ body:has(.pf-stage) { overflow: hidden; }
 }
 
 /* 成績：蓋在舞台上，練完不會掉出練習 */
-.pf-result { position: absolute; inset: 0; z-index: 2; overflow-y: auto; background: var(--sc-paper); padding: 28px max(24px, calc((100vw - 960px) / 2)) calc(24px + env(safe-area-inset-bottom)); }
-.pf-result .practice-result { max-height: none; margin: 0; border: 0; background: none; box-shadow: none; }
-.pf-result-foot { display: flex; flex-wrap: wrap; gap: 12px; padding: 16px; }
+.pf-result { position: absolute; inset: 0; z-index: 2; overflow-y: auto; background: var(--sc-paper); padding: 32px max(24px, calc((100vw - 900px) / 2)) calc(24px + env(safe-area-inset-bottom)); }
+.pf-result .practice-result { max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.pf-result .practice-result-title { font-family: var(--pf-serif); font-size: 34px; line-height: 1.2; color: var(--sc-ink); margin-bottom: 20px; }
+.pf-result .practice-result dl { gap: 16px 36px; margin: 0 0 24px; padding: 18px 0; border: solid var(--sc-rule); border-width: 1px 0; }
+.pf-result .practice-result dt { font-size: 14px; color: var(--sc-ink2); opacity: 1; }
+.pf-result .practice-result dd { font-size: 24px; color: var(--sc-ink); }
+.pf-result .practice-result > dl > div:first-child dd { font-size: 44px; line-height: 1; color: var(--sc-inst); }
+.pf-result .practice-misses p { font-size: 15px; color: var(--sc-ink2); }
+.pf-result .practice-result :is(button, select) { min-height: 48px; padding: 0 18px; border: 1px solid var(--sc-rule); border-radius: 0; background: var(--sc-paper); color: var(--sc-ink); font: inherit; font-weight: 600; cursor: pointer; }
+.pf-result .practice-result button:hover:not(:disabled) { background: var(--sc-hl); }
+.pf-result .practice-misses button { border-color: var(--sc-red); color: var(--sc-red); }
+.pf-result .practice-result button.btn.primary { background: var(--sc-inst); border-color: var(--sc-inst); color: var(--sc-onhead); }
+.pf-result .practice-result a { color: var(--sc-blue); }
+.pf-result .practice-result .muted { color: var(--sc-ink2); font-size: 14px; }
+.pf-result-foot { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--sc-rule); }
 
 @media (max-height: 500px) {
   .pf-top { padding: 5px 0 2px; }
@@ -73,6 +115,10 @@ body:has(.pf-stage) { overflow: hidden; }
   .pf-stage .practice-caption { height: 26px; font-size: 15px; }
 }
 @media (max-width: 600px) {
-  .pf-title span { white-space: normal; }
+  .pf-top { gap: 8px; }
+  .pf-title strong { font-size: 17px; }
+  .pf-title span { font-size: 13px; }
+  .pf-top .trial-badge { padding: 2px 4px; }
+  .pf-top .input-light { min-width: 32px; padding: 0; }
   .pf-stage .practice-caption { font-size: 15px; }
 }

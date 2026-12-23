@@ -1399,6 +1399,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         focus={focus}
         loop={inPractice ? loop : undefined}
         onLoop={inPractice ? chooseLoop : undefined}
+        score={!!startScreen}
       />
     </Suspense>
   );
@@ -1605,6 +1606,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
               <div className="pf-result">
                 <PracticeResult
                   state={practice}
+                  spotHint="（點一下就只循環那裡，直接重練）"
                   stats={practice.practice.stats(performance.now())}
                   songKey={practiceKey}
                   songTitle={title}

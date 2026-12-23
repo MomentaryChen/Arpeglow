@@ -4,6 +4,7 @@ import { keyRect } from './PianoKeyboard';
 import type { Practice } from '@arpeglow/midi-core/practice'; // pragma: allowlist secret
 import { leftHandNotes } from '@arpeglow/midi-core/score'; // pragma: allowlist secret
 import { useTheme } from '../theme';
+import { readScoreColors } from './scoreColors';
 import { RhythmPractice } from '@arpeglow/midi-core/rhythm';
 import { FrameBudget, LABEL_SIZES, firstSounding, fxLevel, pickLabelSize, quantizeBlur, type FxPref } from './waterfallFx';
 import { clearGlowSprites, drawDot, drawFadeUp, drawGlow, drawRadialUp, LabelAtlas, type LabelSlot } from './waterfallSprites';
@@ -69,11 +70,9 @@ type Palette = Omit<(typeof PALETTE)['dark'], 'right' | 'left' | 'on' | 'wrong' 
  * 綠、紅只留給彈對、彈錯，正在按的鍵用墨色，不用「早」「晚」的顏色
  */
 function scorePalette(el: Element, dark: boolean): Palette {
-  const css = getComputedStyle(el);
-  const v = (name: string) => css.getPropertyValue(`--sc-${name}`).trim();
-  const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',');
-  const flat = (name: string, spark = name): Tone => tone(v(name), v(name), rgb(v(name)), rgb(v(spark)));
-  const ink = rgb(v('ink'));
+  const { v, rgb } = readScoreColors(el);
+  const flat = (name: string): Tone => tone(v(name), v(name), rgb(name), rgb(name));
+  const ink = rgb('ink');
   return {
     bgTop: v('paper'),
     bgBottom: v('paper'),
@@ -85,7 +84,7 @@ function scorePalette(el: Element, dark: boolean): Palette {
     outline: v('ink'),
     hotA: dark ? 0.3 : 0.2,
     right: flat('inst'),
-    left: { ...tone(v('ghost'), v('ghost'), rgb(v('ink2')), rgb(v('ink2'))), edge: v('ink2') },
+    left: { ...tone(v('ghost'), v('ghost'), rgb('ink2'), rgb('ink2')), edge: v('ink2') },
     on: flat('v-ok'),
     wrong: flat('v-miss'),
     live: flat('ink2'),

@@ -5,6 +5,7 @@ import type { Practice, Step } from '@arpeglow/midi-core/practice';
 import { buildScore, DURATIONS, quantizeNote, vexKey, type Measure, type ScoreEvent } from '@arpeglow/midi-core/score';
 import { beatToSec, keySpec, type Timing } from '@arpeglow/midi-core/timing';
 import { useTheme } from '../theme';
+import { readScoreColors } from './scoreColors';
 import { FOCUS_PADS, FOCUS_STRIP_SCALE, focusPxPerSec, shortNoteGap, staffBoxScale, stripGeometry, stripExtent, STRIP_SCALE, type StaffExtent, type StripGeometry } from './staffLayout';
 import { staffFingerKey, staffFingerMap } from './pianoFingers';
 import { matchHeads, type StaffName } from './staffHeadMatch';
@@ -99,6 +100,38 @@ const PALETTE = {
   },
 };
 type Colors = (typeof PALETTE)['dark'];
+
+/** 譜紙配色（鋼琴練習頁）：紙和墨，播放線是樂器色，綠、紅只留給彈對、彈錯，「下一個」是藍鉛筆 */
+function scorePalette(): Colors {
+  const { v, rgb } = readScoreColors(document.querySelector('.app') ?? document.documentElement);
+  return {
+    bg: v('paper'),
+    line: v('rule'),
+    bar: v('rule'),
+    ledger: v('rule'),
+    ink: v('ink'),
+    treble: v('ink'),
+    bass: v('ink'),
+    past: v('rule'),
+    on: v('inst'),
+    glow: 'none',
+    head: v('inst'),
+    cursorGlow: 'none',
+    spark: rgb('v-ok'),
+    blend: 'source-over',
+    num: v('faint'),
+    finger: v('ink2'),
+    ribbon: 0.16,
+    ribbonOn: 0.5,
+    hit: v('v-ok'),
+    played: `rgba(${rgb('v-ok')},0.6)`,
+    cur: 'none',
+    ring: v('blue'),
+    name: v('ink'),
+    nameHalo: v('paper'),
+    wrong: v('v-miss'),
+  };
+}
 
 interface Strip {
   /** SVG 寬度（px） */
@@ -573,6 +606,8 @@ interface Props {
   loop?: { a: number; b: number } | null;
   /** 在譜上拖一段就循環那幾小節（貼齊小節線）；null = 取消。沒給就不能拖 */
   onLoop?: (range: { a: number; b: number } | null) => void;
+  /** 用譜紙配色（--sc-*）；不給就是原本的配色 */
+  score?: boolean;
 }
 
 interface Spark {
@@ -607,7 +642,7 @@ const reduceMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-red
  * 音和音之間依拍子自然地留空，不再拖一條代表長度的尾巴。
  * 播放時游標固定、譜面連續往左流；暫停時可以自己左右捲動看譜，點譜面就把那個位置拉到游標上。
  */
-export default function StaffView({ notes, timing, duration, position, onSeek, onBpm, practice = null, fitToBox = false, fingers = null, noteNames = 'letter', focus = false, loop = null, onLoop }: Props) {
+export default function StaffView({ notes, timing, duration, position, onSeek, onBpm, practice = null, fitToBox = false, fingers = null, noteNames = 'letter', focus = false, loop = null, onLoop, score = false }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
   const clefRef = useRef<HTMLDivElement>(null);
@@ -622,7 +657,8 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
   /** 滑鼠所在位置會跳到的時間（秒），顯示成一條虛線讓人點之前就知道 */
   const [hover, setHover] = useState<number | null>(null);
   const theme = useTheme();
-  const c = PALETTE[theme];
+  // theme 換了 --sc-* 也跟著換，所以要重讀
+  const c = useMemo(() => (score ? scorePalette() : PALETTE[theme]), [score, theme]);
 
   const measures = useMemo(() => buildScore(notes, timing), [notes, timing]);
   const realEnds = useMemo(() => sustainEnds(notes, timing), [notes, timing]);
@@ -1019,7 +1055,7 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
       }}>
       <div className="roll-tools">
         <span className="view-title">
-          五線譜 <span className="muted small hint">譜面往左流到綠線時彈奏，點譜面可以跳到該位置</span>
+          五線譜 <span className="muted small hint">譜面往左流到{score ? '播放線' : '綠線'}時彈奏，點譜面可以跳到該位置</span>
         </span>
         <span className="roll-zoom">
           {timing.assumed && onBpm && (

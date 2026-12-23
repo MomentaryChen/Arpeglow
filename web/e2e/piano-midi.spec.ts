@@ -44,7 +44,7 @@ async function openViaButton(page: Page) {
 test('進來先放示範曲；用按鈕開 MIDI 檔，存進我的曲子，重新整理後自動開最近一首', async ({ page }) => {
   await openPractice(page);
   // 檔案只在瀏覽器裡
-  await expect(library(page).getByText(/不會上傳/).first()).toBeVisible();
+  await expect(library(page).getByText('曲子只在這個瀏覽器裡讀取與儲存，不會上傳')).toBeVisible();
 
   await openViaButton(page);
   await expect(page.getByTestId('song-page')).toContainText(`${TWO_HANDS.notes} 個音符`);

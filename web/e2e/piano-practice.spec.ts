@@ -305,7 +305,7 @@ test('沒有 Web MIDI 的瀏覽器（Safari、iPhone／iPad）：先說明不能
   await expect(chooser(page).getByRole('button', { name: '連接鋼琴 / 電子琴' })).toHaveCount(0);
   await expect(chooser(page).getByRole('button', { name: '開啟麥克風並試音' })).toBeVisible();
   // 取消就不開始
-  await page.getByRole('dialog', { name: '你要用什麼彈' }).getByRole('button', { name: '取消' }).click();
+  await page.getByRole('dialog', { name: '你要用什麼彈' }).getByRole('button', { name: '關閉' }).click();
   await expect(chooser(page)).toHaveCount(0);
   await expect(bar(page)).toHaveCount(0);
 });
