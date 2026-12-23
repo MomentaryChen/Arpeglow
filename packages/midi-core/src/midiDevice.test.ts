@@ -13,6 +13,7 @@ import {
   type OutputLike,
   type StorageLike,
 } from './midiDevice.ts';
+import { Recorder } from './recording.ts';
 
 describe('parseMidiMessage', () => {
   test('note on / off，velocity 換成 0–1', () => {
@@ -316,5 +317,16 @@ describe('MidiHub 通知次數（每次通知都可能重畫畫面）', () => {
     access.plug(a);
     access.unplug('a');
     assert.equal(got.length, 2);
+  });
+
+  test('錄音中拔掉琴：按著的音在拔掉時結束，不會拖到停止錄音', () => {
+    const { hub, access, a } = setup();
+    const r = new Recorder();
+    hub.onInput((e, t) => r.event(e, t));
+    a.onmidimessage!({ data: new Uint8Array([0x90, 60, 90]), timeStamp: performance.now() });
+    access.unplug('a');
+    const { notes } = r.stop(performance.now() + 60_000);
+    assert.equal(notes.length, 1);
+    assert.ok(notes[0].duration < 30, `${notes[0].duration}`);
   });
 });

@@ -255,10 +255,15 @@ test('works with midi-core MidiHub: auto-select, input events, output, hot-plug'
   s = hub.getSnapshot();
   assert.equal(s.inputId, null);
   assert.deepEqual(s.inputs, []);
+  // the key and pedal held at that moment are released for the listeners
+  assert.deepEqual(got.slice(2).map(([e]) => e), [
+    { type: 'sustain', down: false, value: 0, channel: 0 },
+    { type: 'noteoff', pitch: 60, channel: 0 },
+  ]);
   native.ports = [piano, pianoOut];
   native.emit('onPortsChanged');
   await flush();
   assert.equal(hub.getSnapshot().inputId, 'in-1');
   native.emit('onMidiMessages', { id: 'in-1', packets: [{ timestamp: 90, data: [0x90, 62, 127] }] });
-  assert.equal(got.length, 3);
+  assert.equal(got.length, 5);
 });
