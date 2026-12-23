@@ -460,7 +460,8 @@ export function SongHistory({
                   <td>{fmtDate(r.createdAt)}</td>
                   <td>
                     {pct(r.accuracy)}
-                    {best && r.id === best.id && <span className="best-mark" role="img" aria-label="最佳成績" title="最佳成績"><Icon name="trophy" size={16} /></span>}
+                    {best && r.id === best.id && ' '}
+                    {best && r.id === best.id && <span role="img" aria-label="最佳成績" title="最佳成績"><Icon name="trophy" size={16} /></span>}
                   </td>
                   <td>
                     {r.cleanSteps} / {r.steps}

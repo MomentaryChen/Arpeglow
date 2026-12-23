@@ -470,7 +470,8 @@ export default function TranscribePage() {
           const cls = n === step ? 'active' : n < step ? 'done' : '';
           return (
             <li key={label} className={cls} aria-current={n === step ? 'step' : undefined}>
-              <span className="num">{n < step ? <Icon name="check" size={14} /> : n}</span>
+              <span className="num">{n < step ? <Icon name="check" size={14} /> : n}
+                {n < step && <span className="sr-only">完成</span>}</span>
               <span className="step-label">{label}</span>
             </li>
           );
