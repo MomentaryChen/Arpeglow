@@ -8,6 +8,7 @@ export function PianoPause({
   controls: c,
   where,
   loopText,
+  canDrag,
   onResume,
   onRestart,
   onLoopHere,
@@ -21,6 +22,8 @@ export function PianoPause({
   where: string;
   /** 循環的範圍，例如「第 3–4 小節」；沒有循環是 null */
   loopText: string | null;
+  /** 畫面上有五線譜：提示可以在譜上拖出循環 */
+  canDrag: boolean;
   onResume: () => void;
   onRestart: () => void;
   /** 循環現在這一小節 */
@@ -37,7 +40,10 @@ export function PianoPause({
           <PianoIcon name="play" size={26} />
           繼續練習
         </button>
-        <p className="pf-pause-where">停在{where}</p>
+        <p className="pf-pause-where">
+          停在{where}
+          {canDrag && !loopText && <small>在譜上左右拖，可以循環那幾小節</small>}
+        </p>
       </div>
       {/* 設定彈窗也有一份「手」：各自包一個 form，兩組同名的單選鈕才不會互相取消 */}
       <form className="pf-pause-hand" onSubmit={(e) => e.preventDefault()}>

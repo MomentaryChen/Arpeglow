@@ -21,9 +21,10 @@ import { stageVars } from '../instrumentPalette';
 import { FOCUS_MIN_WIDTH, FOCUS_STAFF_MAX_SCALE, staffBoxScale } from './staffLayout';
 import { estimateKey, placeBars } from './analysis';
 import { displayFifths, noteLabel, pitchClassLabels, spellingForKey } from '@arpeglow/midi-core/noteNames'; // pragma: allowlist secret
-import { barStarts } from '@arpeglow/midi-core/sections'; // pragma: allowlist secret
+import { buildScore } from '@arpeglow/midi-core/score';
 import { detectTempo } from '@arpeglow/midi-core/tempo';
-import { assumedTiming, type Timing } from '@arpeglow/midi-core/timing';
+import { barBounds } from './staffLoop';
+import { assumedTiming, beatToSec, type Timing } from '@arpeglow/midi-core/timing';
 import { loopAroundMiss, loopRange, PLAYBACK_RATES, stepNoteEnd, transposeNotes, type PlaybackRate } from '@arpeglow/midi-core/playback'; // pragma: allowlist secret
 import { Waterfall, waterfallAutoSimple } from './Waterfall';
 import { TakeCompare } from './TakeCompare';
@@ -989,8 +990,16 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     return () => ro.disconnect();
   }, [focus, practiceView === 'fall']);
 
-  /** 每一小節從第幾秒開始（鋼琴練習頁：現在第幾小節、循環這一小節） */
-  const barTimes = useMemo(() => (startScreen ? barStarts(scoreTiming, duration) : []), [!startScreen, scoreTiming, duration]); // eslint-disable-line react-hooks/exhaustive-deps
+  /**
+   * 每一小節從第幾秒開始（鋼琴練習頁：現在第幾小節、循環這一小節）。和譜上拖出來的循環用同一套：
+   * 檔案常比最後一個音長一點，譜上沒畫出來的小節不算。最後一個時間是曲子的結尾
+   */
+  const barLines = useMemo(() => {
+    if (!startScreen) return [];
+    const last = buildScore(stageNotes, scoreTiming).at(-1);
+    return barBounds(scoreTiming, duration, last ? beatToSec(scoreTiming, (last.start + last.length) / 4) : undefined);
+  }, [!startScreen, stageNotes, scoreTiming, duration]); // eslint-disable-line react-hooks/exhaustive-deps
+  const barTimes = barLines.slice(0, -1);
 
   const metroToggle = (
     <label className="small">
@@ -1590,12 +1599,13 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
                 controls={pianoControls}
                 where={where}
                 loopText={loopText}
+                canDrag={practiceView !== 'fall'}
                 onResume={resume}
                 onRestart={() => {
                   setPauseOpen(false);
                   practice.restart();
                 }}
-                onLoopHere={() => barTimes.length && chooseLoop({ a: barTimes[bar], b: barTimes[bar + 1] ?? duration })}
+                onLoopHere={() => barTimes.length && chooseLoop({ a: barTimes[bar], b: barLines[bar + 1] })}
                 onClearLoop={() => chooseLoop(null)}
                 onSettings={() => setSettingsOpen(true)}
                 onSong={startScreen.toSong}

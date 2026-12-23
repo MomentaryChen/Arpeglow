@@ -4,7 +4,7 @@
  * - 跟電腦鍵盤提示並存不重疊；手機（鍵盤 720 px 寬）只標白鍵，唱名只標 Do。
  * 一律無視窗；/api 用 page.route 擋掉。console.error / pageerror 一律判失敗（piano-helpers.ts）。
  */
-import { chooseNames, continueSong, expect, midiFixture, mockPianoApi, startAsPiano, test, transposeBy, TWO_HANDS } from './piano-helpers';
+import { chooseNames, continueSong, expect, learnButton, midiFixture, mockPianoApi, practiceStage, startAsPiano, test, transposeBy, TWO_HANDS } from './piano-helpers';
 import type { Locator, Page } from '@playwright/test';
 import tonejs from '@tonejs/midi';
 
@@ -55,12 +55,14 @@ test.describe('桌機', () => {
     await expect(keyboard(page).locator('.kbd-name')).toHaveCount(0);
     await expect(key(page, 60)).toHaveText(/C4/);
     await expect(key(page, 60)).toHaveAccessibleName('MIDI 60，電腦鍵盤 A');
-    // 桌機的鍵盤夠寬，黑鍵也標
-    expect((await box(keyboard(page))).width).toBeGreaterThanOrEqual(1040);
 
     await chooseNames(page, '字母（C D E）');
     await expect(key(page, 60).locator('.kbd-name')).toHaveText('C4');
     await expect(key(page, 62).locator('.kbd-name')).toHaveText('D');
+    // 黑鍵要鍵盤夠寬才標：歌曲頁的試聽鍵盤在右欄，練習時才是整個畫面寬
+    await learnButton(page).click();
+    await expect(practiceStage(page)).toBeVisible();
+    expect((await box(keyboard(page))).width).toBeGreaterThanOrEqual(1040);
     await expect(key(page, 61).locator('.kbd-name')).toBeVisible();
     await expect(key(page, 61).locator('.kbd-name')).toHaveText('C♯');
     await expect(key(page, 60)).toHaveAccessibleName('MIDI 60，C4，電腦鍵盤 A');
