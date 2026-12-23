@@ -1,9 +1,5 @@
 /* 鋼琴練習的曲庫與歌曲頁。共用的 pf-* 在 pianoFlow.css（比這個檔晚載入，所以這裡的選擇器都帶 .pf-page） */
 
-/* 紙放在樂器色的桌面上：桌面鋪滿整個視窗寬。用 border-image 畫，不佔版面也不會多出橫向捲動；
-   下面多畫 48px，蓋住頁尾上方的空隙 */
-.page:has(.pf-library, .pf-song) { border-image: conic-gradient(var(--sc-desk) 0 0) fill 0 // 0 100vmax 48px; }
-
 .pf-page .pf-sheet { box-sizing: border-box; border: 0; border-radius: 0; background: var(--sc-paper); color: var(--sc-ink); box-shadow: var(--pf-shadow); }
 .pf-page .pf-message { margin: 0; padding: 14px 20px; line-height: 1.6; }
 .pf-page .pf-message-error { border: 2px solid var(--sc-ink); font-weight: 600; }

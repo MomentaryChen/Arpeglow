@@ -37,72 +37,8 @@ const RIBBON_CUT_Q = 4;
 const TIED_OPACITY = 0.5;
 const TIE_ARC_OPACITY = 0.4;
 
-/**
- * 深色主題和瀑布同一套：深色舞台、右手（高音譜）紫、左手（低音譜）藍、正在響的音發綠光；
- * 五線和小節線調淡，音符才跳得出來。淺色主題維持白底黑字。
- */
-const PALETTE = {
-  dark: {
-    bg: 'linear-gradient(to bottom, #07080d, #12162a)',
-    line: 'rgba(255,255,255,0.2)',
-    bar: 'rgba(255,255,255,0.3)',
-    ledger: 'rgba(255,255,255,0.5)',
-    ink: '#dfe3f2',
-    treble: '#c4b5ff',
-    bass: '#8fd8fb',
-    past: '#4d556b',
-    on: '#86efac',
-    glow: 'drop-shadow(0 0 5px rgba(74,222,128,0.95))',
-    head: '#4ade80',
-    cursorGlow: '0 0 12px 1px rgba(74,222,128,0.75)',
-    spark: '200,255,220',
-    blend: 'lighter' as GlobalCompositeOperation,
-    num: '#6b7387',
-    finger: '#fbbf24',
-    /** 長音光帶：底色（手的顏色）的不透明度、按住時填色的不透明度 */
-    ribbon: 0.2,
-    ribbonOn: 0.6,
-    // 跟彈回饋：彈對的符頭、這一輪彈過的符頭（淡綠）、等你彈的光圈與音名、按錯的幽靈符頭
-    hit: '#4ade80',
-    played: 'rgba(74,222,128,0.5)',
-    cur: 'drop-shadow(0 0 4px rgba(245,247,255,0.55))',
-    ring: '#f5f7ff',
-    name: '#f5f7ff',
-    nameHalo: '#0b0d17',
-    wrong: '#f87171',
-  },
-  light: {
-    bg: 'var(--panel)',
-    line: '#5e6678',
-    bar: '#5e6678',
-    ledger: '#5e6678',
-    ink: '#0f1115',
-    treble: '#0f1115',
-    bass: '#0f1115',
-    past: '#9aa1b1',
-    on: '#16a34a',
-    glow: 'none',
-    head: '#16a34a',
-    cursorGlow: 'none',
-    spark: '22,163,74',
-    blend: 'source-over' as GlobalCompositeOperation,
-    num: '#8a91a3',
-    finger: '#b45309',
-    ribbon: 0.13,
-    ribbonOn: 0.45,
-    hit: '#16a34a',
-    played: 'rgba(22,163,74,0.55)',
-    cur: 'none',
-    ring: '#2563eb',
-    name: '#0f1115',
-    nameHalo: '#ffffff',
-    wrong: '#dc2626',
-  },
-};
-type Colors = (typeof PALETTE)['dark'];
-
-/** 譜紙配色（鋼琴練習頁）：紙和墨，播放線是樂器色，綠、紅只留給彈對、彈錯，「下一個」是藍鉛筆 */
-function scorePalette(): Colors {
+/** 譜紙配色：紙和墨，播放線是樂器色，綠、紅只留給彈對、彈錯，「下一個」是藍鉛筆 */
+function scorePalette() {
   const { v, rgb } = readScoreColors(document.querySelector('.app') ?? document.documentElement);
   return {
     bg: v('paper'),
@@ -118,7 +54,7 @@ function scorePalette(): Colors {
     head: v('inst'),
     cursorGlow: 'none',
     spark: rgb('v-ok'),
-    blend: 'source-over',
+    blend: 'source-over' as GlobalCompositeOperation,
     num: v('faint'),
     finger: v('ink2'),
     ribbon: 0.16,
@@ -132,6 +68,7 @@ function scorePalette(): Colors {
     wrong: v('v-miss'),
   };
 }
+type Colors = ReturnType<typeof scorePalette>;
 
 interface Strip {
   /** SVG 寬度（px） */
@@ -606,8 +543,6 @@ interface Props {
   loop?: { a: number; b: number } | null;
   /** 在譜上拖一段就循環那幾小節（貼齊小節線）；null = 取消。沒給就不能拖 */
   onLoop?: (range: { a: number; b: number } | null) => void;
-  /** 用譜紙配色（--sc-*）；不給就是原本的配色 */
-  score?: boolean;
 }
 
 interface Spark {
@@ -642,7 +577,7 @@ const reduceMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-red
  * 音和音之間依拍子自然地留空，不再拖一條代表長度的尾巴。
  * 播放時游標固定、譜面連續往左流；暫停時可以自己左右捲動看譜，點譜面就把那個位置拉到游標上。
  */
-export default function StaffView({ notes, timing, duration, position, onSeek, onBpm, practice = null, fitToBox = false, fingers = null, noteNames = 'letter', focus = false, loop = null, onLoop, score = false }: Props) {
+export default function StaffView({ notes, timing, duration, position, onSeek, onBpm, practice = null, fitToBox = false, fingers = null, noteNames = 'letter', focus = false, loop = null, onLoop, }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
   const clefRef = useRef<HTMLDivElement>(null);
@@ -658,7 +593,7 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
   const [hover, setHover] = useState<number | null>(null);
   const theme = useTheme();
   // theme 換了 --sc-* 也跟著換，所以要重讀
-  const c = useMemo(() => (score ? scorePalette() : PALETTE[theme]), [score, theme]);
+  const c = useMemo(scorePalette, [theme]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const measures = useMemo(() => buildScore(notes, timing), [notes, timing]);
   const realEnds = useMemo(() => sustainEnds(notes, timing), [notes, timing]);
@@ -1055,7 +990,7 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
       }}>
       <div className="roll-tools">
         <span className="view-title">
-          五線譜 <span className="muted small hint">譜面往左流到{score ? '播放線' : '綠線'}時彈奏，點譜面可以跳到該位置</span>
+          五線譜 <span className="muted small hint">譜面往左流到播放線時彈奏，點譜面可以跳到該位置</span>
         </span>
         <span className="roll-zoom">
           {timing.assumed && onBpm && (

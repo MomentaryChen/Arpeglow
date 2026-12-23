@@ -1408,7 +1408,6 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         focus={focus}
         loop={inPractice ? loop : undefined}
         onLoop={inPractice ? chooseLoop : undefined}
-        score={!!startScreen}
       />
     </Suspense>
   );
@@ -1444,7 +1443,6 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
               labels={nameLabels}
               pedal={songPedal}
               fingers={pianoFingers}
-              score={!!startScreen}
             />
           ) : undefined
         }

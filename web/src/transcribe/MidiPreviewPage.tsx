@@ -366,7 +366,7 @@ export default function MidiPreviewPage() {
     : '';
 
   return (
-    <div className="transcribe pf-page">
+    <div className="transcribe pf-page on-desk">
       {moved && (
         <section className="tx-card practice-moved" role="region" aria-label="練習搬家了">
           <p>

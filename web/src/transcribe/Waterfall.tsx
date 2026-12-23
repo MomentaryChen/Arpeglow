@@ -27,49 +27,13 @@ function tone(base: string, hi: string, rgb: string, spark: string): Tone {
   return { base, hi, rgb, spark, fill: `rgb(${rgb})` };
 }
 
-/** canvas 不吃 CSS 變數，深淺色各準備一組。深色用加色混合（越疊越亮），淺色底上加色會糊成白的，用一般混合 */
-const PALETTE = {
-  dark: {
-    bgTop: '#07080d',
-    bgBottom: '#12162a',
-    lane: 'rgba(255,255,255,0.035)',
-    octave: 'rgba(255,255,255,0.09)',
-    beat: 'rgba(255,255,255,0.045)',
-    label: '#5b6377',
-    blend: 'lighter' as GlobalCompositeOperation,
-    outline: '#ffffff',
-    /** 貼著琴鍵那段發白的光，最亮的透明度 */
-    hotA: 0.6,
-    right: tone('#7c5cff', '#cfc3ff', '140,110,255', '214,203,255'),
-    left: tone('#0ea5e9', '#bae6fd', '56,189,248', '186,230,253'),
-    on: tone('#22c55e', '#dcfce7', '74,222,128', '200,255,220'),
-    wrong: tone('#ef4444', '#fecaca', '248,113,113', '254,202,202'),
-    live: tone('#f59e0b', '#fef3c7', '251,191,36', '254,240,180'),
-  },
-  light: {
-    bgTop: '#fbfbfe',
-    bgBottom: '#e9ecf7',
-    lane: 'rgba(23,26,35,0.035)',
-    octave: 'rgba(23,26,35,0.1)',
-    beat: 'rgba(23,26,35,0.05)',
-    label: '#8a91a3',
-    blend: 'source-over' as GlobalCompositeOperation,
-    outline: '#1f2333',
-    hotA: 0.45,
-    right: tone('#6a46f5', '#b7a4ff', '106,70,245', '106,70,245'),
-    left: tone('#0284c7', '#7dd3fc', '2,132,199', '2,132,199'),
-    on: tone('#16a34a', '#86efac', '22,163,74', '22,163,74'),
-    wrong: tone('#dc2626', '#fca5a5', '220,38,38', '220,38,38'),
-    live: tone('#d97706', '#fcd34d', '217,119,6', '217,119,6'),
-  },
-};
-type Palette = Omit<(typeof PALETTE)['dark'], 'right' | 'left' | 'on' | 'wrong' | 'live'> & Record<'right' | 'left' | 'on' | 'wrong' | 'live', Tone> & { /** 琴鍵上緣的播放線 */ line?: string; fingers?: FingerColors };
+type Palette = ReturnType<typeof scorePalette>;
 
 /**
  * 譜紙配色：從元素的 --sc-* 讀（scoreTokens.css）。右手是樂器色的實心音符，左手是描邊的灰墨音符；
  * 綠、紅只留給彈對、彈錯，正在按的鍵用墨色，不用「早」「晚」的顏色
  */
-function scorePalette(el: Element, dark: boolean): Palette {
+function scorePalette(el: Element, dark: boolean) {
   const { v, rgb } = readScoreColors(el);
   const flat = (name: string): Tone => tone(v(name), v(name), rgb(name), rgb(name));
   const ink = rgb('ink');
@@ -80,7 +44,7 @@ function scorePalette(el: Element, dark: boolean): Palette {
     octave: `rgba(${ink},0.14)`,
     beat: `rgba(${ink},0.07)`,
     label: v('faint'),
-    blend: 'source-over',
+    blend: 'source-over' as GlobalCompositeOperation,
     outline: v('ink'),
     hotA: dark ? 0.3 : 0.2,
     right: flat('inst'),
@@ -122,8 +86,6 @@ interface Props {
   pedal?: readonly PedalSpan[] | null;
   /** 建議指法：fingers[i] 是 notes[i] 的手指（1–5，0 = 不標）；null = 不標。要跟 notes 同一份算出來的 */
   fingers?: Uint8Array | null;
-  /** 用譜紙配色（--sc-*）；不給就是原本的配色 */
-  score?: boolean;
 }
 
 /** 這次開網頁已經自動降級過：換一首曲子（元件重新掛載）不用再卡兩秒重新判斷。不寫進 localStorage */
@@ -205,7 +167,8 @@ interface Fx {
   /** 指法數字的 atlas：像素倍率變了才換 */
   fingerAtlas: FingerAtlas | null;
   /** 目前的配色；主題換了才重新讀 */
-  palette: Palette;
+  /** 第一次畫的時候才從 CSS 讀 */
+  palette: Palette | null;
   paletteKey: string;
 }
 
@@ -240,7 +203,7 @@ const reduceMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-red
  * 效能：每格不建漸層、不用 shadowBlur（手機上很慢），光都是預先畫好的 sprite 用 drawImage 貼；
  * 粒子、閃光用固定的池子；只看畫面內的音符。effects 是 auto 時，連續兩秒一格超過 20 ms 就自動改簡潔特效。
  */
-export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice = null, waiting = false, paused = false, quiet = null, running = false, effects = 'auto', onAutoSimple, labels = null, pedal = null, fingers = null, score = false }: Props) {
+export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice = null, waiting = false, paused = false, quiet = null, running = false, effects = 'auto', onAutoSimple, labels = null, pedal = null, fingers = null }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ w: 720, h: 320 });
@@ -252,8 +215,8 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
   const leftHand = useMemo(() => leftHandNotes(notes), [notes]);
 
   // 每一格都讀最新的值（Practice 的 hit / wrong 是原地修改的，不能當 effect 的依賴）
-  const latest = useRef({ notes, leftHand, position, pxPerSec, live, practice, waiting, paused, quiet, size, theme, running, effects, autoSimple, onAutoSimple, labels, pedal, fingers, score });
-  latest.current = { notes, leftHand, position, pxPerSec, live, practice, waiting, paused, quiet, size, theme, running, effects, autoSimple, onAutoSimple, labels, pedal, fingers, score };
+  const latest = useRef({ notes, leftHand, position, pxPerSec, live, practice, waiting, paused, quiet, size, theme, running, effects, autoSimple, onAutoSimple, labels, pedal, fingers });
+  latest.current = { notes, leftHand, position, pxPerSec, live, practice, waiting, paused, quiet, size, theme, running, effects, autoSimple, onAutoSimple, labels, pedal, fingers };
   const fx = useRef<Fx>({
     particles: Array.from({ length: MAX_PARTICLES }, newParticle),
     nParticles: 0,
@@ -284,7 +247,7 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
     labelTable: [],
     labelW: [],
     fingerAtlas: null,
-    palette: PALETTE[theme],
+    palette: null,
     paletteKey: '',
   });
 
@@ -310,10 +273,10 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
     const { notes, leftHand, position, pxPerSec } = s;
     const still = !!reduceMotion?.matches;
     const lv = fxLevel(s.effects, s.autoSimple, still);
-    const paletteKey = `${s.theme}|${s.score}`;
-    if (paletteKey !== f.paletteKey) {
+    const paletteKey = s.theme;
+    if (!f.palette || paletteKey !== f.paletteKey) {
       f.paletteKey = paletteKey;
-      f.palette = s.score ? scorePalette(cv, s.theme === 'dark') : PALETTE[s.theme];
+      f.palette = scorePalette(cv, s.theme === 'dark');
       f.fingerAtlas = null;
     }
     const c = f.palette;
@@ -614,8 +577,8 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
     // 底部：琴鍵上緣一條光帶，亮著的音在這裡打光
     g.fillStyle = f.band!;
     g.fillRect(0, H - 34, W, 34);
-    g.fillStyle = c.line ?? c.on.fill;
-    g.globalAlpha = c.line ? 1 : 0.85;
+    g.fillStyle = c.line;
+    g.globalAlpha = 1;
     g.fillRect(0, H - 2, W, 2);
     for (let k = 0; k < f.nImp; k++) {
       g.globalAlpha = 0.85 * f.impStrength[k];
