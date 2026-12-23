@@ -6,7 +6,9 @@
 .find-songs .search.lg { max-width: 760px; }
 .find-songs .search.lg .clear { min-width: 44px; min-height: 44px; }
 .find-again { margin-bottom: 24px; }
-.find-songs .recent-settings { display: inline-flex; align-items: center; min-height: 44px; }
+.find-songs .search-switch .btn.small { min-height: 44px; }
+.find-songs .carousel-arrow { width: 44px; height: 44px; }
+.find-songs .recent-settings { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
 .find-songs .recent-del { min-width: 44px; }
 
 @media (max-width: 760px) {

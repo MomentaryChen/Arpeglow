@@ -563,8 +563,13 @@ for (const size of [
       await page.goto(path);
       await expect(path === '/find' ? page.getByText('精選的影片') : pianoCards(page).first()).toBeVisible();
       await expect(search(page)).toBeInViewport({ ratio: 1 });
-      const buttons = page.locator('.find-songs').locator('.search button, .chip');
-      for (const b of await buttons.all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      const small = await page.locator('.find-songs :is(a, button, select)').evaluateAll((els) =>
+        els
+          .map((el) => ({ el, box: el.getBoundingClientRect() }))
+          .filter(({ box }) => box.width > 0 && Math.round(Math.min(box.width, box.height)) < 44)
+          .map(({ el, box }) => `${el.className} ${el.textContent} ${box.width}x${box.height}`),
+      );
+      expect(small, path).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     }
   });

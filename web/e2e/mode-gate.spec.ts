@@ -61,6 +61,7 @@ test('吉他模式打開 /find（找曲子）：跟 /midi 一樣提示；切換�
   await expect(page).toHaveURL(/\/find$/);
   await expect(gate(page)).toHaveCount(0);
   await expect(nav(page).getByRole('link', { name: '找曲子' })).toHaveAttribute('aria-current', 'page');
+  await expect(page).toHaveTitle('找曲子 — Arpeglow');
 
   await page.getByRole('menuitemradio', { name: '吉他' }).click();
   await expect(page).toHaveURL(/\/$/);

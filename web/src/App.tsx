@@ -136,12 +136,12 @@ function PublicApp() {
     if (consented) trackPageView();
   }, [consented]);
 
-  // 每次換頁先換回網站的標題，有自己標題的頁面（找曲子、找譜、調音器…）載入後再換成自己的：
-  // layout effect 比頁面的 effect 早跑，不會蓋掉頁面的標題
+  // 「找曲子」載入後換成自己的標題，離開時在這裡換回來。layout effect 比頁面的 effect 早跑，不會蓋掉頁面的標題
+  const finding = path === '/find';
   useLayoutEffect(() => {
     if (chordMode) document.title = `${(config ?? FALLBACK_CONFIG).siteName} — ${profile.label}和弦、跟著刷`;
     else document.title = config ? `${config.siteName} — 練琴、找 MIDI、轉譜` : document.title;
-  }, [config, chordMode, profile.label, path]);
+  }, [config, chordMode, profile.label, finding]);
 
   const goHome = () => navigate('/');
 
@@ -265,8 +265,8 @@ function PublicApp() {
               </Link>
               <Link
                 to={pianoSearchUrl('')}
-                className={path === '/find' ? 'active' : ''}
-                aria-current={path === '/find' ? 'page' : undefined}
+                className={finding ? 'active' : ''}
+                aria-current={finding ? 'page' : undefined}
                 onClick={() => setFocusSearch((n) => n + 1)}
                 {...preloadOn(FindSongsPage)}
               >
@@ -285,7 +285,7 @@ function PublicApp() {
             </nav>
           )}
           {/* 鋼琴的其他頁面：直接搜尋。首頁只留一個入口，「找曲子」有自己的搜尋框，都不放；和弦模式沒有找 MIDI */}
-          {!chordMode && !isHome && path !== '/find' && (
+          {!chordMode && !isHome && !finding && (
             <div className="topbar-search">
               <HeaderSearch />
             </div>

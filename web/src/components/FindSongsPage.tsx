@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { ApiError, giveConsent, searchVideos, track } from '../api';
 import { decodeHtml } from '../format';
 import { recordOpen } from '../history/record';
+import { useInstrument } from '../instrumentMode';
 import RecentlyViewed from '../history/RecentlyViewed';
 import { navigate } from '../router';
 import { normalizeQuery, pianoSearchUrl, readSearchQuery, searchUrl } from '../searchEntry';
@@ -119,6 +120,7 @@ export function FindSongsPage({
   /** 每按一次導覽列的「找曲子」加一：已經在這一頁時也把游標放回搜尋框 */
   focusKey: number;
 }) {
+  const { profile } = useInstrument();
   const [query, setQuery] = useState(() => readSearchQuery(location.search));
   const [input, setInput] = useState(query);
   // 第一次畫就用搜過的結果：上一頁回來時頁面馬上有原本的高度，瀏覽器才捲得回原本的位置
@@ -206,7 +208,8 @@ export function FindSongsPage({
 
   useEffect(() => {
     document.title = `${query ? `「${query}」的搜尋結果 — ` : ''}找曲子 — ${config?.siteName ?? 'Arpeglow'}`;
-  }, [query, config]);
+    // 換樂器時 App 會重設標題，這裡再換回來
+  }, [query, config, profile.id]);
 
   // 來找曲子：游標放進搜尋框。打開的是搜尋結果就不放；手機不放，不會一進來就跳出鍵盤
   const firstFocusKey = useRef(focusKey);
