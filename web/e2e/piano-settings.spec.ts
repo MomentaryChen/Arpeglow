@@ -89,6 +89,7 @@ test('每一頁改的值馬上有效，關掉再開還在；Esc 只關彈窗、�
   await gear.tap();
   await tab(page, '聲音').tap();
   await dialog(page).getByLabel('節拍器').check();
+  expect(await page.evaluate(() => localStorage.getItem('yt2midi.metronome'))).toBe('1');
   await tab(page, '畫面').tap();
   await expect(page.locator('.pf-stage .fall')).toHaveCount(0);
   await dialog(page).getByRole('group', { name: '練習時顯示' }).getByRole('button', { name: '兩個都要' }).click();
@@ -103,7 +104,8 @@ test('每一頁改的值馬上有效，關掉再開還在；Esc 只關彈窗、�
   await dialog(page).getByLabel('自動加速').check();
   await expect(dialog(page).getByLabel('練習人')).toBeVisible();
   await tab(page, '琴與麥克風').tap();
-  await dialog(page).getByLabel('電腦發聲').check();
+  await dialog(page).getByLabel('電腦發聲').uncheck(); // 預設是開著
+  expect(await page.evaluate(() => localStorage.getItem('yt2midi.midiMonitor'))).toBe('0');
 
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -115,7 +117,7 @@ test('每一頁改的值馬上有效，關掉再開還在；Esc 只關彈窗、�
   expect(await page.evaluate(() => localStorage.getItem('yt2midi.loopCoach'))).toBe('1');
 
   await page.keyboard.press('Enter');
-  await expect(dialog(page).getByLabel('電腦發聲')).toBeChecked();
+  await expect(dialog(page).getByLabel('電腦發聲')).not.toBeChecked();
   await tab(page, '聲音').tap();
   await expect(dialog(page).getByLabel('節拍器')).toBeChecked();
   await tab(page, '畫面').tap();
@@ -168,6 +170,12 @@ test('用麥克風時：考的設定換成說明，按一下到琴與麥克風',
   await expect(dialog(page).getByRole('heading', { name: '考（節奏）' })).toBeVisible();
   await expect(dialog(page).getByRole('radiogroup', { name: '節奏判定' })).toHaveCount(0);
   await expect(dialog(page)).toContainText('麥克風抓不準早晚');
+  for (const [width, height] of [[375, 740], [844, 340]]) {
+    await page.setViewportSize({ width, height });
+    await dialog(page).getByRole('button', { name: '去換輸入' }).scrollIntoViewIfNeeded();
+    await noSideways(page, dialog(page).getByRole('tabpanel'));
+    await shot(page, `mic-${width}`);
+  }
   await dialog(page).getByRole('button', { name: '去換輸入' }).tap();
   await expect(tab(page, '琴與麥克風')).toBeFocused();
   await expect(row(page, '現在用')).toContainText('麥克風');
