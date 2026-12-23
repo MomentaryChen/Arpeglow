@@ -55,6 +55,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Line icons replace the remaining emoji** on `/chords/find` and in the notices of `/transcribe` and `/about`; the legend box on `/chords/find` has square corners like the rest of the site.
 - **Starting practice at the end of a song begins from the top.** After finishing a song, Start could open practice with nothing left to play.
 - **Unplugging a piano while keys are held lets them go.** A wrong key held at that moment stayed red, and a recorded note ran on until the recording stopped.
 - **Key signature of the demo song and of songs without one.** 歡樂頌 (Ode to Joy) is in C major but was shown with one sharp and a natural sign on every F. When a MIDI file, transcription or recording has no key signature, the guess (`estimateKey`) now prefers a key with a nearly equal score if clearly fewer notes fall outside its scale. The demo's MIDI bytes are unchanged, so its practice history still matches. Known limitation: a piece that stays mostly in a neighbouring key, or has many altered notes (blues, secondary dominants), can still be guessed one sharp or flat off.

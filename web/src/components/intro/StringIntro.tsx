@@ -117,7 +117,7 @@ function GuitarIntro({ name, common }: { name: string; common: ReactNode }) {
                 [
                   '到「練習」挑一種',
                   <>
-                    <Link to="/chords">練習</Link>裡「和弦跟彈」和「TAB 指彈」一樣大。先彈示範曲〈小星星〉，只用 C、F、G 三個和弦。
+                    <Link to="/chords">練習</Link>裡「和弦跟彈」和「TAB 指彈」一樣大。先彈示範曲〈小星星〉，只用 C、F、G 三個和弦。練過的會列在「最近練習」，按一下就接著練。
                   </>,
                 ],
                 [
@@ -387,6 +387,7 @@ function SheetSection({ kind }: { kind: 'guitar' | 'ukulele' }) {
         <li>
           <code>[副歌]</code>、<code>主歌:</code> 或 <code>{'{chorus}'}</code> 是段落標籤；<code># …</code> 或 <code>{'{comment: …}'}</code> 是註解。
         </li>
+        <li>和弦寫在歌詞上一行的譜，貼上時會問你要不要轉成這種寫法。</li>
         <li>看不懂的和弦會照原樣留著，跟彈時跳過。寫法以常見的 ChordPro 格式為基礎，只用到其中一小部分。</li>
       </ul>
     </section>
@@ -424,7 +425,7 @@ function PrivacySection() {
             : '你選的樂器、各種設定、練習紀錄和成績都存在這個瀏覽器裡，沒登入時不會上傳。'}
         </li>
         <li>
-          <strong>不收集姓名或 email：</strong>不登入也都能用。找譜會先請你同意<Link to="/terms">服務條款</Link>與<Link to="/privacy">隱私權政策</Link>，同意後才用一組匿名 ID 記錄搜尋與點擊。
+          <strong>不收集姓名或 email：</strong>登入是選用的。找譜會先請你同意<Link to="/terms">服務條款</Link>與<Link to="/privacy">隱私權政策</Link>，同意後才用一組匿名 ID 記錄搜尋與點擊。
         </li>
       </ul>
     </section>
@@ -436,7 +437,7 @@ function ChordFaq({ label, ukulele }: { label: string; ukulele: boolean }) {
   return (
     <Faq
       items={[
-        ['要付費或註冊嗎？', <>不用。所有功能都免費，不登入也都能用。</>],
+        ['要付費或註冊嗎？', <>不用。功能都免費，不登入也能找譜、能轉譜、能練；登入是選用的，用來把你的資料私人同步到別的裝置。</>],
         [
           '和弦譜從哪裡來？',
           <>

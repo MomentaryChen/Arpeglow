@@ -6,7 +6,6 @@
  * - search 要真的搜尋結果（縮圖、作者附的連結），/api 轉給 DEMO_API（預設正式站）；/api/track 不送，不算進統計。
  * - transcribe 真的跑 Basic Pitch：音檔是 Node 端合成的歡樂頌鋼琴旋律。
  * - practice 用內建示範曲歡樂頌：曲庫 → 歌曲頁 → 整頁練習，用螢幕鍵盤試玩，不用接琴。
- *   照鋼琴練習改版（曲庫、歌曲頁、整頁練習）寫的，那一版進 develop 之前跑不起來；寫好後還沒錄過。
  */
 import { test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs';

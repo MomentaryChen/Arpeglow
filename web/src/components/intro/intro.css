@@ -173,7 +173,9 @@
   .in-split, .in-with-clip, .in-hands { grid-template-columns: minmax(0, 1fr); }
   .in-piano-art { height: auto; }
 }
+@media (min-width: 761px) and (max-width: 900px) { .in-keys text { display: none; } }
 @media (max-width: 760px) {
+  .in-keys text { font-size: 0.52px; }
   .in-body, .in-guitar-head, .in-guitar-pair, .in-open-piano .in-spread, .in-songbook { width: calc(100% - 16px); }
   .in-body { padding-top: 12px; gap: 14px; }
   .in-sheet { padding: 22px 16px 26px; }
