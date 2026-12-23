@@ -27,7 +27,7 @@ export function FullStage(props: StageProps & { title: string; onLine: (line: nu
   const nw = Math.round(top ? Math.min(150, W * 0.25) : Math.min(170, H * 0.3));
   const strings = guitar ? 6 : 4;
   // 寬的時候「下一個」的圖用剩下的高度（扣掉現在的和弦、拍子與上面的字），不會被拍子蓋住
-  const rest = H - neckHeight(nw, strings) - (H < 480 ? 0 : 300);
+  const rest = H - neckHeight(nw, strings) - (H < 480 ? 0 : 325);
   const nw2 = Math.round(top ? nw * 0.8 : Math.max(44, Math.min(nw * 0.62, (rest * 100) / neckHeight(100, strings))));
 
   useBeatMarks(bus, root, { beatsPerBar, pattern, countInTotal });
@@ -52,7 +52,7 @@ export function FullStage(props: StageProps & { title: string; onLine: (line: nu
       <div className="cp-full-side">
         <div className="cp-full-now">
           <div className="cp-full-name" data-testid="cp-current">
-            {cur?.chord ?? ''}
+            {cur && <ChordName name={cur.chord} />}
           </div>
           {shape && cur && W > 0 && <Neck shape={shape} name={cur.chord} w={nw} h={neckHeight(nw, strings)} />}
           {verdict && countIn === null && (
@@ -78,7 +78,7 @@ export function FullStage(props: StageProps & { title: string; onLine: (line: nu
                 {next.chord === cur?.chord ? '還是' : `再 ${left} 拍`}
               </div>
               <div className="cp-full-name" data-testid="cp-next">
-                {next.chord}
+                <ChordName name={next.chord} />
               </div>
               {nextShape && W > 0 && <Neck shape={nextShape} name={next.chord} w={nw2} h={neckHeight(nw2, strings)} />}
             </>
@@ -101,5 +101,20 @@ export function FullStage(props: StageProps & { title: string; onLine: (line: nu
         <SheetView sheet={sheet} events={events} activeLine={line} activeSegment={cur?.segment ?? -1} loop={loop} onLine={onLine} />
       </div>
     </div>
+  );
+}
+
+/** 太長時在低音的 / 前面換行 */
+function ChordName({ name }: { name: string }) {
+  const [main, bass] = name.split('/');
+  return (
+    <>
+      {main}
+      {bass && (
+        <>
+          <wbr />/{bass}
+        </>
+      )}
+    </>
   );
 }

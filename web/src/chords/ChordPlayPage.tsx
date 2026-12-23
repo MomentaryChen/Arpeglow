@@ -1036,6 +1036,8 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
                 step={1}
                 value={Math.floor(display.beat)}
                 onChange={(e) => seekTo(Number(e.target.value))}
+                // 拖完不要留著焦點，空白鍵才會是播放 / 暫停；用鍵盤移過去的照常
+                onPointerUp={(e) => e.currentTarget.blur()}
                 aria-label="位置"
                 aria-valuetext={`第 ${bar} 小節，共 ${bars} 小節`}
                 data-testid="cp-seek"

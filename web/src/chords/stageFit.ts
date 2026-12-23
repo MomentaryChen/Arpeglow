@@ -59,7 +59,7 @@ export function fitBlock(
   width: number,
   height: number,
   measure: Measure,
-  opts: { inkEm: number; leadEm: number; max?: number },
+  opts: { inkEm: number; leadEm: number; max?: number; /** 一行有折行的幾成大就不折（歌詞用；和弦名寧可在 / 前面折） */ oneLine?: number },
 ): Fit {
   if (!parts.length || width <= 0 || height <= 0) return { size: 0, lines: [] };
   const widths = parts.map(measure);
@@ -83,7 +83,8 @@ export function fitBlock(
   if (!best) return { size: 0, lines: [] };
   // 折行只大一點點就不折：「六八」疊成直的兩個字比小一點的一行難讀
   const one = Math.min(hi, width / parts.reduce((a, _, i) => a + widths[i], 0));
-  if (best.length > 1 && one >= lo * 0.66) return { size: one * 0.999, lines: at(one * 0.999) ?? best };
+  const line = best.length > 1 && opts.oneLine && one >= lo * opts.oneLine ? at(one * 0.999) : null;
+  if (line) return { size: one * 0.999, lines: line };
   return { size: lo, lines: best };
 }
 

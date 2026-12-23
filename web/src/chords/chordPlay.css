@@ -24,7 +24,7 @@
 }
 /* 桌面往左右伸到視窗邊；box-shadow 不會撐出橫向捲軸 */
 .cp-desk { position: absolute; inset: 0; background: var(--sc-desk); box-shadow: 0 0 0 100vmax var(--sc-desk); clip-path: inset(-20px -100vmax); pointer-events: none; }
-.cp-root .empty { position: relative; color: var(--sc-ink); }
+.cp-root .empty { position: relative; width: 100%; max-width: 640px; margin: 24px auto; padding: 40px 24px; background: var(--sc-paper); box-shadow: var(--cp-shadow); color: var(--sc-ink); }
 .cp-root :focus-visible { outline: 3px solid var(--sc-blue); outline-offset: 2px; }
 .cp-title:focus, .cp-stage:focus { outline: none; }
 .cp-ic { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -356,8 +356,8 @@ html.cp-stage-open { overflow: hidden; scrollbar-gutter: auto; }
   .cp-bar, .cp-stage .cp-bar { padding-top: 4px; padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
   .cp-bar .cp-go { min-height: 48px; }
   .cp-bar .cp-go.is-round { width: 48px; height: 48px; min-height: 48px; }
-  .cp-full-name { font-size: 34px; }
-  .cp-full-next .cp-full-name { font-size: 26px; }
+  .cp-full-name { font-size: 28px; }
+  .cp-full-next .cp-full-name { font-size: 24px; }
   .cp-full-now, .cp-full-next { padding: 8px 10px; }
   .cp-full-now { --cp-v: 34px; padding-bottom: 40px; }
   .cp-full-next { padding-top: 12px; }

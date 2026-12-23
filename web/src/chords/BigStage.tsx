@@ -86,7 +86,7 @@ function Block({
 }) {
   const m = serif ? LYRIC : CHORD;
   const fit = useMemo(
-    () => fitBlock(serif ? lyricParts(text) : chordParts(text), box.w, box.h, measure, { inkEm: m.ink, leadEm: m.lead, max }),
+    () => fitBlock(serif ? lyricParts(text) : chordParts(text), box.w, box.h, measure, { inkEm: m.ink, leadEm: m.lead, max, oneLine: serif ? 0.66 : undefined }),
     [text, box.w, box.h, measure, serif, max, m],
   );
   const used = ((fit.lines.length - 1) * m.lead + m.ink) * fit.size;
