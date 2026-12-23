@@ -5,7 +5,8 @@
  *
  * - search 要真的搜尋結果（縮圖、作者附的連結），/api 轉給 DEMO_API（預設正式站）；/api/track 不送，不算進統計。
  * - transcribe 真的跑 Basic Pitch：音檔是 Node 端合成的歡樂頌鋼琴旋律。
- * - practice 用內建示範曲歡樂頌，按螢幕上的播放，不用接琴。
+ * - practice 用內建示範曲歡樂頌：曲庫 → 歌曲頁 → 整頁練習，用螢幕鍵盤試玩，不用接琴。
+ *   照鋼琴練習改版（曲庫、歌曲頁、整頁練習）寫的，那一版進 develop 之前跑不起來；寫好後還沒錄過。
  */
 import { test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
@@ -217,32 +218,41 @@ test('practice', async ({ browser }) => {
   const { page, now, finish } = await recorder(browser, 'practice', PIANO);
   await page.route('**/api/**', (r) => r.fulfill({ status: 503, json: { error: 'demo: no backend' } }));
   await page.goto('/midi');
-  const stage = page.locator('.song-stage, .midi-preview').first();
-  await stage.waitFor();
-  await page.waitForTimeout(1500);
-  // 曲子卡片（標題、學／考）放在畫面最上面
-  await page.getByText(/歡樂頌 Ode to Joy/).first().evaluate((el) => {
-    const top = el.getBoundingClientRect().top + window.scrollY - 16;
-    window.scrollTo(0, top);
-  });
-  await page.waitForTimeout(1000);
+  // 曲庫：最上面是示範曲
+  const continueSong = page.getByTestId('continue-song');
+  await continueSong.filter({ hasText: '歡樂頌' }).waitFor();
+  await page.waitForTimeout(800);
   const start = now();
+  await page.waitForTimeout(1200);
+  await continueSong.click();
+  // 歌曲頁：預設就是五線譜，先聽幾秒
+  await page.getByTestId('song-title').waitFor();
+  await page.locator('.pf-song .staff-svg svg').first().waitFor();
   await page.waitForTimeout(700);
-  await page.getByRole('button', { name: '播放' }).first().click();
+  await page.getByRole('button', { name: '播放', exact: true }).first().click();
+  await page.waitForTimeout(3200);
+  await page.getByRole('button', { name: '暫停', exact: true }).first().click();
+  await page.getByLabel('右手').first().check({ force: true });
   await page.waitForTimeout(700);
-  // 往下捲到瀑布和鍵盤
-  await scrollTo(page, page.locator('.waterfall, canvas').first());
-  await page.waitForTimeout(3600);
+  // 學（等待）：譜放大到整個畫面，用螢幕鍵盤試玩（PIANO 的 pianoInput 已經選好，不會先問）
+  await page.getByRole('button', { name: /^學（等待）/ }).click();
+  const caption = page.locator('.practice-caption');
+  // 從剛才聽到的地方接著練：照「等你彈：E4」按六個音（右手都是白鍵）
+  const WHITE: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  for (let i = 0; i < 6; i++) {
+    await caption.filter({ hasText: /等你彈：[A-G]\d/ }).waitFor({ timeout: 15_000 });
+    await page.waitForTimeout(550);
+    const [, letter, octave] = /等你彈：([A-G])(\d)/.exec((await caption.textContent()) ?? '')!;
+    const pitch = (Number(octave) + 1) * 12 + WHITE[letter];
+    await page.getByRole('button', { name: new RegExp(`^MIDI ${pitch}(\\D|$)`) }).click({ force: true });
+    await page.waitForTimeout(250);
+  }
   const posterAt = now();
-  await page.waitForTimeout(600);
-  // 打開五線譜：先捲回開關那一列，勾了再捲到五線譜
-  const staffToggle = page.getByRole('checkbox', { name: '五線譜' }).first();
-  await scrollTo(page, staffToggle, 'smooth', 200);
-  await page.waitForTimeout(500);
-  await staffToggle.check({ noWaitAfter: true });
-  await page.waitForTimeout(500);
-  await scrollTo(page, page.locator('.roll.staff').first(), 'smooth', 100);
-  await page.waitForTimeout(4200);
+  await page.waitForTimeout(700);
+  // 暫停：換手、速度、循環這一小節、設定都在這裡
+  await page.getByRole('button', { name: '暫停練習' }).click();
+  await page.getByRole('region', { name: '暫停' }).waitFor();
+  await page.waitForTimeout(2200);
   const end = now();
   await finish({ cuts: [[start, end]], poster: posterAt - start });
 });
