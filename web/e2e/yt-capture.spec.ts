@@ -6,7 +6,7 @@
  *   真正的 Chrome 分享視窗（選分頁、勾「分享分頁音訊」）沒辦法自動化，要手動測。
  * - 模型檔卡住不回：看到「載入模型…」和錄音檔名就代表錄完有交給轉譜。
  */
-import { expect, mockPianoApi, startAsPiano, test, video } from './piano-helpers';
+import { expect, test, mockPianoApi, startAsPiano } from './piano-helpers';
 import type { Page } from '@playwright/test';
 
 const MODEL = '**/models/basic-pitch/**';

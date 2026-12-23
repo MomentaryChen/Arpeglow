@@ -11,7 +11,7 @@
  * 計時會被同一台機器上的其他負載影響很大：要比較前後時請依序（不要平行）各跑幾次。
  */
 import { expect, test } from '@playwright/test';
-import { mockPianoApi, startAsPiano, test } from './piano-helpers';
+import { mockPianoApi, startAsPiano } from './piano-helpers';
 
 const BENCH = !!process.env.YT_CAPTURE_BENCH;
 const SECS = Number(process.env.YT_CAPTURE_BENCH_SECS) || 60;

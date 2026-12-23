@@ -5,7 +5,7 @@
  */
 import type { Page } from '@playwright/test';
 import ToneMidi from '@tonejs/midi';
-import { expect, mockPianoApi, songTitle, test } from './piano-helpers';
+import { expect, mockPianoApi, test } from './piano-helpers';
 
 /** 截圖（深色）：設定 FOLLOWUP_SHOTS=<資料夾> */
 const FOLLOWUP_SHOTS = process.env.FOLLOWUP_SHOTS;
