@@ -235,7 +235,7 @@ test('吉他模式從 /transcribe?yt= 連結打開（分享的連結，已同意
 /*
  * 真的跑模型：軟體 WebGL 很吃 CPU，彼此依序執行。
  */
-test.describe('真的跑模型', { tag: '@slow' }, () => {
+test.describe('真的跑模型', { tag: ['@slow', '@model'] }, () => {
   test.describe.configure({ mode: 'serial' });
 
   for (const inst of INSTRUMENTS) {
