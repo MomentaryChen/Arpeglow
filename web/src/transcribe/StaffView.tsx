@@ -567,6 +567,10 @@ interface Props {
    * 不跟著放大倍數變稀（＋－縮放在這個版面看不到）
    */
   focus?: boolean;
+  /** 目前的循環範圍（秒），畫在譜上 */
+  loop?: { a: number; b: number } | null;
+  /** 在譜上拖一段就循環那幾小節（貼齊小節線）；null = 取消。沒給就不能拖 */
+  onLoop?: (range: { a: number; b: number } | null) => void;
 }
 
 interface Spark {
