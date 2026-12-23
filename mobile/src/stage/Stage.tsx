@@ -102,6 +102,7 @@ export function Stage({ engine, range, secondsVisible = 3 }: Props) {
           keyboardHeight: s.kh,
           range: s.range,
           notes: visibleNotes(e.index, position, top),
+          left: e.index.left,
           position,
           pxPerSec: s.pxPerSec,
           active: activePitches(e.index.notes, position, from),

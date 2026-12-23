@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Left and right hand follow the MIDI file's tracks.** When a file's tracks tell the hands apart, practice, the staves and full score, listening to one hand, suggested fingering and MIDI / MusicXML downloads use them instead of estimating from pitch, so a left-hand note that crosses above middle C is no longer asked for when practising the right hand.
+  - **Rule** (`packages/midi-core/src/trackHands.ts`): track names that say right and left hand win; otherwise exactly two piano tracks, each playable by one hand and with mean pitches at least an octave apart, are right (higher) and left. Anything less clear (one track, three or more unlabelled tracks, a melody with another instrument, a nearly empty track) is still estimated as before.
+  - Songs already in 「我的曲子」 (My songs) benefit the next time they are opened, and practice history still matches.
+  - Known limitation: transcriptions and recordings have no tracks to follow, and a transcription downloaded earlier contains the hands estimated at that time.
+- **Waterfall colours follow the same hands** (web and mobile). They used to change at middle C, so a note could be coloured as one hand and practised as the other.
+
 ### Fixed
 
 - **Piano 「學（等待）」 (learn, wait mode) scrolls smoothly when you play slightly early or late.** The staff and waterfall used to stop dead at a note group you had not played yet and leap forward when you finished one early. They now slow down just before the stop, speed up out of it and catch up quickly without a jump. What counts as played, scores, and the times in the take comparison are unchanged; seeking, restarting and A–B loops still jump at once. The TAB lane's wait mode uses the same clock. Logic: `@arpeglow/midi-core/waitClock`.
