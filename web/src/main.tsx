@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import './scoreTokens.css';
 import './styles.css';
 import './theme';
 import { initAccount } from './account/session';
