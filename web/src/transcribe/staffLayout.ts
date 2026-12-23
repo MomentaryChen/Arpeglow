@@ -43,6 +43,9 @@ export interface StaffExtent {
   /** 捲動譜：和弦、符槓的符桿要的上、下空間（stripExtent）。符桿在小節號右邊，上面不必再讓出小節號那一列 */
   stemAbove?: number;
   stemBelow?: number;
+  /** 標指法時疊在音符外面的數字要的上、下空間（above、below 已經含這段，stemAbove、stemBelow 沒有） */
+  fingerAbove?: number;
+  fingerBelow?: number;
 }
 
 /** 高音譜、低音譜上的 MIDI 音高（休止符不要放進來）。fifths 是調號。距離預設是全譜的，捲動譜用 stripExtent。 */
@@ -224,12 +227,12 @@ export function staffBoxScale(available: number, natural: number, max = 1): numb
  */
 export function stripGeometry(extent: StaffExtent, scale = STRIP_SCALE, pads = STRIP_PADS): StripGeometry {
   // 最高的音上面再留小節號那一列，才不會壓到符頭
-  const trebleTop = Math.max(pads.top, extent.above + NUMBER_ROW, Math.min(pads.stemTop, extent.stemAbove ?? 0));
+  const trebleTop = Math.max(pads.top, extent.above + NUMBER_ROW, Math.min(pads.stemTop, extent.stemAbove ?? 0) + (extent.fingerAbove ?? 0));
   const trebleY = trebleTop - LINE_TOP;
   const bassY = trebleY + extent.gap;
   const bassTop = bassY + LINE_TOP;
   const bassBottom = bassTop + 40;
-  const bottomPad = Math.max(pads.bottom, extent.below, Math.min(pads.stemBottom, extent.stemBelow ?? 0));
+  const bottomPad = Math.max(pads.bottom, extent.below, Math.min(pads.stemBottom, extent.stemBelow ?? 0) + (extent.fingerBelow ?? 0));
   const height = Math.round((bassBottom + bottomPad) * scale);
   const staffLineYs = [trebleTop, bassTop].flatMap((top) => [0, 1, 2, 3, 4].map((i) => Math.round((top + i * 10) * scale)));
   const cursorTop = (trebleTop - CURSOR_PAD) * scale;

@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **The scrolling grand staff has more room between the treble and bass staves.** The distance between the two staves grows by 20 staff units (two line spaces), also in songs with ledger lines in the middle. In the focus layout the room comes mostly from the empty space above and below the staff; songs with notes far outside the staves are drawn a little smaller there (up to about 8%). Outside the focus layout the staff is also drawn 9% larger (12.5 px between lines, was 11.5). The full score and its exports are unchanged.
+- **The scrolling grand staff has more room between the treble and bass staves.** The distance between the two staves grows by 20 staff units (two line spaces), also in songs with ledger lines in the middle. The focus layout has a fixed height, so the room comes from the empty space above and below the staff where there is any; songs whose chord stems already fill that space are drawn 4–8% smaller there. With 「指法」 (fingering) on, digits above and below long stems are no longer cut off in the focus layout, except the lowest digit of a few very low chords; such songs are drawn smaller. Outside the focus layout the staff is also drawn 9% larger (12.5 px between lines, was 11.5). The full score and its exports are unchanged.
 
 ## [3.10.0] - 2026-12-18
 

@@ -1070,8 +1070,8 @@ function withFingerRoom(extent: StaffExtent, measures: Measure[], fingers: Map<s
     ...extent,
     above: extent.above + up,
     below: extent.below + down,
-    stemAbove: (extent.stemAbove ?? 0) + up,
-    stemBelow: (extent.stemBelow ?? 0) + down,
+    fingerAbove: up,
+    fingerBelow: down,
   };
 }
 

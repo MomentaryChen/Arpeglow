@@ -167,6 +167,8 @@ describe('大譜表的垂直空間', () => {
     const stems = { ...plain, stemAbove: 60, stemBelow: 60 };
     assert.equal(stripGeometry(stems, STRIP_SCALE, FOCUS_PADS).trebleTop, 40);
     assert.equal(inUnits(stripGeometry(stems, STRIP_SCALE, FOCUS_PADS)), 36);
+    // 指法的數字疊在符桿外面，另外加，不算在上限裡
+    assert.equal(stripGeometry({ ...stems, fingerAbove: 23 }, STRIP_SCALE, FOCUS_PADS).trebleTop, 63);
     assert.equal(stripGeometry(stems).trebleTop, 60);
     assert.equal(inUnits(stripGeometry(stems)), 60);
   });
