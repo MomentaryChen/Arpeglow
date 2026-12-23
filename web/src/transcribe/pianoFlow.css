@@ -37,8 +37,11 @@
 .pf-dialog .btn.primary:hover:not(:disabled) { background: var(--sc-inst); color: var(--sc-onhead); filter: brightness(1.08); }
 .pf-dialog .muted { color: var(--sc-ink2); font-size: 14px; }
 .pf-dialog .input-chooser { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; }
+.pf-dialog .rec-btn.on, .pf-dialog .rec-btn.on:hover { border-color: var(--danger-solid); background: var(--danger-solid); color: #fff; }
 /* 標題和關閉已經在彈窗的頂列；留給螢幕閱讀器 */
 .pf-dialog .input-chooser-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* 彈窗自己有關閉鈕；這顆看不見，不要讓 Tab 停在上面 */
+.pf-dialog .input-chooser-head .btn { display: none; }
 .pf-dialog .input-option { padding: 16px; border-color: var(--sc-rule); border-radius: 0; background: none; }
 .pf-dialog .input-option.current { border: 2px solid var(--sc-inst); padding: 15px; }
 .pf-dialog .input-option h3 { font-size: 17px; }

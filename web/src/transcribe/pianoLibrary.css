@@ -112,6 +112,8 @@
 .pf-page .pf-song .seek-loop { background: var(--sc-inst); }
 .pf-page .pf-song .seek-mark { font-size: 12px; color: var(--sc-ink); }
 .pf-page .pf-song .section-strip { top: 32px; height: 10px; }
+/* 色條細，往下多 16px 都點得到（上面是進度條，不往上搶） */
+.pf-page .pf-song .section-cell::after { content: ''; position: absolute; inset: 0 0 -16px; }
 
 /* 試聽的譜、卷簾、鍵盤：只換外框，裡面的顏色是各元件自己的 */
 .pf-page .pf-song :is(.roll, .kbd-scroll) { border-color: var(--sc-ghost); border-radius: 0; background: var(--sc-paper); }
