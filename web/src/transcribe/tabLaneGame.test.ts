@@ -5,46 +5,31 @@ import { RhythmPractice } from '@arpeglow/midi-core/rhythm'; // pragma: allowlis
 import type { Note } from './engine';
 import {
   BURST_MS,
+  DIGIT_MIN,
+  HIT_AT,
+  JudgeTracker,
+  LANE_GUTTER_NARROW,
+  LANE_PAD_BOTTOM,
+  LANE_PAD_TOP,
+  badgeX,
   burstProgress,
   chordMarks,
-  FINGER_TONES,
-  fingerTone,
+  digitHalf,
+  fitDigits,
   formatDelta,
-  HIT_AT,
   hitLineX,
   judgeAlpha,
   judgeLabel,
   judgementsOf,
-  JudgeTracker,
-  laneRingR,
-  LANE_GUTTER,
+  laneRows,
+  laneSpeed,
+  lastAtOrBefore,
   mapSteps,
+  sayGroup,
+  typicalGap,
 } from './tabLaneGame';
 
 const note = (pitch: number, start: number, duration = 0.4): Note => ({ pitch, start, duration, velocity: 80 }) as Note;
-
-/** WCAG 相對亮度與對比 */
-function contrast(a: string, b: string) {
-  const lum = (h: string) => {
-    const [r, g, bl] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
-  };
-  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
-  return (x + 0.05) / (y + 0.05);
-}
-
-test('手指色：深淺色的字在球上對比都 ≥ 4.5:1，空弦是空心', () => {
-  for (const theme of ['dark', 'light'] as const) {
-    for (const t of FINGER_TONES[theme].slice(1)) assert.ok(contrast(t.fill, t.text) >= 4.5, `${theme} ${t.fill}`);
-  }
-  // 淺色的球對淺色背景也要分得出來
-  for (const t of FINGER_TONES.light) assert.ok(contrast(t.fill, '#f6f7fb') >= 4.5, t.fill);
-  assert.deepEqual(fingerTone('dark', 0, 0).open, true);
-  assert.equal(fingerTone('dark', 3, 2).tone.fill, '#6d92ff');
-  assert.equal(fingerTone('light', 5, 4).tone.fill, '#d02a5c');
-  // 推算不出手指：用食指色
-  assert.equal(fingerTone('dark', 2, 0).tone.fill, '#2ee4ff');
-});
 
 test('判定字與時間差', () => {
   assert.deepEqual(['onTime', 'early', 'late', 'missed', 'wrong'].map(judgeLabel), ['準', '早', '晚', '漏掉', '錯音']);
@@ -124,18 +109,70 @@ test('特效的淡出', () => {
   assert.equal(burstProgress(BURST_MS + 1), null);
 });
 
-test('判定線：寬的跑道在 18%，窄的（手機）讓開弦號欄和目標圈；光軌用同一個算法', () => {
-  // 1280 寬、300 高的吉他跑道：目標圈 28（上限），18% = 230
-  const wide = laneRingR(300 - 36, 6);
-  assert.equal(wide, Math.max(11, Math.min(28, ((300 - 36 - 42) / 6) * 0.46)));
-  assert.equal(hitLineX(1280, wide), Math.round(1280 * HIT_AT));
-  // 390 寬的手機（跑道約 317 px）：18% 只有 57，被弦號欄和目標圈推到右邊
-  const narrow = laneRingR(260 - 36, 6);
-  assert.equal(hitLineX(317, narrow), Math.round(LANE_GUTTER + narrow + 16));
-  assert.ok(hitLineX(317, narrow) - 317 * HIT_AT > 15);
-  // 同樣高度，烏克麗麗只有 4 根弦，每一列比較高，目標圈比較大，判定線也比較右邊
-  assert.ok(laneRingR(224, 4) > laneRingR(224, 6));
-  assert.ok(hitLineX(317, laneRingR(224, 4)) > hitLineX(317, laneRingR(224, 6)));
-  // 很矮也不會小於 11
-  assert.equal(laneRingR(60, 6), 11);
+test('判定線：寬的跑道照比例，窄的（手機）讓開弦號欄和判定字；光軌用同一個算法', () => {
+  const guitar = laneRows(400, 6).digit;
+  assert.equal(hitLineX(1280, guitar), Math.round(1280 * HIT_AT));
+  // 手機寬：照比例會壓到弦號欄和判定字，往右推
+  const narrow = hitLineX(317, laneRows(260, 6).digit);
+  assert.ok(narrow > 317 * HIT_AT && narrow >= LANE_GUTTER_NARROW + 56);
+  // 同樣高度，烏克麗麗的字比較大，判定線也比較右邊
+  assert.ok(hitLineX(317, laneRows(224, 4).digit) > hitLineX(317, laneRows(224, 6).digit));
+});
+
+test('laneRows：弦把高度分完，字高小於弦距，再矮也有最小的字', () => {
+  for (const rows of [4, 6]) {
+    for (const h of [120, 260, 430, 800]) {
+      const r = laneRows(h, rows);
+      assert.ok(Math.abs(r.gap * rows + LANE_PAD_TOP + LANE_PAD_BOTTOM - h) < 1e-6);
+      assert.equal(r.top, LANE_PAD_TOP + r.gap / 2);
+      assert.ok(r.digit <= r.gap || r.digit === DIGIT_MIN);
+    }
+  }
+  assert.ok(laneRows(430, 4).digit > laneRows(430, 6).digit);
+  assert.equal(laneRows(60, 6).digit, DIGIT_MIN);
+});
+
+test('fitDigits：同一根弦上相鄰的品數（含兩位數、手指小圓）不重疊，擠的時候縮小、收掉小圓', () => {
+  const notes = Array.from({ length: 40 }, (_, i) => ({ start: i * 0.125, string: i % 2, fret: i % 3 ? 12 : 5, finger: 1 + (i % 4) }));
+  for (const pps of [90, 200, 400, 900]) {
+    const fit = fitDigits(notes, pps, 70);
+    notes.forEach((n, i) => {
+      const j = fit.next[i];
+      assert.ok(fit.size[i] >= DIGIT_MIN && fit.size[i] <= 70);
+      if (j < 0 || fit.size[i] === DIGIT_MIN || fit.size[j] === DIGIT_MIN) return;
+      assert.equal(notes[j].string, n.string);
+      const right = n.start * pps + fit.size[i] * (fit.badge[i] ? badgeX(n.fret) + 0.26 : digitHalf(n.fret));
+      assert.ok(right <= notes[j].start * pps - fit.size[j] * digitHalf(notes[j].fret) + 0.01, `pps ${pps} 第 ${i} 個`);
+    });
+  }
+  assert.equal(fitDigits(notes, 90, 70).badge.some((b) => b === 1), false);
+  // 空弦沒有手指；關掉手指就全部沒有
+  assert.deepEqual([...fitDigits([{ start: 0, string: 0, fret: 0, finger: 0 }], 200, 60).badge], [0]);
+  assert.deepEqual([...fitDigits([{ start: 0, string: 0, fret: 3, finger: 2 }], 200, 60, false).badge], [0]);
+  assert.equal(fitDigits([], 200, 60).size.length, 0);
+});
+
+test('typicalGap、laneSpeed：快的歌捲得比較快，但前面至少看得到 1.4 秒', () => {
+  assert.equal(typicalGap([]), 0.5);
+  assert.equal(typicalGap([0, 0, 0.01, 0.5, 1, 1.5]), 0.5);
+  const slow = laneSpeed(1, 1200, 280, 60);
+  const fast = laneSpeed(0.25, 1200, 280, 60);
+  assert.ok(fast > slow);
+  assert.ok((1200 - 280) / laneSpeed(0.05, 1200, 280, 60) >= 1.4 - 1e-9);
+  assert.ok(laneSpeed(10, 1200, 280, 60) >= 90);
+});
+
+test('lastAtOrBefore：二分找最後一個不比 t 晚的', () => {
+  assert.equal(lastAtOrBefore([], 1), -1);
+  assert.equal(lastAtOrBefore([1, 2, 2, 3], 0.5), -1);
+  assert.equal(lastAtOrBefore([1, 2, 2, 3], 2), 2);
+  assert.equal(lastAtOrBefore([1, 2, 2, 3], 9), 3);
+});
+
+test('sayGroup：弦從最細的數起，空弦、單音、和弦、多根弦', () => {
+  assert.deepEqual(sayGroup([], 6, null), { pos: '', finger: '' });
+  assert.deepEqual(sayGroup([{ string: 5, fret: 1, finger: 1 }], 6, null), { pos: '1 弦 1 格', finger: '食指' });
+  assert.deepEqual(sayGroup([{ string: 0, fret: 0 }], 4, null), { pos: '4 弦空弦', finger: '' });
+  assert.deepEqual(sayGroup([{ string: 1, fret: 3 }, { string: 4, fret: 1 }], 6, 'C'), { pos: 'C 和弦', finger: '' });
+  assert.deepEqual(sayGroup([{ string: 1, fret: 3 }, { string: 4, fret: 1 }], 6, null), { pos: '2 弦 1 格、5 弦 3 格', finger: '' });
 });

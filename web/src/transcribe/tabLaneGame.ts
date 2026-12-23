@@ -1,55 +1,13 @@
 /**
  * TAB 捲軸「節奏遊戲」的純邏輯（不碰 DOM，可以直接在 node 測）：
- * 手指顏色、音符屬於哪一組、和弦名稱、判定的文字與時間差、從練習物件讀出判定、特效的淡出。
+ * 跑道的排版、音符屬於哪一組、和弦名稱、判定的文字與時間差、從練習物件讀出判定、特效的淡出。
  *
- * 規則：顏色只代表手指。判定（準、早、晚、漏掉、錯音）用亮度、形狀、文字表示，不把音符改成綠色或紅色。
+ * 規則：品數、手指號碼一律是墨色（藍色只表示「下一個」）。判定（準、早、晚、漏掉、錯音）一定有字有形狀，寫在自己的紙片上，
+ * 不把音符改成綠色或紅色。
  */
 import { chordFromPitches } from '@arpeglow/midi-core/chords'; // pragma: allowlist secret
 import { waitJudgements, type GameJudgement } from '@arpeglow/midi-core/gameScore'; // pragma: allowlist secret
 import type { Note } from './engine';
-
-/** 手指顏色（品牌的四個音符色）：0 空弦、1 食指、2 中指、3 無名指、4 小指 */
-export interface FingerTone {
-  /** 填色 */
-  fill: string;
-  /** 光暈用的 r,g,b */
-  rgb: string;
-  /** 寫在上面的字 */
-  text: string;
-}
-
-/**
- * 深色：品牌原色，上面寫深色字（對比都在 5.9:1 以上）。
- * 淺色：同色相的深一階，上面寫白字（對比 ≥ 4.8:1，對淺色背景也 ≥ 4.5:1）。
- * 空弦是空心圈，字是一般文字色。
- */
-export const FINGER_TONES: Record<'dark' | 'light', FingerTone[]> = {
-  dark: [
-    { fill: '#d4d9e4', rgb: '212,217,228', text: '#e7e9ef' },
-    { fill: '#2ee4ff', rgb: '46,228,255', text: '#0b0d12' },
-    { fill: '#6d92ff', rgb: '109,146,255', text: '#0b0d12' },
-    { fill: '#b06cff', rgb: '176,108,255', text: '#0b0d12' },
-    { fill: '#ff5d86', rgb: '255,93,134', text: '#0b0d12' },
-  ],
-  light: [
-    { fill: '#4b5366', rgb: '75,83,102', text: '#171a23' },
-    { fill: '#007c99', rgb: '0,124,153', text: '#ffffff' },
-    { fill: '#3b5fe0', rgb: '59,95,224', text: '#ffffff' },
-    { fill: '#8a3fe0', rgb: '138,63,224', text: '#ffffff' },
-    { fill: '#d02a5c', rgb: '208,42,92', text: '#ffffff' },
-  ],
-};
-
-/**
- * 這個音用哪個手指色。空弦（第 0 品）一律是空心；推算不出手指（0 但不是空弦）用食指色，
- * 「顯示手指」關掉時旁邊不寫手指號碼，所以顏色仍只代表手指。
- */
-export function fingerTone(theme: 'dark' | 'light', fret: number, finger: number | undefined): { tone: FingerTone; open: boolean } {
-  const tones = FINGER_TONES[theme];
-  if (fret === 0) return { tone: tones[0], open: true };
-  const f = finger && finger >= 1 && finger <= 4 ? finger : 1;
-  return { tone: tones[f], open: false };
-}
 
 /** 判定的種類（hit 是等待模式彈完一組，判定區不寫字） */
 export type JudgeKind = 'onTime' | 'early' | 'late' | 'missed' | 'hit' | 'wrong';
@@ -198,24 +156,156 @@ export function fxLive(fx: JudgeFx | null, now: number): boolean {
   return !!fx && now - fx.at < JUDGE_HOLD_MS + JUDGE_FADE_MS;
 }
 
-/** 判定線在 TAB 捲軸寬度的哪裡（設計稿 18%）。光軌（LightTrail）的音也從這裡飛上去 */
-export const HIT_AT = 0.18;
-/** TAB 捲軸左邊弦號那一欄的寬度（px） */
-export const LANE_GUTTER = 44;
-/** TAB 捲軸上面放和弦名稱那一條、下面留白（px） */
+/** 判定線在跑道寬度的哪裡。左邊留給判定字，右邊是接下來的音。光軌（LightTrail）沒拿到實際位置時也用這個 */
+export const HIT_AT = 0.235;
+/** 這麼窄（手機）時弦號欄縮小、判定線往右讓一點，判定字才放得下 */
+export const LANE_NARROW = 600;
+/** 左邊弦號那一欄的寬度（px） */
+export const LANE_GUTTER = 52;
+export const LANE_GUTTER_NARROW = 36;
+/** 弦的上面放和弦名稱、下面放小節數字的留白（px） */
 export const LANE_PAD_TOP = 30;
-export const LANE_PAD_BOTTOM = 12;
+export const LANE_PAD_BOTTOM = 20;
+/** 品數最小、最大的字級（px） */
+export const DIGIT_MIN = 12;
+export const DIGIT_MAX = 118;
+/** 字級小於這個就不畫手指小圓：縮下去看不清楚，也會蓋到旁邊的品數 */
+export const BADGE_MIN_DIGIT = 24;
 
-/** 判定區目標圈的半徑：跟著一根弦那一列的高度，11–28 px */
-export function laneRingR(stageH: number, rows: number): number {
-  const rowH = (stageH - LANE_PAD_TOP - LANE_PAD_BOTTOM) / Math.max(1, rows);
-  return Math.max(11, Math.min(28, rowH * 0.46));
+export const laneGutter = (width: number) => (width < LANE_NARROW ? LANE_GUTTER_NARROW : LANE_GUTTER);
+
+export interface LaneRows {
+  /** 1 弦（最上面那條）的 y */
+  top: number;
+  /** 相鄰兩根弦的距離：弦把高度分完，烏克麗麗 4 根的間距比吉他 6 根大 */
+  gap: number;
+  /** 品數最大的字級 */
+  digit: number;
+}
+
+/** 弦的位置與品數大小：rows 根弦平均分掉整個跑道的高度 */
+export function laneRows(stageH: number, rows: number): LaneRows {
+  const n = Math.max(1, rows);
+  const gap = Math.max(8, (stageH - LANE_PAD_TOP - LANE_PAD_BOTTOM) / n);
+  return { top: LANE_PAD_TOP + gap / 2, gap, digit: Math.max(DIGIT_MIN, Math.min(DIGIT_MAX, gap * 0.92)) };
 }
 
 /**
- * 判定線的 x（px，從跑道 canvas 的左緣算）：寬度的 18%，但太窄（手機）時至少要讓開弦號欄和目標圈。
+ * 判定線的 x（px，從跑道 canvas 的左緣算）。太窄時不照比例，讓開弦號欄、判定字和半個品數。
  * TAB 捲軸畫判定線、光軌的球從這裡飛上去，兩邊用同一個算法。
  */
-export function hitLineX(width: number, ringR: number): number {
-  return Math.round(Math.max(LANE_GUTTER + ringR + 16, width * HIT_AT));
+export function hitLineX(width: number, digit: number): number {
+  return Math.round(Math.max(laneGutter(width) + 56 + digit * 0.35, width * HIT_AT));
+}
+
+/** 品數的半寬（字級的倍數）：一位數、兩位數（10 品以上） */
+export const digitHalf = (fret: number) => (fret >= 10 ? 0.6 : 0.31);
+/** 手指小圓的圓心離品數中心多遠、半徑（字級的倍數）；兩位數的往右讓 */
+export const badgeX = (fret: number) => (fret >= 10 ? 0.8 : 0.52);
+export const BADGE_Y = -0.4;
+export const badgeR = (digit: number) => Math.max(8.5, digit * 0.26);
+/** 品數右邊伸出去多遠（字級的倍數），含手指小圓 */
+const rightOf = (fret: number, badge: boolean) => (badge ? badgeX(fret) + 0.27 : digitHalf(fret));
+
+/** 跑道上的一個音，照開始時間排好 */
+export interface LaneNote {
+  start: number;
+  /** 第幾根弦（0 = 最粗） */
+  string: number;
+  fret: number;
+  finger: number;
+}
+
+export interface LaneFit {
+  /** 每個音的字級 */
+  size: Float32Array;
+  /** 有沒有地方畫手指小圓（空弦沒有手指） */
+  badge: Uint8Array;
+  /** 同一根弦的下一個音（沒有是 -1） */
+  next: Int32Array;
+}
+
+/**
+ * 每個音畫多大：同一根弦上相鄰的兩個音不能疊在一起，太近就兩個都縮小，縮到放不下手指小圓就不畫小圓。
+ * 不同弦的不會疊：字高小於弦距（laneRows 的 digit）。
+ */
+export function fitDigits(notes: readonly LaneNote[], pxPerSec: number, max: number, fingers = true): LaneFit {
+  const n = notes.length;
+  const size = new Float32Array(n);
+  const badge = new Uint8Array(n);
+  const next = new Int32Array(n).fill(-1);
+  const prevOn = new Map<number, number>();
+  for (let i = 0; i < n; i++) {
+    const p = prevOn.get(notes[i].string);
+    if (p !== undefined) next[p] = i;
+    prevOn.set(notes[i].string, i);
+    badge[i] = fingers && notes[i].finger > 0 && notes[i].fret > 0 ? 1 : 0;
+  }
+  const shrink = () => {
+    size.fill(max);
+    for (let i = 0; i < n; i++) {
+      const j = next[i];
+      if (j < 0) continue;
+      const gap = (notes[j].start - notes[i].start) * pxPerSec - 4;
+      const s = Math.max(DIGIT_MIN, gap / (rightOf(notes[i].fret, badge[i] === 1) + digitHalf(notes[j].fret)));
+      if (s < size[i]) size[i] = s;
+      if (s < size[j]) size[j] = s;
+    }
+  };
+  shrink();
+  for (let i = 0; i < n; i++) if (size[i] < BADGE_MIN_DIGIT) badge[i] = 0;
+  // 少了幾個小圓，讓出來的地方給品數
+  shrink();
+  // 大小盡量一致：以偏小的那些為準，只有特別擠的才更小
+  if (n) {
+    const base = size.slice().sort()[Math.floor(n * 0.2)];
+    for (let i = 0; i < n; i++) if (size[i] > base) size[i] = base;
+  }
+  return { size, badge, next };
+}
+
+/** 這首歌相鄰兩組音通常隔多久（秒）：四分位數，快的那一邊 */
+export function typicalGap(starts: readonly number[]): number {
+  const gaps: number[] = [];
+  let last = -Infinity;
+  for (const t of starts) {
+    if (t - last <= 0.02) continue;
+    if (last > -Infinity) gaps.push(t - last);
+    last = t;
+  }
+  gaps.sort((a, b) => a - b);
+  return gaps.length ? Math.max(0.05, gaps[Math.floor(gaps.length * 0.25)]) : 0.5;
+}
+
+/**
+ * ×1 時跑道每秒走幾 px：相鄰兩組大約隔 86–190 px（畫面越寬越開），而且至少放得下一個大字加手指小圓。
+ * 太快的歌至少看得到前面 1.4 秒；太慢的歌不低於 90 px／秒。
+ */
+export function laneSpeed(gapSec: number, width: number, hitX: number, digit: number): number {
+  const want = Math.max(86, Math.min(190, width / 7.4), digit * 1.25);
+  return Math.max(90, Math.min(want / gapSec, Math.max(90, (width - hitX) / 1.4)));
+}
+
+/** 依時間排好的 starts 裡，最後一個 ≤ t 的位置；都比 t 晚是 -1 */
+export function lastAtOrBefore(starts: readonly number[], t: number): number {
+  let lo = 0;
+  let hi = starts.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (starts[mid] <= t) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo - 1;
+}
+
+const FINGER_NAME = ['', '食指', '中指', '無名指', '小指'];
+
+/** 一組音用說的：單音「1 弦 3 格」＋手指，認得出的和弦「C 和弦」，其他列出每一根弦 */
+export function sayGroup(spots: readonly { string: number; fret: number; finger?: number }[], rows: number, chord: string | null): { pos: string; finger: string } {
+  if (!spots.length) return { pos: '', finger: '' };
+  const one = (s: { string: number; fret: number }) => `${rows - s.string} 弦${s.fret ? ` ${s.fret} 格` : '空弦'}`;
+  if (spots.length === 1) return { pos: one(spots[0]), finger: spots[0].fret ? (FINGER_NAME[spots[0].finger ?? 0] ?? '') : '' };
+  if (chord) return { pos: `${chord} 和弦`, finger: '' };
+  if (spots.length > 3) return { pos: `${spots.length} 根弦一起彈`, finger: '' };
+  return { pos: [...spots].sort((a, b) => b.string - a.string).map(one).join('、'), finger: '' };
 }

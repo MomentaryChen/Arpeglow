@@ -9,7 +9,9 @@ import { buildSteps, Practice } from '@arpeglow/midi-core/practice'; // pragma: 
 import { RhythmPractice } from '@arpeglow/midi-core/rhythm'; // pragma: allowlist secret
 import { setTheme } from '../src/theme';
 import { TabLane } from '../src/transcribe/TabLane';
+import { LaneBars } from '../src/tab/laneBars';
 import type { Note } from '../src/transcribe/engine';
+import '../src/scoreTokens.css';
 import '../src/styles.css';
 
 const q = new URLSearchParams(location.search);
@@ -22,6 +24,9 @@ setTheme(q.get('theme') === 'light' ? 'light' : 'dark');
 const MELODY = [60, 60, 67, 67, 69, 69, 67, 0, 65, 65, 64, 64, 62, 62, 60];
 const BEAT = 0.5;
 const note = (pitch: number, start: number, duration: number): Note => ({ pitch, start, duration, velocity: 80 }) as Note;
+
+/** 一小節四拍，第一個音在第 1 秒 */
+const BARS = [1, 3, 5, 7];
 
 function fixtureNotes(): Note[] {
   const out: Note[] = [];
@@ -98,7 +103,9 @@ function App() {
   return (
     <div style={{ padding: 16, background: 'var(--bg)', minHeight: '100vh' }}>
       <div className="stage-views">
-        <TabLane instrument={inst} notes={notes} position={position} pxPerSec={170} practice={practice} method={withChords ? 'chords' : 'melody'} sections={sections} />
+        <LaneBars.Provider value={BARS}>
+          <TabLane instrument={inst} notes={notes} position={position} pxPerSec={170} practice={practice} method={withChords ? 'chords' : 'melody'} sections={sections} />
+        </LaneBars.Provider>
       </div>
     </div>
   );
