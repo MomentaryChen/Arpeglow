@@ -5,8 +5,8 @@ import { staffStep } from '@arpeglow/midi-core/score'; // pragma: allowlist secr
  * above：高音譜第一條線再往上。gap：高音譜 Stave 的 y 到低音譜 Stave 的 y。
  * below：低音譜最後一條線再往下。
  *
- * 音域正常時 gap 維持捲動譜原本的 90。全譜原本譜線間至少 60，呼叫時傳
- * FULL_SCORE_STAVE_GAP（100），畫出來的距離才和改之前一樣。
+ * 兩種譜的兩行距離分開設定：捲動譜邊彈邊看，兩行拉得比較開（DEFAULT_STAVE_GAP、STRIP_INNER_PAD）；
+ * 全譜和匯出用 FULL_SCORE_STAVE_GAP（100）和 INNER_PAD，一頁放得下的行數才不變。
  */
 
 /** 一級 = 5（VexFlow 線距 10） */
@@ -19,29 +19,42 @@ const BASS_BOTTOM_STEP = 18; // G2
 const TREBLE_MID = 34;
 const BASS_MID = 22;
 const STEM = 7;
-/** 加線之間再留一點，避免兩行的符桿貼在一起 */
+/** 加線之間再留一點，避免兩行的符桿貼在一起（全譜） */
 const INNER_PAD = 24;
+/** 捲動譜的同一段留白：大一點，中間有加線的曲子（大部分的曲子）兩行才真的分得開 */
+export const STRIP_INNER_PAD = 44;
 const EDGE_PAD = 8;
+/** 符桿、符槓外面留的空間 */
+const STEM_PAD = 4;
 
-/** 捲動譜兩行 Stave 原本的距離 */
-export const DEFAULT_STAVE_GAP = 90;
+/** 捲動譜兩行 Stave 至少的距離（譜線間 70） */
+export const DEFAULT_STAVE_GAP = 110;
 /** 全譜兩行 Stave 原本的距離：譜線間至少 60，再加高音譜的 40 */
 export const FULL_SCORE_STAVE_GAP = 100;
-/** 捲動譜整張放大的倍數 */
-export const STRIP_SCALE = 1.15;
+/** 捲動譜整張放大的倍數（線距 12.5px） */
+export const STRIP_SCALE = 1.25;
+/** 專注版面的同一個倍數：畫面上的大小由外層的 CSS zoom 決定（FOCUS_STAFF_MAX_SCALE、FOCUS_MIN_WIDTH 都以這個大小為準） */
+export const FOCUS_STRIP_SCALE = 1.15;
 
 export interface StaffExtent {
   above: number;
   gap: number;
   below: number;
+  /** 捲動譜：和弦、符槓的符桿要的上、下空間（stripExtent）。符桿在小節號右邊，上面不必再讓出小節號那一列 */
+  stemAbove?: number;
+  stemBelow?: number;
+  /** 標指法時疊在音符外面的數字要的上、下空間（above、below 已經含這段，stemAbove、stemBelow 沒有） */
+  fingerAbove?: number;
+  fingerBelow?: number;
 }
 
-/** 高音譜、低音譜上的 MIDI 音高（休止符不要放進來）。fifths 是調號。 */
+/** 高音譜、低音譜上的 MIDI 音高（休止符不要放進來）。fifths 是調號。距離預設是全譜的，捲動譜用 stripExtent。 */
 export function grandStaffExtent(
   treble: readonly number[],
   bass: readonly number[],
   fifths: number,
-  minGap = DEFAULT_STAVE_GAP,
+  minGap = FULL_SCORE_STAVE_GAP,
+  innerPad = INNER_PAD,
 ): StaffExtent {
   let above = 0;
   let trebleBelow = 0;
@@ -63,7 +76,7 @@ export function grandStaffExtent(
   return {
     above: Math.max(0, above) * STEP + EDGE_PAD,
     // 譜線之間原本有 minGap - 40。加線吃掉這段才把兩行撐開。
-    gap: Math.max(minGap, inner + INNER_PAD + 40),
+    gap: Math.max(minGap, inner + innerPad + 40),
     below: Math.max(0, below) * STEP + EDGE_PAD,
   };
 }
@@ -71,7 +84,8 @@ export function grandStaffExtent(
 export function extentOfMeasures(
   measures: readonly { treble: readonly { pitches: readonly number[] }[]; bass: readonly { pitches: readonly number[] }[] }[],
   fifths: number,
-  minGap = DEFAULT_STAVE_GAP,
+  minGap = FULL_SCORE_STAVE_GAP,
+  innerPad = INNER_PAD,
 ): StaffExtent {
   const treble: number[] = [];
   const bass: number[] = [];
@@ -79,12 +93,64 @@ export function extentOfMeasures(
     for (const ev of m.treble) treble.push(...ev.pitches);
     for (const ev of m.bass) bass.push(...ev.pitches);
   }
-  return grandStaffExtent(treble, bass, fifths, minGap);
+  return grandStaffExtent(treble, bass, fifths, minGap, innerPad);
 }
 
+interface StripMeasure {
+  start: number;
+  den: number;
+  treble: readonly { start: number; dur: number; pitches: readonly number[] }[];
+  bass: readonly { start: number; dur: number; pitches: readonly number[] }[];
+}
+
+/**
+ * 捲動譜要的空間。grandStaffExtent 一個音一個音看，算不到和弦、符槓的符桿：低音帶著高音一起朝上（或反過來）時，
+ * 符桿會從最高的音再往上 7 級。捲動譜上下的留白比較少，要另外算這種符桿。
+ */
+export function stripExtent(measures: readonly StripMeasure[], fifths: number): StaffExtent {
+  const base = extentOfMeasures(measures, fifths, DEFAULT_STAVE_GAP, STRIP_INNER_PAD);
+  let up = 0;
+  let down = 0;
+  for (const m of measures) {
+    // 同一拍（八分音符為單位的拍號是三個八分音符）的八分音符以下連成一條符槓，方向照 VexFlow：整組的音離中線的總和
+    const beam = m.den === 8 ? 6 : 4;
+    for (const staff of ['treble', 'bass'] as const) {
+      const mid = staff === 'treble' ? TREBLE_MID : BASS_MID;
+      const groups = new Map<string, { lo: number; hi: number; weight: number }>();
+      for (const ev of m[staff]) {
+        if (!ev.pitches.length) continue;
+        const steps = ev.pitches.map((p) => staffStep(p, fifths));
+        const key = ev.dur < 4 ? `b${Math.floor((ev.start - m.start) / beam)}` : `n${ev.start}`;
+        const g = groups.get(key) ?? { lo: Infinity, hi: -Infinity, weight: 0 };
+        const lo = Math.min(...steps);
+        const hi = Math.max(...steps);
+        const weight = ev.dur < 4 ? steps.reduce((sum, st) => sum + st - mid, 0) : lo + hi - 2 * mid;
+        groups.set(key, { lo: Math.min(g.lo, lo), hi: Math.max(g.hi, hi), weight: g.weight + weight });
+      }
+      for (const { lo, hi, weight } of groups.values()) {
+        if (staff === 'treble' && weight < 0) up = Math.max(up, hi + STEM - TREBLE_TOP_STEP);
+        if (staff === 'bass' && weight >= 0) down = Math.max(down, BASS_BOTTOM_STEP - (lo - STEM));
+      }
+    }
+  }
+  return { ...base, stemAbove: up * STEP + STEM_PAD, stemBelow: down * STEP + STEM_PAD };
+}
+
+/** VexFlow 的 Stave y 到第一條線的距離（固定，不是留白） */
 const LINE_TOP = 40;
-/** 低音譜最後一條線下面原本留的空間。加線比這段長才把譜加高 */
-const BOTTOM_PAD = 70;
+/** 捲動譜上下的留白（VexFlow 單位） */
+export interface StripPads {
+  /** 高音譜第一條線上面、低音譜最後一條線下面至少留的空間。加線比這段長才把譜加高 */
+  top: number;
+  bottom: number;
+  /** 和弦、符槓的符桿最多可以把上下撐到這麼多 */
+  stemTop: number;
+  stemBottom: number;
+}
+const STRIP_PADS: StripPads = { top: 40, bottom: 50, stemTop: Infinity, stemBottom: Infinity };
+/** 小節號的基線，和它在最高的音上面佔掉的一列 */
+const NUMBER_Y = 11;
+const NUMBER_ROW = 10;
 const CURSOR_PAD = 22;
 
 export interface StripGeometry {
@@ -111,8 +177,11 @@ export interface StripGeometry {
 export const FOCUS_STAFF_MAX_SCALE = 3;
 /** 專注版面：譜（放大後）至少要有這麼寬（px，放大前的單位）才放大到這個倍數，窄的視窗不要只剩譜號 */
 export const FOCUS_MIN_WIDTH = 460;
-/** 專注版面：低音譜最後一條線下面留的空間（一般是 BOTTOM_PAD）。只要放得下播放線的尾巴，下面不留一大片空白 */
-export const FOCUS_BOTTOM_PAD = 36;
+/**
+ * 專注版面：盒子高度固定，上下多留的都會讓整張譜變小，所以只留小節號、譜號和播放線頭尾的空間，高度讓給兩行中間。
+ * 很長的符桿最多撐到 40／36：為了少數幾個音把整首的譜縮小不划算，超過的符桿尾端會被裁掉一點
+ */
+export const FOCUS_PADS: StripPads = { top: 28, bottom: 26, stemTop: 40, stemBottom: 36 };
 /** 專注版面：播放線右邊大約看得到幾拍（原型大約 5–6 拍） */
 export const FOCUS_BEATS_AHEAD = 5.5;
 /** 專注版面：常見的最短音符間距至少這麼多 px（放大前），密的曲子寧可少看幾拍，符頭也不要擠在一起 */
@@ -153,23 +222,20 @@ export function staffBoxScale(available: number, natural: number, max = 1): numb
 }
 
 /**
- * 一整條捲動譜的垂直位置。音域正常時和高音譜 y=0、低音譜 y=90、高度 276 相同。
- * minBottom：低音譜下面至少留多少（VexFlow 單位）；專注版面傳 FOCUS_BOTTOM_PAD，加線、指法比這段長時照樣撐開
+ * 一整條捲動譜的垂直位置。音域正常時高音譜 y=0、低音譜 y=110。
+ * pads：上下的留白，專注版面傳 FOCUS_PADS。加線、指法比留白長時照樣撐開
  */
-export function stripGeometry(extent: StaffExtent, scale = STRIP_SCALE, minBottom = BOTTOM_PAD): StripGeometry {
-  const topPad = Math.max(LINE_TOP, extent.above);
-  // 加線已經佔掉譜表上方時，小節號再往上挪一列，才不會壓到符頭
-  const numberBand = extent.above > LINE_TOP ? 18 : 0;
-  const trebleY = topPad + numberBand - LINE_TOP;
+export function stripGeometry(extent: StaffExtent, scale = STRIP_SCALE, pads = STRIP_PADS): StripGeometry {
+  // 最高的音上面再留小節號那一列，才不會壓到符頭
+  const trebleTop = Math.max(pads.top, extent.above + NUMBER_ROW, Math.min(pads.stemTop, extent.stemAbove ?? 0) + (extent.fingerAbove ?? 0));
+  const trebleY = trebleTop - LINE_TOP;
   const bassY = trebleY + extent.gap;
-  const trebleTop = trebleY + LINE_TOP;
   const bassTop = bassY + LINE_TOP;
   const bassBottom = bassTop + 40;
-  const bottomPad = Math.max(minBottom, extent.below);
+  const bottomPad = Math.max(pads.bottom, extent.below, Math.min(pads.stemBottom, extent.stemBelow ?? 0) + (extent.fingerBelow ?? 0));
   const height = Math.round((bassBottom + bottomPad) * scale);
   const staffLineYs = [trebleTop, bassTop].flatMap((top) => [0, 1, 2, 3, 4].map((i) => Math.round((top + i * 10) * scale)));
-  const numberY = numberBand > 0 ? 12 : trebleY + 11;
   const cursorTop = (trebleTop - CURSOR_PAD) * scale;
   const cursorHeight = (bassBottom - trebleTop + CURSOR_PAD * 2) * scale;
-  return { trebleY, bassY, trebleTop, bassBottom, numberY, height, staffLineYs, cursorTop, cursorHeight, scale };
+  return { trebleY, bassY, trebleTop, bassBottom, numberY: NUMBER_Y, height, staffLineYs, cursorTop, cursorHeight, scale };
 }

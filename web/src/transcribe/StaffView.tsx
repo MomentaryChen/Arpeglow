@@ -5,7 +5,7 @@ import type { Practice, Step } from '@arpeglow/midi-core/practice';
 import { buildScore, DURATIONS, quantizeNote, vexKey, type Measure, type ScoreEvent } from '@arpeglow/midi-core/score';
 import { beatToSec, keySpec, type Timing } from '@arpeglow/midi-core/timing';
 import { useTheme } from '../theme';
-import { extentOfMeasures, FOCUS_BOTTOM_PAD, focusPxPerSec, shortNoteGap, staffBoxScale, stripGeometry, STRIP_SCALE as S, type StaffExtent, type StripGeometry } from './staffLayout';
+import { FOCUS_PADS, FOCUS_STRIP_SCALE, focusPxPerSec, shortNoteGap, staffBoxScale, stripGeometry, stripExtent, STRIP_SCALE, type StaffExtent, type StripGeometry } from './staffLayout';
 import { staffFingerKey, staffFingerMap } from './pianoFingers';
 import { matchHeads, type StaffName } from './staffHeadMatch';
 import StaffFeedback from './StaffFeedback';
@@ -622,10 +622,10 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
   const realEnds = useMemo(() => sustainEnds(notes, timing), [notes, timing]);
   // 整首用同一個高度：捲動譜是一條連續的大譜表，取全曲最高、最低、兩行中間加線的最大值
   const fingerMap = useMemo(() => (fingers ? staffFingerMap(notes, fingers, timing) : null), [notes, fingers, timing]);
-  const extent = useMemo(() => withFingerRoom(extentOfMeasures(measures, timing.fifths), measures, fingerMap), [measures, timing.fifths, fingerMap]);
+  const extent = useMemo(() => withFingerRoom(stripExtent(measures, timing.fifths), measures, fingerMap), [measures, timing.fifths, fingerMap]);
   const naturalH = useMemo(() => stripGeometry(extent).height, [extent]);
   const [fit, setFit] = useState(1);
-  const layout = useMemo(() => stripGeometry(extent, S * fit, focus ? FOCUS_BOTTOM_PAD : undefined), [extent, fit, focus]);
+  const layout = useMemo(() => (focus ? stripGeometry(extent, FOCUS_STRIP_SCALE * fit, FOCUS_PADS) : stripGeometry(extent, STRIP_SCALE * fit)), [extent, fit, focus]);
   // 專注版面的橫向疏密要用的：平均一拍幾秒、常見的最短音符間距（秒）
   const pace = useMemo(() => {
     if (!focus) return null;
@@ -1053,7 +1053,7 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
 
 /**
  * 標指法時譜表上下多留幾列：高音譜最多同時標幾個手指就在上面加幾列，低音譜加在下面。
- * 數字疊在符桿／符頭外面，所以直接加在原本的 above / below 上。
+ * 數字疊在符桿／符頭外面，所以直接加在原本算好的空間上。
  */
 function withFingerRoom(extent: StaffExtent, measures: Measure[], fingers: Map<string, number> | null): StaffExtent {
   if (!fingers?.size) return extent;
@@ -1064,7 +1064,15 @@ function withFingerRoom(extent: StaffExtent, measures: Measure[], fingers: Map<s
   };
   const t = most('treble');
   const b = most('bass');
-  return { ...extent, above: extent.above + (t ? t * FINGER_ROW + 5 : 0), below: extent.below + (b ? b * FINGER_ROW + 5 : 0) };
+  const up = t ? t * FINGER_ROW + 5 : 0;
+  const down = b ? b * FINGER_ROW + 5 : 0;
+  return {
+    ...extent,
+    above: extent.above + up,
+    below: extent.below + down,
+    fingerAbove: up,
+    fingerBelow: down,
+  };
 }
 
 function clampBpm(v: number) {
