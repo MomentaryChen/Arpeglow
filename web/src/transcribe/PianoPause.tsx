@@ -3,7 +3,7 @@ import './pianoSettings.css';
 import type { PianoControls } from './pianoControls';
 import { HandPicker } from './PracticePanel';
 
-/** 暫停選單：蓋在鍵盤的位置，譜還看得到、還能拖出循環。設定從這裡進去 */
+/** 暫停選單：練習畫面最下面的一條，譜還看得到、還能拖出循環（矮螢幕收起鍵盤讓位）。由重要到不重要排，設定從這裡進去 */
 export function PianoPause({
   controls: c,
   where,
@@ -32,40 +32,48 @@ export function PianoPause({
 }) {
   return (
     <section className="pf-pause" aria-label="暫停">
-      <p className="pf-pause-where">停在{where}</p>
-      <button type="button" className="pf-btn pf-main" onClick={onResume} autoFocus>
-        <PianoIcon name="play" />
-        繼續練習
-      </button>
-      <HandPicker state={c.practice} />
+      <div className="pf-pause-go">
+        <button type="button" className="pf-btn pf-main" onClick={onResume} autoFocus>
+          <PianoIcon name="play" size={26} />
+          繼續練習
+        </button>
+        <p className="pf-pause-where">停在{where}</p>
+      </div>
+      {/* 設定彈窗也有一份「手」：各自包一個 form，兩組同名的單選鈕才不會互相取消 */}
+      <form className="pf-pause-hand" onSubmit={(e) => e.preventDefault()}>
+        <HandPicker state={c.practice} />
+      </form>
       <span className="pf-stepper" role="group" aria-label="速度">
         <button type="button" onClick={() => c.rate.step(-1)} disabled={!c.rate.canDown} aria-label="放慢">
           −
         </button>
-        <b>{c.rate.text}</b>
+        <b aria-live="polite">{c.rate.text}</b>
         <button type="button" onClick={() => c.rate.step(1)} disabled={!c.rate.canUp} aria-label="加快">
           +
         </button>
       </span>
-      <button type="button" className="pf-btn" onClick={loopText ? onClearLoop : onLoopHere}>
+      <button type="button" className="pf-btn pf-pause-loop" onClick={loopText ? onClearLoop : onLoopHere}>
         <PianoIcon name="loop" />
         {loopText ? `取消循環（${loopText}）` : '循環這一小節'}
       </button>
-      <button type="button" className="pf-btn" onClick={onRestart}>
-        <PianoIcon name="again" />
-        從頭
-      </button>
-      <button type="button" className="pf-btn" onClick={onSettings}>
-        <PianoIcon name="settings" />
-        設定
-      </button>
-      <button type="button" className="pf-btn" onClick={onSong}>
-        回歌曲頁
-      </button>
-      <button type="button" className="pf-btn" onClick={onLibrary}>
-        <PianoIcon name="list" />
-        換一首
-      </button>
+      <div className="pf-pause-more">
+        <button type="button" className="pf-btn" onClick={onRestart}>
+          <PianoIcon name="again" />
+          從頭
+        </button>
+        <button type="button" className="pf-btn" onClick={onSettings}>
+          <PianoIcon name="settings" />
+          設定
+        </button>
+        <button type="button" className="pf-btn pf-pause-leave" onClick={onSong}>
+          <PianoIcon name="back" />
+          回歌曲頁
+        </button>
+        <button type="button" className="pf-btn pf-pause-leave" onClick={onLibrary}>
+          <PianoIcon name="list" />
+          換一首
+        </button>
+      </div>
     </section>
   );
 }
