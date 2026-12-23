@@ -66,7 +66,8 @@ interface Chord {
  * 跑兩遍：第二遍的起始音域用第一遍分出來的結果，曲子開頭才不會因為還不知道音域而切錯。
  *
  * 音符有 hand（MIDI 檔的分軌看得出左右手，見 trackHands.ts）就照它，不猜。只有一部分音有 hand 時，
- * 沒有的照上面的方法猜，但有 hand 的音會算進那隻手的音域與跨度，猜的時候才知道兩手在哪裡。
+ * 沒有的照上面的方法猜，但有 hand 的音會算進那隻手的音域與跨度，猜的時候才知道兩手在哪裡
+ * （高於 72 不猜左手、低於 48 不猜右手的偏好還在）。
  */
 export function splitHands(notes: Note[]): { treble: Note[]; bass: Note[] } {
   const sorted = [...notes].sort((a, b) => a.start - b.start || a.pitch - b.pitch);

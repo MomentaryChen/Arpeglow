@@ -11,6 +11,7 @@ import { buildSteps, Practice } from './practice.ts';
 import { encodeRecording } from './recording.ts';
 import { buildScore, leftHandNotes, splitHands } from './score.ts';
 import { notesSongKey } from './songKey.ts';
+import { songKey } from './songLibrary.ts';
 import { handsFromTracks } from './trackHands.ts';
 
 const { Midi } = createRequire(import.meta.url)('@tonejs/midi') as { Midi: typeof MidiType };
@@ -84,7 +85,7 @@ describe('MIDI 的分軌 → 左右手', () => {
   });
 
   test('各種寫法的軌名；名稱優先於音高', () => {
-    for (const [r, l] of [['RH', 'LH'], ['R.H.', 'L.H.'], ['Right', 'Left'], ['Piano_RH1', 'Piano_LH1'], ['Main droite', 'Main gauche'], [utf8('鋼琴（右手）'), utf8('鋼琴（左手）')]]) {
+    for (const [r, l] of [['RH', 'LH'], ['R.H.', 'L.H.'], ['Right', 'Left'], ['Piano_RH1', 'Piano_LH1'], ['Main droite', 'Main gauche'], [utf8('鋼琴（右手）'), utf8('鋼琴（左手）')], ['右手', '左手']]) {
       const hands = handsFromTracks([
         { name: r, program: 0, notes: [{ pitch: 50, start: 0 }] },
         { name: l, program: 0, notes: [{ pitch: 70, start: 0 }] },
@@ -187,6 +188,7 @@ describe('note.hand 一路帶到每個用到左右手的地方', () => {
     assert.equal(notesSongKey(notes), notesSongKey(untagged(notes)));
     // 固定值：算法改了，以前的紀錄就對不上了
     assert.equal(notesSongKey([{ pitch: 60, start: 0, duration: 0.5, velocity: 0.8, hand: 'left' }]), '1ac42e5d94e8dbc4ee3912a452513e7e');
+    assert.equal(songKey(new Uint8Array([1, 2, 3])), '56cf37ab847497e1-3');
   });
 });
 

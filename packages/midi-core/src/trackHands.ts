@@ -48,9 +48,10 @@ function normalizeName(name: string): string {
   let s = name;
   try {
     // 不用 TextDecoder：App 的 JS 引擎不一定有
-    s = decodeURIComponent(Array.from(name, (c) => `%${c.charCodeAt(0).toString(16).padStart(2, '0')}`).join(''));
+    // 有超過一個 byte 的字元就是已經解好的字串，不用再解
+    if (!/[^\u0000-\u00ff]/.test(name)) s = decodeURIComponent(Array.from(name, (c) => `%${c.charCodeAt(0).toString(16).padStart(2, '0')}`).join(''));
   } catch {
-    /* 不是 UTF-8（或已經是解好的字串）：照原樣比對 */
+    /* 不是 UTF-8：照原樣比對 */
   }
   return s.toLowerCase().replace(/[\u0000-\u0060\u007b-\u00bf]+/g, ' ').trim();
 }
