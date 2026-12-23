@@ -320,8 +320,8 @@ test('360px：不會橫向捲動，按鈕夠大', async ({ page }) => {
   await expect(page.getByRole('navigation', { name: '主要功能' }).getByRole('link', { name: '找譜' })).toBeVisible();
   const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(await overflow()).toBeLessThanOrEqual(0);
-  // 多了「找譜」，導覽列仍然是一行
-  expect(await page.locator('.topbar').evaluate((e) => e.getBoundingClientRect().height)).toBeLessThan(70);
+  // 手機的導覽列固定兩行（標誌與樂器切換、各頁連結），不會擠出第三行
+  expect(await page.locator('.topbar').evaluate((e) => e.getBoundingClientRect().height)).toBeLessThan(110);
   for (const el of [
     page.getByRole('switch', { name: /只看有免費譜的/ }).locator('xpath=..'),
     page.getByRole('button', { name: '找譜' }),
@@ -397,7 +397,6 @@ test('換成烏克麗麗：不自動重新搜尋，按了才用烏克麗麗搜',
   const calls = await mockApi(page);
   await page.goto('/chords/find?q=%E6%99%B4%E5%A4%A9');
   await expect(cards(page)).toHaveCount(3);
-  await page.getByRole('button', { name: /^樂器：/ }).click();
   await page.getByRole('menuitemradio', { name: /烏克麗麗/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: '找烏克麗麗譜' })).toBeVisible();
   await expect(page).toHaveURL(/\/chords\/find\?q=/);

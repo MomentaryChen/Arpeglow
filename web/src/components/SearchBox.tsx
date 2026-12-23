@@ -1,4 +1,5 @@
 import type { FormEvent, Ref } from 'react';
+import { Icon } from './Icon';
 
 /**
  * 搜尋框：鋼琴找曲子（首頁大尺寸、其他頁面放在頂部導覽列）與吉他、烏克麗麗找譜共用。
@@ -40,7 +41,7 @@ export function SearchBox({
   return (
     <form className={`search${size === 'lg' ? ' lg' : ''}${className ? ` ${className}` : ''}`} role="search" onSubmit={submit}>
       <span className="search-icon" aria-hidden>
-        🔍
+        <Icon name="search" />
       </span>
       <input
         type="search"
@@ -57,7 +58,7 @@ export function SearchBox({
       />
       {value && (
         <button type="button" className="clear" onClick={() => onChange('')} aria-label="清除">
-          ×
+          <Icon name="close" size={16} />
         </button>
       )}
       <button type="submit" disabled={loading || !value.trim()}>

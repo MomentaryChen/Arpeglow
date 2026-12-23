@@ -118,10 +118,13 @@ test.describe('手機 360px', () => {
       expect(b.y).toBeGreaterThan(a.y + a.height - 1);
       expect(await overflow(page)).toBeLessThanOrEqual(0);
       const spread = await page.evaluate(() => {
-        const tops = [...document.querySelectorAll('.topbar-inner > *')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => e.getBoundingClientRect().top);
+        const tops = [...document.querySelectorAll('.topbar-inner > :not(.nav)')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => e.getBoundingClientRect().top);
         return Math.max(...tops) - Math.min(...tops);
       });
       expect(spread).toBeLessThan(20);
+      // 第二行是各頁的連結，全部排在同一行
+      const linkTops = await page.getByRole('navigation', { name: '主要功能' }).getByRole('link').evaluateAll((l) => l.filter((e) => e.getBoundingClientRect().width > 0).map((e) => e.getBoundingClientRect().top));
+      expect(new Set(linkTops).size).toBe(1);
     });
   }
 });

@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { profilesByFamily, type InstrumentProfile, type ProfileId } from '@arpeglow/midi-core/instrumentProfiles';
+import { Icon } from './Icon';
 import { InstrumentIcon } from './InstrumentIcon';
 
 /**
- * 頂部導覽列的樂器選單：顯示目前的樂器（例如「鋼琴 ▾」），點開依家族分組列出所有樂器。
- * 樂器變多時只是選單變長，不會擠爆導覽列。鍵盤：上下鍵移動、Home / End、Esc 關閉並回到按鈕。
+ * 頂部導覽列放不下三格樂器切換（InstrumentSwitch）時的選單：顯示目前的樂器（例如「鋼琴 ▾」），點開依家族分組列出所有樂器。
+ * 鍵盤：上下鍵移動、Home / End、Esc 關閉並回到按鈕。
  */
 export function InstrumentMenu({ current, onSelect }: { current: InstrumentProfile; onSelect: (id: ProfileId) => void }) {
   const [open, setOpen] = useState(false);
@@ -95,6 +96,7 @@ export function InstrumentMenu({ current, onSelect }: { current: InstrumentProfi
                   aria-checked={p.id === current.id}
                   tabIndex={-1}
                   className="inst-item"
+                  data-score-inst={p.id}
                   onClick={() => {
                     close(true);
                     if (p.id !== current.id) onSelect(p.id as ProfileId);
@@ -105,9 +107,7 @@ export function InstrumentMenu({ current, onSelect }: { current: InstrumentProfi
                   </span>
                   <span className="inst-item-label">{p.label}</span>
                   {p.id === current.id && (
-                    <span aria-hidden className="inst-check">
-                      ✓
-                    </span>
+                    <Icon name="check" size={18} />
                   )}
                 </button>
               ))}

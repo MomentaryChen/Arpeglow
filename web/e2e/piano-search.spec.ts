@@ -180,7 +180,7 @@ test('影片詳細：MIDI 與下載連結、授權標記，點連結先做安全
 
   // 有其他連結的影片：其他連結另外收起來
   await page.locator('.results > ul.list .card', { hasText: 'Canon in D Piano Tutorial (MIDI)' }).click();
-  await expect(dialog.locator('.other-links summary')).toHaveText('🔗 其他連結（1）');
+  await expect(dialog.locator('.other-links summary')).toHaveText('其他連結（1）');
   await dialog.getByRole('button', { name: '關閉' }).click();
   await expect(dialog).toHaveCount(0);
 });

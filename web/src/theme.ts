@@ -28,11 +28,17 @@ export function currentTheme(): Theme {
   return t === 'light' || t === 'dark' ? t : systemTheme();
 }
 
+/** 手機瀏覽器的網址列跟著桌面的顏色（主題或樂器換了都要重算） */
+export function syncThemeColor() {
+  const desk = getComputedStyle(document.body).backgroundColor;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', desk);
+}
+
 function apply(t: Theme) {
   const root = document.documentElement;
   root.dataset.theme = t;
   root.style.colorScheme = t;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'light' ? '#f6f7fb' : '#0f1115');
+  syncThemeColor();
   listeners.forEach((l) => l());
 }
 

@@ -163,7 +163,7 @@ export function initiallyExpanded(record: PrepareRecord | null): boolean {
 
 export type MicState = 'off' | 'starting' | 'on' | 'error' | 'watchOnly';
 
-/** 一行狀態的文字（「🎤 聽得到 · 已調音」） */
+/** 一行狀態的文字（「聽得到 · 已調音」） */
 export function statusText(mic: MicState, tune: VisitCheck, heardThisVisit: boolean): string {
   switch (mic) {
     case 'watchOnly':
@@ -171,11 +171,11 @@ export function statusText(mic: MicState, tune: VisitCheck, heardThisVisit: bool
     case 'error':
       return '麥克風開不了 · 只看不判定';
     case 'starting':
-      return '🎤 開啟麥克風…';
+      return '開啟麥克風…';
     case 'off':
-      return '🎤 麥克風關著';
+      return '麥克風關著';
     case 'on': {
-      const parts = [heardThisVisit ? '🎤 聽得到' : '🎤 在聽'];
+      const parts = [heardThisVisit ? '聽得到' : '在聽'];
       if (tune === 'in') parts.push('已調音');
       else if (tune === 'out') parts.push('音不準');
       return parts.join(' · ');

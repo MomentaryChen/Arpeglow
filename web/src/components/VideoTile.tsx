@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { decodeHtml, formatCount } from '../format';
 import { licenseBadges } from '../license';
 import type { VideoResult } from '../types';
+import { Icon } from './Icon';
 
 /** 直式小卡（縮圖在上、標題在下），用於 Dashboard 的輪播與格狀清單 */
 export function VideoTile({
@@ -33,8 +34,8 @@ export function VideoTile({
       <div className="tile-title">{decodeHtml(video.title)}</div>
       <div className="tile-sub">{video.channelTitle}</div>
       <div className="tile-stats">
-        {video.likeCount != null && <span>👍 {formatCount(video.likeCount)}</span>}
-        {video.viewCount != null && <span>▶ {formatCount(video.viewCount)}</span>}
+        {video.likeCount != null && <span><Icon name="like" size={13} /> {formatCount(video.likeCount)}</span>}
+        {video.viewCount != null && <span><Icon name="play" size={11} /> {formatCount(video.viewCount)}</span>}
       </div>
       {extra && <div className="tile-extra">{extra}</div>}
     </button>

@@ -122,14 +122,12 @@ test('鋼琴模式的轉譜頁不變：標題、來源樂器照上次的選擇�
   await expect(page.getByRole('form', { name: '從 YouTube 影片轉譜' })).toHaveCount(0);
 });
 
-test('在轉譜頁用頂部選單換樂器：留在這一頁，來源樂器換成新模式的預設', async ({ page }) => {
+test('在轉譜頁用右上角的切換換樂器：留在這一頁，來源樂器換成新模式的預設', async ({ page }) => {
   await setup(page, 'guitar', { 'yt2midi.transcribeSource': 'other' });
   await page.goto('/transcribe');
   await expect(sourceGroup(page).getByRole('radio', { name: '吉他' })).toBeChecked();
-  const instrumentButton = page.getByRole('button', { name: /^樂器：/ });
 
   // 吉他 → 鋼琴：換回鋼琴模式記住的選擇
-  await instrumentButton.click();
   await page.getByRole('menuitemradio', { name: '鋼琴' }).click();
   await expect(page).toHaveURL(/\/transcribe$/);
   await expect(page.getByRole('heading', { level: 1, name: /音檔轉 MIDI/ })).toBeVisible();
@@ -137,7 +135,6 @@ test('在轉譜頁用頂部選單換樂器：留在這一頁，來源樂器換�
   await expect(gate(page)).toHaveCount(0);
 
   // 鋼琴 → 烏克麗麗：又從吉他開始
-  await instrumentButton.click();
   await page.getByRole('menuitemradio', { name: '烏克麗麗' }).click();
   await expect(page).toHaveURL(/\/transcribe$/);
   await expect(page.getByRole('heading', { level: 1, name: /音檔轉譜/ })).toBeVisible();

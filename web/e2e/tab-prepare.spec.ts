@@ -92,7 +92,7 @@ test('吉他第一次：準備卡在舞台上面，按了才開麥克風；撥 6
   const card = page.getByTestId('prepare-card');
   await expect(card).toBeVisible();
   await expect(card).toHaveAttribute('data-instrument', 'guitar');
-  await expect(page.getByTestId('prepare-status-text')).toHaveText('🎤 麥克風關著');
+  await expect(page.getByTestId('prepare-status-text')).toHaveText('麥克風關著');
   await expect(page.locator('.tab-lane')).toBeVisible();
   await expect(page.locator('.light-trail')).toBeVisible();
   await expect(page.getByRole('group', { name: '吉他指板' })).toBeVisible();
@@ -112,7 +112,7 @@ test('吉他第一次：準備卡在舞台上面，按了才開麥克風；撥 6
   await tone(page, 82.41);
   await expect(page.getByTestId('prepare-level')).toHaveAttribute('data-on', 'true');
   await expect(page.getByTestId('prepare-tune')).toHaveAttribute('data-tune', 'in', { timeout: 10_000 });
-  await expect(page.getByTestId('prepare-status-text')).toHaveText('🎤 聽得到 · 已調音');
+  await expect(page.getByTestId('prepare-status-text')).toHaveText('聽得到 · 已調音');
   await tone(page, null);
   // 低了 40 音分：提醒開調音器
   await page.waitForTimeout(300);
@@ -164,7 +164,7 @@ test('練完：「再練一次」從頭來，「放慢再練」慢一級再開�
   await page.getByTestId('tab-file-input').setInputFiles({ name: 'two.mid', mimeType: 'audio/midi', buffer: shortMidi() });
   await expect(page.locator('.fingering-source')).toHaveText('指法由程式推算');
   await expect(page.getByTestId('prepare-card')).toHaveCount(0);
-  await expect(page.getByTestId('prepare-status-text')).toHaveText('🎤 麥克風關著');
+  await expect(page.getByTestId('prepare-status-text')).toHaveText('麥克風關著');
 
   const board = page.getByRole('group', { name: '吉他指板' });
   const result = page.locator('.practice-result');

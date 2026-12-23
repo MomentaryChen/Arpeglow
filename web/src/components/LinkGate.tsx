@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ApiError, checkLink } from '../api';
 import type { ExtractedLink, LinkCheck } from '../types';
+import { Icon } from './Icon';
 
 const isWebUrl = (u: string) => /^https?:\/\//i.test(u);
 
@@ -79,13 +80,13 @@ export function LinkGate({
               <ul className="gate-warnings">
                 {warnings.map((w) => (
                   <li key={w.code} className={w.level}>
-                    {w.level === 'danger' ? '⛔ ' : '⚠️ '}
+                    <Icon name="warn" size={18} />{' '}
                     {w.message}
                   </li>
                 ))}
               </ul>
             ) : (
-              <div className="gate-box ok">✓ 基本檢查未發現異常</div>
+              <div className="gate-box ok"><Icon name="check" size={18} /> 基本檢查未發現異常</div>
             )}
             {infos.length > 0 && (
               <ul className="gate-infos">
@@ -125,7 +126,7 @@ export function LinkGate({
           )}
         </div>
         <button type="button" className="link-btn gate-report" onClick={onReport}>
-          ⚑ 檢舉這個連結
+          <Icon name="flag" size={14} /> 檢舉這個連結
         </button>
       </div>
     </div>

@@ -8,10 +8,10 @@ type SectionKey = 'featured' | 'trending' | 'recent' | 'searchedMidi';
 
 /** 依優先順序排列；同一部影片只出現在第一個符合的區塊 */
 const SECTIONS: { key: SectionKey; title: string; hint: string; layout: 'carousel' | 'grid' }[] = [
-  { key: 'featured', title: '⭐ 精選', hint: '站長推薦', layout: 'carousel' },
-  { key: 'trending', title: '🔥 近 7 天熱門', hint: '最常被點開、點下載', layout: 'carousel' },
-  { key: 'recent', title: '🕒 大家剛剛在看', hint: '最近被點開', layout: 'carousel' },
-  { key: 'searchedMidi', title: '🎼 大家搜過的 MIDI', hint: '附 MIDI 連結，依讚數排序', layout: 'grid' },
+  { key: 'featured', title: '精選', hint: '站長推薦', layout: 'carousel' },
+  { key: 'trending', title: '近 7 天熱門', hint: '最常被點開、點下載', layout: 'carousel' },
+  { key: 'recent', title: '大家剛剛在看', hint: '最近被點開', layout: 'carousel' },
+  { key: 'searchedMidi', title: '大家搜過的 MIDI', hint: '附 MIDI 連結，依讚數排序', layout: 'grid' },
 ];
 
 export function DashboardView({

@@ -169,12 +169,15 @@ test.describe('手機 360px', () => {
       await expect(page.getByRole('button', { name: '先玩示範曲' })).toBeVisible({ timeout: 20_000 });
       for (const name of ['練習', '找譜', '調音器', '紀錄']) await expect(nav(page).getByRole('link', { name, exact: true })).toBeVisible();
       await expect(nav(page).getByRole('link', { name: '練習', exact: true })).toHaveClass(/active/);
-      // 標誌、導覽列、樂器按鈕在同一行：上緣差不到一行的高度
+      // 手機的導覽列是兩行。第一行：標誌、樂器切換在同一行，上緣差不到一行的高度
       const spread = await page.evaluate(() => {
-        const tops = [...document.querySelectorAll('.topbar-inner > *')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => e.getBoundingClientRect().top);
+        const tops = [...document.querySelectorAll('.topbar-inner > :not(.nav)')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => e.getBoundingClientRect().top);
         return Math.max(...tops) - Math.min(...tops);
       });
       expect(spread).toBeLessThan(20);
+      // 第二行是各頁的連結，全部排在同一行
+      const linkTops = await nav(page).getByRole('link').evaluateAll((l) => l.filter((e) => e.getBoundingClientRect().width > 0).map((e) => e.getBoundingClientRect().top));
+      expect(new Set(linkTops).size).toBe(1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     });
   }
