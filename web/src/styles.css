@@ -1335,6 +1335,7 @@ body:has(.preview.stage-full) { overflow: hidden; }
 .my-song-pin, .my-song-del { flex: none; width: 32px; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 13px; }
 .my-song-pin:hover, .my-song-del:hover { color: var(--text); background: var(--surface-2); }
 .my-song-pin.on { color: var(--accent-text); }
+.my-song-pin.on .icon { fill: currentColor; }
 .my-songs-notice { margin: 0 0 12px; color: var(--text); }
 /* 吉他、烏克麗麗練習搬家的提示（只出現一次） */
 .practice-moved p { margin: 0; }

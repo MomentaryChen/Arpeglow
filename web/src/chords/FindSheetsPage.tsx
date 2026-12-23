@@ -691,7 +691,7 @@ function SheetDetail({ video, instrument }: { video: VideoResult; instrument: Sh
                         {needsCaution(l) && <span className="fs-caution"><Icon name="warn" size={14} /> 看不出會連到哪裡，點了會先顯示真正的目的地</span>}
                       </span>
                       <span className="go-arrow" aria-hidden>
-                        ↗
+                        <Icon name="external" size={18} />
                       </span>
                     </button>
                     <button

@@ -470,7 +470,7 @@ export default function TranscribePage() {
           const cls = n === step ? 'active' : n < step ? 'done' : '';
           return (
             <li key={label} className={cls} aria-current={n === step ? 'step' : undefined}>
-              <span className="num">{n < step ? '✓' : n}</span>
+              <span className="num">{n < step ? <Icon name="check" size={14} /> : n}</span>
               <span className="step-label">{label}</span>
             </li>
           );
@@ -503,7 +503,7 @@ export default function TranscribePage() {
           {file ? (
             <div>
               <div className="main">
-                🎵 {file.name}
+                <Icon name="score" size={18} /> {file.name}
                 {audio && <span className="muted"> · {fmt(audio.duration)}</span>}
               </div>
               {!busy && <div className="muted small">點這裡或拖曳換一個檔案</div>}
@@ -556,7 +556,7 @@ export default function TranscribePage() {
             </button>
           </div>
         )}
-        {stage.kind === 'error' && <div className="error">⚠️ {stage.message}</div>}
+        {stage.kind === 'error' && <div className="error"><Icon name="warn" size={18} /> {stage.message}</div>}
         {backend && backend !== 'webgl' && (
           <div className="warn">
             這個瀏覽器無法使用 GPU 加速（目前用 {backend}），轉譜會很慢。建議改用桌機版 Chrome、Edge 或 Firefox。
@@ -572,8 +572,9 @@ export default function TranscribePage() {
           <div className="result-bar">
             <div>
               <div className="count">
+                {notes.length > 0 && <Icon name="check" />}{' '}
                 {notes.length > 0
-                  ? `✓ ${dirty ? '' : '轉出 '}${notes.length.toLocaleString()} 個音符${dirty ? '（已修改）' : ''}`
+                  ? `${dirty ? '' : '轉出 '}${notes.length.toLocaleString()} 個音符${dirty ? '（已修改）' : ''}`
                   : transcribed.length === 0
                     ? '沒有偵測到音符'
                     : '音符都刪掉了，可以按「還原」'}
@@ -604,7 +605,7 @@ export default function TranscribePage() {
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
               <button className="btn primary lg" onClick={download} disabled={notes.length === 0}>
-                ⬇ 下載 MIDI
+                <Icon name="download" /> 下載 MIDI
               </button>
               {canSave &&
                 (stringKind ? (
@@ -614,11 +615,11 @@ export default function TranscribePage() {
                     disabled={notes.length === 0 || save.kind === 'saving' || save.kind === 'saved'}
                     title={`存在這個瀏覽器裡，然後到「TAB 指彈」用${instName}練；之後也能在那裡的「我的曲子」再打開`}
                   >
-                    {save.kind === 'saved' ? '✓ 已存到我的曲子' : save.kind === 'saving' ? '儲存中…' : '🎸 存到我的曲子，用 TAB 練'}
+                    <Icon name={save.kind === 'saved' ? 'check' : 'neck'} size={18} /> {save.kind === 'saved' ? '已存到我的曲子' : save.kind === 'saving' ? '儲存中…' : '存到我的曲子，用 TAB 練'}
                   </button>
                 ) : (
                   <button className="btn" onClick={() => void saveToLibrary()} disabled={notes.length === 0 || save.kind === 'saving' || save.kind === 'saved'} title="存在這個瀏覽器裡，之後在練習頁的「我的曲子」直接點開彈奏、練習">
-                    {save.kind === 'saved' ? '✓ 已存到我的曲子' : save.kind === 'saving' ? '儲存中…' : '🎼 存到我的曲子'}
+                    <Icon name={save.kind === 'saved' ? 'check' : 'score'} size={18} /> {save.kind === 'saved' ? '已存到我的曲子' : save.kind === 'saving' ? '儲存中…' : '存到我的曲子'}
                   </button>
                 ))}
               {save.kind === 'saved' && !stringKind && (
@@ -631,13 +632,13 @@ export default function TranscribePage() {
                   {source === 'guitar' && '；要用吉他練，換到吉他模式後在「TAB 指彈」的我的曲子打開'}
                 </div>
               )}
-              {save.kind === 'error' && <div className="muted small">⚠ {save.message}</div>}
+              {save.kind === 'error' && <div className="muted small"><Icon name="warn" size={16} /> {save.message}</div>}
               <label className="check small" title="把每個音的開始與結束對齊到十六分音符（以上面的速度為準）。速度不對時節奏會被弄亂">
                 <input type="checkbox" checked={quantize} onChange={(e) => setQuantize(e.target.checked)} />
                 對齊節拍（量化）
               </label>
               {quantize && userBpm === null && tempo?.reliable && tempo.globalConfidence < TEMPO_MIN_CONFIDENCE && (
-                <div className="muted small">⚠ 這首的速度有些漂移，量化後越到後面可能越對不準</div>
+                <div className="muted small"><Icon name="warn" size={16} /> 這首的速度有些漂移，量化後越到後面可能越對不準</div>
               )}
               {!stringKind && <div className="muted small">分左右手兩軌：中央 C 以上為右手</div>}
               <div className="muted small">受著作權保護的曲子，轉出的 MIDI 僅限個人練習，請勿公開散布</div>
@@ -720,7 +721,7 @@ export default function TranscribePage() {
 
           <details className="params">
             <summary>
-              ⚙ 進階設定 <span className="muted small">— 音符太多或漏音時再調整，即時重算不用重跑模型</span>
+              <Icon name="settings" size={18} /> 進階設定 <span className="muted small">— 音符太多或漏音時再調整，即時重算不用重跑模型</span>
             </summary>
             <Slider
               label="音符起始門檻"
@@ -850,7 +851,7 @@ function YouTubeLinkForm() {
       </div>
       {invalid && (
         <div id="yt-link-error" className="muted small" role="alert">
-          ⚠ 認不出這個網址，請貼上 YouTube 影片的網址（例如 https://www.youtube.com/watch?v=…）
+          <Icon name="warn" size={16} /> 認不出這個網址，請貼上 YouTube 影片的網址（例如 https://www.youtube.com/watch?v=…）
         </div>
       )}
       <div className="muted small">影片會嵌入在這一頁，按下錄音後邊播邊錄，聲音只留在這個分頁的記憶體裡。請只轉換你有權使用的音訊。</div>

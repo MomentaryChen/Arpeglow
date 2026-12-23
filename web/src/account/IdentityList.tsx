@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { formatDate, providerName, unlinkErrorMessage } from './messages';
 import { ProviderIcon } from './providerIcon';
+import { Icon } from '../components/Icon';
 
 /**
  * 帳號頁的「登入方式」清單（docs/account-sync-design.md §5.5，G7）：只在帳號頁的 chunk 裡，不進首頁入口。
@@ -107,7 +108,7 @@ export default function IdentityList({
         <div className={`acct-toast acct-toast-page${toast.ok ? '' : ' error'}`} role={toast.ok ? 'status' : 'alert'}>
           <span>{toast.text}</span>
           <button type="button" className="acct-toast-close" aria-label="關閉提示" onClick={() => setToast(null)}>
-            ✕
+            <Icon name="close" size={16} />
           </button>
         </div>
       )}

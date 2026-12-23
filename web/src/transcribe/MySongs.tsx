@@ -12,11 +12,12 @@ import {
 } from '@arpeglow/midi-core/songBackup'; // pragma: allowlist secret
 import { notifySongsChanged, onSongsChanged, songLibrary } from './songStore';
 import { useCloudSynced } from '../sync/status';
+import { Icon, type IconName } from '../components/Icon';
 
-const SOURCE: Record<SongSource, { icon: string; label: string }> = {
-  file: { icon: '📄', label: 'MIDI 檔' },
-  recording: { icon: '🎙️', label: '我的錄音' },
-  transcription: { icon: '🎧', label: '轉譜結果' },
+const SOURCE: Record<SongSource, { icon: IconName; label: string }> = {
+  file: { icon: 'file', label: 'MIDI 檔' },
+  recording: { icon: 'mic', label: '我的錄音' },
+  transcription: { icon: 'headphones', label: '轉譜結果' },
 };
 
 function fmtDate(ms: number) {
@@ -132,7 +133,7 @@ export function MySongs({ songs, currentKey, onOpen, onDelete, onPin, emptyHint 
   return (
     <aside className="my-songs" aria-labelledby="my-songs-title">
       <div className="my-songs-head">
-        <strong id="my-songs-title">🎼 我的曲子</strong>
+        <strong id="my-songs-title"><Icon name="score" size={18} /> 我的曲子</strong>
         {songs.length > 0 && <span className="muted small">{songs.length} 首</span>}
       </div>
       <div className="my-songs-actions">
@@ -168,8 +169,8 @@ export function MySongs({ songs, currentKey, onOpen, onDelete, onPin, emptyHint 
             <li key={s.key} className={[s.key === currentKey ? 'active' : '', s.pinned ? 'pinned' : ''].filter(Boolean).join(' ')}>
               <button className="my-song" onClick={() => onOpen(s.key)} aria-current={s.key === currentKey || undefined} title={`開啟 ${s.name}`}>
                 <span className="my-song-name">
-                  <span aria-label={SOURCE[s.source].label} title={SOURCE[s.source].label}>
-                    {SOURCE[s.source].icon}
+                  <span role="img" aria-label={SOURCE[s.source].label} title={SOURCE[s.source].label}>
+                    <Icon name={SOURCE[s.source].icon} size={16} />
                   </span>{' '}
                   {s.name.replace(/\.midi?$/i, '')}
                 </span>
@@ -184,10 +185,10 @@ export function MySongs({ songs, currentKey, onOpen, onDelete, onPin, emptyHint 
                 aria-label={s.pinned ? `取消釘選 ${s.name}` : `釘選 ${s.name}`}
                 title={s.pinned ? '取消釘選' : '釘選'}
               >
-                {s.pinned ? '📌' : '📍'}
+                <Icon name="pin" size={18} />
               </button>
               <button className="my-song-del" onClick={() => onDelete(s)} aria-label={`刪除 ${s.name}`} title="從我的曲子刪除">
-                ✕
+                <Icon name="close" size={16} />
               </button>
             </li>
           ))}
