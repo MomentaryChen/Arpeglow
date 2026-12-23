@@ -97,7 +97,7 @@ test('第一次選接上的琴：問琴自己會不會出聲，選「會」就�
   const ask = chooser(page).getByRole('radiogroup', { name: '這台琴自己會出聲嗎？' });
   await expect(ask.getByRole('radio', { name: /^不會/ })).toBeChecked(); // 沒回答過：維持電腦發聲
   expect(await stored(page)).toBeNull();
-  await ask.getByLabel(/^會/).check();
+  await ask.getByRole('radio', { name: /^會/ }).check();
   expect(await stored(page)).toBe('0');
   expect(await soundsOf(page)).toBe(0);
   await expect(chooser(page)).toHaveCount(0);
