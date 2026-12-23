@@ -17,6 +17,13 @@ for (const inst of ['guitar', 'ukulele'] as const) {
       await expect(lane.locator('.tab-lane-stats')).toContainText('×1');
       await expect(lane.locator('.tab-lane-stats')).toContainText('40%');
       await expect(lane.locator('.tab-lane-stats')).toContainText('320');
+      // 判定字在自己的紙片上，整塊在判定線左邊：不會蓋到接下來的音
+      const plate = lane.locator('.tab-lane-judge');
+      await expect(plate).toContainText('準');
+      await expect(plate.locator('.v-onTime')).toBeVisible();
+      const x0 = (await lane.locator('canvas').boundingBox())!.x;
+      const p = (await plate.boundingBox())!;
+      expect(p.x + p.width).toBeLessThan(x0 + Number(await lane.getAttribute('data-hit-x')));
       if (SHOTS) await lane.screenshot({ path: `${SHOTS}/rhythm-${inst}-${theme}.png` });
       // 判定字停一下就淡掉
       await expect(lane).toHaveAttribute('data-judge', '', { timeout: 5_000 });
@@ -61,11 +68,13 @@ test('減少動態效果：判定字照樣顯示，停完後收掉', async ({ pa
   await expect(page.locator('.tab-lane')).toHaveAttribute('data-judge', '', { timeout: 5_000 });
 });
 
-test('手機寬（360px）：判定字改放在判定線上方，開關不被裁掉', async ({ page }) => {
+test('手機寬（360px）：判定字放得進判定線左邊，開關不被裁掉', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto('/dev/tab-lane-game.html?inst=guitar&theme=dark&mode=rhythm');
   const lane = page.locator('.tab-lane');
   await expect(lane).toHaveAttribute('data-judge', 'onTime', { timeout: 20_000 });
+  const plate = (await lane.locator('.tab-lane-judge').boundingBox())!;
+  expect(plate.x + plate.width).toBeLessThan((await lane.locator('canvas').boundingBox())!.x + Number(await lane.getAttribute('data-hit-x')));
   const box = await lane.getByRole('button', { name: '顯示手指' }).boundingBox();
   expect(box!.x + box!.width).toBeLessThanOrEqual(360);
   if (SHOTS) await lane.screenshot({ path: `${SHOTS}/rhythm-guitar-360.png` });

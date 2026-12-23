@@ -1,52 +1,310 @@
-/* TAB 指彈頁（/tab） */
-.tab-page .tab-rights { margin-top: 8px; color: var(--muted); }
+/* TAB 指彈頁（/tab）。每一條都在 .tab-page 底下，不影響其他頁（鋼琴練習頁也用 MidiPreview）。
+   看起來：紙放在樂器色的桌面上。顏色只用 --sc-*（scoreTokens.css）。
+   這裡把舊的主題變數換成紙的顏色，準備卡、我的曲子、指板這些共用元件不用改就是紙的樣子。 */
+.tab-page {
+  --bg: var(--sc-paper);
+  --panel: var(--sc-paper);
+  --surface-2: var(--sc-hl);
+  --border: var(--sc-ghost);
+  --border-strong: var(--sc-rule);
+  --text: var(--sc-ink);
+  --muted: var(--sc-ink2);
+  --accent: var(--sc-inst);
+  --accent-hover: var(--sc-inst);
+  --accent-text: var(--sc-inst);
+  --accent-soft: var(--sc-hl);
+  --on-accent: var(--sc-onhead);
+  --link: var(--sc-inst);
+  --link-hover: var(--sc-ink);
+  --midi: var(--sc-inst);
+  --shadow: none;
+  --ok-bg: var(--sc-paper);
+  --ok-border: var(--sc-ghost);
+  --ok-text: var(--sc-v-ok);
+  --tab-serif: 'STIX Two Text', 'Noto Serif TC', 'Source Han Serif TC', 'Songti TC', Georgia, 'Microsoft JhengHei', serif;
+  max-width: none; color: var(--sc-ink);
+  /* 桌面：往左右鋪滿、往下到頁尾的線，不影響版面、不會多出捲軸 */
+  border-image: linear-gradient(var(--sc-desk), var(--sc-desk)) fill 0 / 0 / 20px 100vmax 68px;
+}
+.tab-page h1, .tab-page h2, .tab-page .count { font-family: var(--tab-serif); font-weight: 700; }
+.tab-page :focus-visible { outline: 3px solid var(--sc-blue); outline-offset: 2px; }
+.tab-icon { flex: none; width: 1.25em; height: 1.25em; vertical-align: -0.25em; }
+
+/* 紙 */
+.tab-page .tx-card {
+  padding: 20px 24px; border: 0; border-radius: 0; background: var(--sc-paper);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 14px 30px -14px rgba(0, 0, 0, 0.4);
+}
+.tab-page .tx-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; }
+.tab-page .tx-head h1 { margin: 0; font-size: 36px; }
+.tab-page .tx-head p { color: var(--sc-ink); font-size: 16px; }
+.tab-page .tx-head + .tx-card { margin-top: 16px; }
+.tab-page .btn { min-height: 44px; border-radius: 0; }
+.tab-page .seg button { min-height: 44px; border-radius: 0; font-size: 14px; }
+.tab-page .small { font-size: 14px; }
+.tab-page .error { display: flex; gap: 6px; align-items: flex-start; }
+.tab-page .credits { color: var(--sc-ink); }
+.tab-page .credits a { color: inherit; }
 .tab-mode-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.tab-open { display: grid; gap: 12px; }
-.tab-open.with-recent { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-.tab-open.with-recent .dropzone { display: flex; align-items: center; justify-content: center; }
-/* 示範曲：還沒開曲子時放在最前面 */
+
+/* 選曲：示範曲一張、自己的譜一張 */
 .tab-demo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
 .tab-demo-body { flex: 1 1 280px; min-width: 0; }
-.tab-demo-body h2 { margin: 0 0 4px; font-size: 18px; }
+.tab-demo-body h2 { margin: 0 0 4px; font-size: 26px; }
 .tab-demo-body p { margin: 0; }
 .tab-demo-actions { flex: none; }
+.tab-page .btn.lg { min-height: 56px; padding: 0 28px; font-size: 18px; }
+.tab-uke { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; }
+.tab-uke-chords { margin: 0; font-size: 16px; }
+.tab-uke-chords a { display: inline-flex; align-items: center; min-height: 44px; margin-left: 8px; font-weight: 700; }
+.tab-pick-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
+.tab-pick-head h2 { margin: 0; font-size: 22px; }
+.tab-open { display: grid; gap: 16px; }
+.tab-open.with-recent { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.tab-open.with-recent .dropzone { display: flex; align-items: center; justify-content: center; }
+.tab-page .dropzone { border-radius: 0; border-width: 1.5px; }
+.tab-page .dropzone .big { color: var(--sc-inst); }
+.tab-page .dropzone .tab-icon { width: 44px; height: 44px; stroke-width: 1.4; }
 /* 最近開過的檔案與我的曲子疊在右邊一欄 */
-.tab-lists { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.tab-recent { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg); }
-.tab-recent-title { margin: 0; font-size: 15px; }
-.tab-recent ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 240px; overflow-y: auto; }
-.tab-recent li { display: flex; align-items: center; gap: 6px; }
-.tab-recent li.current .tab-recent-open { border-color: var(--accent); }
-.tab-recent-open { flex: 1; min-width: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.tab-recent-open:hover { border-color: var(--accent); }
-.tab-recent-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tab-recent-del { min-height: 34px; padding: 0 10px; }
-.tab-track { display: flex; align-items: center; gap: 8px; margin: 10px 0; flex-wrap: wrap; }
-.tab-track select { max-width: 100%; min-height: 34px; }
-.tab-note { margin: 8px 0; padding: 8px 12px; border-radius: 10px; background: var(--accent-soft); }
+.tab-lists { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.tab-recent { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.tab-recent-title { margin: 0; font-size: 18px; }
+.tab-recent ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; max-height: 260px; overflow-y: auto; }
+.tab-recent li { display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--sc-ghost); }
+.tab-recent li.current { background: var(--sc-hl); }
+.tab-recent-open { flex: 1; min-width: 0; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.tab-recent-open:hover { background: var(--sc-hl); }
+.tab-recent-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.tab-page .tab-recent-del { min-width: 44px; padding: 0 10px; border-color: transparent; color: var(--sc-ink2); }
+.tab-page .my-songs { padding: 0; border: 0; border-radius: 0; }
+.tab-page .my-songs li { border-radius: 0; border-top: 1px solid var(--sc-ghost); }
+.tab-page :is(.my-song-pin, .my-song-del) { width: 44px; min-height: 44px; }
+.tab-track { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; flex-wrap: wrap; }
+.tab-track select { max-width: 100%; min-height: 44px; color: var(--sc-ink); background: var(--sc-paper); border: 1px solid var(--sc-rule); font: inherit; }
+.tab-note { margin: 8px 0; padding: 8px 12px; background: var(--sc-hl); }
+.tab-transcribe { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 16px 0 0; }
+.tab-transcribe .muted { flex: 1 1 220px; min-width: 0; }
+.tab-find { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 6px 0 0; }
+.tab-find a { display: inline-flex; align-items: center; min-height: 44px; }
+.tab-rights { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--sc-ghost); color: var(--sc-ink2); }
+.tab-rights p { margin: 0; line-height: 1.7; }
+
+/* 烏克麗麗 4 弦（高音 G / 低音 G）切換 */
+.tab-strings { margin: 0; }
+.tab-strings-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tab-page .tab-strings-seg { margin: 0; padding: 0; flex-wrap: wrap; overflow: visible; }
+.tab-strings-seg button:disabled { cursor: not-allowed; opacity: 0.7; }
+.tab-monitor { display: flex; gap: 6px; align-items: flex-start; }
+
+/* 開了曲子：頁名縮成一行，曲名是大標題，練習台填滿視窗剩下的高度 */
+.tab-page[data-loaded] .tx-head h1 { font-size: 16px; }
+.tab-page[data-loaded] .tx-head + .tx-card { margin-top: 4px; }
+.tab-page .song-stage { padding: 0; }
+.tab-page .song-stage > :not(.tab-stage) { margin-inline: 24px; }
+.tab-page .midi-info { margin-block: 0; padding: 10px 0 8px; }
+.tab-page .midi-info > div:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 16px; min-width: 0; }
+.tab-page .midi-info .count { font-size: 28px; line-height: 1.3; }
+.tab-tools-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 10px; cursor: pointer;
+  border: 1px solid var(--sc-rule); background: var(--sc-paper); color: var(--sc-ink); font: inherit; font-size: 14px; font-weight: 600;
+}
+.tab-tools-btn[aria-expanded='true'] { background: var(--sc-inst); border-color: var(--sc-inst); color: var(--sc-onhead); }
+
 @media (max-width: 640px) {
   .tab-open.with-recent { grid-template-columns: minmax(0, 1fr); }
+  .tab-page .tx-card { padding: 16px; }
+  .tab-page .tx-head h1 { font-size: 28px; }
+  .tab-page .song-stage { padding: 0; }
+  .tab-page .song-stage > :not(.tab-stage) { margin-inline: 12px; }
+  .tab-page .midi-info { flex-wrap: nowrap; padding: 6px 0; }
+  .tab-page .midi-info .count { font-size: 20px; }
 }
-/* 烏克麗麗 4 弦（高音 G / 低音 G）切換 */
-.tab-strings { margin: 10px 0; }
-.tab-strings-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.tab-strings-seg { margin-bottom: 0; }
-.tab-strings-seg button:disabled { cursor: not-allowed; opacity: 0.7; }
-/* 開檔區下方：沒有譜時自己轉譜（/transcribe） */
-.tab-transcribe { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 14px 0 0; }
-.tab-transcribe .muted { flex: 1 1 220px; min-width: 0; }
 
-/* 練習台上面的開始區：狀態燈 → 練法與模式 → 開始前準備卡或開始鍵（MidiPreview 的 stringStage） */
-.string-start { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; min-width: 0; }
-.string-start .pc-status { margin-bottom: 0; }
-.string-start .pc-card { margin: 0; }
-.string-start .tab-strings { margin: 0; }
-.string-start-setup { margin-bottom: 0; }
-.string-start-go { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.string-start-go .muted { flex: 1 1 200px; min-width: 0; }
-.string-start-note { margin: 0; }
-.preview.stage-full > .string-start,
-.preview:fullscreen > .string-start { flex: none; margin-bottom: 8px; }
-.tab-monitor { display: flex; gap: 6px; align-items: flex-start; }
-.practice-again { display: flex; flex-wrap: wrap; gap: 8px; }
-.tab-find { display: flex; flex-wrap: wrap; gap: 4px; margin: 10px 0 0; }
+/* ============================================================================================
+   ▼▼ 伸進 MidiPreview／PracticePanel／LightTrail／Fretboard 的規則，全部在這一塊 ▼▼
+   MidiPreview 的 DOM 在設了 stringStage 時不能改這些 class、data-testid 與父子關係：
+     .preview 的直接子元素  .string-start(data-testid=string-start) .practice-pick .stage-slot .player-bar .view-bar
+     .stage-slot > .stage-fit > .stage-views；.stage-views 裡的 .light-trail .tab-lane .fretboard-fold .fretboard .roll
+     .player-bar 裡的  .player-main（.play .time .seek-wrap .vol）、.transport-tools
+     .view-bar 裡的    .view-bar-end、.stage-controls、.stage-step[aria-label=播放速度]
+     .string-start 裡的 .pc-status .string-start-setup .string-start-go .string-start-note .pc-card
+     .practice-bar（.practice-title .practice-hint .practice-hint-slot .practice-actions .rhythm-recent .rhythm-tally）、
+     .practice-result、.practice-misses、.practice-again、.preview.stage-full（滿版）
+     PracticePanel：.setup-pair .toggle-group .tool-label .coach-status .player-picker .rhythm-last、
+       input[name=rhythm-level]、input[name=rhythm-backing]
+     控制列與設定：.loop-marks .semi-step .seekbar .seek-loop .seek-mark .section-strip .fall-speed .fall-label .step-value
+
+   版面是一個兩欄的格子，由上到下：開始區、（打開的）設定、指法來源、練習台、控制列。
+   .player-bar 用 display: contents 拆開：.player-main 是控制列，.transport-tools 進設定面板。
+   ============================================================================================ */
+.tab-page .preview {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
+  min-height: var(--tab-stage-h, 560px); box-sizing: border-box; background: var(--sc-paper);
+}
+.tab-page .preview > .string-start { grid-area: 1 / 1 / 2 / -1; }
+.tab-page .preview > .practice-pick { grid-area: 4 / 1 / 5 / -1; margin: 0; padding: 0 24px 4px; }
+.tab-page .preview > .stage-slot { grid-area: 5 / 1 / 6 / -1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.tab-page .preview .stage-fit, .tab-page .preview .stage-views { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.tab-page .preview > .player-bar { display: contents; }
+.tab-page .preview .transport-tools { grid-area: 2 / 1 / 3 / -1; padding: 8px 24px 4px; border-top: 1px solid var(--sc-rule); }
+.tab-page .preview > .view-bar { grid-area: 3 / 1 / 4 / -1; margin: 0; padding: 4px 24px 8px; border-bottom: 1px solid var(--sc-rule); }
+.tab-page .preview .player-main { grid-area: 6 / 1 / 7 / 2; }
+
+/* 開始區：開始鍵、練法與模式、狀態、更多設定 */
+.tab-page .string-start { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; padding: 0 24px 8px; }
+.tab-page .string-start-go { order: 1; }
+.tab-page .string-start-go .muted { display: none; }
+.tab-page .string-start-go .btn.lg { padding: 0 16px; }
+.tab-page .string-start-setup { order: 2; margin: 0; }
+.tab-page .string-start .pc-status { order: 3; gap: 6px; margin: 0 0 0 auto; padding: 0; border: 0; border-radius: 0; background: none; }
+.tab-page .string-start .tab-tools-btn { order: 4; }
+.tab-page .string-start .pc-card { order: 5; flex: 1 0 100%; margin: 0; }
+.tab-page .string-start-note { order: 6; flex: 1 0 100%; }
+.tab-page :is(.pc-card, .pc-link, .pc-chip, .pc-seg button) { border-radius: 0; }
+.tab-page .pc-card { border: 1px solid var(--sc-rule); box-shadow: none; }
+.tab-page :is(.pc-link, .pc-chip) { font-size: 14px; }
+.tab-page .link-btn { min-height: 44px; }
+
+/* 設定面板與所有小按鈕：點得到的大小 */
+.tab-page[data-tools='closed'] .preview .transport-tools { display: none; }
+.tab-page .preview .tool-label, .tab-page .preview .fall-label { font-size: 14px; }
+.tab-page .preview .toggle-group { border-radius: 0; padding: 0; background: none; border: 1px solid var(--sc-rule); flex-wrap: wrap; }
+.tab-page .preview .toggle-group label { min-height: 44px; padding: 5px 8px; box-sizing: border-box; border-radius: 0; font-size: 14px; }
+.tab-page .preview .toggle-group label:has(input:checked) { background: var(--sc-inst); color: var(--sc-onhead); }
+.tab-page .preview .toggle-group input { accent-color: var(--sc-inst); }
+.tab-page .preview :is(.transport-tools, .practice-bar) label.small { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+.tab-page .preview :is(.loop-marks, .semi-step) button { height: 44px; min-width: 44px; border-radius: 0; border-color: var(--sc-rule); font-size: 14px; }
+.tab-page .preview .stage-controls { border-radius: 0; background: none; padding: 0; }
+.tab-page .preview .stage-controls button { height: 44px; min-width: 44px; border-radius: 0; font-size: 16px; }
+
+/* 收起設定：檢視列只留播放速度，接在控制列右邊 */
+.tab-page[data-tools='closed'] .preview > .view-bar { grid-area: 6 / 2 / 7 / 3; padding: 0 16px 0 0; border: 0; }
+.tab-page[data-tools='closed'] .preview > .view-bar > .toggle-group,
+.tab-page[data-tools='closed'] .preview .view-bar-end > :not(.stage-controls),
+.tab-page[data-tools='closed'] .preview .view-bar-end > .stage-controls.fall-speed,
+.tab-page[data-tools='closed'] .preview .view-bar-end > .stage-controls > :not(.stage-step[aria-label='播放速度'], [aria-pressed='true']) { display: none; }
+.tab-page[data-tools='open'] .preview .player-main { grid-column: 1 / -1; }
+/* 節奏模式少用的兩項（判定寬嚴、伴奏）也收進設定；延遲校準留著，沒校準要看得到 */
+.tab-page[data-tools='closed'] .string-start-setup .setup-pair:is(:has([name='rhythm-level']), :has([name='rhythm-backing'])) { display: none; }
+
+/* 控制列：樂器色，一直貼在視窗下緣 */
+.tab-page .preview .player-main, .tab-page[data-tools='closed'] .preview > .view-bar {
+  --text: var(--sc-bar-fg); --muted: var(--sc-bar-fg); --panel: var(--sc-bar-bg); --surface-2: var(--sc-bar-line); --midi: var(--sc-bar-fg);
+  --accent: var(--sc-bar-fg); --accent-text: var(--sc-bar-fg); --on-accent: var(--sc-bar-bg);
+  position: sticky; bottom: 0; z-index: 5; background: var(--sc-bar-bg); color: var(--sc-bar-fg);
+}
+.tab-page .preview .player-main { flex-wrap: nowrap; gap: 16px; min-height: 72px; padding: 6px 16px 6px 24px; box-sizing: border-box; }
+.tab-page .preview .player-main :focus-visible, .tab-page[data-tools='closed'] .preview > .view-bar :focus-visible { outline-color: var(--sc-bar-fg); }
+.tab-page .preview .play { width: 56px; height: 56px; background: var(--sc-go); color: var(--sc-gofg); font-size: 20px; }
+.tab-page .preview .seek-wrap { height: 44px; margin: 0; min-width: 90px; }
+.tab-page .preview .seek-wrap::before, .tab-page .preview .seek-loop { top: 19px; }
+.tab-page .preview .seek-mark { font-size: 12px; }
+.tab-page .preview .seekbar::-webkit-slider-thumb { margin-top: -5px; }
+.tab-page .preview .seek-wrap::before { opacity: 0.45; }
+.tab-page .preview .section-strip { top: 32px; }
+.tab-page .preview .player-main .muted { font-size: 12px; }
+
+/* 指法來源平常收在設定裡；有按不下去的音時整列都要看得到 */
+.tab-page[data-tools='closed'] .preview > .practice-pick:not(:has(.fingering-source + *)) { display: none; }
+/* 跟彈中把狀態列縮短：重新檢查收進設定 */
+.tab-page[data-tools='closed'] .preview:has(.practice-bar) > .string-start [data-testid='prepare-recheck'] { display: none; }
+
+/* 窄的畫面跟彈中，調音提醒、定弦標籤也先讓開（4 弦高音 G／低音 G 寫在跑道的弦名上） */
+@media (max-width: 640px), (max-height: 520px) {
+  .tab-page[data-tools='closed'] .preview:has(.practice-bar) > .string-start :is([data-testid='prepare-tune-reminder'], [data-testid='tab-strings-chip']) { display: none; }
+}
+
+/* 練習台：跑道拿掉剩下的高度，光軌、指板開關是細細的一條 */
+.tab-page .stage-views > .tab-lane { flex: 1 1 auto; height: auto; min-height: 320px; }
+.tab-page .stage-views > .light-trail { height: 96px; border: 0; border-radius: 0; background: var(--sc-paper); }
+.tab-page .light-trail-band { border-radius: 0; }
+.tab-page .stage-views > .light-trail.is-off { height: 44px; }
+.tab-page .light-trail-head { left: 24px; top: 8px; }
+.tab-page .light-trail-head span { display: none; }
+.tab-page .stage-views :is(.light-trail-toggle, .fretboard-fold-toggle) { min-height: 44px; padding: 0 14px; border-radius: 0; font-size: 14px; border-color: var(--sc-rule); }
+.tab-page .stage-views :is(.light-trail-toggle, .fretboard-fold-toggle)[aria-pressed='true'] { color: var(--sc-ink); background: var(--sc-paper); border-color: var(--sc-rule); box-shadow: inset 0 -4px 0 var(--sc-inst); }
+.tab-page .light-trail .light-trail-toggle { top: 4px; right: 12px; }
+/* 看起來矮一點，不蓋到光軌；按得到的範圍還是 44 px 高 */
+.tab-page .stage-views > .light-trail:not(.is-off) .light-trail-toggle { min-height: 30px; }
+.tab-page .light-trail .light-trail-toggle::after { content: ''; position: absolute; inset: -7px 0; }
+.tab-page .light-trail-off-title, .tab-page .fretboard-fold-note { left: 24px; font-size: 14px; }
+.tab-page .fretboard-fold { min-height: 48px; padding: 2px 12px 2px 20px; border: 0; border-top: 1px solid var(--sc-ghost); border-radius: 0; background: var(--sc-paper); }
+.tab-page .stage-views > .fretboard { margin: 0; padding: 0 24px 8px; }
+.tab-page .stage-views > .roll { margin: 0 24px 8px; border-radius: 0; }
+
+/* 跟彈列：第幾組、等你彈什麼、重新開始、結束。標題、節拍器、自動加速收進設定 */
+.tab-page .practice-bar { margin: 0; padding: 2px 24px 6px; border: 0; border-radius: 0; background: none; }
+.tab-page[data-tools='closed'] .preview .practice-bar > :is(.practice-title, label.small, .coach-status, .player-picker), .tab-page .practice-bar .rhythm-recent { display: none; }
+.tab-page .practice-hint .muted, .tab-page .practice-hint-slot .muted { font-weight: 400; }
+.tab-page .rhythm-last { font-size: 16px; }
+.tab-page .rhythm-last.verdict-onTime { color: var(--sc-v-ok); }
+.tab-page .rhythm-last.verdict-early { color: var(--sc-v-early); }
+.tab-page .rhythm-last.verdict-late { color: var(--sc-v-late); }
+.tab-page .rhythm-last.verdict-missed { color: var(--sc-v-miss); }
+
+/* 練完：一張成績 */
+.tab-page .practice-result { margin: 8px 24px 12px; padding: 0 0 12px; border: 0; border-radius: 0; border-bottom: 1px solid var(--sc-rule); background: none; }
+.tab-page .practice-result-title { font-family: var(--tab-serif); font-size: 28px; color: var(--sc-ink); }
+.tab-page .practice-result dt { font-size: 14px; opacity: 1; }
+.tab-page .practice-result dd { font-size: 26px; }
+.tab-page .practice-misses p { font-size: 14px; }
+.tab-page .practice-misses button { min-height: 44px; border-radius: 0; font-size: 14px; }
+.tab-page .practice-again { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* 跟彈中：整個畫面都是練習台。練完或打開準備卡就回到頁面 */
+.tab-page .preview:has(.practice-bar):not(:has(.practice-result), :has(.pc-card)) {
+  position: fixed; inset: 0; z-index: 200; height: 100dvh; min-height: 0; padding-top: env(safe-area-inset-top);
+}
+.tab-page .preview:has(.practice-bar):not(:has(.practice-result), :has(.pc-card)) > .stage-slot { overflow-y: auto; }
+.tab-page .preview:has(.practice-bar):not(:has(.practice-result), :has(.pc-card)) > .practice-pick { display: none; }
+.tab-page .preview:has(.practice-bar) > .string-start { padding-block: 6px 0; }
+.tab-page .preview:has(.practice-bar) > .string-start .pc-status { margin: 0 auto 0 0; }
+.tab-page[data-tools='open'] .preview:has(.practice-bar):not(:has(.practice-result), :has(.pc-card)) > .practice-pick { display: flex; }
+html:has(.tab-page .practice-bar):not(:has(.tab-page .practice-result), :has(.tab-page .pc-card)) { overflow: hidden; scrollbar-gutter: auto; }
+
+/* 滿版（MidiPreview 的按鈕） */
+html:has(.tab-page .preview.stage-full) { scrollbar-gutter: auto; }
+.tab-page .preview.stage-full, .tab-page .preview:fullscreen { display: grid; padding: 0; min-height: 0; height: 100%; z-index: 200; background: var(--sc-paper); }
+.tab-page .preview:is(.stage-full, :fullscreen) .stage-views > .tab-lane { flex: 1 1 auto; min-height: 240px; }
+
+@media (max-width: 900px) {
+  .tab-page .preview .player-main .vol { display: none; }
+  .tab-page[data-tools='open'] .preview .player-main .vol { display: inline-flex; }
+  .tab-page .practice-hint .muted, .tab-page .practice-hint-slot { display: none; }
+}
+@media (max-width: 640px) {
+  .tab-page .string-start { padding: 0 12px 6px; gap: 6px 8px; }
+  .tab-page .preview:has(.practice-bar) .tab-tools-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tab-page .string-start-go, .tab-page .string-start-go .btn { flex: 1 0 100%; }
+  .tab-page .string-start .pc-status { flex: 1 1 auto; margin: 0; gap: 0 6px; }
+  .tab-page .preview > .practice-pick, .tab-page .preview .transport-tools, .tab-page[data-tools='open'] .preview > .view-bar { padding-inline: 12px; }
+  .tab-page .preview .player-main { position: sticky; gap: 10px; min-height: 68px; padding: 6px 4px 6px 12px; }
+  .tab-page .preview .player-main .time { position: absolute; left: 80px; top: 4px; min-width: 0; font-size: 12px; }
+  .tab-page .preview .player-main > .muted { display: none; }
+  .tab-page[data-tools='closed'] .preview > .view-bar { padding: 0 4px 0 0; }
+  .tab-page .preview .stage-controls .step-value { min-width: 2.6em; }
+  .tab-page .stage-views > .light-trail { height: 72px; }
+  .tab-page .light-trail-head { left: 12px; }
+  .tab-page .stage-views > .fretboard { padding-inline: 12px; }
+  .tab-page .practice-bar { padding: 0 12px 4px; gap: 4px 8px; }
+  .tab-page .practice-bar .rhythm-tally, .tab-page .practice-bar .mic-listen-note { display: none; }
+  .tab-page .practice-result { margin-inline: 12px; }
+  .tab-page .fretboard-fold { padding-left: 12px; }
+}
+@media (max-height: 800px) {
+  .tab-page .stage-views > .light-trail { height: 72px; }
+  .tab-page .stage-views > .tab-lane { min-height: 280px; }
+}
+/* 手機橫放：高度都給弦。光軌、指板開關只有打開設定時才看得到 */
+@media (max-height: 520px) {
+  .tab-page .stage-views > .tab-lane, .tab-page .preview:is(.stage-full, :fullscreen) .stage-views > .tab-lane { min-height: 200px; }
+  .tab-page[data-tools='closed'] .preview:has(.practice-bar) .stage-views > :is(.light-trail, .fretboard-fold) { display: none; }
+  .tab-page .preview .player-main { min-height: 56px; }
+  .tab-page .preview .play { width: 48px; height: 48px; }
+  .tab-page .practice-bar { flex-wrap: nowrap; min-height: 46px; padding-block: 0; }
+  /* 狀態跟跟彈列排在同一行 */
+  .tab-page[data-tools='closed'] .preview:has(.practice-bar):not(:has(.practice-result), :has(.pc-card)) > .string-start { position: absolute; top: 0; left: 0; z-index: 2; padding: 1px 0 0 16px; }
+  .tab-page[data-tools='closed'] .preview:has(.practice-bar):not(:has(.practice-result), :has(.pc-card)) .practice-bar { padding-left: 330px; }
+  .tab-page .preview:has(.practice-bar) .tab-tools-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+/* ▲▲ 伸進 MidiPreview 的規則到這裡 ▲▲ */
