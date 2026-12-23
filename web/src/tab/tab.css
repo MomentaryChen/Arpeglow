@@ -301,4 +301,11 @@ html:has(.tab-page .preview.stage-full) { scrollbar-gutter: auto; }
   .tab-page .preview:is([data-string-phase='play'], [data-string-phase='pause']) > .string-start { padding-block: 0; }
   .tab-page .string-pause { padding-block: 4px; }
   .tab-page .preview[data-string-phase='pause'] .stage-views > .tab-lane { min-height: 184px; }
+  /* 彈的時候打開指板：每一條弦都要點得到。現在、再來要彈的格子指板上有，弦下面那一行先收起來 */
+  .tab-page .preview[data-string-phase='play'] .stage-views:has(> .fretboard) > .tab-lane { min-height: 88px; }
+  .tab-page .preview[data-string-phase='play'] .stage-views > .tab-lane:has(~ .fretboard) :is(.tab-lane-say, .tab-lane-bar), .tab-page .preview[data-string-phase='play'] .fretboard-legend { display: none; }
+  .tab-page .preview[data-string-phase='play'] .stage-views > .fretboard { flex: none; padding-bottom: 0; }
+  .tab-page .preview[data-string-phase='play'] .stage-views .fretboard-position { display: none; }
+  .tab-page .preview[data-string-phase='play'] .stage-views .fretboard-scroll { padding-bottom: 0; }
+  .tab-page .preview[data-string-phase='play'] .stage-views > .fretboard.guitar .fretboard-cell { height: 30px; }
 }

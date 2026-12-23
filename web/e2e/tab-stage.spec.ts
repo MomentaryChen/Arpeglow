@@ -219,6 +219,30 @@ test('手機上沒有麥克風：被拒絕後還是能打開指板，點格子�
   await expect(page.locator('.tab-lane-stats')).toContainText('×1');
 });
 
+for (const instrument of ['guitar', 'ukulele'] as const) {
+  test(`${instrument} 手機橫放：打開指板每條弦都看得到；設定捲得到最下面`, async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await openDemo(page, instrument);
+    await page.getByTestId('tab-start').click();
+    const fold = page.getByRole('button', { name: '顯示指板' });
+    await fold.click();
+    const cells = page.locator('.fretboard-cell.open');
+    await expect(cells).toHaveCount(instrument === 'guitar' ? 6 : 4);
+    const bar = (await page.locator('.preview .player-bar').boundingBox())!;
+    for (const c of await cells.all()) {
+      const box = (await c.boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual(bar.y + 0.5);
+    }
+    await expect(page.locator('.tab-lane-stage')).toBeInViewport({ ratio: 1 });
+    await fold.click();
+    await play(page).click();
+    await page.getByTestId('tab-tools').click();
+    await page.getByRole('radiogroup', { name: '練習方式' }).getByLabel('和弦').check();
+    await page.getByRole('button', { name: '全譜' }).scrollIntoViewIfNeeded();
+    await expect(page.getByRole('button', { name: '全譜' })).toBeInViewport({ ratio: 1 });
+  });
+}
+
 test('暫停時在設定裡換練法、模式：還是停著，按播放才接著彈，設定收起來', async ({ page }) => {
   await page.setViewportSize({ width: 1180, height: 746 });
   await openDemo(page, 'guitar');
