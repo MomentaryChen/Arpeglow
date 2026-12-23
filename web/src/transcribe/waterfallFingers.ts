@@ -25,12 +25,20 @@ export function pickFingerSize(noteW: number, room: number): number {
   return -1;
 }
 
+/** 圓底、外框、數字的顏色 */
+export interface FingerColors {
+  bg: string;
+  edge: string;
+  text: string;
+}
+const AMBER: FingerColors = { bg: '#fbbf24', edge: 'rgba(0,0,0,0.55)', text: '#1c1917' };
+
 /** 5 根手指 × 每種字級，建立時一次畫好（只有 10 個小圓），像素倍率變了就換一張 */
 export class FingerAtlas {
   readonly cv: HTMLCanvasElement;
   private readonly slots: LabelSlot[] = [];
 
-  constructor(readonly dpr: number) {
+  constructor(readonly dpr: number, colors = AMBER) {
     const cell = fingerBadge(0) + 2;
     this.cv = document.createElement('canvas');
     this.cv.width = Math.ceil(cell * 5 * dpr);
@@ -49,12 +57,12 @@ export class FingerAtlas {
         const cy = y0 + d / 2 + 1;
         g.beginPath();
         g.arc(cx, cy, d / 2, 0, Math.PI * 2);
-        g.fillStyle = '#fbbf24';
+        g.fillStyle = colors.bg;
         g.fill();
         g.lineWidth = 1;
-        g.strokeStyle = 'rgba(0,0,0,0.55)';
+        g.strokeStyle = colors.edge;
         g.stroke();
-        g.fillStyle = '#1c1917';
+        g.fillStyle = colors.text;
         g.fillText(String(f), cx, cy + 0.5);
         const s = d + 2;
         this.slots[si * 5 + f - 1] = { sx: x0 * dpr, sy: y0 * dpr, sw: s * dpr, sh: s * dpr, w: s, h: s };

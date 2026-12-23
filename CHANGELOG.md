@@ -8,7 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Say whether the connected piano makes its own sound.** The input chooser on `/midi` asks 「這台琴自己會出聲嗎？」 (does this piano make its own sound?) next to the key press that confirms a MIDI piano, and a 「電腦發聲」 (computer sound) switch is now in the practice bar and in the focus layout's ⚙ drawer. A digital piano was heard twice, with the only switch inside the collapsed 「接琴與錄音」 (piano connection and recording) panel. It is the same setting as before (`yt2midi.midiMonitor`): stored choices are kept, and the sound stays on for anyone who never answered.
+- **Loop bars by dragging over the staff** while practising the piano. Handles at both ends change the range (arrow keys work too), and 「循環這一小節」 (loop this bar) in the pause menu loops the current bar.
+- **Choose what practice shows: staff, waterfall or both.** The staff is the default; the choice is in the settings and is remembered. The waterfall alone is new.
+- **Say whether the connected piano makes its own sound.** The input chooser on `/midi` asks 「這台琴自己會出聲嗎？」 (does this piano make its own sound?) next to the key press that confirms a MIDI piano, and a 「電腦發聲」 (computer sound) switch is now in the practice settings. A digital piano was heard twice, with the only switch inside the collapsed 「接琴與錄音」 (piano connection and recording) panel. It is the same setting as before (`yt2midi.midiMonitor`): stored choices are kept, and the sound stays on for anyone who never answered.
 
 - **Chord play-along (`/chords/play`) is a practice screen you can read from a metre away.** Start is now in a control bar that is always on screen; it used to be below the first screen on desktop and phones.
   - **Before playing**, the chord sheet is a page of paper with the chord shapes the song uses, the get-ready card and recent practice.
@@ -24,6 +26,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Piano practice (`/midi`) is three screens instead of one long page**, so it works on a tablet standing on the piano: a song library, a page per song, and practice that fills the screen. The back button goes back one step.
+  - The controls that used to stay on the page are in one settings dialog and a pause menu. Practice itself shows a pause button, the song, the input light and the position.
+  - The result covers the practice screen, so finishing a song no longer drops you back into the page. Selecting a missed spot loops it and starts again right away.
+  - The screen stays awake while practising where the browser supports it.
+  - The song page previews with the staff unless you chose other views before.
+  - The library no longer links to a search for the song that is already open.
+- **The scrolling staff and the waterfall use the score colours on every page** (`/midi`, `/tab`, `/transcribe`): ink on paper, the instrument's colour for the play line, green and red only for right and wrong. In the waterfall the right hand is solid and the left hand outlined.
 - **TAB practice (`/tab`) can be read from a metre away.** The page is now sheets of paper on a desk in the instrument's colour, and practising fills the screen.
   - **TAB lane**: string lines run edge to edge and fill the stage (six for guitar, four for ukulele). Large fret numbers move to a hit line in the instrument's colour with the finger number beside each, the next bar has a pale blue background, and the current and coming positions are written out, for example 「再來 1 弦 1 格，食指」 (next: string 1, fret 1, index finger). Numbers shrink instead of overlapping in fast passages. Verdicts are a word and a shape on their own paper plate to the left of the hit line.
   - **Play is always on screen.** It sits in a bar at the bottom of the window with the position and the speed; before, it was below the fold at every size. Loop, metronome, transpose, other views, lane speed and full screen are behind 「更多設定」 (more settings).
@@ -46,6 +55,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Starting practice at the end of a song begins from the top.** After finishing a song, Start could open practice with nothing left to play.
 - **Unplugging a piano while keys are held lets them go.** A wrong key held at that moment stayed red, and a recorded note ran on until the recording stopped.
 - **Key signature of the demo song and of songs without one.** 歡樂頌 (Ode to Joy) is in C major but was shown with one sharp and a natural sign on every F. When a MIDI file, transcription or recording has no key signature, the guess (`estimateKey`) now prefers a key with a nearly equal score if clearly fewer notes fall outside its scale. The demo's MIDI bytes are unchanged, so its practice history still matches. Known limitation: a piece that stays mostly in a neighbouring key, or has many altered notes (blues, secondary dominants), can still be guessed one sharp or flat off.
 - **Piano 「學（等待）」 (learn, wait mode) scrolls smoothly when you play slightly early or late.** The staff and waterfall used to stop dead at a note group you had not played yet and leap forward when you finished one early. They now slow down just before the stop, speed up out of it and catch up quickly without a jump. What counts as played, scores, and the times in the take comparison are unchanged; seeking, restarting and A–B loops still jump at once. The TAB lane's wait mode uses the same clock. Logic: `@arpeglow/midi-core/waitClock`.

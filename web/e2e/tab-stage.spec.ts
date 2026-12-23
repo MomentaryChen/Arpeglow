@@ -164,7 +164,7 @@ test('TAB 頁的 CSS 不影響鋼琴練習頁：從 /tab 切過去和直接打�
   const styles = () =>
     page.evaluate((props) => {
       const out: Record<string, string> = {};
-      const els = [document.documentElement, document.body, ...document.querySelectorAll('.song-stage, .song-stage *')];
+      const els = [document.documentElement, document.body, ...document.querySelectorAll('.pf-page, .pf-page *')];
       els.forEach((el, i) => {
         if (el.closest('svg') && el.tagName !== 'svg') return;
         const cs = getComputedStyle(el) as unknown as Record<string, string>;
@@ -173,9 +173,10 @@ test('TAB 頁的 CSS 不影響鋼琴練習頁：從 /tab 切過去和直接打�
       return out;
     }, PROPS);
   const ready = async () => {
-    // 曲庫是空的：自動開示範曲
-    await expect(page.locator('.song-stage .midi-info .count')).toContainText('歡樂頌', { timeout: 20_000 });
-    await expect(play(page)).toBeVisible();
+    // 曲庫是空的：先放示範曲。量歌曲頁，試聽的譜和鍵盤都在上面
+    await expect(page.getByTestId('continue-song')).toContainText('歡樂頌', { timeout: 20_000 });
+    await page.getByRole('button', { name: /練這首/ }).click();
+    await expect(page.locator('.pf-song .staff-svg svg').first()).toBeVisible();
     await page.mouse.move(0, 0);
     await page.waitForTimeout(800);
   };

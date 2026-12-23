@@ -66,27 +66,116 @@ export async function startAsPiano(
 
 // ---------- 鋼琴練習頁（/midi） ----------
 
-/** 在「選一首曲子」開一個 MIDI 檔，等它成為這一頁的曲子 */
-export async function openMidiFile(page: Page, file: { name: string; buffer: Buffer }, title = file.name.replace(/\.midi?$/i, '')) {
-  await page.locator('.song-picker .dropzone input[type=file]').setInputFiles({ name: file.name, mimeType: 'audio/midi', buffer: file.buffer });
-  await expect(page.locator('.song-stage .midi-info .count')).toHaveText(title);
+/** 開 /midi，等曲庫準備好（最上面是示範曲） */
+export async function openLibrary(page: Page, path = '/midi') {
+  await page.goto(path);
+  await expect(page.getByTestId('continue-song')).toContainText('歡樂頌');
 }
 
-/** 開始畫面的兩個大按鈕：學（等待）／考（節奏） */
+/** 這一頁開著的曲名（歌曲頁） */
+export const songTitle = (page: Page) => page.getByTestId('song-title');
+
+/** 在曲庫開一個 MIDI 檔，等它的歌曲頁 */
+export async function openMidiFile(page: Page, file: { name: string; buffer: Buffer }, title = file.name.replace(/\.midi?$/i, '')) {
+  await page.getByTestId('midi-file').setInputFiles({ name: file.name, mimeType: 'audio/midi', buffer: file.buffer });
+  await expect(songTitle(page)).toHaveText(title);
+}
+
+/** 曲庫最上面「練這首」：重新整理之後回到剛才那首 */
+export async function continueSong(page: Page, title: string | RegExp) {
+  await expect(page.getByTestId('continue-song')).toContainText(title);
+  await page.getByTestId('continue-song').click();
+  await expect(songTitle(page)).toContainText(title);
+}
+
+/** 歌曲頁的兩個大按鈕：學（等待）／考（節奏） */
 export const learnButton = (page: Page) => page.getByRole('button', { name: /^學（等待）/ });
 export const testButton = (page: Page) => page.getByRole('button', { name: /^考（節奏）/ });
 
+/** 整頁練習 */
+export const practiceStage = (page: Page) => page.getByTestId('practice-stage');
+export const pauseMenu = (page: Page) => page.getByRole('region', { name: '暫停' });
+
+/** 按暫停，等選單出來（已經暫停就不動） */
+export async function pausePractice(page: Page) {
+  if (!(await pauseMenu(page).isVisible())) await page.getByRole('button', { name: '暫停練習' }).click();
+  await expect(pauseMenu(page)).toBeVisible();
+}
+
+export async function resumePractice(page: Page) {
+  await pauseMenu(page).getByRole('button', { name: '繼續練習' }).click();
+  await expect(pauseMenu(page)).toHaveCount(0);
+}
+
+/** 暫停選單的「從頭」 */
+export async function restartPractice(page: Page) {
+  await pausePractice(page);
+  await pauseMenu(page).getByRole('button', { name: '從頭' }).click();
+  await expect(pauseMenu(page)).toHaveCount(0);
+}
+
+/** 用返回鍵離開練習，回到歌曲頁 */
+export async function leavePractice(page: Page) {
+  await page.goBack();
+  await expect(practiceStage(page)).toHaveCount(0);
+  await expect(songTitle(page)).toBeVisible();
+}
+
+/** 打開練習設定的某一頁（練習中會先暫停）；回傳彈窗。關掉用 closeSettings */
+export async function openSettings(page: Page, tab: '聲音' | '畫面' | '練法' | '琴與麥克風') {
+  if (await practiceStage(page).isVisible()) {
+    await pausePractice(page);
+    await pauseMenu(page).getByRole('button', { name: '設定', exact: true }).click();
+  } else await page.getByRole('button', { name: '練習設定' }).click();
+  const dialog = page.getByRole('dialog', { name: '練習設定' });
+  await dialog.getByRole('tab', { name: tab }).click();
+  return dialog;
+}
+
+export async function closeSettings(page: Page) {
+  const dialog = page.getByRole('dialog', { name: '練習設定' });
+  await dialog.getByRole('button', { name: '關閉' }).click();
+  await expect(dialog).toBeHidden();
+}
+
+/** 設定「練法」的移調：按幾次升／降，確認顯示的數字 */
+export async function transposeBy(page: Page, steps: number, text: string) {
+  const box = (await openSettings(page, '練法')).getByRole('group', { name: '移調' });
+  for (let i = 0; i < Math.abs(steps); i++) await box.getByRole('button', { name: steps > 0 ? '升一個半音' : '降一個半音' }).click();
+  await expect(box.locator('b')).toHaveText(text);
+  await closeSettings(page);
+}
+
+/** 設定「畫面」的音名 */
+export async function chooseNames(page: Page, name: '不標音名' | '字母（C D E）' | '唱名（Do Re Mi）') {
+  const button = (await openSettings(page, '畫面')).getByRole('group', { name: '音名', exact: true }).getByRole('button', { name });
+  await button.click();
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await closeSettings(page);
+}
+
+/** 從設定打開「接琴與錄音」；關掉用 closeDevices */
+export async function openDevices(page: Page) {
+  await (await openSettings(page, '琴與麥克風')).getByRole('button', { name: /接琴與錄音/ }).click();
+  const dialog = page.getByRole('dialog', { name: '接琴與錄音' });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+export async function closeDevices(page: Page) {
+  await page.getByRole('dialog', { name: '接琴與錄音' }).getByRole('button', { name: '關閉' }).click();
+  await closeSettings(page);
+}
+
 /**
- * 在「接琴與錄音」連接開發用的假琴（網址要帶 ?midimock），確認輸入選到「模擬鋼琴」後收起面板。
+ * 在歌曲頁連接開發用的假琴（網址要帶 ?midimock），確認輸入選到「模擬鋼琴」。
  * 只有一台輸入時會自動選它
  */
 export async function connectMockPiano(page: Page) {
-  const toggle = page.getByRole('button', { name: /接琴與錄音/ });
-  await toggle.click();
-  const device = page.getByRole('region', { name: '連接鋼琴' });
+  const device = (await openDevices(page)).getByRole('region', { name: '連接鋼琴' });
   await device.getByRole('button', { name: '連接鋼琴 / 電子琴' }).click();
   await expect(device.getByLabel('從琴彈進來（輸入）')).toHaveValue('mock-in');
-  await toggle.click();
+  await closeDevices(page);
 }
 
 /** 從假琴送一個 MIDI 訊息（timeStamp：performance.now() 的毫秒，不給就是現在） */

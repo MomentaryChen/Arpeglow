@@ -66,7 +66,8 @@ for (const inst of STRINGS) {
 test('鋼琴模式：/midi 沒有「練習樂器」，導覽列沒有 TAB', async ({ page }) => {
   await seed(page, { 'yt2midi.instrument': 'piano' });
   await page.goto('/midi');
-  await expect(page.locator('.fall canvas')).toBeVisible({ timeout: 20_000 });
+  await page.getByTestId('continue-song').click();
+  await expect(page.locator('.staff-svg svg').first()).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole('radiogroup', { name: '練習哪隻手' })).toBeVisible();
   await expect(page.getByRole('radiogroup', { name: '練習樂器' })).toHaveCount(0);
   await expect(page.locator('.tab-lane')).toHaveCount(0);
@@ -80,7 +81,7 @@ for (const inst of STRINGS) {
     await page.goto('/midi');
     await expect(moved(page)).toContainText(`${inst.label}的練習搬到${inst.label}模式了`);
     // 提示只是提示：/midi 照樣是鋼琴
-    await expect(page.getByRole('radiogroup', { name: '練習哪隻手' })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('piano-library')).toBeVisible({ timeout: 20_000 });
     await moved(page).getByRole('button', { name: `換到${inst.label}模式，去 TAB 指彈` }).click();
     await expect(page).toHaveURL(/\/tab$/);
     await expect(page.locator('.app')).toHaveAttribute('data-instrument', inst.id);
@@ -108,7 +109,7 @@ test('搬家提示按「知道了」：留在鋼琴、刪掉舊設定，重新�
   await expect(page).toHaveURL(/\/midi$/);
   expect(await oldKey(page)).toBeNull();
   await page.reload();
-  await expect(page.getByRole('radiogroup', { name: '練習哪隻手' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId('piano-library')).toBeVisible({ timeout: 20_000 });
   await expect(moved(page)).toHaveCount(0);
   await expect(page.locator('.app')).toHaveAttribute('data-instrument', 'piano');
 });
@@ -116,7 +117,7 @@ test('搬家提示按「知道了」：留在鋼琴、刪掉舊設定，重新�
 test('以前選的是鋼琴：不提示搬家', async ({ page }) => {
   await seed(page, { 'yt2midi.instrument': 'piano', 'yt2midi.practiceInstrument': 'piano' });
   await page.goto('/midi');
-  await expect(page.getByRole('radiogroup', { name: '練習哪隻手' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId('piano-library')).toBeVisible({ timeout: 20_000 });
   await expect(moved(page)).toHaveCount(0);
 });
 
@@ -132,10 +133,11 @@ for (const inst of STRINGS) {
     // 先在鋼琴模式開一個 MIDI 檔：存進我的曲子
     await seed(page, { 'yt2midi.instrument': 'piano' });
     await page.goto('/midi');
-    await expect(page.locator('.fall canvas')).toBeVisible({ timeout: 20_000 });
-    await page.locator('.song-picker input[type=file][accept^=".mid"]').setInputFiles({ name: 'scale.mid', mimeType: 'audio/midi', buffer: midiBytes() });
-    // 存好了（換曲面板收起來了，按鈕在 DOM 裡）
-    await expect(page.locator('.my-song[title="開啟 scale.mid"]')).toHaveCount(1);
+    await page.getByTestId('midi-file').setInputFiles({ name: 'scale.mid', mimeType: 'audio/midi', buffer: midiBytes() });
+    await expect(page.getByTestId('song-title')).toHaveText('scale');
+    // 存好了：回曲庫看得到
+    await page.goBack();
+    await expect(page.getByTestId('continue-song')).toContainText('scale');
 
     // 換到這把琴：/tab 的我的曲子有這首，點了用這把琴練，網址記住
     await page.evaluate((id) => localStorage.setItem('yt2midi.instrument', id), inst.id);

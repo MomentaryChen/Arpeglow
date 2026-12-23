@@ -13,7 +13,7 @@ const STAGE_ZOOM_KEY = 'yt2midi.stageZoom';
 const FALL_SPEED_KEY = 'yt2midi.fallSpeed';
 const FALL_EFFECTS_KEY = 'yt2midi.fallEffects';
 const NOTE_NAMES_KEY = 'yt2midi.noteNames';
-/** 跟彈專注版面要不要顯示瀑布（跟一般畫面的檢視開關分開記） */
+/** 跟彈的整頁畫面看五線譜、瀑布或兩個都要（跟試聽的檢視開關分開記） */
 const FOCUS_FALL_KEY = 'yt2midi.focusWaterfall';
 
 /** 試聽要聽哪隻手。沒記過是雙手 */
@@ -166,11 +166,20 @@ export function saveNoteNames(names: NoteNames) {
   write(NOTE_NAMES_KEY, names);
 }
 
-/** 跟彈的專注版面要不要顯示瀑布：沒記過是不顯示，之後照使用者上次的選擇 */
-export function loadFocusFall(): boolean {
-  return read(FOCUS_FALL_KEY) === '1';
+/** 跟彈的整頁畫面看什麼 */
+export type PracticeView = 'staff' | 'fall' | 'both';
+export const PRACTICE_VIEWS: [PracticeView, string][] = [
+  ['staff', '五線譜'],
+  ['fall', '瀑布'],
+  ['both', '兩個都要'],
+];
+
+/** 沒記過是五線譜，之後照使用者上次的選擇。以前這個 key 只記要不要加瀑布（1 / 0），照舊讀得懂 */
+export function loadPracticeView(): PracticeView {
+  const v = read(FOCUS_FALL_KEY);
+  return v === '1' ? 'both' : v === 'fall' ? 'fall' : 'staff';
 }
 
-export function saveFocusFall(on: boolean) {
-  write(FOCUS_FALL_KEY, on ? '1' : '0');
+export function savePracticeView(v: PracticeView) {
+  write(FOCUS_FALL_KEY, v === 'both' ? '1' : v === 'fall' ? 'fall' : '0');
 }

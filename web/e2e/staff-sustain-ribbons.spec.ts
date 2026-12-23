@@ -4,7 +4,7 @@
  * 所以譜上 C2 只印成四分音符；光帶要拉滿整小節。C5 跨小節拆成連結線，接下去那段不能再亮成「再彈一下」。
  * 一律無視窗；/api 用 page.route 擋掉。
  */
-import { expect, test, mockPianoApi, startAsPiano, SUSTAIN, sustainMidiFixture, learnButton } from './piano-helpers';
+import { expect, learnButton, mockPianoApi, restartPractice, startAsPiano, SUSTAIN, sustainMidiFixture, test } from './piano-helpers';
 import type { Page } from '@playwright/test';
 
 /** 譜面預設每秒 180 px（StaffView 的 pxPerSec） */
@@ -19,11 +19,8 @@ async function openSustain(page: Page) {
   await mockPianoApi(page);
   await startAsPiano(page);
   await page.goto('/midi');
-  await page.locator('.song-picker input[type=file][accept^=".mid"]').setInputFiles({ name: SUSTAIN.name, mimeType: 'audio/midi', buffer: sustainMidiFixture() });
-  await expect(page.locator('.song-stage .midi-info .count')).toHaveText(SUSTAIN.title);
-  const views = page.getByRole('group', { name: '顯示方式（可以多選）' });
-  await views.getByLabel('五線譜').check();
-  await views.getByLabel('瀑布').uncheck();
+  await page.getByTestId('midi-file').setInputFiles({ name: SUSTAIN.name, mimeType: 'audio/midi', buffer: sustainMidiFixture() });
+  await expect(page.getByTestId('song-title')).toHaveText(SUSTAIN.title);
   await expect(page.locator('.staff-svg svg').first()).toBeVisible();
 }
 
@@ -61,11 +58,11 @@ test('按住一整小節的低音：光帶拉到音真正結束，播放到哪�
 test('播放時光帶跟著播放線填色', async ({ page }) => {
   await openSustain(page);
   const fill = fillOf(page, 36);
-  await page.locator('.player-bar').getByRole('button', { name: '播放' }).click();
+  await page.getByRole('region', { name: '試聽' }).getByRole('button', { name: '播放' }).click();
   await expect.poll(() => widthOf(fill), { timeout: 5_000 }).toBeGreaterThan(40);
   const w1 = await widthOf(fill);
   await expect.poll(() => widthOf(fill), { timeout: 5_000 }).toBeGreaterThan(w1 + 20);
-  await page.locator('.player-bar').getByRole('button', { name: '暫停' }).click();
+  await page.getByRole('region', { name: '試聽' }).getByRole('button', { name: '暫停' }).click();
 });
 
 test('連結線接下去的那段不會再亮成「再彈一下」', async ({ page }) => {
@@ -97,11 +94,14 @@ test('跟彈時光帶跟著琴鍵：按著才填色，放開就停在放開的�
   await openSustain(page);
   await page.getByRole('radiogroup', { name: '練習哪隻手' }).getByLabel('左手').check();
   await learnButton(page).click();
-  const practiceBar = page.getByRole('group', { name: '跟彈練習' });
+  const practiceBar = page.getByTestId('practice-stage');
   await expect(practiceBar).toContainText('1 / 6 組');
-  await expect(practiceBar.locator('.practice-hint')).toContainText('等你彈：C2', { timeout: 10_000 });
+  await expect(page.locator('.practice-caption')).toContainText('等你彈：C2', { timeout: 10_000 });
+  const played = () => page.locator('.focus-progress').getAttribute('data-sec').then(Number);
   const c2 = ribbon(page, 36);
   const fill = fillOf(page, 36);
+  // 練習時譜有放大、疏密也自己調：C2 的光帶是 2 秒，從它量出一秒有多寬
+  const perSec = (await widthOf(c2)) / 2;
   // 還沒按：光帶不填
   await expect(c2).not.toHaveClass(/staff-ribbon-on/);
 
@@ -113,9 +113,9 @@ test('跟彈時光帶跟著琴鍵：按著才填色，放開就停在放開的�
   await page.mouse.down();
   await expect(practiceBar).toContainText('2 / 6 組');
   await expect(c2).toHaveClass(/staff-ribbon-on/);
-  await expect.poll(() => widthOf(fill)).toBeGreaterThan(0.5 * PX_PER_SEC * 0.8);
+  await expect.poll(() => widthOf(fill)).toBeGreaterThan(0.5 * perSec * 0.8);
   const heldW = await widthOf(fill);
-  expect(heldW).toBeLessThan(0.5 * PX_PER_SEC * 1.2);
+  expect(heldW).toBeLessThan(0.5 * perSec * 1.2);
 
   // 放開：不再是「正在按」，填色停在放開的地方
   await page.mouse.up();
@@ -126,7 +126,7 @@ test('跟彈時光帶跟著琴鍵：按著才填色，放開就停在放開的�
   // 彈下一組（G2），播放繼續走到 1 秒：C2 的音還沒結束，但沒按著，填色不會跟著播放線長
   await keyOf(page, 43).click();
   await expect(practiceBar).toContainText('3 / 6 組');
-  await expect.poll(() => page.getByRole('slider', { name: '播放位置' }).inputValue().then(Number)).toBeGreaterThan(0.95);
+  await expect.poll(() => played()).toBeGreaterThan(0.95);
   expect(Math.abs((await widthOf(fill)) - heldW)).toBeLessThan(2);
 
   // 一路彈到第 4 秒：右手（沒有在練）的 C5 照播放位置填色
@@ -134,15 +134,16 @@ test('跟彈時光帶跟著琴鍵：按著才填色，放開就停在放開的�
     await keyOf(page, pitch).click();
     await expect(practiceBar).toContainText(`${step} 組`);
   }
-  await expect.poll(() => page.getByRole('slider', { name: '播放位置' }).inputValue().then(Number), { timeout: 5_000 }).toBeGreaterThan(3.95);
+  await expect.poll(() => played(), { timeout: 5_000 }).toBeGreaterThan(3.95);
   await expect(ribbon(page, 72)).toHaveClass(/staff-ribbon-on/);
-  await expect.poll(() => widthOf(fillOf(page, 72))).toBeGreaterThan(0.8 * PX_PER_SEC);
+  await expect.poll(() => widthOf(fillOf(page, 72))).toBeGreaterThan(0.8 * perSec);
   // C2 早就過了
   await expect(c2).toHaveClass(/staff-ribbon-past/);
 
   // 重新開始：上一輪按著填的那段不留下來
-  await practiceBar.getByRole('button', { name: '重新開始' }).click();
+  await restartPractice(page);
   await expect(practiceBar).toContainText('1 / 6 組');
-  await expect.poll(() => widthOf(fill)).toBe(0);
+  // 填色收回成 0，或整條譜重畫過、還沒有填色
+  await expect.poll(async () => ((await fill.count()) ? widthOf(fill) : 0)).toBe(0);
   await expect(c2).not.toHaveClass(/staff-ribbon-(on|part|past)/);
 });
