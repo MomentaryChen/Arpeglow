@@ -148,10 +148,10 @@ test.describe('打開時照現在的樂器選定弦', () => {
     await open(page, { instrument: 'ukulele' });
     await page.getByRole('radio', { name: /烏克麗麗・低音 G/ }).click();
     const switcher = page.locator('.topbar');
-    await switcher.getByRole('radio', { name: '吉他' }).click();
+    await switcher.getByRole('menuitemradio', { name: '吉他' }).click();
     await expect(checked(page)).toHaveAccessibleName(/吉他・標準/);
     await expect(page.getByRole('button', { name: /6 弦 E2/ })).toBeVisible();
-    await switcher.getByRole('radio', { name: '烏克麗麗' }).click();
+    await switcher.getByRole('menuitemradio', { name: '烏克麗麗' }).click();
     await expect(checked(page)).toHaveAccessibleName(/烏克麗麗・低音 G/);
   });
 });
