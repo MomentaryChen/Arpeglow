@@ -114,7 +114,16 @@ test('跟彈時光帶跟著琴鍵：按著才填色，放開就停在放開的�
   await expect(practiceBar).toContainText('2 / 6 組');
   await expect(c2).toHaveClass(/staff-ribbon-on/);
   await expect.poll(() => widthOf(fill)).toBeGreaterThan(0.5 * perSec * 0.8);
-  const heldW = await widthOf(fill);
+  // 播放還在走到下一組的路上，填色就還在長：等它停穩（隔 100 ms 量到一樣寬）再記下寬度
+  let heldW = 0;
+  await expect
+    .poll(async () => {
+      const before = await widthOf(fill);
+      await page.waitForTimeout(100);
+      heldW = await widthOf(fill);
+      return heldW - before;
+    })
+    .toBe(0);
   expect(heldW).toBeLessThan(0.5 * perSec * 1.2);
 
   // 放開：不再是「正在按」，填色停在放開的地方
