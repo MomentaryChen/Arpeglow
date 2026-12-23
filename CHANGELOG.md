@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The scrolling grand staff has more room between the treble and bass staves.** The distance between the two staves grows by 20 staff units (two line spaces), also in songs with ledger lines in the middle. The focus layout has a fixed height, so the room comes from the empty space above and below the staff where there is any; songs whose chord stems already fill that space are drawn 3–8% smaller there. With 「指法」 (fingering) on, digits above and below long stems are no longer cut off in the focus layout, except the lowest digit of a few very low chords; such songs are drawn smaller. Outside the focus layout the staff is also drawn 9% larger (12.5 px between lines, was 11.5). The full score and its exports are unchanged.
 - **Left and right hand follow the MIDI file's tracks.** When a file's tracks tell the hands apart, practice, the staves and full score, listening to one hand, suggested fingering and MIDI / MusicXML downloads use them instead of estimating from pitch, so a left-hand note that crosses above middle C is no longer asked for when practising the right hand.
   - **Rule** (`packages/midi-core/src/trackHands.ts`): track names that say right and left hand win; otherwise exactly two piano tracks, each playable by one hand and with mean pitches at least an octave apart, are right (higher) and left. Anything less clear (one track, three or more unlabelled tracks, a melody with another instrument, a nearly empty track) is still estimated as before.
   - Songs already in 「我的曲子」 (My songs) benefit the next time they are opened, and practice history still matches.
@@ -22,6 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Unplugging a piano while keys are held lets them go.** A wrong key held at that moment stayed red, and a recorded note ran on until the recording stopped.
+
+### Fixed
+
+- **Piano 「學（等待）」 (learn, wait mode) scrolls smoothly when you play slightly early or late.** The staff and waterfall used to stop dead at a note group you had not played yet and leap forward when you finished one early. They now slow down just before the stop, speed up out of it and catch up quickly without a jump. What counts as played, scores, and the times in the take comparison are unchanged; seeking, restarting and A–B loops still jump at once. The TAB lane's wait mode uses the same clock. Logic: `@arpeglow/midi-core/waitClock`.
 
 ## [3.10.0] - 2026-12-18
 
