@@ -1,8 +1,8 @@
 /**
  * Draws one frame of the stage — the waterfall and the keyboard under it — into a Skia canvas.
  *
- * A port of web's Waterfall.tsx (dark theme): glowing notes coloured by hand (split at middle C,
- * midi-core's HAND_SPLIT), a flash and sparks when a note reaches the keys, and in practice mode the
+ * A port of web's Waterfall.tsx (dark theme): glowing notes coloured by hand (the same split
+ * as the score and practice, midi-core's splitHands), a flash and sparks when a note reaches the keys, and in practice mode the
  * notes to play pulse, correct keys burst green, wrong keys flash red and the other hand is dimmed.
  * Differences from the web canvas: no shadowBlur (a cheap second, wider rect makes the glow), the
  * visible notes come from a binary search (noteWindow.ts), and the keyboard is drawn here too so the
@@ -10,7 +10,7 @@
  */
 import { BlendMode, PaintStyle, Skia, TileMode, type SkCanvas, type SkFont, type SkPaint } from '@shopify/react-native-skia';
 import type { Note } from '@arpeglow/midi-core/note';
-import { HAND_SPLIT, type Practice } from '@arpeglow/midi-core/practice'; // pragma: allowlist secret
+import type { Practice } from '@arpeglow/midi-core/practice'; // pragma: allowlist secret
 import { BLACK_HEIGHT, highPitch, inRange, isBlack, keyRect, lowPitch, type KeyRange } from '../keyboard/layout';
 
 interface Tone {
@@ -82,6 +82,8 @@ export interface StageFrame {
   range: KeyRange;
   /** notes overlapping the screen (from visibleNotes) */
   notes: Note[];
+  /** the song's left-hand notes (NoteIndex.left) */
+  left: ReadonlySet<Note>;
   position: number;
   pxPerSec: number;
   /** keys sounding in the song at `position` */
@@ -228,12 +230,12 @@ export function drawStage(cv: SkCanvas, s: StageFrame, fx: Fx, P: Paints) {
       const h = Math.max(3, yBottom - yTop);
       const y = yBottom - h;
       const sounding = n.start <= position && end > position;
-      const hand = n.pitch < HAND_SPLIT ? C.left : C.right;
+      const hand = s.left.has(n) ? C.left : C.right;
 
       let tone: Tone = hand;
       let kind: 'plain' | 'lit' | 'target' = 'plain';
       let alpha = 0.6 + 0.4 * n.velocity;
-      // colours stay on middle C; dimming follows the score's hand split
+      // dimming and colours follow the same hand split
       if (p && !p.plays(n)) {
         alpha = 0.26;
       } else if (p && step && n.start >= step.time - 1e-6 && n.start <= step.waitAt + 1e-6) {
@@ -359,10 +361,13 @@ function drawKeyboard(cv: SkCanvas, s: StageFrame, P: Paints) {
   const KH = s.keyboardHeight;
   const { range, practice: p } = s;
   const fill = P.fill;
+  // keys lit by the song take the colour of the hand playing them; right wins when both hands hold the same key
+  const rightKeys = new Set<number>();
+  for (const n of s.notes) if (!s.left.has(n) && n.start <= s.position && n.start + n.duration > s.position) rightKeys.add(n.pitch);
   const color = (pitch: number, black: boolean): string => {
     if (p?.wrong.has(pitch)) return C.wrong.base;
     if (s.live.has(pitch)) return p?.hit.has(pitch) ? C.on.base : C.live.base;
-    if (s.active.has(pitch)) return pitch < HAND_SPLIT ? C.left.base : C.right.base;
+    if (s.active.has(pitch)) return rightKeys.has(pitch) ? C.right.base : C.left.base;
     return black ? '#1b1e2b' : '#eef0f6';
   };
   // shadow strip under the waterfall

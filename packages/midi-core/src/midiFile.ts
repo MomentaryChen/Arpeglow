@@ -3,6 +3,7 @@ import * as ToneMidi from '@tonejs/midi';
 import type { Note } from './note';
 import { applySustain, type PedalEvent } from './recording';
 import { timingFromMidi, type Timing } from './timing';
+import { handsFromTracks } from './trackHands';
 
 /**
  * @tonejs/midi 的 main 是 UMD bundle。Vite / Metro 的 namespace 上有具名的 Midi；
@@ -82,7 +83,7 @@ function pedalFromTrack(track: MidiType['tracks'][number]): PedalEvent[] {
   return out;
 }
 
-/** 解析 MIDI 內容：合併所有軌，略過鼓組（第 10 聲道），並把延音踏板（CC64）算進音長。開檔與從「我的曲子」開啟共用，不改原始位元組 */
+/** 解析 MIDI 內容：合併所有軌（分軌看得出左右手就記在 note.hand，規則見 trackHands.ts），略過鼓組（第 10 聲道），並把延音踏板（CC64）算進音長。開檔與從「我的曲子」開啟共用，不改原始位元組 */
 export function parseMidiBytes(bytes: Uint8Array): ParsedMidi {
   if (bytes.length > MAX_MIDI_BYTES) throw new Error(`檔案太大（上限 ${MAX_MIDI_BYTES / 1024 / 1024} MB）`);
   let midi: MidiType;
@@ -97,17 +98,22 @@ export function parseMidiBytes(bytes: Uint8Array): ParsedMidi {
   let tracks = 0;
   let drumNotes = 0;
   const notesByProgram = new Map<number, number>();
-  for (const t of midi.tracks) {
-    if (t.instrument.percussion || t.channel === 9) {
-      drumNotes += t.notes.length;
-      continue;
-    }
+  const pitched = midi.tracks.filter((t) => {
+    if (!t.instrument.percussion && t.channel !== 9) return true;
+    drumNotes += t.notes.length;
+    return false;
+  });
+  const hands = handsFromTracks(
+    pitched.map((t) => ({ name: t.name, program: t.instrument.number, notes: t.notes.map((n) => ({ pitch: n.midi, start: n.time })) })),
+  );
+  for (const [i, t] of pitched.entries()) {
+    const hand = hands[i];
     if (t.notes.length > 0) {
       tracks++;
       notesByProgram.set(t.instrument.number, (notesByProgram.get(t.instrument.number) ?? 0) + t.notes.length);
     }
     for (const n of t.notes) {
-      notes.push({ pitch: n.midi, start: n.time, duration: Math.max(0.03, n.duration), velocity: n.velocity });
+      notes.push({ pitch: n.midi, start: n.time, duration: Math.max(0.03, n.duration), velocity: n.velocity, ...(hand && { hand }) });
     }
     pedal.push(...pedalFromTrack(t));
   }

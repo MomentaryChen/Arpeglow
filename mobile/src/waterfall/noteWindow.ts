@@ -6,18 +6,21 @@
  * `position` must start after `position - longest note`; binary search for that index.
  */
 import type { Note } from '@arpeglow/midi-core/note';
+import { leftHandNotes } from '@arpeglow/midi-core/score'; // pragma: allowlist secret
 
 export interface NoteIndex {
   /** sorted by start (as parseMidiBytes returns them) */
   notes: Note[];
   /** duration of the longest note */
   maxDuration: number;
+  /** left-hand notes (same objects, same split as the score and practice), for the colours */
+  left: ReadonlySet<Note>;
 }
 
 export function indexNotes(notes: Note[]): NoteIndex {
   let maxDuration = 0;
   for (const n of notes) maxDuration = Math.max(maxDuration, n.duration);
-  return { notes, maxDuration };
+  return { notes, maxDuration, left: leftHandNotes(notes) };
 }
 
 /** First index whose start is >= t */
