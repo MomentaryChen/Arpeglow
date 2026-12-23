@@ -26,6 +26,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **「找曲子」 (find songs) is a page of its own, `/find`,** separate from piano practice. It opens with the search box, example songs, recently viewed and recommended videos, and shows the results at `/find?q=<title>`.
+  - The piano home page keeps the grand staff and 「開始練習」 (start practising), with one tab that leads to 「找曲子」; search, recently viewed and recommended videos moved to the new page.
+  - Old links to `/?q=<title>` redirect to `/find` and keep their other parameters.
+  - Coming back to results you already searched for (for example from practice) shows them again, with the filter and scroll position, without a new search.
+  - The header search box on other piano pages opens the new page. In guitar or ukulele mode `/find` shows the same 「這是鋼琴模式的功能」 (this is a piano feature) notice as `/midi`.
+  - The first download of the site is smaller: entry JavaScript goes from 93.8 kB to 87.1 kB gzipped.
 - **Piano practice (`/midi`) is three screens instead of one long page**, so it works on a tablet standing on the piano: a song library, a page per song, and practice that fills the screen. The back button goes back one step.
   - The controls that used to stay on the page are in one settings dialog and a pause menu. Practice itself shows a pause button, the song, the input light and the position.
   - The result covers the practice screen, so finishing a song no longer drops you back into the page. Selecting a missed spot loops it and starts again right away.
@@ -41,7 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The whole site looks like sheet music on a desk, in the colour of your instrument.** Pages are square sheets of paper with ink-coloured text on a desk that is indigo for piano, saddle brown for guitar and magenta for ukulele, in both the light and the dark theme. Buttons, links and selections use the same colour; piano no longer uses the brand purple. The canvas stages (TAB lane, light trail, fretboard) use the matching guitar and ukulele hues. Finger colours and judgements never take the instrument's colour. `/admin` is unchanged.
   - The site colours in `web/src/styles.css` now come from `web/src/scoreTokens.css`; `accentTokens.test.ts` checks text contrast (4.5:1) for every instrument and theme.
 - **The instrument switcher is three open segments at the top right**, 鋼琴 (piano), 吉他 (guitar) and 烏克麗麗 (ukulele), each marked with its own colour, on every page that has the header. When the segments do not fit, it becomes the previous menu. With a keyboard, the arrow keys move between segments and Enter or Space switches.
-- **On phones the header has two rows:** logo, theme, account and instruments on the first, page links on the second. The song search field appears there only on the results page; elsewhere use 「找曲子」 (find songs).
+- **On phones the header has two rows:** logo, theme, account and instruments on the first, page links on the second. The header has no song search field there; use 「找曲子」 (find songs).
 - **Each instrument has its own home page.** Piano opens on a grand staff of 歡樂頌 (Ode to Joy) with tabs to song search, transcription and the introduction; guitar on a chord chart of 小星星 (Twinkle Twinkle) with its chord diagrams; ukulele on a songbook page with large lyrics and the chords above them. The main button stays in a bar at the bottom of the first sheet.
 - **The 「練習」 (practice) page for guitar is an open book** with chords on the left page and TAB on the right; for ukulele it is one songbook page with a small TAB slip under it.
 - **The practice setup card, the tuner and the shared pages use line icons instead of emoji**, and buttons on them are at least 44 px high.

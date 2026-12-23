@@ -10,7 +10,7 @@ Arpeglow (formerly yt2MIDI) takes you from finding a song to playing it. Pick �
 
 **Piano**
 
-1. **Find it with yt2MIDI** (「yt2MIDI 找曲子」, the 找曲子 header item): type a song title and the site searches YouTube for MIDI videos and Synthesia piano tutorials, then lists and embeds them on the page. Results have their own URL (`/?q=<title>`), and 「換樂器再找」 re-runs the title for guitar or ukulele sheets (see [Guitar and ukulele: chords mode](#guitar-and-ukulele-chords-mode)).
+1. **Find it with yt2MIDI** (「yt2MIDI 找曲子」, the 找曲子 header item): type a song title and the site searches YouTube for MIDI videos and Synthesia piano tutorials, then lists and embeds them on the page. It is a page of its own, `/find`; results are at `/find?q=<title>`, and 「換樂器再找」 re-runs the title for guitar or ukulele sheets (see [Guitar and ukulele: chords mode](#guitar-and-ukulele-chords-mode)).
    It also extracts the links creators put in each video's **full description** and flags the ones that look like MIDI downloads.
    The site itself **never downloads or re-hosts** any file, and its server never fetches audio or video from YouTube.
 2. **Audio to MIDI** (`/transcribe`): no MIDI out there? Transcribe your own audio file to MIDI with AI, entirely in the browser.
@@ -264,9 +264,9 @@ The choice is `captureMode` in `ytLink.ts`: `tab` for desktop Chromium brands fr
 
 ## Guitar and ukulele: chords mode
 
-The instrument switcher at the top right of the header (three segments: 鋼琴, 吉他, 烏克麗麗; a menu when they do not fit) sets the practice mode for the whole site, and each instrument has its own pages. Piano uses the notes mode described in the rest of this README (`/midi`, `/transcribe`, `/practice`). Guitar and ukulele use the **chords** mode (`/chords`, `/tab`, `/tuner`, `/transcribe`, `/practice`), which has no MIDI search; the piano page `/midi` is piano only, and guitar and ukulele practise MIDI files on `/tab`. The header (練習 (practice, holding both chord play-along and TAB), 找譜, 調音器, 紀錄 (records, `/practice`), 介紹), home page, footer and introduction page (`/intro`) show the chord features. Transcription (`/transcribe`) belongs to both modes: in guitar and ukulele mode it is reached from 「從音檔或 YouTube 轉譜」 on `/tab` and saves back to `/tab` (see [Audio to MIDI](#audio-to-midi-transcribe-prototype)). So does 練習紀錄 (practice records, `/practice`), which shows only the current instrument's records. The choice is stored as `yt2midi.instrument` in `localStorage`.
+The instrument switcher at the top right of the header (three segments: 鋼琴, 吉他, 烏克麗麗; a menu when they do not fit) sets the practice mode for the whole site, and each instrument has its own pages. Piano uses the notes mode described in the rest of this README (`/midi`, `/find`, `/transcribe`, `/practice`). Guitar and ukulele use the **chords** mode (`/chords`, `/tab`, `/tuner`, `/transcribe`, `/practice`), which has no MIDI search; the piano pages `/midi` and `/find` are piano only, and guitar and ukulele practise MIDI files on `/tab`. The header (練習 (practice, holding both chord play-along and TAB), 找譜, 調音器, 紀錄 (records, `/practice`), 介紹), home page, footer and introduction page (`/intro`) show the chord features. Transcription (`/transcribe`) belongs to both modes: in guitar and ukulele mode it is reached from 「從音檔或 YouTube 轉譜」 on `/tab` and saves back to `/tab` (see [Audio to MIDI](#audio-to-midi-transcribe-prototype)). So does 練習紀錄 (practice records, `/practice`), which shows only the current instrument's records. The choice is stored as `yt2midi.instrument` in `localStorage`.
 
-**Finding songs and sheets.** Search sits in the same place, the second header item, for every instrument: 找曲子 (find songs) for piano, the home search with results at `/?q=<title>`, and 找譜 (find sheets) for guitar and ukulele at `/chords/find?q=<title>`. The search box, the consent step and the "nothing found" state are shared; result cards stay per instrument (piano: MIDI link and licence badges; guitar and ukulele: how easy the sheet is to get). Each search still asks for one instrument only, because each instrument is a different YouTube query and cache and every new search spends the site's quota. On a results page, 「換樂器再找」 (search again with another instrument) re-runs the same title for the instrument you press, and only then: piano goes to `/?q=`, guitar and ukulele go to `/chords/find?q=<title>&in=guitar|ukulele`. It does not change the site's instrument; a 「切換到…模式」 (switch to … mode) button does that when you want it. After a MIDI, TAB or chord-sheet link passes the 「即將離開本站」 (leaving the site) check, the panel shows 「下載後到練習開啟」 (open it in practice after downloading) with a button to `/midi`, `/tab` or `/chords/edit`; the site never downloads third-party files itself. With no results or no MIDI, piano offers 「找不到 MIDI？把音檔轉成 MIDI」 (no MIDI? transcribe audio, Beta). `/midi` (「還沒有曲子？」, no song yet?) and `/chords` (「還沒有譜？」, no sheet yet?) link to search with the current or most recently practised title.
+**Finding songs and sheets.** Search sits in the same place, the second header item, for every instrument: 找曲子 (find songs) for piano at `/find?q=<title>`, and 找譜 (find sheets) for guitar and ukulele at `/chords/find?q=<title>`. The piano home page has no search, only an entry to `/find`; other piano pages have a search box in the header on wide screens. Search used to be on the piano home page: old links to `/?q=<title>` redirect to `/find`, keeping their other parameters. The search box, the consent step and the "nothing found" state are shared; result cards stay per instrument (piano: MIDI link and licence badges; guitar and ukulele: how easy the sheet is to get). Each search still asks for one instrument only, because each instrument is a different YouTube query and cache and every new search spends the site's quota. On a results page, 「換樂器再找」 (search again with another instrument) re-runs the same title for the instrument you press, and only then: piano goes to `/find?q=`, guitar and ukulele go to `/chords/find?q=<title>&in=guitar|ukulele`. It does not change the site's instrument; a 「切換到…模式」 (switch to … mode) button does that when you want it. After a MIDI, TAB or chord-sheet link passes the 「即將離開本站」 (leaving the site) check, the panel shows 「下載後到練習開啟」 (open it in practice after downloading) with a button to `/midi`, `/tab` or `/chords/edit`; the site never downloads third-party files itself. With no results or no MIDI, piano offers 「找不到 MIDI？把音檔轉成 MIDI」 (no MIDI? transcribe audio, Beta). The 「找曲子」 button in the `/midi` library opens `/find`; `/chords` (「還沒有譜？」, no sheet yet?) links to `/chords/find`, also with the most recently practised title.
 
 | Feature | Status |
 |---|---|
@@ -513,9 +513,9 @@ Every result fetched from YouTube is stored in the `videos` table. When the sear
   - A single-term query (such as 「告白」 or "hello") also counts other songs whose title contains that term as related (「告白」 can return 「告白氣球」 videos). This is deliberate so that common short queries like 「卡農」 or "canon" also save quota; "search YouTube for more" is always available.
   - Catalog results are not refreshed from YouTube in the background; a query goes back to YouTube only once its videos expire from the catalog (30 days without being refreshed by any YouTube search).
 
-## Dashboard (home page)
+## Dashboard (recommended videos on 找曲子)
 
-Before any search, the home page shows:
+Before any search, 找曲子 (find songs, `/find`) shows:
 
 | Section | Source |
 |---|---|
@@ -660,8 +660,8 @@ Note: **a public-domain piece doesn't mean the MIDI file is public domain**. Who
 | `/privacy` | Privacy policy: written to the items required by YouTube API Developer Policy III.A.2, with a button to delete your own anonymous records. It also describes optional sign-in: what an account stores, private sync, retention, export and account deletion |
 
 Related behavior:
-- **First visit**: a consent dialog asks the user to agree to the site's terms, the YouTube Terms of Service, and the privacy policies of this site and Google. Before agreeing:
-  - Home page content and the player are hidden.
+- **First search**: a consent dialog asks the user to agree to the site's terms, the YouTube Terms of Service, and the privacy policies of this site and Google. Before agreeing:
+  - Recommended videos, thumbnails and the player are not loaded.
   - Search is disabled.
   - No anonymous ID is created on the user's device and no usage is recorded.
   - Legal pages can be read normally.
@@ -777,7 +777,7 @@ GROUP BY 1 ORDER BY 2 DESC;
 | GET | `/api/search?q=song&pageToken=&page=` | Search MIDI videos, up to 30 per call, in recommended order. Header `X-Visitor-Id` identifies the visitor |
 | GET | `/api/search?q=song&instrument=guitar\|ukulele` | Search guitar or ukulele tutorial videos ranked by how easily a chord sheet can be obtained (see [Chord-sheet search](#chord-sheet-search-guitar-and-ukulele)). Without `instrument`, or with `instrument=piano`, it is the MIDI search above, unchanged |
 | GET | `/api/videos/:id/chords?instrument=guitar\|ukulele` | Chords from one video's description, fetched live (1 quota unit), never stored. Returns `{videoId, title, channel, text, capo?, key?}` or 404 `NO_CHORDS` |
-| GET | `/api/dashboard` | Home dashboard: featured, trending, recently watched, MIDI videos others searched |
+| GET | `/api/dashboard` | Recommended videos on `/find`: featured, trending, recently watched, MIDI videos others searched |
 | POST | `/api/track` | Frontend events: `page_view`, `video_select`, `link_click` |
 | GET | `/api/link-check?u=url` | Link safety check: expands short URLs, returns the final URL, warnings and `verdict` |
 | GET | `/api/admin/stats?days=30&tz=` | Usage stats 🔒 |
