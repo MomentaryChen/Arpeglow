@@ -1,0 +1,18 @@
+/* 首頁、練習頁紙上的示範譜。譜和字一律是墨色，不上樂器色 */
+.art { display: block; width: 100%; height: auto; overflow: visible; }
+.art-ink { fill: var(--sc-ink); }
+.art-paper { fill: var(--sc-paper); }
+.art-staff { stroke: var(--sc-rule); stroke-width: 0.12; }
+.art-bar { stroke: var(--sc-ink); stroke-width: 0.16; }
+.art-stem { stroke: var(--sc-ink); stroke-width: 0.13; }
+.art text { fill: var(--sc-ink); font-weight: 700; }
+.art-finger { font-family: var(--font-score); font-size: 1.75px; text-anchor: middle; }
+.art-chord { font-size: 2.3px; }
+.art-fret { font-size: 1.9px; text-anchor: middle; }
+
+/* 歌本：字的大小由 --song（一個字的寬度）決定 */
+.art-song { --song: clamp(36px, 5.2vw, 70px); color: var(--sc-ink); overflow: hidden; }
+.art-song-line { display: flex; margin-bottom: calc(var(--song) * 0.42); white-space: nowrap; }
+.art-song-seg { display: flex; flex-direction: column; }
+.art-song-chord { font-size: calc(var(--song) * 0.36); font-weight: 700; line-height: 1.25; }
+.art-song-text { font-family: var(--font-score); font-size: var(--song); font-weight: 700; line-height: 1.2; }
