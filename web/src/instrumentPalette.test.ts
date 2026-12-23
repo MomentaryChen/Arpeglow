@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { contrast, dotVars, neutralDot, stagePalette, stageVars, type StageInstrument } from './instrumentPalette';
 import type { Theme } from './theme';
 
@@ -11,8 +13,8 @@ const THEMES: Theme[] = ['dark', 'light'];
  * 光軌帶子（lightTrail.css 的漸層）、頁面底色（指板、和弦圖卡片外）。改了那些底色要一起改這裡。
  */
 const BACKGROUNDS: Record<Theme, string[]> = {
-  dark: ['#0a0c10', '#0e1118', '#161a22', '#0e1014', '#07080d', '#1d222c'],
-  light: ['#fbfbfe', '#eef0f7', '#ffffff', '#f6f7fb', '#f0f1f6'],
+  dark: ['#0a0c10', '#0e1118', '#161a22', '#0e1014', '#07080d', '#1d222c', '#141e33', '#2e3241', '#30314b'],
+  light: ['#fbfbfe', '#eef0f7', '#ffffff', '#f6f7fb', '#f0f1f6', '#fbfcfe', '#f8eee7', '#fcebf4'],
 };
 
 describe('instrumentPalette', () => {
@@ -81,19 +83,32 @@ describe('instrumentPalette', () => {
     }
   });
 
+  test('base colours are the --sc-inst of scoreTokens.css', () => {
+    const css = readFileSync(fileURLToPath(new URL('./scoreTokens.css', import.meta.url)), 'utf8');
+    for (const inst of INSTRUMENTS) {
+      for (const theme of THEMES) {
+        const sel = `${theme === 'light' ? "[data-theme='light'] " : '\n'}.app[data-instrument='${inst}']`;
+        const at = css.replace(/\r\n/g, '\n').indexOf(sel);
+        assert.ok(at >= 0, sel);
+        const value = /--sc-inst:\s*(#[0-9a-f]{6})/.exec(css.replace(/\r\n/g, '\n').slice(at))?.[1];
+        assert.equal(stagePalette(inst, theme).accent, value, `${inst} ${theme}`);
+      }
+    }
+  });
+
   test('approved base colours are unchanged', () => {
-    assert.equal(stagePalette('guitar', 'dark').accent, '#f2a541');
-    assert.equal(stagePalette('guitar', 'light').text, '#8a5300');
-    assert.equal(stagePalette('ukulele', 'dark').accent, '#f4adfa');
-    assert.equal(stagePalette('ukulele', 'light').accent, '#9c2a8f');
-    assert.equal(stagePalette('ukulele', 'light').text, '#8a1f7e');
+    assert.equal(stagePalette('guitar', 'dark').accent, '#e9a95c');
+    assert.equal(stagePalette('guitar', 'light').text, '#8a4b12');
+    assert.equal(stagePalette('ukulele', 'dark').accent, '#f2a0d2');
+    assert.equal(stagePalette('ukulele', 'light').accent, '#9c2a78');
+    assert.equal(stagePalette('ukulele', 'light').text, '#9c2a78');
   });
 
   test('derived canvas values are built from the accent', () => {
     const p = stagePalette('guitar', 'dark');
-    assert.equal(p.rgb, '242,165,65');
+    assert.equal(p.rgb, '233,169,92');
     assert.equal(p.hitGlow, p.rgb);
-    assert.equal(p.hitCol, 'rgba(242,165,65,0.07)');
-    assert.equal(p.targetHot, '249,210,160');
+    assert.equal(p.hitCol, 'rgba(233,169,92,0.07)');
+    assert.equal(p.targetHot, '244,212,174');
   });
 });

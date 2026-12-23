@@ -101,10 +101,10 @@ test('tune reminder: ukulele every visit until in tune; guitar only when heard o
 });
 
 test('status line text', () => {
-  assert.equal(statusText('on', 'in', true), '🎤 聽得到 · 已調音');
-  assert.equal(statusText('on', 'out', true), '🎤 聽得到 · 音不準');
-  assert.equal(statusText('on', 'unchecked', false), '🎤 在聽');
-  assert.equal(statusText('off', 'unchecked', false), '🎤 麥克風關著');
+  assert.equal(statusText('on', 'in', true), '聽得到 · 已調音');
+  assert.equal(statusText('on', 'out', true), '聽得到 · 音不準');
+  assert.equal(statusText('on', 'unchecked', false), '在聽');
+  assert.equal(statusText('off', 'unchecked', false), '麥克風關著');
   assert.equal(statusText('watchOnly', 'unchecked', false), '只看不判定');
   assert.match(statusText('error', 'unchecked', false), /只看不判定/);
 });

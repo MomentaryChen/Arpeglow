@@ -45,7 +45,7 @@ test('沒有連結的影片：顯示「錄下這部影片的聲音，轉成 MIDI
   await page.goto('/');
   const side = await openVideo(page, NO_LINKS.title);
 
-  const cta = side.getByRole('link', { name: '🎙 錄下這部影片的聲音，轉成 MIDI' });
+  const cta = side.getByRole('link', { name: '錄下這部影片的聲音，轉成 MIDI' });
   await expect(cta).toBeVisible();
   await expect(cta).toHaveAttribute('href', hrefFor(NO_LINKS.id, NO_LINKS.title));
   await expect(side).toContainText('不會上傳；僅供個人練習');
@@ -81,7 +81,7 @@ test('錄不到分頁聲音的瀏覽器（Firefox 等）：一樣顯示錄音入
   await page.goto('/');
   const side = await openVideo(page, NO_LINKS.title);
 
-  const cta = side.getByRole('link', { name: '🎙 錄下這部影片的聲音，轉成 MIDI' });
+  const cta = side.getByRole('link', { name: '錄下這部影片的聲音，轉成 MIDI' });
   await expect(cta).toHaveAttribute('href', hrefFor(NO_LINKS.id, NO_LINKS.title));
   await expect(side).toContainText('這個瀏覽器會改用麥克風錄下喇叭播出的聲音');
   await expect(side.locator('.capture-note')).toHaveCount(0);
@@ -112,7 +112,7 @@ test('手機 360px：錄音按鈕換行顯示，不會撐出橫向捲動', async
   await startAsPiano(page);
   await page.goto('/');
   const side = await openVideo(page, NO_LINKS.title);
-  const cta = side.getByRole('link', { name: '🎙 錄下這部影片的聲音，轉成 MIDI' });
+  const cta = side.getByRole('link', { name: '錄下這部影片的聲音，轉成 MIDI' });
   await expect(cta).toBeVisible();
   const [ctaBox, sideBox] = await Promise.all([cta.boundingBox(), side.boundingBox()]);
   expect(ctaBox!.x + ctaBox!.width).toBeLessThanOrEqual(sideBox!.x + sideBox!.width + 0.5);

@@ -1,6 +1,7 @@
 import type { ProfileId } from '@arpeglow/midi-core/instrumentProfiles';
 import { useInstrument } from '../instrumentMode';
 import { modeGateFor, type ModePaths } from '../modeGate';
+import { InstrumentIcon } from './InstrumentIcon';
 import './modeGate.css';
 
 /**
@@ -33,7 +34,7 @@ export function ModeGate({
       <div className="mode-gate-actions">
         {gate.targets.map((p) => (
           <button key={p.id} type="button" className="btn small primary" onClick={() => onSwitch(p.id as ProfileId)}>
-            <span aria-hidden>{p.icon} </span>切換到{p.label}
+            <InstrumentIcon id={p.id} fallback={p.icon} /> 切換到{p.label}
           </button>
         ))}
         <button type="button" className="btn small" onClick={onHome}>

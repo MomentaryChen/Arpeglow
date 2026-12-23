@@ -236,7 +236,7 @@ test('準備卡（吉他）：電吉他提示、撥 6 弦測音準、不準時�
   const cardBox = await card.boundingBox();
   const playBox = await page.getByTestId('cp-play').boundingBox();
   expect(cardBox!.y).toBeLessThan(playBox!.y);
-  await expect(page.getByTestId('prepare-status-text')).toHaveText('🎤 麥克風關著');
+  await expect(page.getByTestId('prepare-status-text')).toHaveText('麥克風關著');
   // 打開頁面不會要麥克風
   await page.waitForTimeout(300);
   expect((await mic(page)).gumCalls).toBe(0);
@@ -254,14 +254,14 @@ test('準備卡（吉他）：電吉他提示、撥 6 弦測音準、不準時�
   await expect(page.getByTestId('prepare-tune')).toHaveAttribute('data-tune', 'out', { timeout: 5000 });
   await expect(page.getByTestId('prepare-tune')).toContainText('偏低');
   await expect(page.getByTestId('prepare-tuner')).toBeVisible();
-  await expect(page.getByTestId('prepare-status-text')).toHaveText('🎤 聽得到 · 音不準');
+  await expect(page.getByTestId('prepare-status-text')).toHaveText('聽得到 · 音不準');
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/prepare-out-of-tune.png`, fullPage: true });
 
   // 調好了再撥：準
   await page.waitForTimeout(1200);
   await pluck(page, E2);
   await expect(page.getByTestId('prepare-tune')).toHaveAttribute('data-tune', 'in', { timeout: 5000 });
-  await expect(page.getByTestId('prepare-status-text')).toHaveText('🎤 聽得到 · 已調音');
+  await expect(page.getByTestId('prepare-status-text')).toHaveText('聽得到 · 已調音');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('yt2midi.stringPrepare') ?? 'null'));
   expect(saved.guitar.tune).toBe('in');
 

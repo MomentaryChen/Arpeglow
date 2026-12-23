@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { decodeHtml, formatCount } from '../format';
 import { LICENSE_DISCLAIMER, licenseBadges } from '../license';
 import type { VideoResult } from '../types';
+import { Icon } from './Icon';
 
 export function VideoCard({
   video,
@@ -17,9 +18,9 @@ export function VideoCard({
   const lic = licenseBadges(video);
   // 標記精簡成「最多兩個」：一個說明有沒有連結，一個說明授權
   const primary = video.hasMidiLink ? (
-    <span className="badge midi">🎼 MIDI 連結</span>
+    <span className="badge midi">MIDI 連結</span>
   ) : video.hasDownloadLink ? (
-    <span className="badge dl">📦 下載連結</span>
+    <span className="badge dl">下載連結</span>
   ) : video.mentionsMidi ? (
     <span className="badge hint">提到 MIDI</span>
   ) : null;
@@ -36,8 +37,8 @@ export function VideoCard({
         <div className="title">{decodeHtml(video.title)}</div>
         <div className="sub">{video.channelTitle}</div>
         <div className="stats">
-          {video.likeCount != null && <span title="讚數">👍 {formatCount(video.likeCount)}</span>}
-          {video.viewCount != null && <span title="觀看數">▶ {formatCount(video.viewCount)}</span>}
+          {video.likeCount != null && <span title="讚數"><Icon name="like" size={13} /> {formatCount(video.likeCount)}</span>}
+          {video.viewCount != null && <span title="觀看數"><Icon name="play" size={11} /> {formatCount(video.viewCount)}</span>}
         </div>
         {(primary || lic.length > 0) && (
           <div className="badges">

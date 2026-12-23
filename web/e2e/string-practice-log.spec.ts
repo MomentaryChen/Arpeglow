@@ -115,7 +115,6 @@ test('烏克麗麗模式：只列烏克麗麗的成績；在這頁換成鋼琴�
   await expect(rows(page).first()).toContainText('照原譜');
   await expect(page.getByText('吉他小品')).toHaveCount(0);
 
-  await page.getByRole('button', { name: /^樂器：/ }).click();
   await page.getByRole('menuitemradio', { name: '鋼琴' }).click();
   await expect(page).toHaveURL(/\/practice$/);
   await expect(page.locator('.string-log')).toHaveCount(0);
