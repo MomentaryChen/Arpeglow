@@ -690,8 +690,8 @@ Every error is `{ error: "<CODE>", message?: "…" }` (409 also carries `current
 
 - `video` entries are deleted after 30 days, because YouTube API data (id and title) may be kept at
   most 30 days (privacy policy §6). The deletion is synced.
-- 「最近看過」 is shown on the home page of each mode (piano: videos and songs; chords: sheets, demos,
-  TAB files and videos), lazy-loaded and hidden when empty. Settings (switch and clear) are in the
+- 「最近看過」 is shown on 找曲子 (`/find`) for piano (videos and songs) and on the home page for guitar
+  and ukulele (sheets, demos, TAB files, songs and videos), lazy-loaded and hidden when empty. Settings (switch and clear) are in the
   privacy policy, `/privacy#history`, so they are reachable without signing in.
 - When signed in it syncs as the `history` collection:
   - Re-opening something deletes the old entry and creates a new one (a create/delete collection

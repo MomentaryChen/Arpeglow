@@ -43,7 +43,7 @@ export function PianoIntro({ name }: { name: string }) {
             <Link to="/midi" className="btn primary">
               <Icon name="play" /> 開始練習
             </Link>
-            <Link to="/" className="btn">
+            <Link to="/find" className="btn">
               用歌名找 MIDI
             </Link>
             <Link to="/transcribe" className="btn">
@@ -162,7 +162,7 @@ export function PianoIntro({ name }: { name: string }) {
                 [
                   '輸入歌名',
                   <>
-                    在<Link to="/">找曲子</Link>搜尋 YouTube 上的 Synthesia、鋼琴教學影片。第一次搜尋前要同意<Link to="/terms">服務條款</Link>與
+                    在<Link to="/find">找曲子</Link>搜尋 YouTube 上的 Synthesia、鋼琴教學影片。第一次搜尋前要同意<Link to="/terms">服務條款</Link>與
                     <Link to="/privacy">隱私權政策</Link>，只要一次。
                   </>,
                 ],
@@ -179,7 +179,7 @@ export function PianoIntro({ name }: { name: string }) {
             <DemoClip file="search" label="搜尋歌名，篩出有 MIDI 連結的影片，並把下載連結整理在旁邊" />
           </div>
           <p className="in-aside">
-            首頁也會列出站長推薦、近 7 天熱門和大家剛剛在看的影片。「作者標示：CC 授權」等標籤是依影片說明自動偵測的，只代表作者的聲明，見
+            「找曲子」頁也會列出站長推薦、近 7 天熱門和大家剛剛在看的影片。「作者標示：CC 授權」等標籤是依影片說明自動偵測的，只代表作者的聲明，見
             <Link to="/about">關於本站</Link>。結果上方的「換樂器再找」可以用同一個歌名找吉他、烏克麗麗的譜，不會切換你的樂器。連結失效、內容不符或侵權，請按旁邊的「檢舉」。
           </p>
         </section>

@@ -6,7 +6,7 @@ import { historyHref, historyStore, onHistoryChange, type HistoryEntry } from '.
 import './history.css';
 
 /**
- * 首頁的「最近看過」（docs/account-sync-design.md §8）：另外打包，首頁入口不包含它。
+ * 「最近看過」（docs/account-sync-design.md §8）：鋼琴在找曲子頁，吉他、烏克麗麗在首頁。首頁入口不包含它。
  * 只列這個練習模式用得到的種類（影片兩個模式都列）；沒有紀錄（或關閉了）時什麼都不顯示。
  * 影片沒有自己的網址：點了用標題再搜尋一次（鋼琴模式用 onVideo 搜 MIDI，和弦模式到找譜）。
  */

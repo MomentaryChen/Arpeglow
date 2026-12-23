@@ -251,7 +251,7 @@ export function FindSheetsPage({ profile }: { profile: InstrumentProfile }) {
     setConsented(true);
   }
 
-  /** 換樂器再找：鋼琴到首頁的找曲子；另一個撥弦樂器留在這一頁，按了才搜尋一次 */
+  /** 換樂器再找：鋼琴到找曲子（/find）；另一個撥弦樂器留在這一頁，按了才搜尋一次 */
   function switchInstrument(id: 'piano' | SheetInstrumentParam) {
     if (id === 'piano') {
       navigate(pianoSearchUrl(query));

@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import {
   findUrl,
   otherSearchInstruments,
+  normalizeQuery,
+  oldSearchRedirect,
   pianoSearchUrl,
   practiceTargetFor,
   readSearchQuery,
@@ -44,10 +46,10 @@ test('&in=：只認吉他、烏克麗麗', () => {
   assert.equal(readSheetInstrument('?q=x'), null);
 });
 
-test('網址來回一致（鋼琴首頁、找譜頁）', () => {
+test('網址來回一致（找曲子、找譜頁）', () => {
   const q = '周杰倫 晴天 & co';
   assert.equal(readSearchQuery(pianoSearchUrl(q).split('?')[1]), q);
-  assert.equal(pianoSearchUrl(''), '/');
+  assert.equal(pianoSearchUrl(''), '/find');
   assert.equal(findUrl(''), '/chords/find');
   assert.equal(findUrl('', 'ukulele'), '/chords/find?in=ukulele');
   const u = findUrl(q, 'ukulele');
@@ -62,7 +64,7 @@ test('換樂器再找：同一個歌名，只換那一個樂器的網址', () =>
   assert.deepEqual(otherSearchInstruments('piano'), ['guitar', 'ukulele']);
   assert.deepEqual(otherSearchInstruments('guitar'), ['piano', 'ukulele']);
   assert.deepEqual(otherSearchInstruments('ukulele'), ['piano', 'guitar']);
-  assert.equal(searchUrl('piano', '晴天'), '/?q=%E6%99%B4%E5%A4%A9');
+  assert.equal(searchUrl('piano', '晴天'), '/find?q=%E6%99%B4%E5%A4%A9');
   assert.equal(searchUrl('guitar', '晴天'), '/chords/find?q=%E6%99%B4%E5%A4%A9&in=guitar');
   assert.equal(searchUrl('ukulele', 'Let It Be'), '/chords/find?q=Let+It+Be&in=ukulele');
 });
@@ -83,4 +85,24 @@ test('外部連結之後回到練習：鋼琴 /midi，TAB /tab，和弦譜 /chor
   for (const t of [practiceTargetFor('piano', { kind: 'midi' }), practiceTargetFor('guitar', { kind: 'tab' })]) {
     assert.ok(t.label.length > 0 && t.hint.length > 0);
   }
+});
+
+test('歌名寫進網址再讀回來一樣（影片標題可能超過 100 字、切斷的地方剛好是空白）', () => {
+  assert.equal(normalizeQuery('  Canon in D '), 'Canon in D');
+  assert.equal(normalizeQuery('   '), '');
+  const long = normalizeQuery(`${'a'.repeat(99)} bcd`);
+  assert.equal(long, 'a'.repeat(99));
+  assert.equal(readSearchQuery(pianoSearchUrl(long).split('?')[1]), long);
+});
+
+test('舊的搜尋連結 /?q= 轉到 /find，其他參數與 # 照原樣；不是搜尋的不轉', () => {
+  const at = (pathname: string, search = '', hash = '') => oldSearchRedirect({ pathname, search, hash });
+  assert.equal(at('/', '?q=%E6%99%B4%E5%A4%A9'), '/find?q=%E6%99%B4%E5%A4%A9');
+  assert.equal(at('/', '?utm_source=line&q=Canon+in+D&x=1', '#top'), '/find?utm_source=line&q=Canon+in+D&x=1#top');
+  assert.equal(at('/'), null);
+  assert.equal(at('/', '?q='), null);
+  assert.equal(at('/', '?q=+++'), null);
+  assert.equal(at('/', '?utm_source=line'), null);
+  assert.equal(at('/find', '?q=x'), null);
+  assert.equal(at('/chords/find', '?q=x'), null);
 });

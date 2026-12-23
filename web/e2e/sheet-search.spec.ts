@@ -335,7 +335,8 @@ test('360px：不會橫向捲動，按鈕夠大', async ({ page }) => {
   await cards(page).nth(1).click();
   await expect(page.getByRole('button', { name: '返回清單' })).toBeVisible();
   const imp = page.getByRole('button', { name: '匯入練習' });
-  expect((await imp.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  // 面板打開的動畫還在跑時，量到的會是 43.99997
+  expect(Math.round((await imp.boundingBox())!.height)).toBeGreaterThanOrEqual(44);
   expect(await overflow()).toBeLessThanOrEqual(0);
   await imp.click();
   const pv = page.getByTestId('fs-import-preview');
