@@ -1545,8 +1545,7 @@ export function StringPracticeBar({
       </span>
       {state.rhythm ? (
         <>
-          {/* 練完了看成績 */}
-          {!p.finished && <RhythmFeedback rhythm={state.rhythm} micIgnored={state.micIgnored} />}
+          <RhythmFeedback rhythm={state.rhythm} micIgnored={state.micIgnored} />
           {mic.status === 'error' ? (
             <span className="error small"><Icon name="warn" size={16} /> {mic.message}（節奏模式要用麥克風聽你彈）</span>
           ) : (

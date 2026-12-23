@@ -156,7 +156,9 @@
 .tab-page .practice-bar .practice-hint { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sc-ink); }
 .tab-page .practice-hint .muted { font-size: 14px; font-weight: 400; }
 .tab-page .practice-bar .rhythm-feedback { flex: 1 1 0; min-width: 0; display: flex; align-items: baseline; gap: 16px; white-space: nowrap; overflow: hidden; }
-.tab-page .practice-bar .rhythm-recent { display: none; }
+/* 練完了：各有幾組寫在成績裡 */
+.tab-page .practice-bar .rhythm-recent, .tab-page .preview[data-string-phase='done'] .rhythm-tally { display: none; }
+.tab-page .preview[data-string-phase='done'] .rhythm-feedback { flex: 0 0 auto; }
 .tab-page .practice-headphones { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tab-page .rhythm-last { font-size: 16px; }
 .tab-page .rhythm-last.verdict-onTime { color: var(--sc-v-ok); }
