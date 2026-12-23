@@ -881,6 +881,7 @@ button.ghost { min-height: 44px; padding: 4px 12px; border: 1px solid var(--bord
 }
 @media (max-width: 900px) {
   .container { padding: 0 20px; }
+  .page { padding: 24px 20px 32px; }
   .topbar-inner { flex-wrap: wrap; gap: 4px 12px; width: calc(100% - 32px); padding: 8px 0; }
   .nav a { padding: 0 8px; }
   .nav .nav-about { display: none; }
