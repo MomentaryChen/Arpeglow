@@ -2,7 +2,8 @@
  * 跟彈練習：播放會停在下一組要彈的音，等使用者在實體琴上彈對（和弦要整組彈對）才繼續。純邏輯，可在 Node 測試。
  *
  * 規則：
- * - 同時開始（50 ms 內）的音為一組。左右手跟樂譜一樣（score.ts 的 splitHands：看兩手的音域，不是固定切在中央 C）。
+ * - 同時開始（50 ms 內）的音為一組。左右手跟樂譜一樣（score.ts 的 splitHands：MIDI 檔的分軌看得出左右手就照分軌，
+ *   看不出來才依兩手的音域猜，不是固定切在中央 C）。
  *   只練一隻手時，另一隻手的音不用彈。只出現在另一隻手的音高按了不算錯（可以順便彈伴奏）；
  *   這隻手有用到的音、兩手都有的音，或曲子裡沒有的音，不在這一組裡就算錯。
  * - 一組裡的每個音都要在這一組輪到之後「按下」過才算彈對；不必同時按住，順序不限。
@@ -14,7 +15,7 @@ import type { Note } from './note';
 import { splitHands } from './score';
 
 export type Hand = 'both' | 'right' | 'left';
-/** 60 以上右手；Waterfall.tsx 的左右手顏色也用這個 */
+/** 60 以上右手。只有 Practice 沒拿到整首音符時的退路；畫面的左右手顏色跟 splitHands */
 export const HAND_SPLIT = 60;
 /** 開始時間相差這麼多以內的音算同一組 */
 export const CHORD_WINDOW_SEC = 0.05;
@@ -127,7 +128,7 @@ export class Practice {
 
   /**
    * 這個音符是不是正在練的手要彈的。
-   * 跟 buildSteps 同一套分法、同一批物件：瀑布把另一隻手變淡用這個，顏色仍看 HAND_SPLIT。
+   * 跟 buildSteps 同一套分法、同一批物件：瀑布把另一隻手變淡用這個，顏色也是同一套分法（score.ts 的 leftHandNotes）。
    */
   plays(note: Note): boolean {
     if (this.hand === 'both') return true;

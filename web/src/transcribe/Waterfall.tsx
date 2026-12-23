@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Note } from './engine';
 import { keyRect } from './PianoKeyboard';
-import { HAND_SPLIT, type Practice } from '@arpeglow/midi-core/practice'; // pragma: allowlist secret
+import type { Practice } from '@arpeglow/midi-core/practice'; // pragma: allowlist secret
+import { leftHandNotes } from '@arpeglow/midi-core/score'; // pragma: allowlist secret
 import { useTheme } from '../theme';
 import { FrameBudget, LABEL_SIZES, firstSounding, fxLevel, pickLabelSize, quantizeBlur, type FxPref } from './waterfallFx';
 import { clearGlowSprites, drawDot, drawFadeUp, drawGlow, drawRadialUp, LabelAtlas, type LabelSlot } from './waterfallSprites';
@@ -210,9 +211,12 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
   const [autoSimple, setAutoSimple] = useState(autoSimpleSession);
   const level = fxLevel(effects, autoSimple, !!reduceMotion?.matches);
 
+  // 左右手的顏色：跟樂譜、練習同一套分法。整首只算一次，畫的時候每個音只查表
+  const leftHand = useMemo(() => leftHandNotes(notes), [notes]);
+
   // 每一格都讀最新的值（Practice 的 hit / wrong 是原地修改的，不能當 effect 的依賴）
-  const latest = useRef({ notes, position, pxPerSec, live, practice, waiting, paused, quiet, size, theme, running, effects, autoSimple, onAutoSimple, labels, pedal, fingers });
-  latest.current = { notes, position, pxPerSec, live, practice, waiting, paused, quiet, size, theme, running, effects, autoSimple, onAutoSimple, labels, pedal, fingers };
+  const latest = useRef({ notes, leftHand, position, pxPerSec, live, practice, waiting, paused, quiet, size, theme, running, effects, autoSimple, onAutoSimple, labels, pedal, fingers });
+  latest.current = { notes, leftHand, position, pxPerSec, live, practice, waiting, paused, quiet, size, theme, running, effects, autoSimple, onAutoSimple, labels, pedal, fingers };
   const fx = useRef<Fx>({
     particles: Array.from({ length: MAX_PARTICLES }, newParticle),
     nParticles: 0,
@@ -264,7 +268,7 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
       return;
     }
     const { w: W, h: H } = s.size;
-    const { notes, position, pxPerSec } = s;
+    const { notes, leftHand, position, pxPerSec } = s;
     const still = !!reduceMotion?.matches;
     const lv = fxLevel(s.effects, s.autoSimple, still);
 
@@ -424,13 +428,13 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
         const y = yBottom - h;
         // 和 activePitches 同一個判定，跟鍵盤亮起的鍵一致
         const sounding = n.start <= position && end > position;
-        const hand = n.pitch < HAND_SPLIT ? c.left : c.right;
+        const hand = leftHand.has(n) ? c.left : c.right;
 
         let tone = hand;
         let kind: Kind = 'plain';
         let alpha = 0.6 + 0.4 * n.velocity;
         if (p && !p.plays(n)) {
-          alpha = 0.26; // 這隻手不用彈（跟樂譜的左右手同一批音符，顏色仍看中央 C）
+          alpha = 0.26; // 這隻手不用彈（跟顏色、樂譜的左右手同一批音符）
         } else if (!p && s.quiet?.has(n)) {
           alpha = 0.26; // 試聽只開一隻手：另一隻手變淡，檔案本身不變
         } else if (p && step && n.start >= step.time - 1e-6 && n.start <= step.waitAt + 1e-6) {

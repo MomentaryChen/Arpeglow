@@ -19,6 +19,9 @@ import {
   type ApiCalls,
 } from './piano-helpers';
 import type { Page } from '@playwright/test';
+import tonejs from '@tonejs/midi';
+
+const { Midi } = tonejs;
 
 /** 鋼琴鍵盤上的某個鍵（aria-label 是「MIDI 60」或「MIDI 60，電腦鍵盤 A」） */
 const key = (page: Page, pitch: number) =>
@@ -324,4 +327,38 @@ test('每首曲子記住上次的手、速度與學或考', async ({ page }) => 
   await expect(testButton(page)).toHaveClass(/last/);
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('yt2midi.pianoSongPrefs') ?? '{}'));
   expect(Object.values(stored)).toEqual([expect.objectContaining({ hand: 'right', mode: 'rhythm', rate: 0.75 })]);
+});
+
+test('照檔案的分軌分左右手：左手軌跨到中央 C 上面的音，練右手時不會要你彈，按了也不算錯', async ({ page }) => {
+  // 兩軌同名、同聲道。左手第 7 拍單獨跨到 G4，依音高猜會算成右手（右手就變成 9 組）
+  const midi = new Midi();
+  midi.header.setTempo(120);
+  const right = [[76, 0], [77, 0.5], [79, 1], [81, 1.5], [79, 2], [77, 2.5], [76, 3.5], [72, 4]];
+  const left = [[48, 0], [55, 0.5], [52, 1], [55, 1.5], [48, 2], [55, 2.5], [67, 3], [55, 3.5]];
+  for (const notes of [right, left]) {
+    const track = midi.addTrack();
+    track.name = 'Piano\0';
+    for (const [pitch, time] of notes) track.addNote({ midi: pitch, time, duration: 0.4, velocity: 0.8 });
+  }
+
+  await mockPianoApi(page);
+  await startAsPiano(page, { input: 'midi' });
+  await page.goto('/midi?midimock');
+  await openMidiFile(page, { name: 'crossing.mid', buffer: Buffer.from(midi.toArray()) });
+  await page.getByRole('radiogroup', { name: '練習哪隻手' }).getByLabel('右手').check();
+  await learnButton(page).click();
+  await expect(bar(page)).toContainText('1 / 8 組');
+
+  for (const [pitch, name] of [[76, 'E5'], [77, 'F5'], [79, 'G5'], [81, 'A5'], [79, 'G5'], [77, 'F5']] as const) {
+    await waitFor(page, name);
+    await tap(page, pitch);
+  }
+  // 左手的 G4 在這裡：直接等下一個右手的音，順手彈了 G4 不算錯
+  await waitFor(page, 'E5');
+  await tap(page, 67);
+  await tap(page, 76);
+  await waitFor(page, 'C5');
+  await tap(page, 72);
+  await expect(result(page)).toContainText('練習完成');
+  await expect(result(page)).toContainText('100%');
 });

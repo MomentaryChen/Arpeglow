@@ -20,3 +20,9 @@ test('雙手沿用原陣列；單手和 splitHands 是同一批音符', () => {
   assert.ok(bass.some((n) => n.pitch === 62));
   assert.ok(!notesForHand(notes, 'right').some((n) => n.pitch === 62), 'D4 在低音譜，不是用中央 C 切給右手');
 });
+
+test('音符有 hand（檔案的分軌）時照它，左手的 G4 不會跑到右手', () => {
+  const notes: Note[] = [{ ...note(76, 0), hand: 'right' }, { ...note(48, 0), hand: 'left' }, { ...note(67, 1), hand: 'left' }];
+  assert.deepEqual(notesForHand(notes, 'right').map((n) => n.pitch), [76]);
+  assert.deepEqual(notesForHand(notes, 'left').map((n) => n.pitch), [48, 67]);
+});
