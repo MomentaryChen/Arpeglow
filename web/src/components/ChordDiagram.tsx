@@ -36,6 +36,12 @@ export function describeShape(shape: ChordShape): string {
   return parts.join('；');
 }
 
+/** 一張和弦圖報讀的整句話（跟彈頁自己畫的圖也用這一句） */
+export function shapeLabel(shape: ChordShape, instrumentLabel: string, name: string): string {
+  const base = Math.max(1, shape.baseFret);
+  return `${instrumentLabel} ${name} 和弦：${base > 1 ? `從第 ${base} 格起；` : ''}${describeShape(shape)}`;
+}
+
 interface Props {
   shape: ChordShape;
   instrumentLabel: string;
@@ -76,7 +82,7 @@ export function ChordDiagram({ shape, instrumentLabel, name, card = true, classN
       className="chord-svg"
       viewBox={`0 0 ${w} ${h}`}
       role="img"
-      aria-label={`${instrumentLabel} ${label} 和弦：${base > 1 ? `從第 ${base} 格起；` : ''}${describeShape(shape)}`}
+      aria-label={shapeLabel(shape, instrumentLabel, label)}
     >
       {base === 1 ? (
         <rect x={left - 1} y={top - 4} width={right - left + 2} height={4} rx={1} className="chord-nut" />
