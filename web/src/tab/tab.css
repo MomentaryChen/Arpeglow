@@ -129,7 +129,10 @@
      .view-bar 裡的    .view-bar-end、.stage-controls、.stage-step[aria-label=播放速度]
      .string-start 裡的 .pc-status .string-start-setup .string-start-go .string-start-note .pc-card
      .practice-bar（.practice-title .practice-hint .practice-hint-slot .practice-actions .rhythm-recent .rhythm-tally）、
-     .practice-result、.preview.stage-full（滿版）、.score-open
+     .practice-result、.practice-misses、.practice-again、.preview.stage-full（滿版）
+     PracticePanel：.setup-pair .toggle-group .tool-label .coach-status .player-picker .rhythm-last、
+       input[name=rhythm-level]、input[name=rhythm-backing]
+     控制列與設定：.loop-marks .semi-step .seekbar .seek-loop .seek-mark .section-strip .fall-speed .fall-label .step-value
 
    版面是一個兩欄的格子，由上到下：開始區、（打開的）設定、指法來源、練習台、控制列。
    .player-bar 用 display: contents 拆開：.player-main 是控制列，.transport-tools 進設定面板。
@@ -179,7 +182,7 @@
 .tab-page[data-tools='closed'] .preview > .view-bar > .toggle-group,
 .tab-page[data-tools='closed'] .preview .view-bar-end > :not(.stage-controls),
 .tab-page[data-tools='closed'] .preview .view-bar-end > .stage-controls.fall-speed,
-.tab-page[data-tools='closed'] .preview .view-bar-end > .stage-controls > :not(.stage-step[aria-label='播放速度']) { display: none; }
+.tab-page[data-tools='closed'] .preview .view-bar-end > .stage-controls > :not(.stage-step[aria-label='播放速度'], [aria-pressed='true']) { display: none; }
 .tab-page[data-tools='open'] .preview .player-main { grid-column: 1 / -1; }
 /* 節奏模式少用的兩項（判定寬嚴、伴奏）也收進設定；延遲校準留著，沒校準要看得到 */
 .tab-page[data-tools='closed'] .string-start-setup .setup-pair:is(:has([name='rhythm-level']), :has([name='rhythm-backing'])) { display: none; }
@@ -260,6 +263,7 @@
 html:has(.tab-page .practice-bar):not(:has(.tab-page .practice-result), :has(.tab-page .pc-card)) { overflow: hidden; scrollbar-gutter: auto; }
 
 /* 滿版（MidiPreview 的按鈕） */
+html:has(.tab-page .preview.stage-full) { scrollbar-gutter: auto; }
 .tab-page .preview.stage-full, .tab-page .preview:fullscreen { display: grid; padding: 0; min-height: 0; height: 100%; z-index: 200; background: var(--sc-paper); }
 .tab-page .preview:is(.stage-full, :fullscreen) .stage-views > .tab-lane { flex: 1 1 auto; min-height: 240px; }
 

@@ -1,6 +1,7 @@
 /* TAB 跑道（transcribe/TabLane.tsx）。自成一份：/dev/tab-lane-game.html 單獨掛跑道時也要對。
    顏色只用 --sc-*；選擇器前面加 [data-score-inst]，不管載入順序都蓋得過 styles.css 的 .tab-lane。 */
-.tab-lane[data-score-inst] { border: 0; border-radius: 0; background: var(--sc-paper); color: var(--sc-ink); }
+/* 高度：字比以前大、多了一行「再來」，所以比原本的 300 高。/tab 會再拉到填滿畫面 */
+.tab-lane[data-score-inst] { height: 380px; border: 0; border-radius: 0; background: var(--sc-paper); color: var(--sc-ink); }
 .tab-lane[data-score-inst] .tab-lane-stage { overflow: hidden; }
 .tab-lane[data-score-inst] canvas { position: absolute; inset: 0; }
 

@@ -138,15 +138,30 @@ function barAt(bars: readonly number[], t: number): number {
   return lo - 1;
 }
 
+/** 字底下的紙：弦和判定線不從數字中間穿過去。跨在小節線（washX）上時左邊是紙、右邊是淡藍 */
+function plate(g: CanvasRenderingContext2D, c: LaneColors, washX: number, x: number, y: number, hw: number, hh: number) {
+  const l = x - hw;
+  const r = x + hw;
+  if (l < washX) {
+    g.fillStyle = c.paper;
+    g.fillRect(l, y - hh, Math.min(r, washX) - l, hh * 2);
+  }
+  if (r > washX) {
+    g.fillStyle = c.next;
+    const from = Math.max(l, washX);
+    g.fillRect(from, y - hh, r - from, hh * 2);
+  }
+}
+
 /** 畫一格。會更新 s.bar、s.turnedAt；回傳還有沒有動畫要接著畫 */
 export function paintLane(g: CanvasRenderingContext2D, s: LaneScene, now: number): boolean {
   const { w: W, h: H, colors: c, song, fit, hitX, pxPerSec: pps, gutter, strings } = s;
   const { top, gap, digit } = s.rows;
-  const yOf = (string: number) => top + (strings - 1 - string) * gap;
-  const xOf = (t: number) => hitX + (t - s.position) * pps;
+  const pos = s.position;
+  /** 0 弦（最粗）的 y；第 i 弦是 base - i * gap。時間 t 的 x 是 hitX + (t - pos) * pps。直接寫開，不每格建立函式 */
+  const base = top + (strings - 1) * gap;
   const tLeft = s.position - hitX / pps;
   const tRight = s.position + (W - hitX) / pps;
-  const linesBottom = top + (strings - 1) * gap;
   let moving = false;
 
   g.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
@@ -164,7 +179,7 @@ export function paintLane(g: CanvasRenderingContext2D, s: LaneScene, now: number
       s.bar = bar;
     }
     if (bar + 1 < bars.length) {
-      const target = Math.max(hitX, xOf(bars[bar + 1]) - s.barLead);
+      const target = Math.max(hitX, (hitX + (bars[bar + 1] - pos) * pps) - s.barLead);
       const p = Math.min(1, (now - s.turnedAt) / TURN_MS);
       const e = 1 - (1 - p) * (1 - p);
       washX = hitX + (target - hitX) * e;
@@ -179,11 +194,11 @@ export function paintLane(g: CanvasRenderingContext2D, s: LaneScene, now: number
     g.textAlign = 'left';
     g.textBaseline = 'alphabetic';
     for (let i = Math.max(0, barAt(bars, tLeft)); i < bars.length && bars[i] <= tRight + 1; i++) {
-      const x = xOf(bars[i]) - s.barLead;
+      const x = (hitX + (bars[i] - pos) * pps) - s.barLead;
       if (x < gutter || x > W) continue;
       if (i !== bar + 1) {
         g.fillStyle = c.rule;
-        g.fillRect(Math.round(x), top, 1.5, linesBottom - top);
+        g.fillRect(Math.round(x), top, 1.5, base - top);
       }
       g.fillStyle = c.ink2;
       g.fillText(num(i + 1), x + 6, H - 5);
@@ -194,7 +209,7 @@ export function paintLane(g: CanvasRenderingContext2D, s: LaneScene, now: number
   g.fillStyle = c.rule;
   for (let i = 0; i < strings; i++) {
     const th = s.guitar ? 1.4 + (strings - 1 - i) * 0.5 : 2;
-    g.fillRect(gutter, yOf(i) - th / 2, W - gutter, th);
+    g.fillRect(gutter, (base - i * gap) - th / 2, W - gutter, th);
   }
 
   // 判定線：樂器色，上面一個小三角
@@ -203,7 +218,7 @@ export function paintLane(g: CanvasRenderingContext2D, s: LaneScene, now: number
   const named = s.chords.length > 0;
   const lineTop = Math.max(named ? LANE_PAD_TOP - 5 : 16, top - gap * 0.62);
   g.fillStyle = c.inst;
-  g.fillRect(hitX - lineW / 2, lineTop, lineW, linesBottom + gap * 0.45 - lineTop);
+  g.fillRect(hitX - lineW / 2, lineTop, lineW, base + gap * 0.45 - lineTop);
   if (!named) {
     g.beginPath();
     g.moveTo(hitX - 10, lineTop - 12);
@@ -211,21 +226,6 @@ export function paintLane(g: CanvasRenderingContext2D, s: LaneScene, now: number
     g.lineTo(hitX, lineTop + 2);
     g.fill();
   }
-
-  /** 字底下的紙：弦和判定線不從數字中間穿過去。跨在小節線上時左邊是紙、右邊是淡藍 */
-  const plate = (x: number, y: number, hw: number, hh: number) => {
-    const l = x - hw;
-    const r = x + hw;
-    if (l < washX) {
-      g.fillStyle = c.paper;
-      g.fillRect(l, y - hh, Math.min(r, washX) - l, hh * 2);
-    }
-    if (r > washX) {
-      g.fillStyle = c.next;
-      const from = Math.max(l, washX);
-      g.fillRect(from, y - hh, r - from, hh * 2);
-    }
-  };
 
   // 下一小節的邊：在字的紙片下面，跨在邊上的字才看得清楚
   if (washX < W) {
@@ -245,14 +245,14 @@ export function paintLane(g: CanvasRenderingContext2D, s: LaneScene, now: number
     const n = notes[i];
     if (n.start > tRight) break;
     if (ends[i] < tLeft) continue;
-    const x0 = Math.max(gutter, xOf(n.start) + fit.size[i] * digitHalf(n.fret));
-    const x1 = xOf(ends[i]) - 6;
+    const x0 = Math.max(gutter, (hitX + (n.start - pos) * pps) + fit.size[i] * digitHalf(n.fret));
+    const x1 = (hitX + (ends[i] - pos) * pps) - 6;
     if (ends[i] - n.start < s.holdSec || x1 <= x0) continue;
     const past = steps !== null && p !== null && steps[i] >= 0 && steps[i] < p.idx;
     g.globalAlpha = past ? 0.4 : 1;
     g.fillStyle = c.ink2;
     const th = Math.max(4, gap * 0.06);
-    g.fillRect(x0, yOf(n.string) - th / 2, x1 - x0, th);
+    g.fillRect(x0, (base - n.string * gap) - th / 2, x1 - x0, th);
   }
   g.globalAlpha = 1;
 
@@ -261,7 +261,7 @@ export function paintLane(g: CanvasRenderingContext2D, s: LaneScene, now: number
     let fz = fit.size[i];
     if (n.start > tRight + (fz * 0.7) / pps) break;
     if (ends[i] < tLeft) continue;
-    const x0 = xOf(n.start);
+    const x0 = (hitX + (n.start - pos) * pps);
     const sounding = n.start <= s.position && ends[i] > s.position;
     const step = steps ? steps[i] : -1;
 
@@ -285,7 +285,7 @@ export function paintLane(g: CanvasRenderingContext2D, s: LaneScene, now: number
     if ((sounding || (target && !s.rhythm)) && x0 < hitX && !missed) {
       const j = fit.next[i];
       x = hitX;
-      if (j >= 0) x = Math.min(x, xOf(notes[j].start) - fz * (fit.badge[i] ? badgeX(n.fret) + 0.27 : digitHalf(n.fret)) - fit.size[j] * digitHalf(notes[j].fret) - 4);
+      if (j >= 0) x = Math.min(x, (hitX + (notes[j].start - pos) * pps) - fz * (fit.badge[i] ? badgeX(n.fret) + 0.27 : digitHalf(n.fret)) - fit.size[j] * digitHalf(notes[j].fret) - 4);
       x = Math.max(x, x0);
     }
     const past = x < hitX - 1 && !target;
@@ -297,10 +297,10 @@ export function paintLane(g: CanvasRenderingContext2D, s: LaneScene, now: number
     if (alpha <= 0.02) continue;
     if (x === hitX && (target || sounding) && (fit.next[i] < 0 || (notes[fit.next[i]].start - s.position) * pps > fz * 1.6)) fz = Math.min(fz * 1.12, digit * 1.05);
 
-    const y = yOf(n.string);
+    const y = (base - n.string * gap);
     const size = Math.round(fz);
     g.globalAlpha = 1;
-    plate(x, y, fz * (digitHalf(n.fret) + 0.05), Math.min(fz * 0.44, gap * 0.46));
+    plate(g, c, washX, x, y, fz * (digitHalf(n.fret) + 0.05), Math.min(fz * 0.44, gap * 0.46));
     if (target && s.waiting && !held) {
       // 正在等這個音：樂器色的圈慢慢呼吸
       g.globalAlpha = 0.45 + 0.55 * pulse;
@@ -346,11 +346,11 @@ export function paintLane(g: CanvasRenderingContext2D, s: LaneScene, now: number
   for (let i = 0; i < song.loose.length; i++) {
     const n = song.loose[i];
     if (n.start > tRight) break;
-    const x = xOf(n.start);
+    const x = (hitX + (n.start - pos) * pps);
     if (x < gutter + 12) continue;
     const r = Math.min(gap * 0.36, 22);
-    const y = yOf(n.string);
-    plate(x, y, r, r);
+    const y = (base - n.string * gap);
+    plate(g, c, washX, x, y, r, r);
     g.strokeStyle = c.ink2;
     g.lineWidth = 2;
     const k = r * 0.42;
@@ -376,7 +376,7 @@ export function paintLane(g: CanvasRenderingContext2D, s: LaneScene, now: number
       for (let i = first; i < notes.length && notes[i].start <= tRight; i++) {
         if (steps[i] !== fx.index) continue;
         g.beginPath();
-        g.arc(hitX, yOf(notes[i].string), Math.min(gap * 0.5, digit * 0.56) * (1 + grow), 0, TAU);
+        g.arc(hitX, (base - notes[i].string * gap), Math.min(gap * 0.5, digit * 0.56) * (1 + grow), 0, TAU);
         g.stroke();
       }
       g.globalAlpha = 1;
@@ -391,7 +391,7 @@ export function paintLane(g: CanvasRenderingContext2D, s: LaneScene, now: number
     for (let i = 0; i < s.chords.length; i++) {
       const m = s.chords[i];
       if (m.time > tRight + 1) break;
-      const x = xOf(m.time);
+      const x = (hitX + (m.time - pos) * pps);
       if (x < gutter + 14) continue;
       g.globalAlpha = x < hitX - 12 ? 0.4 : 1;
       g.fillText(m.name, x, LANE_PAD_TOP - 10);
