@@ -27,6 +27,7 @@ import {
   type ToleranceId,
 } from './listenTiming';
 import type { PlayEngine } from './playEngine';
+import type { RunReview } from './runReview';
 
 export type MicStatus = 'off' | 'starting' | 'on';
 
@@ -38,6 +39,8 @@ export type CalibrationState =
 export interface LastVerdict extends ChangeResult {
   /** 第幾次判斷（畫面用它重新播動畫） */
   seq: number;
+  /** 判斷出來的時刻（performance.now()）：太久以前的不再亮 */
+  at: number;
 }
 
 function loadCalibration(): LatencyCalibration | null {
@@ -75,8 +78,8 @@ export interface PracticeListen {
   registerChange(index: number, time: number): void;
   /** 跳拍、換速度、暫停：還沒判斷的都不算 */
   resetJudge(): void;
-  /** 取出這一輪的統計並歸零（存練習紀錄時） */
-  takeTally(): TimingTally;
+  /** 取出這一輪的統計與每一次換和弦的判定，然後歸零。統計存進練習紀錄，判定只給結果畫面用、不存 */
+  takeRun(): RunReview;
   /** 這一輪有沒有開過麥克風 */
   usedMic(): boolean;
   /** 也要原始取樣（不開麥克風；麥克風開著時才會收到）。回傳取消的函式 */
@@ -109,6 +112,8 @@ export function usePracticeListen(opts: {
   const token = useRef(0);
   const judge = useRef(new ChangeJudge());
   const tallyRef = useRef<TimingTally>(EMPTY_TALLY);
+  /** 這一輪每一次換和弦的判定（只在記憶體裡） */
+  const runRef = useRef<ChangeResult[]>([]);
   const usedRef = useRef(false);
   const seq = useRef(0);
   const calRef = useRef(calibration);
@@ -224,9 +229,10 @@ export function usePracticeListen(opts: {
       let t = tallyRef.current;
       for (const r of results) t = tally(t, r.verdict);
       tallyRef.current = t;
+      runRef.current.push(...results);
       setTally(t);
       const r = results[results.length - 1];
-      setLast({ ...r, seq: ++seq.current });
+      setLast({ ...r, seq: ++seq.current, at: performance.now() });
     }, 50);
     return () => window.clearInterval(id);
   }, [status, engine]);
@@ -242,12 +248,14 @@ export function usePracticeListen(opts: {
 
   const resetJudge = useCallback(() => judge.current.reset(), []);
 
-  const takeTally = useCallback(() => {
-    const t = tallyRef.current;
+  const takeRun = useCallback((): RunReview => {
+    const run = { tally: tallyRef.current, results: runRef.current };
     tallyRef.current = EMPTY_TALLY;
+    runRef.current = [];
     usedRef.current = !!handle.current;
     setTally(EMPTY_TALLY);
-    return t;
+    setLast(null);
+    return run;
   }, []);
 
   const usedMic = useCallback(() => usedRef.current, []);
@@ -315,7 +323,7 @@ export function usePracticeListen(opts: {
     cancelCalibration,
     registerChange,
     resetJudge,
-    takeTally,
+    takeRun,
     usedMic,
     tap,
   };
