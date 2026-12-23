@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { clampStageZoom, loadFallEffects, saveFallEffects, loadListenHand, loadRate, loadStageZoom, loadTranspose, loadVolume, saveListenHand, loadNoteNames, saveNoteNames, loadFocusFall, saveFocusFall } from './transportPrefs.ts';
+import { clampStageZoom, loadFallEffects, saveFallEffects, loadListenHand, loadRate, loadStageZoom, loadTranspose, loadVolume, saveListenHand, loadNoteNames, saveNoteNames, loadPracticeView, savePracticeView } from './transportPrefs.ts';
 
 test('沒記過速度、音量、移調時用原速、原音量、原調', () => {
   assert.equal(loadRate(), 1);
@@ -104,8 +104,8 @@ test('音名：沒記過是 off，只認 letter / solfege', () => {
   }
 });
 
-test('專注版面的瀑布：沒記過不顯示，記住上次的選擇，存不了也不會出錯', () => {
-  assert.equal(loadFocusFall(), false);
+test('練習畫面看什麼：沒記過是五線譜，記住上次的選擇，存不了也不會出錯', () => {
+  assert.equal(loadPracticeView(), 'staff');
   const store = new Map<string, string>();
   const prev = globalThis.localStorage;
   Object.defineProperty(globalThis, 'localStorage', {
@@ -116,12 +116,14 @@ test('專注版面的瀑布：沒記過不顯示，記住上次的選擇，存�
     },
   });
   try {
-    assert.equal(loadFocusFall(), false);
-    saveFocusFall(true);
+    assert.equal(loadPracticeView(), 'staff');
+    savePracticeView('both');
     assert.equal(store.get('yt2midi.focusWaterfall'), '1');
-    assert.equal(loadFocusFall(), true);
-    saveFocusFall(false);
-    assert.equal(loadFocusFall(), false);
+    assert.equal(loadPracticeView(), 'both');
+    savePracticeView('fall');
+    assert.equal(loadPracticeView(), 'fall');
+    savePracticeView('staff');
+    assert.equal(loadPracticeView(), 'staff');
     // 一般畫面的檢視開關不受影響
     assert.equal(store.has('yt2midi.previewViews'), false);
     Object.defineProperty(globalThis, 'localStorage', {
@@ -135,8 +137,8 @@ test('專注版面的瀑布：沒記過不顯示，記住上次的選擇，存�
         },
       },
     });
-    saveFocusFall(true);
-    assert.equal(loadFocusFall(), false);
+    savePracticeView('both');
+    assert.equal(loadPracticeView(), 'staff');
   } finally {
     if (prev === undefined) {
       Reflect.deleteProperty(globalThis, 'localStorage');

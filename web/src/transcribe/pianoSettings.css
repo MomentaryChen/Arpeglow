@@ -1,0 +1,152 @@
+/* 鋼琴練習的設定彈窗（PianoSettings）與暫停選單（PianoPause）。顏色只用 --sc-*。
+   選擇器前面都加 .pf-page：這個檔比 pianoFlow.css 早載入，同樣權重會輸。
+   手、節奏設定、自動加速、電腦發聲、練習人是共用元件，只在這裡面改樣子 */
+
+/* ── 設定彈窗：大小固定，換頁不跳；只有右邊的內容會捲 ── */
+.pf-page .pf-settings { overflow: hidden; }
+.pf-page .pf-settings .pf-dialog-in { display: flex; flex-direction: column; height: min(640px, calc(100dvh - 24px)); padding: 0; }
+.pf-page .pf-settings .pf-dialog-head { flex: none; margin: 0; padding: 12px 12px 12px 24px; border-bottom: 1px solid var(--sc-rule); }
+.pf-set-body { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: 176px minmax(0, 1fr); }
+.pf-settings .pf-tabs { display: flex; flex-direction: column; background: var(--sc-sheet2); overflow-y: auto; }
+.pf-page .pf-settings .pf-tabs button { flex: none; min-height: 56px; padding: 0 24px; border: 0; border-radius: 0; background: none; color: var(--sc-ink); font: inherit; font-size: 16px; text-align: left; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.pf-page .pf-settings .pf-tabs button[aria-selected='true'] { background: var(--sc-paper); font-weight: 700; color: var(--sc-inst); }
+.pf-page .pf-settings .pf-tabs button:focus-visible { outline-offset: -4px; }
+.pf-settings .pf-rows { min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 24px 24px; }
+
+.pf-settings .pf-row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px 20px; min-height: 64px; padding: 8px 0; box-sizing: border-box; border-bottom: 1px solid var(--sc-ghost); }
+.pf-settings .pf-row-text { flex: 1 1 0; min-width: 0; }
+.pf-settings .pf-row-name, .pf-settings .tool-label, .pf-settings .player-picker > label { font-size: 16px; font-weight: 600; color: var(--sc-ink); }
+.pf-settings .pf-row-hint { margin: 2px 0 0; font-size: 14px; line-height: 1.5; color: var(--sc-ink2); }
+.pf-settings .pf-row > :not(.pf-row-text, .pf-row-hint) { flex: none; }
+.pf-settings .pf-set-head { margin: 28px 0 4px; font-family: var(--pf-serif); font-size: 19px; }
+.pf-settings .pf-set-note { margin: 12px 0 0; padding: 14px 16px; background: var(--sc-hl); font-size: 15px; line-height: 1.6; }
+.pf-settings .pf-set-note p { margin: 0 0 12px; }
+.pf-settings .pf-row-end { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px 16px; }
+.pf-settings .pf-input-now { font-size: 17px; }
+
+/* 開關：滑塊加「開／關」字，不只靠顏色。整列都能點 */
+.pf-page .pf-settings input[type='checkbox'] { appearance: none; position: relative; z-index: 1; flex: none; width: 68px; height: 44px; margin: 0; background: none; cursor: pointer; }
+.pf-page .pf-settings input[type='checkbox']::before { content: '關'; position: absolute; inset: 6px 0; box-sizing: border-box; padding: 0 9px; border: 2px solid var(--sc-rule); background: var(--sc-paper); color: var(--sc-ink); font-size: 14px; font-weight: 700; line-height: 28px; text-align: right; }
+.pf-page .pf-settings input[type='checkbox']::after { content: ''; position: absolute; top: 11px; left: 5px; width: 26px; height: 22px; background: var(--sc-ink2); transition: transform 0.12s; }
+.pf-page .pf-settings input[type='checkbox']:checked::before { content: '開'; border-color: var(--sc-inst); background: var(--sc-inst); color: var(--sc-onhead); text-align: left; }
+.pf-page .pf-settings input[type='checkbox']:checked::after { transform: translateX(32px); background: var(--sc-onhead); }
+.pf-settings .pf-row-check label { cursor: pointer; }
+.pf-settings .pf-row-check label::after { content: ''; position: absolute; inset: 0; }
+
+/* 並排選項：一格一格的按鈕（aria-pressed）或單選鈕（共用元件的 toggle-group）長一樣 */
+.pf-settings .pf-seg, .pf-page .pf-settings .toggle-group { display: inline-flex; flex-wrap: wrap; gap: 0; padding: 0; border: 1px solid var(--sc-rule); border-radius: 0; background: var(--sc-paper); }
+.pf-page .pf-settings .pf-seg button, .pf-page .pf-settings .toggle-group label { position: relative; display: flex; flex: 1 0 auto; align-items: center; justify-content: center; min-width: 48px; min-height: 46px; padding: 0 14px; box-sizing: border-box; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--sc-ink); font: inherit; font-size: 15px; white-space: nowrap; cursor: pointer; touch-action: manipulation; }
+.pf-page .pf-settings .pf-seg button + button, .pf-page .pf-settings .toggle-group label + label { border-left: 1px solid var(--sc-rule); }
+.pf-page .pf-settings .pf-seg button[aria-pressed='true'], .pf-page .pf-settings .toggle-group label:has(input:checked) { background: var(--sc-inst); color: var(--sc-onhead); font-weight: 700; }
+.pf-page :is(.pf-settings, .pf-pause) .toggle-group input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.pf-page .pf-settings .toggle-group label:has(:focus-visible) { outline: 3px solid var(--sc-blue); outline-offset: 2px; z-index: 1; }
+
+.pf-settings .pf-range { display: flex; align-items: center; gap: 12px; width: min(320px, 55%); }
+.pf-settings .pf-range input { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--sc-inst); cursor: pointer; }
+.pf-settings .pf-range b { width: 3em; text-align: right; font-variant-numeric: tabular-nums; }
+.pf-page .pf-settings :is(select, .player-picker input) { min-height: 48px; max-width: 100%; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--sc-rule); border-radius: 0; background: var(--sc-paper); color: var(--sc-ink); font: inherit; font-size: 16px; }
+.pf-page .pf-settings .btn { min-height: 48px; padding: 0 16px; border: 1px solid var(--sc-rule); border-radius: 0; background: var(--sc-paper); color: var(--sc-ink); font: inherit; font-size: 15px; font-weight: 600; }
+.pf-page .pf-settings .btn:hover { background: var(--sc-hl); }
+
+/* 整列就是一個共用元件：名字靠左、控制項靠右，說明在下面 */
+.pf-settings .pf-row-own { flex-wrap: wrap; align-content: center; }
+.pf-page .pf-settings .pf-row-own > :is(.setup-pair, .coach-toggle, .player-picker) { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; font-size: 16px; font-weight: 600; }
+.pf-settings .pf-row-own > .pf-row-hint { flex: 1 1 100%; margin: -8px 0 0; }
+.pf-page .pf-settings .pf-row-own > .coach-toggle, .pf-page .pf-settings .pf-row-tools > label { flex-direction: row-reverse; cursor: pointer; }
+.pf-settings .pf-row-own:has(.coach-toggle) > .pf-row-hint, .pf-settings .pf-row-tools > .pf-row-hint { padding-right: 88px; }
+.pf-settings .player-picker > label { margin-right: auto; }
+.pf-settings .player-picker .error-text { flex: 1 1 100%; color: var(--sc-ink); font-size: 14px; }
+.pf-settings .player-picker input { flex: 1 1 12em; font-weight: 400; }
+.pf-page .pf-settings .pf-row-tools > label { order: 1; flex: 1 1 100%; display: flex; align-items: center; justify-content: space-between; font-size: 16px; font-weight: 600; }
+.pf-settings .pf-row-tools > .pf-row-hint { order: 2; }
+.pf-page .pf-settings .pedal-indicator { order: 3; margin-top: 8px; padding: 4px 10px; border: 1px solid var(--sc-rule); border-radius: 0; color: var(--sc-ink); font-size: 14px; }
+
+/* 考（節奏）：判定、伴奏、延遲各一列，說明插在各自的下面 */
+.pf-settings .pf-exam { display: flex; flex-direction: column; }
+.pf-page .pf-settings .pf-exam .practice-setup { display: contents; }
+.pf-page .pf-settings .pf-exam .setup-pair { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding-top: 10px; white-space: normal; }
+.pf-settings .pf-exam .setup-pair:nth-child(1) { order: 1; }
+.pf-settings .pf-exam .setup-pair:nth-child(2) { order: 3; }
+.pf-settings .pf-exam .setup-pair:nth-child(3) { order: 5; }
+.pf-settings .pf-exam > .pf-row-hint { margin-top: -4px; padding-bottom: 10px; border-bottom: 1px solid var(--sc-ghost); }
+.pf-settings .pf-exam > .pf-row-hint:nth-of-type(1) { order: 2; }
+.pf-settings .pf-exam > .pf-row-hint:nth-of-type(2) { order: 4; }
+.pf-settings .pf-exam > .pf-row-hint:nth-of-type(3) { order: 6; border: 0; }
+.pf-settings .rhythm-latency .small { font-size: 15px; }
+.pf-settings .rhythm-latency .small:not(.calibration-status) { flex: 1 1 0; min-width: 7em; text-align: right; }
+.pf-settings .rhythm-latency .muted { color: var(--sc-ink2); }
+.pf-page .pf-settings .calibration-status { margin-bottom: 10px; scroll-margin-bottom: 24px; flex: 1 1 100%; padding: 12px 16px; box-sizing: border-box; background: var(--sc-hl); color: var(--sc-ink); font-size: 18px; font-weight: 600; line-height: 1.5; font-variant-numeric: tabular-nums; }
+
+/* ── 暫停選單：練習畫面最下面的控制列，貼齊螢幕邊 ── */
+.pf-pause {
+  --pf-side: 16px;
+  flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  margin: 8px calc(-16px - env(safe-area-inset-right)) calc(-10px - env(safe-area-inset-bottom)) calc(-16px - env(safe-area-inset-left));
+  padding: 14px calc(var(--pf-side) + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(var(--pf-side) + env(safe-area-inset-left));
+  background: var(--sc-bar-bg); color: var(--sc-bar-fg);
+}
+.pf-pause-go { display: flex; align-items: center; gap: 16px; margin-right: auto; }
+.pf-pause-where { margin: 0; font-size: 15px; font-variant-numeric: tabular-nums; }
+.pf-pause-where small { display: block; font-size: 14px; }
+.pf-page .pf-pause .pf-btn { min-height: 48px; padding: 0 16px; border-color: var(--sc-bar-line); background: none; color: var(--sc-bar-fg); white-space: nowrap; }
+.pf-page .pf-pause .pf-main { min-height: 64px; padding: 0 28px; border-color: var(--sc-go); background: var(--sc-go); color: var(--sc-gofg); font-size: 20px; font-weight: 700; }
+.pf-page .pf-pause .pf-main:hover:not(:disabled) { background: var(--sc-go); }
+.pf-page .pf-pause .pf-btn:not(.pf-main):hover:not(:disabled) { background: none; }
+@media (hover: hover) {
+  .pf-page .pf-pause .pf-btn:not(.pf-main):hover:not(:disabled) { background: var(--sc-bar-fg); color: var(--sc-bar-bg); }
+}
+.pf-page .pf-pause .pf-pause-leave { border-color: transparent; font-weight: 400; }
+.pf-page .pf-pause button:focus-visible, .pf-page .pf-pause .toggle-group label:has(:focus-visible) { outline: 3px solid var(--sc-bar-fg); outline-offset: 3px; z-index: 1; }
+.pf-pause-more { flex: 1 1 100%; display: flex; gap: 12px; }
+.pf-pause-more .pf-pause-leave:nth-last-child(2) { margin-left: auto; }
+.pf-pause .setup-pair { display: flex; gap: 10px; }
+.pf-pause .tool-label { color: var(--sc-bar-fg); font-size: 15px; }
+.pf-page .pf-pause .toggle-group { display: flex; flex: 1; gap: 0; padding: 0; border: 1px solid var(--sc-bar-line); border-radius: 0; background: none; }
+.pf-page .pf-pause .toggle-group label { position: relative; flex: 1; justify-content: center; min-width: 60px; min-height: 46px; padding: 0 10px; box-sizing: border-box; border-radius: 0; background: none; box-shadow: none; color: var(--sc-bar-fg); font-size: 16px; touch-action: manipulation; }
+.pf-page .pf-pause .toggle-group label + label { border-left: 1px solid var(--sc-bar-line); }
+.pf-page .pf-pause .toggle-group label:has(input:checked) { background: var(--sc-bar-fg); color: var(--sc-bar-bg); font-weight: 700; }
+.pf-page .pf-pause .pf-stepper { border-color: var(--sc-bar-line); justify-content: space-between; }
+.pf-page .pf-pause .pf-stepper button { color: var(--sc-bar-fg); }
+
+/* 直放平板：繼續自己一列，手、速度、循環一列 */
+@media (min-width: 601px) and (max-width: 1000px) and (min-height: 501px) {
+  .pf-pause-go { flex: 1 1 100%; }
+  .pf-page .pf-pause .pf-main { min-width: 260px; }
+  .pf-pause-hand { flex: 1 1 auto; }
+  .pf-pause-loop { flex: 1 1 auto; }
+}
+/* 手機橫放：縮一點，兩列放完，鍵盤收起來讓位給譜 */
+@media (max-height: 500px) {
+  .pf-page .pf-settings .pf-dialog-head { padding: 2px 4px 2px 20px; }
+  .pf-page .pf-settings .pf-dialog-head h2 { font-size: 20px; }
+  .pf-page .pf-settings .pf-tabs button { min-height: 48px; }
+  .pf-pause { gap: 8px 10px; margin-top: 2px; padding-top: 8px; padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+  .pf-page .pf-pause .pf-main { min-height: 48px; padding: 0 18px; font-size: 18px; }
+  .pf-page .pf-pause .pf-btn:not(.pf-main) { min-height: 44px; padding: 0 12px; }
+  .pf-page .pf-pause .toggle-group label { min-width: 52px; min-height: 44px; }
+  .pf-page .pf-pause .pf-stepper button { width: 44px; min-height: 44px; }
+  .pf-pause-where, .pf-pause .tool-label { display: none; }
+  .pf-stage:has(.pf-pause) .kbd-strip { display: none; }
+}
+@media (max-width: 600px) {
+  .pf-set-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .pf-settings .pf-tabs { flex-direction: row; overflow: visible; }
+  .pf-page .pf-settings .pf-tabs button { flex: 1 1 auto; min-height: 48px; padding: 0 6px; font-size: 15px; text-align: center; white-space: nowrap; }
+  .pf-page .pf-settings .pf-dialog-head { padding-left: 16px; }
+  .pf-settings .pf-rows { padding: 4px 16px 20px; }
+  .pf-settings .pf-row:has(> .pf-seg) { flex-wrap: wrap; }
+  .pf-settings .pf-row:has(> .pf-seg) > .pf-row-text { flex: 1 1 100%; }
+  /* 延遲的說明很長：放到按鈕下面自己一行 */
+  .pf-page .pf-settings .rhythm-latency .small:not(.calibration-status) { order: 1; flex: 1 1 100%; text-align: left; }
+  .pf-page .pf-settings .calibration-status { order: 2; }
+  .pf-pause { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+  .pf-pause-go, .pf-pause-hand { grid-column: 1 / -1; }
+  .pf-pause-go { margin: 0; }
+  .pf-page .pf-pause .pf-main { flex: 1; min-height: 60px; padding: 0 12px; }
+  .pf-pause-more { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .pf-page .pf-pause .pf-pause-loop { padding: 0 6px; font-size: 15px; white-space: normal; line-height: 1.3; word-break: keep-all; text-wrap: balance; }
+  .pf-pause .pf-stepper b { min-width: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pf-page .pf-settings input[type='checkbox']::after { transition: none; }
+}

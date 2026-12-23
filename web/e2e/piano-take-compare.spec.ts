@@ -7,7 +7,7 @@
  */
 import tonejs from '@tonejs/midi';
 import type { Page } from '@playwright/test';
-import { connectMockPiano, expect, test, mockPianoApi, startAsPiano, learnButton, testButton } from './piano-helpers';
+import { connectMockPiano, expect, learnButton, mockPianoApi, startAsPiano, test, testButton } from './piano-helpers';
 
 const { Midi } = tonejs;
 
@@ -33,7 +33,7 @@ function pedalFixture(): Buffer {
   return Buffer.from(midi.toArray());
 }
 
-const bar = (page: Page) => page.getByRole('group', { name: '跟彈練習' });
+const bar = (page: Page) => page.getByTestId('practice-stage');
 const result = (page: Page) => page.locator('.practice-result');
 
 async function openWithMidiMock(page: Page) {
@@ -44,10 +44,11 @@ async function openWithMidiMock(page: Page) {
       localStorage.setItem('yt2midi.pianoLatency', JSON.stringify({ ms: 0, spreadMs: 0, used: 8, at: 1 }));
     } catch {}
   });
+  await page.addInitScript(() => localStorage.setItem('yt2midi.previewViews', '["fall"]'));
   await page.goto('/midi?midimock');
-  await expect(page.locator('.song-stage .midi-info .count')).toContainText('歡樂頌');
-  await page.locator('.song-picker .dropzone input[type=file]').setInputFiles({ name: 'pedal-song.mid', mimeType: 'audio/midi', buffer: pedalFixture() });
-  await expect(page.locator('.song-stage .midi-info .count')).toHaveText('pedal-song');
+  await expect(page.getByTestId('continue-song')).toContainText('歡樂頌');
+  await page.getByTestId('midi-file').setInputFiles({ name: 'pedal-song.mid', mimeType: 'audio/midi', buffer: pedalFixture() });
+  await expect(page.getByTestId('song-title')).toHaveText('pedal-song');
 
   await connectMockPiano(page);
 
@@ -86,7 +87,7 @@ test('節奏模式彈完看對照：準、晚了、早了、漏彈、多彈都�
   await expect(page.locator('.fall')).toHaveAttribute('data-pedal-spans', '1');
 
   await testButton(page).click();
-  await expect(bar(page)).toContainText('跟彈練習（節奏）');
+  await expect(bar(page)).toContainText('考（節奏）');
   const pedal = bar(page).locator('.pedal-indicator');
   await expect(pedal).toHaveText('踏板放開');
 
@@ -131,7 +132,7 @@ test('節奏模式彈完看對照：準、晚了、早了、漏彈、多彈都�
   // 對照圖從 0 秒開始（第一組 0 秒減 0.5 秒，不小於 0），左邊音名欄 34 px、每秒 120 px
   await canvas.click({ position: { x: 34 + 1.55 * 120, y: box.height / 2 } });
   await expect(result(page)).toHaveCount(0);
-  await expect(page.locator('.loop-marks button.on').first()).toContainText('A 0:01');
+  await expect(bar(page)).toContainText('循環第 1–');
 
   // 對照只在記憶體：沒有送到伺服器
   expect(calls.sessions).toHaveLength(0);
@@ -142,8 +143,8 @@ test('等待模式彈完也能看對照：彈對的是綠色，錯音是多彈',
   await startAsPiano(page, { input: 'midi' });
   await openWithMidiMock(page);
   await learnButton(page).click();
-  await expect(bar(page)).not.toContainText('（節奏）');
-  const hint = bar(page).locator('.practice-hint');
+  await expect(bar(page)).toContainText('學（等待）');
+  const hint = page.locator('.practice-caption');
   const send = (d: number[]) => page.evaluate((d) => (window as unknown as { midiMock: { send(d: number[]): void } }).midiMock.send(d), d);
   for (const [pitch, wrong] of [
     [60, 0],

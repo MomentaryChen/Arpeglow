@@ -9,9 +9,16 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('簡潔特效：預設關，勾選後瀑布改簡潔並記在瀏覽器', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('yt2midi.previewViews', '["fall"]'));
   await page.goto('/midi');
+  await page.getByTestId('continue-song').click();
+  const settings = async () => {
+    await page.getByRole('button', { name: '練習設定' }).click();
+    await page.getByRole('tab', { name: '畫面' }).click();
+  };
   const fall = page.locator('.fall');
   await expect(fall).toBeVisible({ timeout: 20_000 });
+  await settings();
   const toggle = page.getByRole('checkbox', { name: /簡潔特效/ });
   await expect(toggle).not.toBeChecked();
   await expect(fall).toHaveAttribute('data-quality', 'full');
@@ -19,7 +26,7 @@ test('簡潔特效：預設關，勾選後瀑布改簡潔並記在瀏覽器', as
   if (process.env.WATERFALL_SHOTS) {
     for (const width of [1280, 360]) {
       await page.setViewportSize({ width, height: 900 });
-      await page.locator('.view-bar').screenshot({ path: `${process.env.WATERFALL_SHOTS}/toggle-${width}.png` });
+      await page.getByRole('dialog', { name: '練習設定' }).screenshot({ path: `${process.env.WATERFALL_SHOTS}/toggle-${width}.png` });
     }
     await page.setViewportSize({ width: 1280, height: 720 });
   }
@@ -28,7 +35,9 @@ test('簡潔特效：預設關，勾選後瀑布改簡潔並記在瀏覽器', as
   expect(await page.evaluate(() => localStorage.getItem('yt2midi.fallEffects'))).toBe('simple');
 
   await page.reload();
+  await page.getByTestId('continue-song').click();
   await expect(page.locator('.fall')).toHaveAttribute('data-quality', 'simple', { timeout: 20_000 });
+  await settings();
   await expect(page.getByRole('checkbox', { name: /簡潔特效/ })).toBeChecked();
 
   // 取消勾選：記成 full（之後不再自動降級）
@@ -45,9 +54,9 @@ test('吉他模式用 TAB 捲軸，不顯示簡潔特效開關', async ({ page }
 });
 
 async function openDense(page: import('@playwright/test').Page) {
+  await page.addInitScript(() => localStorage.setItem('yt2midi.previewViews', '["fall"]'));
   await page.goto('/midi');
-  await expect(page.locator('.fall canvas')).toBeVisible({ timeout: 20_000 });
-  await page.locator('.song-picker input[type=file][accept^=".mid"]').setInputFiles({ name: 'dense.mid', mimeType: 'audio/midi', buffer: denseMidi() });
+  await page.getByTestId('midi-file').setInputFiles({ name: 'dense.mid', mimeType: 'audio/midi', buffer: denseMidi() });
   await expect(page.getByText(/12,800 個音符/)).toBeVisible();
 }
 
@@ -91,8 +100,9 @@ test('畫面太慢（每格固定多 40 ms）時自動改簡潔特效，只記�
   await expect(page.locator('.fall')).toHaveAttribute('data-quality', 'simple', { timeout: 20_000 });
   await slowFrames(page, 0);
   await page.getByRole('button', { name: '暫停' }).click();
-  const toggle = page.getByRole('checkbox', { name: /簡潔特效/ });
-  await expect(toggle).toBeChecked();
-  await expect(page.locator('.fall-fx')).toContainText('自動');
+  await page.getByRole('button', { name: '練習設定' }).click();
+  await page.getByRole('tab', { name: '畫面' }).click();
+  await expect(page.getByRole('checkbox', { name: /簡潔特效/ })).toBeChecked();
+  await expect(page.getByRole('dialog', { name: '練習設定' })).toContainText('自動');
   expect(await page.evaluate(() => localStorage.getItem('yt2midi.fallEffects'))).toBeNull();
 });
