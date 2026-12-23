@@ -4,7 +4,7 @@ The three short clips on `/intro` live in this folder and are not built into the
 
 | File | Shows |
 |---|---|
-| `practice.mp4` | Practice: the Ode to Joy demo on `/midi`, waterfall and lit keys, then the scrolling staff (五線譜) |
+| `practice.mp4` | Practice: open the Ode to Joy demo from the library on `/midi`, listen on the song page, play six notes in 「學（等待）」 (learn, wait mode) on the full-screen staff, then pause |
 | `search.mp4` | Search: type a title, filter to 「有 MIDI 連結」 (has a MIDI link), open a video with its MIDI and download links |
 | `transcribe.mp4` | Audio to MIDI: drop an audio file, transcribe, play the result with the original audio |
 
@@ -16,6 +16,6 @@ Each `.jpg` with the same name is the poster frame shown before playback. To upd
 
 - `web/demo/record.demo.ts` drives the pages and notes which parts of each recording to keep; `web/demo/encode.mjs` cuts and encodes them. The raw recordings go to `web/demo/out/` (ignored by git).
 - The search clip uses real results: `/api` requests are forwarded to `DEMO_API` (default: the public demo site), and `/api/track` is not sent. The YouTube player is shown as the video's thumbnail, because the embedded player does not play in the recording browser.
-- The practice clip follows the piano practice flow (library, song page, full-screen practice, pause menu) and plays the on-screen keyboard. The committed clips still show the older screens and need to be recorded again.
+- The practice clip follows the piano practice flow (library, song page, full-screen practice, pause menu) and plays the on-screen keyboard.
 - The transcription clip runs Basic Pitch on a synthesized piano recording of Ode to Joy.
 - Re-record one clip with `pnpm --filter ./web exec playwright test -c demo/playwright.config.ts -g search`, then `node demo/encode.mjs search` from `web/`.
