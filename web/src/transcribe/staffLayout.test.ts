@@ -4,13 +4,15 @@ import { staffStep } from '@arpeglow/midi-core/score'; // pragma: allowlist secr
 import {
   DEFAULT_STAVE_GAP,
   FULL_SCORE_STAVE_GAP,
+  STRIP_INNER_PAD,
   STRIP_SCALE,
   grandStaffExtent,
-  FOCUS_BOTTOM_PAD,
+  FOCUS_PADS,
   FOCUS_STAFF_MAX_SCALE,
   focusPxPerSec,
   shortNoteGap,
   staffBoxScale,
+  stripExtent,
   stripGeometry,
   type StripGeometry,
 } from './staffLayout.ts';
@@ -45,28 +47,38 @@ function legacyFullScore(treble: readonly number[], bass: readonly number[], fif
   };
 }
 
+interface Ev {
+  start: number;
+  dur: number;
+  pitches: number[];
+}
+const ev = (start: number, dur: number, pitches: number[]): Ev => ({ start, dur, pitches });
+
 function noteY(geo: StripGeometry, step: number, staff: 'treble' | 'bass') {
   if (staff === 'treble') return geo.trebleY + 40 - (step - 38) * 5;
   return geo.bassY + 80 + (18 - step) * 5;
 }
 
+/** 捲動譜的距離，只看音高（不看和弦的符桿） */
+const stripOf = (treble: number[], bass: number[]) => grandStaffExtent(treble, bass, 0, DEFAULT_STAVE_GAP, STRIP_INNER_PAD);
+
 describe('大譜表的垂直空間', () => {
-  test('音域正常的 C 大調音階維持原本 90 的間距，捲動譜的位置也不變', () => {
-    const e = grandStaffExtent(SCALE_TREBLE, SCALE_BASS, 0);
+  test('音域正常的 C 大調音階：兩行譜線之間空 70（七個線距），比一行譜本身（40）寬', () => {
+    const e = stripOf(SCALE_TREBLE, SCALE_BASS);
     assert.equal(e.gap, DEFAULT_STAVE_GAP);
     const g = stripGeometry(e);
     assert.equal(g.trebleY, 0);
-    assert.equal(g.bassY, 90);
+    assert.equal(g.bassY, 110);
     assert.equal(g.numberY, 11);
     assert.equal(g.height, Math.round(240 * STRIP_SCALE));
     assert.ok(g.staffLineYs[5] > g.staffLineYs[4], '兩行譜線沒有疊在一起');
-    const opening = g.staffLineYs[5] - g.staffLineYs[4];
-    assert.ok(opening < 80, `音域正常不要空出一大段：${opening}px`);
+    const opening = (g.staffLineYs[5] - g.staffLineYs[4]) / STRIP_SCALE;
+    assert.ok(Math.abs(opening - 70) <= 1, `opening=${opening}`);
   });
 
   test('很高的音把 above 加大，符頭仍在譜面裡', () => {
-    const mid = grandStaffExtent(SCALE_TREBLE, SCALE_BASS, 0);
-    const high = grandStaffExtent([96], [], 0); // C7
+    const mid = stripOf(SCALE_TREBLE, SCALE_BASS);
+    const high = stripOf([96], []); // C7
     assert.ok(high.above > mid.above);
     const g = stripGeometry(high);
     assert.ok(g.trebleY > 0);
@@ -77,8 +89,8 @@ describe('大譜表的垂直空間', () => {
   });
 
   test('很低的音把 below 加大，符頭仍在譜面裡', () => {
-    const mid = grandStaffExtent(SCALE_TREBLE, SCALE_BASS, 0);
-    const low = grandStaffExtent([], [21], 0); // A0
+    const mid = stripOf(SCALE_TREBLE, SCALE_BASS);
+    const low = stripOf([], [21]); // A0
     assert.ok(low.below > mid.below);
     const g = stripGeometry(low);
     assert.ok(g.height > Math.round(240 * STRIP_SCALE));
@@ -87,13 +99,13 @@ describe('大譜表的垂直空間', () => {
     assert.ok(y * STRIP_SCALE < g.height, `符頭低過譜面 y=${y} height=${g.height}`);
   });
 
-  test('兩行中間的加線放不下時才把 gap 撐開；中央 C 一條加線維持 90', () => {
-    const middleC = grandStaffExtent([60], [], 0);
-    assert.equal(middleC.gap, 90);
-    // F3 在高音譜底下三條加線，原本 50 單位的縫放不下
-    const ledgers = grandStaffExtent([53], [], 0);
-    assert.ok(ledgers.gap > 90, `gap=${ledgers.gap}`);
-    const wide = grandStaffExtent([48], [72], 0); // 高音譜上的 C3、低音譜上的 C5
+  test('兩行中間的加線放不下時才把 gap 撐開；中央 C 一條加線維持最小的距離', () => {
+    const middleC = stripOf([60], []);
+    assert.equal(middleC.gap, DEFAULT_STAVE_GAP);
+    // C3 在高音譜底下五條加線，70 單位的縫放不下
+    const ledgers = stripOf([48], []);
+    assert.ok(ledgers.gap > DEFAULT_STAVE_GAP, `gap=${ledgers.gap}`);
+    const wide = stripOf([48], [72]); // 高音譜上的 C3、低音譜上的 C5
     assert.ok(wide.gap > ledgers.gap);
     const g = stripGeometry(wide);
     assert.ok(g.bassY - g.trebleY >= wide.gap);
@@ -118,17 +130,53 @@ describe('大譜表的垂直空間', () => {
     assert.ok(small < 1 && small >= 0.38, `scale=${small}`);
   });
 
-  test('專注版面：低音譜下面只留播放線的尾巴，加線、指法多的時候照樣撐開', () => {
-    const plain = grandStaffExtent([67], [48], 0);
+  test('捲動譜：中間有加線的曲子也比全譜多空 20，不是只有音域正常的曲子才變寬', () => {
+    // 右手彈到 F3、左手彈到 E4（常見的流行歌改編）
+    const treble = [ev(0, 4, [53, 57])];
+    const bass = [ev(0, 4, [57, 64])];
+    const strip = stripExtent([{ start: 0, den: 4, treble, bass }], 0);
+    const full = grandStaffExtent([53, 57], [57, 64], 0, FULL_SCORE_STAVE_GAP);
+    assert.equal(full.gap, 114);
+    assert.equal(strip.gap, 134);
+  });
+
+  test('捲動譜：和弦、符槓的符桿要的空間另外算', () => {
+    const measure = (treble: Ev[], bass: Ev[]) => stripExtent([{ start: 0, den: 4, treble, bass }], 0);
+    // C4＋E5：平均在中線下，符桿從 E5（最上面一間）往上 7 級，超出第一條線 6 級
+    assert.equal(measure([ev(0, 4, [60, 76])], []).stemAbove, 6 * 5 + 4);
+    // 一樣的兩個音分成兩拍：E5 自己符桿朝下，上面不用留
+    assert.ok(measure([ev(0, 4, [60]), ev(4, 4, [76])], []).stemAbove! <= 4 + 5);
+    // 同一拍的兩個八分音符連成一條符槓，方向一樣，又要留
+    assert.equal(measure([ev(0, 2, [60]), ev(2, 2, [76])], []).stemAbove, 6 * 5 + 4);
+    // 低音譜反過來：G2＋A3 平均在中線上，符桿朝下
+    assert.equal(measure([], [ev(0, 4, [43, 57])]).stemBelow, 7 * 5 + 4);
+  });
+
+  test('專注版面：上下的留白讓給兩行中間，加線、指法多的時候照樣撐開', () => {
+    const plain = stripOf([67], [48]);
     const normal = stripGeometry(plain);
-    const focus = stripGeometry(plain, STRIP_SCALE, FOCUS_BOTTOM_PAD);
-    assert.equal(normal.height, 276);
+    const focus = stripGeometry(plain, STRIP_SCALE, FOCUS_PADS);
     assert.ok(focus.height < normal.height - 30, `focus=${focus.height}`);
-    // 譜線的位置不變，只有底下變矮
-    assert.deepEqual(focus.staffLineYs, normal.staffLineYs);
+    // 兩行的距離不變，只有上下變矮；播放線的頭尾都還在譜裡
+    assert.equal(focus.bassY - focus.trebleY, normal.bassY - normal.trebleY);
+    assert.ok(focus.cursorTop >= 0);
     assert.ok(focus.cursorTop + focus.cursorHeight <= focus.height);
-    const low = { ...plain, below: 90 };
-    assert.equal(stripGeometry(low, STRIP_SCALE, FOCUS_BOTTOM_PAD).height, stripGeometry(low).height);
+    const inUnits = (g: StripGeometry) => Math.round(g.height / STRIP_SCALE - g.bassBottom);
+    assert.equal(inUnits(stripGeometry({ ...plain, below: 90 }, STRIP_SCALE, FOCUS_PADS)), 90);
+    // 很長的符桿不把整張譜一直縮小；一般版面照實留
+    const stems = { ...plain, stemAbove: 60, stemBelow: 60 };
+    assert.equal(stripGeometry(stems, STRIP_SCALE, FOCUS_PADS).trebleTop, 40);
+    assert.equal(inUnits(stripGeometry(stems, STRIP_SCALE, FOCUS_PADS)), 36);
+    assert.equal(stripGeometry(stems).trebleTop, 60);
+    assert.equal(inUnits(stripGeometry(stems)), 60);
+  });
+
+  test('最高的音不會壓到小節號', () => {
+    for (const p of [77, 81, 84, 88, 96]) {
+      const g = stripGeometry(stripExtent([{ start: 0, den: 4, treble: [ev(0, 4, [p])], bass: [] }], 0), STRIP_SCALE, FOCUS_PADS);
+      const headTop = noteY(g, staffStep(p, 0), 'treble') - 5;
+      assert.ok(headTop >= g.numberY, `${p}: 符頭 ${headTop}、小節號 ${g.numberY}`);
+    }
   });
 
   test('專注版面的橫向疏密：看得到大約 5–6 拍，密的曲子不讓音符擠在一起', () => {
