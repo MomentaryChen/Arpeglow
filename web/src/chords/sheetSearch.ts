@@ -3,6 +3,7 @@
  */
 import { convertChordsOverLyrics, convertMetaLines, looksLikeChordsOverLyrics } from '@arpeglow/midi-core/chordsOverLyrics';
 import { parseChordSheet } from '@arpeglow/midi-core/chordSheet';
+import type { IconName } from '../components/Icon';
 import type { SheetKind, SheetLink, SheetTier, VideoChords, VideoResult } from '../types';
 
 /** 這部影片拿到譜的難易度；舊資料沒有 sheetTier 時，說明裡有和弦就當 1，其他當沒有附譜 */
@@ -73,13 +74,13 @@ export const SHEET_KIND_LABEL: Record<SheetKind, string> = {
   unknown: '連結',
 };
 
-export const SHEET_KIND_ICON: Record<SheetKind, string> = {
-  chords: '🎸',
-  tab: '🎼',
-  pdf: '📄',
-  cloud: '☁️',
-  site: '🌐',
-  unknown: '🔗',
+export const SHEET_KIND_ICON: Record<SheetKind, IconName> = {
+  chords: 'neck',
+  tab: 'score',
+  pdf: 'file',
+  cloud: 'cloud',
+  site: 'globe',
+  unknown: 'link',
 };
 
 /** 常見的短網址與連結整理服務：看不出真正的目的地 */
