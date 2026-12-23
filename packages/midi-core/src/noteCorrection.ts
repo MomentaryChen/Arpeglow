@@ -4,7 +4,7 @@
  * 使用者貼 prompt 到自己的 AI、或用 API key 直接呼叫，都走這裡。聊天視窗沒辦法強制 AI 照格式回，
  * 所以把關的是 parseReply 與 checkEdits，不是 prompt。
  *
- * AI 只能刪音、從候選音補音、指定左右手，不能自己填音高或時間。
+ * AI 只能刪音、從候選音補音，不能自己填音高或時間。
  * 編號是音在 notes / candidates 裡的位置（候選音前面加 c），整首曲子共用，分段時不重編。
  */
 import type { Note } from './note';
@@ -32,11 +32,9 @@ export interface CorrectionInput {
   source?: 'piano' | 'guitar' | 'other';
 }
 
-export type Hand = 'left' | 'right';
 export type Edit =
   | { op: 'delete'; id: number; reason: string }
-  | { op: 'add'; candidate: number; reason: string }
-  | { op: 'hand'; id: number; hand: Hand; reason: string };
+  | { op: 'add'; candidate: number; reason: string };
 
 /** 一段：notes、candidates 的 [from, to) */
 export interface CorrectionPart {
@@ -63,13 +61,14 @@ export function correctionSongId(input: CorrectionInput): string {
   return (h >>> 0).toString(16).padStart(8, '0');
 }
 
-/** 依時間切段，每段不超過 maxRows 列；同時開始的音（50 ms 內）不拆開 */
+/** 依時間切段，每段不超過 maxRows 列、大小盡量平均；同時開始的音（50 ms 內）不拆開 */
 export function correctionParts(input: CorrectionInput, maxRows = MAX_PART_ROWS): CorrectionPart[] {
   const rows = [...input.notes.map((n) => ({ t: n.start, c: 0 })), ...input.candidates.map((n) => ({ t: n.start, c: 1 }))].sort((a, b) => a.t - b.t);
   const parts: CorrectionPart[] = [];
   const at = [0, 0];
   for (let from = 0; from < rows.length; ) {
-    let to = Math.min(rows.length, from + maxRows);
+    const left = rows.length - from;
+    let to = from + Math.ceil(left / Math.ceil(left / maxRows));
     if (to < rows.length) {
       let cut = to;
       while (cut > from && rows[cut].t - rows[cut - 1].t < 0.05) cut--;
@@ -104,9 +103,8 @@ Rules:
 const format = (song: string, part: number) => `Reply with one JSON object in a \`\`\`json code block and nothing else:
 {"version":${CORRECTION_VERSION},"song":"${song}","part":${part},"edits":[
 {"op":"delete","id":12,"reason":"overtone"},
-{"op":"add","candidate":"c7","reason":"gap in arpeggio"},
-{"op":"hand","id":30,"hand":"left","reason":"bass line"}]}
-- op is only "delete", "add" or "hand". Use "hand" (left/right) only when the hand is clear and pitch alone would mislead.
+{"op":"add","candidate":"c7","reason":"gap in arpeggio"}]}
+- op is only "delete" or "add".
 - The ids above only show the format. Use ids from the table. At most one edit per id.
 - reason: a few words, in Traditional Chinese.
 - No changes needed: "edits":[]`;
@@ -132,8 +130,13 @@ export function buildCorrectionPrompt(input: CorrectionInput, part: CorrectionPa
     .join('\n\n');
 }
 
+/** 回覆讀不出來時，請同一個對話裡的 AI 重回一次 */
+export function buildRepairPrompt(input: CorrectionInput, part: CorrectionPart): string {
+  return `Your last reply could not be read (it was incomplete or not in the required format). Send the complete answer again.\n\n${format(correctionSongId(input), part.part)}`;
+}
+
 export type ReplyError = 'too-long' | 'no-json' | 'bad-json' | 'bad-shape' | 'wrong-version' | 'wrong-song' | 'wrong-part';
-export type SkipReason = 'unknown-op' | 'unknown-id' | 'bad-value' | 'duplicate' | 'conflict';
+export type SkipReason = 'unknown-op' | 'unknown-id' | 'bad-value' | 'duplicate';
 export type ReplyResult =
   | { ok: true; part: number; edits: Edit[]; skipped: { reason: SkipReason; raw: unknown }[] }
   | { ok: false; error: ReplyError };
@@ -214,42 +217,28 @@ function parseEdit(raw: unknown, part: CorrectionPart): Edit | SkipReason {
     const candidate = Number(m[1]);
     return inside(candidate, part.candidates) ? { op: 'add', candidate, reason } : 'unknown-id';
   }
-  if (e.op !== 'delete' && e.op !== 'hand') return 'unknown-op';
+  if (e.op !== 'delete') return 'unknown-op';
   // 有些模型會把編號寫成字串 "12"
   const id = typeof e.id === 'string' && /^\d+$/.test(e.id.trim()) ? Number(e.id) : e.id;
   if (typeof id !== 'number' || !Number.isInteger(id)) return 'bad-value';
-  if (!inside(id, part.notes)) return 'unknown-id';
-  if (e.op === 'delete') return { op: 'delete', id, reason };
-  return e.hand === 'left' || e.hand === 'right' ? { op: 'hand', id, hand: e.hand, reason } : 'bad-value';
+  return inside(id, part.notes) ? { op: 'delete', id, reason } : 'unknown-id';
 }
 
-/** 逐項檢查；同一個音重複的只留一個，互相矛盾的（又刪又改手、兩隻手都指定）全部略過 */
+/** 逐項檢查；同一個音重複的只留一個 */
 function checkEdits(raws: unknown[], part: CorrectionPart): { edits: Edit[]; skipped: { reason: SkipReason; raw: unknown }[] } {
   const skipped: { reason: SkipReason; raw: unknown }[] = [];
-  const groups = new Map<string, { edit: Edit; raw: unknown }[]>();
+  const edits = new Map<string, Edit>();
   for (const raw of raws) {
     const edit = parseEdit(raw, part);
-    if (typeof edit === 'string') {
-      skipped.push({ reason: edit, raw });
-      continue;
-    }
-    const key = edit.op === 'add' ? `c${edit.candidate}` : String(edit.id);
-    const g = groups.get(key);
-    if (g) g.push({ edit, raw });
-    else groups.set(key, [{ edit, raw }]);
+    if (typeof edit === 'string') skipped.push({ reason: edit, raw });
+    else if (edits.has(editKey(edit))) skipped.push({ reason: 'duplicate', raw });
+    else edits.set(editKey(edit), edit);
   }
-  const edits: Edit[] = [];
-  const what = (e: Edit) => e.op + (e.op === 'hand' ? e.hand : '');
-  for (const g of groups.values()) {
-    if (g.some((x) => what(x.edit) !== what(g[0].edit))) {
-      for (const x of g) skipped.push({ reason: 'conflict', raw: x.raw });
-      continue;
-    }
-    edits.push(g[0].edit);
-    for (const x of g.slice(1)) skipped.push({ reason: 'duplicate', raw: x.raw });
-  }
-  return { edits, skipped };
+  return { edits: [...edits.values()], skipped };
 }
+
+/** 一項修改的識別：動的是哪個音 */
+export const editKey = (e: Edit): string => (e.op === 'add' ? `c${e.candidate}` : String(e.id));
 
 /**
  * 套用修改，回傳新的音符（依時間排序），不改 input。
@@ -257,19 +246,15 @@ function checkEdits(raws: unknown[], part: CorrectionPart): { edits: Edit[]; ski
  */
 export function applyCorrections(input: CorrectionInput, edits: readonly Edit[]): Note[] {
   const deleted = new Set<number>();
-  const hands = new Map<number, Hand>();
   const added = new Set<number>();
   for (const e of edits) {
     if (e.op === 'delete') deleted.add(e.id);
-    else if (e.op === 'hand') hands.set(e.id, e.hand);
     else added.add(e.candidate);
   }
   const plain = ({ onset: _onset, ...n }: ScoredNote): Note => n;
   const out: Note[] = [];
   input.notes.forEach((n, i) => {
-    if (deleted.has(i)) return;
-    const hand = hands.get(i);
-    out.push(hand ? { ...plain(n), hand } : plain(n));
+    if (!deleted.has(i)) out.push(plain(n));
   });
   const extra = [...added].flatMap((i) => (input.candidates[i] ? [plain(input.candidates[i])] : []));
   for (const x of extra) {

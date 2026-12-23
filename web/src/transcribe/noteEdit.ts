@@ -116,6 +116,11 @@ export function applyDelete<T extends object>(transcribed: T[], state: NoteEditS
   return commit(transcribed, state, current, deleteNote(current, index));
 }
 
+/** 整份換掉（AI 校正）。還原基準不變，之後按還原一樣回到這次的轉譜結果。 */
+export function applyNotes<T extends object>(transcribed: T[], state: NoteEditState<T> | null, next: T[]): NoteEditState<T> | null {
+  return commit(transcribed, state, currentNotes(transcribed, state), next);
+}
+
 /** 回到這次轉譜的基準。已經一樣、或基準不屬於這份轉譜結果時，不另做一份。 */
 export function restoreEdit<T extends EditableNote>(transcribed: T[], state: NoteEditState<T> | null): NoteEditState<T> | null {
   const active = activeEdit(transcribed, state);

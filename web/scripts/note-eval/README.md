@@ -120,7 +120,7 @@ The upload defaults are unchanged here.
 
 `aiEval.ts` measures whether a language model can improve a transcription. The model gets a table of the current notes
 plus **candidates** (notes the detector heard too weakly to include, `web/src/transcribe/correctionCandidates.ts`) and
-replies with a list of edits: delete a note, add a listed candidate, or assign a hand. It cannot invent a pitch or a
+replies with a list of edits: delete a note or add a listed candidate. It cannot invent a pitch or a
 time. The prompt, the reply checks and the edits are the shared module `packages/midi-core/src/noteCorrection.ts`.
 
 ```sh
@@ -164,4 +164,6 @@ Limits of the pilot:
 - The scores are generated, exactly timed and full of repeated patterns, which is what a language model completes best.
   Real performances may gain less, and have not been tested.
 - One model family and one run per clip; the spread between runs and other AIs are unknown.
-- The replies contained 47 hand edits. They are not scored, because the truth has no hands.
+- The pilot prompt also allowed assigning a note to the left or right hand (47 such edits). They could not be scored,
+  because the truth has no hands, so that operation was removed afterwards; long songs are now also split into parts of
+  even size. The numbers above are from the prompt before those two changes.

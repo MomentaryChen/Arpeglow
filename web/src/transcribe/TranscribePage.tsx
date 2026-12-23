@@ -23,7 +23,7 @@ import { useInstrument } from '../instrumentMode';
 import { fileSongKey } from '@arpeglow/midi-core/songKey';
 import { MAX_SONGS } from '@arpeglow/midi-core/songLibrary';
 import { notifySongsChanged, songLibrary } from './songStore';
-import { applyDelete, applyPitch, currentNotes, editIsDirty, restoreEdit, type NoteEditState } from './noteEdit';
+import { applyDelete, applyNotes, applyPitch, currentNotes, editIsDirty, restoreEdit, type NoteEditState } from './noteEdit';
 import { NoteEditContext, type NoteEditActions } from './noteEditContext';
 import {
   loadSourceInstrument,
@@ -38,6 +38,7 @@ import { captureGate, parseYouTubeInput, parseYtTranscribe, ytTranscribeHref, ty
 import { ConsentTerms, useConsent } from '../components/ConsentTerms';
 import { initialSource, remembersSource, stringKindOf, tabSongHref } from './stringTranscribe';
 import { ytPracticeKey } from './ytCapture';
+import AiCorrection from './AiCorrection';
 import YouTubeCapture from './YouTubeCapture';
 import type { LiveTranscription } from './liveTranscribe';
 
@@ -181,6 +182,9 @@ export default function TranscribePage() {
   if (editState && editState.source !== transcribed) setEditState(null);
   if (selection && selection.source !== transcribed) setSelection(null);
   const notes = currentNotes(transcribed, editState);
+  /** AI 校正的試聽：只給播放器，下載、存檔、編輯都還是 notes。base 對不上（音符改了）就不用 */
+  const [aiPreview, setAiPreview] = useState<{ base: Note[]; notes: Note[] } | null>(null);
+  const previewing = aiPreview?.base === notes ? aiPreview.notes : null;
   const dirty = editIsDirty(transcribed, editState);
   const selected = selection && selection.index >= 0 && selection.index < notes.length ? selection.index : null;
   const tempo = useMemo(() => detectTempo(notes), [notes]);
@@ -314,7 +318,7 @@ export default function TranscribePage() {
 
   // 編輯中按 Delete / Backspace 刪掉選取的音。輸入框（速度等）裡不攔截。
   useEffect(() => {
-    if (!editing) return;
+    if (!editing || previewing) return;
     function onKey(e: KeyboardEvent) {
       if ((e.key !== 'Delete' && e.key !== 'Backspace') || e.repeat) return;
       const el = e.target;
@@ -327,7 +331,7 @@ export default function TranscribePage() {
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [editing, selected, transcribed]);
+  }, [editing, previewing, selected, transcribed]);
 
   function toggleEditing() {
     if (!editing) {
@@ -359,7 +363,8 @@ export default function TranscribePage() {
   }
 
   const noteEdit: NoteEditActions = {
-    editing,
+    // 試聽 AI 校正時畫面上的音和 notes 的編號對不上，不能改
+    editing: editing && !previewing,
     dirty,
     selected,
     toggleEditing,
@@ -638,6 +643,27 @@ export default function TranscribePage() {
             </div>
           </div>
 
+          {transcribed.length > 0 && (
+            <AiCorrection
+              raw={raw}
+              params={appliedParams}
+              transcribed={transcribed}
+              notes={notes}
+              bpm={userBpm ?? autoBpm ?? undefined}
+              source={source}
+              onPreview={(ns) => setAiPreview(ns && { base: notes, notes: ns })}
+              onApply={(ns) => {
+                setEditState((cur) => applyNotes(transcribed, cur, ns));
+                setSelection(null);
+              }}
+            />
+          )}
+          {previewing && (
+            <div className="ai-fix-preview" role="status">
+              下面播放的是 AI 校正後的音，還沒套用
+            </div>
+          )}
+
           {stringKind ? (
             /*
              * 吉他、烏克麗麗：試聽用指板與 TAB 捲軸（跟 TAB 指彈同一套），不顯示鋼琴的編輯。
@@ -645,7 +671,7 @@ export default function TranscribePage() {
              */
             <MidiPreview
               key={`${file?.name ?? ''}:${audio.duration}:${stringKind}`}
-              notes={notes}
+              notes={previewing ?? notes}
               duration={audio.duration}
               original={audio.original}
               title={file?.name.replace(/\.[^.]+$/, '')}
@@ -664,21 +690,22 @@ export default function TranscribePage() {
                 className={`btn${editing ? ' primary' : ''}`}
                 aria-pressed={editing}
                 onClick={toggleEditing}
+                disabled={!!previewing}
                 title="打開鋼琴卷簾，點一個音可以改音高或刪除"
               >
                 編輯
               </button>
-              <button type="button" className="btn" onClick={removeSelected} disabled={!editing || selected == null}>
+              <button type="button" className="btn" onClick={removeSelected} disabled={!editing || !!previewing || selected == null}>
                 刪除
               </button>
-              <button type="button" className="btn" onClick={restoreNotes} disabled={!dirty}>
+              <button type="button" className="btn" onClick={restoreNotes} disabled={!dirty || !!previewing}>
                 還原
               </button>
               <span className="muted small">點一個音可以改音高或刪除，再下載或存進我的曲子</span>
             </div>
             <MidiPreview
               key={`${file?.name ?? ''}:${audio.duration}:${rollMount}`}
-              notes={notes}
+              notes={previewing ?? notes}
               duration={audio.duration}
               original={audio.original}
               title={file?.name.replace(/\.[^.]+$/, '')}

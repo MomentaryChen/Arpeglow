@@ -140,7 +140,7 @@ function writePrompts(work: string) {
 function applyReplies(work: string) {
   const before: PRF[] = [];
   const after: PRF[] = [];
-  const sum = { del: 0, delWrong: 0, add: 0, addRight: 0, skipped: 0, hands: 0 };
+  const sum = { del: 0, delWrong: 0, add: 0, addRight: 0, skipped: 0 };
   console.log('| clip | before F1 (P / R) | after F1 (P / R) | deletes (true notes lost) | adds (correct) | skipped |\n|---|---|---|---|---|---|');
   for (const c of loadClips()) {
     const { input, parts, files } = jobs(c);
@@ -177,12 +177,10 @@ function applyReplies(work: string) {
     sum.add += adds.length;
     sum.addRight += right;
     sum.skipped += skipped;
-    sum.hands += edits.length - dels.length - adds.length;
     console.log(`| ${c.name} | ${fmt(b)} | ${fmt(a)} | ${dels.length} (${wrong}) | ${adds.length} (${right}) | ${skipped} |`);
   }
   if (before.length) {
     console.log(`| **macro (${before.length})** | ${fmt(mean(before))} | ${fmt(mean(after))} | ${sum.del} (${sum.delWrong}) | ${sum.add} (${sum.addRight}) | ${sum.skipped} |`);
-    console.log(`hand edits (not scored, the truth has no hands): ${sum.hands}`);
   }
 }
 

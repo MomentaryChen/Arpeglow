@@ -226,6 +226,16 @@ The low F1 on the 16th-note scale clip (0.69) comes from the 120 ms minimum note
 Upgrading our own packages to 4.22 works, because `vite.config.ts` aliases the package's `@tensorflow/tfjs` import, and on the CPU backend tfjs 4 gives bit-identical model output.
 Even so, it leaves two major versions in `node_modules`, and the TensorFlow.js chunk (`inference-*.js`) grows from 196 kB to 208 kB gzipped (272 kB with the WebGPU backend). WebGL/WebGPU behaviour inside the worker could not be checked in a browser.
 
+### AI correction (advanced)
+
+「AI 校正」 (AI correction) on `/transcribe` asks the user's own AI which notes to delete or add. The backend is not involved.
+
+- **What is sent**: a table of the current notes plus **candidates**, notes that missed the threshold but were heard (`web/src/transcribe/correctionCandidates.ts`), each with its onset strength and energy. No audio, file name or title. Long songs are split into parts of at most 400 rows.
+- **What comes back**: a JSON list of edits, `delete` or `add` (from the candidates only). `packages/midi-core/src/noteCorrection.ts` builds the prompt and checks the reply: a reply for another song or an older version of the notes, or a truncated one, is rejected whole; single bad edits are skipped. When the AI wants to delete more than 20% of the notes, the deletes start unticked.
+- **API key** (`web/src/transcribe/aiProviders.ts`): the browser calls Claude or OpenRouter directly. The key is kept in memory, and in `localStorage` only when the user asks. Any script running on the page could read it, and the site does not send a Content-Security-Policy yet, so the page recommends a key with a spending limit.
+- **Chat subscription**: copy the prompt, paste the reply. Anthropic does not allow third-party sites to offer Claude.ai login, so a subscription cannot be connected directly.
+- **Quality**: see "AI correction" in `web/scripts/note-eval/README.md`.
+
 ### Recording a YouTube video
 
 When there is no MIDI for a song, the user can record a YouTube video's sound in their own browser and transcribe it with the same Basic Pitch pipeline.

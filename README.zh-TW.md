@@ -226,6 +226,16 @@ rubato、無固定節拍、漂移超過約 3% 時都會這樣；慢慢漂移的�
 我們自己的套件升到 4.22 可以運作，因為 `vite.config.ts` 會把套件內的 `@tensorflow/tfjs` alias 掉；CPU 後端上 tfjs 4 的模型輸出也逐位元相同。
 但這樣 `node_modules` 會同時存在兩個主版本，TensorFlow.js chunk（`inference-*.js`）也從 gzip 196 kB 增加到 208 kB（加上 WebGPU 後端是 272 kB）。WebGL／WebGPU 在 worker 裡的實際表現無法在瀏覽器驗證。
 
+### AI 校正（進階）
+
+`/transcribe` 的「AI 校正」用使用者自己的 AI 判斷要刪哪些音、補哪些音，後端不參與。
+
+- **送出的內容**：目前的音符，加上**候選音**（沒過門檻但有聽到的音，`web/src/transcribe/correctionCandidates.ts`），各附起音強度與能量。不含錄音、檔名、曲名。長曲分段，每段最多 400 列。
+- **收回的內容**：JSON 修改清單，只有 `delete` 與 `add`（只能從候選音選）。`packages/midi-core/src/noteCorrection.ts` 產生 prompt、檢查回覆：別首曲子、舊版音符或被截斷的回覆整份拒收，個別有問題的修改略過。AI 想刪超過 20% 的音時，刪除預設不勾選。
+- **API key**（`web/src/transcribe/aiProviders.ts`）：瀏覽器直接呼叫 Claude 或 OpenRouter。key 只在記憶體，使用者要求才存進 `localStorage`。頁面上執行的任何程式都讀得到它，而網站還沒有送 Content-Security-Policy，所以頁面建議使用設了額度上限的 key。
+- **聊天訂閱**：複製 prompt、貼回回覆。Anthropic 不允許第三方網站提供 Claude.ai 登入，所以不能直接連接訂閱。
+- **品質**：見 `web/scripts/note-eval/README.md` 的「AI correction」。
+
 ### 錄下 YouTube 影片的聲音
 
 找不到某首曲子的 MIDI 時，使用者可以在自己的瀏覽器裡錄下 YouTube 影片的聲音，用同一套 Basic Pitch 流程轉譜。

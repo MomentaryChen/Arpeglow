@@ -5,6 +5,7 @@ import {
   buildCorrectionPrompt,
   correctionParts,
   correctionSongId,
+  editKey,
   parseCorrectionReply,
   type CorrectionInput,
   type ScoredNote,
@@ -53,12 +54,11 @@ describe('correctionParts / prompt', () => {
 });
 
 describe('parseCorrectionReply', () => {
-  test('三種操作', () => {
-    const r = okEdits(reply([{ op: 'delete', id: 1, reason: '泛音' }, { op: 'add', candidate: 'c1' }, { op: 'hand', id: 2, hand: 'left' }]));
+  test('兩種操作', () => {
+    const r = okEdits(reply([{ op: 'delete', id: 1, reason: '泛音' }, { op: 'add', candidate: 'c1' }]));
     assert.deepEqual(r.edits, [
       { op: 'delete', id: 1, reason: '泛音' },
       { op: 'add', candidate: 1, reason: '' },
-      { op: 'hand', id: 2, hand: 'left', reason: '' },
     ]);
     assert.equal(r.skipped.length, 0);
   });
@@ -103,17 +103,16 @@ describe('parseCorrectionReply', () => {
         { op: 'add', candidate: 'c9' },
         { op: 'add', candidate: 7, pitch: 60 },
         { op: 'move', id: 2 },
-        { op: 'hand', id: 2, hand: 'both' },
         null,
       ]),
     );
     assert.deepEqual(r.edits, [{ op: 'delete', id: 1, reason: '' }]);
-    assert.deepEqual(r.skipped.map((s) => s.reason), ['unknown-id', 'bad-value', 'unknown-id', 'bad-value', 'unknown-op', 'bad-value', 'bad-value']);
+    assert.deepEqual(r.skipped.map((s) => s.reason), ['unknown-id', 'bad-value', 'unknown-id', 'bad-value', 'unknown-op', 'bad-value']);
   });
-  test('重複留一個，矛盾全部略過', () => {
-    const r = okEdits(reply([{ op: 'delete', id: 1 }, { op: 'delete', id: 1 }, { op: 'delete', id: 2 }, { op: 'hand', id: 2, hand: 'left' }]));
-    assert.deepEqual(r.edits.map((e) => e.op === 'delete' && e.id), [1]);
-    assert.deepEqual(r.skipped.map((s) => s.reason), ['duplicate', 'conflict', 'conflict']);
+  test('重複的只留一個', () => {
+    const r = okEdits(reply([{ op: 'delete', id: 1 }, { op: 'delete', id: 1 }, { op: 'add', candidate: 'c1' }]));
+    assert.deepEqual(r.edits.map(editKey), ['1', 'c1']);
+    assert.deepEqual(r.skipped.map((s) => s.reason), ['duplicate']);
   });
   test('reason 去掉控制字元並限制長度', () => {
     const r = okEdits(reply([{ op: 'delete', id: 1, reason: `a\n\u0007b${'x'.repeat(500)}` }]));
@@ -126,18 +125,17 @@ describe('applyCorrections', () => {
     const out = applyCorrections(INPUT, []);
     assert.deepEqual(out, INPUT.notes.map(({ onset: _o, ...x }) => x).sort((a, b) => a.start - b.start || a.pitch - b.pitch));
   });
-  test('刪、補、改手；同音重彈時收短前一個音；不改輸入', () => {
+  test('刪、補；同音重彈時收短前一個音；不改輸入', () => {
     const before = structuredClone(INPUT);
     const out = applyCorrections(INPUT, [
       { op: 'delete', id: 1, reason: '' },
       { op: 'add', candidate: 0, reason: '' },
-      { op: 'hand', id: 2, hand: 'left', reason: '' },
     ]);
-    assert.deepEqual(out.map((x) => [x.pitch, x.start, x.duration, x.hand]), [
-      [60, 0, 1, undefined],
-      [64, 0.5, 0.4, 'left'],
-      [60, 1, 0.4, undefined],
-      [67, 1, 0.4, undefined],
+    assert.deepEqual(out.map((x) => [x.pitch, x.start, x.duration]), [
+      [60, 0, 1],
+      [64, 0.5, 0.4],
+      [60, 1, 0.4],
+      [67, 1, 0.4],
     ]);
     assert.deepEqual(INPUT, before);
   });
