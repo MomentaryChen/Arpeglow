@@ -64,11 +64,16 @@ interface Chord {
  * 每個音離該手「最近彈的音域」（指數移動平均）和「上一組最接近的音」多遠、一隻手的跨度超過 14 個半音、
  * 太高的音給左手或太低的音給右手、切在靠得很近的兩個音之間（自然的切點是最大的間隙）。
  * 跑兩遍：第二遍的起始音域用第一遍分出來的結果，曲子開頭才不會因為還不知道音域而切錯。
+ *
+ * 音符有 hand（MIDI 檔的分軌看得出左右手，見 trackHands.ts）就照它，不猜。只有一部分音有 hand 時，
+ * 沒有的照上面的方法猜，但有 hand 的音會算進那隻手的音域與跨度，猜的時候才知道兩手在哪裡
+ * （高於 72 不猜左手、低於 48 不猜右手的偏好還在）。
  */
 export function splitHands(notes: Note[]): { treble: Note[]; bass: Note[] } {
   const sorted = [...notes].sort((a, b) => a.start - b.start || a.pitch - b.pitch);
   const mean = (xs: number[], fallback: number) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : fallback);
-  const first = splitPass(sorted, mean(sorted.filter((n) => n.pitch < 60).map((n) => n.pitch), 48), mean(sorted.filter((n) => n.pitch >= 60).map((n) => n.pitch), 72));
+  const low = (n: Note) => (n.hand ? n.hand === 'left' : n.pitch < 60);
+  const first = splitPass(sorted, mean(sorted.filter(low).map((n) => n.pitch), 48), mean(sorted.filter((n) => !low(n)).map((n) => n.pitch), 72));
   return splitPass(sorted, mean(first.bass.map((n) => n.pitch), 48), mean(first.treble.map((n) => n.pitch), 72));
 }
 
@@ -97,17 +102,22 @@ function splitPass(sorted: Note[], cL: number, cR: number): { treble: Note[]; ba
     while (j < sorted.length && sorted[j].start - sorted[i].start < 0.035) j++;
     // 轉譜結果同一個和弦的音不會剛好同時開始，組內要重新依音高排序
     const group = sorted.slice(i, j).sort((a, b) => a.pitch - b.pitch);
-    const ps = group.map((n) => n.pitch);
+    // 已經知道是哪隻手的音不動，只替其他的音找切點
+    const free = group.filter((n) => !n.hand);
+    const ps = free.map((n) => n.pitch);
+    const fixedL = group.filter((n) => n.hand === 'left').map((n) => n.pitch);
+    const fixedR = group.filter((n) => n.hand === 'right').map((n) => n.pitch);
+    const together = (fixed: number[], cut: number[]) => (fixed.length ? [...fixed, ...cut].sort((a, b) => a - b) : cut);
     let bestK = 0;
     let best = Infinity;
     for (let k = 0; k <= ps.length; k++) {
-      let c = cost(ps.slice(0, k), hand.l, true) + cost(ps.slice(k), hand.r, false);
+      let c = cost(together(fixedL, ps.slice(0, k)), hand.l, true) + cost(together(fixedR, ps.slice(k)), hand.r, false);
       if (k > 0 && k < ps.length) c += Math.max(0, 7 - (ps[k] - ps[k - 1])) * 1.5;
       if (c < best) [best, bestK] = [c, k];
     }
-    bass.push(...group.slice(0, bestK));
-    treble.push(...group.slice(bestK));
-    for (const [h, part] of [[hand.l, ps.slice(0, bestK)], [hand.r, ps.slice(bestK)]] as const) {
+    const cutLeft = new Set(free.slice(0, bestK));
+    for (const n of group) (n.hand === 'left' || cutLeft.has(n) ? bass : treble).push(n);
+    for (const [h, part] of [[hand.l, together(fixedL, ps.slice(0, bestK))], [hand.r, together(fixedR, ps.slice(bestK))]] as const) {
       if (!part.length) continue;
       h.c = 0.7 * h.c + 0.3 * mean(part);
       h.last = part;
@@ -121,6 +131,11 @@ function splitPass(sorted: Note[], cL: number, cR: number): { treble: Note[]; ba
     i = j;
   }
   return { treble, bass };
+}
+
+/** 左手的音符（跟 splitHands 同一批物件）。瀑布上色用：整首先算一次，每格每個音只查表 */
+export function leftHandNotes(notes: Note[]): ReadonlySet<Note> {
+  return new Set(splitHands(notes).bass);
 }
 
 const LETTERS = ['c', 'd', 'e', 'f', 'g', 'a', 'b'];
