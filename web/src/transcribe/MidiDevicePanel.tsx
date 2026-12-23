@@ -1,17 +1,70 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { getAudioContext } from './audio';
-import { KeyState, liveTransitions, type HubSnapshot } from '@arpeglow/midi-core/midiDevice';
+import { KeyState, liveTransitions, type DeviceSnapshot, type HubSnapshot } from '@arpeglow/midi-core/midiDevice';
 import { connectMidi, midiHub } from './midiAccess';
+import { setMidiMonitor, useMidiMonitor } from './midiMonitor';
 import { MicPitchPanel } from './MicPitchPanel';
 import { loadPiano } from './piano';
 import { Player } from './player';
+import { PedalIndicator } from './TakeCompare';
 
-const MONITOR_KEY = 'yt2midi.midiMonitor';
-
-/** 訂閱全站共用的 MIDI 連線狀態 */
-export function useMidiHub(): HubSnapshot {
+/** 訂閱全站共用的 MIDI 連線與裝置狀態。不含按鍵，彈琴時不會重畫；要亮鍵、踏板用 useMidiKeys */
+export function useMidiDevices(): DeviceSnapshot {
   const hub = midiHub();
-  return useSyncExternalStore(hub.subscribe, hub.getSnapshot, hub.getSnapshot);
+  return useSyncExternalStore(hub.subscribe, hub.getDevices, hub.getDevices);
+}
+
+/**
+ * 訂閱按鍵狀態裡的一項（sounding 或 pedal）。每個音都會變，只用在小元件裡，不要放在整頁的元件。
+ * 用 setState 而不是 useSyncExternalStore：後者每則訊息都要當場畫完，和弦後面的音會排在前面那個音的重畫後面。
+ */
+function useMidiKeys<T>(pick: (s: HubSnapshot) => T): T {
+  const [value, setValue] = useState(() => pick(midiHub().getSnapshot()));
+  useEffect(() => {
+    const hub = midiHub();
+    const update = () => {
+      const next = pick(hub.getSnapshot());
+      setValue(() => next);
+    };
+    update();
+    return hub.subscribe(update);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return value;
+}
+
+/** 只有這一塊跟著按鍵重畫：children 拿到目前按著（或被踏板延住）的鍵 */
+export function LiveKeys({ children }: { children: (live: Set<number>) => ReactNode }) {
+  return children(useMidiKeys((s) => s.sounding));
+}
+
+/** 練習列與 ⚙ 設定裡，接上的琴的踏板燈與發聲開關（「接琴與錄音」收起來、滿版時也改得到） */
+export function PianoTools({ canMonitor }: { canMonitor: boolean }) {
+  const down = useMidiKeys((s) => s.pedal);
+  const monitor = useMidiMonitor();
+  return (
+    <>
+      <PedalIndicator down={down} />
+      {canMonitor && (
+        <label className="small" title="用電腦的鋼琴音色替接上的琴發聲。琴自己會出聲時關掉，才不會每個音聽到兩次">
+          <input type="checkbox" checked={monitor} onChange={(e) => setMidiMonitor(e.target.checked)} /> 電腦發聲
+        </label>
+      )}
+    </>
+  );
+}
+
+/** 面板裡「按著幾個鍵、踩著踏板」 */
+function LiveStatus() {
+  const count = useMidiKeys((s) => s.sounding).size;
+  const pedal = useMidiKeys((s) => s.pedal);
+  return (
+    <span className="midi-live small">
+      <span className={`midi-dot${count > 0 ? ' on' : ''}`} aria-hidden />
+      {count > 0 ? `按著 ${count} 個鍵` : '等你彈'}
+      {pedal && ' · 踩著延音踏板'}
+    </span>
+  );
 }
 
 /** 實體琴沒有聲音（MIDI 控制器）時，用內建鋼琴音色替它發聲 */
@@ -46,29 +99,15 @@ function useLiveMonitor(enabled: boolean) {
 }
 
 /**
+ * 接上的琴的發聲也在這裡（useLiveMonitor），所以面板收起來、滿版時都要掛著，只能藏起來不能拆掉。
  * 「連接鋼琴」面板：要求權限、選擇輸入（從琴彈進來）與輸出（播放到琴）裝置。
  * 不支援 Web MIDI 的瀏覽器只顯示說明，頁面其他功能照常。
  */
 export function MidiDevicePanel({ embedded = false }: { embedded?: boolean } = {}) {
-  const s = useMidiHub();
+  const s = useMidiDevices();
   const hub = midiHub();
-  const [monitor, setMonitor] = useState(() => {
-    try {
-      // 預設開啟：沒有喇叭的控制器也立刻聽得到；只有使用者自己關掉（存成 '0'）才不發聲
-      return localStorage.getItem(MONITOR_KEY) !== '0';
-    } catch {
-      return true;
-    }
-  });
+  const monitor = useMidiMonitor();
   useLiveMonitor(monitor && s.status === 'ready' && s.inputId !== null);
-
-  function toggleMonitor(on: boolean) {
-    setMonitor(on);
-    if (on) void getAudioContext().resume(); // 要在使用者點擊時解除瀏覽器的自動播放限制
-    try {
-      localStorage.setItem(MONITOR_KEY, on ? '1' : '0');
-    } catch {}
-  }
 
   let body;
   switch (s.status) {
@@ -130,17 +169,11 @@ export function MidiDevicePanel({ embedded = false }: { embedded?: boolean } = {
                 ))}
               </select>
             </label>
-            {s.inputId && (
-              <span className="midi-live small">
-                <span className={`midi-dot${s.sounding.size > 0 ? ' on' : ''}`} aria-hidden />
-                {s.sounding.size > 0 ? `按著 ${s.sounding.size} 個鍵` : '等你彈'}
-                {s.pedal && ' · 踩著延音踏板'}
-              </span>
-            )}
+            {s.inputId && <LiveStatus />}
           </div>
           {s.inputId && (
             <label className="midi-monitor small">
-              <input type="checkbox" checked={monitor} onChange={(e) => toggleMonitor(e.target.checked)} /> 用電腦的鋼琴音色發聲（數位鋼琴本身會發聲時可以關掉，避免聽到兩次）
+              <input type="checkbox" checked={monitor} onChange={(e) => setMidiMonitor(e.target.checked)} /> 用電腦的鋼琴音色發聲（數位鋼琴本身會發聲時可以關掉，避免聽到兩次）
             </label>
           )}
           {s.inputs.length === 0 && s.outputs.length === 0 && (

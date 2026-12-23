@@ -10,13 +10,14 @@ import { useEffect, useRef, useState } from 'react';
 import { getAudioContext } from './audio';
 import { pitchName } from './computerKeys';
 import { connectMidi, midiHub } from './midiAccess';
-import { useMidiHub } from './MidiDevicePanel';
+import { useMidiDevices } from './MidiDevicePanel';
+import { setMidiMonitor, useMidiMonitor } from './midiMonitor';
 import { micMockEnabled, startMic, stopMic, useMicPitch } from './micPitch';
 import { pianoInputLabel, webMidiAvailable, type PianoInput } from './pianoInput';
 
 /** 狀態燈：目前的輸入與它通不通；點了打開輸入選擇 */
 export function InputLight({ choice, open, onToggle }: { choice: PianoInput | null; open: boolean; onToggle: () => void }) {
-  const hub = useMidiHub();
+  const hub = useMidiDevices();
   const mic = useMicPitch();
   const deviceName = hub.inputs.find((p) => p.id === hub.inputId)?.name ?? null;
   let live = false;
@@ -52,8 +53,9 @@ export function InputLight({ choice, open, onToggle }: { choice: PianoInput | nu
  * 打開時如果麥克風是在這裡開的、最後沒選麥克風，關掉它（不留著一直聽）
  */
 export function PianoInputChooser({ current, onChoose, onCancel }: { current: PianoInput | null; onChoose: (c: PianoInput) => void; onCancel: () => void }) {
-  const hub = useMidiHub();
+  const hub = useMidiDevices();
   const mic = useMicPitch();
+  const monitor = useMidiMonitor();
   const webMidi = webMidiAvailable(hub.status);
   const deviceName = hub.inputs.find((p) => p.id === hub.inputId)?.name ?? null;
   /** 使用者在這裡按了「開啟麥克風」：聽到的第一個音就確認 */
@@ -110,6 +112,16 @@ export function PianoInputChooser({ current, onChoose, onCancel }: { current: Pi
   else if (hub.status === 'ready' && hub.inputId) {
     midiBody = (
       <>
+        {/* 按一個鍵就會確認並開始，所以先問聲音；不回答也可以，照目前的設定 */}
+        <div className="input-sound small" role="radiogroup" aria-label="這台琴自己會出聲嗎？">
+          <span>這台琴自己會出聲嗎？</span>
+          <label>
+            <input type="radio" name="piano-own-sound" checked={!monitor} onChange={() => setMidiMonitor(false)} /> 會（數位鋼琴），電腦不發聲，才不會聽到兩次
+          </label>
+          <label>
+            <input type="radio" name="piano-own-sound" checked={monitor} onChange={() => setMidiMonitor(true)} /> 不會，用電腦的鋼琴音色發聲
+          </label>
+        </div>
         <p className="input-confirm" role="status">
           <span className="midi-dot on" aria-hidden /> 已連線：<strong>{deviceName}</strong>，按一個鍵確認
         </p>

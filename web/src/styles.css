@@ -1214,6 +1214,8 @@ body:has(.preview.stage-full) { overflow: hidden; }
 .input-option.current { border-color: var(--accent); }
 .input-option h3 { margin: 0; font-size: 15px; }
 .input-option p { margin: 0; line-height: 1.6; }
+.input-sound { display: flex; flex-direction: column; gap: 4px; }
+.input-sound label { cursor: pointer; }
 .input-confirm { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0; }
 /* 開始畫面：學（等待）／考（節奏）兩個大按鈕、手、速度 */
 .start-screen { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }

@@ -3,3 +3,6 @@
 declare class TextEncoder {
   encode(input?: string): Uint8Array;
 }
+
+// 事件的時間基準跟 MIDIMessageEvent.timeStamp 一樣；瀏覽器、Node 與 React Native 都有
+declare const performance: { now(): number };
