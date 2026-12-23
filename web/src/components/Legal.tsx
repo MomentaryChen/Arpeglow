@@ -356,7 +356,7 @@ export function PrivacyPage({ config }: { config: SiteConfig }) {
         </li>
         <li>
           <strong>和弦譜與和弦跟彈</strong>：你存下的和弦譜存在瀏覽器的 IndexedDB（資料庫 <code>arpeglow-chord-sheets</code>），可以在和弦譜清單上逐份刪除。
-          和弦跟彈的播放設定，以及「聽我彈」的耳機與判斷標準設定存在 localStorage 的 <code>yt2midi.chordPlay</code>；「校準延遲」量到的這台裝置的麥克風與喇叭延遲（一個毫秒數與校準時間）存在{' '}
+          和弦跟彈的播放設定（包括吉他、烏克麗麗練習時各自看「大字」還是「整頁譜」），以及「聽我彈」的耳機與判斷標準設定存在 localStorage 的 <code>yt2midi.chordPlay</code>；「校準延遲」量到的這台裝置的麥克風與喇叭延遲（一個毫秒數與校準時間）存在{' '}
           <code>yt2midi.chordLatency</code>。和弦跟彈與「TAB 指彈」的「開始前準備」選的吉他種類（木吉他或電吉他，<code>yt2midi.guitarKind</code>），以及每把琴（吉他、烏克麗麗）準備卡片通過的紀錄（兩個頁面共用）（最後一次撥空弦測試聽得到的時間，與那次音準是準、不準或聽不出來，<code>yt2midi.stringPrepare</code>：通過過一次以後只顯示一行狀態，上次不準時提醒調音）也存在 localStorage，不會傳送到伺服器；測試時聽到的聲音本身不會存下來。在準備卡片按「開調音器」時，會把調音器的樂器與定弦（<code>yt2midi.tuning</code>）切到你正在練的琴。和弦跟彈的練習紀錄（曲名、和弦譜或示範曲的識別碼、樂器、開始時間、練習秒數、速度，以及開了麥克風時換和弦準、早、晚的次數與比例；試聽不留紀錄）存在 IndexedDB（資料庫{' '}
           <code>arpeglow-chord-practice</code>），可以在跟彈頁的「最近練習」逐筆刪除、在練習頁（/chords）按「清除全部」，或清除瀏覽器的網站資料一次刪除。
         </li>

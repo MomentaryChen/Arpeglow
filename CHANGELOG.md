@@ -10,6 +10,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Say whether the connected piano makes its own sound.** The input chooser on `/midi` asks 「這台琴自己會出聲嗎？」 (does this piano make its own sound?) next to the key press that confirms a MIDI piano, and a 「電腦發聲」 (computer sound) switch is now in the practice bar and in the focus layout's ⚙ drawer. A digital piano was heard twice, with the only switch inside the collapsed 「接琴與錄音」 (piano connection and recording) panel. It is the same setting as before (`yt2midi.midiMonitor`): stored choices are kept, and the sound stays on for anyone who never answered.
 
+- **Chord play-along (`/chords/play`) is a practice screen you can read from a metre away.** Start is now in a control bar that is always on screen; it used to be below the first screen on desktop and phones.
+  - **Before playing**, the chord sheet is a page of paper with the chord shapes the song uses, the get-ready card and recent practice.
+  - **While playing**, a full-screen stage covers the site header and the page does not scroll. The bar at the bottom has leave, play or pause, microphone state, position, 「大字」 (big letters) / 「整頁譜」 (whole sheet) and tempo. Other options are in one 「設定」 (settings) panel.
+  - **Guitar** shows the current chord name and its shape as large as the screen allows, the strum pattern and beats, and the next chord on a pale blue area whose edge moves in as the change approaches.
+  - **Ukulele** shows the lyrics to sing on the current chord largest, the chord name and shape beside them, and the next lyrics rising from the bottom. Chords without lyrics show the chord name.
+  - Switching between 「大字」 and 「整頁譜」 keeps the beat. The choice is remembered per instrument in `yt2midi.chordPlay`.
+- **A chord run judged by the microphone ends with its result on the sheet.** Each chord gets its verdict, 準 / 早 / 晚 / 漏掉 (on time / early / late / missed), and the weakest chord change is circled with 「練這裡」 (practise here) and a button that loops those bars. The verdicts stay in memory; the stored practice record is unchanged. Without the microphone there is no score.
+
 ### Changed
 
 - **The scrolling grand staff has more room between the treble and bass staves.** The distance between the two staves grows by 20 staff units (two line spaces), also in songs with ledger lines in the middle. The focus layout has a fixed height, so the room comes from the empty space above and below the staff where there is any; songs whose chord stems already fill that space are drawn 3–8% smaller there. With 「指法」 (fingering) on, digits above and below long stems are no longer cut off in the focus layout, except the lowest digit of a few very low chords; such songs are drawn smaller. Outside the focus layout the staff is also drawn 9% larger (12.5 px between lines, was 11.5). The full score and its exports are unchanged.
