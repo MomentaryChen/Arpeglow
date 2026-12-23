@@ -112,6 +112,50 @@ test.describe('調音器（micmock）', () => {
   });
 });
 
+test.describe('打開時照現在的樂器選定弦', () => {
+  const stored = (page: Page) => page.evaluate(() => [localStorage.getItem('yt2midi.tuning'), localStorage.getItem('yt2midi.ukuleleStrings')]);
+
+  async function open(page: Page, init: Record<string, string>) {
+    await noBackend(page);
+    await page.addInitScript((kv) => {
+      if (sessionStorage.getItem('e2e-init')) return;
+      sessionStorage.setItem('e2e-init', '1');
+      for (const [k, v] of Object.entries(kv)) localStorage.setItem(`yt2midi.${k}`, v);
+    }, init);
+    await page.goto('/tuner?micmock');
+  }
+  const checked = (page: Page) => page.getByRole('radiogroup', { name: '樂器與定弦' }).getByRole('radio', { checked: true });
+
+  for (const [title, init, name] of [
+    ['第一次、鋼琴：預設的吉他', { instrument: 'piano' }, /吉他・標準/],
+    ['第一次、吉他', { instrument: 'guitar' }, /吉他・標準/],
+    ['第一次、烏克麗麗：高音 G', { instrument: 'ukulele' }, /烏克麗麗・標準/],
+    ['第一次、烏克麗麗選過低音 G', { instrument: 'ukulele', ukuleleStrings: 'low-g' }, /烏克麗麗・低音 G/],
+    ['存的是吉他，現在是烏克麗麗（低音 G）', { instrument: 'ukulele', tuning: 'guitar-standard', ukuleleStrings: 'low-g' }, /烏克麗麗・低音 G/],
+    ['存的是烏克麗麗，現在是吉他', { instrument: 'guitar', tuning: 'ukulele-low-g' }, /吉他・標準/],
+    ['存的是烏克麗麗，現在是鋼琴：照存的', { instrument: 'piano', tuning: 'ukulele-low-g' }, /烏克麗麗・低音 G/],
+    ['存的是半音階：照存的', { instrument: 'ukulele', tuning: 'chromatic' }, /半音階/],
+  ] as [string, Record<string, string>, RegExp][]) {
+    test(title, async ({ page }) => {
+      await open(page, init);
+      await expect(checked(page)).toHaveAccessibleName(name);
+      // 只是打開，不改存著的選擇
+      expect(await stored(page)).toEqual([init.tuning ?? null, init.ukuleleStrings ?? null]);
+    });
+  }
+
+  test('在這一頁換樂器：跟著換弦，換回來仍是原本的低音 G', async ({ page }) => {
+    await open(page, { instrument: 'ukulele' });
+    await page.getByRole('radio', { name: /烏克麗麗・低音 G/ }).click();
+    const switcher = page.locator('.topbar');
+    await switcher.getByRole('menuitemradio', { name: '吉他' }).click();
+    await expect(checked(page)).toHaveAccessibleName(/吉他・標準/);
+    await expect(page.getByRole('button', { name: /6 弦 E2/ })).toBeVisible();
+    await switcher.getByRole('menuitemradio', { name: '烏克麗麗' }).click();
+    await expect(checked(page)).toHaveAccessibleName(/烏克麗麗・低音 G/);
+  });
+});
+
 test.describe('調音器（假的麥克風）', () => {
   test('權限被拒：顯示說明與「再試一次」', async ({ page }) => {
     await noBackend(page);

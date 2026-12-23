@@ -7,6 +7,7 @@ import { MicPitchPanel } from './MicPitchPanel';
 import { loadPiano } from './piano';
 import { Player } from './player';
 import { PedalIndicator } from './TakeCompare';
+import { Icon } from '../components/Icon';
 
 /** 訂閱全站共用的 MIDI 連線與裝置狀態。不含按鍵，彈琴時不會重畫；要亮鍵、踏板用 useMidiKeys */
 export function useMidiDevices(): DeviceSnapshot {
@@ -136,7 +137,7 @@ export function MidiDevicePanel({ embedded = false }: { embedded?: boolean } = {
             </button>
             <span className="muted small">先用 USB 或藍牙 MIDI 把琴接上電腦，再按這裡。</span>
           </div>
-          {s.error && <div className="error">⚠️ {s.error}</div>}
+          {s.error && <div className="error"><Icon name="warn" size={18} /> {s.error}</div>}
           <p className="muted small">
             第一次連接時瀏覽器會詢問是否允許存取 MIDI 裝置；Firefox 會請你安裝一個「網站權限附加元件」來開放這個網站使用 MIDI。
           </p>
@@ -186,7 +187,7 @@ export function MidiDevicePanel({ embedded = false }: { embedded?: boolean } = {
 
   return (
     <section className={embedded ? 'midi-device embedded' : 'tx-card midi-device'} aria-label="連接鋼琴">
-      <h2 className="midi-device-title">🎹 連接鋼琴</h2>
+      <h2 className="midi-device-title"><Icon name="piano" /> 連接鋼琴</h2>
       {body}
       <MicPitchPanel />
       <p className="muted small">琴鍵和麥克風的聲音只在你的瀏覽器裡處理，不會上傳到伺服器。</p>

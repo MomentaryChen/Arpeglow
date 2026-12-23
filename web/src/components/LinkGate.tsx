@@ -91,7 +91,7 @@ export function LinkGate({
             {infos.length > 0 && (
               <ul className="gate-infos">
                 {infos.map((w) => (
-                  <li key={w.code}>ℹ️ {w.message}</li>
+                  <li key={w.code}><Icon name="info" size={16} /> {w.message}</li>
                 ))}
               </ul>
             )}

@@ -11,6 +11,8 @@ const PATHS = {
   check: 'M4 12.5l5.5 5.5L20 6.5',
   play: 'M7 4.5v15L19.5 12Z',
   back: 'M17 4.5v15L4.5 12Z',
+  pause: 'M6.5 5h4v14h-4ZM13.5 5h4v14h-4Z',
+  record: 'M12 6a6 6 0 1 0 0 12a6 6 0 0 0 0-12Z',
   stop: 'M6 6h12v12H6Z',
   score: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0a3 3 0 0 1 6 0M20 16a3 3 0 1 1-6 0a3 3 0 0 1 6 0',
   mic: 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8',
@@ -27,11 +29,20 @@ const PATHS = {
   cloud: 'M7 19a4.5 4.5 0 0 1-.4-9A5.5 5.5 0 0 1 17.3 9.5A4.800 4.800 0 0 1 17 19Z',
   globe: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18',
   neck: 'M5 5h14v15H5ZM12 5v15M5 10h14M5 15h14M5 4.5h14',
+  piano: 'M3 5h18v14H3ZM9 13v6M15 13v6M7.5 5v8h3V5M13.5 5v8h3V5',
+  keyboard: 'M2.5 6h19v12h-19ZM6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8',
+  settings: 'M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5v5M8 14.5v5',
+  pin: 'M9 3h6l-1 7l3 3H7l3-3ZM12 13v8',
+  trophy: 'M7 4h10v5a5 5 0 0 1-10 0ZM7 5.5H3.5a3.5 3.5 0 0 0 4 4M17 5.5h3.5a3.5 3.5 0 0 1-4 4M12 14v4M8 20.5h8M10 18h4',
+  info: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M12 11v5.5M12 7.5v.01',
+  external: 'M9 5h10v10M19 5L5.5 18.5',
+  right: 'M9 5l7 7l-7 7',
+  down: 'M5 9l7 7l7-7',
 } as const;
 
 export type IconName = keyof typeof PATHS;
 
-const FILLED: ReadonlySet<IconName> = new Set(['play', 'back', 'stop']);
+const FILLED: ReadonlySet<IconName> = new Set(['play', 'back', 'stop', 'pause', 'record']);
 
 export function Icon({ name, size = 20 }: { name: IconName; size?: number | string }) {
   return (

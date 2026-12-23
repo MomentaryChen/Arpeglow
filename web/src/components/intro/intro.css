@@ -23,7 +23,6 @@
 .in-toc a:hover { background: var(--sc-desk2); color: var(--sc-ink); }
 
 /* ───── 第一眼 ───── */
-.in-open { --in-top: 64px; }
 .in-open h1 { margin: 0; font-size: clamp(28px, 3.4vw, 46px); line-height: 1.25; }
 .in-open h1 small { display: block; font: 600 15px/1.6 var(--font-ui); color: var(--sc-ink2); }
 .in-open h1 span { display: block; }

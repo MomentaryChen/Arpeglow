@@ -20,6 +20,7 @@ import {
   YT_STATE_PLAYING,
   type YtPlayer,
 } from './ytIframeApi';
+import { Icon } from '../components/Icon';
 
 type Phase = 'idle' | 'asking' | 'recording';
 /** 這次用什麼錄：分頁聲音，或麥克風錄喇叭 */
@@ -227,10 +228,10 @@ export default function YouTubeCapture({
   return (
     <section className="tx-card yt-capture" aria-label="錄下 YouTube 影片的聲音">
       <h2 className="yt-capture-title">
-        ▶ {title} <span className="badge-beta">Beta</span>
+        <Icon name="play" size={16} /> {title} <span className="badge-beta">Beta</span>
       </h2>
       <p className="muted small yt-capture-beta">
-        {BETA_NOTE}轉完覺得漏音，可以打開下方「⚙ 進階設定」調低「音符起始門檻」，不用重新錄音。
+        {BETA_NOTE}轉完覺得漏音，可以打開下方「進階設定」調低「音符起始門檻」，不用重新錄音。
       </p>
       <div className="player">
         <iframe
@@ -249,7 +250,7 @@ export default function YouTubeCapture({
             {phase === 'recording' ? (
               <>
                 <span className="yt-capture-rec" role="status">
-                  ● {source === 'mic' ? '麥克風錄音中' : '錄音中'} {fmtElapsed(elapsed)}
+                  <Icon name="record" size={14} /> {source === 'mic' ? '麥克風錄音中' : '錄音中'} {fmtElapsed(elapsed)}
                   {liveStatus && (
                     <span className="yt-capture-live">
                       {' · '}
@@ -258,7 +259,7 @@ export default function YouTubeCapture({
                   )}
                 </span>
                 <button type="button" className="btn primary" onClick={() => recRef.current?.stop('user')}>
-                  ■ 停止並轉譜
+                  <Icon name="stop" size={16} /> 停止並轉譜
                 </button>
               </>
             ) : (
@@ -268,7 +269,7 @@ export default function YouTubeCapture({
                 onClick={() => (mode === 'tab' ? void record('tab') : setMicPrompt(true))}
                 disabled={busy || phase === 'asking' || !!embedError}
               >
-                🎙 開始錄音
+                <Icon name="mic" size={18} /> 開始錄音
               </button>
             )}
           </div>
@@ -302,10 +303,10 @@ export default function YouTubeCapture({
         </div>
       )}
 
-      {error && <div className="error">⚠️ {error}</div>}
+      {error && <div className="error"><Icon name="warn" size={18} /> {error}</div>}
       {notice && <div className="warn">{notice}</div>}
       <p className="muted small">
-        🔒 錄到的聲音只留在這個分頁的記憶體裡，不會存檔也不會上傳；只有按「下載 MIDI」或「存到我的曲子」時才會保存轉出的音符。
+        <Icon name="lock" size={16} /> 錄到的聲音只留在這個分頁的記憶體裡，不會存檔也不會上傳；只有按「下載 MIDI」或「存到我的曲子」時才會保存轉出的音符。
       </p>
 
       {micPrompt && (
@@ -337,7 +338,7 @@ export default function YouTubeCapture({
                   void record('mic');
                 }}
               >
-                🎙 用麥克風開始錄音
+                <Icon name="mic" size={18} /> 用麥克風開始錄音
               </button>
             </div>
           </div>

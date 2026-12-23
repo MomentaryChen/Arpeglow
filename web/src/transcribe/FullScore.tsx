@@ -11,6 +11,7 @@ import { useTheme } from '../theme';
 import { musicXmlFilename, scoreToMusicXml } from './scoreExport';
 import { useStringOpen } from '../ukuleleStrings';
 import { extentOfMeasures, FULL_SCORE_STAVE_GAP } from './staffLayout';
+import { Icon } from '../components/Icon';
 
 /**
  * 深色主題的墨色，和五線譜檢視同一套：高音譜（右手）紫、低音譜（左手）藍、譜線調淡。紙的底色在 CSS。
@@ -471,7 +472,7 @@ export default function FullScore({ notes, timing, title, duration, position, pl
     <div className="score-overlay" role="dialog" aria-modal="true" aria-label="全譜">
       <div className="score-bar">
         <button className="play" onClick={onTogglePlay} aria-label={playing ? '暫停' : '播放'}>
-          {playing ? '⏸' : '▶'}
+          <Icon name={playing ? 'pause' : 'play'} size={18} />
         </button>
         <span className="time">
           {fmtTime(position)} / {fmtTime(duration)}
@@ -518,7 +519,7 @@ export default function FullScore({ notes, timing, title, duration, position, pl
           </button>
         </span>
         <button className="score-close" onClick={onClose} aria-label="關閉全譜">
-          ✕
+          <Icon name="close" size={18} />
         </button>
       </div>
       {timing.assumed && (

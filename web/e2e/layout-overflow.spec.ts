@@ -68,3 +68,37 @@ test('我的和弦譜：譜名 16px 粗體，影片詳細面板的標題不受�
   });
   expect(panelTitle).toEqual({ size: '14px', weight: '600' });
 });
+
+for (const chosen of [true, false]) {
+  test(`鋼琴首頁${chosen ? '' : '（第一次來）'}：「開始練習」在各種大小的第一個畫面裡，高的視窗譜多排幾行`, async ({ page }) => {
+    await noBackend(page);
+    if (chosen) await page.addInitScript(() => localStorage.setItem('yt2midi.instrument', 'piano'));
+    for (const [width, height] of [
+      [820, 1106],
+      [768, 1024],
+      [1024, 1366],
+      [1440, 900],
+      [1280, 600],
+      [600, 960],
+      [375, 812],
+      [375, 667],
+      [844, 390],
+    ]) {
+      const size = `${width}x${height}`;
+      await page.setViewportSize({ width, height });
+      await page.goto('/');
+      const score = page.getByRole('img', { name: /歡樂頌/ });
+      await expect(score).toBeVisible();
+      expect(await page.evaluate(() => scrollY), size).toBe(0);
+      await expect(page.getByRole('link', { name: '開始練習', exact: true }), size).toBeInViewport({ ratio: 1 });
+      if (width === 820) {
+        // 以前橫條下面空了 459px（第一次來是 339px）
+        const barBottom = await page.locator('.desk-bar').evaluate((el) => el.getBoundingClientRect().bottom);
+        expect(height - barBottom).toBeLessThan(120);
+        // 譜沒有被橫條蓋到
+        const [s, b] = [(await score.boundingBox())!, (await page.locator('.desk-bar').boundingBox())!];
+        expect(s.y + s.height).toBeLessThanOrEqual(b.y + 10);
+      }
+    }
+  });
+}

@@ -104,7 +104,7 @@ test('用接上的琴（假琴）跟彈右手：彈錯一個音，成績 80%，�
   await expect(result(page).locator('.practice-misses')).toContainText('C♯4');
 
   // 存到伺服器，下面列出這首曲子的歷史
-  await expect(result(page)).toContainText('✓ 已記錄到「我」');
+  await expect(result(page)).toContainText('已記錄到「我」');
   const s = expectSaved(calls);
   expect(s).toMatchObject({ correct: 4, wrong: 1, cleanSteps: 3, misses: [61] });
   await expect(result(page).locator('.song-history-table tbody tr')).toHaveCount(1);
@@ -198,7 +198,7 @@ test('選了接上的琴、卻用螢幕鍵盤按了一個音：這一輪也當�
     await waitFor(page, name);
     await tap(page, pitch);
   }
-  await expect(result(page)).toContainText('✓ 已記錄到「我」');
+  await expect(result(page)).toContainText('已記錄到「我」');
   expectSaved(calls);
 });
 
@@ -228,7 +228,7 @@ test('還沒同意隱私權政策：練完不存，按「同意並記錄」才�
   expect(await page.evaluate(() => localStorage.getItem('yt2midi.visitorId'))).toBeNull();
 
   await result(page).getByRole('button', { name: '同意並記錄' }).click();
-  await expect(result(page)).toContainText('✓ 已記錄到「我」');
+  await expect(result(page)).toContainText('已記錄到「我」');
   expectSaved(calls);
 
   await page.goto('/practice');

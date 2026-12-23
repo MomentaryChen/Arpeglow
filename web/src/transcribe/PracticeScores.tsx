@@ -19,6 +19,7 @@ import {
   type SessionRecord,
 } from '../practiceApi';
 import type { PracticeStats } from '@arpeglow/midi-core/practice';
+import { Icon } from '../components/Icon';
 
 /**
  * 跟彈練習的分數紀錄：練習人切換、練完自動存到伺服器、這首曲子的歷史與趨勢。
@@ -160,7 +161,7 @@ export function PlayerPicker({ players, compact }: { players: PlayersState; comp
 
   return (
     <span className="player-picker">
-      {players.error && <span className="error-text small">⚠️ {players.error}</span>}
+      {players.error && <span className="error-text small"><Icon name="warn" size={16} /> {players.error}</span>}
       <label htmlFor={selectId} className={compact ? 'sr-only' : 'muted small'}>
         練習人
       </label>
@@ -285,7 +286,7 @@ export function PracticeRecord({
           <span className="muted">記錄中…</span>
         ) : save.kind === 'saved' ? (
           <span>
-            ✓ 已記錄到「{playerName(players.list.find((p) => p.id === savedFor))}」
+            <Icon name="check" size={16} /> 已記錄到「{playerName(players.list.find((p) => p.id === savedFor))}」
             {stats.startStep > 0 || stats.startStep + stats.steps < stats.totalSteps ? (
               <span className="muted">（只彈了一段，不列入最佳成績與趨勢）</span>
             ) : null}
@@ -459,7 +460,8 @@ export function SongHistory({
                   <td>{fmtDate(r.createdAt)}</td>
                   <td>
                     {pct(r.accuracy)}
-                    {best && r.id === best.id && <span title="最佳成績"> 🏆</span>}
+                    {best && r.id === best.id && ' '}
+                    {best && r.id === best.id && <span role="img" aria-label="最佳成績" title="最佳成績"><Icon name="trophy" size={16} /></span>}
                   </td>
                   <td>
                     {r.cleanSteps} / {r.steps}
