@@ -99,7 +99,9 @@ test('「顯示光軌」關掉：只留一條開關，重新整理後還是關�
 
 test('鋼琴沒有光軌', async ({ page }) => {
   await asProfile(page, 'piano');
+  await page.addInitScript(() => localStorage.setItem('yt2midi.previewViews', '["fall"]'));
   await page.goto('/midi');
+  await page.getByTestId('continue-song').click();
   await expect(page.locator('.fall canvas')).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('.light-trail')).toHaveCount(0);
 });

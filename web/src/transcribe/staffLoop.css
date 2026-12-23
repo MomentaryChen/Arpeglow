@@ -1,0 +1,28 @@
+/* 譜上的循環範圍（StaffLoopOverlay.tsx）。譜外面有 CSS zoom：--u 是畫面上 1px 換成譜自己的 px，
+   線條、把手、按鈕都乘上它，放大幾倍在畫面上都一樣大 */
+.staff-loopable, .staff-loopable * { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.staff-loop-band { position: absolute; box-sizing: border-box; background: var(--sc-hl); pointer-events: none; }
+.staff-loop-band i { position: absolute; left: 0; right: 0; height: 1px; }
+.staff-loop-band::before, .staff-loop-band::after { content: ''; position: absolute; top: 0; bottom: 0; width: calc(3 * var(--u)); background: var(--sc-inst); }
+.staff-loop-band::before { left: calc(-1.5 * var(--u)); }
+.staff-loop-band::after { right: calc(-1.5 * var(--u)); }
+.staff-loop-handle {
+  position: absolute; width: calc(44 * var(--u)); height: calc(48 * var(--u)); transform: translate(-50%, -50%);
+  display: flex; align-items: center; justify-content: center; cursor: ew-resize; touch-action: none; outline: none;
+}
+.staff-loop-handle span {
+  box-sizing: border-box; width: calc(20 * var(--u)); height: calc(44 * var(--u)); background: var(--sc-inst);
+  display: flex; align-items: center; justify-content: center; gap: calc(4 * var(--u));
+}
+.staff-loop-handle span::before, .staff-loop-handle span::after { content: ''; width: calc(2 * var(--u)); height: calc(18 * var(--u)); background: var(--sc-onhead); }
+.staff-loop-handle:focus-visible span { outline: calc(3 * var(--u)) solid var(--sc-blue); outline-offset: calc(2 * var(--u)); }
+.staff-loop-tools { position: absolute; top: 0; display: flex; pointer-events: none; }
+.staff-loop-tools > * {
+  position: sticky; flex: none; box-sizing: border-box; height: calc(44 * var(--u)); min-width: calc(44 * var(--u));
+  display: inline-flex; align-items: center; justify-content: center; gap: calc(4 * var(--u)); padding: 0 calc(8 * var(--u));
+  font-family: inherit; font-size: calc(14 * var(--u)); font-weight: 600; line-height: 1; white-space: nowrap; border-radius: 0;
+}
+.staff-loop-tools button { border: calc(1 * var(--u)) solid var(--sc-rule); background: var(--sc-paper); color: var(--sc-ink); cursor: pointer; pointer-events: auto; touch-action: manipulation; }
+.staff-loop-tools button:hover { background: var(--sc-hl); }
+.staff-loop-tools button.staff-loop-clear:focus-visible { outline: calc(3 * var(--u)) solid var(--sc-blue); outline-offset: calc(1 * var(--u)); }
+.staff-loop-tools output { height: calc(28 * var(--u)); background: var(--sc-inst); color: var(--sc-onhead); }

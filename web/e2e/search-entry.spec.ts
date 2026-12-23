@@ -340,18 +340,11 @@ test('沒有結果：鋼琴有「把音檔轉成 MIDI」，找譜可以換樂器
   expect(calls.search).toHaveLength(3);
 });
 
-test('練習頁連到搜尋：/midi「還沒有曲子？」、吉他練習頁「還沒有譜？」', async ({ page }) => {
+test('練習頁連到搜尋：/midi「找曲子」、吉他練習頁「還沒有譜？」', async ({ page }) => {
   await mockApi(page);
   await startAs(page, 'piano');
   await page.goto('/midi');
-  const cross = page.locator('.tx-head .cross');
-  await expect(cross).toContainText('還沒有曲子？');
-  await expect(cross.getByRole('link', { name: '找曲子' })).toHaveAttribute('href', '/');
-  // 示範曲的歌名（去掉「（示範）」）
-  await expect(cross.getByRole('link', { name: /^找「歡樂頌 Ode to Joy」的 MIDI$/ })).toHaveAttribute(
-    'href',
-    `/?q=${encodeURIComponent('歡樂頌 Ode to Joy').replace(/%20/g, '+')}`,
-  );
+  await expect(page.getByTestId('piano-library').getByRole('link', { name: '找曲子' })).toHaveAttribute('href', '/');
 
   await page.evaluate(() => localStorage.setItem('yt2midi.instrument', 'guitar'));
   await page.goto('/chords');

@@ -35,6 +35,7 @@ import {
 } from './sheetSearch';
 import './chordLibrary.css';
 import './findSheets.css';
+import { Icon } from '../components/Icon';
 import { InstrumentIcon } from '../components/InstrumentIcon';
 import { useCloudSynced } from '../sync/status';
 import { recordOpen } from '../history/record';
@@ -369,7 +370,7 @@ export function FindSheetsPage({ profile }: { profile: InstrumentProfile }) {
         </section>
       ) : (
         <section className="results fs-results" aria-busy={loading}>
-          {error && <div className="error">⚠️ {error}</div>}
+          {error && <div className="error"><Icon name="warn" size={18} /> {error}</div>}
 
           <div className="results-head">
             <div>
@@ -439,7 +440,9 @@ export function FindSheetsPage({ profile }: { profile: InstrumentProfile }) {
             </>
           ) : visible.length === 0 ? (
             <div className="empty-state">
-              <div className="big">🎼</div>
+              <div className="big">
+                <Icon name="score" size={36} />
+              </div>
               <strong>目前載入的影片都沒有附免費的譜</strong>
               可以看看全部結果（有些附付費譜，或可以照著影片學），或載入更多影片再找。
               <div>
@@ -489,7 +492,7 @@ export function FindSheetsPage({ profile }: { profile: InstrumentProfile }) {
               <span className="sheet-title">{decodeHtml(selected.title)}</span>
               {!isMobile && (
                 <button className="sheet-back" onClick={closeDetail} aria-label="關閉">
-                  ✕ 關閉
+                  <Icon name="close" size={16} /> 關閉
                 </button>
               )}
             </div>
@@ -505,7 +508,11 @@ export function FindSheetsPage({ profile }: { profile: InstrumentProfile }) {
 
 function TierBadgeView({ video }: { video: VideoResult }) {
   const b = tierBadge(videoTier(video));
-  return <span className={`badge fs-${b.tone}`}>{b.tone === 'import' ? `✓ ${b.label}` : b.label}</span>;
+  return (
+    <span className={`badge fs-${b.tone}`}>
+      {b.tone === 'import' && <Icon name="check" size={14} />} {b.label}
+    </span>
+  );
 }
 
 /** 搜尋結果的一部影片：只標「拿到譜的難易度」，不顯示找曲子的標記 */
@@ -535,9 +542,9 @@ function SheetVideoCard({
         <div className="title">{decodeHtml(video.title)}</div>
         <div className="sub">{video.channelTitle}</div>
         <div className="stats">
-          {video.likeCount != null && <span title="讚數">👍 {formatCount(video.likeCount)}</span>}
-          {video.viewCount != null && <span title="觀看數">▶ {formatCount(video.viewCount)}</span>}
-          {links > 0 && <span title="說明裡的譜連結">🔗 {links} 個譜連結</span>}
+          {video.likeCount != null && <span title="讚數"><Icon name="like" size={14} /> {formatCount(video.likeCount)}</span>}
+          {video.viewCount != null && <span title="觀看數"><Icon name="play" size={12} /> {formatCount(video.viewCount)}</span>}
+          {links > 0 && <span title="說明裡的譜連結"><Icon name="link" size={14} /> {links} 個譜連結</span>}
         </div>
         <div className="badges">
           <TierBadgeView video={video} />
@@ -627,7 +634,7 @@ function SheetDetail({ video, instrument }: { video: VideoResult; instrument: Sh
             {video.channelTitle}
           </a>
           {video.publishedAt && <> · {formatDate(video.publishedAt)}</>}
-          {video.viewCount != null && <> · ▶ {formatCount(video.viewCount)}</>}
+          {video.viewCount != null && <> · <Icon name="play" size={12} /> {formatCount(video.viewCount)}</>}
         </div>
         <div className="sub source">
           來源：YouTube ·{' '}
@@ -641,7 +648,9 @@ function SheetDetail({ video, instrument }: { video: VideoResult; instrument: Sh
         {wentOut && <AfterDownloadHint target={wentOut} primary={!importable} />}
         {importable && (
           <div className="side-card fs-import-card">
-            <h3>✓ 說明裡有和弦</h3>
+            <h3>
+              <Icon name="check" size={18} /> 說明裡有和弦
+            </h3>
             <p className="desc">影片說明裡寫著這首歌的和弦，可以存進「我的和弦譜」直接跟彈。</p>
             <button
               type="button"
@@ -671,7 +680,7 @@ function SheetDetail({ video, instrument }: { video: VideoResult; instrument: Sh
                   <li key={l.url} className="dl-item fs-link" data-testid="fs-sheet-link">
                     <button type="button" className={`dl-btn${l.paid ? ' fs-paid-link' : ''}`} title={l.url} onClick={() => setGate(l)}>
                       <span className="ico" aria-hidden>
-                        {SHEET_KIND_ICON[l.kind] ?? '🔗'}
+                        <Icon name={SHEET_KIND_ICON[l.kind] ?? 'link'} />
                       </span>
                       <span className="txt">
                         <span className="lbl">{l.label || l.host}</span>
@@ -679,7 +688,7 @@ function SheetDetail({ video, instrument }: { video: VideoResult; instrument: Sh
                           {SHEET_KIND_LABEL[l.kind] ?? '連結'} · {l.host}
                           {l.paid && <span className="badge fs-paid fs-inline">付費</span>}
                         </span>
-                        {needsCaution(l) && <span className="fs-caution">⚠️ 看不出會連到哪裡，點了會先顯示真正的目的地</span>}
+                        {needsCaution(l) && <span className="fs-caution"><Icon name="warn" size={14} /> 看不出會連到哪裡，點了會先顯示真正的目的地</span>}
                       </span>
                       <span className="go-arrow" aria-hidden>
                         ↗
@@ -692,7 +701,7 @@ function SheetDetail({ video, instrument }: { video: VideoResult; instrument: Sh
                       aria-label="檢舉這個連結"
                       onClick={() => setReport({ url: l.url })}
                     >
-                      ⚑
+                      <Icon name="flag" size={18} />
                     </button>
                   </li>
                 ))}
@@ -701,7 +710,7 @@ function SheetDetail({ video, instrument }: { video: VideoResult; instrument: Sh
           ) : (
             <div className="no-links">
               <div className="big" aria-hidden>
-                🔎
+                <Icon name="search" size={32} />
               </div>
               <p>
                 {importable
@@ -720,7 +729,7 @@ function SheetDetail({ video, instrument }: { video: VideoResult; instrument: Sh
         </p>
         <div>
           <button className="link-btn" onClick={() => setReport({})}>
-            ⚑ 檢舉這部影片 / 要求下架
+            <Icon name="flag" size={16} /> 檢舉這部影片 / 要求下架
           </button>
         </div>
       </aside>
@@ -818,7 +827,8 @@ function ImportPreview({
           <SheetPreview text={sheet.text} />
         </div>
         <p className="fs-save-note">
-          {synced ? '📱 存在這台裝置的瀏覽器裡，並私人同步到你的帳號，只有你看得到。' : '📱 只存在這台裝置的瀏覽器裡，不會上傳。'}譜的著作權屬於原作者，只使用你有權使用的譜（例如自己練習）。
+          <Icon name="device" size={16} />{' '}
+          {synced ? '存在這台裝置的瀏覽器裡，並私人同步到你的帳號，只有你看得到。' : '只存在這台裝置的瀏覽器裡，不會上傳。'}譜的著作權屬於原作者，只使用你有權使用的譜（例如自己練習）。
         </p>
         {persistent === false && (
           <p className="chord-note warn" role="note">

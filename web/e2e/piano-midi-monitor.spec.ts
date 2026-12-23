@@ -1,14 +1,27 @@
 /**
  * 接上的琴（假琴，?midimock）用電腦的鋼琴音色發聲（yt2midi.midiMonitor）：
- * 「接琴與錄音」收起來、滿版練習時照樣照設定發聲；設定在輸入選擇、練習列、專注版面的 ⚙ 都改得到。
+ * 「接琴與錄音」關著、整頁練習時照樣照設定發聲；在輸入選擇、練習設定都改得到。
  * 還有拔掉琴時按著的鍵要放開。發聲用 AudioNode.start 的次數看，不聽真的聲音。
  * 「沒有聲音」的檢查都在同一個測試裡先確認開著時會響（AudioContext 還沒啟動時本來就不會響，不能當成關掉了）。
  */
 import type { Page } from '@playwright/test';
-import { connectMockPiano, expect, learnButton, midiFixture, mockPianoApi, openMidiFile, sendMock, startAsPiano, test, TWO_HANDS } from './piano-helpers';
+import {
+  connectMockPiano,
+  continueSong,
+  expect,
+  learnButton,
+  midiFixture,
+  mockPianoApi,
+  openMidiFile,
+  openSettings,
+  sendMock,
+  startAsPiano,
+  test,
+  TWO_HANDS,
+} from './piano-helpers';
 
 const KEY = 'yt2midi.midiMonitor';
-const bar = (page: Page) => page.getByRole('group', { name: '跟彈練習' });
+const bar = (page: Page) => page.getByTestId('practice-stage');
 const chooser = (page: Page) => page.getByRole('region', { name: '用什麼彈' });
 const pianoKey = (page: Page, pitch: number) =>
   page.getByRole('group', { name: /鋼琴鍵盤/ }).getByRole('button', { name: new RegExp(`^MIDI ${pitch}(\\D|$)`) });
@@ -38,7 +51,7 @@ async function openSong(page: Page, input: 'midi' | null = 'midi', monitor?: '0'
     { k: KEY, v: monitor ?? null },
   );
   await page.goto('/midi?midimock');
-  await expect(page.locator('.song-stage .midi-info .count')).toContainText('歡樂頌');
+  await expect(page.getByTestId('continue-song')).toContainText('歡樂頌');
   await openMidiFile(page, { name: TWO_HANDS.name, buffer: midiFixture() });
 }
 
@@ -54,39 +67,41 @@ async function soundsOf(page: Page, pitch = 84): Promise<number> {
 test('沒設定過：面板收起來也用電腦音色發聲；練習列上可以關掉，記住，重新整理後還是關著', async ({ page }) => {
   await openSong(page);
   await connectMockPiano(page);
-  await expect(page.locator('#piano-devices')).toBeHidden();
   await expect.poll(() => soundsOf(page)).toBe(1);
   expect(await stored(page)).toBeNull();
 
   await learnButton(page).click();
-  const toggle = bar(page).getByLabel('電腦發聲');
-  await expect(toggle).toBeChecked();
+  await expect(bar(page)).toBeVisible();
+  const toggle = page.getByLabel('電腦發聲');
   expect(await soundsOf(page)).toBe(1);
+  await openSettings(page, '琴與麥克風');
+  await expect(toggle).toBeChecked();
   await toggle.uncheck();
   expect(await soundsOf(page)).toBe(0);
   expect(await stored(page)).toBe('0');
   // 「接琴與錄音」裡的開關是同一個設定
-  await page.getByRole('button', { name: /接琴與錄音/ }).click();
+  await page.getByRole('dialog', { name: '練習設定' }).getByRole('button', { name: /接琴與錄音/ }).click();
   await expect(page.getByLabel(/用電腦的鋼琴音色發聲/)).not.toBeChecked();
 
   await page.reload();
+  await continueSong(page, TWO_HANDS.title);
   await learnButton(page).click();
+  await expect(bar(page)).toBeVisible();
+  await openSettings(page, '琴與麥克風');
   await expect(toggle).not.toBeChecked();
   expect(await soundsOf(page)).toBe(0);
   await toggle.check();
   expect(await soundsOf(page)).toBe(1);
 });
 
-test('滿版練習：照樣發聲；⚙ 設定抽屜裡關得掉', async ({ page }) => {
+test('練習中關掉電腦發聲：關掉設定回到練習，照樣沒有聲音', async ({ page }) => {
   await openSong(page);
-  await page.getByRole('button', { name: '滿版' }).click();
   await learnButton(page).click();
-  await expect(page.locator('.focus-top')).toBeVisible();
+  await expect(bar(page)).toBeVisible();
   await expect.poll(() => soundsOf(page)).toBe(1);
-  await page.getByRole('button', { name: '練習設定' }).click();
-  await page.getByRole('dialog', { name: '練習設定' }).getByLabel('電腦發聲').uncheck();
+  await (await openSettings(page, '琴與麥克風')).getByLabel('電腦發聲').uncheck();
   await page.keyboard.press('Escape');
-  await expect(page.locator('.focus-top')).toBeVisible();
+  await expect(bar(page)).toBeVisible();
   expect(await soundsOf(page)).toBe(0);
 });
 
@@ -129,7 +144,7 @@ test('以前關掉電腦發聲的人：選輸入時照舊是關著', async ({ pa
   expect(await soundsOf(page)).toBe(0);
   await expect(bar(page)).toBeVisible();
   // 確認不是因為 AudioContext 沒啟動才沒聲音：打開就會響
-  await bar(page).getByLabel('電腦發聲').check();
+  await (await openSettings(page, '琴與麥克風')).getByLabel('電腦發聲').check();
   expect(await soundsOf(page)).toBe(1);
 });
 

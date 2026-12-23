@@ -2,6 +2,8 @@ import { useState, type ReactNode } from 'react';
 import { deleteMyData, peekVisitorId } from '../api';
 import { HistorySettings } from '../history/HistorySettings';
 import { Link } from '../router';
+import { GitHubIcon } from './GitHubIcon';
+import { Icon } from './Icon';
 import type { SiteConfig } from '../types';
 
 /**
@@ -70,11 +72,11 @@ export function AboutPage({ config }: { config: SiteConfig }) {
       <p>有建議、想合作、發現 bug，或只是想打聲招呼，都歡迎跟我聯絡：</p>
       <ul className="contact-list">
         <li>
-          📧 Email：<Contact config={config} />
+          <Icon name="mail" size={18} /> Email：<Contact config={config} />
         </li>
         {config.contactGithub && (
           <li>
-            💻 GitHub：{' '}
+            <GitHubIcon size={18} /> GitHub：{' '}
             <a href={config.contactGithub} target="_blank" rel="noreferrer">
               {config.contactGithub.replace(/^https:\/\/(www\.)?/, '')}
             </a>

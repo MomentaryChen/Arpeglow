@@ -1,6 +1,6 @@
 import { Midi } from '@tonejs/midi';
-import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
-import { Link, navigate } from '../router';
+import { useEffect, useRef, useState } from 'react';
+import { navigate } from '../router';
 import { setInstrument } from '../instrumentMode';
 import { dismissMoved, movedInstrument } from '../practiceMove';
 import { LiveKeys, MidiDevicePanel } from './MidiDevicePanel';
@@ -9,10 +9,15 @@ import { connectMidi, midiHub } from './midiAccess';
 import { InputLight, PianoInputChooser } from './PianoInputSetup';
 import { loadPianoInput, savePianoInput, webMidiAvailable, type PianoInput } from './pianoInput';
 import { PianoKeyboard } from './PianoKeyboard';
-import { MAX_MIDI_BYTES, parseMidiBytes, readMidiFile, type ParsedMidi } from '@arpeglow/midi-core/midiFile';
+import { parseMidiBytes, readMidiFile, type ParsedMidi } from '@arpeglow/midi-core/midiFile';
 import { fmtTime, MidiPreview } from './MidiPreview';
 import { MidiRecorder } from './MidiRecorder';
-import { MySongs, useSongList } from './MySongs';
+import { useSongList } from './MySongs';
+import { PianoDialog } from './PianoDialog';
+import { backTo, currentStep, onStepChange, pushStep, resetStep, type PianoStep } from './pianoFlow';
+import { PianoIcon } from './PianoIcons';
+import { PianoLibrary } from './PianoLibrary';
+import './pianoFlow.css';
 import { transposeNotes } from '@arpeglow/midi-core/playback'; // pragma: allowlist secret
 import { loadTranspose } from './transportPrefs';
 import { applySustain, encodeRecording, type Recording } from '@arpeglow/midi-core/recording';
@@ -24,7 +29,6 @@ import { assumedTiming } from '@arpeglow/midi-core/timing';
 import { DEMO_NAME, demoMidiBytes } from '@arpeglow/midi-core/demoSong'; // pragma: allowlist secret
 import { useCloudSynced } from '../sync/status';
 import { recordOpen } from '../history/record';
-import { pianoSearchUrl } from '../searchEntry';
 
 interface Loaded extends ParsedMidi {
   name: string;
@@ -68,18 +72,17 @@ function fromRecording(rec: Recording, bpm: number, name: string): Omit<Loaded, 
 const NO_NOTES: ParsedMidi['notes'] = [];
 
 /**
- * 鋼琴練習頁：上面選曲子（我的曲子、開 MIDI 檔），下面是這首的開始畫面（學／考、手、速度）。
- * 進來就開最近開過的一首（沒有就用示範曲）。第一次按學或考時問一次用什麼彈（PianoInputSetup.tsx），之後是練習區上面的狀態燈。
+ * 鋼琴練習頁，一步一個畫面：曲庫 → 歌曲頁（試聽、手、速度、學／考）→ 整頁練習 → 成績。網址都是 /midi，
+ * 每一步是一筆瀏覽紀錄（pianoFlow.ts），返回鍵一步步退。這個元件一直掛著，接琴、錄音、麥克風不會因為換畫面被拆掉。
+ * 曲庫最上面是最近開過的一首（沒有就用示範曲）。第一次按學或考時問一次用什麼彈（PianoInputSetup.tsx）。
  * 檔案只在瀏覽器裡，不會上傳
  */
 export default function MidiPreviewPage() {
   const synced = useCloudSynced();
   const [midi, setMidi] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [dragging, setDragging] = useState(false);
+  const [step, setStep] = useState<PianoStep | null>(null);
   const [recording, setRecording] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const stageRef = useRef<HTMLElement>(null);
   const seq = useRef(0);
   const { songs, available: libraryAvailable } = useSongList();
   const [libNotice, setLibNotice] = useState<string | null>(null);
@@ -114,16 +117,29 @@ export default function MidiPreviewPage() {
     setBootDone(true);
   }
 
-  /**
-   * 使用者自己選了一首：開始畫面在畫面下半部以下（清單長、窄螢幕）才捲過去，一次跳到。
-   * 不用平滑捲動，免得開始練習時畫面還在移動
-   */
-  function showStage() {
-    requestAnimationFrame(() => {
-      const el = stageRef.current;
-      if (el && el.getBoundingClientRect().top > window.innerHeight * 0.6) el.scrollIntoView({ block: 'start' });
-    });
+  /** 換到歌曲頁（選了一首、開了檔、錄完音） */
+  function showSong() {
+    pushStep('song');
+    setStep('song');
+    scrollTo(0, 0);
   }
+
+  // 重新整理後從曲庫開始；返回鍵照瀏覽紀錄退。「下一頁」回不到練習（練習已經停了），停在歌曲頁
+  useEffect(() => {
+    resetStep();
+    return onStepChange((s) => {
+      if (s === 'practice') return backTo('song');
+      setStep(s);
+    });
+  }, []);
+
+  // 麥克風只在練習時開著：離開練習就關
+  const inPractice = step === 'practice';
+  const wasInPractice = useRef(false);
+  useEffect(() => {
+    if (wasInPractice.current && !inPractice) stopMic();
+    wasInPractice.current = inPractice;
+  }, [inPractice]);
 
   /** 選好輸入（琴按了一個鍵、麥克風聽到一個音、按了試玩）：記下來，剛才按的學或考接著開始 */
   function chooseInput(c: PianoInput) {
@@ -151,7 +167,13 @@ export default function MidiPreviewPage() {
    * 學或考按下去：還沒選過輸入就先問；選過就照選的準備好（都在這次點擊裡：接琴要的權限、開麥克風）再開始。
    * 選了琴但這次連不上、沒偵測到琴：打開選擇，琴按一個鍵或改選別的之後再開始
    */
-  function requestStart(go: () => void) {
+  function requestStart(start: () => void) {
+    // 輸入確認好才換畫面：選到一半取消就留在歌曲頁
+    const go = () => {
+      pushStep('practice');
+      setStep('practice');
+      start();
+    };
     if (input === null) return askInput(go);
     if (input === 'mic') {
       if (micPitchState().status !== 'on') void startMic();
@@ -194,7 +216,7 @@ export default function MidiPreviewPage() {
       const { parsed, bytes } = await readMidiFile(f);
       const id = ++seq.current;
       setMidi({ ...parsed, name: f.name, id, practiceKey: hashBytes(bytes) });
-      showStage();
+      showSong();
       void remember(id, { name: f.name, source: 'file', bytes, noteCount: parsed.notes.length, duration: parsed.duration });
     } catch (e) {
       setError((e as Error).message);
@@ -211,6 +233,8 @@ export default function MidiPreviewPage() {
     const id = ++seq.current;
     const loaded = { ...fromRecording(rec, bpm, name), id };
     setMidi(loaded);
+    setDevicesOpen(false);
+    showSong();
     const bytes = encodeRecording(rec, name.replace(/\.mid$/, ''), bpm, Midi);
     void remember(id, { name, source: 'recording', bytes, noteCount: loaded.notes.length, duration: loaded.duration, recording: { rec, bpm } });
   }
@@ -244,7 +268,7 @@ export default function MidiPreviewPage() {
       setLibNotice(null);
       notifySongsChanged();
       if (!boot || want) recordOpen('song', key, meta.name);
-      if (!boot) showStage();
+      if (!boot || want) showSong();
       return true;
     } catch (e) {
       console.warn('[songs] open failed', e);
@@ -336,43 +360,13 @@ export default function MidiPreviewPage() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  function pick(e: ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0];
-    e.target.value = ''; // 同一個檔案可以再選一次
-    if (f) void open(f);
-  }
-
-  function drop(e: DragEvent) {
-    e.preventDefault();
-    setDragging(false);
-    const f = e.dataTransfer.files?.[0];
-    if (f) void open(f);
-  }
-
-  /** 「還沒有曲子？」帶的歌名：目前這首（自己錄的不算） */
-  const songTitle = midi && !midi.recording ? midi.name.replace(/\.midi?$/i, '').replace(/（示範）$/, '').trim() : '';
+  const title = midi?.name.replace(/\.midi?$/i, '') ?? '';
+  const info = midi
+    ? `${midi.notes.length.toLocaleString()} 個音符，${fmtTime(midi.duration)}${midi.recording ? `，你的錄音，速度 ${midi.recording.bpm} BPM` : `，${midi.tracks} 軌${midi.drumNotes > 0 ? `，略過鼓組 ${midi.drumNotes.toLocaleString()} 個音` : ''}`}`
+    : '';
 
   return (
-    <div className="transcribe">
-      <div className="tx-head">
-        <h1>練習</h1>
-        <p>選一首曲子，按「學（等待）」慢慢跟著彈，熟了再按「考（節奏）」照拍子彈。會先開你最近開過的一首；這個瀏覽器還沒有存過曲子時，先放示範曲「歡樂頌」。
-          {synced ? '「我的曲子」存在這個瀏覽器，並私人同步到你的帳號。' : '檔案只在這個瀏覽器裡，不會上傳。'}
-        </p>
-        <span className="privacy-pill">
-          {synced ? '🔒 檔案在你的瀏覽器裡讀取；「我的曲子」私人同步到你的帳號，只有你看得到' : '🔒 檔案只在你的瀏覽器裡讀取與儲存，不會上傳到伺服器'}
-        </span>
-        <p className="cross">
-          還沒有曲子？<Link to={pianoSearchUrl('')}>找曲子</Link>
-          {songTitle && (
-            <>
-              ，或<Link to={pianoSearchUrl(songTitle)}>找「{songTitle}」的 MIDI</Link>
-            </>
-          )}
-          。想把錄音轉成 MIDI？請用 <Link to="/transcribe">音檔轉 MIDI</Link>。
-        </p>
-      </div>
-
+    <div className="transcribe pf-page on-desk">
       {moved && (
         <section className="tx-card practice-moved" role="region" aria-label="練習搬家了">
           <p>
@@ -390,132 +384,83 @@ export default function MidiPreviewPage() {
         </section>
       )}
 
-      {!midi && !bootDone && (
-        <p className="muted small" role="status">
-          正在準備曲子…
-        </p>
+      {step === null && (
+        <PianoLibrary
+          current={midi && { title, info }}
+          loading={!bootDone}
+          songs={songs}
+          available={libraryAvailable}
+          currentKey={midi?.songKey ?? null}
+          synced={synced}
+          error={error}
+          notice={libNotice}
+          onContinue={showSong}
+          onOpen={(k) => void openSong(k)}
+          onPin={(s) => void pinSong(s)}
+          onDelete={(s) => void deleteSong(s)}
+          onFile={(f) => void open(f)}
+          onDevices={() => setDevicesOpen(true)}
+          recording={recording}
+        />
       )}
 
-      {/* 存檔滿了、失敗等訊息放在曲子外面：收起來時也看得到 */}
-      {libNotice && <p className="my-songs-notice small">⚠️ {libNotice}</p>}
+      {/* 歌曲頁上也要看得到存檔失敗之類的訊息 */}
+      {step === 'song' && libNotice && <p className="my-songs-notice small">{libNotice}</p>}
 
-      {/* 1. 選曲子：我的曲子與開 MIDI 檔 */}
-      <section className="tx-card song-picker" aria-label="選曲子">
-        <h2 className="song-picker-title">選一首曲子</h2>
-        <div className={libraryAvailable ? 'midi-file-body with-songs' : 'midi-file-body'}>
-          <div
-            className={`dropzone${dragging ? ' over' : ''}${midi && !midi.recording ? ' has-file' : ''}`}
-            onDragOver={(e) => (e.preventDefault(), setDragging(true))}
-            onDragLeave={() => setDragging(false)}
-            onDrop={drop}
-            onClick={() => inputRef.current?.click()}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && inputRef.current?.click()}
-          >
-            <input ref={inputRef} type="file" accept=".mid,.midi,audio/midi,audio/x-midi" hidden onChange={pick} />
-            <div>
-              <div className="big" aria-hidden>
-                📂
-              </div>
-              <div className="main">
-                拖曳 MIDI 檔到這裡，或<u>點此開啟檔案</u>
-              </div>
-              <div className="muted small">.mid / .midi，最大 {MAX_MIDI_BYTES / 1024 / 1024} MB；開過的會存進我的曲子</div>
-            </div>
-          </div>
-          {libraryAvailable && (
-            <MySongs songs={songs} currentKey={midi?.songKey ?? null} onOpen={(k) => void openSong(k)} onDelete={(s) => void deleteSong(s)} onPin={(s) => void pinSong(s)} />
+      {step !== null && midi && (
+        <MidiPreview
+          key={midi.id}
+          notes={midi.notes}
+          duration={midi.duration}
+          timing={midi.timing}
+          title={title}
+          practiceKey={midi.practiceKey}
+          pedal={midi.pedal}
+          startScreen={{
+            trial: input === 'screen',
+            mic: input === 'mic',
+            step,
+            requestStart,
+            toSong: () => backTo('song'),
+            toLibrary: () => (currentStep() ? backTo(null) : setStep(null)),
+            info,
+            inputLight: input !== null && <InputLight choice={input} open={chooserOpen} onToggle={() => askInput(null)} />,
+            actions: midi.recording && (
+              <button type="button" className="pf-btn" onClick={downloadRecording}>
+                <PianoIcon name="download" />
+                下載 .mid
+              </button>
+            ),
+            changeInput: () => askInput(null),
+            openDevices: () => setDevicesOpen(true),
+          }}
+        />
+      )}
+
+      <PianoDialog open={chooserOpen} onClose={cancelChooser} title="你要用什麼彈" className="pf-chooser">
+        <PianoInputChooser current={input} onChoose={chooseInput} onCancel={cancelChooser} />
+      </PianoDialog>
+
+      {/* 一直掛著、只切換顯示：接琴的發聲與進行中的錄音不會被拆掉 */}
+      <PianoDialog open={devicesOpen} onClose={() => setDevicesOpen(false)} title="接琴與錄音" className="pf-devices" keepMounted>
+        <MidiDevicePanel embedded />
+        <div className="midi-play-rec">
+          <MidiRecorder
+            onDone={recorded}
+            onRecordingChange={(on) => {
+              setRecording(on);
+              if (on) claim();
+            }}
+            replaces={midi !== null}
+          />
+          {devicesOpen && (
+            <>
+              <p className="muted small">在琴上彈、開麥克風哼一個音、用電腦鍵盤，或用滑鼠按住下面的琴鍵（可以按著滑過去），鍵盤會跟著亮。</p>
+              <LiveKeys>{(live) => <PianoKeyboard notes={NO_NOTES} position={0} live={live} />}</LiveKeys>
+            </>
           )}
         </div>
-        {error && <div className="error">⚠️ {error}</div>}
-      </section>
-
-      {/* 2. 這首曲子：開始畫面（學／考、手、速度）與練習。輸入狀態燈在最上面 */}
-      <section ref={stageRef} className="tx-card song-stage" aria-label="練習">
-        <div className="midi-info">
-          <div>
-            {midi ? (
-              <>
-                <div className="count">{midi.name.replace(/\.midi?$/i, '')}</div>
-                <div className="muted small">
-                  {midi.notes.length.toLocaleString()} 個音符 · {fmtTime(midi.duration)}
-                  {midi.recording
-                    ? ` · 你的錄音 · 速度 ${midi.recording.bpm} BPM（只用在 MIDI 檔的拍子格線）`
-                    : ` · ${midi.tracks} 軌${midi.drumNotes > 0 ? `，略過鼓組 ${midi.drumNotes.toLocaleString()} 個音` : ''}`}
-                </div>
-              </>
-            ) : (
-              bootDone && <div className="muted">還沒有曲子：在上面選一首、開 MIDI 檔，或按「接琴與錄音」自己彈一段。</div>
-            )}
-          </div>
-          <div className="midi-info-actions">
-            {input !== null && <InputLight choice={input} open={chooserOpen} onToggle={() => (chooserOpen ? cancelChooser() : askInput(null))} />}
-            <button
-              type="button"
-              className="btn"
-              aria-expanded={devicesOpen}
-              aria-controls="piano-devices"
-              onClick={() => setDevicesOpen((o) => !o)}
-              title="連接鋼琴、選輸出、麥克風設定，或錄下自己彈的（自由彈，不跟曲子）"
-            >
-              🎛 接琴與錄音
-              {recording && <span className="rec-dot" aria-label="錄音中" />}
-            </button>
-            {midi?.recording && (
-              <button className="btn primary" onClick={downloadRecording}>
-                ⬇ 下載 .mid
-              </button>
-            )}
-          </div>
-        </div>
-
-        {chooserOpen && <PianoInputChooser current={input} onChoose={chooseInput} onCancel={cancelChooser} />}
-
-        <div id="piano-devices" className="midi-play-panel" hidden={!devicesOpen}>
-          <MidiDevicePanel embedded />
-          <div className="midi-play-rec">
-            <MidiRecorder
-              onDone={recorded}
-              onRecordingChange={(on) => {
-                setRecording(on);
-                if (on) claim();
-              }}
-              replaces={midi !== null}
-            />
-            {/* 還沒有曲子、或錄音中：在這裡顯示即時鍵盤（有曲子時下方預覽也有鍵盤） */}
-            {(!midi || recording) && (
-              <>
-                <p className="muted small">在琴上彈、開麥克風哼一個音、用電腦鍵盤，或用滑鼠按住下面的琴鍵（可以按著滑過去），鍵盤會跟著亮。</p>
-                <LiveKeys>{(live) => <PianoKeyboard notes={NO_NOTES} position={0} live={live} />}</LiveKeys>
-              </>
-            )}
-          </div>
-        </div>
-
-        {midi && (
-          <MidiPreview
-            key={midi.id}
-            notes={midi.notes}
-            duration={midi.duration}
-            timing={midi.timing}
-            title={midi.name.replace(/\.midi?$/i, '')}
-            practiceKey={midi.practiceKey}
-            pedal={midi.pedal}
-            startScreen={{
-              trial: input === 'screen',
-              mic: input === 'mic',
-              requestStart,
-              changeInput: () => askInput(null),
-            }}
-          />
-        )}
-      </section>
-
-      <p className="muted small credits">
-        所有樂器都用鋼琴音色播放；延音踏板目前不會播放，音會照 MIDI 記錄的長度結束。鋼琴音色：Salamander Grand Piano（Alexander
-        Holm，CC BY 3.0）。
-      </p>
+      </PianoDialog>
     </div>
   );
 }

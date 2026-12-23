@@ -16,5 +16,6 @@ Each `.jpg` with the same name is the poster frame shown before playback. To upd
 
 - `web/demo/record.demo.ts` drives the pages and notes which parts of each recording to keep; `web/demo/encode.mjs` cuts and encodes them. The raw recordings go to `web/demo/out/` (ignored by git).
 - The search clip uses real results: `/api` requests are forwarded to `DEMO_API` (default: the public demo site), and `/api/track` is not sent. The YouTube player is shown as the video's thumbnail, because the embedded player does not play in the recording browser.
+- The practice clip follows the piano practice flow (library, song page, full-screen practice, pause menu) and plays the on-screen keyboard. The committed clips still show the older screens and need to be recorded again.
 - The transcription clip runs Basic Pitch on a synthesized piano recording of Ode to Joy.
 - Re-record one clip with `pnpm --filter ./web exec playwright test -c demo/playwright.config.ts -g search`, then `node demo/encode.mjs search` from `web/`.

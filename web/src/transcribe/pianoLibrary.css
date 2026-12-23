@@ -1,0 +1,173 @@
+/* 鋼琴練習的曲庫與歌曲頁。共用的 pf-* 在 pianoFlow.css（比這個檔晚載入，所以這裡的選擇器都帶 .pf-page） */
+
+/* .on-desk 的頁面沒有頁邊，自己留；寬螢幕時內容維持 1100px */
+.pf-page.on-desk { box-sizing: border-box; max-width: 1132px; padding: 20px 16px 28px; }
+@media (max-width: 600px) { .pf-page.on-desk { padding: 14px 10px 24px; } }
+
+.pf-page .pf-sheet { box-sizing: border-box; border: 0; border-radius: 0; background: var(--sc-paper); color: var(--sc-ink); box-shadow: var(--pf-shadow); }
+.pf-page .pf-message { margin: 0; padding: 14px 20px; line-height: 1.6; }
+.pf-page .pf-message-error { border: 2px solid var(--sc-ink); font-weight: 600; }
+
+/* ---------- 曲庫 ---------- */
+.pf-page .pf-library { position: relative; display: flex; flex-direction: column; gap: 20px; min-height: 60dvh; }
+.pf-library-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
+.pf-library-head h1, .pf-songs-head h2 { margin: 0; font-family: var(--pf-serif); line-height: 1.2; }
+.pf-library-head h1 { font-size: 34px; }
+.pf-library-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.pf-page .pf-library .pf-btn { box-shadow: var(--pf-shadow); }
+.pf-page .pf-library .pf-songs-more .pf-btn { box-shadow: none; }
+.pf-recording { padding-left: 8px; border-left: 1px solid var(--sc-rule); }
+
+.pf-page .pf-continue {
+  display: flex; align-items: center; justify-content: space-between; gap: 20px 32px; width: 100%; min-height: 184px; margin: 0; padding: 28px 36px;
+  font: inherit; text-align: left; cursor: pointer; touch-action: manipulation;
+}
+.pf-page .pf-continue-wait { cursor: default; font-size: 18px; }
+.pf-continue-text { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.pf-continue-text strong { font-family: var(--pf-serif); font-size: clamp(28px, 4.2vw, 46px); line-height: 1.3; padding-bottom: 0.06em; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.pf-continue-text span { font-size: 16px; color: var(--sc-ink2); }
+.pf-continue-go { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 64px; padding: 0 32px; background: var(--sc-inst); color: var(--sc-onhead); font-size: 20px; font-weight: 700; }
+.pf-continue:hover .pf-continue-go { filter: brightness(1.08); }
+
+.pf-songs { display: flex; flex-direction: column; gap: 14px; margin-top: 8px; }
+.pf-songs-head { display: flex; align-items: center; gap: 12px; }
+.pf-songs-head h2 { font-size: 24px; }
+.pf-songs-head .pf-btn { margin-left: auto; }
+.pf-page .pf-songs-more:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 16px 20px; }
+.pf-songs-more p { flex: 1 1 320px; margin: 0; line-height: 1.6; }
+.pf-songs-filter { display: flex; align-items: center; gap: 12px; font-weight: 600; }
+.pf-songs-filter input { flex: 0 1 320px; min-width: 0; min-height: 48px; box-sizing: border-box; padding: 0 14px; border: 1px solid var(--sc-rule); border-radius: 0; background: var(--sc-paper); color: var(--sc-ink); font: inherit; font-weight: 400; }
+.pf-songs-filter input::placeholder { color: var(--sc-ink2); opacity: 1; }
+
+.pf-song-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.pf-page .pf-song-card { position: relative; display: flex; flex-direction: column; min-height: 156px; }
+.pf-song-card:hover { background: var(--sc-hl); }
+.pf-song-open { flex: 1; display: flex; flex-direction: column; gap: 6px; padding: 18px 20px 8px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; }
+/* 整張都能點：開啟的按鈕鋪滿卡片，釘選與刪除疊在上面 */
+.pf-song-open::after { content: ''; position: absolute; inset: 0; }
+.pf-page .pf-song-open:focus-visible { outline: none; }
+.pf-page .pf-song-open:focus-visible::after { outline: 3px solid var(--sc-blue); outline-offset: 2px; }
+.pf-song-open strong { font-family: var(--pf-serif); font-size: 21px; line-height: 1.35; padding-bottom: 0.06em; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.pf-song-open span { font-size: 15px; color: var(--sc-ink2); }
+.pf-song-card-foot { display: flex; align-items: center; gap: 2px; padding: 0 8px 8px 20px; font-size: 14px; color: var(--sc-ink2); }
+.pf-song-card-foot > span { flex: 1; min-width: 0; }
+.pf-song-card-foot b { margin-right: 10px; color: var(--sc-ink); }
+.pf-song-tool { position: relative; z-index: 1; flex: none; display: grid; place-items: center; width: 46px; height: 46px; padding: 0; border: 0; background: none; color: var(--sc-ink2); cursor: pointer; touch-action: manipulation; }
+.pf-song-tool:hover { background: var(--sc-sheet2); color: var(--sc-ink); }
+.pf-song-tool[aria-pressed='true'] { color: var(--sc-inst); }
+.pf-song-tool[aria-pressed='true'] path { fill: currentColor; }
+
+.pf-library-note { margin: 8px 0 0; font-size: 14px; line-height: 1.7; }
+.pf-page .pf-library-note a { color: inherit; }
+
+.pf-drop { position: absolute; inset: -10px; z-index: 5; pointer-events: none; border: 3px dashed var(--sc-inst); background: var(--sc-hl); opacity: 0.96; }
+.pf-drop span { position: sticky; top: 40vh; display: block; padding: 40px 20px; text-align: center; font-family: var(--pf-serif); font-size: 28px; font-weight: 700; color: var(--sc-ink); }
+
+/* ---------- 歌曲頁 ---------- */
+.pf-page .pf-song { display: grid; gap: 16px; align-items: start; }
+.pf-page .pf-song-side { padding: 18px 20px 20px; min-width: 0; }
+.pf-song-head { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 10px 14px; }
+.pf-page .pf-song-head .pf-square { margin: -4px 0 0 -8px; border-color: transparent; }
+.pf-song-name { flex: 1 1 180px; min-width: 0; }
+.pf-song-name h1 { margin: 0; font-family: var(--pf-serif); font-size: 30px; line-height: 1.3; padding-bottom: 0.06em; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.pf-song-name p { margin: 4px 0 0; font-size: 15px; color: var(--sc-ink2); }
+
+.pf-song-start { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; margin-top: 16px; }
+.pf-page .pf-song .tool-label { flex: none; min-width: 2.4em; font-size: 15px; color: var(--sc-ink); }
+.pf-page .pf-song .setup-pair, .pf-song-rate { display: flex; align-items: center; gap: 10px; }
+.pf-page .pf-song .toggle-group { padding: 0; gap: 0; border: 1px solid var(--sc-rule); border-radius: 0; background: none; }
+.pf-page .pf-song .toggle-group label { position: relative; justify-content: center; min-width: 76px; min-height: 46px; box-sizing: border-box; padding: 0 12px; border-radius: 0; font-size: 16px; font-weight: 600; touch-action: manipulation; }
+.pf-page .pf-song .toggle-group label + label { border-left: 1px solid var(--sc-rule); }
+.pf-page .pf-song .toggle-group label:has(input:checked) { background: var(--sc-inst); color: var(--sc-onhead); box-shadow: none; }
+.pf-page .pf-song .toggle-group label:has(input:focus-visible) { outline: 3px solid var(--sc-blue); outline-offset: 2px; z-index: 1; }
+/* 單選鈕看不見但鋪滿整格：鍵盤、螢幕閱讀器與點按都還是原生的 */
+.pf-page .pf-song .toggle-group input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+
+.pf-page .pf-song .pf-modes { flex: 1 1 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pf-page .pf-song .pf-mode { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-height: 96px; padding: 12px 20px; border: 2px solid var(--sc-inst); background: var(--sc-paper); color: var(--sc-ink); font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; }
+.pf-page .pf-song .pf-mode strong { font-family: var(--pf-serif); font-size: 26px; line-height: 1.25; }
+.pf-page .pf-song .pf-mode span { font-size: 15px; line-height: 1.45; }
+.pf-page .pf-song .pf-mode:hover:not(:disabled) { background: var(--sc-hl); }
+.pf-page .pf-song .pf-mode:is(.last, :has(+ .pf-mode:disabled)):not(:disabled) { background: var(--sc-inst); color: var(--sc-onhead); }
+.pf-page .pf-song .pf-mode:is(.last, :has(+ .pf-mode:disabled)):not(:disabled):hover { filter: brightness(1.08); }
+/* 不能考的原因要讀得到，所以不調淡，只換成虛線框 */
+.pf-page .pf-song .pf-mode:disabled { border: 2px dashed var(--sc-rule); color: var(--sc-ink2); cursor: not-allowed; }
+
+.pf-page .pf-song .input-light { min-height: 46px; padding: 0 16px; border: 1px solid var(--sc-rule); border-radius: 0; background: var(--sc-paper); color: var(--sc-ink); font-size: 15px; touch-action: manipulation; }
+.pf-page .pf-song .input-light:hover { background: var(--sc-hl); }
+.pf-page .pf-song .practice-trial-note { flex: 1 1 300px; margin: 0; font-size: 14px; line-height: 1.55; color: var(--sc-ink2); }
+.pf-page .pf-song .trial-badge { border: 1px solid var(--sc-rule); border-radius: 0; background: none; color: var(--sc-ink); }
+
+.pf-page .pf-song-listen { min-width: 0; padding: 12px; }
+.pf-song-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.pf-song-player { flex: 1 1 300px; min-width: 0; display: flex; align-items: center; gap: 12px; }
+.pf-song-player .time { flex: none; font-size: 15px; font-variant-numeric: tabular-nums; }
+.pf-page .pf-song .seek-wrap { --midi: var(--sc-inst); height: 44px; min-width: 90px; margin: 0; }
+.pf-page .pf-song .seek-wrap::before, .pf-page .pf-song .seek-loop { top: 19px; border-radius: 0; }
+.pf-page .pf-song .seek-wrap::before { background: var(--sc-ghost); }
+/* 進度條的線細，但整條 44px 高都能按 */
+.pf-page .pf-song .seekbar { box-sizing: border-box; height: 44px; padding: 19px 0; background-origin: content-box; background-clip: content-box; background-repeat: no-repeat; border-radius: 0; }
+.pf-page .pf-song .seekbar::-webkit-slider-thumb { width: 22px; height: 22px; margin-top: -8px; border-color: var(--sc-paper); }
+.pf-page .pf-song .seekbar::-moz-range-thumb { width: 18px; height: 18px; border-color: var(--sc-paper); }
+.pf-page .pf-song .seek-loop { background: var(--sc-inst); }
+.pf-page .pf-song .seek-mark { font-size: 12px; color: var(--sc-ink); }
+.pf-page .pf-song .section-strip { top: 32px; height: 10px; }
+/* 色條細，往下多 16px 都點得到（上面是進度條，不往上搶） */
+.pf-page .pf-song .section-cell::after { content: ''; position: absolute; inset: 0 0 -16px; }
+
+/* 試聽的譜、卷簾、鍵盤：只換外框，裡面的顏色是各元件自己的 */
+.pf-page .pf-song :is(.roll, .kbd-scroll) { border-color: var(--sc-ghost); border-radius: 0; background: var(--sc-paper); }
+.pf-page .pf-song .roll-tools { border-color: var(--sc-ghost); padding: 2px 0 2px 10px; }
+.pf-page .pf-song .roll-tools .muted { font-size: 13px; color: var(--sc-ink2); }
+.pf-page .pf-song .roll-zoom { display: inline-flex; }
+.pf-page .pf-song .roll-zoom button { width: 46px; height: 44px; margin: 0; border: 0; border-radius: 0; color: var(--sc-ink); }
+.pf-page .pf-song .staff-bpm input { min-height: 44px; border-radius: 0; border-color: var(--sc-rule); background: var(--sc-paper); color: var(--sc-ink); }
+
+.pf-page .pf-song .kbd-octave .btn { min-height: 44px; padding: 0 14px; border-radius: 0; border-color: var(--sc-rule); background: var(--sc-paper); color: var(--sc-ink); }
+.pf-page .pf-song .kbd-legend .muted { color: var(--sc-ink2); }
+.pf-page .pf-song .kbd-toggle { min-height: 44px; }
+
+/* 平板橫放、電腦：左邊開始、右邊試聽，一眼看完 */
+@media (min-width: 1000px) {
+  .pf-page .pf-song { grid-template-columns: 340px minmax(0, 1fr); }
+  .pf-page .pf-song .toggle-group { flex: 1; }
+  .pf-page .pf-song .toggle-group label { flex: 1; min-width: 0; padding: 0 4px; }
+  .pf-page .pf-song .setup-pair, .pf-song-rate { width: 100%; }
+  .pf-song-rate .pf-stepper { flex: 1; justify-content: space-between; }
+  .pf-page .pf-song .pf-modes { grid-template-columns: 1fr; }
+}
+/* 手機直放 */
+@media (max-width: 600px) {
+  .pf-page .pf-continue { flex-direction: column; align-items: stretch; min-height: 0; padding: 22px 20px 20px; }
+  .pf-library-actions { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .pf-page .pf-library-actions .pf-btn { flex-direction: column; gap: 4px; padding: 10px 4px; font-size: 15px; }
+  .pf-recording { padding: 0; border: 0; }
+  .pf-songs-filter { flex-direction: column; align-items: stretch; gap: 6px; }
+  .pf-songs-filter input { flex: none; }
+  .pf-page .pf-song-side { padding: 14px 14px 16px; }
+  .pf-song-name h1 { font-size: 25px; }
+  .pf-page .pf-song .toggle-group { flex: 1; }
+  .pf-page .pf-song .toggle-group label { flex: 1; min-width: 0; }
+  .pf-page .pf-song .setup-pair, .pf-song-rate { width: 100%; }
+  .pf-song-rate .pf-stepper { flex: 1; justify-content: space-between; }
+  .pf-page .pf-song .pf-mode { padding: 12px 14px; }
+  .pf-page .pf-song .pf-mode strong { font-size: 21px; }
+}
+/* 手機橫放：矮，先把開始要用的都放進第一眼 */
+@media (max-height: 500px) and (min-width: 601px) {
+  .page:has(.pf-song) { padding-top: 8px; }
+  .pf-page .pf-library { gap: 12px; }
+  .pf-page .pf-continue { min-height: 110px; padding: 16px 24px; }
+  .pf-page .pf-song-side { padding: 8px 16px 12px; }
+  .pf-page .pf-song-head .pf-square { margin-top: 0; }
+  .pf-song-name { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 14px; padding-top: 8px; }
+  .pf-song-name h1 { font-size: 22px; -webkit-line-clamp: 1; }
+  .pf-song-start { gap: 8px 20px; margin-top: 4px; }
+  /* 狀態燈排在手與速度旁邊，三樣一列 */
+  .pf-page .pf-song .input-light { flex: 1 1 0; min-width: 120px; }
+  .pf-page .pf-song .pf-modes { order: 1; }
+  .pf-page .pf-song .practice-trial-note { order: 2; }
+  .pf-page .pf-song .pf-mode { min-height: 64px; padding: 6px 16px; gap: 0; }
+  .pf-page .pf-song .pf-mode strong { font-size: 20px; }
+  .pf-page .pf-song .pf-mode span { font-size: 14px; }
+}

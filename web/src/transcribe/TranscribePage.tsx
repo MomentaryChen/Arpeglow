@@ -35,6 +35,7 @@ import {
 } from './sourcePresets';
 import { practiceInstrumentForSource, SOURCE_INSTRUMENTS } from '@arpeglow/midi-core/songLibrary';
 import { captureGate, parseYouTubeInput, parseYtTranscribe, ytTranscribeHref, type YtTranscribeTarget } from './ytLink';
+import { Icon } from '../components/Icon';
 import { ConsentTerms, useConsent } from '../components/ConsentTerms';
 import { initialSource, remembersSource, stringKindOf, tabSongHref } from './stringTranscribe';
 import { ytPracticeKey } from './ytCapture';
@@ -447,9 +448,9 @@ export default function TranscribePage() {
             上傳你自己擁有或有權使用的音檔，在瀏覽器裡用 AI 轉成 MIDI。鋼琴獨奏效果最好；有人聲、鼓的混音轉出來會比較雜。
           </p>
         )}
-        <span className="privacy-pill">🔒 轉譜在你的電腦上完成，檔案不會上傳到伺服器</span>
+        <span className="privacy-pill"><Icon name="lock" size={16} /> 轉譜在你的電腦上完成，檔案不會上傳到伺服器</span>
         <p className="muted small">
-          ⚖ 轉出的 MIDI 會重現原曲的旋律與和聲。如果原曲受著作權保護，轉出的 MIDI 請只用於個人練習，不要公開分享、上傳或販售。詳見
+          <Icon name="scales" size={16} /> 轉出的 MIDI 會重現原曲的旋律與和聲。如果原曲受著作權保護，轉出的 MIDI 請只用於個人練習，不要公開分享、上傳或販售。詳見
           <Link to="/terms">服務條款</Link>。
         </p>
         {stringKind ? (
@@ -510,7 +511,7 @@ export default function TranscribePage() {
           ) : (
             <div>
               <div className="big" aria-hidden>
-                🎧
+                <Icon name="headphones" size={36} />
               </div>
               <div className="main">
                 拖曳音檔到這裡，或<u>點此選擇檔案</u>

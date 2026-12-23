@@ -18,7 +18,7 @@
 .fs-examples .chip:hover { border-color: var(--accent); color: var(--accent-text); }
 .fs-legend {
   display: flex; flex-direction: column; gap: 10px; margin: 28px auto 0; padding: 16px 18px; max-width: 520px;
-  list-style: none; text-align: left; border: 1px solid var(--border); border-radius: 14px; background: var(--panel);
+  list-style: none; text-align: left; border: 1px solid var(--border); background: var(--panel);
   color: var(--muted); font-size: 14px; line-height: 1.6;
 }
 .fs-legend li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

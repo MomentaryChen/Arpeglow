@@ -3,11 +3,30 @@
  * 跟彈的「等你彈」在音名後面標手指，重新整理後保留。移調後跟著重算（升半音後 C♯4 不用姆指）。
  * 跟音名一起開也都畫得出來。一律無視窗；/api 用 page.route 擋掉。console.error / pageerror 一律判失敗（piano-helpers.ts）。
  */
-import { expect, test, midiFixture, mockPianoApi, startAsPiano, TWO_HANDS, learnButton } from './piano-helpers';
+import {
+  chooseNames,
+  closeSettings,
+  continueSong,
+  expect,
+  learnButton,
+  midiFixture,
+  mockPianoApi,
+  openSettings,
+  startAsPiano,
+  test,
+  transposeBy,
+  TWO_HANDS,
+} from './piano-helpers';
 import type { Page } from '@playwright/test';
 
-const fingerButton = (page: Page) => page.getByRole('button', { name: '指法', exact: true });
-const bar = (page: Page) => page.getByRole('group', { name: '跟彈練習' });
+/** 指法開關在設定的「畫面」：先確認現在是開是關，再改成 to */
+async function fingers(page: Page, now: boolean, to = now) {
+  const box = (await openSettings(page, '畫面')).getByLabel('指法');
+  await expect(box).toBeChecked({ checked: now });
+  await box.setChecked(to);
+  await closeSettings(page);
+}
+const bar = (page: Page) => page.getByTestId('practice-stage');
 const key = (page: Page, pitch: number) =>
   page.getByRole('group', { name: /鋼琴鍵盤/ }).getByRole('button', { name: new RegExp(`^MIDI ${pitch}(\\D|$)`) });
 
@@ -40,10 +59,11 @@ async function openFixture(page: Page) {
   await mockPianoApi(page);
   await startAsPiano(page);
   await page.addInitScript(recordFingerDraws);
+  await page.addInitScript(() => localStorage.setItem('yt2midi.previewViews', '["fall"]'));
   await page.goto('/midi');
-  await expect(page.locator('.song-stage .midi-info .count')).toContainText('歡樂頌');
-  await page.locator('.song-picker input[type=file]').first().setInputFiles({ name: TWO_HANDS.name, mimeType: 'audio/midi', buffer: midiFixture() });
-  await expect(page.locator('.song-stage .midi-info .count')).toHaveText(TWO_HANDS.title);
+  await expect(page.getByTestId('continue-song')).toContainText('歡樂頌');
+  await page.getByTestId('midi-file').setInputFiles({ name: TWO_HANDS.name, mimeType: 'audio/midi', buffer: midiFixture() });
+  await expect(page.getByTestId('song-title')).toHaveText(TWO_HANDS.title);
 }
 
 async function practiceRight(page: Page) {
@@ -52,22 +72,20 @@ async function practiceRight(page: Page) {
   await expect(bar(page)).toContainText('1 / 4 組');
 }
 
-const hint = (page: Page) => bar(page).locator('.practice-hint');
+const hint = (page: Page) => page.locator('.practice-caption');
 
 test.describe('桌機', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
   test('指法：預設關；打開後瀑布標手指、「等你彈」標手指；重新整理後保留，關掉就不標', async ({ page }) => {
     await openFixture(page);
-    await expect(fingerButton(page)).toHaveAttribute('aria-pressed', 'false');
-    await expect(fingerButton(page)).toHaveAttribute('title', /程式推算的建議指法/);
+    await fingers(page, false);
     // 停在開頭（C3 + C4 落在琴鍵上）重畫幾次也不會貼指法
     await page.getByRole('slider', { name: '播放位置' }).fill('0.2');
     await page.getByRole('slider', { name: '播放位置' }).fill('0');
     expect(await fingerDraws(page)).toBe(0);
 
-    await fingerButton(page).click();
-    await expect(fingerButton(page)).toHaveAttribute('aria-pressed', 'true');
+    await fingers(page, false, true);
     expect(await page.evaluate(() => localStorage.getItem('yt2midi.pianoFingering'))).toBe('on');
     await expect.poll(() => fingerDraws(page)).toBeGreaterThan(0);
 
@@ -86,12 +104,10 @@ test.describe('桌機', () => {
 
     // 重新整理：還是開著
     await page.reload();
-    await expect(page.locator('.song-stage .midi-info .count')).toHaveText(TWO_HANDS.title);
-    await expect(fingerButton(page)).toHaveAttribute('aria-pressed', 'true');
+    await continueSong(page, TWO_HANDS.title);
 
     // 關掉：「等你彈」只剩音名
-    await fingerButton(page).click();
-    await expect(fingerButton(page)).toHaveAttribute('aria-pressed', 'false');
+    await fingers(page, true, false);
     expect(await page.evaluate(() => localStorage.getItem('yt2midi.pianoFingering'))).toBe('off');
     await practiceRight(page);
     await expect(hint(page)).toContainText('等你彈：C4', { timeout: 10_000 });
@@ -101,9 +117,8 @@ test.describe('桌機', () => {
   test('移調後重算：升半音後右手 C♯4 D♯4 F4 G♯4 = 2 3 1 3，姆指不放黑鍵', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('yt2midi.pianoFingering', 'on'));
     await openFixture(page);
-    await expect(fingerButton(page)).toHaveAttribute('aria-pressed', 'true');
-    await page.getByRole('button', { name: '升一個半音' }).click();
-    await expect(page.locator('.semi-value')).toHaveText('+1');
+    await fingers(page, true);
+    await transposeBy(page, 1, '+1');
     await practiceRight(page);
     for (const [pitch, text] of [
       [61, 'C♯4（2）'],
@@ -118,8 +133,8 @@ test.describe('桌機', () => {
 
   test('跟音名一起開：音名和指法數字都畫在瀑布上', async ({ page }) => {
     await openFixture(page);
-    await page.getByRole('group', { name: '音名', exact: true }).getByRole('button', { name: '字母（C D E）' }).click();
-    await fingerButton(page).click();
+    await chooseNames(page, '字母（C D E）');
+    await fingers(page, false, true);
     // 10 秒時 G4 長音（1.5 秒起按 20 秒）落在琴鍵上，音符夠長放得下兩個
     await page.getByRole('slider', { name: '播放位置' }).fill('10');
     await expect.poll(() => drawnTexts(page)).toContain('G');
@@ -134,12 +149,14 @@ test.describe('五線譜', () => {
 
   test('指法打開後五線譜也標手指：右手在高音譜上方、左手在低音譜下方，關掉就不標', async ({ page }) => {
     await openFixture(page);
-    await page.getByRole('group', { name: '顯示方式（可以多選）' }).getByLabel('五線譜').check();
+    const views = (await openSettings(page, '畫面')).getByRole('group', { name: '試聽時顯示' });
+    await views.getByRole('button', { name: '五線譜' }).click();
+    await closeSettings(page);
     await expect(page.locator('.staff-svg svg').first()).toBeVisible();
     const digits = page.locator('.staff-svg .vf-staff-finger text');
     await expect(digits).toHaveCount(0);
 
-    await fingerButton(page).click();
+    await fingers(page, false, true);
     // 右手 C4 D4 E4 G4 = 1 2 3 5（跟「等你彈」同一份），左手每個音也各有一個
     await expect.poll(() => digits.count()).toBe(TWO_HANDS.notes);
     const all = await digits.allTextContents();
@@ -153,7 +170,7 @@ test.describe('五線譜', () => {
     expect(ys.some((y) => y < lines[0])).toBe(true);
     expect(ys.some((y) => y > lines[9])).toBe(true);
 
-    await fingerButton(page).click();
+    await fingers(page, true, false);
     await expect(digits).toHaveCount(0);
   });
 });
@@ -163,8 +180,7 @@ test.describe('手機', () => {
 
   test('鍵盤 720 px 寬：指法開關在、瀑布也標得出來', async ({ page }) => {
     await openFixture(page);
-    await fingerButton(page).click();
-    await expect(fingerButton(page)).toHaveAttribute('aria-pressed', 'true');
+    await fingers(page, false, true);
     await page.getByRole('slider', { name: '播放位置' }).fill('10');
     await expect.poll(() => fingerDraws(page)).toBeGreaterThan(0);
   });

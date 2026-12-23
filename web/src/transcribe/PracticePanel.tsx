@@ -486,16 +486,18 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
     onPassEnd?.current?.(p, reason, loopRef.current);
   }
 
-  function begin(from: number, downbeat?: number) {
+  /** fresh = 按「開始」：停在最後一組之後（剛練完一遍）就從頭，不然一組都不剩 */
+  function begin(from: number, downbeat?: number, fresh = false) {
     endPass('leave');
     const cur = latest.current;
     cur.stopPlayback();
-    const start = from >= cur.duration - 0.1 ? 0 : from;
     const inst = instrumentRef.current;
     const method: PracticeMethod = inst === 'piano' ? handRef.current : stringMethodRef.current;
     const arranged = arrangeForPractice(cur.notes, inst, method, openRef.current);
     const judgedHand = practiceHand(inst, method);
     const steps = buildSteps(arranged, judgedHand);
+    const over = from >= cur.duration - 0.1 || (fresh && steps.length > 0 && from > steps[steps.length - 1].waitAt + 1e-3);
+    const start = over ? 0 : from;
     const rhythm = modeRef.current === 'rhythm';
     const p = !rhythm
       ? new Practice(steps, judgedHand, inst === 'piano' ? cur.notes : arranged)
@@ -526,7 +528,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
     const count = countInRef.current;
     if (!count) {
       setOn(true);
-      begin(from);
+      begin(from, undefined, true);
       return;
     }
     setCounting(true);
@@ -540,7 +542,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
         setCounting(false);
         setOn(true);
         // 節奏模式：練習從預備拍之後的那一拍開始走
-        begin(from, downbeat);
+        begin(from, downbeat, true);
       });
   }
 
@@ -1550,6 +1552,7 @@ export function PracticeResult({
   onSpot,
   extra,
   slower,
+  spotHint = '（點一下就從那裡循環，可以按播放聽，或開始跟彈）',
 }: {
   state: PracticeState;
   stats: PracticeStats;
@@ -1561,11 +1564,13 @@ export function PracticeResult({
   onSpot: (at: number) => void;
   /** 放在錯音清單下面的東西（例如「看對照」） */
   extra?: ReactNode;
+  /** 錯音清單的說明：點了會怎樣 */
+  spotHint?: string;
   /** 「再練一次」旁邊的「放慢再練」（TAB 指彈頁）：rate 是慢一級的速度文字，已經最慢是 null */
   slower?: SlowerAgain;
 }) {
   const groups = groupSpots(spots);
-  if (state.rhythm) return <RhythmResult state={state} rhythm={state.rhythm} songKey={songKey} songTitle={songTitle} groups={groups} onSpot={onSpot} extra={extra} slower={slower} />;
+  if (state.rhythm) return <RhythmResult state={state} rhythm={state.rhythm} songKey={songKey} songTitle={songTitle} groups={groups} onSpot={onSpot} extra={extra} slower={slower} spotHint={spotHint} />;
   return (
     <div className="practice-result" role="status">
       <div className="practice-result-title">練習完成</div>
@@ -1595,7 +1600,7 @@ export function PracticeResult({
       </dl>
       {groups.length > 0 && (
         <div className="practice-misses">
-          <p>這次彈錯的地方（點一下就從那裡循環，可以按播放聽，或開始跟彈）</p>
+          <p>這次彈錯的地方{spotHint}</p>
           <ul>
             {groups.map((g) => (
               <li key={g.at}>
@@ -1669,7 +1674,9 @@ function RhythmResult({
   onSpot,
   extra,
   slower,
+  spotHint,
 }: {
+  spotHint: string;
   state: PracticeState;
   rhythm: RhythmPractice;
   songKey?: string | null;
@@ -1726,7 +1733,7 @@ function RhythmResult({
       {part && <p className="muted small">和弦只聽刷下去的時間（麥克風分不出每一根弦），單音要音高對。</p>}
       {groups.length > 0 && (
         <div className="practice-misses">
-          <p>這次彈錯的地方（點一下就從那裡循環，可以按播放聽，或開始跟彈）</p>
+          <p>這次彈錯的地方{spotHint}</p>
           <ul>
             {groups.map((g) => (
               <li key={g.at}>
