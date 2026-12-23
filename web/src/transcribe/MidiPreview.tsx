@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { getAudioContext } from './audio';
 import type { Note } from './engine';
-import { useMidiHub } from './MidiDevicePanel';
+import { LiveKeys, PianoTools, useMidiDevices } from './MidiDevicePanel';
 import { midiHub } from './midiAccess';
 import type { MidiSink } from '@arpeglow/midi-core/midiOut';
 import { loadPiano } from './piano';
@@ -25,7 +25,7 @@ import { detectTempo } from '@arpeglow/midi-core/tempo';
 import { assumedTiming, type Timing } from '@arpeglow/midi-core/timing';
 import { loopAroundMiss, loopRange, PLAYBACK_RATES, stepNoteEnd, transposeNotes, type PlaybackRate } from '@arpeglow/midi-core/playback'; // pragma: allowlist secret
 import { Waterfall, waterfallAutoSimple } from './Waterfall';
-import { PedalIndicator, TakeCompare } from './TakeCompare';
+import { TakeCompare } from './TakeCompare';
 import { pedalSpans, type PedalEvent } from '@arpeglow/midi-core/recording';
 import { pianoFingering } from '@arpeglow/midi-core/pianoFingering'; // pragma: allowlist secret
 import { loadPianoFingering, savePianoFingering } from './pianoFingers';
@@ -262,7 +262,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   /** 節拍器開著：節奏模式聽得到拍子，按鍵才扣延遲校準 */
   const metroRef = useRef(metro);
   metroRef.current = metro;
-  const hub = useMidiHub();
+  const hub = useMidiDevices();
   const [outMode, setOutMode] = useState<OutMode>(loadOutMode);
   // 轉譜頁取消勾選「轉譜結果」（只聽原音）時，琴也不發聲
   const toPiano = hub.outputId !== null && outMode !== 'internal' && mixSynth;
@@ -394,8 +394,6 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     () => (fingerOn && practice.instrument === 'piano' ? pianoFingering(stageNotes) : null),
     [fingerOn, practice.instrument, stageNotes],
   );
-  /** 實體琴（Web MIDI 輸入）正在按的鍵 */
-  const live = hub.sounding;
   /** 拖進度條時：先停住、只移動畫面，放開才從新位置接著播（每次 seek 都要重排全部音符） */
   const scrubRef = useRef<{ resume: boolean } | null>(null);
 
@@ -1447,7 +1445,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
             <>
               {metroToggle}
               <CoachStatus loop={practiceLoop} />
-              {hub.inputId !== null && <PedalIndicator down={hub.pedal} />}
+              {hub.inputId !== null && <PianoTools canMonitor={!!startScreen} />}
               {focusReady && (
                 <button type="button" className="btn" onClick={enterFocus} title="滿版顯示：譜放大，鍵盤縮成一條，其他設定收進 ⚙">
                   專注練習
@@ -1547,7 +1545,8 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           />
         )
       ) : (
-      <PianoKeyboard
+      // 實體琴正在按的鍵只重畫鍵盤和瀑布，不重畫整頁
+      <LiveKeys>{(live) => <PianoKeyboard
         notes={stageNotes}
         position={bgPosition}
         live={live}
@@ -1575,7 +1574,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
             />
           ) : undefined
         }
-      />
+      />}</LiveKeys>
       )}
       </div>
       </div>
@@ -1601,7 +1600,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
               <>
                 {metroToggle}
                 <CoachStatus loop={practiceLoop} />
-                {hub.inputId !== null && <PedalIndicator down={hub.pedal} />}
+                {hub.inputId !== null && <PianoTools canMonitor={!!startScreen} />}
               </>
             }
           />

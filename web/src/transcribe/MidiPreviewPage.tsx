@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'r
 import { Link, navigate } from '../router';
 import { setInstrument } from '../instrumentMode';
 import { dismissMoved, movedInstrument } from '../practiceMove';
-import { MidiDevicePanel, useMidiHub } from './MidiDevicePanel';
+import { LiveKeys, MidiDevicePanel } from './MidiDevicePanel';
 import { micPitchState, startMic, stopMic } from './micPitch';
 import { connectMidi, midiHub } from './midiAccess';
 import { InputLight, PianoInputChooser } from './PianoInputSetup';
@@ -81,7 +81,6 @@ export default function MidiPreviewPage() {
   const inputRef = useRef<HTMLInputElement>(null);
   const stageRef = useRef<HTMLElement>(null);
   const seq = useRef(0);
-  const hub = useMidiHub();
   const { songs, available: libraryAvailable } = useSongList();
   const [libNotice, setLibNotice] = useState<string | null>(null);
   /** 用什麼彈（記在這台裝置）；null = 還沒選，第一次按學或考時先問 */
@@ -488,7 +487,7 @@ export default function MidiPreviewPage() {
             {(!midi || recording) && (
               <>
                 <p className="muted small">在琴上彈、開麥克風哼一個音、用電腦鍵盤，或用滑鼠按住下面的琴鍵（可以按著滑過去），鍵盤會跟著亮。</p>
-                <PianoKeyboard notes={NO_NOTES} position={0} live={hub.sounding} />
+                <LiveKeys>{(live) => <PianoKeyboard notes={NO_NOTES} position={0} live={live} />}</LiveKeys>
               </>
             )}
           </div>

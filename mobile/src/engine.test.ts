@@ -150,6 +150,21 @@ test('screen keys feed the hub as source "screen" and are not sounded twice', as
   e.dispose();
 });
 
+test('unplugging the piano releases what was held: wrong key cleared, note stopped, pedal up', async () => {
+  const { e, fake, hub, ctx } = await setup([n(60, 0)]);
+  e.startPractice();
+  fake.emit([0xb0, 64, 127]);
+  fake.noteOn(61);
+  assert.deepEqual([...e.currentPractice!.wrong], [61]);
+  const before = e.getSnapshot().practiceVersion;
+  fake.unplug();
+  assert.deepEqual([...e.currentPractice!.wrong], []);
+  assert.ok(e.getSnapshot().practiceVersion > before, 'the stage redraws without the red key');
+  assert.ok(ctx.started[0].stopAt! < 2, `stopped at ${ctx.started[0].stopAt}`);
+  assert.equal(hub.getSnapshot().pedal, false);
+  e.dispose();
+});
+
 test('demo song round-trips through a MIDI file and parseMidiBytes', () => {
   const bytes = demoMidiBytes(Midi);
   assert.equal(bytes[0], 0x4d); // "MThd"
