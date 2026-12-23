@@ -1,6 +1,7 @@
 import { demoNotes } from '@arpeglow/midi-core/demoSong';
 import { pianoFingering } from '@arpeglow/midi-core/pianoFingering';
 import { Bar, Glyph, Lines, Sheet } from './engrave';
+import { BASS, CLEF_W, scoreHeight, scoreWidth, SONG_BARS, SYSTEM_H, TREBLE } from './scoreLayout';
 
 /**
  * 鋼琴首頁的大譜表：/midi 的示範曲〈歡樂頌〉，音符與指法都來自 App 真正在用的資料（demoSong、pianoFingering）。
@@ -28,31 +29,26 @@ export const SONG: ArtNote[] = (() => {
     left: n.pitch < 60,
   }));
 })();
-const BARS = Math.ceil(Math.max(...SONG.map((n) => n.beat + n.beats)) / BEATS_PER_BAR);
 
 const DEGREE = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6];
 /** 白鍵的順位（C0 = 0），差 1 就是譜上差半格 */
 const degree = (pitch: number) => Math.floor(pitch / 12) * 7 + DEGREE[pitch % 12];
 
-export const TREBLE = 4.6;
-export const BASS = TREBLE + 9.4;
-const SYSTEM_H = BASS + 9.4;
-const CLEF_W = 4.2;
-
 export const yOf = (n: ArtNote) => (n.left ? BASS + 4 - (degree(n.pitch) - degree(43)) / 2 : TREBLE + 4 - (degree(n.pitch) - degree(64)) / 2);
 
 export default function PianoScore({ barsPerLine, lines }: { barsPerLine: number; lines: number }) {
-  const barW = 21;
-  const w = 1.6 + CLEF_W + 2.2 + barsPerLine * barW;
+  const w = scoreWidth(barsPerLine);
   return (
-    <Sheet w={w} h={lines * SYSTEM_H} label="示範曲〈歡樂頌〉的大譜表：右手旋律、左手和弦，附指法">
+    <Sheet w={w} h={scoreHeight(lines)} label="示範曲〈歡樂頌〉的大譜表：右手旋律、左手和弦，附指法">
       {Array.from({ length: lines }, (_, l) => {
         const first = l * barsPerLine;
+        // 最後一行可能不滿：小節拉寬，不畫空的小節
+        const bars = Math.min(barsPerLine, SONG_BARS - first);
         const x0 = 1.5;
         const notesAt = x0 + CLEF_W + (l === 0 ? 2.2 : 0);
-        const lineBarW = (w - 0.1 - notesAt) / barsPerLine;
+        const lineBarW = (w - 0.1 - notesAt) / bars;
         const X = (beat: number) => notesAt + 1.4 + ((beat - first * BEATS_PER_BAR) / BEATS_PER_BAR) * lineBarW;
-        const inLine = SONG.filter((n) => n.beat >= first * BEATS_PER_BAR && n.beat < (first + barsPerLine) * BEATS_PER_BAR);
+        const inLine = SONG.filter((n) => n.beat >= first * BEATS_PER_BAR && n.beat < (first + bars) * BEATS_PER_BAR);
         return (
           <g key={l} transform={`translate(0 ${l * SYSTEM_H})`}>
             <Lines x={x0} y={TREBLE} w={w - x0 - 0.1} />
@@ -68,8 +64,8 @@ export default function PianoScore({ barsPerLine, lines }: { barsPerLine: number
                   <Glyph name="timeSig4" x={x0 + CLEF_W} y={y + 3} />
                 </g>
               ))}
-            {Array.from({ length: barsPerLine }, (_, b) => (
-              <Bar key={b} x={notesAt + (b + 1) * lineBarW} y1={TREBLE} y2={BASS + 4} final={first + b + 1 === BARS} />
+            {Array.from({ length: bars }, (_, b) => (
+              <Bar key={b} x={notesAt + (b + 1) * lineBarW} y1={TREBLE} y2={BASS + 4} final={first + b + 1 === SONG_BARS} />
             ))}
             {inLine.map((n, i) => (
               <NoteMark key={i} note={n} x={X(n.beat)} chord={inLine.filter((o) => o.left && n.left && o.beat === n.beat)} />

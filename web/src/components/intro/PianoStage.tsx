@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { BASS, SONG, TREBLE, yOf, type ArtNote } from '../art/PianoScore';
+import { SONG, yOf, type ArtNote } from '../art/PianoScore';
+import { BASS, TREBLE } from '../art/scoreLayout';
 import { Bar, Glyph, Lines, Sheet } from '../art/engrave';
 
 /**
