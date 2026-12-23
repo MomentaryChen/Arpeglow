@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Ukulele** shows the lyrics to sing on the current chord largest, the chord name and shape beside them, and the next lyrics rising from the bottom. Chords without lyrics show the chord name.
   - Switching between 「大字」 and 「整頁譜」 keeps the beat. The choice is remembered per instrument in `yt2midi.chordPlay`.
 - **A chord run judged by the microphone ends with its result on the sheet.** Each chord gets its verdict, 準 / 早 / 晚 / 漏掉 (on time / early / late / missed), and the weakest chord change is circled with 「練這裡」 (practise here) and a button that loops those bars. The verdicts stay in memory; the stored practice record is unchanged. Without the microphone there is no score.
+- **The introduction page (`/intro`) opens with the practice screen of your instrument** instead of paragraphs. Piano, guitar and ukulele each have their own opening, order and illustrations.
+  - **Piano**: an enlarged grand staff stopped at the first notes of Ode to Joy, with the keys to press lit. **Guitar**: chord play-along and TAB side by side at the same size. **Ukulele**: a songbook page with the lyrics largest and the title set vertically; tuning comes first.
+  - Guitar and ukulele illustrations are the real practice components, stopped on one beat. Sample verdicts are labelled 「示意」 (example).
+  - The text is shorter and matches the current screens. Corrected: TAB numbers are not coloured by finger, a MIDI piano needs Chrome or Firefox on a computer, and signed-in users' chord sheets, songs and chord practice records sync privately to their account.
 
 ### Changed
 
