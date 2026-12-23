@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
+import { demoNotes } from '@arpeglow/midi-core/demoSong';
+import { transposeFifths } from '@arpeglow/midi-core/noteNames';
 import { estimateKey, placeBars } from './analysis.ts';
 import { detectTempo, estimatePhase } from '@arpeglow/midi-core/tempo';
 import { buildScore, quantizeNote } from '@arpeglow/midi-core/score';
@@ -217,4 +219,22 @@ describe('estimateKey', () => {
   test('降 E 大調 → 3 個降記號', () => assert.equal(estimateKey(inKey(major, 3)), -3));
   test('E 小調（和聲小調）→ 關係大調 G 的 1 個升記號', () => assert.equal(estimateKey(inKey(harmonicMinor, 4)), 1));
   test('音太少 → 0', () => assert.equal(estimateKey(inKey(major, 2).slice(0, 5)), 0));
+  test('示範曲（歡樂頌）沒有調號資訊也猜得出 C 大調：G 多但 F 沒有升；十二個移調都對', () => {
+    for (let k = 0; k < 12; k++) {
+      const notes = demoNotes().map((n) => ({ ...n, pitch: n.pitch + k }));
+      assert.equal(estimateKey(notes), transposeFifths(0, k), `移 ${k} 個半音`);
+    }
+  });
+  test('和聲小調的導音、旋律小調的升六七級不會把調號改掉（十二個主音）', () => {
+    const melodicMinor = [0, 2, 3, 5, 7, 9, 11];
+    for (let k = 0; k < 12; k++) {
+      // 前半用自然小調、後半用變化的小調
+      for (const raised of [harmonicMinor, melodicMinor]) {
+        const natural = inKey([0, 2, 3, 5, 7, 8, 10], k);
+        const end = Math.max(...natural.map((n) => n.start)) + 1;
+        const notes = [...natural, ...inKey(raised, k).map((n) => ({ ...n, start: n.start + end }))];
+        assert.equal(estimateKey(notes), transposeFifths(-3, k), `主音 ${k}`);
+      }
+    }
+  });
 });

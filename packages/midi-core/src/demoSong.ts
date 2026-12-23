@@ -49,11 +49,19 @@ export function demoNotes(): Note[] {
   return notes.sort((a, b) => a.start - b.start || a.pitch - b.pitch);
 }
 
-/** The demo as MIDI file bytes */
+/**
+ * The demo as MIDI file bytes.
+ * Do not change these bytes: their hash is the demo's practice key, so a new hash would detach existing practice history.
+ */
 export function demoMidiBytes(MidiClass: typeof Midi): Uint8Array {
   return encodeMidi(planMidi(demoNotes(), { bpm: BPM }), DEMO_NAME, MidiClass);
 }
 
+/**
+ * The parsed demo, with its key (C major) filled in after parsing. It is not in the bytes because that would change
+ * the practice key, and @tonejs/midi writes key signatures that it cannot read back (the key index is off by 7).
+ */
 export function demoSong(MidiClass: typeof Midi): ParsedMidi {
-  return parseMidiBytes(demoMidiBytes(MidiClass));
+  const parsed = parseMidiBytes(demoMidiBytes(MidiClass));
+  return { ...parsed, timing: { ...parsed.timing, fifths: 0, keyAssumed: false } };
 }

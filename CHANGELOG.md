@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Unplugging a piano while keys are held lets them go.** A wrong key held at that moment stayed red, and a recorded note ran on until the recording stopped.
+- **Key signature of the demo song and of songs without one.** 歡樂頌 (Ode to Joy) is in C major but was shown with one sharp and a natural sign on every F. When a MIDI file, transcription or recording has no key signature, the guess (`estimateKey`) now prefers a key with a nearly equal score if clearly fewer notes fall outside its scale. The demo's MIDI bytes are unchanged, so its practice history still matches. Known limitation: a piece that stays mostly in a neighbouring key, or has many altered notes (blues, secondary dominants), can still be guessed one sharp or flat off.
 - **Piano 「學（等待）」 (learn, wait mode) scrolls smoothly when you play slightly early or late.** The staff and waterfall used to stop dead at a note group you had not played yet and leap forward when you finished one early. They now slow down just before the stop, speed up out of it and catch up quickly without a jump. What counts as played, scores, and the times in the take comparison are unchanged; seeking, restarting and A–B loops still jump at once. The TAB lane's wait mode uses the same clock. Logic: `@arpeglow/midi-core/waitClock`.
 
 ## [3.10.0] - 2026-12-18

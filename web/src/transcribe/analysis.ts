@@ -11,6 +11,8 @@ import type { Note } from './engine';
 /* Krumhansl–Kessler 調性輪廓（C 大調 / C 小調，依音級 C, C#, …, B） */
 const MAJOR = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88];
 const MINOR = [6.33, 2.68, 3.52, 5.38, 2.6, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
+/** 大調音階（也就是調號）的七個音級 */
+const MAJOR_SCALE = [0, 2, 4, 5, 7, 9, 11];
 
 function correlate(a: number[], b: number[]) {
   const n = a.length;
@@ -27,24 +29,39 @@ function correlate(a: number[], b: number[]) {
   return da && db ? num / Math.sqrt(da * db) : 0;
 }
 
+/** 相關係數和最高分差多少以內算「差不多」 */
+const KEY_CLOSE = 0.06;
+/** 音階外的音量（占全曲比例）要少多少才算「明顯比較合」 */
+const KEY_FIT_GAIN = 0.04;
+
 /**
  * 猜調號（Krumhansl–Schmuckler）：音級的出現量（依長度加權）和 24 個大小調的輪廓比相關係數。
  * 小調用關係大調的調號。音太少或不像任何調時回傳 0（不加調號）。
+ *
+ * 只看相關係數會偏向主音、屬音多的調：C 大調的歡樂頌 G 很多，G 大調分數略高，但曲子裡的 F 都沒有升。
+ * 所以分數差不多（KEY_CLOSE）的調裡，有調號的音階外的音明顯比較少的（KEY_FIT_GAIN），就改用它；有好幾個時取分數最高的。
+ * 兩個門檻都取小：和聲小調的導音、副屬和弦、藍調的變化音本來就在音階外，放寬會把這些曲子改錯。
  */
 export function estimateKey(notes: Note[]): number {
   if (notes.length < 16) return 0;
   const hist = new Array(12).fill(0);
   for (const n of notes) hist[n.pitch % 12] += Math.min(n.duration, 2) * (0.5 + n.velocity);
-  let best = -Infinity;
-  let fifths = 0;
+  const total = hist.reduce((s, x) => s + x, 0);
+  const keys: { fifths: number; score: number; outside: number }[] = [];
   for (let tonic = 0; tonic < 12; tonic++) {
     const rot = (profile: number[]) => profile.map((_, i) => profile[(i - tonic + 12) % 12]);
-    const maj = correlate(hist, rot(MAJOR));
-    const min = correlate(hist, rot(MINOR));
-    if (maj > best) [best, fifths] = [maj, majorKeyFifths(tonic)];
-    if (min > best) [best, fifths] = [min, majorKeyFifths(tonic + 3)];
+    const add = (profile: number[], relativeMajor: number) => {
+      const inScale = MAJOR_SCALE.reduce((s, x) => s + hist[(relativeMajor + x) % 12], 0);
+      keys.push({ fifths: majorKeyFifths(relativeMajor), score: correlate(hist, rot(profile)), outside: 1 - inScale / total });
+    };
+    add(MAJOR, tonic);
+    add(MINOR, tonic + 3);
   }
-  return best >= 0.5 ? fifths : 0;
+  const highest = (list: typeof keys) => list.reduce((a, b) => (b.score > a.score ? b : a));
+  const best = highest(keys);
+  if (!(best.score >= 0.5)) return 0;
+  const better = keys.filter((k) => k.score >= best.score - KEY_CLOSE && k.outside < best.outside - KEY_FIT_GAIN);
+  return (better.length ? highest(better) : best).fifths;
 }
 
 interface Onset {
