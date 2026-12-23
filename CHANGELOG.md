@@ -8,10 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Say whether the connected piano makes its own sound.** The input chooser on `/midi` asks 「這台琴自己會出聲嗎？」 (does this piano make its own sound?) next to the key press that confirms a MIDI piano, and a 「電腦發聲」 (computer sound) switch is now in the practice bar and in the focus layout's ⚙ drawer. A digital piano was heard twice, with the only switch inside the collapsed 「接琴與錄音」 (piano connection and recording) panel. It is the same setting as before (`yt2midi.midiMonitor`): stored choices are kept, and the sound stays on for anyone who never answered.
+- **Loop bars by dragging over the staff** while practising the piano. Handles at both ends change the range (arrow keys work too), and 「循環這一小節」 (loop this bar) in the pause menu loops the current bar.
+- **Choose what practice shows: staff, waterfall or both.** The staff is the default; the choice is in the settings and is remembered. The waterfall alone is new.
+- **Say whether the connected piano makes its own sound.** The input chooser on `/midi` asks 「這台琴自己會出聲嗎？」 (does this piano make its own sound?) next to the key press that confirms a MIDI piano, and a 「電腦發聲」 (computer sound) switch is now in the practice settings. A digital piano was heard twice, with the only switch inside the collapsed 「接琴與錄音」 (piano connection and recording) panel. It is the same setting as before (`yt2midi.midiMonitor`): stored choices are kept, and the sound stays on for anyone who never answered.
 
 ### Changed
 
+- **Piano practice (`/midi`) is three screens instead of one long page**, so it works on a tablet standing on the piano: a song library, a page per song, and practice that fills the screen. The back button goes back one step.
+  - The controls that used to stay on the page are in one settings dialog and a pause menu. Practice itself shows a pause button, the song, the input light and the position.
+  - The result covers the practice screen, so finishing a song no longer drops you back into the page. Selecting a missed spot loops it and starts again right away.
+  - The screen stays awake while practising where the browser supports it.
+  - The song page previews with the staff unless you chose other views before.
+  - The library no longer links to a search for the song that is already open.
 - **The scrolling grand staff has more room between the treble and bass staves.** The distance between the two staves grows by 20 staff units (two line spaces), also in songs with ledger lines in the middle. The focus layout has a fixed height, so the room comes from the empty space above and below the staff where there is any; songs whose chord stems already fill that space are drawn 3–8% smaller there. With 「指法」 (fingering) on, digits above and below long stems are no longer cut off in the focus layout, except the lowest digit of a few very low chords; such songs are drawn smaller. Outside the focus layout the staff is also drawn 9% larger (12.5 px between lines, was 11.5). The full score and its exports are unchanged.
 - **Left and right hand follow the MIDI file's tracks.** When a file's tracks tell the hands apart, practice, the staves and full score, listening to one hand, suggested fingering and MIDI / MusicXML downloads use them instead of estimating from pitch, so a left-hand note that crosses above middle C is no longer asked for when practising the right hand.
   - **Rule** (`packages/midi-core/src/trackHands.ts`): track names that say right and left hand win; otherwise exactly two piano tracks, each playable by one hand and with mean pitches at least an octave apart, are right (higher) and left. Anything less clear (one track, three or more unlabelled tracks, a melody with another instrument, a nearly empty track) is still estimated as before.
@@ -22,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Starting practice at the end of a song begins from the top.** After finishing a song, Start could open practice with nothing left to play.
 - **Unplugging a piano while keys are held lets them go.** A wrong key held at that moment stayed red, and a recorded note ran on until the recording stopped.
 - **Key signature of the demo song and of songs without one.** 歡樂頌 (Ode to Joy) is in C major but was shown with one sharp and a natural sign on every F. When a MIDI file, transcription or recording has no key signature, the guess (`estimateKey`) now prefers a key with a nearly equal score if clearly fewer notes fall outside its scale. The demo's MIDI bytes are unchanged, so its practice history still matches. Known limitation: a piece that stays mostly in a neighbouring key, or has many altered notes (blues, secondary dominants), can still be guessed one sharp or flat off.
 - **Piano 「學（等待）」 (learn, wait mode) scrolls smoothly when you play slightly early or late.** The staff and waterfall used to stop dead at a note group you had not played yet and leap forward when you finished one early. They now slow down just before the stop, speed up out of it and catch up quickly without a jump. What counts as played, scores, and the times in the take comparison are unchanged; seeking, restarting and A–B loops still jump at once. The TAB lane's wait mode uses the same clock. Logic: `@arpeglow/midi-core/waitClock`.
