@@ -4,7 +4,7 @@
  * - 跟電腦鍵盤提示並存不重疊；手機（鍵盤 720 px 寬）只標白鍵，唱名只標 Do。
  * 一律無視窗；/api 用 page.route 擋掉。console.error / pageerror 一律判失敗（piano-helpers.ts）。
  */
-import { expect, test, midiFixture, mockPianoApi, startAsPiano, TWO_HANDS } from './piano-helpers';
+import { chooseNames, continueSong, expect, midiFixture, mockPianoApi, startAsPiano, test, transposeBy, TWO_HANDS } from './piano-helpers';
 import type { Locator, Page } from '@playwright/test';
 import tonejs from '@tonejs/midi';
 
@@ -12,7 +12,6 @@ const { Midi } = tonejs;
 
 const keyboard = (page: Page) => page.getByRole('group', { name: /鋼琴鍵盤/ });
 const key = (page: Page, pitch: number) => keyboard(page).getByRole('button', { name: new RegExp(`^MIDI ${pitch}(\\D|$)`) });
-const names = (page: Page) => page.getByRole('group', { name: '音名', exact: true });
 
 /** 瀑布畫的字（音名 sprite 用 fillText 畫在離屏 canvas 上）都記下來 */
 function recordFillText() {
@@ -30,10 +29,11 @@ const drawnTexts = (page: Page) => page.evaluate(() => [...(window as unknown as
 async function openFixture(page: Page) {
   await mockPianoApi(page);
   await startAsPiano(page);
+  await page.addInitScript(() => localStorage.setItem('yt2midi.previewViews', '["fall"]'));
   await page.goto('/midi');
-  await expect(page.locator('.song-stage .midi-info .count')).toContainText('歡樂頌');
-  await page.locator('.song-picker input[type=file]').first().setInputFiles({ name: TWO_HANDS.name, mimeType: 'audio/midi', buffer: midiFixture() });
-  await expect(page.locator('.song-stage .midi-info .count')).toHaveText(TWO_HANDS.title);
+  await expect(page.getByTestId('continue-song')).toContainText('歡樂頌');
+  await page.getByTestId('midi-file').setInputFiles({ name: TWO_HANDS.name, mimeType: 'audio/midi', buffer: midiFixture() });
+  await expect(page.getByTestId('song-title')).toHaveText(TWO_HANDS.title);
 }
 
 function overlaps(a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }) {
@@ -52,15 +52,13 @@ test.describe('桌機', () => {
   test('音名：預設關；字母、唱名都標在琴鍵上，跟電腦鍵盤提示不重疊；關掉就消失；重新整理後保留', async ({ page }) => {
     await openFixture(page);
     // 預設關：琴鍵跟以前一樣，只有 C 標八度
-    await expect(names(page).getByRole('button', { name: '不標音名' })).toHaveAttribute('aria-pressed', 'true');
     await expect(keyboard(page).locator('.kbd-name')).toHaveCount(0);
     await expect(key(page, 60)).toHaveText(/C4/);
     await expect(key(page, 60)).toHaveAccessibleName('MIDI 60，電腦鍵盤 A');
     // 桌機的鍵盤夠寬，黑鍵也標
     expect((await box(keyboard(page))).width).toBeGreaterThanOrEqual(1040);
 
-    await names(page).getByRole('button', { name: '字母（C D E）' }).click();
-    await expect(names(page).getByRole('button', { name: '字母（C D E）' })).toHaveAttribute('aria-pressed', 'true');
+    await chooseNames(page, '字母（C D E）');
     await expect(key(page, 60).locator('.kbd-name')).toHaveText('C4');
     await expect(key(page, 62).locator('.kbd-name')).toHaveText('D');
     await expect(key(page, 61).locator('.kbd-name')).toBeVisible();
@@ -76,7 +74,7 @@ test.describe('桌機', () => {
       expect(name.x + name.width).toBeLessThanOrEqual(k.x + k.width + 0.5);
     }
 
-    await names(page).getByRole('button', { name: '唱名（Do Re Mi）' }).click();
+    await chooseNames(page, '唱名（Do Re Mi）');
     await expect(key(page, 60).locator('.kbd-name')).toHaveText('Do4');
     await expect(key(page, 67).locator('.kbd-name')).toHaveText('Sol');
     await expect(key(page, 71).locator('.kbd-name')).toHaveText('Si');
@@ -92,23 +90,22 @@ test.describe('桌機', () => {
 
     // 重新整理：還是唱名
     await page.reload();
-    await expect(page.locator('.song-stage .midi-info .count')).toHaveText(TWO_HANDS.title);
-    await expect(names(page).getByRole('button', { name: '唱名（Do Re Mi）' })).toHaveAttribute('aria-pressed', 'true');
+    await continueSong(page, TWO_HANDS.title);
     await expect(key(page, 64).locator('.kbd-name')).toHaveText('Mi');
 
     // 關掉：音名消失，C 的八度標回來
-    await names(page).getByRole('button', { name: '不標音名' }).click();
+    await chooseNames(page, '不標音名');
     await expect(keyboard(page).locator('.kbd-name')).toHaveCount(0);
     await expect(key(page, 60)).toHaveText(/C4/);
     await page.reload();
-    await expect(page.locator('.song-stage .midi-info .count')).toHaveText(TWO_HANDS.title);
+    await continueSong(page, TWO_HANDS.title);
     await expect(keyboard(page).locator('.kbd-name')).toHaveCount(0);
   });
 
   test('移調後標的是實際要按的鍵：琴鍵亮起的鍵、瀑布音符上的字都跟著移', async ({ page }) => {
     await page.addInitScript(recordFillText);
     await openFixture(page);
-    await names(page).getByRole('button', { name: '字母（C D E）' }).click();
+    await chooseNames(page, '字母（C D E）');
     // 10 秒時只有 G4（1.5 秒起按 20 秒）在響
     await page.getByRole('slider', { name: '播放位置' }).fill('10');
     const lit = keyboard(page).locator('button.on');
@@ -120,18 +117,14 @@ test.describe('桌機', () => {
     expect((await drawnTexts(page)).filter((t) => t.includes('♯') || t.includes('♭'))).toEqual([]);
 
     // 升一個半音：要按的是 G♯4 那個黑鍵（曲子音太少猜不出調，用升記號）
-    await page.getByRole('button', { name: '升一個半音' }).click();
-    await expect(page.locator('.semi-value')).toHaveText('+1');
+    await transposeBy(page, 1, '+1');
     await expect(lit).toHaveCount(1);
     await expect(lit).toHaveAccessibleName(/^MIDI 68，G♯4/);
     await expect(lit.locator('.kbd-name')).toHaveText('G♯');
     await expect.poll(() => drawnTexts(page)).toContain('G♯');
 
     // 降回去再降兩個半音：F4
-    await page.getByRole('button', { name: '降一個半音' }).click();
-    await page.getByRole('button', { name: '降一個半音' }).click();
-    await page.getByRole('button', { name: '降一個半音' }).click();
-    await expect(page.locator('.semi-value')).toHaveText('-2');
+    await transposeBy(page, -3, '-2');
     await expect(lit).toHaveAccessibleName(/^MIDI 65，F4/);
     await expect(lit.locator('.kbd-name')).toHaveText('F');
   });
@@ -167,11 +160,10 @@ test.describe('調號跟著移調', () => {
     await mockPianoApi(page);
     await startAsPiano(page);
     await page.goto('/midi');
-    await expect(page.locator('.song-stage .midi-info .count')).toContainText('歡樂頌');
-    await page.locator('.song-picker input[type=file]').first().setInputFiles({ name: 'f-major.mid', mimeType: 'audio/midi', buffer: fMajorFixture() });
-    await expect(page.locator('.song-stage .midi-info .count')).toHaveText('f-major');
-    await names(page).getByRole('button', { name: '字母（C D E）' }).click();
-    await page.getByRole('group', { name: '顯示方式（可以多選）' }).getByLabel('五線譜').check();
+    await expect(page.getByTestId('continue-song')).toContainText('歡樂頌');
+    await page.getByTestId('midi-file').setInputFiles({ name: 'f-major.mid', mimeType: 'audio/midi', buffer: fMajorFixture() });
+    await expect(page.getByTestId('song-title')).toHaveText('f-major');
+    await chooseNames(page, '字母（C D E）');
     const staff = page.locator('.roll.staff');
     await expect(page.locator('.staff-svg svg').first()).toBeVisible();
     await page.getByRole('slider', { name: '播放位置' }).fill('10');
@@ -188,23 +180,19 @@ test.describe('調號跟著移調', () => {
     await expect(key(page, 61).locator('.kbd-name')).toHaveText('D♭');
 
     // 升一個半音：F♯ 大調（六個升記號，不寫成 G♭ 的六個降記號），黑鍵寫升記號
-    const up = page.getByRole('button', { name: '升一個半音' });
-    await up.click();
-    await expect(page.locator('.semi-value')).toHaveText('+1');
+    await transposeBy(page, 1, '+1');
     await expect(staff).toHaveAttribute('data-fifths', '6');
     await expect.poll(clefW).toBeGreaterThan(oneFlat + 20);
     await expect(key(page, 70).locator('.kbd-name')).toHaveText('A♯');
     await expect(key(page, 61).locator('.kbd-name')).toHaveText('C♯');
 
     // 再升兩個：A♭ 大調（四個降記號），亮著的 D♭5、譜上也是降記號
-    await up.click();
-    await up.click();
-    await expect(page.locator('.semi-value')).toHaveText('+3');
+    await transposeBy(page, 2, '+3');
     await expect(staff).toHaveAttribute('data-fifths', '-4');
     await expect(lit).toHaveAccessibleName(/^MIDI 73，D♭5/);
 
     // 全譜與下載的 MusicXML 用同一個調號
-    await page.getByRole('button', { name: '🎼 全譜' }).click();
+    await page.getByRole('button', { name: '全譜' }).click();
     const score = page.getByRole('dialog', { name: '全譜' });
     await expect(score).toBeVisible();
     const download = page.waitForEvent('download');
@@ -225,7 +213,7 @@ test.describe('手機', () => {
 
   test('鍵盤 720 px 寬：字母只標白鍵，唱名只標 Do；字都在鍵裡面', async ({ page }) => {
     await openFixture(page);
-    await names(page).getByRole('button', { name: '字母（C D E）' }).click();
+    await chooseNames(page, '字母（C D E）');
     await expect(key(page, 62).locator('.kbd-name')).toBeVisible();
     await expect(key(page, 62).locator('.kbd-name')).toHaveText('D');
     await expect(key(page, 61).locator('.kbd-name')).toBeHidden();
@@ -235,7 +223,7 @@ test.describe('手機', () => {
       expect(name.width, `MIDI ${p} 的音名比鍵寬`).toBeLessThanOrEqual(k.width + 0.5);
     }
 
-    await names(page).getByRole('button', { name: '唱名（Do Re Mi）' }).click();
+    await chooseNames(page, '唱名（Do Re Mi）');
     await expect(key(page, 62).locator('.kbd-name')).toBeHidden();
     await expect(key(page, 60).locator('.kbd-name')).toBeVisible();
     await expect(key(page, 60).locator('.kbd-name')).toHaveText('Do4');

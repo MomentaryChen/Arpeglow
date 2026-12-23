@@ -77,7 +77,16 @@ export function PianoSettings({ open, onClose, controls: c }: { open: boolean; o
         )}
         {tab === 'view' && (
           <>
-            <Check label="練習時顯示瀑布" value={c.view.practiceFall} />
+            <div className="pf-row" role="group" aria-label="練習時顯示">
+              <span>練習時顯示</span>
+              <span className="pf-seg">
+                {c.view.practiceView.options.map(([value, label]) => (
+                  <button key={value} type="button" aria-pressed={c.view.practiceView.value === value} onClick={() => c.view.practiceView.choose(value)}>
+                    {label}
+                  </button>
+                ))}
+              </span>
+            </div>
             <div className="pf-row" role="group" aria-label="音名">
               <span>音名</span>
               <span className="pf-seg">

@@ -9,7 +9,7 @@ import { FrameBudget, LABEL_SIZES, firstSounding, fxLevel, pickLabelSize, quanti
 import { clearGlowSprites, drawDot, drawFadeUp, drawGlow, drawRadialUp, LabelAtlas, type LabelSlot } from './waterfallSprites';
 import { drawPedalLane } from './pedalLane';
 import type { PedalSpan } from '@arpeglow/midi-core/recording';
-import { FingerAtlas, pickFingerSize } from './waterfallFingers';
+import { FingerAtlas, pickFingerSize, type FingerColors } from './waterfallFingers';
 
 /** 一種狀態的顏色：base 音符本體、hi 高光、rgb 光暈、spark 火花（後兩個是 "r,g,b"，方便配不同透明度）；fill 是 rgb(...)，先組好不用每格拼字串 */
 interface Tone {
@@ -18,6 +18,8 @@ interface Tone {
   rgb: string;
   spark: string;
   fill: string;
+  /** 有的話描一圈邊（譜紙配色的左手：空心的音符，不靠顏色也分得出左右手） */
+  edge?: string;
 }
 
 function tone(base: string, hi: string, rgb: string, spark: string): Tone {
@@ -60,7 +62,37 @@ const PALETTE = {
     live: tone('#d97706', '#fcd34d', '217,119,6', '217,119,6'),
   },
 };
-type Palette = (typeof PALETTE)['dark'];
+type Palette = Omit<(typeof PALETTE)['dark'], 'right' | 'left' | 'on' | 'wrong' | 'live'> & Record<'right' | 'left' | 'on' | 'wrong' | 'live', Tone> & { /** 琴鍵上緣的播放線 */ line?: string; fingers?: FingerColors };
+
+/**
+ * 譜紙配色：從元素的 --sc-* 讀（scoreTokens.css）。右手是樂器色的實心音符，左手是描邊的灰墨音符；
+ * 綠、紅只留給彈對、彈錯，正在按的鍵用墨色，不用「早」「晚」的顏色
+ */
+function scorePalette(el: Element, dark: boolean): Palette {
+  const css = getComputedStyle(el);
+  const v = (name: string) => css.getPropertyValue(`--sc-${name}`).trim();
+  const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',');
+  const flat = (name: string, spark = name): Tone => tone(v(name), v(name), rgb(v(name)), rgb(v(spark)));
+  const ink = rgb(v('ink'));
+  return {
+    bgTop: v('paper'),
+    bgBottom: v('paper'),
+    lane: `rgba(${ink},0.05)`,
+    octave: `rgba(${ink},0.14)`,
+    beat: `rgba(${ink},0.07)`,
+    label: v('faint'),
+    blend: 'source-over',
+    outline: v('ink'),
+    hotA: dark ? 0.3 : 0.2,
+    right: flat('inst'),
+    left: { ...tone(v('ghost'), v('ghost'), rgb(v('ink2')), rgb(v('ink2'))), edge: v('ink2') },
+    on: flat('v-ok'),
+    wrong: flat('v-miss'),
+    live: flat('ink2'),
+    line: v('inst'),
+    fingers: { bg: v('paper'), edge: v('ink'), text: v('ink') },
+  };
+}
 const WHITE = '255,255,255';
 
 interface Props {
@@ -91,6 +123,8 @@ interface Props {
   pedal?: readonly PedalSpan[] | null;
   /** 建議指法：fingers[i] 是 notes[i] 的手指（1–5，0 = 不標）；null = 不標。要跟 notes 同一份算出來的 */
   fingers?: Uint8Array | null;
+  /** 用譜紙配色（--sc-*）；不給就是原本的配色 */
+  score?: boolean;
 }
 
 /** 這次開網頁已經自動降級過：換一首曲子（元件重新掛載）不用再卡兩秒重新判斷。不寫進 localStorage */
@@ -171,6 +205,9 @@ interface Fx {
   labelW: (number[] | undefined)[];
   /** 指法數字的 atlas：像素倍率變了才換 */
   fingerAtlas: FingerAtlas | null;
+  /** 目前的配色；主題換了才重新讀 */
+  palette: Palette;
+  paletteKey: string;
 }
 
 type Kind = 'plain' | 'lit' | 'target';
@@ -204,7 +241,7 @@ const reduceMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-red
  * 效能：每格不建漸層、不用 shadowBlur（手機上很慢），光都是預先畫好的 sprite 用 drawImage 貼；
  * 粒子、閃光用固定的池子；只看畫面內的音符。effects 是 auto 時，連續兩秒一格超過 20 ms 就自動改簡潔特效。
  */
-export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice = null, waiting = false, paused = false, quiet = null, running = false, effects = 'auto', onAutoSimple, labels = null, pedal = null, fingers = null }: Props) {
+export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice = null, waiting = false, paused = false, quiet = null, running = false, effects = 'auto', onAutoSimple, labels = null, pedal = null, fingers = null, score = false }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ w: 720, h: 320 });
@@ -216,8 +253,8 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
   const leftHand = useMemo(() => leftHandNotes(notes), [notes]);
 
   // 每一格都讀最新的值（Practice 的 hit / wrong 是原地修改的，不能當 effect 的依賴）
-  const latest = useRef({ notes, leftHand, position, pxPerSec, live, practice, waiting, paused, quiet, size, theme, running, effects, autoSimple, onAutoSimple, labels, pedal, fingers });
-  latest.current = { notes, leftHand, position, pxPerSec, live, practice, waiting, paused, quiet, size, theme, running, effects, autoSimple, onAutoSimple, labels, pedal, fingers };
+  const latest = useRef({ notes, leftHand, position, pxPerSec, live, practice, waiting, paused, quiet, size, theme, running, effects, autoSimple, onAutoSimple, labels, pedal, fingers, score });
+  latest.current = { notes, leftHand, position, pxPerSec, live, practice, waiting, paused, quiet, size, theme, running, effects, autoSimple, onAutoSimple, labels, pedal, fingers, score };
   const fx = useRef<Fx>({
     particles: Array.from({ length: MAX_PARTICLES }, newParticle),
     nParticles: 0,
@@ -248,6 +285,8 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
     labelTable: [],
     labelW: [],
     fingerAtlas: null,
+    palette: PALETTE[theme],
+    paletteKey: '',
   });
 
   useEffect(() => {
@@ -272,6 +311,13 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
     const { notes, leftHand, position, pxPerSec } = s;
     const still = !!reduceMotion?.matches;
     const lv = fxLevel(s.effects, s.autoSimple, still);
+    const paletteKey = `${s.theme}|${s.score}`;
+    if (paletteKey !== f.paletteKey) {
+      f.paletteKey = paletteKey;
+      f.palette = s.score ? scorePalette(cv, s.theme === 'dark') : PALETTE[s.theme];
+      f.fingerAtlas = null;
+    }
+    const c = f.palette;
 
     // 掉格偵測：只在 auto 模式、還沒降級時看，而且只看連續動畫的畫格（播放中，或自己的 rAF 在放火花、呼吸）。
     // 停著拖進度條、點琴鍵時畫的那幾格間隔很長，不能算成掉格
@@ -307,14 +353,13 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
     const atlas = f.atlas;
     // 指法：跟這份 notes 一起算的才用（長度對不上就是還沒重算，不標）
     const fingers = s.fingers && s.fingers.length === notes.length ? s.fingers : null;
-    if (fingers && f.fingerAtlas?.dpr !== dpr) f.fingerAtlas = new FingerAtlas(dpr);
+    if (fingers && f.fingerAtlas?.dpr !== dpr) f.fingerAtlas = new FingerAtlas(dpr, c.fingers);
     const fAtlas = f.fingerAtlas;
     const g = cv.getContext('2d')!;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.globalCompositeOperation = 'source-over';
     g.globalAlpha = 1;
-    const c = PALETTE[s.theme];
-    cachedGradients(f, g, s.theme, c, H);
+    cachedGradients(f, g, f.paletteKey, c, H);
     const dt = f.lastT ? Math.min(0.05, Math.max(0, (now - f.lastT) / 1000)) : 0;
     f.lastT = now;
     const dPos = position - f.prevPos;
@@ -474,6 +519,13 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
         g.beginPath();
         g.roundRect(x, y, w, h, rad);
         g.fill();
+        if (tone.edge) {
+          g.strokeStyle = tone.edge;
+          g.lineWidth = 1.5;
+          g.beginPath();
+          g.roundRect(x + 0.75, y + 0.75, Math.max(1, w - 1.5), Math.max(1, h - 1.5), rad);
+          g.stroke();
+        }
         // 左側高光，看起來是圓的、會反光
         if (h > 7 && w > 4) {
           g.globalAlpha = alpha * (kind === 'plain' ? 0.38 : 0.62);
@@ -488,7 +540,7 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
         g.fillStyle = tone.hi;
         g.beginPath();
         g.roundRect(x, y + h - cap, w, cap, [0, 0, rad, rad]);
-        g.fill();
+        if (!tone.edge) g.fill();
         if (kind === 'lit') {
           // 貼著琴鍵的那一段燒得發白
           const top = Math.max(y, H - 46);
@@ -563,8 +615,8 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
     // 底部：琴鍵上緣一條光帶，亮著的音在這裡打光
     g.fillStyle = f.band!;
     g.fillRect(0, H - 34, W, 34);
-    g.fillStyle = c.on.fill;
-    g.globalAlpha = 0.85;
+    g.fillStyle = c.line ?? c.on.fill;
+    g.globalAlpha = c.line ? 1 : 0.85;
     g.fillRect(0, H - 2, W, 2);
     for (let k = 0; k < f.nImp; k++) {
       g.globalAlpha = 0.85 * f.impStrength[k];

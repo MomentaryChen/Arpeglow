@@ -1,6 +1,6 @@
 import type { PracticeState } from './PracticePanel';
 import type { PracticeLoopState } from './PracticeLoop';
-import type { NoteNames } from './transportPrefs';
+import type { NoteNames, PracticeView } from './transportPrefs';
 
 /** 一格一格調的值（速度、移調、瀑布速度、畫面大小）。text 是畫面上的字 */
 export interface Stepper {
@@ -36,8 +36,8 @@ export interface PianoControls {
     note: string | null;
   };
   view: {
-    /** 練習畫面要不要瀑布 */
-    practiceFall: Toggle;
+    /** 練習畫面看五線譜、瀑布或兩個都要 */
+    practiceView: { value: PracticeView; options: [PracticeView, string][]; choose: (v: PracticeView) => void };
     /** 歌曲頁試聽時看什麼（可以多選） */
     songViews: { id: string; label: string; on: boolean; toggle: () => void }[];
     noteNames: { value: NoteNames; options: [NoteNames, string, string][]; choose: (v: NoteNames) => void };

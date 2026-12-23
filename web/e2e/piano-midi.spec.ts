@@ -5,12 +5,23 @@
  * - 瀑布（canvas）、五線譜（VexFlow 的 svg）、卷簾、全譜都畫得出來。
  * console.error / pageerror 一律判失敗（piano-helpers.ts 的 consoleGuard）。
  */
-import { expect, test, dropFile, midiFixture, mockPianoApi, startAsPiano, TWO_HANDS } from './piano-helpers';
+import {
+  closeSettings,
+  continueSong,
+  dropFile,
+  expect,
+  midiFixture,
+  mockPianoApi,
+  openSettings,
+  startAsPiano,
+  test,
+  TWO_HANDS,
+} from './piano-helpers';
 import type { Page } from '@playwright/test';
 
-const stage = (page: Page) => page.locator('.song-stage');
-const songName = (page: Page) => stage(page).locator('.midi-info .count');
-const playButton = (page: Page) => page.locator('.player-bar').getByRole('button', { name: /^(播放|暫停)$/ });
+const songName = (page: Page) => page.getByTestId('song-title');
+const library = (page: Page) => page.getByTestId('piano-library');
+const playButton = (page: Page) => page.getByRole('region', { name: '試聽' }).getByRole('button', { name: /^(播放|暫停)$/ });
 const seekbar = (page: Page) => page.getByRole('slider', { name: '播放位置' });
 
 async function openPractice(page: Page) {
@@ -19,15 +30,13 @@ async function openPractice(page: Page) {
   await page.goto('/midi');
   await expect(page.getByRole('heading', { level: 1, name: '練習' })).toBeVisible();
   // 曲庫是空的：先放示範曲
-  await expect(songName(page)).toContainText('歡樂頌');
+  await expect(page.getByTestId('continue-song')).toContainText('歡樂頌');
 }
 
-/** 按「選一首曲子」的拖放區開檔案選擇視窗選檔（選曲子一直在頁面上面，不用先打開） */
+/** 按曲庫的「開 MIDI 檔」選檔 */
 async function openViaButton(page: Page) {
-  const zone = page.locator('.song-picker .dropzone');
-  await expect(zone).toBeVisible();
   const chooser = page.waitForEvent('filechooser');
-  await zone.click();
+  await library(page).getByRole('button', { name: /開 MIDI 檔/ }).click();
   await (await chooser).setFiles({ name: TWO_HANDS.name, mimeType: 'audio/midi', buffer: midiFixture() });
   await expect(songName(page)).toHaveText(TWO_HANDS.title);
 }
@@ -35,31 +44,31 @@ async function openViaButton(page: Page) {
 test('進來先放示範曲；用按鈕開 MIDI 檔，存進我的曲子，重新整理後自動開最近一首', async ({ page }) => {
   await openPractice(page);
   // 檔案只在瀏覽器裡
-  await expect(page.getByText('檔案只在你的瀏覽器裡讀取與儲存，不會上傳到伺服器')).toBeVisible();
+  await expect(library(page).getByText(/不會上傳/).first()).toBeVisible();
 
   await openViaButton(page);
-  await expect(stage(page).locator('.midi-info')).toContainText(`${TWO_HANDS.notes} 個音符`);
-  await expect(stage(page).locator('.midi-info')).toContainText('2 軌');
-  // 開好檔，這首的開始畫面就在下面：學（等待）／考（節奏）
+  await expect(page.getByTestId('song-page')).toContainText(`${TWO_HANDS.notes} 個音符`);
+  await expect(page.getByTestId('song-page')).toContainText('2 軌');
+  // 開好檔，就到這首的歌曲頁：學（等待）／考（節奏）
   await expect(page.getByRole('group', { name: '開始練習' })).toBeVisible();
   await expect(page.getByRole('button', { name: /^學（等待）/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /^考（節奏）/ })).toBeVisible();
 
   // 存進我的曲子：重新整理後自動開這一首，不是示範曲
   await page.reload();
-  await expect(songName(page)).toHaveText(TWO_HANDS.title);
-  await expect(page.locator('.song-picker')).toContainText(TWO_HANDS.name.replace(/\.mid$/, ''));
+  await expect(page.getByTestId('continue-song')).toContainText(TWO_HANDS.title);
 });
 
 test('拖放開檔；拖進不是 MIDI 的檔案顯示錯誤，原本的曲子不受影響', async ({ page }) => {
   await openPractice(page);
-  await dropFile(page, '.song-picker .dropzone', { name: TWO_HANDS.name, mimeType: 'audio/midi', buffer: midiFixture() });
+  await dropFile(page, '[data-testid=piano-library]', { name: TWO_HANDS.name, mimeType: 'audio/midi', buffer: midiFixture() });
   await expect(songName(page)).toHaveText(TWO_HANDS.title);
-  await expect(stage(page).locator('.midi-info')).toContainText(`${TWO_HANDS.notes} 個音符`);
+  await expect(page.getByTestId('song-page')).toContainText(`${TWO_HANDS.notes} 個音符`);
 
-  await dropFile(page, '.song-picker .dropzone', { name: 'broken.mid', mimeType: 'audio/midi', buffer: Buffer.from('not a midi file') });
-  await expect(page.locator('.song-picker .error')).toContainText('無法讀取這個檔案');
-  await expect(songName(page)).toHaveText(TWO_HANDS.title);
+  await page.goBack();
+  await dropFile(page, '[data-testid=piano-library]', { name: 'broken.mid', mimeType: 'audio/midi', buffer: Buffer.from('not a midi file') });
+  await expect(library(page)).toContainText('無法讀取這個檔案');
+  await expect(page.getByTestId('continue-song')).toContainText(TWO_HANDS.title);
 });
 
 test('播放 / 暫停、拖進度條、播放速度、移調', async ({ page }) => {
@@ -80,10 +89,10 @@ test('播放 / 暫停、拖進度條、播放速度、移調', async ({ page }) 
 
   // 拖進度條：跳到 10 秒
   await seekbar(page).fill('10');
-  await expect(page.locator('.player-bar .time')).toContainText('0:10 /');
+  await expect(page.getByRole('region', { name: '試聽' })).toContainText('0:10 /');
 
   // 播放速度：原速 → ×0.75 → ×0.5（最慢，不能再慢），再加快回原速；記在瀏覽器裡
-  const speed = page.getByRole('group', { name: '播放速度' });
+  const speed = page.getByRole('group', { name: '開始速度' });
   await expect(speed).toContainText('原速');
   await speed.getByRole('button', { name: '放慢' }).click();
   await expect(speed).toContainText('×0.75');
@@ -91,48 +100,44 @@ test('播放 / 暫停、拖進度條、播放速度、移調', async ({ page }) 
   await expect(speed).toContainText('×0.5');
   await expect(speed.getByRole('button', { name: '放慢' })).toBeDisabled();
   await page.reload();
-  await expect(songName(page)).toHaveText(TWO_HANDS.title);
+  await continueSong(page, TWO_HANDS.title);
   await expect(speed).toContainText('×0.5');
   await speed.getByRole('button', { name: '加快' }).click();
   await speed.getByRole('button', { name: '加快' }).click();
   await expect(speed).toContainText('原速');
 
   // 移調：只改音高
-  await page.getByRole('button', { name: '升一個半音' }).click();
-  await expect(page.locator('.semi-value')).toHaveText('+1');
-  await expect(page.getByText('只改音高', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: '降一個半音' }).click();
-  await expect(page.locator('.semi-value')).toHaveText('0');
+  const transpose = (await openSettings(page, '練法')).getByRole('group', { name: '移調' });
+  await transpose.getByRole('button', { name: '升一個半音' }).click();
+  await expect(transpose).toContainText('+1');
+  await transpose.getByRole('button', { name: '降一個半音' }).click();
+  await expect(transpose.locator('b')).toHaveText('0');
 });
 
 test('瀑布、五線譜、卷簾、全譜都畫得出來；可以選練哪隻手', async ({ page }) => {
   await openPractice(page);
   await openViaButton(page);
-  const views = page.getByRole('group', { name: '顯示方式（可以多選）' });
+  // 預設是五線譜（VexFlow），加 88 鍵鍵盤
+  await expect(page.locator('.staff-svg svg').first()).toBeVisible();
+  await expect(page.getByRole('group', { name: /鋼琴鍵盤/ }).getByRole('button')).toHaveCount(88);
+  await expect(page.locator('.fall canvas')).toHaveCount(0);
 
-  // 預設是瀑布：canvas 有大小（瀑布的畫法另外有人在改，這裡只確認有畫面）
-  await expect(views.getByLabel('瀑布')).toBeChecked();
+  // 瀑布、卷簾在設定裡打開；五線譜可以關掉
+  const views = (await openSettings(page, '畫面')).getByRole('group', { name: '試聽時顯示' });
+  await views.getByRole('button', { name: '瀑布' }).click();
+  await views.getByRole('button', { name: '卷簾' }).click();
+  await views.getByRole('button', { name: '五線譜' }).click();
+  await closeSettings(page);
   const fall = page.locator('.fall canvas');
   await expect(fall).toBeVisible();
   const box = await fall.boundingBox();
   expect(box!.width).toBeGreaterThan(0);
   expect(box!.height).toBeGreaterThan(0);
-  // 88 鍵鍵盤
-  await expect(page.getByRole('group', { name: /鋼琴鍵盤/ }).getByRole('button')).toHaveCount(88);
-
-  // 五線譜（VexFlow，打開才載入）
-  await views.getByLabel('五線譜').check();
-  await expect(page.locator('.staff-svg svg').first()).toBeVisible();
-  // 卷簾
-  await views.getByLabel('卷簾').check();
   await expect(page.locator('.roll:not(.staff)').first()).toBeVisible();
-  // 關掉瀑布：canvas 拿掉，鍵盤還在
-  await views.getByLabel('瀑布').uncheck();
-  await expect(page.locator('.fall canvas')).toHaveCount(0);
-  await expect(page.getByRole('group', { name: /鋼琴鍵盤/ })).toBeVisible();
+  await expect(page.locator('.staff-svg svg')).toHaveCount(0);
 
   // 全譜：蓋住整頁的樂譜，Esc 關閉
-  await page.getByRole('button', { name: '🎼 全譜' }).click();
+  await page.getByRole('button', { name: '全譜' }).click();
   const score = page.getByRole('dialog', { name: '全譜' });
   await expect(score).toBeVisible();
   await expect(score.locator('.score-title')).toHaveText(TWO_HANDS.title);

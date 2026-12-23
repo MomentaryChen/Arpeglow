@@ -38,7 +38,7 @@ import { useWakeLock } from './useWakeLock';
 import './pianoFlow.css';
 import { pianoFingering } from '@arpeglow/midi-core/pianoFingering'; // pragma: allowlist secret
 import { loadPianoFingering, savePianoFingering } from './pianoFingers';
-import { FALL_BASE_PX, FALL_SPEEDS, STAGE_ZOOMS, clampStageZoom, loadFallSpeed, saveFallSpeed, loadFallEffects, saveFallEffects, loadNoteNames, saveNoteNames, type NoteNames, loadFocusFall, saveFocusFall, loadCountIn, loadListenHand, loadMetronome, loadRate, loadStageZoom, loadTranspose, loadVolume, saveCountIn, saveListenHand, saveMetronome, saveRate, saveStageZoom, saveTranspose, saveVolume, type ListenHand } from './transportPrefs';
+import { FALL_BASE_PX, FALL_SPEEDS, STAGE_ZOOMS, clampStageZoom, loadFallSpeed, saveFallSpeed, loadFallEffects, saveFallEffects, loadNoteNames, saveNoteNames, type NoteNames, loadPracticeView, savePracticeView, PRACTICE_VIEWS, type PracticeView, loadCountIn, loadListenHand, loadMetronome, loadRate, loadStageZoom, loadTranspose, loadVolume, saveCountIn, saveListenHand, saveMetronome, saveRate, saveStageZoom, saveTranspose, saveVolume, type ListenHand } from './transportPrefs';
 
 /** 節奏模式的預備拍提早這麼多秒交給練習的時鐘：預備拍後第一下嘀嗒要在它響之前排好 */
 const COUNT_IN_HANDOFF_SEC = 0.3;
@@ -221,7 +221,8 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   const [focusPref, setFocusPref] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
   /** 專注版面的瀑布：預設不顯示，記住上次的選擇（跟一般畫面的檢視開關分開） */
-  const [focusFall, setFocusFall] = useState(loadFocusFall);
+  const [practiceView, setPracticeView] = useState(loadPracticeView);
+  const focusFall = practiceView !== 'staff';
   const drawerOpenRef = useRef(false);
   drawerOpenRef.current = drawerOpen;
   const stageRef = useRef<HTMLDivElement>(null);
@@ -922,6 +923,11 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   const [staffZoom, setStaffZoom] = useState(1);
   const staffZoomRef = useRef(1);
 
+  function choosePracticeView(v: PracticeView) {
+    setPracticeView(v);
+    savePracticeView(v);
+  }
+
   function enterFocus() {
     setFocusPref(true);
     if (!full) void toggleFull();
@@ -981,7 +987,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     const inner = box.querySelector('.focus-staff-zoom');
     if (inner) ro.observe(inner);
     return () => ro.disconnect();
-  }, [focus]);
+  }, [focus, practiceView === 'fall']);
 
   /** 每一小節從第幾秒開始（鋼琴練習頁：現在第幾小節、循環這一小節） */
   const barTimes = useMemo(() => (startScreen ? barStarts(scoreTiming, duration) : []), [!startScreen, scoreTiming, duration]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1156,8 +1162,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
                     checked={v.id === 'fall' ? focusFall : v.id === 'staff'}
                     disabled={fixed}
                     onChange={() => {
-                      setFocusFall(!focusFall);
-                      saveFocusFall(!focusFall);
+                      choosePracticeView(focusFall ? 'staff' : 'both');
                     }}
                   />{' '}
                   {v.label}
@@ -1429,6 +1434,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
               labels={nameLabels}
               pedal={songPedal}
               fingers={pianoFingers}
+              score={!!startScreen}
             />
           ) : undefined
         }
@@ -1484,13 +1490,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         note: piano === 'loading' ? '鋼琴音色載入中，先用簡易音色…' : piano === 'failed' ? '鋼琴音色載入失敗，改用簡易音色' : null,
       },
       view: {
-        practiceFall: {
-          on: focusFall,
-          set: (on) => {
-            setFocusFall(on);
-            saveFocusFall(on);
-          },
-        },
+        practiceView: { value: practiceView, options: PRACTICE_VIEWS, choose: choosePracticeView },
         songViews: VIEWS.map((v) => ({ id: v.id, label: v.label, on: views.has(v.id), toggle: () => toggleView(v.id) })),
         noteNames: {
           value: noteNames,
@@ -1539,7 +1539,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         {inPractice ? (
           <>
             <div className="pf-top" role="group" aria-label="跟彈練習">
-              <div className="focus-progress" aria-hidden="true">
+              <div className="focus-progress" aria-hidden="true" data-sec={position.toFixed(2)}>
                 <i style={{ width: `${duration ? (Math.min(position, duration) / duration) * 100 : 0}%` }} />
               </div>
               <button type="button" className="pf-square" onClick={() => (pauseOpen ? resume() : setPauseOpen(true))} disabled={!practice.on || finished} aria-label={pauseOpen ? '繼續練習' : '暫停練習'}>
@@ -1558,6 +1558,8 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
                 </span>
               )}
               <CoachStatus loop={practiceLoop} />
+              {hub.inputId !== null && <PianoTools canMonitor={false} />}
+              {startScreen.inputLight}
               <span className="pf-where">
                 {where}
                 <small>
@@ -1566,11 +1568,13 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
               </span>
             </div>
             <div className="stage-views">
-              <div className="focus-staff" ref={focusStaffRef}>
-                <div className="focus-staff-zoom" style={{ zoom: staffZoom }}>
-                  {staffEl}
+              {practiceView !== 'fall' && (
+                <div className="focus-staff" ref={focusStaffRef}>
+                  <div className="focus-staff-zoom" style={{ zoom: staffZoom }}>
+                    {staffEl}
+                  </div>
                 </div>
-              </div>
+              )}
               {practice.counting ? (
                 <div className="practice-caption" role="status">
                   預備拍…

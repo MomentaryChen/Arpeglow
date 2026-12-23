@@ -486,16 +486,18 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
     onPassEnd?.current?.(p, reason, loopRef.current);
   }
 
-  function begin(from: number, downbeat?: number) {
+  /** fresh = 按「開始」：停在最後一組之後（剛練完一遍）就從頭，不然一組都不剩 */
+  function begin(from: number, downbeat?: number, fresh = false) {
     endPass('leave');
     const cur = latest.current;
     cur.stopPlayback();
-    const start = from >= cur.duration - 0.1 ? 0 : from;
     const inst = instrumentRef.current;
     const method: PracticeMethod = inst === 'piano' ? handRef.current : stringMethodRef.current;
     const arranged = arrangeForPractice(cur.notes, inst, method, openRef.current);
     const judgedHand = practiceHand(inst, method);
     const steps = buildSteps(arranged, judgedHand);
+    const over = from >= cur.duration - 0.1 || (fresh && steps.length > 0 && from > steps[steps.length - 1].waitAt + 1e-3);
+    const start = over ? 0 : from;
     const rhythm = modeRef.current === 'rhythm';
     const p = !rhythm
       ? new Practice(steps, judgedHand, inst === 'piano' ? cur.notes : arranged)
@@ -526,7 +528,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
     const count = countInRef.current;
     if (!count) {
       setOn(true);
-      begin(from);
+      begin(from, undefined, true);
       return;
     }
     setCounting(true);
@@ -540,7 +542,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
         setCounting(false);
         setOn(true);
         // 節奏模式：練習從預備拍之後的那一拍開始走
-        begin(from, downbeat);
+        begin(from, downbeat, true);
       });
   }
 

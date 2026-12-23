@@ -31,7 +31,8 @@
 .pf-page .pf-dialog-head .pf-square { border-color: transparent; }
 
 /* 整頁練習：蓋住整個視窗，頁面不捲動 */
-html:has(.pf-stage), body:has(.pf-stage) { overflow: hidden; }
+html:has(.pf-stage) { overflow: hidden; scrollbar-gutter: auto; }
+body:has(.pf-stage) { overflow: hidden; }
 .preview.pf-stage {
   position: fixed; inset: 0; z-index: 200; height: 100dvh; margin: 0; border: 0; border-radius: 0; box-sizing: border-box;
   display: flex; flex-direction: column; background: var(--sc-paper);
@@ -49,6 +50,17 @@ html:has(.pf-stage), body:has(.pf-stage) { overflow: hidden; }
 .pf-stage .practice-caption, .pf-stage .practice-caption .practice-hint { color: var(--sc-ink2); font-size: 18px; }
 .pf-stage .practice-caption { height: 36px; }
 .pf-stage .practice-caption b { color: var(--sc-ink); }
+
+/* 瀑布：跟鍵盤條同一格，分剩下的高度；只看瀑布時整塊都給它 */
+.pf-stage .kbd-strip.with-fall .fall { flex: 1 1 0; height: 0; min-height: 0; border-bottom: 0; }
+.pf-stage .kbd-strip.with-fall .kbd { flex: none; }
+
+/* 輸入狀態燈：窄畫面只留燈，名字留給螢幕閱讀器 */
+.pf-top .input-light { min-height: 44px; min-width: 44px; justify-content: center; border-radius: 0; background: none; border-color: transparent; color: var(--sc-ink2); font-size: 14px; }
+.pf-top .input-light:hover { background: var(--sc-hl); }
+@media (max-width: 1000px) {
+  .pf-top .input-light-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 
 /* 成績：蓋在舞台上，練完不會掉出練習 */
 .pf-result { position: absolute; inset: 0; z-index: 2; overflow-y: auto; background: var(--sc-paper); padding: 28px max(24px, calc((100vw - 960px) / 2)) calc(24px + env(safe-area-inset-bottom)); }
