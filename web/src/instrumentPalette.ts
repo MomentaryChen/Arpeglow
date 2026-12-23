@@ -1,5 +1,6 @@
 /**
- * 練習舞台（TAB 跑道、光軌、指板、和弦圖）的樂器色：吉他琥珀、烏克麗麗木槿紫，鋼琴不在這裡（維持品牌紫）。
+ * 練習舞台（TAB 跑道、光軌、指板、和弦圖）的樂器色：吉他鞍褐、烏克麗麗木槿紅紫，鋼琴不在這裡。
+ * 基本色跟 scoreTokens.css 的 --sc-inst 是同一組（instrumentPalette.test.ts 會比對），改一邊就要改另一邊。
  *
  * 舞台的樂器可能跟網站目前的樂器不同（/midi 上方寫鋼琴，跑道卻是吉他），所以舞台元件照自己的 instrument
  * 取色，不看頁面的 --accent。canvas 吃不到 CSS 變數，所以這裡是唯一的來源：
@@ -9,7 +10,7 @@
  * 判定字（準、早、晚、漏掉、錯音）也不上樂器色。樂器色只用在判定線的光、判定區、目標圈、光軌的弧與空位、
  * 和弦名稱、資訊列、把位、記號品數字這些「不是手指」的東西。
  * 指板的「現在要彈」「下一個」和和弦圖的圓點、封閉橫條裡也寫了手指號碼，但不是每根手指一個顏色，
- * 所以一律用中性色（NEUTRAL_DOT，兩個樂器一樣）：木槿紫的點寫著 3、4 會被看成無名指紫、小指粉。
+ * 所以一律用中性色（NEUTRAL_DOT，兩個樂器一樣）：木槿色的點寫著 3、4 會被看成無名指紫、小指粉。
  *
  * 純邏輯，不碰 DOM／React（node --test 直接測）。
  */
@@ -28,12 +29,12 @@ interface BaseTint {
 
 const BASE: Record<StageInstrument, Record<Theme, BaseTint>> = {
   guitar: {
-    dark: { accent: '#f2a541', text: '#f6b65c', soft: 'rgba(242,165,65,0.16)', onAccent: '#1a1206' },
-    light: { accent: '#c77800', text: '#8a5300', soft: 'rgba(199,120,0,0.12)', onAccent: '#000000' },
+    dark: { accent: '#e9a95c', text: '#e9a95c', soft: 'rgba(233,169,92,0.16)', onAccent: '#10182b' },
+    light: { accent: '#8a4b12', text: '#8a4b12', soft: 'rgba(138,75,18,0.12)', onAccent: '#ffffff' },
   },
   ukulele: {
-    dark: { accent: '#f4adfa', text: '#f4adfa', soft: 'rgba(244,173,250,0.16)', onAccent: '#1d0a20' },
-    light: { accent: '#9c2a8f', text: '#8a1f7e', soft: 'rgba(156,42,143,0.10)', onAccent: '#ffffff' },
+    dark: { accent: '#f2a0d2', text: '#f2a0d2', soft: 'rgba(242,160,210,0.16)', onAccent: '#10182b' },
+    light: { accent: '#9c2a78', text: '#9c2a78', soft: 'rgba(156,42,120,0.10)', onAccent: '#ffffff' },
   },
 };
 
@@ -74,7 +75,7 @@ function mix(a: string, b: string, t: number): string {
 }
 
 /** 淺色主題的文字墨色（跟跑道的字同一個） */
-const INK = '#171a23';
+const INK = '#14203a';
 
 function derive(base: BaseTint, theme: Theme): StagePalette {
   const rgb = hexRgb(base.accent).join(',');

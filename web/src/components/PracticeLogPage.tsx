@@ -4,6 +4,7 @@ import { Link } from '../router';
 import { MAX_NICKNAME, SongHistory, usePlayers } from '../transcribe/PracticeScores';
 import { useInstrument } from '../instrumentMode';
 import { StringPracticeLog } from './StringPracticeLog';
+import { Icon } from './Icon';
 
 const pct = (x: number | null) => (x === null ? '—' : `${Math.round(x * 100)}%`);
 const fmtDay = (iso: string) => new Date(iso).toLocaleDateString('zh-TW', { year: 'numeric', month: 'numeric', day: 'numeric' });
@@ -131,7 +132,7 @@ function PianoPracticeLog() {
         )
       )}
 
-      {(error || players.error) && <div className="error">⚠️ {error ?? players.error}</div>}
+      {(error || players.error) && <div className="error"><Icon name="warn" /> {error ?? players.error}</div>}
 
       {!data ? (
         <div className="muted">讀取中…</div>

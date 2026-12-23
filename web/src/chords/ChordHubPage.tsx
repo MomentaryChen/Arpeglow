@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { InstrumentProfile } from '@arpeglow/midi-core/instrumentProfiles';
 import { Link } from '../router';
 import type { ChordSheetRecord, SheetStore } from '@arpeglow/midi-core/chordSheetStore';
@@ -11,7 +11,13 @@ import { tabFileStore, type TabFileMeta } from '../tab/tabFiles';
 import { onSyncApplied } from '../sync/status';
 import { formatRelative } from '../format';
 import { findUrl } from '../searchEntry';
+import { Icon } from '../components/Icon';
 import './chordLibrary.css';
+
+// 紙上的示範譜是裝飾：另外打包，不擋住這一頁
+const ChordChart = lazy(() => import('../components/art/StringArt').then((m) => ({ default: m.ChordChart })));
+const SongLines = lazy(() => import('../components/art/StringArt').then((m) => ({ default: m.SongLines })));
+const TabArt = lazy(() => import('../components/art/StringArt').then((m) => ({ default: m.TabArt })));
 
 const PREVIEW_CHORDS = 6;
 const UNDO_MS = 8000;
@@ -29,8 +35,8 @@ const INSTRUMENT_LABEL = { guitar: '吉他', ukulele: '烏克麗麗' } as const;
 /**
  * /chords：吉他、烏克麗麗的「練習」入口（導覽列的「練習」）。和弦跟彈與 TAB 指彈都從這裡進。
  * 依樂器排版，不是同一個版面換名字：
- * - 吉他：和弦跟彈、TAB 指彈兩張一樣大的卡片並排（手機上上下排）
- * - 烏克麗麗：和弦跟彈是主要的大卡片；TAB 指彈是下面一張小卡片
+ * - 吉他：一本攤開的譜，左頁和弦跟彈、右頁 TAB 指彈，兩頁一樣大（手機上上下排）
+ * - 烏克麗麗：和弦跟彈是歌本的一整頁；TAB 指彈是下面夾著的一張小紙
  * - 其他（鋼琴模式打開分享的連結）：照吉他的版面
  * 下面是「最近練習」（和弦跟彈的紀錄與 TAB 最近開過的檔案混在一起），再來是「我的和弦譜」。
  */
@@ -107,7 +113,7 @@ export function ChordHubPage({ profile }: { profile: InstrumentProfile }) {
   const recentTitle = recent?.find((r) => !r.href.includes('demo='))?.title.replace(/\.[a-z0-9]{2,5}$/i, '').trim() || '';
 
   return (
-    <div className="chord-lib practice-hub" data-instrument={kind ?? 'other'}>
+    <div className="chord-lib practice-hub desk" data-instrument={kind ?? 'other'}>
       <header className="chord-lib-head">
         <h1>練習</h1>
         <p className="chord-lib-lead">
@@ -169,9 +175,6 @@ export function ChordHubPage({ profile }: { profile: InstrumentProfile }) {
           <p className="empty">讀取中…</p>
         ) : sheets.length === 0 ? (
           <div className="chord-empty">
-            <div className="chord-empty-icon" aria-hidden>
-              📝
-            </div>
             <strong>還沒有和弦譜</strong>
             <p>
               和弦譜就是歌詞加上和弦，例如 <code>[C]一閃一閃[F]亮晶晶</code>
@@ -190,11 +193,13 @@ export function ChordHubPage({ profile }: { profile: InstrumentProfile }) {
         )}
       </section>
 
-      <PracticeRecordsFooter />
-      {/* 吉他、烏克麗麗的練習紀錄（TAB 節奏成績＋和弦跟彈摘要）在 /practice，導覽列的「紀錄」 */}
-      <p className="muted small chord-hub-records-link">
-        <Link to="/practice">練習紀錄 →</Link> 看 TAB 指彈的成績和這裡的和弦跟彈摘要。
-      </p>
+      <div className="hub-foot">
+        <PracticeRecordsFooter />
+        {/* 吉他、烏克麗麗的練習紀錄（TAB 節奏成績＋和弦跟彈摘要）在 /practice，導覽列的「紀錄」 */}
+        <p className="chord-hub-records-link">
+          <Link to="/practice">練習紀錄 →</Link> 看 TAB 指彈的成績和這裡的和弦跟彈摘要。
+        </p>
+      </div>
     </div>
   );
 }
@@ -239,7 +244,6 @@ function ChordPathCard({
   return (
     <section className={`chord-demo practice-path practice-path-${variant}`} aria-labelledby="chord-play-title" data-testid="practice-path-chords">
       <div className="chord-demo-body">
-        <span className="chord-demo-tag">和弦</span>
         <h2 id="chord-play-title">和弦跟彈</h2>
         <p>
           {instrument === 'ukulele'
@@ -256,12 +260,15 @@ function ChordPathCard({
           <PracticeLine summary={demoSummary} />
         </div>
       </div>
+      <div className="practice-path-art">
+        <Suspense fallback={null}>{variant === 'main' ? <SongLines max={2} /> : <ChordChart perLine={2} maxLines={2} />}</Suspense>
+      </div>
       <div className="chord-demo-actions">
         <Link to={DEMO_HREF} className="btn primary lg">
           開始練示範曲
         </Link>
         <Link to={listenHref(DEMO_HREF)} className="btn lg" aria-label="試聽示範曲〈小星星〉">
-          🎧 試聽
+          <Icon name="headphones" /> 試聽
         </Link>
       </div>
       <p className="practice-path-more">
@@ -299,9 +306,16 @@ function TabPathCard({ variant }: { variant: 'pair' | 'mini' }) {
   return (
     <section className="chord-demo practice-path practice-path-pair" aria-labelledby="tab-path-title" data-testid="practice-path-tab">
       <div className="chord-demo-body">
-        <span className="chord-demo-tag">指彈</span>
         <h2 id="tab-path-title">TAB 指彈</h2>
-        <p>音符沿著弦飛向判定線，看著指板和 TAB 彈，彈中就點亮光軌。先玩內建示範曲〈歡樂頌〉，也能開 TAB 譜（Guitar Pro、MusicXML）、我的曲子，或把錄音轉成譜。</p>
+        <p>音符沿著弦飛向判定線，看著指板和 TAB 彈，彈中就點亮光軌。先玩內建示範曲，也能開 TAB 譜（Guitar Pro、MusicXML）、我的曲子，或把錄音轉成譜。</p>
+        <div className="practice-path-demo">
+          <span className="practice-path-demo-title">示範曲〈歡樂頌〉</span>
+        </div>
+      </div>
+      <div className="practice-path-art">
+        <Suspense fallback={null}>
+          <TabArt instrument="guitar" bars={4} perLine={2} />
+        </Suspense>
       </div>
       <div className="chord-demo-actions">
         <Link to={TAB_DEMO_HREF} className="btn primary lg">

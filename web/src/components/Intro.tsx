@@ -14,6 +14,7 @@ const THIRD_PARTY: { name: string; url: string; use: string; license: string }[]
   { name: 'TensorFlow.js', url: 'https://github.com/tensorflow/tfjs', use: '在瀏覽器執行模型（WebGL / CPU）', license: 'Apache-2.0' },
   { name: 'React', url: 'https://react.dev/', use: '前端介面', license: 'MIT' },
   { name: 'VexFlow', url: 'https://www.vexflow.com/', use: '五線譜與全譜排版', license: 'MIT' },
+  { name: 'Bravura', url: 'https://github.com/steinbergmedia/bravura', use: '首頁示範譜的譜號、拍號與符頭的外框', license: 'SIL OFL 1.1' },
   { name: '@tonejs/midi', url: 'https://github.com/Tonejs/Midi', use: '讀寫 MIDI 檔', license: 'MIT' },
   {
     name: 'alphaTab',
@@ -164,13 +165,13 @@ export function IntroPage({ config }: { config: SiteConfig }) {
         </p>
         <div className="intro-actions">
           <Link to="/midi" className="btn primary lg">
-            🎹 開始練習
+            開始練習
           </Link>
           <Link to="/" className="btn lg">
-            🔍 找曲子
+            找曲子
           </Link>
           <Link to="/transcribe" className="btn lg">
-            🎙 音檔轉 MIDI
+            音檔轉 MIDI
           </Link>
           <a className="btn lg" href={REPO_URL} target="_blank" rel="noreferrer">
             <GitHubIcon /> GitHub
@@ -189,9 +190,6 @@ export function IntroPage({ config }: { config: SiteConfig }) {
         <h2>功能總覽</h2>
         <div className="intro-features">
           <div className="feature">
-            <div className="feature-icon" aria-hidden>
-              🎹
-            </div>
             <h3>練習</h3>
             <p>
               看著瀑布、五線譜或卷簾跟著彈，鍵盤會亮起正在按的鍵。沒有檔案也能先練內建示範曲「歡樂頌」，不必上傳；也可以開啟 MIDI
@@ -202,9 +200,6 @@ export function IntroPage({ config }: { config: SiteConfig }) {
             </Link>
           </div>
           <div className="feature">
-            <div className="feature-icon" aria-hidden>
-              🔍
-            </div>
             <h3>yt2MIDI 找曲子</h3>
             <p>輸入歌名，搜尋 YouTube 上的 Synthesia、鋼琴教學影片，自動整理影片說明裡作者附上的 MIDI 與下載連結，並標出授權資訊。</p>
             <Link to="/" className="btn">
@@ -212,9 +207,6 @@ export function IntroPage({ config }: { config: SiteConfig }) {
             </Link>
           </div>
           <div className="feature">
-            <div className="feature-icon green" aria-hidden>
-              🎙
-            </div>
             <h3>音檔轉 MIDI</h3>
             <p>上傳一段錄音，AI 在你的瀏覽器裡把它轉成音符。可以邊聽邊和原音比對、看五線譜，調好再下載 MIDI。</p>
             <Link to="/transcribe" className="btn">
@@ -225,7 +217,7 @@ export function IntroPage({ config }: { config: SiteConfig }) {
       </section>
 
       <section id="search">
-        <h2>🔍 yt2MIDI 找曲子：怎麼用</h2>
+        <h2>yt2MIDI 找曲子：怎麼用</h2>
         <DemoClip file="search" label="搜尋歌名，篩出有 MIDI 連結的影片，並把下載連結整理在旁邊" />
         <Steps
           items={[
@@ -278,7 +270,7 @@ export function IntroPage({ config }: { config: SiteConfig }) {
       </section>
 
       <section id="transcribe">
-        <h2>🎙 音檔轉 MIDI：怎麼用</h2>
+        <h2>音檔轉 MIDI：怎麼用</h2>
         <DemoClip file="transcribe" label="把音檔拖進轉譜頁，轉完後瀑布與原音可以疊在一起聽" />
         <Steps
           items={[
@@ -319,7 +311,7 @@ export function IntroPage({ config }: { config: SiteConfig }) {
       </section>
 
       <section id="preview">
-        <h2>🎹 練習：怎麼用</h2>
+        <h2>練習：怎麼用</h2>
         <DemoClip file="practice" label="示範曲歡樂頌的瀑布往下掉，鍵盤跟著亮，再打開五線譜" />
         <Steps
           items={[
@@ -369,7 +361,7 @@ export function IntroPage({ config }: { config: SiteConfig }) {
       </section>
 
       <section id="privacy">
-        <h2>🔒 隱私與安全</h2>
+        <h2>隱私與安全</h2>
         <ul>
           <li>
             <strong>你的檔案不會上傳：</strong>音檔轉 MIDI 和 MIDI 試聽都在你的瀏覽器裡完成，伺服器看不到你的檔案。
@@ -392,7 +384,7 @@ export function IntroPage({ config }: { config: SiteConfig }) {
       </section>
 
       <section id="faq">
-        <h2>❓ 常見問題</h2>
+        <h2>常見問題</h2>
         <details>
           <summary>要付費或註冊嗎？</summary>
           <p>不用。所有功能都免費，也不需要帳號。</p>
@@ -572,10 +564,10 @@ function ChordIntro({ name, profile }: { name: string; profile: InstrumentProfil
             <InstrumentIcon id={profile.id} fallback={profile.icon} /> 開始練習
           </Link>
           <Link to="/tab?demo=1" className="btn lg">
-            🎼 TAB 指彈
+            TAB 指彈
           </Link>
           <Link to="/tuner" className="btn lg">
-            🎚 調音器
+            調音器
           </Link>
           <a className="btn lg" href={REPO_URL} target="_blank" rel="noreferrer">
             <GitHubIcon /> GitHub
@@ -594,9 +586,6 @@ function ChordIntro({ name, profile }: { name: string; profile: InstrumentProfil
         <h2>功能總覽</h2>
         <div className="intro-features">
           <div className="feature">
-            <div className="feature-icon" aria-hidden>
-              <InstrumentIcon id={profile.id} fallback={profile.icon} />
-            </div>
             <h3>和弦跟彈</h3>
             <p>
               和弦譜跟著節拍往前走，換和弦之前先提示下一個和弦的按法，照著刷法刷就好。可以先練內建示範曲〈小星星〉，也可以貼上自己的和弦譜，
@@ -607,9 +596,6 @@ function ChordIntro({ name, profile }: { name: string; profile: InstrumentProfil
             </Link>
           </div>
           <div className="feature">
-            <div className="feature-icon" aria-hidden>
-              ✋
-            </div>
             <h3>和弦圖、移調夾與簡化</h3>
             <p>
               每個和弦都畫出{label}的按法：哪根弦按第幾格、哪根是空弦。和弦太難按時可以換成簡化的按法；整首太高或太低可以移調，
@@ -617,9 +603,6 @@ function ChordIntro({ name, profile }: { name: string; profile: InstrumentProfil
             </p>
           </div>
           <div className="feature">
-            <div className="feature-icon green" aria-hidden>
-              🎚
-            </div>
             <h3>調音器</h3>
             <p>用麥克風聽每一根弦，告訴你要轉緊還是轉鬆，調準了再開始彈。也可以切換成半音階模式，調任何一個音。</p>
             <Link to="/tuner" className="btn">
@@ -627,9 +610,6 @@ function ChordIntro({ name, profile }: { name: string; profile: InstrumentProfil
             </Link>
           </div>
           <div className="feature">
-            <div className="feature-icon" aria-hidden>
-              🎼
-            </div>
             <h3>TAB 指彈</h3>
             <p>
               TAB 節奏遊戲：音符沿著弦飛向判定線，彈中就點亮光軌。可以停下來等你彈對，也可以用麥克風跟著節拍判定準、早、晚，每一輪的成績都記在練習紀錄。
@@ -639,9 +619,6 @@ function ChordIntro({ name, profile }: { name: string; profile: InstrumentProfil
             </Link>
           </div>
           <div className="feature">
-            <div className="feature-icon" aria-hidden>
-              🔍
-            </div>
             <h3>找譜</h3>
             <p>
               還沒有和弦譜？用歌名找教學影片，影片說明裡有和弦的可以直接帶回來跟著彈；附 TAB 或和弦譜連結的，安全檢查後前往，下載後到 TAB 指彈或我的和弦譜打開。
@@ -652,9 +629,6 @@ function ChordIntro({ name, profile }: { name: string; profile: InstrumentProfil
             </Link>
           </div>
           <div className="feature">
-            <div className="feature-icon green" aria-hidden>
-              🎙
-            </div>
             <h3>錄音轉成譜</h3>
             <p>上傳你有權使用的音檔，或錄下 YouTube 影片的聲音，AI 在你的瀏覽器裡轉成譜，存到我的曲子就能在 TAB 指彈練。</p>
             <Link to="/tab" className="btn">
@@ -722,7 +696,7 @@ function ChordIntro({ name, profile }: { name: string; profile: InstrumentProfil
                 <>
                   和弦跟彈與 TAB 指彈開始前都會先看到同一張「開始前準備」：選木吉他或電吉他（沒插電的電吉他麥克風聽不到，請接音箱或錄音介面）→ 看過說明再按「開啟麥克風」
                   （網站不會自己開）→ 撥一下 6 弦的空弦，有聲音燈會亮，也會檢查音準；不準就按「音不準 → 開調音器」，到
-                  <Link to="/tuner">調音器</Link>調好再回來。通過一次以後，下次只剩練習台上面一行狀態燈：按「開始聽」打開麥克風，聽到了會顯示「🎤 聽得到 · 已調音」，要重來按「重新檢查」。
+                  <Link to="/tuner">調音器</Link>調好再回來。通過一次以後，下次只剩練習台上面一行狀態燈：按「開始聽」打開麥克風，聽到了會顯示「聽得到 · 已調音」，要重來按「重新檢查」。
                   沒有麥克風或不想開，選「只看不判定」照樣跟著彈。
                 </>,
               ],
@@ -739,7 +713,7 @@ function ChordIntro({ name, profile }: { name: string; profile: InstrumentProfil
       </section>
 
       <section id="tab">
-        <h2>🎼 TAB 指彈：怎麼用</h2>
+        <h2>TAB 指彈：怎麼用</h2>
         <Steps
           items={[
             [
@@ -785,7 +759,7 @@ function ChordIntro({ name, profile }: { name: string; profile: InstrumentProfil
       </section>
 
       <section id="chord-sheet">
-        <h2>📝 和弦譜怎麼寫</h2>
+        <h2>和弦譜怎麼寫</h2>
         <p>和弦譜是純文字，寫法以常見的 ChordPro 格式為基礎，只用到其中一小部分：</p>
         <pre className="os-code">
           <code>{SHEET_EXAMPLE}</code>
@@ -812,7 +786,7 @@ function ChordIntro({ name, profile }: { name: string; profile: InstrumentProfil
       </section>
 
       <section id="privacy">
-        <h2>🔒 隱私與安全</h2>
+        <h2>隱私與安全</h2>
         <ul>
           <li>
             {synced ? (
@@ -840,7 +814,7 @@ function ChordIntro({ name, profile }: { name: string; profile: InstrumentProfil
       </section>
 
       <section id="faq">
-        <h2>❓ 常見問題</h2>
+        <h2>常見問題</h2>
         <details>
           <summary>要付費或註冊嗎？</summary>
           <p>不用。所有功能都免費，也不需要帳號。</p>
@@ -882,7 +856,7 @@ function ChordIntro({ name, profile }: { name: string; profile: InstrumentProfil
       </section>
 
       <section id="piano">
-        <h2>🎹 彈鋼琴？</h2>
+        <h2>彈鋼琴？</h2>
         <p>
           在最上面的「樂器」選單換成鋼琴，就會回到鋼琴模式：看著瀑布音符跟著彈，或用 yt2MIDI 找 MIDI。
           鋼琴模式的練習頁只練鋼琴；要把 MIDI 編成吉他、烏克麗麗彈得到的版本，請換到吉他或烏克麗麗模式，在「TAB 指彈」打開。

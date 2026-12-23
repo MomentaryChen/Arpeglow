@@ -1,8 +1,10 @@
 /**
  * 和弦跟彈「聽我彈」的設定，放在準備卡（prepare/PrepareCard.tsx）裡：耳機、判斷標準、校準延遲。
- * 麥克風的開關、說明與測試在準備卡；準 / 早 / 晚的標示在目前和弦的卡片上（TimingBadge），統計在狀態燈旁（ListenTally）。
+ * 麥克風的開關、說明與測試在準備卡；準 / 早 / 晚 / 漏掉的標示在練習舞台上（TimingBadge），統計在舞台下面那一行（ListenTally）。
  */
-import { CALIBRATION, TOLERANCE_LABEL, TOLERANCE_MS, VERDICT_LABEL, type ToleranceId } from './listenTiming';
+import { useMemo } from 'react';
+import { CALIBRATION, TOLERANCE_LABEL, TOLERANCE_MS, type ToleranceId } from './listenTiming';
+import { VerdictMark } from './marks';
 import type { LastVerdict, PracticeListen } from './practiceListen';
 
 export function ListenSettings({
@@ -85,7 +87,7 @@ export function ListenSettings({
             <span className="cp-calib-status" data-testid="cp-calib-status">
               {calibration
                 ? `已校準：這台裝置的延遲約 ${Math.round(calibration.ms)} ms`
-                : '還沒校準：校準後才會顯示準 / 早了 / 晚了'}
+                : '還沒校準：校準後才會顯示準、早、晚'}
             </span>
             <button
               type="button"
@@ -124,27 +126,29 @@ export function ListenTally({ listen }: { listen: PracticeListen }) {
   const t = listen.tally;
   return (
     <span className="cp-tally" data-testid="cp-tally">
-      換和弦：準 {t.onTime}・早了 {t.early}・晚了 {t.late}
-      {t.missed ? `・沒聽到 ${t.missed}` : ''}
+      準 {t.onTime}・早 {t.early}・晚 {t.late}
+      {t.missed ? `・漏掉 ${t.missed}` : ''}
     </span>
   );
 }
 
-/** 目前和弦卡片上的「準 / 早了 / 晚了」：輕輕亮一下就淡掉 */
+/** 舞台上的「準 / 早 / 晚 / 漏掉」：大大地亮約 0.8 秒就不見（留在 DOM 裡，下一次換和弦再亮） */
 export function TimingBadge({ last }: { last: LastVerdict }) {
+  // 換大字 / 整頁譜會重新掛上：已經亮過的不要再亮一次
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const stale = useMemo(() => performance.now() - last.at > 800, [last.seq]);
   const ms = last.deltaMs;
   const detail = ms === null ? '' : ms === 0 ? '0 ms' : `${ms > 0 ? '+' : '−'}${Math.abs(ms)} ms`;
   return (
     <div
       key={last.seq}
-      className={`cp-timing is-${last.verdict}`}
+      className={`cp-timing${stale ? ' is-stale' : ''}`}
       role="status"
       aria-live="polite"
       data-testid="cp-timing"
       data-verdict={last.verdict}
     >
-      {VERDICT_LABEL[last.verdict]}
-      {detail && <small>{detail}</small>}
+      <VerdictMark verdict={last.verdict}>{detail && <small>{detail}</small>}</VerdictMark>
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { ApiError, submitReport } from '../api';
 import { Link } from '../router';
 import type { ReportReason } from '../types';
+import { Icon } from './Icon';
 
 const REASONS: [ReportReason, string][] = [
   ['copyright', '侵害著作權 / 我是權利人，要求下架'],
@@ -88,7 +89,7 @@ export function ReportDialog({
             <p className="muted small">
               聯絡方式只用於處理這次檢舉，處理方式見 <Link to="/privacy">隱私權政策</Link>。
             </p>
-            {error && <div className="error">⚠️ {error}</div>}
+            {error && <div className="error"><Icon name="warn" /> {error}</div>}
             <div className="actions">
               <button type="button" onClick={onClose}>
                 取消

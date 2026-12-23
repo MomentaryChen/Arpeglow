@@ -254,7 +254,6 @@ test('找譜（吉他模式）→ 換樂器再找「烏克麗麗」→ 切換到
   expect(calls.search).toHaveLength(2);
 
   // 從選單換回吉他：不自動重新搜尋（原本的行為）
-  await page.getByRole('button', { name: /^樂器：/ }).click();
   await page.getByRole('menuitemradio', { name: '吉他' }).click();
   await expect(page.getByText('這些結果是用烏克麗麗搜尋的。')).toBeVisible();
   expect(calls.search).toHaveLength(2);
@@ -369,16 +368,19 @@ test.describe('手機 360px', () => {
         await expect(switchRow(page)).toBeVisible();
         if (signedIn) await expect(page.locator('.topbar').getByRole('button', { name: '帳號', exact: true })).toBeVisible();
         await expect(nav(page).getByRole('link').nth(1)).toBeVisible();
-        // 標誌、導覽列、帳號 / 樂器按鈕在同一行（結果頁的搜尋框照設計換到第二行，不算）
+        // 手機的導覽列是兩行。第一行：標誌、帳號、樂器切換在同一行（結果頁的搜尋框自己一行，不算）
         const spread = await page.evaluate(() => {
-          const tops = [...document.querySelectorAll('.topbar-inner > *')]
+          const tops = [...document.querySelectorAll('.topbar-inner > :not(.nav)')]
             .filter((e) => !e.classList.contains('topbar-search') && e.getBoundingClientRect().width > 0)
             .map((e) => e.getBoundingClientRect().top);
           return Math.max(...tops) - Math.min(...tops);
         });
         expect(spread).toBeLessThan(20);
+        // 第二行是各頁的連結，全部排在同一行
+        const linkTops = await nav(page).getByRole('link').evaluateAll((l) => l.filter((e) => e.getBoundingClientRect().width > 0).map((e) => e.getBoundingClientRect().top));
+        expect(new Set(linkTops).size).toBe(1);
         const navBox = await nav(page).boundingBox();
-        expect(navBox!.height).toBeLessThan(44);
+        expect(navBox!.height).toBeLessThanOrEqual(44);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
         for (const b of await switchRow(page).getByRole('button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(36);
       });

@@ -3,11 +3,12 @@
  *
  * 順序：吉他選木吉他 / 電吉他、烏克麗麗選 4 弦高音 G / 低音 G → 一句說明 + 按鈕開麥克風
  * （絕不在打開頁面時自己開）→ 撥一根空弦測試（音量燈、音準）→ 頁面自己的設定（耳機、判斷標準、校準…，用 children 放進來）。
- * 第一次整張打開；通過過一次以後只留一行「🎤 聽得到 · 已調音 · 重新檢查」。
+ * 第一次整張打開；通過過一次以後只留一行「聽得到 · 已調音 · 重新檢查」。
  *
  * 狀態在 usePrepare.ts；麥克風由頁面用 PrepareProbe 提供（起音管線或 micPitch 都可以）。
  */
 import type { ReactNode } from 'react';
+import { Icon } from '../components/Icon';
 import { Link } from '../router';
 import { isUkuleleTuning, readStoredTuning, saveTuningId, setUkuleleStrings, useUkuleleStrings } from '../ukuleleStrings';
 import { statusText, type MicState } from './prepareState';
@@ -99,7 +100,7 @@ export function PrepareCard({
   } else if (lastCheck && lastCheck.verdict === 'in') {
     result = (
       <span className="pc-ok" data-testid="prepare-tune" data-tune="in">
-        ✓ 聽得到，音準（差 {Math.abs(lastCheck.cents)} 音分以內）
+        <Icon name="check" size={18} /> 聽得到，音準（差 {Math.abs(lastCheck.cents)} 音分以內）
       </span>
     );
   } else if (lastCheck && (lastCheck.verdict === 'low' || lastCheck.verdict === 'high')) {
@@ -114,13 +115,13 @@ export function PrepareCard({
   } else if (lastCheck && lastCheck.verdict === 'other') {
     result = (
       <span className="pc-muted" data-testid="prepare-tune" data-tune="other">
-        ✓ 聽得到。聽起來不像 {target.string} 弦 {target.note}：只撥 {target.label}的空弦，可以順便檢查音準。
+        <Icon name="check" size={18} /> 聽得到。聽起來不像 {target.string} 弦 {target.note}：只撥 {target.label}的空弦，可以順便檢查音準。
       </span>
     );
   } else {
     result = (
       <span className="pc-ok" data-testid="prepare-tune" data-tune="unknown">
-        ✓ 聽得到
+        <Icon name="check" size={18} /> 聽得到
       </span>
     );
   }
@@ -191,14 +192,14 @@ export function PrepareCard({
           <p className="pc-note pc-why">我們要聽得到你彈的聲音。聲音只在這台裝置上即時分析，不錄音、不上傳。</p>
           {on ? (
             <span className="pc-ok">
-              ✓ 麥克風開著
+              <Icon name="check" size={18} /> 麥克風開著
               <button type="button" className="btn" onClick={() => probe.stop()} data-testid="prepare-mic-stop">
                 關掉
               </button>
             </span>
           ) : (
             <button type="button" className="btn primary pc-mic" onClick={start} disabled={starting} data-testid="prepare-mic">
-              🎤 {starting ? '開啟麥克風…' : '開啟麥克風'}
+              <Icon name="mic" /> {starting ? '開啟麥克風…' : '開啟麥克風'}
             </button>
           )}
           {probe.error && !on && (
@@ -265,6 +266,7 @@ export function PrepareStatus({ prep, probe, extra }: { prep: PrepareState; prob
   return (
     <div className="pc-status" data-testid="prepare-status" data-mic={mic} role="group" aria-label="麥克風狀態">
       <span className={`pc-dot is-${mic}`} key={on ? probe.heard : -1} data-heard={probe.heard} aria-hidden />
+      <Icon name="mic" size={18} />
       <span className="pc-status-text" data-testid="prepare-status-text">
         {statusText(mic, prep.visit, prep.heardThisVisit)}
       </span>

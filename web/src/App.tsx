@@ -24,7 +24,8 @@ import { decodeHtml } from './format';
 import { toggleTheme, useTheme } from './theme';
 import { setInstrument, useInstrument } from './instrumentMode';
 import { getProfile, type ProfileId } from '@arpeglow/midi-core/instrumentProfiles';
-import { InstrumentMenu } from './components/InstrumentMenu';
+import { Icon } from './components/Icon';
+import { InstrumentSwitch } from './components/InstrumentSwitch';
 import { InstrumentPicker } from './components/InstrumentPicker';
 import { ModeGate } from './components/ModeGate';
 import { SearchConsentBody, SearchEmpty, SearchSwitchRow, TranscribeFallback } from './components/SearchShared';
@@ -116,7 +117,7 @@ function ThemeToggle() {
   const next = theme === 'dark' ? '淺色' : '深色';
   return (
     <button type="button" className="icon-btn" onClick={toggleTheme} aria-label={`切換為${next}主題`} title={`切換為${next}主題`}>
-      {theme === 'dark' ? '☀️' : '🌙'}
+      <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
     </button>
   );
 }
@@ -523,20 +524,22 @@ function PublicApp() {
             </nav>
           )}
           {/* 和弦模式不顯示找 MIDI 的搜尋框（只有還留著搜尋結果時才顯示） */}
-          {!isHome && (!chordMode || findingSong) && <div className="topbar-search">{searchBox('md')}</div>}
+          {!isHome && (!chordMode || findingSong) && <div className={`topbar-search${findingSong ? ' is-results' : ''}`}>{searchBox('md')}</div>}
           <div className="topbar-end">
-            <InstrumentMenu current={profile} onSelect={chooseInstrument} />
             <a className="icon-btn gh-link" href={REPO_URL} target="_blank" rel="noreferrer" aria-label="GitHub 原始碼" title="GitHub 原始碼">
               <GitHubIcon size={18} />
             </a>
             <ThemeToggle />
             <AccountMenu />
+            <InstrumentSwitch current={profile} onSelect={chooseInstrument} />
           </div>
         </div>
       </header>
 
-      <main className="container page">
-        {error && <div className="error">⚠️ {error}</div>}
+      <main className={`container page${isHome || path === '/chords' ? ' page-desk' : ''}`}>
+        {error && <div className="error">
+            <Icon name="warn" /> {error}
+          </div>}
         {/* 直接打開別的練習模式的頁面（分享的連結）：照常顯示，上方提示可以切換樂器 */}
         <ModeGate path={path} notesPaths={NOTES_ONLY_PATHS} chordsPaths={CHORDS_ONLY_PATHS} onSwitch={chooseInstrument} onHome={goHome} />
 
@@ -549,25 +552,27 @@ function PublicApp() {
               />
             </Loading>
           ) : isHome ? (
-            <>
-              {/* 設定載入前還不知道是否已同意：先只顯示搜尋區，避免老使用者看到新手介紹又縮回去 */}
-              <Hero
-                compact={consented}
-                ready={config !== null}
-                search={searchBox('lg')}
-                onExample={search}
-                top={!chosen && <InstrumentPicker onSelect={chooseInstrument} />}
-              />
-              <Suspense fallback={null}>
-                <RecentlyViewed onVideo={search} />
-              </Suspense>
+            <Hero
+              compact={consented}
+              // 設定載入前還不知道是否已同意：先不顯示說明，避免老使用者看到新手介紹又縮回去
+              ready={config !== null}
+              search={searchBox('lg')}
+              onExample={search}
+              onFind={() => setFocusSearch((n) => n + 1)}
+              top={!chosen && <InstrumentPicker onSelect={chooseInstrument} />}
+            >
+              <div className="home-paper">
+                <Suspense fallback={null}>
+                  <RecentlyViewed onVideo={search} />
+                </Suspense>
+              </div>
               {/* 同意前不載入任何 API 內容（推薦影片、縮圖、播放器），也不在裝置上產生 ID */}
               {consented && (
-                <section className="results">
+                <section className="results home-paper">
                   <DashboardView selectedId={null} onSelect={select} />
                 </section>
               )}
-            </>
+            </Hero>
           ) : (
             <section className="results">
               <div className="results-head">
@@ -644,12 +649,14 @@ function PublicApp() {
                   )}
                 </>
               ) : items.length === 0 && !error ? (
-                <SearchEmpty icon="🎼">
+                <SearchEmpty icon={<Icon name="score" size={36} />}>
                   <TranscribeFallback />
                 </SearchEmpty>
               ) : visible.length === 0 && !error ? (
                 <div className="empty-state">
-                  <div className="big">🎼</div>
+                  <div className="big">
+                    <Icon name="score" size={36} />
+                  </div>
                   <strong>目前載入的影片沒有符合「{FILTERS.find((f) => f.key === filter)!.label}」的</strong>
                   可以看看全部結果，或載入更多影片再篩選。
                   <div>
@@ -706,7 +713,7 @@ function PublicApp() {
               <span className="sheet-title">{decodeHtml(selected.title)}</span>
               {!isMobile && (
                 <button className="sheet-back" onClick={closeSheet} aria-label="關閉">
-                  ✕ 關閉
+                  <Icon name="close" size={16} /> 關閉
                 </button>
               )}
             </div>
