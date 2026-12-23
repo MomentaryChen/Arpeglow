@@ -27,6 +27,9 @@ import { StringTuningOverride, useUkuleleStrings } from '../ukuleleStrings';
 import { ukuleleOpen, type UkuleleStrings } from '@arpeglow/midi-core/tunings';
 import type { PrepareInstrument } from '../prepare/prepareState';
 import { UkuleleStringsToggle } from './UkuleleStringsToggle';
+import { LaneBars, laneBars } from './laneBars';
+import { CloseIcon, FileIcon, LockIcon, SlidersIcon, WarnIcon } from './icons';
+import { useStageHeight } from './useStageHeight';
 import './tab.css';
 
 /** 這一頁正在練的曲子從哪裡來：TAB／MIDI 檔（最近開過的檔案）、內建示範曲、我的曲子 */
@@ -107,8 +110,27 @@ export default function TabPracticePage() {
   const prepInstrument: PrepareInstrument = instrument ?? 'guitar';
   /** 練習台在播放或跟彈：喇叭的聲音不算撥空弦的測試 */
   const [stageRunning, setStageRunning] = useState(false);
+  /** 少用的設定（循環、節拍器、移調、檢視、捲軸速度…）收在一塊面板裡。只記在這次開頁，不存 */
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const pickRef = useRef<HTMLElement>(null);
+  /** 練習台剛好填滿視窗剩下的高度，播放鍵一直在畫面裡 */
+  useStageHeight(stageRef, loaded !== null);
   const prep = usePrepare(prepInstrument, { playing: false, micOn: reading.status === 'on' && !stageRunning, micError: !!reading.error });
   usePrepareTest(prep, probe);
+
+  // 換了一首（清單在練習台下面）：捲回最上面，練習台才在畫面裡
+  const shownId = loaded ? `${loaded.kind}:${loaded.id}` : null;
+  useEffect(() => {
+    if (shownId) window.scrollTo({ top: 0 });
+  }, [shownId]);
+
+  // 練完離開全螢幕的練習畫面後，成績不一定在畫面裡
+  useEffect(() => {
+    if (stageRunning) return;
+    const id = requestAnimationFrame(() => stageRef.current?.querySelector('.practice-result')?.scrollIntoView({ block: 'nearest' }));
+    return () => cancelAnimationFrame(id);
+  }, [stageRunning]);
 
   // 離開頁面就關掉麥克風
   useEffect(() => stopMic, []);
@@ -383,6 +405,7 @@ export default function TabPracticePage() {
   );
   const duration = loaded?.midi?.duration ?? loaded?.tab?.duration ?? 0;
   const timing = loaded?.midi?.timing ?? loaded?.tab?.timing;
+  const bars = useMemo(() => laneBars(notes, duration, timing), [notes, duration, timing]);
   const title = loaded ? loaded.tab?.title || baseName(loaded.name) : '';
   /** TAB 檔照檔案的譜練（不選練法）；MIDI 來源（示範曲、我的曲子、MIDI 檔）由程式編成這把琴的版本，可以選旋律、和弦或照原譜 */
   const fixedMethod = loaded?.kind === 'tab';
@@ -394,6 +417,7 @@ export default function TabPracticePage() {
   const stringsName = (s: UkuleleStrings) => (s === 'low-g' ? '低音 G' : '高音 G');
   const stage: StringStage = {
     status: (
+      <>
       <PrepareStatus
         prep={prep}
         probe={probe}
@@ -407,6 +431,11 @@ export default function TabPracticePage() {
           ) : null
         }
       />
+        <button type="button" className="tab-tools-btn" aria-expanded={toolsOpen} onClick={() => setToolsOpen(!toolsOpen)} data-testid="tab-tools">
+          <SlidersIcon />
+          <span className="tab-tools-label">{toolsOpen ? '收起設定' : '更多設定'}</span>
+        </button>
+      </>
     ),
     prepare: ({ start, watch }) =>
       prep.view === 'full' ? (
@@ -435,17 +464,21 @@ export default function TabPracticePage() {
     </button>
   );
 
+  const rights = (
+    <div className="tab-rights small">
+      <p>
+        <LockIcon />
+        {synced ? '檔案在這台裝置上讀取；最近開過的檔案私人同步到你的帳號，只有你看得到。' : '檔案只在這台裝置上讀取與儲存，不會上傳。'}
+      </p>
+      <p>請只開你有權使用的檔案（自己寫的、或作者允許你使用的譜）。</p>
+    </div>
+  );
+
   return (
-    <div className="transcribe tab-page">
+    <div className="transcribe tab-page" data-loaded={loaded ? '' : undefined} data-tools={toolsOpen ? 'open' : 'closed'} data-score-inst={instrument ?? 'guitar'}>
       <div className="tx-head">
         <h1>TAB 指彈</h1>
-        <p>
-          {instrument ? `${instName}的 TAB 節奏遊戲：` : ''}音符沿著弦往左飛向判定線，看著指板和 TAB 一個音一個音彈，彈中就亮。
-        </p>
-        <span className="privacy-pill">
-          {synced ? '🔒 檔案在這台裝置上讀取；最近開過的檔案私人同步到你的帳號，只有你看得到' : '🔒 檔案只在這台裝置上讀取與儲存，不會上傳'}
-        </span>
-        <p className="tab-rights small">請只開你有權使用的檔案（自己寫的、或作者允許你使用的譜）。</p>
+        {!loaded && <p>{instrument ? `${instName}照著 TAB 一個音一個音彈。` : ''}數字沿著弦滑過來，到線上時彈。</p>}
       </div>
 
       {!instrument ? (
@@ -453,7 +486,7 @@ export default function TabPracticePage() {
           <p>TAB 指彈是吉他、烏克麗麗的練習。你彈哪一種？</p>
           <div className="tab-mode-actions">
             <button type="button" className="btn primary" onClick={() => setInstrument('guitar')}>
-              🎸 吉他
+              吉他
             </button>
             <button type="button" className="btn" onClick={() => setInstrument('ukulele')}>
               烏克麗麗
@@ -462,20 +495,30 @@ export default function TabPracticePage() {
         </section>
       ) : (
         <>
+          {/* 烏克麗麗主要練和弦，TAB 是第二條路 */}
+          {!loaded && instrument === 'ukulele' && (
+            <section className="tx-card tab-uke">
+              <p className="tab-uke-chords">
+                烏克麗麗先從和弦彈唱開始比較快上手。<Link to="/chords">去練和弦</Link>
+              </p>
+              <UkuleleStringsToggle />
+            </section>
+          )}
+
           {/* 還沒開曲子：示範曲放最前面，按一下就能玩 */}
           {!loaded && (
             <section className="tx-card tab-demo" aria-labelledby="tab-demo-title">
               <div className="tab-demo-body">
                 <h2 id="tab-demo-title">先玩示範曲</h2>
                 <p className="muted">
-                  「歡樂頌」編成{instName}的旋律。打開後先讓麥克風聽得到你的琴，按「開始練習」就照著 TAB 和指板彈；沒有麥克風也能點指板上亮的格子。
+                  歡樂頌，編成{instName}的旋律。先讓麥克風聽得到你的琴，再按「開始練習」；沒有麥克風也能點指板上亮的格子。
                 </p>
               </div>
               <div className="tab-demo-actions">{demoButton(true)}</div>
             </section>
           )}
 
-          {libNotice && <p className="my-songs-notice small">⚠️ {libNotice}</p>}
+          {libNotice && <p className="my-songs-notice small"><WarnIcon /> {libNotice}</p>}
 
           {loaded && (
             <section className="tx-card song-stage">
@@ -489,7 +532,11 @@ export default function TabPracticePage() {
                     {loaded.kind === 'song' ? ' · 我的曲子' : ''}
                   </div>
                 </div>
-                {loaded.kind !== 'demo' && <div className="midi-info-actions">{demoButton(false)}</div>}
+                <div className="midi-info-actions">
+                  <button type="button" className="btn" onClick={() => pickRef.current?.scrollIntoView({ block: 'start' })}>
+                    換一首
+                  </button>
+                </div>
               </div>
               {loaded.tab && loaded.tab.tracks.length > 1 && (
                 <label className="tab-track">
@@ -513,6 +560,8 @@ export default function TabPracticePage() {
               )}
               {notes.length > 0 && (
                 <StringTuningOverride.Provider value={fileStrings}>
+                <LaneBars.Provider value={bars}>
+                <div className="tab-stage" ref={stageRef}>
                   <MidiPreview
                     key={`${loaded.kind}:${loaded.id}:${loaded.track}:${instrument}:${useFile}:${instrument === 'ukulele' ? strings : ''}`}
                     notes={notes}
@@ -526,12 +575,18 @@ export default function TabPracticePage() {
                     fingeringFor={useFile ? fingeringFor : null}
                     stringStage={stage}
                   />
+                </div>
+                </LaneBars.Provider>
                 </StringTuningOverride.Provider>
               )}
             </section>
           )}
 
-          <section className="tx-card" aria-label={loaded ? '換一首' : '開自己的譜'}>
+          <section className="tx-card tab-pick" ref={pickRef} aria-label={loaded ? '換一首' : '開自己的譜'}>
+            <div className="tab-pick-head">
+              <h2>{loaded ? '換一首' : '開自己的譜'}</h2>
+              {loaded && loaded.kind !== 'demo' && demoButton(false)}
+            </div>
             <div className={`tab-open${recent.length || libraryAvailable ? ' with-recent' : ''}`}>
               <div
                 className={`dropzone${dragging ? ' over' : ''}${busy ? ' busy' : ''}${loaded && loaded.kind !== 'demo' && loaded.kind !== 'song' ? ' has-file' : ''}`}
@@ -548,13 +603,13 @@ export default function TabPracticePage() {
                   <div className="main">讀取中…</div>
                 ) : loaded && (loaded.kind === 'tab' || loaded.kind === 'midi') ? (
                   <div>
-                    <div className="main">🎸 {loaded.name}</div>
+                    <div className="main">{loaded.name}</div>
                     <div className="muted small">點這裡或拖曳換一個檔案</div>
                   </div>
                 ) : (
                   <div>
                     <div className="big" aria-hidden>
-                      🎸
+                      <FileIcon />
                     </div>
                     <div className="main">
                       拖曳 TAB 檔到這裡，或<u>點此選擇檔案</u>
@@ -580,7 +635,7 @@ export default function TabPracticePage() {
                               </span>
                             </button>
                             <button type="button" className="btn tab-recent-del" onClick={() => void removeRecent(f)} aria-label={`刪除「${f.name}」`}>
-                              ✕
+                              <CloseIcon />
                             </button>
                           </li>
                         ))}
@@ -601,11 +656,11 @@ export default function TabPracticePage() {
                 </div>
               )}
             </div>
-            {error && <div className="error">⚠️ {error}</div>}
+            {error && <div className="error"><WarnIcon /> {error}</div>}
             {/* 沒有譜：自己把音檔或 YouTube 影片轉成譜（轉譜頁在吉他、烏克麗麗模式存好就回到這裡練） */}
             <p className="tab-transcribe">
-              <Link to="/transcribe" className="btn">
-                🎙 從音檔或 YouTube 轉譜
+              <Link to="/transcribe" className="btn" aria-label="🎙 從音檔或 YouTube 轉譜">
+                從音檔或 YouTube 轉譜
               </Link>
               <span className="muted small">沒有譜？用 AI 把錄音轉成譜，存到我的曲子後直接在這裡用{instName}練。</span>
             </p>
@@ -615,6 +670,7 @@ export default function TabPracticePage() {
               </Link>
               <span className="muted">{title ? `：找「${title}」的${instName}教學影片與譜` : `：輸入歌名，找${instName}的教學影片與譜`}</span>
             </p>
+            {rights}
           </section>
         </>
       )}
