@@ -4,6 +4,7 @@ import { formatRelative } from '../format';
 import { Link, navigate } from '../router';
 import { historyHref, historyStore, onHistoryChange, type HistoryEntry } from './historyStore';
 import './history.css';
+import { Icon } from '../components/Icon';
 
 /**
  * 「最近看過」（docs/account-sync-design.md §8）：鋼琴在找曲子頁，吉他、烏克麗麗在首頁。首頁入口不包含它。
@@ -93,7 +94,7 @@ export default function RecentlyViewed({ chords = false, onVideo }: { chords?: b
                 aria-label={`從瀏覽紀錄刪除「${e.title}」`}
                 onClick={() => void historyStore().then((s) => s.remove(e.id))}
               >
-                ✕
+                <Icon name="close" size={16} />
               </button>
             </li>
           );

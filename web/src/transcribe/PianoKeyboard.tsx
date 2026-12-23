@@ -3,6 +3,7 @@ import type { Note } from './engine';
 import { attachComputerKeys, labelsFor, MAX_OCTAVE, MIN_OCTAVE, rangeText, setComputerKeysEnabled, shiftOctave, useComputerKeys } from './computerKeys';
 import { pressScreenKey, releaseAllScreenKeys, releaseScreenKey } from './screenPiano';
 import { octaveOf, type NoteNameStyle } from '@arpeglow/midi-core/noteNames'; // pragma: allowlist secret
+import { Icon } from '../components/Icon';
 
 const LOW = 21; // A0
 const HIGH = 108; // C8
@@ -144,7 +145,7 @@ export function KeyboardLegend() {
       {ck.enabled ? (
         <>
           <span>
-            ⌨️ 電腦鍵盤彈奏：按琴鍵上標的字母（中間一排是白鍵、上一排是黑鍵），目前 <strong>{rangeText(ck.octave)}</strong>
+            <Icon name="keyboard" size={18} /> 電腦鍵盤彈奏：按琴鍵上標的字母（中間一排是白鍵、上一排是黑鍵），目前 <strong>{rangeText(ck.octave)}</strong>
           </span>
           <span className="kbd-octave">
             <button className="btn" onClick={() => shiftOctave(-1)} disabled={ck.octave <= MIN_OCTAVE} title="降八度（Z）">
@@ -156,7 +157,7 @@ export function KeyboardLegend() {
           </span>
         </>
       ) : (
-        <span className="muted">⌨️ 電腦鍵盤彈奏已關閉</span>
+        <span className="muted"><Icon name="keyboard" size={18} /> 電腦鍵盤彈奏已關閉</span>
       )}
       <label className="kbd-toggle muted">
         <input type="checkbox" checked={ck.enabled} onChange={(e) => setComputerKeysEnabled(e.target.checked)} /> 顯示按鍵並用電腦鍵盤彈

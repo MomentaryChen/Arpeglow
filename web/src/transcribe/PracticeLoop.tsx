@@ -22,6 +22,7 @@ import {
 } from '@arpeglow/midi-core/practiceLoop';
 import { addMastery, loadMastery, masteryColor, masteryKey, masteryLevel, saveMastery, type MasteryMode } from './sectionMastery';
 import type { PassEndHandler, PracticeState } from './PracticePanel';
+import { Icon } from '../components/Icon';
 
 /** 自動加速的開關（隱私權政策會列出） */
 export const COACH_KEY = 'yt2midi.loopCoach';
@@ -176,7 +177,7 @@ export function CoachStatus({ loop }: { loop: PracticeLoopState }) {
       <strong className="coach-rate">自動加速 {rateText(s.rate)}</strong>
       {s.start < s.rate && <span className="muted">（從 {rateText(s.start)} 開始）</span>}
       {s.mastered ? (
-        <span className="coach-news">🎉 這段練好了！{rateText(s.rate)}連續 {s.streak} 輪都沒錯</span>
+        <span className="coach-news"><Icon name="check" size={16} /> 這段練好了！{rateText(s.rate)}連續 {s.streak} 輪都沒錯</span>
       ) : (
         <>
           <span className="coach-streak">

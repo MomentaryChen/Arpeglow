@@ -56,7 +56,7 @@ export function Detail({ video }: { video: VideoResult }) {
           </span>
         </span>
         <span className="go-arrow" aria-hidden>
-          ↗
+          <Icon name="external" size={18} />
         </span>
       </button>
       <button type="button" className="dl-report" title="檢舉這個連結" aria-label="檢舉這個連結" onClick={() => setReport({ url: l.url })}>

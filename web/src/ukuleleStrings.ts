@@ -1,5 +1,5 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
-import { ukuleleOpen, ukuleleStringsOf, type UkuleleStrings } from '@arpeglow/midi-core/tunings';
+import { DEFAULT_TUNING_ID, tuningById, ukuleleOpen, ukuleleStringsOf, type TuningId, type UkuleleStrings } from '@arpeglow/midi-core/tunings';
 
 /**
  * 烏克麗麗的 4 弦：高音 G（預設）或低音 G。
@@ -11,6 +11,7 @@ import { ukuleleOpen, ukuleleStringsOf, type UkuleleStrings } from '@arpeglow/mi
  *   調音器是吉他、半音階或沒選過（預設吉他）時不動它；
  * - 舊資料（只有 yt2midi.tuning）：還沒有 yt2midi.ukuleleStrings 時，照 yt2midi.tuning 推（'ukulele-low-g' = 低音 G，其他 = 高音 G）；
  *   調音器要把它換成非烏克麗麗的定弦之前，先把推出來的值寫進 yt2midi.ukuleleStrings，所以不會遺失。
+ * - 打開調音器時照現在的樂器（tuningIdFor）：存的定弦屬於另一把琴時換成這把琴的，只換畫面、不寫回去；
  * - TAB 檔自己寫了烏克麗麗定弦時照檔案（StringTuningOverride），兩個 key 都不寫。
  * 吉他、鋼琴不受影響。模組載入時不碰 window / localStorage，Node 測試可以直接 import。
  */
@@ -73,6 +74,19 @@ export function currentUkuleleStrings(storage: KV | null = defaultStorage()): Uk
 
 function rememberStrings(strings: UkuleleStrings, storage: KV | null) {
   sessionStrings = write(storage, UKULELE_STRINGS_KEY, strings) ? null : strings;
+}
+
+/**
+ * 打開調音器（或在調音器換樂器）時先選哪一種定弦。只讀不寫，所以另一把琴的選擇不會被蓋掉。
+ * - 吉他、烏克麗麗：存的是另一把琴的定弦，或沒選過 → 這把琴的弦（烏克麗麗照記住的高音 G / 低音 G）；
+ * - 半音階不屬於哪把琴，照存的；鋼琴（或沒選過樂器）也照存的，沒有就是預設。
+ */
+export function tuningIdFor(instrument: string, storage: KV | null = defaultStorage()): TuningId {
+  const stored = tuningById(sessionTuning ?? readStoredTuning(storage))?.id ?? null;
+  if (stored === 'chromatic') return stored;
+  if (instrument === 'ukulele') return currentUkuleleStrings(storage) === 'low-g' ? 'ukulele-low-g' : 'ukulele-standard';
+  if (instrument === 'guitar') return 'guitar-standard';
+  return stored ?? DEFAULT_TUNING_ID;
 }
 
 /** 寫入調音器的定弦（調音器用）；是烏克麗麗定弦時也記成烏克麗麗練習的 4 弦，其他定弦不動它 */
