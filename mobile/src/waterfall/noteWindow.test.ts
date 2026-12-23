@@ -32,3 +32,13 @@ test('a note starting exactly at the top of the screen is included', () => {
   const idx = indexNotes([n(60, 0, 1), n(62, 4, 1), n(64, 4, 1), n(65, 5, 1)]);
   assert.deepEqual(visibleNotes(idx, 0.5, 4).map((x) => x.pitch), [60, 62, 64]);
 });
+
+test('indexNotes: left-hand notes follow the tracks, including one above middle C', () => {
+  const left: Note = { ...n(67, 0, 1), hand: 'left' };
+  const right: Note = { ...n(76, 0, 1), hand: 'right' };
+  const idx = indexNotes([left, right]);
+  assert.ok(idx.left.has(left));
+  assert.ok(!idx.left.has(right));
+  // the frame loop looks up the same objects
+  assert.ok(visibleNotes(idx, 0.5, 4).some((x) => idx.left.has(x)));
+});

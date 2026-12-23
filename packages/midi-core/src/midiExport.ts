@@ -57,7 +57,8 @@ export interface MidiPlan {
 /**
  * 決定 MIDI 的內容（純計算）：
  * - 速度 opts.bpm、拍號 4/4。
- * - 鋼琴分兩軌：右手、左手，與樂譜的高低音譜表分法相同（score.ts 的 splitHands：依兩手的音域分，不是固定切在中央 C）。
+ * - 鋼琴分兩軌：右手、左手，與樂譜的高低音譜表分法相同（score.ts 的 splitHands：原檔分軌看得出左右手就照分軌，否則依兩手的音域猜）。軌名寫明左右手，
+ *   重新開啟時 trackHands.ts 認得出來，兩手不會變。
  * - 吉他、烏克麗麗（opts.instrument）只有一軌，音色見 STRING_TRACK。
  * - 未量化（預設）：音符時間與轉譜結果相同，秒換算成 tick（480 PPQ，120 BPM 時約 1 ms）。
  * - 量化：拍點格線從相位 phase 開始，每個音的開始/結束用 quantizeNote 對齊到十六分音符；

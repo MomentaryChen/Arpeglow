@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import type { Note } from './note.ts';
 import { HAND_SPLIT, buildSteps, inHand, Practice } from './practice.ts';
-import { splitHands } from './score.ts';
+import { leftHandNotes, splitHands } from './score.ts';
 
 const n = (pitch: number, start: number, duration = 0.4): Note => ({ pitch, start, duration, velocity: 0.7 });
 
@@ -165,7 +165,7 @@ describe('Practice', () => {
 });
 
 describe('跟樂譜的 splitHands 分左右手', () => {
-  test('inHand 仍是中央 C，瀑布的顏色還用這套', () => {
+  test('inHand 是沒給整首音符時的退路，仍切在中央 C', () => {
     assert.equal(HAND_SPLIT, 60);
     assert.equal(inHand(60, 'right'), true);
     assert.equal(inHand(59, 'right'), false);
@@ -243,7 +243,7 @@ describe('跟樂譜的 splitHands 分左右手', () => {
     assert.equal(left.press(60, 2), 'step');
   });
 
-  test('瀑布變淡看音符物件，不看音高：同一個 C4 可以一手亮、一手淡', () => {
+  test('瀑布變淡與顏色看音符物件，不看音高：同一個 C4 可以一手亮、一手淡，左右手顏色也不同', () => {
     const notes = bothHands();
     const { treble, bass } = splitHands(notes);
     const right = new Practice(buildSteps(notes, 'right'), 'right', notes);
@@ -252,6 +252,10 @@ describe('跟樂譜的 splitHands 分左右手', () => {
     assert.ok(bass60.length > 0 && treble60.length > 0);
     assert.equal(right.plays(bass60[0]), false);
     assert.equal(right.plays(treble60[0]), true);
+    // 顏色（leftHandNotes）和變淡是同一套分法：左手色的音，練右手時一定是淡的那些
+    const left = leftHandNotes(notes);
+    assert.ok(left.has(bass60[0]) && !left.has(treble60[0]));
+    for (const note of notes) assert.equal(left.has(note), !right.plays(note));
     for (const note of bass) assert.equal(right.plays(note), false);
     for (const note of treble) assert.equal(right.plays(note), true);
 
