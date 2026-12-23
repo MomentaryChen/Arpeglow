@@ -197,6 +197,10 @@ export function TermsPage({ config }: { config: SiteConfig }) {
           本站不會依影片建立或提供共用的轉譜資料。這個功能只供你個人練習使用：你應自行確認你有權這樣使用該影片的內容，
           而你使用 YouTube 時仍須遵守 YouTube 服務條款。
         </li>
+        <li>
+          <strong>AI 校正（選用）</strong>：你可以用自己的 AI 服務檢查轉譜結果。只有在你按下「開始校正」，或自己把 prompt 貼給 AI 時，音符資料才會傳給你選的那個 AI 服務；
+          使用該服務須遵守它的條款，費用由你自行負擔。AI 可能判斷錯誤，本站不保證校正結果正確。
+        </li>
         <li>你保證你有權使用所選擇或錄下的音訊，例如你自己的演奏或作品、已取得授權的錄音，或屬於公有領域的內容。</li>
         <li>
           轉出的 MIDI 會重現原曲的旋律與和聲。原曲受著作權保護時，轉出的 MIDI 可能構成該曲的重製或改作，只應在法律允許的範圍內使用（例如個人非營利的練習）；
@@ -357,6 +361,11 @@ export function PrivacyPage({ config }: { config: SiteConfig }) {
           <code>yt2midi</code>），方便下次直接開啟，鋼琴練習頁與「TAB 指彈」都讀得到；可以在清單上逐首刪除，或清除瀏覽器的網站資料一次刪除。「我的曲子」的備份檔在你的裝置上產生，不會上傳到伺服器。
         </li>
         <li>
+          <strong>AI 校正</strong>：在「音檔轉 MIDI」用 AI 校正時選的服務與模型存在 localStorage 的 <code>yt2midi.aiCorrection</code>。
+          你填的 API key 預設只留在這個分頁的記憶體，重新整理或關掉就消失；只有勾選「記住這把 key」才會存在這個瀏覽器的 localStorage（<code>yt2midi.aiKey.anthropic</code>、
+          <code>yt2midi.aiKey.openrouter</code>），取消勾選就會刪除。key 不會傳到本站伺服器，也不會同步到你的帳號。
+        </li>
+        <li>
           <strong>和弦譜與和弦跟彈</strong>：你存下的和弦譜存在瀏覽器的 IndexedDB（資料庫 <code>arpeglow-chord-sheets</code>），可以在和弦譜清單上逐份刪除。
           和弦跟彈的播放設定（包括吉他、烏克麗麗練習時各自看「大字」還是「整頁譜」），以及「聽我彈」的耳機與判斷標準設定存在 localStorage 的 <code>yt2midi.chordPlay</code>；「校準延遲」量到的這台裝置的麥克風與喇叭延遲（一個毫秒數與校準時間）存在{' '}
           <code>yt2midi.chordLatency</code>。和弦跟彈與「TAB 指彈」的「開始前準備」選的吉他種類（木吉他或電吉他，<code>yt2midi.guitarKind</code>），以及每把琴（吉他、烏克麗麗）準備卡片通過的紀錄（兩個頁面共用）（最後一次撥空弦測試聽得到的時間，與那次音準是準、不準或聽不出來，<code>yt2midi.stringPrepare</code>：通過過一次以後只顯示一行狀態，上次不準時提醒調音）也存在 localStorage，不會傳送到伺服器；測試時聽到的聲音本身不會存下來。在準備卡片按「開調音器」時，會把調音器的樂器與定弦（<code>yt2midi.tuning</code>）切到你正在練的琴。和弦跟彈的練習紀錄（曲名、和弦譜或示範曲的識別碼、樂器、開始時間、練習秒數、速度，以及開了麥克風時換和弦準、早、晚的次數與比例；試聽不留紀錄）存在 IndexedDB（資料庫{' '}
@@ -411,11 +420,15 @@ export function PrivacyPage({ config }: { config: SiteConfig }) {
       </ul>
       <h2>4. 第三方內容</h2>
       <p>
-        影片內容由 YouTube 提供。本站不刊登廣告，也不與第三方分享或出售你的資料。影片說明中的連結會帶你前往第三方網站，該網站的隱私做法不受本政策規範。
+        影片內容由 YouTube 提供。本站不刊登廣告，也不會出售你的資料，或把它分享給第三方；唯一的例外是你自己選擇使用「AI 校正」時送出的音符資料（見下方）。影片說明中的連結會帶你前往第三方網站，該網站的隱私做法不受本政策規範。
       </p>
       <p>
         <strong>登入服務</strong>：你選擇登入時，會被導到登入服務（例如 Google）的頁面登入，該服務會知道你登入了本站；這部分受該服務的隱私權政策規範。
         本站不會把你的資料提供給登入服務。
+      </p>
+      <p>
+        <strong>AI 校正</strong>：你在轉譜頁選擇用 API key 校正並按下「開始校正」時，你的瀏覽器會把轉出的音符（音高、時間、長度、辨識強度）、樂器與速度，連同你的 API key，直接傳給你選的 AI 服務（Claude 或 OpenRouter；
+        OpenRouter 會再轉給你選的模型的供應商），不經過本站伺服器。不會傳送錄音、檔名或曲名。這些資料由該服務依它的隱私權政策處理。
       </p>
       <p>
         <strong>連結安全檢查</strong>：你點連結時，瀏覽器會把該連結的網址送到本站伺服器檢查。若是短網址，本站伺服器會連線到該短網址服務（例如

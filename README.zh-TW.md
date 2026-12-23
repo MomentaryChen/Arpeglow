@@ -226,6 +226,16 @@ rubato、無固定節拍、漂移超過約 3% 時都會這樣；慢慢漂移的�
 我們自己的套件升到 4.22 可以運作，因為 `vite.config.ts` 會把套件內的 `@tensorflow/tfjs` alias 掉；CPU 後端上 tfjs 4 的模型輸出也逐位元相同。
 但這樣 `node_modules` 會同時存在兩個主版本，TensorFlow.js chunk（`inference-*.js`）也從 gzip 196 kB 增加到 208 kB（加上 WebGPU 後端是 272 kB）。WebGL／WebGPU 在 worker 裡的實際表現無法在瀏覽器驗證。
 
+### AI 校正（進階）
+
+`/transcribe` 的「AI 校正」用使用者自己的 AI 判斷要刪哪些音、補哪些音，後端不參與。
+
+- **送出的內容**：目前的音符，加上**候選音**（沒過門檻但有聽到的音，`web/src/transcribe/correctionCandidates.ts`），各附起音強度與能量。不含錄音、檔名、曲名。長曲分段，每段最多 400 列。
+- **收回的內容**：JSON 修改清單，只有 `delete` 與 `add`（只能從候選音選）。`packages/midi-core/src/noteCorrection.ts` 產生 prompt、檢查回覆：別首曲子、舊版音符或被截斷的回覆整份拒收，個別有問題的修改略過。AI 想刪超過 20% 的音時，刪除預設不勾選。
+- **API key**（`web/src/transcribe/aiProviders.ts`）：瀏覽器直接呼叫 Claude 或 OpenRouter。key 只在記憶體，使用者要求才存進 `localStorage`。[Content-Security-Policy](#content-security-policyserversrccspts) 會擋下外來的 script，不讓它們執行、讀到 key；頁面仍建議使用設了額度上限的 key。
+- **聊天訂閱**：複製 prompt、貼回回覆。Anthropic 不允許第三方網站提供 Claude.ai 登入，所以不能直接連接訂閱。
+- **品質**：見 `web/scripts/note-eval/README.md` 的「AI correction」。
+
 ### 錄下 YouTube 影片的聲音
 
 找不到某首曲子的 MIDI 時，使用者可以在自己的瀏覽器裡錄下 YouTube 影片的聲音，用同一套 Basic Pitch 流程轉譜。
@@ -562,6 +572,15 @@ docker compose exec db sh -c 'cat "$PGDATA"/log/*.log'
 > 可以設成 `true`（信任所有代理）、數字（信任幾層），或 IP/CIDR 清單。直接對外服務時請留空，否則使用者可以偽造 `X-Forwarded-For`。
 >
 > 公開上線時，建議再加一層 Cloudflare（WAF、Bot Fight Mode，或在異常時啟用 Turnstile 驗證）。這需要你的 Cloudflare 帳號，所以沒有寫在程式裡。
+
+## Content-Security-Policy（`server/src/csp.ts`）
+
+後端在每個前端檔案的回應加上 Content-Security-Policy：頁面只能執行自己的 script 與 YouTube 播放器 API，只能從清單上的網站載入內容、對它們連線。
+
+- **前端要用新的外部網站**時，要加進 `csp.ts`。Vite 開發伺服器送同一份清單，漏加的話開發時和 e2e 就會失敗。只有 script 較寬，因為 Vite 會插入行內 script。
+- **行內 script**（`web/index.html`）用 hash 放行，後端啟動時從 build 好的檔案算出來。不要在 `script-src` 加 `unsafe-inline`。
+- **前面的反向代理**不能蓋掉這個標頭。別的網站不能把本站放進 iframe（`frame-ancestors 'none'`）。
+- **限制**：行內樣式是允許的。擋不住瀏覽器擴充功能，也擋不住被植入惡意程式、又打包進本站的相依套件。
 
 ## 連結安全檢查（`server/src/linkSafety.ts`）
 

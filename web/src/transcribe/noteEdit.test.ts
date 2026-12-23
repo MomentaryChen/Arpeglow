@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
   applyDelete,
+  applyNotes,
   applyPitch,
   cloneNotes,
   currentNotes,
@@ -173,5 +174,14 @@ describe('編輯狀態與還原基準', () => {
       [61, 64, 69],
     );
     assert.deepEqual(restoreEdit(transcribed, b)!.notes, transcribed);
+  });
+
+  test('整份換掉（AI 校正）後仍可還原；換回原本那份就不算改過', () => {
+    const transcribed = [note(60), note(64)];
+    const edited = applyPitch(transcribed, null, 0, 61);
+    const next = applyNotes(transcribed, edited, [note(64)])!;
+    assert.deepEqual(next.notes, [note(64)]);
+    assert.deepEqual(restoreEdit(transcribed, next)!.notes, transcribed);
+    assert.equal(editIsDirty(transcribed, applyNotes(transcribed, next, transcribed)), false);
   });
 });
