@@ -19,6 +19,14 @@ const PATHS = {
   link: 'M9.5 14.5l5-5M10.5 6.5l2-2a4.2 4.2 0 0 1 6 6l-2 2M13.5 17.5l-2 2a4.2 4.2 0 0 1-6-6l2-2',
   flag: 'M5 21V4h13l-3 4.5l3 4.5H5',
   like: 'M7 11v9H3v-9ZM7 11l4-8a2.5 2.5 0 0 1 2.5 2.5V9H20l-1.6 11H7',
+  lock: 'M5 11h14v10H5ZM8 11V7.5a4 4 0 0 1 8 0V11M12 15v2.5',
+  scales: 'M12 3v18M7 21h10M4 6.5h16M4 6.5L1.5 14h5ZM20 6.5L17.5 14h5ZM1.5 14a2.5 2.5 0 0 0 5 0M17.5 14a2.5 2.5 0 0 0 5 0',
+  mail: 'M3 5.5h18v13H3ZM3 6.5l9 7l9-7',
+  device: 'M7 2.5h10v19H7ZM11 18.5h2',
+  file: 'M6 2.5h8l5 5v14H6ZM14 2.5v5h5',
+  cloud: 'M7 19a4.5 4.5 0 0 1-.4-9A5.5 5.5 0 0 1 17.3 9.5A4.800 4.800 0 0 1 17 19Z',
+  globe: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18',
+  neck: 'M5 5h14v15H5ZM12 5v15M5 10h14M5 15h14M5 4.5h14',
 } as const;
 
 export type IconName = keyof typeof PATHS;
