@@ -4,6 +4,7 @@ import { keyRect } from './PianoKeyboard';
 import type { Practice } from '@arpeglow/midi-core/practice'; // pragma: allowlist secret
 import { leftHandNotes } from '@arpeglow/midi-core/score'; // pragma: allowlist secret
 import { useTheme } from '../theme';
+import { RhythmPractice } from '@arpeglow/midi-core/rhythm';
 import { FrameBudget, LABEL_SIZES, firstSounding, fxLevel, pickLabelSize, quantizeBlur, type FxPref } from './waterfallFx';
 import { clearGlowSprites, drawDot, drawFadeUp, drawGlow, drawRadialUp, LabelAtlas, type LabelSlot } from './waterfallSprites';
 import { drawPedalLane } from './pedalLane';
@@ -407,6 +408,9 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
     // 要彈的音的呼吸：0–1
     const pulse = lv.pulse ? 0.5 + 0.5 * Math.sin((now / 1000) * TAU * 1.5) : 1;
 
+    // 等待模式提早彈完一組，畫面可能還在追（waitClock.ts）：顏色不等畫面，彈完的那一組馬上算到了
+    const litPos = p && !(p instanceof RhythmPractice) && p.idx > p.startStep ? Math.max(position, p.steps[p.idx - 1].waitAt) : position;
+
     // 音符：白鍵的音先畫，黑鍵的音（比較窄）疊在上面。已經結束的音直接跳過（二分搜尋）
     f.nImp = 0;
     const first = firstSounding(notes, position);
@@ -427,7 +431,7 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
         const h = Math.max(3, yBottom - yTop);
         const y = yBottom - h;
         // 和 activePitches 同一個判定，跟鍵盤亮起的鍵一致
-        const sounding = n.start <= position && end > position;
+        const sounding = n.start <= litPos && end > position;
         const hand = leftHand.has(n) ? c.left : c.right;
 
         let tone = hand;

@@ -3,6 +3,7 @@ import type { Note } from './engine';
 import { midiHub } from './midiAccess';
 import { uuid } from '../api';
 import { buildSteps, Practice, type Hand, type PracticeStats } from '@arpeglow/midi-core/practice';
+import { WaitClock } from '@arpeglow/midi-core/waitClock';
 import { carryAcrossWrap, CARRY_WINDOW_SEC } from '@arpeglow/midi-core/practiceLoop';
 import {
   calibrationClicks,
@@ -400,6 +401,10 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
   const [, bump] = useReducer((x: number) => x + 1, 0);
   const posRef = useRef(position);
   posRef.current = position;
+  /** 等待模式的時鐘：練習的位置（waitClock.at）和畫面的位置（position）分開，畫面平順地跟上（waitClock.ts） */
+  const [waitClock] = useState(() => new WaitClock());
+  /** 練到哪（歌曲秒）。等待模式的畫面可能還在追，換手、換模式重新開始時要用這個，不然會回到剛彈完的那一組 */
+  const practicePos = () => (ref.current && !(ref.current instanceof RhythmPractice) ? waitClock.at : posRef.current);
   /** 上一輪 effect 看到的 notes。參照沒變就不要重開（StrictMode 會讓 effect 再跑一次） */
   const seenNotes = useRef(notes);
   // 事件處理用：永遠是最新的值
@@ -501,6 +506,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
     ref.current = p;
     newSession();
     posRef.current = start;
+    waitClock.jump(start);
     cur.setPosition(start);
     anchor(start, downbeat);
     setMicIgnored(false);
@@ -559,7 +565,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
       setMode(m);
       remember(MODE_KEY, m);
     }
-    if (on) begin(posRef.current);
+    if (on) begin(practicePos());
   }
 
   /** 判定的寬嚴。練習中換了就從目前位置重新開始（這一輪的成績用一個等級算） */
@@ -746,7 +752,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
     handRef.current = h;
     setHand(h);
     remember(HAND_KEY, h);
-    if (on && instrumentRef.current === 'piano') begin(position);
+    if (on && instrumentRef.current === 'piano') begin(practicePos());
   }
 
   function chooseMethod(m: PracticeMethod) {
@@ -757,7 +763,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
     stringMethodRef.current = m;
     setStringMethod(m);
     remember(STRING_METHOD_KEY, m);
-    if (on && instrumentRef.current !== 'piano') begin(position);
+    if (on && instrumentRef.current !== 'piano') begin(practicePos());
   }
 
   function restart() {
@@ -769,8 +775,8 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
   useEffect(() => {
     if (openSeen.current === open) return;
     openSeen.current = open;
-    if (on && instrumentRef.current !== 'piano') begin(position);
-    // 只在定弦換了的時候跑；begin / position 用當下那次渲染
+    if (on && instrumentRef.current !== 'piano') begin(practicePos());
+    // 只在定弦換了的時候跑；begin 用當下那次渲染
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -792,6 +798,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
     p.seek(sec);
     newSession();
     posRef.current = sec;
+    waitClock.jump(sec);
     anchor(sec);
     bump();
   }
@@ -802,7 +809,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
   useEffect(() => {
     if (seenNotes.current === notes) return;
     seenNotes.current = notes;
-    if (ref.current) begin(posRef.current);
+    if (ref.current) begin(practicePos());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [notes]);
 
@@ -815,21 +822,21 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
       const p = ref.current;
       if (!p) return;
       if (p.finished) endPass('end');
-      const dt = Math.max(0, (now - last) / 1000) * Math.max(0.25, rateRef.current);
+      const dt = Math.max(0, (now - last) / 1000);
       last = now;
-      let pos = p.advance(posRef.current, dt);
       const end = latest.current.duration;
+      waitClock.tick(p, dt, Math.max(0.25, rateRef.current), end);
       const range = loopRef.current;
       // 回到 A 會清掉這一輪的統計；沒練完的循環不存分數
-      if (range && pos >= range.b - 1e-3) {
+      if (range && waitClock.at >= range.b - 1e-3) {
         endPass('loop');
         p.seek(range.a);
         newSession();
-        pos = range.a;
-      } else if (pos >= end) {
-        pos = end;
+        waitClock.jump(range.a);
+      } else if (waitClock.shown >= end) {
         setRunning(false);
       }
+      const pos = waitClock.shown;
       if (pos !== posRef.current) {
         posRef.current = pos;
         latest.current.setPosition(pos);
@@ -1028,12 +1035,16 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
         const step = p.current;
         const r = p.press(e.pitch, performance.now());
         // 等待模式沒有早晚：記在按下時的播放位置，長度用真實按住的時間 × 速度
-        takeRec.press(sessionRef.current, e.pitch, posRef.current, e.velocity, r, performance.now(), Math.max(0.25, rateRef.current));
+        takeRec.press(sessionRef.current, e.pitch, waitClock.at, e.velocity, r, performance.now(), Math.max(0.25, rateRef.current));
         if (r === 'ignored') return;
-        // 比播放線早彈完這一組：播放線直接跳到這一組
-        if (r === 'step' && step && step.waitAt > posRef.current) {
-          posRef.current = step.waitAt;
-          latest.current.setPosition(step.waitAt);
+        // 比播放線早彈完這一組：算是到了這一組，畫面在時鐘裡追上。暫停中彈完最後一組不會再走時鐘，直接到
+        if (r === 'step' && step) {
+          waitClock.finishStep(step.waitAt);
+          if (p.finished && !runningRef.current) {
+            waitClock.jump(waitClock.at);
+            posRef.current = waitClock.at;
+            latest.current.setPosition(waitClock.at);
+          }
         }
         // 暫停中彈對了：繼續
         if (r !== 'wrong' && !p.finished) setRunning(true);
@@ -1043,7 +1054,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
         takeRec.release(sessionRef.current, e.pitch, null, performance.now());
         if (releaseKey(p, e.pitch)) bump();
       } else if (e.type === 'sustain') {
-        takeRec.pedal(sessionRef.current, e.down, e.value, posRef.current);
+        takeRec.pedal(sessionRef.current, e.down, e.value, waitClock.at);
       }
     });
   }, [on]);
