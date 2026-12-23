@@ -94,6 +94,8 @@ const FLIGHT_DIP = 56;
 const TAU = Math.PI * 2;
 /** 比這窄：左邊不留標題的位置，正在彈的段多佔一點 */
 const NARROW = 720;
+/** 帶子比這矮：不寫段落標籤 */
+const SLIM = 60;
 const reduceMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 const ease = (p: number) => 1 - Math.pow(1 - p, 3);
 
@@ -120,6 +122,8 @@ interface Props {
    * 手機寬時判定線會被弦號欄推到 18% 右邊，用比例會差一截。
    */
   hitPx?: number | null;
+  /** 正在彈：不放標題與開關，窄的畫面縮成細細一條（高度由 CSS 決定）；收起來時整條不顯示 */
+  compact?: boolean;
 }
 
 /** 一組在光軌上畫成一顆球：手指決定顏色，數字是品數。和弦取最高的那個音（旋律通常在最上面） */
@@ -140,7 +144,7 @@ interface Flight {
  *
  * 畫法：一張 canvas 畫帶子（只在狀態變了才重畫），另一張蓋在上面（往下伸進跑道一點）只畫飛行中的球，有球在飛才跑 rAF。
  */
-export function LightTrail({ instrument, notes, fingering = null, sections, position, practice = null, paused = false, hitX = HIT_AT, hitPx = null }: Props) {
+export function LightTrail({ instrument, notes, fingering = null, sections, position, practice = null, paused = false, hitX = HIT_AT, hitPx = null, compact = false }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
   const bandRef = useRef<HTMLCanvasElement>(null);
   const flyRef = useRef<HTMLCanvasElement>(null);
@@ -278,6 +282,7 @@ export function LightTrail({ instrument, notes, fingering = null, sections, posi
   const instName = instrument === 'guitar' ? '吉他' : '烏克麗麗';
 
   if (!shown) {
+    if (compact) return null;
     return (
       <div className="light-trail is-off">
         <span className="light-trail-off-title" aria-hidden="true">
@@ -291,16 +296,18 @@ export function LightTrail({ instrument, notes, fingering = null, sections, posi
   }
 
   return (
-    <div className={`light-trail ${instrument}`} ref={boxRef} style={stageVars(instrument, theme) as CSSProperties} data-theme-band={theme} data-hit-x={Math.round(hitPx ?? hitX * size.w)}>
+    <div className={`light-trail ${instrument}`} ref={boxRef} style={stageVars(instrument, theme) as CSSProperties} data-theme-band={theme} data-hit-x={Math.round(hitPx ?? hitX * size.w)} data-compact={compact || undefined}>
       <canvas ref={bandRef} className="light-trail-band" role="img" aria-label={`${instName}光軌：${label}`} />
       <canvas ref={flyRef} className="light-trail-fly" aria-hidden="true" />
       <div className="light-trail-head">
         <strong>這首歌的光軌</strong>
         <span>彈中的音浮上來接成一條弧，漏掉的音留一個暗的空位。</span>
       </div>
-      <button type="button" className="light-trail-toggle" aria-pressed={true} onClick={toggle}>
-        顯示光軌
-      </button>
+      {!compact && (
+        <button type="button" className="light-trail-toggle" aria-pressed={true} onClick={toggle}>
+          顯示光軌
+        </button>
+      )}
     </div>
   );
 }
@@ -312,13 +319,15 @@ function geometry(size: { w: number; h: number }) {
   const { w, h } = size;
   const x0 = w >= NARROW ? Math.min(300, w * 0.2) : 18;
   const x1 = w - (w >= NARROW ? 40 : 22);
-  const yB = h - 34;
-  const yT = 24;
+  // 細細一條（SLIM 以下）放不下段落標籤：弧用掉整個高度
+  const slim = h < SLIM;
+  const yB = slim ? h - 14 : h - 34;
+  const yT = slim ? 14 : 24;
   const at = (u: number) => {
     const p = arcPoint(u);
     return { x: x0 + p.x * (x1 - x0), y: yB - p.y * (yB - yT) };
   };
-  return { x0, x1, yB, yT, at };
+  return { x0, x1, yB, yT, at, maxR: slim ? 11 : 17 };
 }
 type Geo = ReturnType<typeof geometry>;
 
@@ -335,7 +344,7 @@ function spacing(layout: TrailLayout, k: number, geo: Geo): number {
 function slotRadius(layout: TrailLayout, k: number, geo: Geo): number {
   const gap = spacing(layout, k, geo);
   const phase = layout.sections[k]?.phase;
-  if (phase === 'current') return Math.max(4, Math.min(17, gap * 0.44));
+  if (phase === 'current') return Math.max(4, Math.min(geo.maxR, gap * 0.44));
   if (phase === 'done') return Math.max(1.6, Math.min(5.5, gap * 0.42));
   return Math.max(1.2, Math.min(3, gap * 0.3));
 }
@@ -416,6 +425,7 @@ function paintBand(
     }
   }
 
+  if (size.h < SLIM) return;
   // 段落標籤：先放正在彈的段、最近彈完的段，其餘的放得下才放（不互相蓋住、不出界）
   // 先佔掉左上的標題、右上的開關（DOM 疊在 canvas 上面）
   const placed: { x0: number; x1: number; y0: number; y1: number }[] = [

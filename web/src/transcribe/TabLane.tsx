@@ -58,6 +58,8 @@ interface Props {
   sections?: readonly { start: number; end: number }[];
   /** 判定線現在的 x（px，從跑道左緣算）：尺寸變了就回報，光軌的球從同一個位置飛上去 */
   onHitLine?: (x: number) => void;
+  /** 正在彈：開關與說明先不顯示，成績跟「再來」排在同一行（窄的畫面不顯示成績），高度留給弦 */
+  compact?: boolean;
 }
 
 const NONE: readonly GameJudgement[] = [];
@@ -80,7 +82,7 @@ function judgedAhead(p: Practice): number {
  *
  * position 每一格都變，這個元件每一格都重新渲染：整首的排版、分數都在 useMemo／ref 裡，每格只改 scene 的幾個欄位再畫。
  */
-export function TabLane({ instrument, notes, fingering = null, position, pxPerSec, practice = null, waiting = false, paused = false, method, sections, onHitLine }: Props) {
+export function TabLane({ instrument, notes, fingering = null, position, pxPerSec, practice = null, waiting = false, paused = false, method, sections, onHitLine, compact = false }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -385,6 +387,7 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
       style={style}
       data-score-inst={instrument}
       data-fingers={showFingers ? 'on' : 'off'}
+      data-compact={compact || undefined}
       data-hit-x={strings ? hitX : undefined}
       data-strings={strings || undefined}
       data-line-top={Math.round(rows.top)}
@@ -404,6 +407,7 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
         bySection={!!section}
         showFingers={showFingers}
         toggleRef={toggleRef}
+        compact={compact}
       />
     </div>
   );
@@ -453,7 +457,7 @@ const Say = memo(function Say({ now, next, last }: { now: { pos: string; finger:
   );
 });
 
-const LaneFoot = memo(function LaneFoot({ on, score, combo, accuracy, bySection, showFingers, toggleRef }: {
+const LaneFoot = memo(function LaneFoot({ on, score, combo, accuracy, bySection, showFingers, toggleRef, compact }: {
   on: boolean;
   score: string;
   combo: number;
@@ -461,6 +465,7 @@ const LaneFoot = memo(function LaneFoot({ on, score, combo, accuracy, bySection,
   bySection: boolean;
   showFingers: boolean;
   toggleRef: React.RefObject<() => void>;
+  compact: boolean;
 }) {
   return (
     <div className="tab-lane-bar">
@@ -480,14 +485,16 @@ const LaneFoot = memo(function LaneFoot({ on, score, combo, accuracy, bySection,
           </div>
         </dl>
       )}
-      <span className="tab-lane-tools">
-        <span className="tab-lane-hint" aria-hidden="true">
-          {showFingers ? '小圓＝手指（程式推算）' : '數字＝第幾品，0＝空弦'}
+      {!compact && (
+        <span className="tab-lane-tools">
+          <span className="tab-lane-hint" aria-hidden="true">
+            {showFingers ? '小圓＝手指（程式推算）' : '數字＝第幾品，0＝空弦'}
+          </span>
+          <button type="button" className="tab-lane-fingers" aria-pressed={showFingers} onClick={() => toggleRef.current()}>
+            顯示手指
+          </button>
         </span>
-        <button type="button" className="tab-lane-fingers" aria-pressed={showFingers} onClick={() => toggleRef.current()}>
-          顯示手指
-        </button>
-      </span>
+      )}
     </div>
   );
 });

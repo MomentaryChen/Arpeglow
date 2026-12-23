@@ -30,10 +30,3 @@ export const FileIcon = () => (
     <path d="M5 2h10l4 4v16H5zM15 2v4h4M8 11h8M8 14h8M8 17h8" />
   </Icon>
 );
-export const SlidersIcon = () => (
-  <Icon>
-    <path d="M3 7h10M19 7h2M3 17h4M13 17h8" />
-    <circle cx="16" cy="7" r="3" />
-    <circle cx="10" cy="17" r="3" />
-  </Icon>
-);
