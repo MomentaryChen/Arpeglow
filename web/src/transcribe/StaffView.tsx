@@ -723,18 +723,22 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
   const waiting = !!(practice && step && !(practice instanceof RhythmPractice) && position >= step.waitAt - 1e-3);
   const curHeads = waiting && match ? (match.stepHeads[practice!.idx] ?? []) : null;
 
+  /** 等待模式彈完一組，畫面可能還在追（waitClock.ts）：符頭的顏色不等畫面，彈完的那一組馬上算到了 */
+  const litPos =
+    practice && !(practice instanceof RhythmPractice) && practice.idx > practice.startStep ? Math.max(position, practice.steps[practice.idx - 1].waitAt) : position;
+
   // 正在響的音變綠、彈過的音變淡。跟彈停著等的那一組維持原本的顏色（cur），彈對的符頭才一個一個變綠
   useEffect(() => {
     if (!strip) return;
     const prev = lit.current;
     const now = new Map<SVGElement, 'on' | 'past' | 'cur'>();
     for (const ev of strip.events) {
-      if (ev.start > position + 1e-3) break;
-      if (ev.el) now.set(ev.el, ev.end > position + 1e-3 ? 'on' : 'past');
+      if (ev.start > litPos + 1e-3) break;
+      if (ev.el) now.set(ev.el, ev.end > litPos + 1e-3 ? 'on' : 'past');
     }
     // 連結線接下去的那段不是新的一下：不亮綠色，播放線經過就算彈過
     for (const t of strip.tied) {
-      if (t.start > position + 1e-3) break;
+      if (t.start > litPos + 1e-3) break;
       if (t.el) now.set(t.el, 'past');
     }
     // 譜上的音對齊到拍子，這一組有的符頭會在播放線右邊一點點：一樣算這一組
@@ -742,7 +746,7 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
     for (const [el, cls] of prev) if (now.get(el) !== cls) el.classList.remove(cls);
     for (const [el, cls] of now) if (prev.get(el) !== cls) el.classList.add(cls);
     lit.current = now;
-  }, [strip, position, curHeads]);
+  }, [strip, litPos, curHeads]);
 
   // 長音光帶：只看播放線附近的那幾條（開始得比播放線早超過最長一條的，一定已經彈過），密的曲子每格才不會掃過全部。
   // 正在響的每一格都要重填到播放線，其他的只在狀態變了才動。
