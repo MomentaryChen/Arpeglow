@@ -324,6 +324,7 @@ button.ghost { min-height: 44px; padding: 4px 12px; border: 1px solid var(--bord
 .piano-stack .edge { min-width: 0; align-items: center; padding: 28px 0 0; margin-top: 12px; justify-content: flex-start; writing-mode: vertical-rl; letter-spacing: 0.08em; line-height: 56px; }
 .piano-stack .edge + .edge { margin-top: 24px; }
 .piano-stack .edge + .edge + .edge { margin-top: 36px; }
+.piano-stack .edge small { overflow: visible; line-height: 56px; }
 .piano-stack .edge:hover { transform: translateX(8px); }
 .art-wait { aspect-ratio: 92 / 47; }
 
@@ -379,7 +380,6 @@ button.ghost { min-height: 44px; padding: 4px 12px; border: 1px solid var(--bord
 .home-paper h2 { margin: 0 0 8px; font-size: 24px; }
 .home-paper p { margin: 0; line-height: 1.7; }
 .home-paper .recent-viewed, .home-paper .dash-section:last-of-type { margin-bottom: 0; }
-.get-song .search { max-width: 760px; margin-top: 16px; }
 .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
 .chips-label { color: var(--muted); font-size: 14px; }
 .chip { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--border-strong); background: var(--panel); color: var(--text); font-size: 14px; }
@@ -880,9 +880,8 @@ button.ghost { min-height: 44px; padding: 4px 12px; border: 1px solid var(--bord
   .nav a { padding: 0 8px; }
   .nav .nav-about { display: none; }
   .inst-seg button { padding: 0 10px; }
-  /* 搜尋框只在搜尋結果頁自己佔一行；其他頁面用導覽列的「找曲子」 */
-  .topbar-search { display: none; order: 10; flex-basis: 100%; max-width: none; margin-left: 0; }
-  .topbar-search.is-results { display: block; }
+  /* 放不下搜尋框：用導覽列的「找曲子」 */
+  .topbar-search { display: none; }
   .topbar-search + .topbar-end { margin-left: auto; }
   .search input { font-size: 16px; } /* 16px 以上 iOS 才不會自動放大 */
   .search.lg { padding-left: 12px; }
@@ -939,7 +938,6 @@ button.ghost { min-height: 44px; padding: 4px 12px; border: 1px solid var(--bord
   .topbar .acct-pop { top: 56px; right: 0; }
   .nav { order: 5; flex: 1 0 100%; margin-left: -8px; }
   .nav .nav-feature { display: none; }
-  .topbar-search.is-results { margin: 4px 0 8px; }
   .inst-switch { margin-left: 4px; }
   .inst-seg button { padding: 0 8px; }
 
@@ -966,6 +964,7 @@ button.ghost { min-height: 44px; padding: 4px 12px; border: 1px solid var(--bord
   .piano-stack .edge, .piano-stack .edge + .edge, .piano-stack .edge + .edge + .edge {
     margin: 0; padding: 0 4px; justify-content: center; writing-mode: horizontal-tb; letter-spacing: 0; font-size: 15px; line-height: 44px; min-height: 44px; box-shadow: inset 1px 0 0 var(--sc-paper);
   }
+  .piano-stack .edge small { display: none; }
   .piano-stack .edge:hover { transform: none; }
   .guitar-stack .edge { margin: 0 10px; padding: 0 14px; min-height: 44px; font-size: 16px; line-height: 44px; }
   .guitar-stack .edge.far { margin: 0 20px; }

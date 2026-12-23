@@ -2,7 +2,7 @@
 export const TABS = [
   { key: 'overview', label: '總覽', icon: '📊', hint: '流量、搜尋與配額一覽', group: '營運' },
   { key: 'reports', label: '檢舉', icon: '🚩', hint: '使用者回報的侵權、失效連結', group: '營運' },
-  { key: 'featured', label: '精選影片', icon: '⭐', hint: '顯示在首頁最上方的站長推薦', group: '營運' },
+  { key: 'featured', label: '精選影片', icon: '⭐', hint: '顯示在「找曲子」頁推薦影片最上方', group: '營運' },
   { key: 'blocklist', label: '封鎖清單', icon: '⛔', hint: '不會出現在搜尋結果的影片、頻道與連結', group: '內容' },
   { key: 'accounts', label: '使用者下架', icon: '📮', hint: '依權利人通知移除使用者同步的內容、停用重複侵權的帳號', group: '內容' },
   { key: 'cache', label: '快取', icon: '🗄️', hint: '搜尋快取與 YouTube 配額', group: '內容' },

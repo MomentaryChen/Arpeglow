@@ -51,8 +51,8 @@ export function Featured() {
   return (
     <div className="adm-stack">
       <PageHeader tab="featured">
-        <a className="adm-btn" href="/" target="_blank" rel="noreferrer">
-          在首頁查看
+        <a className="adm-btn" href="/find" target="_blank" rel="noreferrer">
+          在「找曲子」頁查看
         </a>
         <button className="adm-btn" onClick={() => void list.reload()}>
           重新整理
@@ -82,7 +82,7 @@ export function Featured() {
       <ErrorBox>{list.error}</ErrorBox>
       {list.loading && !list.data && <div className="adm-muted">載入中…</div>}
       {list.data && (
-        <Section title="⭐ 目前的精選" hint="依排序顯示，和首頁順序相同" count={items.length} panel={false}>
+        <Section title="⭐ 目前的精選" hint="依排序顯示，和「找曲子」頁順序相同" count={items.length} panel={false}>
           {items.length === 0 ? (
             <div className="adm-empty adm-panel">還沒有精選影片</div>
           ) : (

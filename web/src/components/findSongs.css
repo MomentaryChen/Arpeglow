@@ -1,0 +1,17 @@
+/* 找曲子（/find）。結果卡片、篩選與影片面板的樣式在 styles.css，跟找譜共用 */
+
+.find-head { margin-bottom: 32px; }
+.find-head h1 { margin: 0; font-size: 32px; }
+.find-head p { margin: 6px 0 16px; color: var(--muted); font-size: 16px; line-height: 1.7; }
+.find-songs .search.lg { max-width: 760px; }
+.find-songs .search.lg .clear { min-width: 44px; min-height: 44px; }
+.find-again { margin-bottom: 24px; }
+.find-songs .recent-settings { display: inline-flex; align-items: center; min-height: 44px; }
+.find-songs .recent-del { min-width: 44px; }
+
+@media (max-width: 760px) {
+  .find-head { margin-bottom: 24px; }
+  .find-head h1 { font-size: 26px; }
+  .find-head p { margin-bottom: 12px; font-size: 15px; }
+  .find-again { margin-bottom: 16px; }
+}

@@ -2,7 +2,7 @@
  * 找曲子／找譜的共同入口：三種樂器用同一個搜尋框與同意流程，但每次只用「一個」樂器搜尋
  * （每個樂器是不同的 YouTube 查詢與快取，每次新的搜尋都會用到本站的配額，所以不會一次搜全部樂器）。
  *
- * - 鋼琴：首頁的搜尋（`/?q=歌名`），結果是找 MIDI 的卡片。
+ * - 鋼琴：找曲子（`/find?q=歌名`），結果是找 MIDI 的卡片。以前在首頁（`/?q=歌名`），舊的連結會轉過來。
  * - 吉他、烏克麗麗：找譜（`/chords/find?q=歌名`），結果是譜的卡片；`&in=ukulele` 指定用哪個樂器搜尋
  *   （「換樂器再找」用，不切換網站的樂器模式）。
  *
@@ -55,9 +55,22 @@ export function findUrl(q: string, instrument?: SheetInstrumentParam | null): st
   return s ? `/chords/find?${s}` : '/chords/find';
 }
 
-/** 鋼琴找曲子的網址（首頁） */
+/** 使用者打的（或影片標題的）歌名 → 網址上的寫法，跟 readSearchQuery 讀回來的一樣 */
+export function normalizeQuery(raw: string): string {
+  return raw.trim().slice(0, 100).trim();
+}
+
+/** 鋼琴找曲子的網址 */
 export function pianoSearchUrl(q: string): string {
-  return q ? `/?${new URLSearchParams({ q })}` : '/';
+  return q ? `/find?${new URLSearchParams({ q })}` : '/find';
+}
+
+/**
+ * 以前鋼琴的搜尋在首頁：分享出去的 `/?q=歌名` 要轉到的新網址，其他參數與 # 後面照原樣帶過去；不是舊連結回 null。
+ * 在畫面出來之前處理（main.tsx），用取代的，不多一筆上一頁紀錄。
+ */
+export function oldSearchRedirect({ pathname, search, hash }: { pathname: string; search: string; hash: string }): string | null {
+  return pathname === '/' && readSearchQuery(search) ? `/find${search}${hash}` : null;
 }
 
 /**

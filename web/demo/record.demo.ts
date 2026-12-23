@@ -100,10 +100,10 @@ test('search', async ({ browser }) => {
       body: `<!doctype html><style>html,body{margin:0;height:100%;background:#000}img{width:100%;height:100%;object-fit:cover}</style><img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="">`,
     });
   });
-  await page.goto('/');
+  await page.goto('/find');
   const box = page.getByRole('searchbox').first();
   await box.waitFor();
-  // 首頁推薦載完再開始
+  // 推薦影片載完再開始
   await imagesLoaded(page);
   await page.waitForTimeout(800);
   const start = now();

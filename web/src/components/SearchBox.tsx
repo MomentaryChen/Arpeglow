@@ -2,7 +2,7 @@ import type { FormEvent, Ref } from 'react';
 import { Icon } from './Icon';
 
 /**
- * 搜尋框：鋼琴找曲子（首頁大尺寸、其他頁面放在頂部導覽列）與吉他、烏克麗麗找譜共用。
+ * 搜尋框：鋼琴找曲子（/find 大尺寸、其他頁面放在頂部導覽列）與吉他、烏克麗麗找譜共用。
  * 文字（提示、按鈕、無障礙名稱）由各頁決定，送出時去掉前後空白。
  */
 export function SearchBox({
