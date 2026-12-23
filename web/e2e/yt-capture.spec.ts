@@ -360,7 +360,7 @@ test('MediaRecorder 錄下的 webm/opus 解碼得開（轉譜頁用同一個 dec
  * 只驗證「錄音中就有進度、錄完很快出結果」，不驗證速度比即時快（CI 機器快慢不一）。
  * 軟體 WebGL 很吃 CPU：這幾個測試彼此依序執行，同時開好幾個會互搶到編譯 shader 失敗。
  */
-test.describe('真的跑模型', { tag: '@slow' }, () => {
+test.describe('真的跑模型', { tag: ['@slow', '@model'] }, () => {
   test.describe.configure({ mode: 'serial' });
 
   const LIVE_RECORD_MS = 9_000;
@@ -405,7 +405,7 @@ test.describe('真的跑模型', { tag: '@slow' }, () => {
     // 「原音」試聽用的錄音檔照樣解碼
     await expect(page.getByRole('checkbox', { name: '原音' })).toBeVisible();
     // 錄影片聲音用錄音的門檻預設（sourcePresets.ts 的 CAPTURE_THRESHOLDS），進階設定的滑桿顯示同樣的值
-    await page.locator('details.params summary').click();
+    await page.locator('details.params summary', { hasText: '進階設定' }).click();
     await expect(page.locator('.slider', { hasText: '音符起始門檻' }).locator('.slider-value')).toHaveText('0.65');
     await expect(page.locator('.slider', { hasText: '音符持續門檻' }).locator('.slider-value')).toHaveText('0.30');
     await expect(page.locator('.slider', { hasText: '最短音長' }).locator('.slider-value')).toHaveText('60 ms');

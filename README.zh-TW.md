@@ -106,7 +106,7 @@ pnpm --filter ./web test:e2e:all       # 兩者都跑
 
 測試涵蓋鋼琴、和弦、TAB、調音器、轉譜與錄下 YouTube 影片聲音的頁面，測試資料在測試裡產生（`?midimock` 與 `?micmock` 代替 MIDI 裝置與麥克風）。
 
-標了 `@slow` 的測試（真的跑 Basic Pitch 模型，或要等真實時間超過約 8 秒）不在平常的測試裡，改在發版前跑。直接跑某個檔案（在 `web/` 下 `pnpm exec playwright test e2e/<檔案>`）會跑那個檔案的全部測試。
+標了 `@slow` 的測試（真的跑 Basic Pitch 模型，或要等真實時間超過約 8 秒）不在平常的測試裡，改在發版前跑。其中會跑模型的另外標 `@model`，一次只跑一個：兩個同時跑會互搶資源，兩邊都逾時。直接跑某個檔案（在 `web/` 下 `pnpm exec playwright test e2e/<檔案>`）會跑那個檔案的全部測試。
 
 CI 在每個 PR 與 push 跑平常的測試（`e2e` job，分兩個 shard、各 4 個 worker），失敗時上傳報告。發版前的測試在 `.github/workflows/e2e-release.yml`（`E2E release suite` 檢查），在到 `main` 的 PR 上跑，也可以手動觸發（`workflow_dispatch`）。發版前要確認它在發版 PR 上通過。
 
