@@ -21,10 +21,13 @@ export const CHANGES_MAX_LIMIT = 500;
 /** /changes 一頁的 data 總量上限：曲子的 data 可以到 512 KB，200 筆會超過 heap，所以另外用 bytes 切頁（至少一筆） */
 export const CHANGES_PAGE_BYTES = 4 * 1024 * 1024;
 
-/** 「只能新增或刪除」的 collection 超過筆數時刪最舊的：依 data 裡的這個欄位（epoch ms）排序 */
+/** overflow 是 pruneOldest 的 collection 超過筆數時刪最舊的：依 data 裡的這個欄位（epoch ms）排序 */
 const PRUNE_ORDER_FIELD: Partial<Record<Collection, string>> = {
   chordPractice: 'startedAt',
   history: 'openedAt',
+  rhythmScore: 'at',
+  waitScore: 'at',
+  sectionMastery: 'at',
 };
 
 const num = (v: unknown) => Number(v ?? 0);
@@ -314,7 +317,7 @@ export async function tombstone(c: pg.PoolClient, accountId: string, collection:
 }
 
 /**
- * 「只能新增或刪除」的 collection 超過上限：把最舊的變成 tombstone（各自拿新的 version，其他裝置也會刪掉）。
+ * overflow 是 pruneOldest 的 collection 超過上限：把最舊的變成 tombstone（各自拿新的 version，其他裝置也會刪掉）。
  * 剛寫入的那筆也一起比較：如果它本身就是最舊的，它會立刻變成 tombstone（保留的一定是最新的 maxItems 筆）。
  */
 async function pruneOldest(c: pg.PoolClient, accountId: string, collection: Collection, maxItems: number) {

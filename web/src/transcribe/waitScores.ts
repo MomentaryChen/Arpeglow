@@ -1,9 +1,11 @@
 /**
- * 吉他、烏克麗麗「等待」模式的成績：只存在這台裝置的瀏覽器（localStorage），不上傳。
+ * 吉他、烏克麗麗「等待」模式的成績：存在瀏覽器（localStorage）。沒登入時只在這台裝置上；
+ * 登入後也會私人同步到帳號（collection waitScore，docs/account-sync-design.md §7）。
  * 鋼琴的等待模式成績照舊存到伺服器（/api/practice，要先同意、沒有樂器欄位），這裡不碰；
  * 節奏模式的成績在 rhythmScores.ts（準 / 早 / 晚 / 漏彈），跟這裡的正確率是不同的數字，分開放。
  */
 import type { PracticeStats } from '@arpeglow/midi-core/practice';
+import { noteLocalWrite } from '../sync/hooks';
 import { capPerInstrument, MAX_TITLE } from './rhythmScores';
 
 export const WAIT_SCORES_KEY = 'yt2midi.stringWaitScores';
@@ -114,11 +116,25 @@ export function saveWaitScore(score: WaitScore, s: StorageLike | null = storage(
   const next = capPerInstrument([...all, score], MAX_WAIT_SCORES, (r) => r.instrument);
   try {
     s.setItem(WAIT_SCORES_KEY, JSON.stringify(next));
+    noteLocalWrite('waitScore', score.id, 'put');
     return true;
   } catch {
     /* 存不下就算了 */
     return false;
   }
+}
+
+// ---------- 同步用（sync/adapters.ts）：直接寫，不排進同步佇列 ----------
+
+/** 存一筆雲端來的（同一個 id 換掉）。依練的時間排，超過上限時留每一把琴最新的；形狀不對的略過 */
+export function putSyncedWaitScore(raw: unknown, s: StorageLike | null = storage()) {
+  if (!isWaitScore(raw)) return;
+  const all = [...loadWaitScores(s).filter((r) => r.id !== raw.id), raw].sort((a, b) => a.at - b.at);
+  s?.setItem(WAIT_SCORES_KEY, JSON.stringify(capPerInstrument(all, MAX_WAIT_SCORES, (r) => r.instrument)));
+}
+
+export function removeSyncedWaitScore(id: string, s: StorageLike | null = storage()) {
+  s?.setItem(WAIT_SCORES_KEY, JSON.stringify(loadWaitScores(s).filter((r) => r.id !== id)));
 }
 
 /** 練完整首（從第一組開始、練到最後一組）才算整首 */

@@ -2,7 +2,10 @@ import { notifyPracticeChange, practiceBackend } from '../chords/practiceRecords
 import { sheetBackend } from '../chords/sheetStore';
 import { historyBackend, notifyHistoryChange } from '../history/historyStore';
 import { tabFileBackend } from '../tab/tabFiles';
+import { RHYTHM_SCORES_KEY } from '../transcribe/rhythmScores';
+import { SECTION_MASTERY_KEY } from '../transcribe/sectionMastery';
 import { notifySongsChanged, songBackend } from '../transcribe/songStore';
+import { WAIT_SCORES_KEY } from '../transcribe/waitScores';
 import { resetSyncState } from './idbState';
 import { emitSyncApplied } from './status';
 
@@ -40,6 +43,12 @@ export async function clearTabFiles() {
   const { backend } = await tabFileBackend();
   for (const r of await backend.getAll()) await backend.delete(r.id);
   emitSyncApplied('tabFile');
+}
+
+/** 跟彈的成績與段落熟練度（localStorage） */
+export async function clearScores() {
+  for (const k of [RHYTHM_SCORES_KEY, WAIT_SCORES_KEY, SECTION_MASTERY_KEY]) localStorage.removeItem(k);
+  for (const c of ['rhythmScore', 'waitScore', 'sectionMastery'] as const) emitSyncApplied(c);
 }
 
 export async function clearHistory() {
