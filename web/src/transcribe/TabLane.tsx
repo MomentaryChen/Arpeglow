@@ -1,4 +1,4 @@
-import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from 'react';
 import type { Note } from './engine';
 import type { Practice } from '@arpeglow/midi-core/practice'; // pragma: allowlist secret
 import { RhythmPractice } from '@arpeglow/midi-core/rhythm'; // pragma: allowlist secret
@@ -8,7 +8,7 @@ import { gameScore, sectionAccuracy, type GameJudgement } from '@arpeglow/midi-c
 import { useTheme } from '../theme';
 import { stageVars } from '../instrumentPalette';
 import { LaneBars } from '../tab/laneBars';
-import { paintLane, readLaneColors, type LaneColors, type LaneScene, type LaneSong } from '../tab/laneDraw';
+import { laneHit, paintLane, readLaneColors, type LaneColors, type LaneScene, type LaneSong } from '../tab/laneDraw';
 import '../tab/tabLane.css';
 import { defaultShowFingers, fingerSong, noteGroups, saveShowFingers, storedShowFingers, type Fingering } from './instrumentNotes';
 import { FALL_BASE_PX } from './transportPrefs';
@@ -60,6 +60,10 @@ interface Props {
   onHitLine?: (x: number) => void;
   /** 正在彈：開關與說明先不顯示，成績跟「再來」排在同一行（窄的畫面不顯示成績），高度留給弦 */
   compact?: boolean;
+  /** 點了一個音（TAB 指彈頁開始前、暫停時：改它的位置）。沒給就不能點 */
+  onPick?: (note: Note) => void;
+  /** 練習暫停中在看別的地方（改指法）：說的那一行照看到的位置，不照練到哪裡 */
+  peeking?: boolean;
 }
 
 const NONE: readonly GameJudgement[] = [];
@@ -82,7 +86,7 @@ function judgedAhead(p: Practice): number {
  *
  * position 每一格都變，這個元件每一格都重新渲染：整首的排版、分數都在 useMemo／ref 裡，每格只改 scene 的幾個欄位再畫。
  */
-export function TabLane({ instrument, notes, fingering = null, position, pxPerSec, practice = null, waiting = false, paused = false, method, sections, onHitLine, compact = false }: Props) {
+export function TabLane({ instrument, notes, fingering = null, position, pxPerSec, practice = null, waiting = false, paused = false, method, sections, onHitLine, compact = false, onPick, peeking = false }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -122,10 +126,11 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
   const groupStarts = useMemo(() => fingered.groups.map((g) => g.start), [fingered]);
 
   /** 整首的排版資料：哪根弦、第幾品、延音到哪、屬於練習的哪一組 */
-  const song = useMemo<LaneSong>(() => {
+  const { song, placed, looseNotes } = useMemo<{ song: LaneSong; placed: Note[]; looseNotes: Note[] }>(() => {
     const placed: Note[] = [];
     const list: LaneNote[] = [];
     const loose: LaneSong['loose'] = [];
+    const looseNotes: Note[] = [];
     for (const n of notes) {
       const spot = fingered.spots.get(n);
       if (spot) {
@@ -144,6 +149,7 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
           }
         });
         loose.push({ start: n.start, string });
+        looseNotes.push(n);
       }
     }
     const ends = new Float64Array(placed.length);
@@ -158,14 +164,17 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
     let max = -Infinity;
     for (let i = 0; i < ends.length; i++) reach[i] = max = Math.max(max, ends[i]);
     const stepOf = practice ? mapSteps(notes, practice.steps, (n) => practice.plays(n)).stepOf : null;
-    return {
+    const edited = fingered.edited;
+    const song: LaneSong = {
       notes: list,
       ends,
       reach,
       loose,
+      edited: edited?.size ? Uint8Array.from(placed, (n) => (edited.has(n) ? 1 : 0)) : null,
       pitches: Int16Array.from(placed, (n) => n.pitch),
       steps: stepOf ? Int32Array.from(placed, (n) => stepOf.get(n) ?? -1) : null,
     };
+    return { song, placed, looseNotes };
   }, [notes, fingered, groupStarts, inst, practice]);
   /** 和弦名稱（三個音以上的組認得出和弦才標；旋律沒有） */
   const allChords = useMemo(() => chordMarks(noteGroups(notes).map((grp) => ({ start: grp[0].start, pitches: grp.map((n) => n.pitch) }))), [notes]);
@@ -211,7 +220,7 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
   }, [judgements, section]);
 
   // 現在這一組、再來那一組（用說的）。等待模式看練習停在哪一組，其他看播放位置
-  const step = practice && !rhythm ? practice.current : null;
+  const step = practice && !rhythm && !peeking ? practice.current : null;
   const groupNow = lastAtOrBefore(groupStarts, step ? step.time + 1e-3 : position + 0.06);
   const say = (i: number) => {
     const grp = fingered.groups[i];
@@ -287,6 +296,7 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
       still: !!reduceMotion?.matches,
       bar: old?.bars === bars ? old.bar : -1,
       turnedAt: -Infinity,
+      drawn: new Float32Array(song.notes.length).fill(NaN),
     };
     // position、waiting 每次畫之前會補上，不用列在這裡
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -368,6 +378,15 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
     [],
   );
 
+  const pick = (e: ReactMouseEvent<HTMLCanvasElement>) => {
+    const s = scene.current;
+    if (!s || !onPick) return;
+    const box = e.currentTarget.getBoundingClientRect();
+    const i = laneHit(s, e.clientX - box.left, e.clientY - box.top);
+    const note = i >= 0 ? placed[i] : i < -1 ? looseNotes[-2 - i] : undefined;
+    if (note) onPick(note);
+  };
+
   const judgeRoom = hitX - rows.digit * 0.36 - laneGutter(size.w) - 8;
   const style = useMemo(
     () =>
@@ -395,7 +414,8 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
       data-tuning={lowG ? 'low-g' : undefined}
     >
       <div className="tab-lane-stage" ref={stageRef}>
-        <canvas ref={canvasRef} role="img" aria-label={laneLabel(instrument, showFingers)} />
+        {/* 用鍵盤的人從「改指法」按鈕進去，一樣能選每個音 */}
+        <canvas ref={canvasRef} onClick={onPick && pick} style={onPick && { cursor: 'pointer' }} role="img" aria-label={laneLabel(instrument, showFingers)} />
         <JudgeCard wordRef={wordRef} deltaRef={deltaRef} />
       </div>
       <Say now={nowSay} next={nextSay} last={groupNow >= 0 && groupNow === groupStarts.length - 1} />
@@ -408,6 +428,7 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
         showFingers={showFingers}
         toggleRef={toggleRef}
         compact={compact}
+        canPick={!!onPick}
       />
     </div>
   );
@@ -457,7 +478,7 @@ const Say = memo(function Say({ now, next, last }: { now: { pos: string; finger:
   );
 });
 
-const LaneFoot = memo(function LaneFoot({ on, score, combo, accuracy, bySection, showFingers, toggleRef, compact }: {
+const LaneFoot = memo(function LaneFoot({ on, score, combo, accuracy, bySection, showFingers, toggleRef, compact, canPick }: {
   on: boolean;
   score: string;
   combo: number;
@@ -466,6 +487,7 @@ const LaneFoot = memo(function LaneFoot({ on, score, combo, accuracy, bySection,
   showFingers: boolean;
   toggleRef: React.RefObject<() => void>;
   compact: boolean;
+  canPick: boolean;
 }) {
   return (
     <div className="tab-lane-bar">
@@ -488,6 +510,7 @@ const LaneFoot = memo(function LaneFoot({ on, score, combo, accuracy, bySection,
       {!compact && (
         <span className="tab-lane-tools">
           <span className="tab-lane-hint" aria-hidden="true">
+            {canPick && '點數字可以換位置，◆＝改過。'}
             {showFingers ? '小圓＝手指（程式推算）' : '數字＝第幾品，0＝空弦'}
           </span>
           <button type="button" className="tab-lane-fingers" aria-pressed={showFingers} onClick={() => toggleRef.current()}>

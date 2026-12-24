@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `/midi` lists the demo and My songs, opens a MIDI file and links to the full library. The back button still goes one step back after switching.
   - `/chords/play` lists your chord sheets and the demo songs. Before, changing songs meant going back to `/chords`.
   - A search box appears when there are more than eight songs.
+- **Check whether a TAB is playable and change where a note is played (`/tab`, guitar and ukulele).** The 「改指法」 (change fingering) button is there before you start and while paused; tapping a number on the TAB opens that note.
+  - **The check** reports notes with no place to play them, two notes on one string, stretches too wide for a hand and position jumps too fast for the current speed. The button then reads, for example, 「3 處不好按」 (3 spots are hard to play) and lists them by kind and bar.
+  - **Changing a place** lists every string and fret with the same pitch, playable ones first. If another note is on that string, both moves are shown and made together. Finger numbers and positions are worked out again; other notes stay where they are. Changed notes carry a ◆. Undo, reset one note or reset all.
+  - Works for MIDI files, My songs, the demo and TAB files. Changes stay on this device (`yt2midi.tabPlaces`), separately for each instrument, tuning, method and transposition. Practice records are unaffected.
 - **Chord sheets are checked while you edit them** (`/chords/edit`, guitar and ukulele). 「檢查」 (check) under the preview runs in the browser, without AI or network.
   - It points out chords that are probably missing or have an extra "m" (one or two `E` in a song in G that uses `Em7` everywhere else), chords the site cannot read, and a repeat written as a comment (`x2`) that would be played once. Most have a one-tap fix that can be undone.
   - Missing key, tempo and section labels are gentle hints. Borrowed chords, secondary dominants and key changes are left alone; when unsure it says nothing.

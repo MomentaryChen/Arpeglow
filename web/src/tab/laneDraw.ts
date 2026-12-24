@@ -64,6 +64,8 @@ export interface LaneSong {
   /** 每個音屬於練習的第幾組，不用彈的是 -1；沒在練是 null */
   steps: Int32Array | null;
   pitches: Int16Array;
+  /** 使用者自己換過位置的音（tabPlaces.ts）；一個都沒有是 null */
+  edited: Uint8Array | null;
   /** 跟同時的音一起按不下去的音：放在最接近的弦上，用 ✕ 標 */
   loose: { start: number; string: number }[];
 }
@@ -98,6 +100,8 @@ export interface LaneScene {
   /** 現在這一小節（用來知道什麼時候翻到下一小節） */
   bar: number;
   turnedAt: number;
+  /** 上一格每個音實際畫在哪個 x（停在判定線上的跟照時間算的不一樣）；沒畫是 NaN。點音符時用，畫的時候填 */
+  drawn: Float32Array;
 }
 
 const TAU = Math.PI * 2;
@@ -240,6 +244,7 @@ export function paintLane(g: CanvasRenderingContext2D, s: LaneScene, now: number
   g.textBaseline = 'alphabetic';
 
   // 延音先畫（在所有品數下面）
+  s.drawn.fill(NaN);
   const first = firstReach(song.reach, tLeft);
   for (let i = first; i < notes.length; i++) {
     const n = notes[i];
@@ -295,6 +300,7 @@ export function paintLane(g: CanvasRenderingContext2D, s: LaneScene, now: number
     // 走過判定線的往左淡出，不會撞到弦號
     if (x < hitX) alpha *= Math.max(0, Math.min(1, (x - gutter - fz * 0.2) / Math.max(1, (hitX - gutter) * 0.45)));
     if (alpha <= 0.02) continue;
+    s.drawn[i] = x;
     if (x === hitX && (target || sounding) && (fit.next[i] < 0 || (notes[fit.next[i]].start - s.position) * pps > fz * 1.6)) fz = Math.min(fz * 1.12, digit * 1.05);
 
     const y = (base - n.string * gap);
@@ -323,6 +329,18 @@ export function paintLane(g: CanvasRenderingContext2D, s: LaneScene, now: number
     g.font = digitFont(size);
     g.fillText(num(n.fret), x, y + size * 0.355);
 
+    if (song.edited?.[i]) {
+      // 使用者換過位置的音：左上角一個實心菱形（形狀，不是只用顏色）
+      const r = Math.max(4.5, fz * 0.09);
+      const ex = x - fz * digitHalf(n.fret) - r * 0.6;
+      const ey = y - Math.min(fz * 0.36, gap * 0.4);
+      g.beginPath();
+      g.moveTo(ex, ey - r);
+      g.lineTo(ex + r, ey);
+      g.lineTo(ex, ey + r);
+      g.lineTo(ex - r, ey);
+      g.fill();
+    }
     if (fit.badge[i]) {
       const r = badgeR(fz);
       const bx = x + fz * badgeX(n.fret);
@@ -419,4 +437,29 @@ export function paintLane(g: CanvasRenderingContext2D, s: LaneScene, now: number
     else g.fillText(label[1], small ? 17 : 19, y + 5);
   }
   return moving;
+}
+
+/**
+ * 點在跑道的 (x, y) 上是哪個音：先找那根弦附近（至少 44 px 見方）最近的一個。
+ * 回傳 song.notes 的索引；按不下去的音（✕）是 -2 - loose 的索引；沒點到是 -1
+ */
+export function laneHit(s: LaneScene, x: number, y: number): number {
+  const { top, gap } = s.rows;
+  const base = top + (s.strings - 1) * gap;
+  const reachY = Math.max(22, gap / 2);
+  let best = -1;
+  let near = Infinity;
+  const consider = (i: number, nx: number, string: number, half: number) => {
+    const dx = Math.abs(x - nx);
+    const dy = Math.abs(y - (base - string * gap));
+    if (!(dx <= Math.max(22, half)) || dy > reachY || nx < s.gutter) return;
+    const d = dx + dy * 2;
+    if (d < near) {
+      near = d;
+      best = i;
+    }
+  };
+  s.song.notes.forEach((n, i) => consider(i, s.drawn[i], n.string, s.fit.size[i] * 0.6));
+  s.song.loose.forEach((n, i) => consider(-2 - i, s.hitX + (n.start - s.position) * s.pxPerSec, n.string, 22));
+  return best;
 }
