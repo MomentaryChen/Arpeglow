@@ -147,7 +147,11 @@ export function PlayerPicker({ players, compact }: { players: PlayersState; comp
           onChange={(e) => setName(e.target.value)}
           placeholder="暱稱（可留空，勿填真實姓名）"
           aria-label="練習人暱稱"
-          onKeyDown={(e) => e.key === 'Escape' && setEditing(null)}
+          onKeyDown={(e) => {
+            if (e.key !== 'Escape') return;
+            e.preventDefault(); // 只取消改名，不要連練習也結束（escape.tsx）
+            setEditing(null);
+          }}
         />
         <button className="btn small" type="submit">
           {editing === 'add' ? '新增' : '儲存'}
