@@ -87,7 +87,6 @@ export function PianoInputChooser({ current, onChoose, onCancel }: { current: Pi
         if (source === 'device') choose('midi');
         else if (source === 'mic' && micArmedRef.current) choose('mic');
       }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
 
