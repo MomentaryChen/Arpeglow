@@ -395,6 +395,60 @@ Practice time (400 days), goals and weak spots (60 chord songs, 60 TAB entries) 
 - Backing played through speakers can leak into the microphone; the page recommends headphones.
 - In first position the fret number and its finger badge are often the same digit.
 
+## Starter courses (「入門課程」)
+
+A graded set of built-in songs for each instrument, for people who have no sheet yet. The lessons are listed in order in the piano library (`/midi`) and on the guitar and ukulele practice page (`/chords`), with the finished ones and the next one marked; none is locked. A lesson opens in the normal practice page through `?lesson=<id>` on `/midi`, `/tab` or `/chords/play`, so every practice feature works on it. An open lesson is not saved to My songs.
+
+**When a lesson is done.** One judged run from the first note to the last, at any speed:
+
+| Practice | Threshold |
+|---|---|
+| Wait mode (`/midi`, `/tab`) | 80% accuracy |
+| Rhythm mode (`/midi`, `/tab`) | 70% on time |
+| Chord play-along with the microphone | 60% of chord changes on time (missed ones count against you) |
+
+Looped sections and runs that start in the middle do not count, and piano lessons with two hands need both. Piano runs with the on-screen or computer keyboard are trials, as elsewhere on the site, so they do not complete a lesson. Clicking the fretboard in TAB wait mode does count, because the site already keeps scores for it. The microphone hears when a chord is strummed, not whether it is the right chord. Progress (`yt2midi.courseProgress`) stays in this browser and is not synced.
+
+**Tunes and sources.** Everything is in the public domain and arranged in code for this site; no third-party MIDI or sheet files are used.
+
+| # | Piano | Teaches | Source |
+|---|---|---|---|
+| 1 | Hot Cross Buns | Right hand, three notes | English traditional (18th-century street cry) |
+| 2 | Mary Had a Little Lamb | Right hand, five-finger position | American traditional (19th century) |
+| 3 | Lightly Row | Left hand, five-finger position | German folk tune “Hänschen klein” |
+| 4 | Frère Jacques | Hands take turns | French traditional round (18th century) |
+| 5 | Jingle Bells (chorus) | Hands together, one long left-hand note per bar | James Lord Pierpont (1822–1893), 1857 |
+| 6 | Twinkle Twinkle Little Star | Two left-hand notes per bar | French tune “Ah ! vous dirai-je, maman” (published 1761) |
+| 7 | London Bridge | Dotted rhythm, two-note chords | English traditional (18th century) |
+| 8 | Au clair de la lune | G major, broken chords | French folk song (18th century) |
+| 9 | O du lieber Augustin | 3/4 waltz bass, right hand shifts | Austrian folk song (17th–18th century) |
+| 10 | Minuet in G (first half) | A left-hand melody of its own | Christian Petzold (1677–1733), Notebook for Anna Magdalena Bach, 1725 |
+
+| # | Guitar | Teaches | Source |
+|---|---|---|---|
+| 1 | Drunken Sailor | Em, D; one downstroke per beat | Traditional sea shanty (early 19th century) |
+| 2 | London Bridge | G, D | English traditional (18th century) |
+| 3 | Silent Night | G, C, D in 3/4 | Franz Xaver Gruber (1787–1863), 1818; English words John Freeman Young (1820–1885) |
+| 4 | Red River Valley | G, C, D; folk strum | North American traditional (19th century) |
+| 5 | Wayfaring Stranger | Em, Am, C, G, D; waltz strum | American traditional (19th century) |
+| 6 | Frère Jacques (TAB) | First melody, strings 1–4 | French traditional round (18th century) |
+| 7 | Brahms' Lullaby (TAB) | Long 3/4 melody | Johannes Brahms (1833–1897), Op. 49 No. 4, 1868 |
+| 8 | Greensleeves (TAB) | Dotted rhythm, minor-key sharps | English traditional (16th century) |
+
+| # | Ukulele | Teaches | Source |
+|---|---|---|---|
+| 1 | Mary Had a Little Lamb | C, G7; one downstroke per beat | American traditional; words Sarah Josepha Hale (1788–1879), 1830 |
+| 2 | Jingle Bells (chorus) | Adds F | James Lord Pierpont (1822–1893), 1857 |
+| 3 | Auld Lang Syne | Adds Am; two chords in a bar | Scottish traditional; words Robert Burns (1759–1796) |
+| 4 | Amazing Grace | Waltz strum in 3/4 | Tune “New Britain” (published 1829); words John Newton (1725–1807) |
+| 5 | She'll Be Coming 'Round the Mountain | Folk strum, faster | American traditional (19th century) |
+| 6 | Lightly Row (TAB) | First melody | German folk tune “Hänschen klein” |
+| 7 | Auld Lang Syne (TAB) | Dotted rhythm, up to fret 5 | Scottish traditional (18th century) |
+
+**Code**: `packages/midi-core/src/course*.ts` (lessons, note notation, completion rules and progress, with tests for bar lengths, key, range and hand overlap) and `web/src/course/`. The hash of a lesson's MIDI file is the key of its practice scores, so do not change the notes of a published lesson; a test pins the hashes.
+
+**Known limits**: nobody has played these arrangements on a real instrument yet. They were checked by unit tests and simulated input only.
+
 ## Mini drills (`/drills`)
 
 「小練習」 (mini drills) needs no song: each drill takes about two minutes and ends with a score and what to do next. The page follows the instrument switcher and has no mode notice. Piano opens it from the bar on the home page, guitar and ukulele from a card on the 「練習」 (practice) page, `/chords`. The drill in progress is in the URL (`/drills?d=notes&l=treble`), so the back button returns to the list.

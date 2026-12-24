@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Starter courses: 「入門課程」, a graded path of built-in songs for each instrument.** Ten piano lessons (right hand, left hand, then both), eight for guitar (five strumming, three TAB melodies) and seven for ukulele (five sing-and-strum, two TAB melodies). They are listed in order in the piano library (`/midi`) and on the guitar and ukulele practice page (`/chords`), with the finished lessons and the next one marked. No lesson is locked.
+  - Lessons open in the normal practice pages (`/midi?lesson=<id>`, `/tab?lesson=<id>`, `/chords/play?lesson=<id>`), so wait and rhythm modes, looping, fingering and practice scores work as with any song.
+  - A lesson is done after one judged run from start to finish: 80% accuracy in wait mode, 70% on time in rhythm mode, or 60% of chord changes on time with the microphone. Any speed counts. Piano runs with the on-screen or computer keyboard are trials and do not count.
+  - Progress stays on this device (`yt2midi.courseProgress`) and is not synced.
+  - `/midi` downloads about 11 kB more (gzipped) because the piano library lists the lessons; its size budgets go from 259 to 264 kB, and from 400 to 414 kB with the staff. `/tab` and `/chords/play` download the lessons only when one is opened.
+  - All tunes are in the public domain and arranged for this site; sources are in the README and on the page. Nobody has played the arrangements on a real instrument yet.
 - **Daily goal, progress curve and "what to practise today" on the practice records page** (`/practice`), separately for piano, guitar and ukulele.
   - **「今天練了多久」 (how long you practised today)** counts practice time towards a daily goal (10 minutes by default, 5 to 60 minutes or off), with the streak of days that met it and the last 7 days. Changing the goal affects today, not past days.
   - Only time spent practising counts: not pauses, previews, 「試聽」 (listen) or 「只看不判定」 (watch only) on `/tab`. In piano and TAB practice, waiting more than 30 seconds without a note stops the clock. Piano trials on the on-screen or computer keyboard count as time, though they are still not scored.

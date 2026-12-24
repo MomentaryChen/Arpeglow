@@ -12,6 +12,7 @@ import { onSyncApplied } from '../sync/status';
 import { formatRelative } from '../format';
 import { findUrl } from '../searchEntry';
 import { Icon } from '../components/Icon';
+import { ChordCourseSection } from '../course/ChordCourseSection';
 import './chordLibrary.css';
 
 // 紙上的示範譜是裝飾：另外打包，不擋住這一頁
@@ -134,6 +135,8 @@ export function ChordHubPage({ profile }: { profile: InstrumentProfile }) {
           <TabPathCard variant="pair" />
         </div>
       )}
+
+      {kind && <ChordCourseSection key={kind} instrument={kind} />}
 
       {kind && <DrillsCard instrument={kind} />}
 

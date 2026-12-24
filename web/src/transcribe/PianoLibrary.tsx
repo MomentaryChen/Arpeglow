@@ -1,6 +1,8 @@
 import { useRef, useState, type DragEvent } from 'react';
 import type { SongMeta } from '@arpeglow/midi-core/songLibrary';
 import { MAX_MIDI_BYTES } from '@arpeglow/midi-core/midiFile';
+import type { Lesson } from '@arpeglow/midi-core/course';
+import { CourseSection } from '../course/CourseSection';
 import { Link } from '../router';
 import { pianoSearchUrl } from '../searchEntry';
 import './pianoLibrary.css';
@@ -25,6 +27,8 @@ export interface PianoLibraryProps {
   onPin: (s: SongMeta) => void;
   onDelete: (s: SongMeta) => void;
   onFile: (f: File) => void;
+  /** 打開入門課程的一課 */
+  onLesson: (l: Lesson) => void;
   /** 打開「接琴與錄音」 */
   onDevices: () => void;
   recording: boolean;
@@ -36,6 +40,9 @@ const hasFile = (e: DragEvent) => e.dataTransfer.types.includes('Files');
 export function PianoLibrary(p: PianoLibraryProps) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
+  // 還沒有自己的曲子：課程排在「我的曲子」前面；有了就放後面，不把曲子擠下去
+  const beginner = p.available !== null && p.songs.length === 0;
+  const course = <CourseSection key="course" instrument="piano" onOpen={p.onLesson} />;
   return (
     <div
       className={`pf-library${over ? ' over' : ''}`}
@@ -111,7 +118,10 @@ export function PianoLibrary(p: PianoLibraryProps) {
         </button>
       )}
 
+      {beginner && course}
       <PianoSongGrid songs={p.songs} available={p.available} currentKey={p.currentKey} onOpen={p.onOpen} onPin={p.onPin} onDelete={p.onDelete} />
+
+      {!beginner && course}
 
       <p className="pf-library-note">
         {p.synced ? '曲子在你的瀏覽器裡讀取，私人同步到你的帳號，只有你看得到。' : '曲子只在這個瀏覽器裡讀取與儲存，不會上傳；清除瀏覽器資料或換瀏覽器就看不到。'}

@@ -79,11 +79,15 @@ function listenFromSearch(search: string): boolean {
   return new URLSearchParams(search).get('listen') === '1';
 }
 
+/** 入門課程練完的結果；打開課程才下載 */
+type LessonResultView = typeof import('../course/LessonRun').ChordLessonResult | undefined;
+
 /** /chords/play：和弦跟彈 */
 export default function ChordPlayPage() {
   const search = useSearch();
   const ref = useMemo(() => sourceFromSearch(search), [search]);
   const [result, setResult] = useState<ResolveResult | null>(null);
+  const lessonView = useRef<LessonResultView>(undefined);
   /** 剛從「換一首」選單換過來：焦點放到新曲子的曲名 */
   const switched = useRef(false);
   const onSwitch = useCallback(() => {
@@ -98,7 +102,13 @@ export default function ChordPlayPage() {
   useEffect(() => {
     let live = true;
     setResult(null);
-    resolveSource(ref).then((r) => {
+    resolveSource(ref).then(async (r) => {
+      // 入門課程：成績那一塊先載好，彈完才不用等（也不會因為斷線顯示不出來）
+      if (r.status === 'ok' && r.source.lesson) {
+        const view = await import('../course/LessonRun').catch(() => null);
+        if (view) lessonView.current = view.ChordLessonResult;
+        else r = { status: 'offline' };
+      }
       if (!live) return;
       setResult(r);
       // 「最近看過」：示範曲或我的和弦譜
@@ -120,7 +130,7 @@ export default function ChordPlayPage() {
 
   if (!result) return <div className="cp-root"><div className="cp-desk" aria-hidden="true" /><div className="empty">載入和弦譜…</div></div>;
   if (result.status === 'ok')
-    return <Player key={`${result.source.kind}:${result.source.id}`} source={result.source} initialListen={listenFromSearch(search)} initialChange={changeFromSearch(search)} onSwitch={onSwitch} />;
+    return <Player key={`${result.source.kind}:${result.source.id}`} source={result.source} LessonResult={lessonView.current} initialListen={listenFromSearch(search)} initialChange={changeFromSearch(search)} onSwitch={onSwitch} />;
   return <PlayMessage result={result} />;
 }
 
@@ -128,6 +138,8 @@ function PlayMessage({ result }: { result: Exclude<ResolveResult, { status: 'ok'
   const [title, body] =
     result.status === 'unknownDemo'
       ? ['找不到這首示範曲', `網址裡的示範曲「${result.id}」不存在，可能是連結打錯了。`]
+      : result.status === 'offline'
+        ? ['這一課下載不了', '請檢查網路，再重新整理頁面。']
       : result.status === 'missing'
         ? ['找不到這份和弦譜', '這台裝置上沒有這份和弦譜。和弦譜只存在當初貼上它的瀏覽器裡，可能已經刪掉，或是在別的裝置上。']
         : result.status === 'unavailable'
@@ -159,7 +171,7 @@ interface Display {
   countIn: number | null;
 }
 
-function Player({ source, initialListen, initialChange, onSwitch }: { source: PlayableSource; initialListen: boolean; /** 從「今天練什麼」連過來：先循環換到第幾個和弦 */ initialChange: number | null; /** 從「換一首」選單換到別首 */ onSwitch: () => void }) {
+function Player({ source, LessonResult, initialListen, initialChange, onSwitch }: { source: PlayableSource; LessonResult: LessonResultView; initialListen: boolean; /** 從「今天練什麼」連過來：先循環換到第幾個和弦 */ initialChange: number | null; /** 從「換一首」選單換到別首 */ onSwitch: () => void }) {
   const { profile } = useInstrument();
   // 譜的原文：「這一段每個和弦幾拍」會改它（存回我的和弦譜）
   const [text, setText] = useState(source.text);
@@ -173,12 +185,16 @@ function Player({ source, initialListen, initialChange, onSwitch }: { source: Pl
   };
 
   const [settings, setSettings] = useState<WebPlaySettings>(loadWebSettings);
-  const updateSettings = (patch: Partial<WebPlaySettings>) =>
+  /** 入門課程：先用這一課建議的刷法；使用者自己選了刷法就照選的 */
+  const [lessonStrum, setLessonStrum] = useState(source.lesson?.strum);
+  const updateSettings = (patch: Partial<WebPlaySettings>) => {
+    if (patch.patterns) setLessonStrum(undefined);
     setSettings((s) => {
       const next = { ...s, ...patch };
       saveWebSettings(next);
       return next;
     });
+  };
 
   // 試聽：只聽和弦伴奏，不練習。不數預備拍、和弦聲一定開著、節拍器預設關（只在這次有效，不存）
   const [listening, setListening] = useState(initialListen);
@@ -199,7 +215,7 @@ function Player({ source, initialListen, initialChange, onSwitch }: { source: Pl
   const den = base.meta.time?.den ?? 4;
   const sigKey = `${beatsPerBar}/${den}`;
   const patterns = useMemo(() => strumPatterns(beatsPerBar, den), [beatsPerBar, den]);
-  const patternId = settings.patterns[sigKey];
+  const patternId = lessonStrum ?? settings.patterns[sigKey];
   // 同一個物件才不會每次重畫都讓和弦聲重排
   const pattern = useMemo(() => strumPattern(patternId, beatsPerBar, den), [patternId, beatsPerBar, den]);
   const choices = useMemo(() => capoChoices(base, transpose, settings.simplify, instrument), [base, transpose, settings.simplify, instrument]);
@@ -214,6 +230,8 @@ function Player({ source, initialListen, initialChange, onSwitch }: { source: Pl
   const [review, setReview] = useState<RunReview | null>(null);
   /** 開了麥克風卻沒有結果可看的原因 */
   const [runNote, setRunNote] = useState<string | null>(null);
+  /** 入門課程：剛彈完的這一輪算不算完成這一課 */
+  const [lessonRun, setLessonRun] = useState<{ mic: boolean; events: number; results: RunReview['results'] } | null>(null);
   const bus = useRef<FrameBus>(null);
   bus.current ??= new FrameBus();
   const [display, setDisplay] = useState<Display>({ beat: 0, countIn: null });
@@ -359,7 +377,7 @@ function Player({ source, initialListen, initialChange, onSwitch }: { source: Pl
     const key = sourceKey(source.kind === 'sheet' ? { sheetId: source.id } : { demoId: source.id });
     logPractice((l) => l.saveChordSpots(instrument, key, chords, run.results));
   };
-  const sessionEnd = () => {
+  const sessionEnd = (toEnd = false) => {
     sessionPause();
     const s = session.current;
     session.current = null;
@@ -372,6 +390,8 @@ function Player({ source, initialListen, initialChange, onSwitch }: { source: Pl
     if (mic && heard) saveWeakSpots(run);
     setReview(mic && heard ? run : null);
     setRunNote(!mic || heard ? null : listener.calibration ? '這一輪沒有聽到你刷弦，所以沒有判定。靠近麥克風一點再試一次。' : '還沒校準延遲，所以這一輪沒有判定。');
+    // 換和弦有幾個、判到幾個（results）決定是不是整首；用別的樂器彈的不記進課程
+    if (toEnd && source.lesson?.instrument === instrument) setLessonRun({ mic, events: events.length, results: run.results });
     const record = {
       ...(source.kind === 'sheet' ? { sheetId: source.id } : { demoId: source.id }),
       title: source.title || '未命名的和弦譜',
@@ -393,7 +413,7 @@ function Player({ source, initialListen, initialChange, onSwitch }: { source: Pl
       .then((saved) => saved && notifyPracticeChange())
       .catch((e) => console.warn('[chord-practice] save failed', e));
   };
-  sessionEndRef.current = () => sessionEnd();
+  sessionEndRef.current = sessionEnd;
   const sessionEndLatest = useRef(sessionEnd);
   sessionEndLatest.current = sessionEnd;
   useEffect(() => {
@@ -459,6 +479,7 @@ function Player({ source, initialListen, initialChange, onSwitch }: { source: Pl
     setFinished(false);
     setReview(null);
     setRunNote(null);
+    setLessonRun(null);
     setDialog(null);
     setStageOpen(true);
     let start = finished ? 0 : Math.max(0, Math.floor(engine.position() + 1e-6));
@@ -993,7 +1014,7 @@ function Player({ source, initialListen, initialChange, onSwitch }: { source: Pl
         {source.title || '未命名的和弦譜'}
       </h1>
       <p className="cp-sub">
-        {source.kind === 'demo' ? '示範曲・' : ''}
+        {source.lesson ? '入門課程・' : source.kind === 'demo' ? '示範曲・' : ''}
         {key ? `${key} 調・` : ''}
         {beatsPerBar}/{den} 拍・{INSTRUMENT_LABEL[instrument]}
         {capo ? `・移調夾第 ${capo} 格${capoChoice?.shapeKey ? `（按 ${capoChoice.shapeKey} 調）` : ''}` : ''}
@@ -1003,8 +1024,10 @@ function Player({ source, initialListen, initialChange, onSwitch }: { source: Pl
           編輯
         </Link>
       )}
+      {source.lesson && <p className="cp-hint">{source.lesson.teaches}</p>}
     </header>
   );
+  const lessonResult = finished && source.lesson && lessonRun && LessonResult && <LessonResult lesson={source.lesson} run={lessonRun} />;
   const actions = (
     <>
       <button type="button" className="cp-go" onClick={again} data-testid="cp-again">
@@ -1145,6 +1168,7 @@ function Player({ source, initialListen, initialChange, onSwitch }: { source: Pl
           <section className="cp-paper cp-result" aria-label="這一輪的結果" data-testid="cp-after">
             {head}
             <div className="cp-result-side">
+              {lessonResult}
               <p className="cp-counts" data-testid="cp-last-run">
                 {(['onTime', 'early', 'late', 'missed'] as const).map((v) => (
                   <span key={v} data-count={v}>
@@ -1201,6 +1225,7 @@ function Player({ source, initialListen, initialChange, onSwitch }: { source: Pl
             <p className="cp-status" role="status" data-testid="cp-status">
               {loop && !finished && !session.current ? `按開始就只${loopText}。` : status}
             </p>
+            {lessonResult}
             {view.invalid.length > 0 && (
               <p className="cp-warn" role="note" data-testid="cp-invalid">
                 有看不懂的和弦：{view.invalid.slice(0, 5).join('、')}
