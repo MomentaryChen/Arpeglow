@@ -103,7 +103,7 @@ for (const [size, viewport] of [['電腦', DESKTOP], ['手機', PHONE], ['手機
     test('/tab：練習台下面沒有選曲區；開關選單不動練習台，Esc 只關選單', async ({ page }) => {
       await setupStrings(page);
       await page.goto('/tab?demo=1');
-      await expect(tabTitle(page)).toHaveText(/歡樂頌/);
+      await expect(tabTitle(page)).toHaveText(/歡樂頌/, { timeout: 20_000 });
       await expect(page.locator('.tab-pick')).toHaveCount(0);
       await openAndClose(page, page.getByTestId('change-song'));
 
@@ -121,6 +121,7 @@ for (const [size, viewport] of [['電腦', DESKTOP], ['手機', PHONE], ['手機
       await mockPianoApi(page);
       await startAsPiano(page);
       await page.goto('/midi');
+      await expect(page.getByTestId('continue-song')).toBeVisible({ timeout: 20_000 });
       await continueSong(page, '歡樂頌');
       await expect(page.locator('.staff-svg svg').first()).toBeVisible({ timeout: 20_000 });
       await openAndClose(page, page.getByTestId('change-song'));
@@ -211,6 +212,11 @@ test('/tab：暫停時換一首，載好等你開始；檔案、我的曲子、�
   await expect(picker(page).getByTestId('tab-find-link')).toHaveAttribute('href', '/chords/find?q=mine');
   await expect(picker(page)).toContainText('請只開你有權使用的檔案');
 
+  await expect(picker(page)).toContainText('只存在這個瀏覽器，不會上傳');
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), picker(page).getByRole('button', { name: '開檔案' }).click()]);
+  await chooser.setFiles([]);
+  await expect(picker(page)).toBeVisible();
+
   // 打不開的檔案：原因寫在選單裡，原來的曲子還在
   await openTabFile(page, 'broken.gp5', Buffer.from('not a tab'));
   await expect(picker(page).getByRole('alert')).toBeVisible();
@@ -278,6 +284,43 @@ test('/midi：試聽中打開會先停；暫停時換一首到新的歌曲頁，
   await expect(page.getByTestId('song-title')).toHaveText('two-hands');
   await page.goBack();
   await expect(page.getByTestId('piano-library')).toBeVisible();
+});
+
+test('/tab：成績上打開選單，關掉後成績還在；換一首載好等你開始', async ({ page }) => {
+  await setupStrings(page);
+  await page.goto('/tab');
+  await openTabFile(page, 'two.mid', tinyMidi([60, 64]));
+  await page.getByTestId('tab-start').click();
+  const result = page.locator('.practice-result');
+  await expect(async () => {
+    const target = page.locator('.fretboard-cell.target');
+    if (!(await result.count()) && (await target.count())) await target.first().click({ force: true, timeout: 500 });
+    await expect(result).toContainText('練習完成', { timeout: 250 });
+  }).toPass({ timeout: 15_000 });
+  await openAndClose(page, page.getByTestId('change-song'));
+  await expect(result).toContainText('練習完成');
+  await expect(page.locator('.preview')).toHaveAttribute('data-string-phase', 'done');
+  await page.getByTestId('change-song').click();
+  await song(page, /歡樂頌/).click();
+  await expect(tabTitle(page)).toHaveText(/歡樂頌/);
+  await expect(page.locator('.preview')).toHaveAttribute('data-string-phase', 'ready');
+  await expect(page.locator('.player-bar .play')).toHaveAttribute('aria-label', '播放');
+});
+
+test('/chords/play：彈完之後換一首', async ({ page }) => {
+  await setupStrings(page);
+  await seedSheets(page, 1);
+  await page.goto('/chords/play?demo=twinkle');
+  await page.getByTestId('cp-play').click();
+  // 跳到最後一拍，等它彈完
+  await page.getByTestId('cp-seek').press('End');
+  await expect(page.getByTestId('cp-again')).toBeVisible({ timeout: 15_000 });
+  await openAndClose(page, page.getByTestId('change-song'));
+  await expect(page.getByTestId('cp-again')).toBeVisible();
+  await page.getByTestId('change-song').click();
+  await song(page, /練習曲 1/).click();
+  await expect(page.locator('.cp-title')).toHaveText('練習曲 1');
+  await expect(page.getByTestId('chord-play')).toHaveAttribute('data-playing', 'false');
 });
 
 test('/midi：成績上換一首；選單裡可以回曲庫', async ({ page }) => {

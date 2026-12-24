@@ -495,7 +495,12 @@ export default function TabPracticePage() {
         onDelete: () => void deleteSong(s),
       })),
       empty: libraryAvailable ? '轉好的曲子、在鋼琴模式開過的 MIDI 檔和錄音會出現在這裡。' : undefined,
-      note: libraryAvailable && <SongBackupActions />,
+      note: libraryAvailable && (
+        <>
+          <SongBackupActions />
+          <p>{synced ? '私人同步到你的帳號，只有你看得到。' : '只存在這個瀏覽器，不會上傳；清除瀏覽器資料或換瀏覽器就看不到。'}</p>
+        </>
+      ),
     },
   ];
 
