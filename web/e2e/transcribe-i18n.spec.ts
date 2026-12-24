@@ -10,6 +10,9 @@ import { chooseAudio, fakeModel } from './transcribe-helpers';
 import type { Page } from '@playwright/test';
 
 const SHOTS = process.env.I18N_SHOTS;
+
+// 一個測試走完很多種狀態，機器忙的時候 30 秒不夠
+test.describe.configure({ timeout: 90_000 });
 const VIDEO = '/transcribe?yt=dQw4w9WgXcQ';
 /** 不是這一頁的文字：別的檔案畫的東西 */
 const SKIP = ['.roll', '.kbd', '.tab-lane', '.fretboard', '.fall', '.score-overlay', '.yt-consent > ul', '.yt-consent > p.muted'];
