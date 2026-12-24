@@ -13,6 +13,7 @@ import {
   type OutputLike,
   type StorageLike,
 } from './midiDevice.ts';
+import { Recorder } from './recording.ts';
 
 describe('parseMidiMessage', () => {
   test('note on / off，velocity 換成 0–1', () => {
@@ -255,5 +256,77 @@ describe('MidiHub 輸入來源', () => {
     hub.handle([0x80, 60, 0], 2, 'screen');
     assert.deepEqual([...hub.getSnapshot().sounding], [64]);
     assert.deepEqual(got, ['screen:noteon', 'device:noteon', 'screen:noteoff']);
+  });
+});
+
+describe('MidiHub 通知次數（每次通知都可能重畫畫面）', () => {
+  function setup() {
+    const a = fakeInput('a');
+    const access = fakeAccess([a], []);
+    const hub = new MidiHub(memStorage(), 'idle');
+    hub.attach(access);
+    let renders = 0;
+    hub.subscribe(() => renders++);
+    const send = (...msgs: number[][]) => msgs.forEach((d) => a.onmidimessage!({ data: new Uint8Array(d), timeStamp: 0 }));
+    return { hub, access, a, send, renders: () => renders };
+  }
+
+  test('彈琴時 getDevices 是同一個物件；插拔時換新的', () => {
+    const { hub, access, send, renders } = setup();
+    const before = hub.getDevices();
+    send([0x90, 60, 90], [0x90, 64, 90], [0x90, 67, 90], [0x80, 60, 0], [0x80, 64, 0], [0x80, 67, 0], [0xb0, 64, 127], [0xb0, 64, 0]);
+    assert.equal(renders(), 8);
+    assert.equal(hub.getDevices(), before);
+    access.plug(fakeInput('b'));
+    assert.notEqual(hub.getDevices(), before);
+    assert.equal(hub.getDevices().inputs.length, 2);
+  });
+
+  test('踩著踏板放開鍵、再按已經延住的鍵：響著的鍵沒變就不通知，事件照樣送出', () => {
+    const { hub, send, renders } = setup();
+    let events = 0;
+    hub.onInput(() => events++);
+    send([0xb0, 64, 127], [0x90, 60, 90]);
+    const sounding = hub.getSnapshot().sounding;
+    assert.equal(renders(), 2);
+    send([0x80, 60, 0], [0x90, 60, 90], [0x90, 60, 0]);
+    assert.equal(renders(), 2);
+    assert.equal(hub.getSnapshot().sounding, sounding);
+    assert.equal(events, 5);
+    send([0xb0, 64, 0]);
+    assert.equal(renders(), 3);
+    assert.equal(hub.getSnapshot().sounding.size, 0);
+  });
+
+  test('半踏板連續送 CC64：只有跨過 64 才通知', () => {
+    const { send, renders } = setup();
+    for (let v = 0; v < 128; v++) send([0xb0, 64, v]);
+    for (let v = 127; v >= 0; v--) send([0xb0, 64, v]);
+    assert.equal(renders(), 2);
+  });
+
+  test('拔掉或換裝置時，替還按著的鍵與踏板送出放開；沒按著就不送', () => {
+    const { hub, access, a, send } = setup();
+    const got: string[] = [];
+    hub.onInput((e) => got.push(e.type === 'noteoff' ? `off ${e.pitch}` : e.type === 'sustain' ? `pedal ${e.down}` : e.type));
+    send([0x90, 60, 90], [0x90, 64, 90], [0x80, 60, 0], [0xb0, 64, 127]);
+    got.length = 0;
+    access.unplug('a');
+    assert.deepEqual(got, ['pedal false', 'off 64']);
+    assert.equal(hub.getSnapshot().pedal, false);
+    access.plug(a);
+    access.unplug('a');
+    assert.equal(got.length, 2);
+  });
+
+  test('錄音中拔掉琴：按著的音在拔掉時結束，不會拖到停止錄音', () => {
+    const { hub, access, a } = setup();
+    const r = new Recorder();
+    hub.onInput((e, t) => r.event(e, t));
+    a.onmidimessage!({ data: new Uint8Array([0x90, 60, 90]), timeStamp: performance.now() });
+    access.unplug('a');
+    const { notes } = r.stop(performance.now() + 60_000);
+    assert.equal(notes.length, 1);
+    assert.ok(notes[0].duration < 30, `${notes[0].duration}`);
   });
 });

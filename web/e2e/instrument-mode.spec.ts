@@ -10,7 +10,17 @@ test.beforeEach(async ({ page }) => {
 });
 
 const nav = (page: Page) => page.getByRole('navigation', { name: '主要功能' });
+/** 右上角的樂器切換：每種樂器一格，都直接看得到 */
+const switcher = (page: Page) => page.getByRole('banner').getByRole('menubar', { name: '樂器' });
+const segment = (page: Page, name: string) => switcher(page).getByRole('menuitemradio', { name, exact: true });
+/** 放不下三格時才出現的選單按鈕 */
 const instrumentButton = (page: Page) => page.getByRole('button', { name: /^樂器：/ });
+
+/** 三格都在，而且只有目前的樂器是選取的 */
+async function expectCurrent(page: Page, current: string) {
+  await expect(switcher(page).getByRole('menuitemradio')).toHaveText(['鋼琴', '吉他', '烏克麗麗']);
+  for (const name of ['鋼琴', '吉他', '烏克麗麗']) await expect(segment(page, name)).toHaveAttribute('aria-checked', String(name === current));
+}
 
 async function expectNoMidi(page: Page) {
   await expect(page.locator('body')).not.toContainText('MIDI');
@@ -22,7 +32,7 @@ async function expectPianoNav(page: Page) {
   const links = nav(page).getByRole('link');
   await expect(links.nth(0)).toHaveText('練習');
   await expect(links.nth(1)).toHaveText('找曲子');
-  await expect(nav(page).getByRole('link', { name: '找曲子' })).toHaveAttribute('href', '/');
+  await expect(nav(page).getByRole('link', { name: '找曲子' })).toHaveAttribute('href', '/find');
   await expect(nav(page).getByRole('link', { name: '音檔轉 MIDI' })).toHaveAttribute('href', '/transcribe');
   await expect(nav(page).getByText('取得曲子')).toHaveCount(0);
 }
@@ -40,7 +50,7 @@ async function expectChordNav(page: Page) {
 test('沒選過：看到原本的鋼琴首頁，加上「你彈什麼？」', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1, name: /打開琴，\s*跟著彈/ })).toBeVisible();
-  await expect(instrumentButton(page)).toHaveAccessibleName('樂器：鋼琴，切換樂器');
+  await expectCurrent(page, '鋼琴');
   await expect(nav(page).getByRole('link', { name: '練習', exact: true })).toHaveAttribute('href', '/midi');
   await expect(nav(page).getByRole('link', { name: '練習紀錄' })).toBeVisible();
   await expectPianoNav(page);
@@ -64,7 +74,7 @@ test('選吉他：導覽列與首頁換成和弦模式，沒有任何 MIDI，重
   await page.getByRole('button', { name: '吉他' }).click();
 
   await expect(page.getByRole('heading', { level: 1, name: /拿起吉他，\s*跟著刷/ })).toBeVisible();
-  await expect(instrumentButton(page)).toHaveAccessibleName('樂器：吉他，切換樂器');
+  await expectCurrent(page, '吉他');
   await expect(page.locator('.app')).toHaveAttribute('data-mode', 'chords');
   await expectChordNav(page);
   await expect(page.getByRole('img', { name: /吉他 C 和弦/ })).toBeVisible();
@@ -97,29 +107,27 @@ test('選吉他：導覽列與首頁換成和弦模式，沒有任何 MIDI，重
   await expectNoMidi(page);
 });
 
-test('頂部選單：鍵盤可操作，換成烏克麗麗再換回鋼琴', async ({ page }) => {
+test('右上角的樂器切換：鍵盤可操作，換成烏克麗麗再換回鋼琴', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: '吉他' }).click();
   await expect(page.getByRole('heading', { level: 1, name: /拿起吉他/ })).toBeVisible();
 
-  // Esc 關閉並回到按鈕
-  await instrumentButton(page).click();
-  const menu = page.getByRole('menu', { name: '選擇樂器' });
-  await expect(menu).toBeVisible();
-  await expect(menu.getByRole('group', { name: '鍵盤' })).toBeVisible();
-  await expect(menu.getByRole('group', { name: '撥弦' })).toBeVisible();
-  await expect(menu.getByRole('menuitemradio', { name: '吉他' })).toHaveAttribute('aria-checked', 'true');
-  await expect(menu.getByRole('menuitemradio', { name: '吉他' })).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(menu).toHaveCount(0);
-  await expect(instrumentButton(page)).toBeFocused();
+  // Tab 只停在目前的樂器；左右鍵移動焦點，還不切換；頭尾相接
+  await expect(segment(page, '吉他')).toHaveAttribute('tabindex', '0');
+  await expect(segment(page, '鋼琴')).toHaveAttribute('tabindex', '-1');
+  await segment(page, '吉他').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(segment(page, '烏克麗麗')).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(segment(page, '鋼琴')).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(segment(page, '烏克麗麗')).toBeFocused();
+  await expectCurrent(page, '吉他');
 
-  // 下鍵打開，移到烏克麗麗按 Enter
-  await page.keyboard.press('ArrowDown');
-  await expect(menu).toBeVisible();
-  await page.keyboard.press('ArrowDown');
-  await expect(menu.getByRole('menuitemradio', { name: '烏克麗麗' })).toBeFocused();
+  // 按 Enter 才換，焦點留在這一格
   await page.keyboard.press('Enter');
+  await expectCurrent(page, '烏克麗麗');
+  await expect(segment(page, '烏克麗麗')).toBeFocused();
   await expect(page.getByRole('heading', { level: 1, name: /拿起烏克麗麗，\s*邊彈邊唱/ })).toBeVisible();
   await expect(page.getByRole('img', { name: /烏克麗麗 C 和弦/ })).toBeVisible();
   // 烏克麗麗：主要按鈕直接開示範曲，TAB 指彈只在下面提一行
@@ -128,8 +136,7 @@ test('頂部選單：鍵盤可操作，換成烏克麗麗再換回鋼琴', async
   await expectNoMidi(page);
 
   // 換回鋼琴：原本的首頁回來了，不再問「你彈什麼？」
-  await instrumentButton(page).click();
-  await page.getByRole('menuitemradio', { name: '鋼琴' }).click();
+  await segment(page, '鋼琴').click();
   await expect(page.getByRole('heading', { level: 1, name: /打開琴，\s*跟著彈/ })).toBeVisible();
   await expect(nav(page).getByRole('link', { name: '練習', exact: true })).toHaveAttribute('href', '/midi');
   await expectPianoNav(page);
@@ -142,33 +149,84 @@ test('頂部選單：鍵盤可操作，換成烏克麗麗再換回鋼琴', async
 
 test('在鋼琴專用的頁面換成吉他：回到吉他首頁，不留在 MIDI 頁面', async ({ page }) => {
   await page.goto('/midi');
-  await instrumentButton(page).click();
-  await page.getByRole('menuitemradio', { name: '吉他' }).click();
+  await segment(page, '吉他').click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('heading', { level: 1, name: /拿起吉他/ })).toBeVisible();
 });
 
 test('在練習紀錄換成吉他：兩種模式都有這一頁，留在 /practice 改看吉他的紀錄', async ({ page }) => {
   await page.goto('/practice');
-  await instrumentButton(page).click();
-  await page.getByRole('menuitemradio', { name: '吉他' }).click();
+  await segment(page, '吉他').click();
   await expect(page).toHaveURL(/\/practice$/);
   await expect(page.locator('.string-log')).toHaveAttribute('data-instrument', 'guitar');
   await expect(page.getByRole('complementary', { name: '練習模式提示' })).toHaveCount(0);
 });
 
-test('手機寬度 360px：選單整個在畫面內，選項至少 44px 高', async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 740 });
-  await page.goto('/');
+for (const width of [375, 360]) {
+  test(`手機寬度 ${width}px：三格都在右上角、整個在畫面內、至少 44px，各自的顏色不同`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 740 });
+    for (const path of ['/', '/midi', '/practice', '/privacy']) {
+      await page.goto(path);
+      await expect(switcher(page)).toBeVisible();
+      await expect(instrumentButton(page)).toHaveCount(0);
+      const colors = new Set<string>();
+      for (const item of await switcher(page).getByRole('menuitemradio').all()) {
+        const box = (await item.boundingBox())!;
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(box.width).toBeGreaterThanOrEqual(44);
+        expect(box.y).toBeLessThan(44);
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(width);
+        colors.add(await item.evaluate((e) => getComputedStyle(e, '::after').backgroundColor));
+      }
+      expect(colors.size).toBe(3);
+      // 整組貼著右邊
+      const box = (await switcher(page).boundingBox())!;
+      expect(width - (box.x + box.width)).toBeLessThan(40);
+    }
+  });
+}
+
+test('放不下三格時改用選單：鍵盤可操作，整個在畫面內，選項至少 44px 高；放寬後回到三格', async ({ page }) => {
+  await page.setViewportSize({ width: 220, height: 740 });
+  await page.goto('/practice');
+  await expect(instrumentButton(page)).toHaveAccessibleName('樂器：鋼琴，切換樂器');
+  await expect(switcher(page)).toHaveCount(0);
+
+  // Esc 關閉並回到按鈕
   await instrumentButton(page).click();
   const menu = page.getByRole('menu', { name: '選擇樂器' });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('group', { name: '鍵盤' })).toBeVisible();
+  await expect(menu.getByRole('group', { name: '撥弦' })).toBeVisible();
+  await expect(menu.getByRole('menuitemradio', { name: '鋼琴' })).toHaveAttribute('aria-checked', 'true');
+  await expect(menu.getByRole('menuitemradio', { name: '鋼琴' })).toBeFocused();
   const box = (await menu.boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
-  expect(box.x + box.width).toBeLessThanOrEqual(360);
+  expect(box.x + box.width).toBeLessThanOrEqual(220);
   for (const item of await menu.getByRole('menuitemradio').all()) {
     expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
-  // 點選單外面就關閉
-  await page.mouse.click(180, 600);
+  await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
+  await expect(instrumentButton(page)).toBeFocused();
+
+  // 點選單外面就關閉
+  await instrumentButton(page).click();
+  await page.mouse.click(110, 600);
+  await expect(menu).toHaveCount(0);
+
+  // 下鍵打開，移到吉他按 Enter
+  await instrumentButton(page).focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(menu).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.getByRole('menuitemradio', { name: '吉他' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.app')).toHaveAttribute('data-instrument', 'guitar');
+  await expect(instrumentButton(page)).toHaveAccessibleName('樂器：吉他，切換樂器');
+
+  await page.setViewportSize({ width: 375, height: 740 });
+  await expectCurrent(page, '吉他');
+  await expect(instrumentButton(page)).toHaveCount(0);
 });

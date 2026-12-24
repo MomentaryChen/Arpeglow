@@ -179,7 +179,7 @@ test('同時修改：A、B 改同一份 → 多一份「（衝突副本）」，
 
 test('我的曲子：A 開一個 MIDI 檔 → B 拿到同樣的 MIDI 內容', async () => {
   await open(A.page, '/midi', 'piano');
-  await A.page.locator('.song-picker .dropzone input[type=file]').setInputFiles({ name: `song-${RUN}.mid`, mimeType: 'audio/midi', buffer: SONG });
+  await A.page.getByTestId('midi-file').setInputFiles({ name: `song-${RUN}.mid`, mimeType: 'audio/midi', buffer: SONG });
   await expect.poll(async () => live(await serverItems(db, SUBJECT, 'song')).filter((i) => i.has_blob).length, { timeout: 20_000 }).toBe(1);
   const [song] = live(await serverItems(db, SUBJECT, 'song'));
   expect(song.data?.name).toBe(`song-${RUN}.mid`);
@@ -188,7 +188,7 @@ test('我的曲子：A 開一個 MIDI 檔 → B 拿到同樣的 MIDI 內容', as
   await open(B.page, '/midi', 'piano');
   await settled(B.page);
   await expect.poll(async () => (await localSongs(B.page)).find((s) => s.key === song.item_id)?.bytes ?? null).toBe(SONG.toString('base64'));
-  await expect(B.page.locator('.my-songs')).toContainText(`song-${RUN}`);
+  await expect(B.page.getByRole('region', { name: '我的曲子' })).toContainText(`song-${RUN}`);
 });
 
 test('TAB 檔：A 開檔 → B 列出（雲端），打開時才下載內容', async () => {

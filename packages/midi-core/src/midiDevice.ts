@@ -187,10 +187,15 @@ export interface HubSnapshot {
   pedal: boolean;
 }
 
+/** 只有裝置與連線狀態，沒有按鍵：按琴鍵時不會變，見 MidiHub.getDevices */
+export type DeviceSnapshot = Omit<HubSnapshot, 'sounding' | 'pedal'>;
+
 /** device = 實體琴（或開發用的模擬琴）；screen = 滑鼠 / 觸控 / 電腦鍵盤；mic = 麥克風單音 */
 export type InputSource = 'device' | 'screen' | 'mic';
 
 export type InputListener = (e: MidiEvent, timeStamp: number, source: InputSource) => void;
+
+const sameSet = (a: Set<number>, b: Set<number>) => a.size === b.size && [...a].every((x) => b.has(x));
 
 const portInfo = (p: PortLike): PortInfo => ({ id: p.id, name: p.name || p.manufacturer || p.id });
 
@@ -207,15 +212,21 @@ export class MidiHub {
   private inputListeners = new Set<InputListener>();
   private outputGoneListeners = new Set<() => void>();
   private snap: HubSnapshot;
+  /** 上一次裝置或連線狀態改變時的 snap；按鍵變化不換掉它 */
+  private devices: DeviceSnapshot;
 
   constructor(
     private storage: StorageLike | null,
     initial: HubStatus,
   ) {
     this.snap = { status: initial, error: null, inputs: [], outputs: [], inputId: null, outputId: null, sounding: new Set(), pedal: false };
+    this.devices = this.snap;
   }
 
   getSnapshot = (): HubSnapshot => this.snap;
+
+  /** 裝置與連線狀態。彈琴時一直是同一個物件：只看裝置的畫面用這個，才不會每按一個鍵就整頁重畫 */
+  getDevices = (): DeviceSnapshot => this.devices;
 
   subscribe = (fn: () => void): (() => void) => {
     this.listeners.add(fn);
@@ -236,7 +247,21 @@ export class MidiHub {
 
   private emit(patch: Partial<HubSnapshot>) {
     this.snap = { ...this.snap, ...patch };
+    this.devices = this.snap;
+    this.notify();
+  }
+
+  private notify() {
     for (const fn of this.listeners) fn();
+  }
+
+  /** 按鍵或踏板變了。畫面上看不出差別（踩著踏板放開鍵、按已經延住的鍵）就不通知 */
+  private emitKeys() {
+    const next = this.keys.sounding();
+    const sounding = sameSet(next, this.snap.sounding) ? this.snap.sounding : next;
+    if (sounding === this.snap.sounding && this.keys.pedal === this.snap.pedal) return;
+    this.snap = { ...this.snap, sounding, pedal: this.keys.pedal };
+    this.notify();
   }
 
   setStatus(status: HubStatus, error: string | null = null) {
@@ -274,8 +299,20 @@ export class MidiHub {
     if (p === this.input) return;
     if (this.input) this.input.onmidimessage = null;
     this.input = p;
+    this.releaseAll();
     if (this.keys.reset()) this.snap = { ...this.snap, sounding: new Set(), pedal: false };
     if (p) p.onmidimessage = (e) => this.handle(e.data, e.timeStamp);
+  }
+
+  /**
+   * 換裝置或拔掉時，還按著的鍵不會再有 note off：替它送出放開踏板與 note off，
+   * 練習的錯音才不會一直紅著、錄音裡的音也在這時結束。
+   */
+  private releaseAll() {
+    const now = performance.now();
+    const events: MidiEvent[] = [...this.keys.held.keys()].map((pitch) => ({ type: 'noteoff', pitch, channel: 0 }));
+    if (this.keys.pedal) events.unshift({ type: 'sustain', down: false, value: 0, channel: 0 });
+    for (const e of events) for (const fn of this.inputListeners) fn(e, now, 'device');
   }
 
   private bindOutput(p: OutputLike | null) {
@@ -312,6 +349,6 @@ export class MidiHub {
     if (!e) return;
     const changed = this.keys.apply(e);
     for (const fn of this.inputListeners) fn(e, timeStamp, source);
-    if (changed) this.emit({ sounding: this.keys.sounding(), pedal: this.keys.pedal });
+    if (changed) this.emitKeys();
   }
 }

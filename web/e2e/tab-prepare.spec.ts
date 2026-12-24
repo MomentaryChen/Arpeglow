@@ -92,7 +92,7 @@ test('吉他第一次：準備卡在舞台上面，按了才開麥克風；撥 6
   const card = page.getByTestId('prepare-card');
   await expect(card).toBeVisible();
   await expect(card).toHaveAttribute('data-instrument', 'guitar');
-  await expect(page.getByTestId('prepare-status-text')).toHaveText('🎤 麥克風關著');
+  await expect(page.getByTestId('prepare-status-text')).toHaveText('麥克風關著');
   await expect(page.locator('.tab-lane')).toBeVisible();
   await expect(page.locator('.light-trail')).toBeVisible();
   await expect(page.getByRole('group', { name: '吉他指板' })).toBeVisible();
@@ -112,7 +112,7 @@ test('吉他第一次：準備卡在舞台上面，按了才開麥克風；撥 6
   await tone(page, 82.41);
   await expect(page.getByTestId('prepare-level')).toHaveAttribute('data-on', 'true');
   await expect(page.getByTestId('prepare-tune')).toHaveAttribute('data-tune', 'in', { timeout: 10_000 });
-  await expect(page.getByTestId('prepare-status-text')).toHaveText('🎤 聽得到 · 已調音');
+  await expect(page.getByTestId('prepare-status-text')).toHaveText('聽得到 · 已調音');
   await tone(page, null);
   // 低了 40 音分：提醒開調音器
   await page.waitForTimeout(300);
@@ -127,7 +127,8 @@ test('吉他第一次：準備卡在舞台上面，按了才開麥克風；撥 6
   await expect(card).toHaveCount(0);
   await expect(page.getByRole('group', { name: '跟彈練習' })).toBeVisible({ timeout: 10_000 });
   await expect(page.locator('.practice-hint')).toBeVisible({ timeout: 10_000 });
-  // 上次不準：狀態燈提醒去調音
+  // 上次不準：暫停時提醒去調音
+  await page.locator('.player-bar .play').click();
   await expect(page.getByTestId('prepare-tune-reminder')).toHaveText('音不準，去調音');
 });
 
@@ -148,7 +149,7 @@ test('麥克風被拒：說明原因，選「只看不判定」照樣播放；�
   await page.locator('.player-bar .play').click();
 
   // 等待模式還是能開始（點指板彈）
-  await expect(page.getByTestId('tab-start')).toHaveText('▶ 開始練習（等待）');
+  await expect(page.getByTestId('tab-start')).toHaveText('開始練習（等待）');
   // 節奏模式要用麥克風：說明，按開始改打開準備卡
   await page.getByRole('radiogroup', { name: '跟彈模式' }).getByLabel('節奏').check();
   await expect(page.getByTestId('tab-rhythm-needs-mic')).toBeVisible();
@@ -164,7 +165,7 @@ test('練完：「再練一次」從頭來，「放慢再練」慢一級再開�
   await page.getByTestId('tab-file-input').setInputFiles({ name: 'two.mid', mimeType: 'audio/midi', buffer: shortMidi() });
   await expect(page.locator('.fingering-source')).toHaveText('指法由程式推算');
   await expect(page.getByTestId('prepare-card')).toHaveCount(0);
-  await expect(page.getByTestId('prepare-status-text')).toHaveText('🎤 麥克風關著');
+  await expect(page.getByTestId('prepare-status-text')).toHaveText('麥克風關著');
 
   const board = page.getByRole('group', { name: '吉他指板' });
   const result = page.locator('.practice-result');
@@ -220,6 +221,8 @@ test('「還沒有譜？找譜」帶著曲名連到找譜', async ({ page }) => 
   await expect(page.getByTestId('tab-find-link')).toHaveAttribute('href', '/chords/find');
   await page.getByRole('button', { name: '先玩示範曲' }).click();
   await expect(page.locator('.song-stage .count')).toHaveText(/歡樂頌/);
+  // 開了曲子之後在「換一首」選單裡
+  await page.getByTestId('change-song').click();
   const href = await page.getByTestId('tab-find-link').getAttribute('href');
   expect(href).toMatch(/^\/chords\/find\?q=/);
   expect(new URLSearchParams(href!.split('?')[1]).get('q')).toMatch(/歡樂頌/);

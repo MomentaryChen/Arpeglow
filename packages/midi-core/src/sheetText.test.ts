@@ -93,3 +93,7 @@ test('lineViews：和弦之前的 {beats} 是整首設定（null），和弦之�
   assert.deepEqual(v[2].line, { kind: 'beats', beats: 4, raw: '{beats: 4}' });
   assert.equal(v[3].line?.kind, 'lyrics');
 });
+
+test('transposeText：和弦自己的拍數留著', () => {
+  assert.equal(transposeText('但偏[C:2]偏[D]漸', 2), '但偏[D:2]偏[E]漸');
+});

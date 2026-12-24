@@ -2,6 +2,9 @@ import { useState, type ReactNode } from 'react';
 import { deleteMyData, peekVisitorId } from '../api';
 import { HistorySettings } from '../history/HistorySettings';
 import { Link } from '../router';
+import { GitHubIcon } from './GitHubIcon';
+import { Icon } from './Icon';
+import { PROVIDERS } from '../transcribe/aiProviders';
 import type { SiteConfig } from '../types';
 
 /**
@@ -10,6 +13,9 @@ import type { SiteConfig } from '../types';
  */
 
 const YT_TERMS = 'https://www.youtube.com/t/terms';
+/** 「AI 校正」能選的服務，依營運地列出 */
+const aiServicesIn = (place: string) => PROVIDERS.filter((p) => p.place === place).map((p) => (p.label === p.company ? p.label : `${p.label}（${p.company}）`)).join('、');
+
 const GOOGLE_PRIVACY = 'http://www.google.com/policies/privacy';
 
 function Missing({ what }: { what: string }) {
@@ -47,7 +53,7 @@ export function AboutPage({ config }: { config: SiteConfig }) {
   return (
     <Page title={`關於 ${config.siteName}`} config={config}>
       <p>
-        {config.siteName} 陪你從找曲子到彈出來：彈鋼琴可以看著瀑布音符練習、找 MIDI、把音檔轉成 MIDI；彈吉他、烏克麗麗可以用調音器調音，
+        {config.siteName} 陪你從找曲子到彈出來：彈鋼琴可以看著五線譜或瀑布音符練習、找 MIDI、把音檔轉成 MIDI；彈吉他、烏克麗麗可以用調音器調音，
         看著和弦譜與和弦圖跟著刷，在「TAB 指彈」玩節奏遊戲，也能把音檔轉成譜來練。每種樂器都有自己的練習頁與練習紀錄。其中「yt2MIDI 找曲子」是一個<strong>搜尋與導連工具</strong>：輸入歌名後，透過 YouTube API 服務搜尋 YouTube
         上的 MIDI、鋼琴教學影片，並從影片說明中擷取作者附上的連結，方便你找到原始來源。找不到 MIDI 時，可以用音檔轉 MIDI
         在瀏覽器裡自己轉一份，再試聽、跟著練習。
@@ -70,11 +76,11 @@ export function AboutPage({ config }: { config: SiteConfig }) {
       <p>有建議、想合作、發現 bug，或只是想打聲招呼，都歡迎跟我聯絡：</p>
       <ul className="contact-list">
         <li>
-          📧 Email：<Contact config={config} />
+          <Icon name="mail" size={18} /> Email：<Contact config={config} />
         </li>
         {config.contactGithub && (
           <li>
-            💻 GitHub：{' '}
+            <GitHubIcon size={18} /> GitHub：{' '}
             <a href={config.contactGithub} target="_blank" rel="noreferrer">
               {config.contactGithub.replace(/^https:\/\/(www\.)?/, '')}
             </a>
@@ -195,6 +201,10 @@ export function TermsPage({ config }: { config: SiteConfig }) {
           本站不會依影片建立或提供共用的轉譜資料。這個功能只供你個人練習使用：你應自行確認你有權這樣使用該影片的內容，
           而你使用 YouTube 時仍須遵守 YouTube 服務條款。
         </li>
+        <li>
+          <strong>AI 校正（選用）</strong>：你可以用自己的 AI 服務檢查轉譜結果，或檢查和弦譜的和弦。只有在你按下「開始校正」，或自己把 prompt 貼給 AI 時，轉譜的音符資料或和弦資料（不含歌詞）才會傳給你選的那個 AI 服務；
+          使用該服務須遵守它的條款，費用由你自行負擔。AI 可能判斷錯誤，本站不保證校正結果正確。
+        </li>
         <li>你保證你有權使用所選擇或錄下的音訊，例如你自己的演奏或作品、已取得授權的錄音，或屬於公有領域的內容。</li>
         <li>
           轉出的 MIDI 會重現原曲的旋律與和聲。原曲受著作權保護時，轉出的 MIDI 可能構成該曲的重製或改作，只應在法律允許的範圍內使用（例如個人非營利的練習）；
@@ -231,7 +241,7 @@ export function TermsPage({ config }: { config: SiteConfig }) {
         </li>
         <li>本站會在收到通知後 {config.takedownResponseDays} 個工作天內審核。</li>
         <li>
-          確認後，相關的影片、連結、頻道或網域會加入封鎖清單，從搜尋結果、首頁與精選中移除（立即生效；瀏覽器快取最多 1 分鐘）。
+          確認後，相關的影片、連結、頻道或網域會加入封鎖清單，從搜尋結果與推薦影片（含精選）中移除（立即生效；瀏覽器快取最多 1 分鐘）。
         </li>
         <li>檢舉不會自動移除內容，皆經人工審核，以避免被濫用。</li>
         <li>影片本身由 YouTube 託管；若要移除 YouTube 上的影片，請另向 YouTube 提出著作權申訴。</li>
@@ -295,7 +305,7 @@ export function PrivacyPage({ config }: { config: SiteConfig }) {
           <strong>使用紀錄</strong>（同意之後才記錄）：進站、搜尋關鍵字、進站時選的樂器與每次搜尋用的樂器（鋼琴、吉他、烏克麗麗；在搜尋結果按「換樂器再找」時，記下的是那次搜尋用的樂器，不一定是你選的樂器）、點開了哪部影片、點了哪個連結，以及瀏覽器版本資訊（User-Agent）。你在「音檔轉 MIDI」與「MIDI 試聽」裡的操作不會被記錄（下面的跟彈練習分數除外），你選的檔案也不會上傳；錄下 YouTube 影片的聲音轉譜時（包括在 Firefox、Safari 與手機上改用麥克風錄下喇叭播出的聲音，可能也會錄到周圍的聲音），錄到的聲音只暫存在瀏覽器的記憶體裡，用完就丟掉，不會存成檔案，也不會上傳到伺服器。在「MIDI 試聽」連接 MIDI 鋼琴時，琴鍵與踏板資料（包括錄下的彈奏）只在你的瀏覽器裡處理，不會上傳到伺服器。使用麥克風時（跟彈練習的麥克風輸入、調音器），聲音只在你的瀏覽器裡即時分析音高，不會錄成檔案，也不會上傳到伺服器。鋼琴練習頁（/midi）只在你按下「開啟麥克風並試音」，或選了麥克風之後按「學（等待）」時才開啟麥克風，不會在開頁面時自己打開；離開那一頁就關閉。和弦跟彈練習模式的「開始前準備」卡片會先說明用途，只有在你按下「開啟麥克風」（或之後狀態列的「開始聽」）之後才開啟麥克風（打開頁面不會自動開啟；試聽模式、找譜與編輯和弦譜的頁面都不使用麥克風）。聲音只在你的裝置上即時分析：在準備卡片撥一根空弦測試時，分析音量與那根弦的音高，用來顯示「聽得到」與音準準不準；跟彈時分析刷弦的時間點，用來顯示換和弦「準」「早了」「晚了」。不會錄音、不會存成檔案，也不會上傳到伺服器；換到試聽、切到別的分頁或離開那一頁就關閉麥克風。「TAB 指彈」（/tab）的「開始前準備」卡片也一樣先說明用途，只有在你按下「開啟麥克風」（或之後狀態列的「開始聽」）之後才開啟麥克風；在卡片撥一根空弦測試時分析音量與音高（顯示「聽得到」與音準），跟彈時分析你彈的音高，用來判斷彈對沒有。麥克風開不了或你選了「只看不判定」時照樣可以播放、跟著看，只是不判斷。不會錄音、不會存成檔案，也不會上傳到伺服器；離開那一頁就關閉麥克風。
         </li>
         <li>
-          <strong>跟彈練習分數</strong>（同意之後才記錄）：在鋼琴的「跟彈練習」用等待模式練完一次時，本站會把這次的分數存到伺服器（鋼琴節奏模式，以及吉他、烏克麗麗在「TAB 指彈」練完的成績只存在你的瀏覽器，不會傳送到伺服器，見第 3 條；用螢幕鍵盤或電腦鍵盤彈的「試玩」，包括那一輪裡只要有一個音是用它們按的，分數只顯示在畫面上，不會存到伺服器，也不記節奏成績與段落熟練度），讓你之後看到每首曲子的歷史與進步：練習人（一組隨機 ID，以及你自願填寫的暱稱）、曲名（檔名；錄下 YouTube 影片聲音轉出的曲子是影片標題，沒有標題時是含影片 ID 的名稱）、曲子的識別碼（由檔案內容算出的雜湊值，無法從它還原檔案；錄下 YouTube 影片聲音轉出的曲子，則是由影片 ID 算出的雜湊值，知道影片 ID 的人可以算出同樣的值）、練的是哪隻手、彈了哪一段、正確率等統計與練習時間。這些資料與匿名訪客 ID 綁在一起，只有使用同一個瀏覽器的你看得到，本站不提供排行榜，也不公開暱稱。檔案本身與琴鍵資料仍然不會上傳。
+          <strong>跟彈練習分數</strong>（同意之後才記錄）：在鋼琴的「跟彈練習」用等待模式練完一次時，本站會把這次的分數存到伺服器（鋼琴節奏模式，以及吉他、烏克麗麗在「TAB 指彈」練完的成績存在你的瀏覽器，只有在你登入時才會同步到你的帳號，見下面「登入後同步的資料」與第 3 條；用螢幕鍵盤或電腦鍵盤彈的「試玩」，包括那一輪裡只要有一個音是用它們按的，分數只顯示在畫面上，不會存到伺服器，也不記節奏成績與段落熟練度），讓你之後看到每首曲子的歷史與進步：練習人（一組隨機 ID，以及你自願填寫的暱稱）、曲名（檔名；錄下 YouTube 影片聲音轉出的曲子是影片標題，沒有標題時是含影片 ID 的名稱）、曲子的識別碼（由檔案內容算出的雜湊值，無法從它還原檔案；錄下 YouTube 影片聲音轉出的曲子，則是由影片 ID 算出的雜湊值，知道影片 ID 的人可以算出同樣的值）、練的是哪隻手、彈了哪一段、正確率等統計與練習時間。這些資料與匿名訪客 ID 綁在一起，只有使用同一個瀏覽器的你看得到，本站不提供排行榜，也不公開暱稱。檔案本身與琴鍵資料仍然不會上傳。
           如果你登入，這個瀏覽器沒登入時建立的練習人會歸到你的帳號，之後在你登入的其他裝置上也看得到；登入時新增的練習人直接屬於帳號。
           登出後，這個瀏覽器就看不到帳號的練習人（適合共用電腦）。歸到帳號的練習人仍會記著當初建立它的瀏覽器的匿名訪客 ID，
           按下第 7 條的「刪除我的使用紀錄」也不會刪除，要刪除帳號才會一起刪除。
@@ -308,9 +318,10 @@ export function PrivacyPage({ config }: { config: SiteConfig }) {
         </li>
         <li>
           <strong>登入後同步的資料</strong>：登入之後，下面第 3 條說「只在你的裝置上」的這些資料會同步到你的帳號，讓你在不同裝置上使用、清除瀏覽器資料後也還在：
-          我的和弦譜、和弦跟彈的練習紀錄、「我的曲子」（MIDI 檔，以及錄下的彈奏的音符資料）、TAB 指彈的檔案，以及「最近看過」的瀏覽紀錄（見第 3 條）；跟彈練習分數則如上一項歸到帳號。
+          我的和弦譜、和弦跟彈的練習紀錄、節奏模式的成績（鋼琴、吉他、烏克麗麗）、吉他與烏克麗麗等待模式的成績、鋼琴的段落熟練度、「我的曲子」（MIDI 檔，以及錄下的彈奏的音符資料）、TAB 指彈的檔案，以及「最近看過」的瀏覽紀錄（見第 3 條）；跟彈練習分數則如上一項歸到帳號。
+          登入前（或在這些成績開始同步以前）就存在這台裝置上的資料，會先問你要不要併進帳號，你同意之後才上傳。
           本站只存 MIDI、音符資料與文字，<strong>不存任何聲音或錄音</strong>。同步的內容是你的私人空間：只有登入同一個帳號的你讀得到，本站不提供分享連結、
-          不公開，也不在不同帳號之間共用（即使是相同的檔案，在每個帳號也是各自一份）。這台裝置的設定（例如延遲校準、MIDI 裝置、主題、各種開關）、節奏模式的成績、吉他與烏克麗麗等待模式的成績和段落熟練度不會同步，仍然只存在這台裝置。
+          不公開，也不在不同帳號之間共用（即使是相同的檔案，在每個帳號也是各自一份）。這台裝置的設定（例如延遲校準、MIDI 裝置、主題、各種開關，以及每首曲子上次選的手、學或考、速度）不會同步，仍然只存在這台裝置。
         </li>
         <li>
           <strong>檢舉資料</strong>：你在檢舉表單中自願填寫的說明與聯絡方式，只用於處理該次檢舉。
@@ -341,7 +352,7 @@ export function PrivacyPage({ config }: { config: SiteConfig }) {
           <code>yt2midi.playbackRate</code>、<code>yt2midi.transpose</code>、<code>yt2midi.volume</code>、<code>yt2midi.metronome</code>、
           <code>yt2midi.countIn</code>、<code>yt2midi.listenHand</code>、<code>yt2midi.stageZoom</code>、<code>yt2midi.fallSpeed</code>）、
           瀑布「簡潔特效」（<code>yt2midi.fallEffects</code>）、琴鍵與瀑布的「音名」（<code>yt2midi.noteNames</code>）、鋼琴「指法」（
-          <code>yt2midi.pianoFingering</code>）、跟彈專注版面要不要顯示瀑布（<code>yt2midi.focusWaterfall</code>）、電腦鍵盤彈奏的開關（<code>yt2midi.computerKeys</code>）、麥克風與 MIDI 鋼琴要不要用內建鋼琴聲出聲（
+          <code>yt2midi.pianoFingering</code>）、練習畫面看五線譜、瀑布或兩個都要（<code>yt2midi.focusWaterfall</code>）、電腦鍵盤彈奏的開關（<code>yt2midi.computerKeys</code>）、麥克風與 MIDI 鋼琴要不要用內建鋼琴聲出聲（
           <code>yt2midi.micMonitor</code>、<code>yt2midi.midiMonitor</code>）、連接 MIDI 鋼琴時選的輸入與輸出裝置和輸出方式（
           <code>yt2midi.midiInput</code>、<code>yt2midi.midiOutput</code>、<code>yt2midi.midiOutMode</code>）、音檔轉 MIDI 選的「影片裡的樂器」（
           <code>yt2midi.transcribeSource</code>，只在鋼琴模式記），以及吉他、烏克麗麗的調音器定弦（<code>yt2midi.tuning</code>）、
@@ -351,12 +362,24 @@ export function PrivacyPage({ config }: { config: SiteConfig }) {
           這些設定本身只存在這個瀏覽器，不會傳送到伺服器（使用紀錄裡記下的樂器見第 2 條）。
         </li>
         <li>
-          <strong>我的曲子</strong>：在鋼琴練習頁（/midi）開過的 MIDI 檔、錄下的彈奏，以及你在「音檔轉 MIDI」按下「存到我的曲子」的轉譜結果，存在瀏覽器的 IndexedDB（資料庫{' '}
+          <strong>我的曲子</strong>：在鋼琴練習頁（/midi）開過的 MIDI 檔、錄下的彈奏，以及你在「音檔轉 MIDI」按下「存到我的曲子並練習」的轉譜結果，存在瀏覽器的 IndexedDB（資料庫{' '}
           <code>yt2midi</code>），方便下次直接開啟，鋼琴練習頁與「TAB 指彈」都讀得到；可以在清單上逐首刪除，或清除瀏覽器的網站資料一次刪除。「我的曲子」的備份檔在你的裝置上產生，不會上傳到伺服器。
         </li>
         <li>
+          <strong>AI 校正</strong>：在「音檔轉 MIDI」用 AI 校正時選的服務與模型存在 localStorage 的 <code>yt2midi.aiCorrection</code>。
+          你填的 API key 預設只留在這個分頁的記憶體，重新整理或關掉就消失；只有勾選「記住這把 key」才會存在這個瀏覽器的 localStorage（每個服務各一項：
+          {PROVIDERS.map((p, i) => (
+            <span key={p.id}>
+              {i > 0 && '、'}
+              <code>yt2midi.aiKey.{p.id}</code>
+            </span>
+          ))}
+          ），取消勾選就會刪除。key 不會傳到本站伺服器，也不會同步到你的帳號。
+          和弦譜編輯頁的 AI 校正用的是同一份設定與 key。
+        </li>
+        <li>
           <strong>和弦譜與和弦跟彈</strong>：你存下的和弦譜存在瀏覽器的 IndexedDB（資料庫 <code>arpeglow-chord-sheets</code>），可以在和弦譜清單上逐份刪除。
-          和弦跟彈的播放設定，以及「聽我彈」的耳機與判斷標準設定存在 localStorage 的 <code>yt2midi.chordPlay</code>；「校準延遲」量到的這台裝置的麥克風與喇叭延遲（一個毫秒數與校準時間）存在{' '}
+          和弦跟彈的播放設定（包括吉他、烏克麗麗練習時各自看「大字」還是「整頁譜」），以及「聽我彈」的耳機與判斷標準設定存在 localStorage 的 <code>yt2midi.chordPlay</code>；「校準延遲」量到的這台裝置的麥克風與喇叭延遲（一個毫秒數與校準時間）存在{' '}
           <code>yt2midi.chordLatency</code>。和弦跟彈與「TAB 指彈」的「開始前準備」選的吉他種類（木吉他或電吉他，<code>yt2midi.guitarKind</code>），以及每把琴（吉他、烏克麗麗）準備卡片通過的紀錄（兩個頁面共用）（最後一次撥空弦測試聽得到的時間，與那次音準是準、不準或聽不出來，<code>yt2midi.stringPrepare</code>：通過過一次以後只顯示一行狀態，上次不準時提醒調音）也存在 localStorage，不會傳送到伺服器；測試時聽到的聲音本身不會存下來。在準備卡片按「開調音器」時，會把調音器的樂器與定弦（<code>yt2midi.tuning</code>）切到你正在練的琴。和弦跟彈的練習紀錄（曲名、和弦譜或示範曲的識別碼、樂器、開始時間、練習秒數、速度，以及開了麥克風時換和弦準、早、晚的次數與比例；試聽不留紀錄）存在 IndexedDB（資料庫{' '}
           <code>arpeglow-chord-practice</code>），可以在跟彈頁的「最近練習」逐筆刪除、在練習頁（/chords）按「清除全部」，或清除瀏覽器的網站資料一次刪除。
         </li>
@@ -367,7 +390,7 @@ export function PrivacyPage({ config }: { config: SiteConfig }) {
           <code>yt2midi.pianoRhythmBacking</code>）、節奏模式的成績（曲子的識別碼與曲名、練哪隻手、速度、判定寬嚴、練完的時間，與準、早、晚、漏彈、錯音的組數和平均偏差，
           <code>yt2midi.pianoRhythmScores</code>），以及段落熟練度（曲子的識別碼、練哪隻手、等待或節奏模式、曲子分段的位置、每一段最近 3 次的正確率或準時率與最後練習的時間，最多 60 首，
           <code>yt2midi.sectionMastery</code>）、鋼琴練習頁選的輸入（接上的琴、麥克風或螢幕鍵盤，第一次按「學」或「考」時選、點輸入狀態燈換時記下，<code>yt2midi.pianoInput</code>），以及每首曲子上次選的手、學或考、速度（曲子的識別碼與這三個設定和最後改動的時間，最多 60 首，
-          <code>yt2midi.pianoSongPrefs</code>）。這些都只存在 localStorage，跟第 2 條存在伺服器的「跟彈練習分數」（鋼琴等待模式）是不同的資料。以前鋼琴練習頁記下的分頁（
+          <code>yt2midi.pianoSongPrefs</code>）。這些都存在 localStorage；只有節奏模式的成績與段落熟練度在你登入時會同步到你的帳號（見第 2 條）。它們跟第 2 條存在伺服器的「跟彈練習分數」（鋼琴等待模式）是不同的資料。以前鋼琴練習頁記下的分頁（
           <code>yt2midi.midiTab</code>）已不再讀取，留在瀏覽器裡也不會傳送到伺服器。
         </li>
         <li id="string-wait-scores">
@@ -375,12 +398,13 @@ export function PrivacyPage({ config }: { config: SiteConfig }) {
           <code>yt2midi.stringRhythmLevel</code>）與伴奏（不播／整首，<code>yt2midi.stringRhythmBacking</code>）；節奏模式的麥克風延遲跟和弦跟彈共用{' '}
           <code>yt2midi.chordLatency</code>。節奏模式的成績跟鋼琴記在同一個 <code>yt2midi.pianoRhythmScores</code>，多記琴與練法（旋律／和弦／照原譜）；
           <strong>等待模式</strong>練完一次的成績（曲子的識別碼與曲名、樂器、練法、練完的時間、正確率、彈對的音與錯音的數目、練了幾組與其中一次就彈對的組數、從第幾組開始與整首幾組、用時）存在{' '}
-          <code>yt2midi.stringWaitScores</code>。兩份成績都在「練習紀錄」（/practice）切換成那把琴時才看得到，不會傳送到伺服器，也不需要先同意本政策。
+          <code>yt2midi.stringWaitScores</code>。兩份成績都在「練習紀錄」（/practice）切換成那把琴時才看得到。沒有登入時不會傳送到伺服器，也不需要先同意本政策；登入時會同步到你的帳號（見第 2 條）。
           最近開過的 TAB 與 MIDI 檔（檔案內容、檔名、大小、選的音軌，以及加入與最後開啟的時間）存在 IndexedDB（資料庫 <code>arpeglow-tab-files</code>），最多 20 個，超過時最久沒開的會先刪掉。練習頁（/chords）的「最近練習」會讀取這份清單與和弦跟彈的練習紀錄，在畫面上列出最近練過的曲子，不另外儲存、也不會上傳。
+          「改指法」換過的位置（曲子的識別碼、樂器與定弦、練法與移調、那個音的時間與音高、改到哪根弦第幾格，以及最後改動的時間）存在 localStorage 的 <code>yt2midi.tabPlaces</code>，最多 60 首、共 6,000 個音，超過時最久沒改的先刪；只在這台裝置，登入時也不會同步，按「全部還原」就會刪除那一份。
           節奏模式用麥克風聽你彈時，聲音只在這台裝置上即時分析，不錄成檔案、不存、不上傳。
         </li>
         <li>
-          <strong>成績的筆數上限</strong>：節奏模式的成績（<code>yt2midi.pianoRhythmScores</code>）與吉他、烏克麗麗等待模式的成績（<code>yt2midi.stringWaitScores</code>）都是每一把琴各留最近 100 筆：
+          <strong>成績的筆數上限</strong>：節奏模式的成績（<code>yt2midi.pianoRhythmScores</code>）與吉他、烏克麗麗等待模式的成績（<code>yt2midi.stringWaitScores</code>）在每台裝置上都是每一把琴各留最近 100 筆（登入時，帳號裡兩種成績各保留最近 5,000 筆、段落熟練度最近 1,000 份）：
           鋼琴、吉他、烏克麗麗分開計算，超過時只刪那把琴最舊的一筆；沒有記樂器的舊成績算鋼琴。
         </li>
         <li>
@@ -393,7 +417,7 @@ export function PrivacyPage({ config }: { config: SiteConfig }) {
         </li>
         <li id="history">
           <strong>「最近看過」（瀏覽紀錄）</strong>：你在本站開過的 YouTube 影片（影片 ID 與標題）、和弦譜、示範曲、「我的曲子」與 TAB 檔（各自的識別碼與名稱），以及開啟的時間。
-          它只用來在首頁列出「最近看過」，方便你回到剛才看的東西；跟第 2 條的「使用紀錄」是不同的資料，本站不拿來統計或分析。
+          它只用來列出「最近看過」（鋼琴在「找曲子」頁，吉他、烏克麗麗在首頁），方便你回到剛才看的東西；跟第 2 條的「使用紀錄」是不同的資料，本站不拿來統計或分析。
           預設開啟，存在瀏覽器的 IndexedDB（資料庫 <code>arpeglow-history</code>），最多 500 筆，同一個項目只留最近一次；
           沒登入時只在這台裝置上，不會上傳到伺服器；登入之後才會私人同步到你的帳號（見第 2 條），只有你看得到。
           影片的紀錄 30 天後自動刪除；YouTube 標示「為兒童打造」的影片不記錄。你可以隨時在這裡清除，或關閉這個功能：關閉時會清除全部紀錄，之後也不再記錄
@@ -409,11 +433,20 @@ export function PrivacyPage({ config }: { config: SiteConfig }) {
       </ul>
       <h2>4. 第三方內容</h2>
       <p>
-        影片內容由 YouTube 提供。本站不刊登廣告，也不與第三方分享或出售你的資料。影片說明中的連結會帶你前往第三方網站，該網站的隱私做法不受本政策規範。
+        影片內容由 YouTube 提供。本站不刊登廣告，也不會出售你的資料，或把它分享給第三方；唯一的例外是你自己選擇使用「AI 校正」時送出的音符資料或和弦資料（見下方）。影片說明中的連結會帶你前往第三方網站，該網站的隱私做法不受本政策規範。
       </p>
       <p>
         <strong>登入服務</strong>：你選擇登入時，會被導到登入服務（例如 Google）的頁面登入，該服務會知道你登入了本站；這部分受該服務的隱私權政策規範。
         本站不會把你的資料提供給登入服務。
+      </p>
+      <p>
+        <strong>AI 校正</strong>：你在轉譜頁選擇用 API key 校正並按下「開始校正」時，你的瀏覽器會把轉出的音符（音高、時間、長度、辨識強度）、樂器與速度，連同你的 API key，直接傳給你選的那一個 AI 服務，不經過本站伺服器。
+        不會傳送錄音、檔名或曲名。可以選的服務中，由美國公司營運的有 {aiServicesIn('美國')}；由中國大陸公司營運的有 {aiServicesIn('中國大陸')}。
+        資料會傳到該公司，可能在你所在地以外的地方處理，並依它的隱私權政策保存與使用；有些服務會用免費額度送出的資料改進產品。OpenRouter 與阿里雲百煉也提供其他公司的模型，OpenRouter 會再轉給你選的模型的供應商。
+      </p>
+      <p>
+        <strong>和弦譜的 AI 校正</strong>：你在和弦譜編輯頁按下「開始校正」時，用同樣的方式傳給你選的 AI 服務的是：和弦與它們的順序、每個和弦唱幾個字（只有數字）、拍數、小節、段落名稱（只限前奏、主歌、副歌這類常見的名稱）、調、移調夾、速度、拍號與樂器，連同你的
+        API key。不會傳送歌詞、歌名、演出者、註解，或方括號裡不像和弦的字。編輯頁上的「檢查」不用 AI，全部在你的瀏覽器裡進行，不會傳送任何資料。
       </p>
       <p>
         <strong>連結安全檢查</strong>：你點連結時，瀏覽器會把該連結的網址送到本站伺服器檢查。若是短網址，本站伺服器會連線到該短網址服務（例如

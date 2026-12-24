@@ -9,6 +9,7 @@
 | `響起[C][G/B]` | 歌詞行裡剛好兩個和弦緊貼在一起：共用一個和弦的拍數，各一半（要各彈一整份就在中間加空白：`[C] [G/B]`） |
  * | `\| C \| F G \| \| C \|` | 小節行：以 `\|` 開頭，`\|` 分小節，小節裡用空白分開和弦；空小節＝前一個和弦延續 |
  * | `{title: 小星星}` | 資訊：title(t)、artist(subtitle, st)、key、tempo、time（例如 3/4）、capo、beats（每個歌詞和弦幾拍） |
+| `但偏[C:2]偏 雨漸[D:2]漸` | 只有這個和弦的拍數（蓋過 `{beats}` 與緊貼共用），只能寫在歌詞行；小節行用小節線分 |
 | `{beats: 2}` 寫在和弦之後 | 從這一行起，歌詞行每個和弦幾拍（第一個和弦之前的 `{beats}` 是整首的預設，進 meta）。小節行不受影響 |
  * | `{start_of_verse}` `{soc}` `{start_of_bridge: 橋段}` | 段落開始；`{end_of_verse}` `{eoc}` 等是段落結束 |
  * | `{verse}` `{chorus}` `{section: 主歌}` | 段落標籤的簡寫 |
@@ -21,7 +22,7 @@
  * 並標 invalid: true。移調時不動它、時間軸跳過它、寫回時原樣輸出。
  * 看不懂的 `{…}` 指令原樣保留成 directive 行。
  *
- * 不支援：和弦寫在歌詞上一行（對齊欄位）的格式、反覆記號、和弦後面寫拍數。
+ * 不支援：和弦寫在歌詞上一行（對齊欄位）的格式、反覆記號。
  */
 import { keyNamePrefersFlats, parseChord, transposeChord } from './chords';
 
@@ -46,6 +47,8 @@ export interface Segment {
   text: string;
   /** chord 看不懂時為 true */
   invalid?: boolean;
+  /** 歌詞行才有：這個和弦自己的拍數（`[C:2]`）；沒寫就照 `{beats}` */
+  beats?: number;
   /** 小節行才有：這個 segment 在第幾小節（從 0 開始）。沒有 chord 的 segment 是空小節 */
   bar?: number;
 }
@@ -114,6 +117,20 @@ function chordSegment(token: string): Segment {
   return parseChord(chord) ? { chord, text: '' } : { chord, text: '', invalid: true };
 }
 
+/** 歌詞行方括號裡的內容：`C:2` → 和弦 C、2 拍。冒號後面不是正數、或前面不是和弦，就整個當成和弦名稱 */
+export function splitChordBeats(inner: string): { chord: string; beats?: number } {
+  const whole = inner.trim();
+  const m = /^(.*?)\s*:\s*(\d+(?:\.\d+)?)$/.exec(whole);
+  const beats = m ? positive(Number(m[2])) : undefined;
+  return m && beats !== undefined && parseChord(m[1]) ? { chord: m[1], beats } : { chord: whole };
+}
+
+function lyricsSegment(inner: string): Segment {
+  const { chord, beats } = splitChordBeats(inner);
+  const s = chordSegment(chord);
+  return beats === undefined ? s : { ...s, beats };
+}
+
 function parseLyrics(line: string): Segment[] {
   const out: Segment[] = [];
   const re = /\[([^\]]*)\]/g;
@@ -124,7 +141,7 @@ function parseLyrics(line: string): Segment[] {
     const before = line.slice(last, m.index);
     if (current) current.text += before;
     else if (before) out.push({ text: before });
-    current = chordSegment(m[1]);
+    current = lyricsSegment(m[1]);
     out.push(current);
     last = m.index + m[0].length;
   }
@@ -226,7 +243,7 @@ export function parseWithSources(text: string): ChordSheet & { sources: number[]
       return;
     }
     const lone = /^\[([^\][]+)\]$/.exec(trimmed);
-    if (lone && !parseChord(lone[1])) {
+    if (lone && !parseChord(splitChordBeats(lone[1]).chord)) {
       section = lone[1].trim();
       lines.push({ kind: 'section', label: section, raw: trimmed });
       return;
@@ -279,7 +296,7 @@ export function serializeChordSheet(sheet: ChordSheet): string {
         out.push('');
         break;
       case 'lyrics':
-        out.push(line.segments.map((s) => (s.chord !== undefined ? `[${s.chord}]` : '') + s.text).join(''));
+        out.push(line.segments.map((s) => (s.chord !== undefined ? `[${s.chord}${s.beats !== undefined ? `:${s.beats}` : ''}]` : '') + s.text).join(''));
         break;
       case 'bars':
         out.push(serializeBars(line.segments));
@@ -372,6 +389,7 @@ export interface ChordTimeline {
  * - 歌詞行：每個和弦 beatsPerChord 拍（預設一小節，可用 `{beats: 2}` 或 opts 改）；
  *   和弦之後的 `{beats: N}` 從那一行起改成 N 拍，直到下一個 `{beats}`。
  *   有歌詞的行裡，剛好兩個和弦緊貼在一起（`響起[C][G/B]`，中間沒有字也沒有空白）就共用這段拍數、各一半。
+ *   和弦自己寫了拍數（`[C:2]`）就用它的。
  * - 和弦之前的歌詞、沒有和弦的歌詞行、段落、註解都不佔時間。
  * - 看不懂的和弦跳過，不佔時間。
  */
@@ -388,7 +406,7 @@ export function chordTimeline(sheet: ChordSheet, opts: TimelineOptions = {}): Ch
       const shared = sharedPairs(line.segments);
       line.segments.forEach((s, segment) => {
         if (s.chord === undefined || s.invalid) return;
-        const beats = shared.has(segment) ? perChord / 2 : perChord;
+        const beats = positive(s.beats) ?? (shared.has(segment) ? perChord / 2 : perChord);
         events.push({ chord: s.chord, startBeat: beat, beats, line: lineIndex, segment, bar: null, section: line.section });
         beat += beats;
       });

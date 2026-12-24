@@ -1,11 +1,24 @@
 /**
- * 跟彈的專注版面：滿版時按「🎯 跟彈練習」，譜佔大半個畫面、鍵盤縮成一條，其他控制收進 ⚙ 設定抽屜。
+ * 整頁練習的版面：譜佔大半個畫面、鍵盤縮成一條，其他控制收進暫停選單和設定。
  * 用內建的示範曲（歡樂頌）。一律無視窗；console.error / pageerror 一律判失敗。
  * 截圖：設 FOCUS_SHOTS=資料夾 才存（深色、淺色，1440×900 與 844×390），不放進 repo。
  */
 import type { Page } from '@playwright/test';
 import tonejs from '@tonejs/midi';
-import { expect, test, mockPianoApi, startAsPiano, learnButton } from './piano-helpers';
+import {
+  closeSettings,
+  expect,
+  learnButton,
+  leavePractice,
+  mockPianoApi,
+  openSettings,
+  pauseMenu,
+  pausePractice,
+  practiceStage,
+  resumePractice,
+  startAsPiano,
+  test,
+} from './piano-helpers';
 
 const { Midi } = tonejs;
 
@@ -29,10 +42,10 @@ async function openFocus(page: Page, theme?: 'dark' | 'light') {
   await startAsPiano(page);
   if (theme) await page.addInitScript((t) => localStorage.setItem('yt2midi.theme', t), theme);
   await page.goto('/midi');
-  await expect(page.locator('.song-stage .midi-info .count')).toContainText('歡樂頌');
-  await page.getByRole('button', { name: '滿版' }).click();
+  await expect(page.getByTestId('continue-song')).toContainText('歡樂頌');
+  await page.getByTestId('continue-song').click();
   await learnButton(page).click();
-  const top = page.getByRole('group', { name: '跟彈練習' });
+  const top = page.getByTestId('practice-stage');
   await expect(top).toContainText(/1 \/ \d+ 組/);
   // 五線譜延後載入、排好、放大之後才量
   await expect(page.locator('.focus-staff .staff-svg svg')).toBeVisible();
@@ -116,45 +129,31 @@ test.describe('桌機 1440×900', () => {
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/focus-dark-1440.png` });
   });
 
-  test('⚙ 設定抽屜：鍵盤打開、控制都在裡面、Esc 關掉後焦點回到 ⚙，還在滿版', async ({ page }) => {
-    await openFocus(page, 'dark');
-    const gear = page.getByRole('button', { name: '練習設定' });
-    await gear.focus();
+  test('暫停選單的設定：鍵盤打開、Esc 關掉後焦點回到按鈕，還停在暫停；換手之後照樣練', async ({ page }) => {
+    const top = await openFocus(page, 'dark');
+    await pausePractice(page);
+    const button = pauseMenu(page).getByRole('button', { name: '設定', exact: true });
+    await button.focus();
     await page.keyboard.press('Enter');
-    const drawer = page.getByRole('dialog', { name: '練習設定' });
-    await expect(drawer).toBeVisible();
-    await expect(gear).toHaveAttribute('aria-expanded', 'true');
-    // 焦點進到抽屜裡
-    expect(await drawer.evaluate((d) => d.contains(document.activeElement))).toBe(true);
-    for (const [role, name] of [
-      ['radiogroup', '練習哪隻手'],
-      ['group', '播放速度'],
-      ['group', '跟彈練習選項'],
-      ['button', '離開滿版'],
-      ['button', '重新開始'],
-      ['button', '結束練習'],
-    ] as const) {
-      await expect(drawer.getByRole(role, { name })).toBeVisible();
-    }
-    await expect(drawer.getByText('節拍器')).toBeVisible();
-    if (SHOTS) await page.screenshot({ path: `${SHOTS}/focus-dark-1440-drawer.png` });
+    const dialog = page.getByRole('dialog', { name: '練習設定' });
+    await expect(dialog).toBeVisible();
+    // 焦點進到彈窗裡
+    expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
     await page.keyboard.press('Escape');
-    await expect(drawer).toBeHidden();
-    await expect(gear).toBeFocused();
-    await expect(page.locator('.preview.practice-focus')).toBeVisible();
-    // 在抽屜裡換手，練習照樣進行
-    await gear.click();
-    await drawer.getByRole('radiogroup', { name: '練習哪隻手' }).getByLabel('右手').check();
-    await drawer.getByRole('button', { name: '關閉' }).click();
-    await expect(drawer).toBeHidden();
-    await expect(page.locator('.focus-title')).toContainText('右手');
-    // 在抽屜裡結束練習：抽屜跟專注版面一起收掉，頁面可以照常操作
-    await gear.click();
-    await drawer.getByRole('button', { name: '結束練習' }).click();
-    await expect(drawer).toHaveCount(0);
-    await expect(page.locator('.practice-focus')).toHaveCount(0);
+    await expect(dialog).toBeHidden();
+    await expect(button).toBeFocused();
+    await expect(pauseMenu(page)).toBeVisible();
+    // 換手：練習照樣進行
+    await (await openSettings(page, '練法')).getByRole('radiogroup', { name: '練習哪隻手' }).getByLabel('右手').check();
+    await closeSettings(page);
+    await expect(pauseMenu(page)).toBeVisible();
+    await resumePractice(page);
+    await expect(top).toContainText('右手');
+    await expect(page.locator('.practice-caption')).toContainText('等你彈', { timeout: 10_000 });
+    // 離開再開始
+    await leavePractice(page);
     await learnButton(page).click();
-    await expect(page.locator('.preview.practice-focus')).toBeVisible();
+    await expect(practiceStage(page)).toBeVisible();
   });
 
   test('彈對的鍵、按錯的鍵出現在譜下的提示和鍵盤條上', async ({ page }) => {
@@ -172,11 +171,11 @@ test.describe('桌機 1440×900', () => {
     await expect(caption).toContainText('A0 不對');
     await expect(page.locator('.kbd-strip button.wrong')).toHaveCount(1);
     await page.mouse.up();
-    // 彈對這一組的一個鍵：提示標 ✓、那個鍵變成「彈對」，其他的還是「要彈」
+    // 彈對這一組的一個鍵：提示寫「彈對」、那個鍵變成「彈對」，其他的還是「要彈」
     const targets = await page.locator('.kbd-strip button.target').count();
     if (targets > 1) {
       await page.locator('.kbd-strip button.target').first().click();
-      await expect(caption).toContainText('✓');
+      await expect(caption).toContainText('彈對');
       await expect(caption).toContainText('還差');
       await expect(page.locator('.kbd-strip button.target')).toHaveCount(targets - 1);
       await expect(page.locator('.kbd-strip button.on')).toHaveCount(1);
@@ -194,36 +193,19 @@ test.describe('桌機 1440×900', () => {
     expect(Math.abs(hover.x - x)).toBeLessThan(160);
   });
 
-  test('沒有滿版時練習列上有「專注練習」，按了進到專注版面；抽屜裡可以離開', async ({ page }) => {
-    await mockPianoApi(page);
-    await startAsPiano(page);
-    await page.goto('/midi');
-    await expect(page.locator('.song-stage .midi-info .count')).toContainText('歡樂頌');
-    await learnButton(page).click();
-    await expect(page.locator('.practice-focus')).toHaveCount(0);
-    await page.getByRole('group', { name: '跟彈練習' }).getByRole('button', { name: '專注練習' }).click();
-    await expect(page.locator('.preview.practice-focus')).toBeVisible();
-    await page.getByRole('button', { name: '練習設定' }).click();
-    await page.getByRole('dialog', { name: '練習設定' }).getByRole('button', { name: '離開專注版面' }).click();
-    await expect(page.locator('.practice-focus')).toHaveCount(0);
-    // 回到原本的滿版：練習列與控制列都在
-    await expect(page.getByRole('group', { name: '跟彈練習' }).getByRole('button', { name: '結束練習' })).toBeVisible();
-    await expect(page.getByRole('button', { name: '離開滿版' })).toBeVisible();
-  });
-
   test('自動加速循環到最後一組：每一輪練完都留在專注版面（不出成績卡）', async ({ page }) => {
     await mockPianoApi(page);
     await startAsPiano(page);
     await page.goto('/midi');
-    await expect(page.locator('.song-stage .midi-info .count')).toContainText('歡樂頌');
-    await page.locator('.song-picker .dropzone input[type=file]').setInputFiles({ name: 'two-sections.mid', mimeType: 'audio/midi', buffer: sectionsFixture() });
-    await expect(page.locator('.song-stage .midi-info .count')).toHaveText('two-sections');
+    await expect(page.getByTestId('continue-song')).toContainText('歡樂頌');
+    await page.getByTestId('midi-file').setInputFiles({ name: 'two-sections.mid', mimeType: 'audio/midi', buffer: sectionsFixture() });
+    await expect(page.getByTestId('song-title')).toHaveText('two-sections');
     await page.getByRole('radiogroup', { name: '練習哪隻手' }).getByLabel('右手').check();
-    await page.getByRole('checkbox', { name: '自動加速' }).check();
+    await (await openSettings(page, '練法')).getByLabel('自動加速').check();
+    await closeSettings(page);
     await page.getByRole('group', { name: /^段落熟練度/ }).getByRole('button', { name: /^第 2 段/ }).click();
-    await page.getByRole('button', { name: '滿版' }).click();
     await learnButton(page).click();
-    await expect(page.locator('.preview.practice-focus')).toBeVisible();
+    await expect(practiceStage(page)).toBeVisible();
     // 記下專注版面有沒有離開過（離開再回來會重排整條譜）
     await page.evaluate(() => {
       const w = window as unknown as { __focusLeft?: boolean };
@@ -257,46 +239,94 @@ test.describe('桌機 1440×900', () => {
     expect(r.worst).toBeLessThan(r.gap * 0.15 + 1);
   });
 
-  test('專注版面的瀑布：第一次不顯示；在抽屜打開後，下次練習還是開著，一般畫面的檢視開關不變', async ({ page }) => {
+  test('練習時顯示：預設五線譜；可以改成瀑布、兩個都要，記住上次的選擇，試聽的檢視不變', async ({ page }) => {
     await openFocus(page, 'dark');
-    await expect(page.locator('.fall')).toHaveCount(0);
+    const fall = page.locator('.pf-stage .fall canvas');
+    const staff = page.locator('.focus-staff');
+    await expect(fall).toHaveCount(0);
+    // 練習畫面上沒有切換鈕，只在設定的「畫面」
+    await expect(practiceStage(page).getByRole('button', { name: '瀑布' })).toHaveCount(0);
     const views = () => page.evaluate(() => localStorage.getItem('yt2midi.previewViews'));
     const before = await views();
-    const gear = page.getByRole('button', { name: '練習設定' });
-    const drawer = page.getByRole('dialog', { name: '練習設定' });
-    await gear.click();
-    const fall = drawer.getByRole('group', { name: /顯示方式/ }).getByLabel('瀑布');
-    await expect(fall).not.toBeChecked();
-    await expect(drawer.getByRole('group', { name: /顯示方式/ }).getByLabel('五線譜')).toBeDisabled();
-    await fall.check();
-    await drawer.getByRole('button', { name: '關閉' }).click();
-    await expect(page.locator('.practice-focus .fall canvas')).toBeVisible();
+    const choose = async (name: string) => {
+      const button = (await openSettings(page, '畫面')).getByRole('group', { name: '練習時顯示' }).getByRole('button', { name });
+      await button.click();
+      await expect(button).toHaveAttribute('aria-pressed', 'true');
+      await closeSettings(page);
+      await resumePractice(page);
+    };
+
+    await choose('兩個都要');
+    await expect(fall).toBeVisible();
     // 譜還是比瀑布大，鍵盤條仍在畫面裡
-    const staff = await box(page, '.focus-staff');
-    const fallBox = await box(page, '.practice-focus .fall');
-    expect(staff.height).toBeGreaterThan(fallBox.height);
-    const keys = await box(page, '.kbd-strip .kbd');
-    expect(keys.y + keys.height).toBeLessThanOrEqual(900);
+    expect((await box(page, '.focus-staff')).height).toBeGreaterThan((await box(page, '.pf-stage .fall')).height);
+    const inView = async () => {
+      const keys = await box(page, '.kbd-strip .kbd');
+      expect(keys.y + keys.height).toBeLessThanOrEqual(900);
+    };
+    await inView();
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/focus-dark-1440-both.png` });
+
+    // 只看瀑布：譜拿掉，瀑布用滿剩下的高度，照樣能彈
+    await choose('瀑布');
+    await expect(staff).toHaveCount(0);
+    expect((await box(page, '.pf-stage .fall')).height).toBeGreaterThan(900 * 0.6);
+    await inView();
+    await expect(page.locator('.practice-caption')).toContainText('等你彈', { timeout: 10_000 });
+    await page.locator('.kbd-strip button.target').first().click();
+    await expect(page.locator('.practice-caption')).toContainText('彈對');
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/focus-dark-1440-fall.png` });
-    // 結束練習再開始：瀑布照樣開著
-    await gear.click();
-    await drawer.getByRole('button', { name: '結束練習' }).click();
-    await expect(page.locator('.practice-focus')).toHaveCount(0);
-    await learnButton(page).click();
-    await expect(page.locator('.practice-focus .fall canvas')).toBeVisible();
-    expect(await page.evaluate(() => localStorage.getItem('yt2midi.focusWaterfall'))).toBe('1');
-    expect(await views()).toBe(before);
-    // 關掉後重新整理頁面再練：不顯示
-    await gear.click();
-    await drawer.getByRole('group', { name: /顯示方式/ }).getByLabel('瀑布').uncheck();
-    await drawer.getByRole('button', { name: '關閉' }).click();
-    await expect(page.locator('.practice-focus .fall')).toHaveCount(0);
+
+    // 離開、重新整理：記得上次的選擇
+    await leavePractice(page);
     await page.reload();
-    await expect(page.locator('.song-stage .midi-info .count')).toContainText('歡樂頌');
-    await page.getByRole('button', { name: '滿版' }).click();
+    await page.getByTestId('continue-song').click();
     await learnButton(page).click();
-    await expect(page.locator('.preview.practice-focus')).toBeVisible();
-    await expect(page.locator('.fall')).toHaveCount(0);
+    await expect(fall).toBeVisible();
+    await expect(staff).toHaveCount(0);
+    expect(await views()).toBe(before);
+
+    // 改回五線譜：譜照樣放大
+    await choose('五線譜');
+    await expect(fall).toHaveCount(0);
+    await expect(page.locator('.focus-staff .staff-svg svg')).toBeVisible();
+    await expect.poll(() => page.locator('.focus-staff-zoom').evaluate((el) => Number(getComputedStyle(el).zoom))).toBeGreaterThan(2);
+  });
+
+  for (const theme of ['dark', 'light'] as const) {
+    test(`瀑布的左右手都有顏色：左手藍色，只練右手時左手變淡（${theme}）`, async ({ page }) => {
+      await page.addInitScript(() => localStorage.setItem('yt2midi.focusWaterfall', '1'));
+      await openFocus(page, theme);
+      const fall = page.locator('.pf-stage .fall canvas');
+      await expect(fall).toBeVisible();
+      /** 瀑布上接近某個色票（沒變淡）的像素數 */
+      const solid = (token: string) =>
+        fall.evaluate((el, name) => {
+          const cv = el as HTMLCanvasElement;
+          const hex = getComputedStyle(cv).getPropertyValue(name).trim();
+          const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+          const { data } = cv.getContext('2d')!.getImageData(0, 0, cv.width, cv.height);
+          let n = 0;
+          for (let i = 0; i < data.length; i += 4) if (Math.hypot(data[i] - r, data[i + 1] - g, data[i + 2] - b) < 50) n++;
+          return n;
+        }, token);
+      await expect.poll(() => solid('--sc-left')).toBeGreaterThan(300);
+      await expect.poll(() => solid('--sc-inst')).toBeGreaterThan(300);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/hands-${theme}-both.png` });
+
+      await pausePractice(page);
+      await pauseMenu(page).getByLabel('右手').check({ force: true });
+      await resumePractice(page);
+      await expect.poll(() => solid('--sc-left')).toBeLessThan(50);
+      await expect.poll(() => solid('--sc-inst')).toBeGreaterThan(300);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/hands-${theme}-right.png` });
+    });
+  }
+
+  test('以前開過練習瀑布的人：進來是兩個都要', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('yt2midi.focusWaterfall', '1'));
+    await openFocus(page);
+    await expect(page.locator('.pf-stage .fall canvas')).toBeVisible();
   });
 
   test('淺色主題', async ({ page }) => {
@@ -325,31 +355,8 @@ test.describe('手機橫放 844×390', () => {
       }
       expect(keys.height).toBeLessThanOrEqual(50);
       // 舞台本身不用捲動（滿版是蓋在頁面上的固定一層）
-      const overflow = await page.locator('.preview').evaluate((el) => {
-        const slot = el.querySelector('.stage-slot')!;
-        return slot.scrollHeight - slot.clientHeight;
-      });
+      const overflow = await practiceStage(page).evaluate((el) => el.scrollHeight - el.clientHeight);
       expect(overflow).toBeLessThanOrEqual(0);
     });
   }
-});
-
-test.describe('滿版縮小的譜（瀑布、五線譜一起開，視窗矮）', () => {
-  test.use({ viewport: { width: 1280, height: 760 } });
-
-  test('符頭和譜線一起縮，落在譜線上或兩線中間', async ({ page }) => {
-    await mockPianoApi(page);
-    await startAsPiano(page);
-    await page.addInitScript(() => localStorage.setItem('yt2midi.previewViews', JSON.stringify(['fall', 'staff'])));
-    await page.goto('/midi');
-    await expect(page.locator('.song-stage .midi-info .count')).toContainText('歡樂頌');
-    await page.getByRole('button', { name: '滿版' }).click();
-    await expect(page.locator('.staff .staff-svg svg')).toBeVisible();
-    await expect
-      .poll(async () => (await headsOnGrid(page, '.preview')).gap, { message: '譜有縮小' })
-      .toBeLessThan(11);
-    const r = await headsOnGrid(page, '.preview');
-    expect(r.heads).toBeGreaterThan(2);
-    expect(r.worst).toBeLessThan(r.gap * 0.15 + 1);
-  });
 });

@@ -6,8 +6,9 @@
  * 2. 「我的和弦譜」清單的譜名是 16px 粗體，而影片詳細面板（.sheet-bar）同 class 的標題維持 14px、600。
  */
 import { devices, expect, test, type Page } from '@playwright/test';
+import { chooseAudio, expectStep, fakeModel, openFix } from './transcribe-helpers';
 
-const PAGES = ['/', '/midi', '/chords', '/tuner', '/tab', '/tab?demo=1', '/transcribe', '/intro'];
+const PAGES = ['/', '/find', '/midi', '/chords', '/tuner', '/tab', '/tab?demo=1', '/transcribe', '/intro'];
 
 async function noBackend(page: Page) {
   await page.route('**/api/**', (route) => route.fulfill({ status: 503, json: { error: 'e2e: no backend' } }));
@@ -31,6 +32,21 @@ for (const width of [360, 412]) {
           await expect(page.locator('main')).toBeVisible();
           await page.waitForLoadState('networkidle');
           expect(await overflow(page), `${path} 比畫面寬`).toBeLessThanOrEqual(0);
+        }
+      });
+
+      test(`${instrument} 模式：轉譜的結果與修正不會橫向捲動`, async ({ page }) => {
+        await noBackend(page);
+        await fakeModel(page);
+        await page.addInitScript((inst) => localStorage.setItem('yt2midi.instrument', inst), instrument);
+        await page.goto('/transcribe');
+        await chooseAudio(page);
+        await expectStep(page, '結果');
+        expect(await overflow(page), '結果比畫面寬').toBeLessThanOrEqual(0);
+        for (const tab of ['轉譜設定', '速度', 'AI 校正'] as const) {
+          if (tab === '轉譜設定') await openFix(page, tab);
+          else await page.getByRole('tab', { name: tab }).click();
+          expect(await overflow(page), `${tab}比畫面寬`).toBeLessThanOrEqual(0);
         }
       });
     }
@@ -68,3 +84,37 @@ test('我的和弦譜：譜名 16px 粗體，影片詳細面板的標題不受�
   });
   expect(panelTitle).toEqual({ size: '14px', weight: '600' });
 });
+
+for (const chosen of [true, false]) {
+  test(`鋼琴首頁${chosen ? '' : '（第一次來）'}：「開始練習」在各種大小的第一個畫面裡，高的視窗譜多排幾行`, async ({ page }) => {
+    await noBackend(page);
+    if (chosen) await page.addInitScript(() => localStorage.setItem('yt2midi.instrument', 'piano'));
+    for (const [width, height] of [
+      [820, 1106],
+      [768, 1024],
+      [1024, 1366],
+      [1440, 900],
+      [1280, 600],
+      [600, 960],
+      [375, 812],
+      [375, 667],
+      [844, 390],
+    ]) {
+      const size = `${width}x${height}`;
+      await page.setViewportSize({ width, height });
+      await page.goto('/');
+      const score = page.getByRole('img', { name: /歡樂頌/ });
+      await expect(score).toBeVisible();
+      expect(await page.evaluate(() => scrollY), size).toBe(0);
+      await expect(page.getByRole('link', { name: '開始練習', exact: true }), size).toBeInViewport({ ratio: 1 });
+      if (width === 820) {
+        // 以前橫條下面空了 459px（第一次來是 339px）
+        const barBottom = await page.locator('.desk-bar').evaluate((el) => el.getBoundingClientRect().bottom);
+        expect(height - barBottom).toBeLessThan(120);
+        // 譜沒有被橫條蓋到
+        const [s, b] = [(await score.boundingBox())!, (await page.locator('.desk-bar').boundingBox())!];
+        expect(s.y + s.height).toBeLessThanOrEqual(b.y + 10);
+      }
+    }
+  });
+}

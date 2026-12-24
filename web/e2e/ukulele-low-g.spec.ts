@@ -78,9 +78,10 @@ test.describe('烏克麗麗低音 G', () => {
     await expect(g3).toHaveClass(/\bhit\b/);
     await expect(page.locator('.fretboard-cell.wrong')).toHaveCount(0);
 
-    // 切回高音 G：4 弦的選擇在開始前準備卡裡（開始練習後收成狀態列上的小標籤，點了打開）。
+    // 切回高音 G：4 弦的選擇在開始前準備卡裡（開始練習後收成小標籤，暫停時看得到，點了打開）。
     // 寫回調音器的選擇，4 弦是 G4，沒有 G3 了
     await expect(page.getByTestId('prepare-card')).toHaveCount(0);
+    await page.locator('.player-bar .play').click();
     await expect(page.getByTestId('tab-strings-chip')).toHaveText('4 弦：低音 G');
     await page.getByTestId('tab-strings-chip').click();
     await expect(page.getByTestId('prepare-card')).toBeVisible();
@@ -143,8 +144,10 @@ test.describe('烏克麗麗低音 G', () => {
     expect(await page.evaluate(() => localStorage.getItem('yt2midi.ukuleleStrings'))).toBe('high-g');
     expect(await page.evaluate(() => localStorage.getItem('yt2midi.tuning'))).toBe('guitar-standard');
     await page.goto('/tuner');
-    await expect(page.getByRole('radio', { name: /吉他/ })).toHaveAttribute('aria-checked', 'true');
-    await expect(page.getByRole('radio', { name: /烏克麗麗・標準/ })).toHaveAttribute('aria-checked', 'false');
+    // 烏克麗麗模式打開調音器：先選烏克麗麗的弦；存著的吉他定弦不會被蓋掉
+    await expect(page.getByRole('radio', { name: /烏克麗麗・標準/ })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByRole('radio', { name: /吉他/ })).toHaveAttribute('aria-checked', 'false');
+    expect(await page.evaluate(() => localStorage.getItem('yt2midi.tuning'))).toBe('guitar-standard');
   });
 
   test('TAB 檔寫了低音 G：照檔案，切換停用並說明原因', async ({ page }) => {

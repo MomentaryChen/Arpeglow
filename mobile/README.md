@@ -18,7 +18,7 @@ built separately and plugs into one function (see [MIDI](#midi-what-is-mocked-an
   (Ode to Joy, public domain). Files are parsed by midi-core (`readMidiFile` / `parseMidiBytes`); the player shows
   the song info (length, notes, tracks, tempo, time / key signature, range).
 - **Waterfall** of notes falling onto a piano keyboard (`@shopify/react-native-skia`), with the web app's glowing
-  notes, flashes and sparks. Notes are coloured by hand (split at middle C, midi-core's `HAND_SPLIT`).
+  notes, flashes and sparks. Notes are coloured by hand, with the same split as the score and practice (midi-core's `splitHands`: the file's tracks when they tell the hands apart, otherwise estimated).
 - **Play / pause / seek / speed** (0.5×–1.25×), with piano samples through `react-native-audio-api`
   (a Web Audio API for React Native, so web's player ported almost line for line).
 - **On-screen multi-touch keyboard**: chords, several fingers, slide between keys. Keys are sounded and fed into the

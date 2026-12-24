@@ -20,6 +20,7 @@ import {
   type ChordTimeline,
 } from './chordSheet';
 import { suggestCapo } from './capo';
+import { applyTextEdits, tokenizeSheet } from './chordTokens';
 import type { ShapeInstrument, StringFret } from './chordShapes';
 
 export const DEFAULT_TEMPO = 80;
@@ -280,6 +281,26 @@ export function rebeatBlock(text: string, line: number, beats: number): Rebeat |
   const nextLine = ordinal >= 0 ? chordLineIndexes(nextSheet)[ordinal] : undefined;
   const seekBeat = chordTimeline(nextSheet).events.find((e) => e.line === nextLine)?.startBeat ?? 0;
   return { text: next, seekBeat };
+}
+
+/**
+ * 只改一個和弦的拍數（歌詞行第 line 行、第 segment 段），寫成 `[C:2]`；其他字都不動。
+ * 選的拍數跟這一段本來的一樣就把 `:N` 拿掉，之後改整段時會跟著走。
+ * 跳回這一行的開頭，才聽得到前後怎麼接。小節行、沒變、找不到就回傳 null。
+ */
+export function rebeatChord(text: string, line: number, segment: number, beats: number): Rebeat | null {
+  if (!Number.isFinite(beats) || beats <= 0) return null;
+  const { sheet, tokens } = tokenizeSheet(text);
+  const t = tokens.find((x) => x.line === line && x.segment === segment);
+  if (!t || t.invalid || sheet.lines[line].kind !== 'lyrics') return null;
+  const close = text.indexOf(']', t.end);
+  const write = (suffix: string) => applyTextEdits(text, [{ start: t.end, end: close, text: suffix }]);
+  const events = (s: string) => chordTimeline(parseChordSheet(s)).events;
+  const plain = write('');
+  const own = events(plain).find((e) => e.line === line && e.segment === segment)?.beats;
+  const next = own === beats ? plain : write(`:${beats}`);
+  if (next === text) return null;
+  return { text: next, seekBeat: events(next).find((e) => e.line === line)?.startBeat ?? 0 };
 }
 
 // ───────────────────────── 刷法 ─────────────────────────

@@ -3,6 +3,7 @@ import type { Note } from './engine';
 import { useTheme } from '../theme';
 import { clampPitch } from './noteEdit';
 import { useNoteEdit } from './noteEditContext';
+import { readScoreColors } from './scoreColors';
 
 const HEIGHT = 320;
 const KEYS_W = 36; // 左側音名欄寬
@@ -25,6 +26,13 @@ const PALETTE = {
   dark: { bg: '#12141a', blackRow: '#0d0f13', octave: '#262b36', gridMajor: '#2e3442', gridMinor: '#1c2029', label: '#5b6377', keys: '#161a22', keyText: '#8d95a8', note: (v: number) => `hsl(258 90% ${45 + v * 30}%)`, sounding: '#4ade80', head: '#22c55e' },
   light: { bg: '#ffffff', blackRow: '#f1f2f7', octave: '#d5d9e4', gridMajor: '#d5d9e4', gridMinor: '#eceef4', label: '#8a91a3', keys: '#f6f7fb', keyText: '#5e6678', note: (v: number) => `hsl(258 85% ${68 - v * 26}%)`, sounding: '#16a34a', head: '#16a34a' },
 };
+
+/** 轉譜頁的卷簾用譜紙的配色（scoreTokens.css）：綠色留給練習時彈對的音，正在響的音用墨色 */
+function scorePalette(el: Element): (typeof PALETTE)['dark'] {
+  const { v, rgb } = readScoreColors(el);
+  const inst = rgb('inst');
+  return { bg: v('paper'), blackRow: v('fold'), octave: v('ghost'), gridMajor: v('ghost'), gridMinor: v('sheet2'), label: v('faint'), keys: v('sheet2'), keyText: v('ink2'), note: (vel) => `rgba(${inst},${0.5 + vel * 0.5})`, sounding: v('ink'), head: v('ink') };
+}
 
 interface Props {
   notes: Note[];
@@ -49,6 +57,7 @@ export function PianoRoll({ notes, duration, position, follow, onSeek }: Props) 
   const [dragPitch, setDragPitch] = useState<DragPitch | null>(null);
   const theme = useTheme();
   const edit = useNoteEdit();
+  const onScorePaper = !!edit;
   const editing = edit?.editing ?? false;
   const selected = editing && edit && edit.selected != null && edit.selected < notes.length ? edit.selected : null;
   /** 拖曳過程的幾何與待寫回的音高。notes 被換掉（例如重算門檻）時放棄，避免改到別的音 */
@@ -110,7 +119,7 @@ export function PianoRoll({ notes, duration, position, follow, onSeek }: Props) 
     cv.height = Math.round(HEIGHT * dpr);
     const g = cv.getContext('2d')!;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const c = PALETTE[theme];
+    const c = onScorePaper ? scorePalette(cv) : PALETTE[theme];
     g.fillStyle = c.bg;
     g.fillRect(0, 0, viewW, HEIGHT);
 
@@ -165,7 +174,7 @@ export function PianoRoll({ notes, duration, position, follow, onSeek }: Props) 
         const y = yOf(pitch) + 0.5;
         const h = Math.max(1, rowH - 1);
         g.lineWidth = 2;
-        g.strokeStyle = theme === 'dark' ? '#fbbf24' : '#b45309';
+        g.strokeStyle = readScoreColors(cv).v('blue');
         g.strokeRect(x + 1, y + 1, Math.max(0, w - 2), Math.max(0, h - 2));
       }
     }
@@ -182,7 +191,7 @@ export function PianoRoll({ notes, duration, position, follow, onSeek }: Props) 
     for (let p = lo; p <= hi; p++) {
       if (p % 12 === 0 && rowH * 12 >= 14) g.fillText(`${NAMES[0]}${p / 12 - 1}`, 4, yOf(p) + rowH - 1);
     }
-  }, [notes, lo, hi, rowH, pxPerSec, scrollX, viewW, position, theme, selected, liveDrag]);
+  }, [notes, lo, hi, rowH, pxPerSec, scrollX, viewW, position, theme, onScorePaper, selected, liveDrag]);
 
   // 音符列表被換掉（調整門檻會整份重算）時，進行中的拖曳對不上索引，直接放棄
   useEffect(() => {
@@ -303,17 +312,14 @@ export function PianoRoll({ notes, duration, position, follow, onSeek }: Props) 
         <span className="view-title">
           鋼琴卷簾{' '}
           <span className="muted small">
-            {editing ? '點一個音可以改音高或刪除，再下載或存進我的曲子' : '點卷簾可以跳到該位置'}
+            {editing ? '點一個音來改' : '點卷簾可以跳到該位置'}
           </span>
           {shownPitch != null && <span className="muted small">已選 {pitchLabel(shownPitch)}</span>}
         </span>
         <span className="roll-actions">
-          {edit && (
+          {edit && editing && (
             <span className="roll-edit">
-              <button type="button" className={editing ? 'on' : ''} aria-pressed={editing} onClick={edit.toggleEditing}>
-                編輯
-              </button>
-              <button type="button" onClick={edit.removeSelected} disabled={!editing || selected == null}>
+              <button type="button" onClick={edit.removeSelected} disabled={selected == null}>
                 刪除
               </button>
               <button type="button" onClick={edit.restore} disabled={!edit.dirty}>

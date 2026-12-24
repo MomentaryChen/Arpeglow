@@ -115,3 +115,55 @@ The upload defaults are unchanged here.
   applied to them too because they only correct for recording conditions, not for the instrument.
 - No YouTube loudness normalization or the browser's tab-capture processing beyond one opus round trip.
 - Offset accuracy depends on the ground-truth convention for the pedal (see above), so onset F1 is the deciding metric.
+
+## AI correction (pilot, December 2026)
+
+`aiEval.ts` measures whether a language model can improve a transcription. The model gets a table of the current notes
+plus **candidates** (notes the detector heard too weakly to include, `web/src/transcribe/correctionCandidates.ts`) and
+replies with a list of edits: delete a note or add a listed candidate. It cannot invent a pitch or a
+time. The prompt, the reply checks and the edits are the shared module `packages/midi-core/src/noteCorrection.ts`.
+
+```sh
+cd web
+pnpm exec tsx scripts/note-eval/aiEval.ts headroom <dir>          # best possible result, no AI needed
+CONDS=yt pnpm exec tsx scripts/note-eval/aiEval.ts prompt <dir> <work>   # writes <work>/prompts/*.txt
+# put each reply in <work>/replies/ under the same file name; never show the AI <dir> (it holds the truth)
+CONDS=yt pnpm exec tsx scripts/note-eval/aiEval.ts apply <dir> <work>    # checks, applies and scores the replies
+```
+
+**Headroom** (18 clips, macro onset F1). "Perfect edits" keeps every note and candidate that matches the truth:
+
+| variant | `dry` | `yt` | `yt_hard` |
+|---|---|---|---|
+| shipped thresholds | 0.902 | 0.866 | 0.814 |
+| onset 0.65 / 40 ms (best plain thresholds on capture-like clips) | 0.898 | 0.870 | 0.822 |
+| perfect deletes only | 0.929 | 0.900 | 0.851 |
+| perfect deletes and adds, candidates at onset 0.50 (chosen) | 0.964 | 0.926 | 0.897 |
+| perfect deletes and adds, candidates at onset 0.45 | 0.967 | 0.931 | 0.903 |
+
+At onset 0.50, 24% of the candidates are true notes; at 0.45, 18%.
+
+**Pilot** (six `yt` clips, one run each, first version of the prompt, answered by Claude subagents that were told to
+read only the prompt file and run no code). The bar, set beforehand: macro F1 at least 0.02 above the best plain
+thresholds (0.870), with no clip clearly worse.
+
+| clip | shipped | best plain thresholds | after AI | deletes (true notes lost) | adds (correct) |
+|---|---|---|---|---|---|
+| `bwv846_pattern` | 0.920 | 0.924 | 0.964 | 18 (0) | 9 (7) |
+| `dense_chords` | 0.829 | 0.833 | 0.856 | 0 (0) | 8 (8) |
+| `fast_runs` | 0.751 | 0.758 | 0.813 | 2 (0) | 46 (39) |
+| `pop_ballad` | 0.872 | 0.879 | 0.886 | 2 (0) | 7 (6) |
+| `pop_upbeat` | 0.872 | 0.877 | 0.892 | 9 (0) | 5 (5) |
+| `soft_nocturne` | 0.952 | 0.949 | 0.979 | 7 (0) | 1 (1) |
+| macro | 0.866 | 0.870 | **0.898** | 38 (0) | 76 (66) |
+
+All replies passed the format checks with no edit skipped. The run on `bwv846_pattern` reported recognising the piece;
+without that clip the macro is 0.859 (best plain thresholds) → 0.885.
+
+Limits of the pilot:
+- The scores are generated, exactly timed and full of repeated patterns, which is what a language model completes best.
+  Real performances may gain less, and have not been tested.
+- One model family and one run per clip; the spread between runs and other AIs are unknown.
+- The pilot prompt also allowed assigning a note to the left or right hand (47 such edits). They could not be scored,
+  because the truth has no hands, so that operation was removed afterwards; long songs are now also split into parts of
+  even size. The numbers above are from the prompt before those two changes.

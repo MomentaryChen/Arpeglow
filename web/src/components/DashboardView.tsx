@@ -8,11 +8,14 @@ type SectionKey = 'featured' | 'trending' | 'recent' | 'searchedMidi';
 
 /** 依優先順序排列；同一部影片只出現在第一個符合的區塊 */
 const SECTIONS: { key: SectionKey; title: string; hint: string; layout: 'carousel' | 'grid' }[] = [
-  { key: 'featured', title: '⭐ 精選', hint: '站長推薦', layout: 'carousel' },
-  { key: 'trending', title: '🔥 近 7 天熱門', hint: '最常被點開、點下載', layout: 'carousel' },
-  { key: 'recent', title: '🕒 大家剛剛在看', hint: '最近被點開', layout: 'carousel' },
-  { key: 'searchedMidi', title: '🎼 大家搜過的 MIDI', hint: '附 MIDI 連結，依讚數排序', layout: 'grid' },
+  { key: 'featured', title: '精選', hint: '站長推薦', layout: 'carousel' },
+  { key: 'trending', title: '近 7 天熱門', hint: '最常被點開、點下載', layout: 'carousel' },
+  { key: 'recent', title: '大家剛剛在看', hint: '最近被點開', layout: 'carousel' },
+  { key: 'searchedMidi', title: '大家搜過的 MIDI', hint: '附 MIDI 連結，依讚數排序', layout: 'grid' },
 ];
+
+/** 上一次載入的內容：按上一頁回來時先顯示它（頁面馬上有原本的高度，才捲得回原本的位置），再換成新的 */
+let last: Dashboard | null = null;
 
 export function DashboardView({
   selectedId,
@@ -24,19 +27,20 @@ export function DashboardView({
   onSelect: (v: VideoResult) => void;
   onLoaded?: (first: VideoResult | null) => void;
 }) {
-  const [data, setData] = useState<Dashboard | null>(null);
+  const [data, setData] = useState(last);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     const ctrl = new AbortController();
     getDashboard(ctrl.signal)
       .then((d) => {
+        last = d;
         setData(d);
         const first = d.featured[0] ?? d.trending[0] ?? d.searchedMidi[0] ?? d.recent[0] ?? null;
         onLoaded?.(first);
       })
       .catch((e) => {
-        if (e.name !== 'AbortError') setFailed(true);
+        if (e.name !== 'AbortError' && !last) setFailed(true);
       });
     return () => ctrl.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -53,7 +57,7 @@ export function DashboardView({
     }).filter((s) => s.items.length > 0);
   }, [data]);
 
-  if (failed) return <div className="empty">首頁暫時無法載入，直接在上方搜尋歌名即可。</div>;
+  if (failed) return <div className="empty">推薦影片暫時無法載入，直接在上方搜尋歌名即可。</div>;
   if (!data) return <div className="empty">載入中…</div>;
   if (sections.length === 0) {
     return (

@@ -1,0 +1,128 @@
+/* 鋼琴練習的三個畫面共用的樣式與整頁練習、成績。外觀是「譜就是頁面」：只用 scoreTokens.css 的 --sc-* 變數。
+   曲庫與歌曲頁在 pianoLibrary.css，設定彈窗與暫停選單在 pianoSettings.css */
+.pf-page {
+  --pf-serif: 'STIX Two Text', 'Noto Serif TC', 'Source Han Serif TC', 'Songti TC', Georgia, 'Microsoft JhengHei', serif;
+  --pf-shadow: 0 1px 2px rgb(20 32 58 / 0.3), 0 14px 30px -14px rgb(20 32 58 / 0.45);
+  color: var(--sc-ink);
+}
+[data-theme='dark'] .pf-page { --pf-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 14px 30px -14px rgb(0 0 0 / 0.6); }
+.pf-icon { flex: none; display: block; }
+.player-bar .play > .pf-icon { margin: auto; }
+.pf-page .pf-btn, .pf-page .pf-square {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 18px;
+  border: 1px solid var(--sc-rule); border-radius: 0; background: var(--sc-paper); color: var(--sc-ink);
+  font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; touch-action: manipulation;
+}
+.pf-page .pf-square { width: 48px; padding: 0; flex: none; }
+.pf-page .pf-btn:hover:not(:disabled), .pf-page .pf-square:hover:not(:disabled) { background: var(--sc-hl); }
+.pf-page .pf-btn:disabled, .pf-page .pf-square:disabled { opacity: 0.5; cursor: not-allowed; }
+.pf-page .pf-main { background: var(--sc-inst); color: var(--sc-onhead); border-color: var(--sc-inst); }
+.pf-page .pf-main:hover:not(:disabled) { background: var(--sc-inst); filter: brightness(1.08); }
+.pf-page :is(button, a, input, select):focus-visible { outline: 3px solid var(--sc-blue); outline-offset: 2px; }
+.pf-stepper { display: inline-flex; align-items: center; border: 1px solid var(--sc-rule); }
+.pf-stepper button { width: 48px; min-height: 46px; border: 0; background: none; color: var(--sc-ink); font-size: 22px; cursor: pointer; touch-action: manipulation; }
+.pf-stepper button:disabled { opacity: 0.4; cursor: not-allowed; }
+.pf-stepper b { min-width: 3.6em; text-align: center; font-variant-numeric: tabular-nums; }
+
+.pf-dialog { max-width: calc(100vw - 24px); max-height: calc(100dvh - 24px); padding: 0; border: 0; border-radius: 0; background: var(--sc-paper); color: var(--sc-ink); box-shadow: var(--pf-shadow); overflow: auto; }
+.pf-dialog::backdrop { background: rgb(10 15 28 / 0.55); }
+.pf-dialog-in { width: min(820px, calc(100vw - 24px)); box-sizing: border-box; padding: 20px 24px 24px; }
+.pf-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+.pf-dialog-head h2 { margin: 0; font-family: var(--pf-serif); font-size: 26px; }
+.pf-page .pf-dialog-head .pf-square { border-color: transparent; }
+
+/* 「你要用什麼彈」「接琴與錄音」：裡面的元件和音檔轉譜頁共用，在彈窗裡換成譜紙的樣子 */
+.pf-dialog .btn { min-height: 48px; border: 1px solid var(--sc-rule); border-radius: 0; background: var(--sc-paper); color: var(--sc-ink); font-size: 16px; }
+.pf-dialog .btn:hover:not(:disabled) { background: var(--sc-hl); color: var(--sc-ink); border-color: var(--sc-rule); }
+.pf-dialog .btn.primary { background: var(--sc-inst); border-color: var(--sc-inst); color: var(--sc-onhead); }
+.pf-dialog .btn.primary:hover:not(:disabled) { background: var(--sc-inst); color: var(--sc-onhead); filter: brightness(1.08); }
+.pf-dialog .muted { color: var(--sc-ink2); font-size: 14px; }
+.pf-dialog .input-chooser { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; }
+.pf-dialog .rec-btn.on, .pf-dialog .rec-btn.on:hover { border-color: var(--danger-solid); background: var(--danger-solid); color: #fff; }
+/* 標題和關閉已經在彈窗的頂列；留給螢幕閱讀器 */
+.pf-dialog .input-chooser-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* 彈窗自己有關閉鈕；這顆看不見，不要讓 Tab 停在上面 */
+.pf-dialog .input-chooser-head .btn { display: none; }
+.pf-dialog .input-option { padding: 16px; border-color: var(--sc-rule); border-radius: 0; background: none; }
+.pf-dialog .input-option.current { border: 2px solid var(--sc-inst); padding: 15px; }
+.pf-dialog .input-option h3 { font-size: 17px; }
+.pf-dialog .input-option .btn { margin-top: auto; }
+
+/* 整頁練習：蓋住整個視窗，頁面不捲動 */
+html:has(.pf-stage) { overflow: hidden; scrollbar-gutter: auto; }
+body:has(.pf-stage) { overflow: hidden; }
+.preview.pf-stage {
+  position: fixed; inset: 0; z-index: 200; height: 100dvh; margin: 0; border: 0; border-radius: 0; box-sizing: border-box;
+  display: flex; flex-direction: column; background: var(--sc-paper);
+  padding: env(safe-area-inset-top) calc(16px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+}
+.pf-stage .stage-views { flex: 1 1 0; min-height: 0; overflow: hidden; }
+.pf-top { position: relative; flex: none; display: flex; align-items: center; gap: 14px; padding: 11px 0 7px; }
+.pf-title { display: flex; flex-direction: column; min-width: 0; margin-right: auto; line-height: 1.3; }
+.pf-title strong { font-family: var(--pf-serif); font-size: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-title span { font-size: 14px; color: var(--sc-ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-where { flex: none; display: flex; flex-direction: column; align-items: flex-end; font-weight: 600; font-size: 16px; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.pf-where small { font-size: 13px; font-weight: 400; color: var(--sc-ink2); }
+.pf-stage .focus-progress { background: var(--sc-ghost); }
+.pf-stage .focus-progress i { background: var(--sc-inst); }
+.pf-stage .practice-caption, .pf-stage .practice-caption .practice-hint { color: var(--sc-ink2); font-size: 18px; }
+.pf-stage .practice-caption { height: 36px; }
+.pf-stage .practice-caption b { color: var(--sc-ink); }
+
+/* 瀑布：跟鍵盤條同一格，分剩下的高度；只看瀑布時整塊都給它 */
+.pf-stage .kbd-strip.with-fall .fall { flex: 1 1 0; height: 0; min-height: 0; border-bottom: 0; }
+.pf-stage .kbd-strip.with-fall .kbd { flex: none; }
+
+/* 譜上的判定、琴鍵：跟譜同一套色票。要按的鍵是「下一個」的藍，彈對綠、彈錯紅，正在按的灰墨 */
+.pf-page .staff-svg .hd-v-onTime path { fill: var(--sc-v-ok); stroke: var(--sc-v-ok); }
+.pf-page .staff-svg .hd-v-early path { fill: var(--sc-v-early); stroke: var(--sc-v-early); }
+.pf-page .staff-svg .hd-v-late path { fill: var(--sc-v-late); stroke: var(--sc-v-late); }
+.pf-page .staff-svg .hd-v-missed path { fill: var(--sc-v-miss); stroke: var(--sc-v-miss); }
+.pf-page .kbd-white.on, .pf-page .kbd-black.on { background: var(--sc-inst); box-shadow: none; }
+.pf-page .pf-stage .kbd-white.on, .pf-page .pf-stage .kbd-black.on { background: var(--sc-v-ok); }
+.pf-page .kbd-white.live, .pf-page .kbd-black.live { background: var(--sc-ink2); box-shadow: none; }
+.pf-page .pf-stage .kbd-white.target, .pf-page .pf-stage .kbd-black.target { background: var(--sc-blue); box-shadow: none; }
+.pf-page .pf-stage .kbd-white.wrong, .pf-page .pf-stage .kbd-black.wrong { background: var(--sc-v-miss); }
+.pf-page .pf-stage .practice-caption .caption-hit { color: var(--sc-v-ok); }
+.pf-page .pf-stage .practice-caption .caption-wrong { color: var(--sc-v-miss); }
+.pf-page .kbd-scroll.kbd-strip { border-radius: 0; }
+.pf-page .kbd-white .kbd-hint { background: var(--sc-inst); color: var(--sc-onhead); }
+.pf-page .trial-badge { border-radius: 0; border: 1px solid var(--sc-rule); background: none; color: var(--sc-ink); }
+
+/* 輸入狀態燈：窄畫面只留燈，名字留給螢幕閱讀器 */
+.pf-top .input-light { min-height: 44px; min-width: 44px; justify-content: center; border-radius: 0; background: none; border-color: transparent; color: var(--sc-ink2); font-size: 14px; }
+.pf-top .input-light:hover { background: var(--sc-hl); }
+@media (max-width: 1000px) {
+  .pf-top .input-light-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+
+/* 成績：蓋在舞台上，練完不會掉出練習 */
+.pf-result { position: absolute; inset: 0; z-index: 2; overflow-y: auto; background: var(--sc-paper); padding: 32px max(24px, calc((100vw - 900px) / 2)) calc(24px + env(safe-area-inset-bottom)); }
+.pf-result .practice-result { max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.pf-result .practice-result-title { font-family: var(--pf-serif); font-size: 34px; line-height: 1.2; color: var(--sc-ink); margin-bottom: 20px; }
+.pf-result .practice-result dl { gap: 16px 36px; margin: 0 0 24px; padding: 18px 0; border: solid var(--sc-rule); border-width: 1px 0; }
+.pf-result .practice-result dt { font-size: 14px; color: var(--sc-ink2); opacity: 1; }
+.pf-result .practice-result dd { font-size: 24px; color: var(--sc-ink); }
+.pf-result .practice-result > dl > div:first-child dd { font-size: 44px; line-height: 1; color: var(--sc-inst); }
+.pf-result .practice-misses p { font-size: 15px; color: var(--sc-ink2); }
+.pf-result .practice-result :is(button, select) { min-height: 48px; padding: 0 18px; border: 1px solid var(--sc-rule); border-radius: 0; background: var(--sc-paper); color: var(--sc-ink); font: inherit; font-weight: 600; cursor: pointer; }
+.pf-result .practice-result button:hover:not(:disabled) { background: var(--sc-hl); }
+.pf-result .practice-misses button { border-color: var(--sc-red); color: var(--sc-red); }
+.pf-result .practice-result button.btn.primary { background: var(--sc-inst); border-color: var(--sc-inst); color: var(--sc-onhead); }
+.pf-result .practice-result a { color: var(--sc-blue); }
+.pf-result .practice-result .muted { color: var(--sc-ink2); font-size: 14px; }
+.pf-result-foot { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--sc-rule); }
+
+@media (max-height: 500px) {
+  .pf-top { padding: 5px 0 2px; }
+  .pf-title strong { font-size: 17px; }
+  .pf-stage .practice-caption { height: 26px; font-size: 15px; }
+}
+@media (max-width: 600px) {
+  .pf-top { gap: 8px; }
+  .pf-title strong { font-size: 17px; }
+  .pf-title span { font-size: 13px; }
+  .pf-top .trial-badge { padding: 2px 4px; }
+  .pf-top .input-light { min-width: 32px; padding: 0; }
+  .pf-stage .practice-caption { font-size: 15px; }
+}

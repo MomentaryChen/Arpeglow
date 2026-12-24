@@ -85,6 +85,8 @@ export interface Fingering {
   groups: { start: number; spots: FingeredSpot[] }[];
   /** TAB 檔的指法裡有檔案自己寫的手指（沒寫的由程式推算） */
   fileFingers?: boolean;
+  /** 使用者自己換過位置的音（tab/tabPlaces.ts）：TAB 捲軸另外標出來 */
+  edited?: ReadonlySet<Note>;
 }
 
 /**

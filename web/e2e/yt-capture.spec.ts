@@ -7,6 +7,7 @@
  * - 模型檔卡住不回：看到「載入模型…」和錄音檔名就代表錄完有交給轉譜。
  */
 import { expect, test, mockPianoApi, startAsPiano } from './piano-helpers';
+import { openFix } from './transcribe-helpers';
 import type { Page } from '@playwright/test';
 
 const MODEL = '**/models/basic-pitch/**';
@@ -105,10 +106,10 @@ test('錄下影片聲音：顯示曲名與播放器，錄完交給轉譜，檔�
   await expect(iframe).toHaveAttribute('allow', /autoplay/);
   await expect(card).toContainText('同時分享分頁音訊');
   // 上傳音檔仍在下面
-  await expect(page.locator('.tx-card .dropzone')).toContainText('點此選擇檔案');
+  await expect(page.locator('.tx-file .dropzone')).toContainText('點此選擇檔案');
   await page.waitForFunction(() => (window as unknown as { __ytPlayers?: unknown[] }).__ytPlayers?.length === 1);
 
-  await card.getByRole('button', { name: '🎙 開始錄音' }).click();
+  await card.getByRole('button', { name: '開始錄音', exact: true }).click();
   await expect(card.getByRole('status')).toContainText('錄音中');
   // 從頭播放
   await expect.poll(() => page.evaluate(() => (window as unknown as { __ytCalls: string[] }).__ytCalls)).toEqual(['seekTo:0', 'playVideo']);
@@ -120,17 +121,17 @@ test('錄下影片聲音：顯示曲名與播放器，錄完交給轉譜，檔�
   });
   await expect(card.getByRole('status')).toContainText('0:01', { timeout: 5_000 });
 
-  await card.getByRole('button', { name: '■ 停止並轉譜' }).click();
+  await card.getByRole('button', { name: '停止並轉譜' }).click();
   await expect(card.getByRole('status')).toHaveCount(0);
   // 錄完停止分享
   expect(
     await page.evaluate(() => (window as unknown as { __shareTracks: MediaStreamTrack[] }).__shareTracks.map((t) => t.readyState)),
   ).toEqual(['ended', 'ended']);
-  await expect(page.locator('.tx-card .dropzone')).toContainText(`${TITLE}.webm`);
+  await expect(page.locator('.tx-file .dropzone')).toContainText(`${TITLE}.webm`);
   await expect(page.locator('.progress-row')).toContainText('載入模型…');
-  await expect(page.getByRole('list', { name: '步驟' }).locator('[aria-current="step"]')).toContainText('AI 轉譜');
+  await expect(page.getByRole('list', { name: '步驟' }).locator('[aria-current="step"]')).toContainText('選音檔');
   // 轉譜中不能再開始錄
-  await expect(card.getByRole('button', { name: '🎙 開始錄音' })).toBeDisabled();
+  await expect(card.getByRole('button', { name: '開始錄音', exact: true })).toBeDisabled();
 });
 
 test('影片播完自動停止並開始轉譜', async ({ page }) => {
@@ -138,21 +139,21 @@ test('影片播完自動停止並開始轉譜', async ({ page }) => {
   await mockDisplayMedia(page);
   const card = await openCapture(page);
   await page.waitForFunction(() => (window as unknown as { __ytPlayers?: unknown[] }).__ytPlayers?.length === 1);
-  await card.getByRole('button', { name: '🎙 開始錄音' }).click();
+  await card.getByRole('button', { name: '開始錄音', exact: true }).click();
   await expect(card.getByRole('status')).toContainText('0:01', { timeout: 5_000 });
   await page.evaluate(() => {
     const p = (window as unknown as { __ytPlayers: { events: { onStateChange(e: { data: number }): void } }[] }).__ytPlayers[0];
     p.events.onStateChange({ data: 0 });
   });
   await expect(page.locator('.progress-row')).toContainText('載入模型…');
-  await expect(page.locator('.tx-card .dropzone')).toContainText(`${TITLE}.webm`);
+  await expect(page.locator('.tx-file .dropzone')).toContainText(`${TITLE}.webm`);
 });
 
 test('使用者按瀏覽器的「停止分享」也會停止錄音；IFrame API 載不到時提醒自己按播放', async ({ page }) => {
   await page.context().route(MODEL, () => {});
   await mockDisplayMedia(page);
   const card = await openCapture(page, { api: false });
-  await card.getByRole('button', { name: '🎙 開始錄音' }).click();
+  await card.getByRole('button', { name: '開始錄音', exact: true }).click();
   await expect(card).toContainText('請自己按播放器的播放鍵');
   await expect(card.getByRole('status')).toContainText('0:01', { timeout: 5_000 });
   await page.evaluate(() => {
@@ -169,22 +170,22 @@ test('錄到 10 分鐘上限：自動停止、提示只轉了前面一段', asyn
   await page.clock.install();
   await mockDisplayMedia(page);
   const card = await openCapture(page);
-  await card.getByRole('button', { name: '🎙 開始錄音' }).click();
+  await card.getByRole('button', { name: '開始錄音', exact: true }).click();
   await expect(card.getByRole('status')).toContainText('錄音中');
   // 錄音器用的是真的時間：先讓它真的錄到一點聲音，再把頁面的計時器快轉到上限
   await page.waitForTimeout(1_500);
   await page.clock.fastForward('09:58');
-  await expect(card.locator('.warn')).toContainText('錄音已達 10 分鐘上限，只轉前 9:57 的部分');
+  await expect(page.locator('.tx-file .warn')).toContainText('錄音已達 10 分鐘上限，只轉前 9:57 的部分');
   await expect(page.locator('.progress-row')).toContainText('載入模型…');
 });
 
 test('沒有勾「分享分頁音訊」：顯示錯誤，不開始轉譜', async ({ page }) => {
   await mockDisplayMedia(page, { withAudio: false });
   const card = await openCapture(page);
-  await card.getByRole('button', { name: '🎙 開始錄音' }).click();
+  await card.getByRole('button', { name: '開始錄音', exact: true }).click();
   await expect(card.locator('.error')).toContainText('勾選「同時分享分頁音訊」');
   await expect(page.locator('.progress-row')).toHaveCount(0);
-  await expect(card.getByRole('button', { name: '🎙 開始錄音' })).toBeEnabled();
+  await expect(card.getByRole('button', { name: '開始錄音', exact: true })).toBeEnabled();
   expect(
     await page.evaluate(() => (window as unknown as { __shareTracks: MediaStreamTrack[] }).__shareTracks.map((t) => t.readyState)),
   ).toEqual(['ended']);
@@ -198,7 +199,7 @@ test('影片不允許嵌入（錯誤 150）：建議改用上傳', async ({ page
     p.events.onError({ data: 150 });
   });
   await expect(card.locator('.warn')).toContainText('不允許在其他網站播放');
-  await expect(card.getByRole('button', { name: '🎙 開始錄音' })).toBeDisabled();
+  await expect(card.getByRole('button', { name: '開始錄音', exact: true })).toBeDisabled();
 });
 
 /** 模擬 Firefox / Safari：沒有 userAgentData，錄不到分頁聲音 */
@@ -248,7 +249,7 @@ test('錄不到分頁聲音的瀏覽器：跳提示後改用麥克風錄音，�
   await expect(card).toContainText('改用麥克風錄下喇叭播出的影片聲音');
   await page.waitForFunction(() => (window as unknown as { __ytPlayers?: unknown[] }).__ytPlayers?.length === 1);
 
-  await card.getByRole('button', { name: '🎙 開始錄音' }).click();
+  await card.getByRole('button', { name: '開始錄音', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: '改用麥克風錄音' });
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText('不要戴耳機');
@@ -260,19 +261,19 @@ test('錄不到分頁聲音的瀏覽器：跳提示後改用麥克風錄音，�
   await expect(dialog).toHaveCount(0);
   await expect(card.getByRole('status')).toHaveCount(0);
 
-  await card.getByRole('button', { name: '🎙 開始錄音' }).click();
-  await page.getByRole('dialog', { name: '改用麥克風錄音' }).getByRole('button', { name: '🎙 用麥克風開始錄音' }).click();
+  await card.getByRole('button', { name: '開始錄音', exact: true }).click();
+  await page.getByRole('dialog', { name: '改用麥克風錄音' }).getByRole('button', { name: '用麥克風開始錄音' }).click();
   await expect(card.getByRole('status')).toContainText('麥克風錄音中');
   await expect.poll(() => page.evaluate(() => (window as unknown as { __ytCalls: string[] }).__ytCalls)).toEqual(['seekTo:0', 'playVideo']);
   const opts = await page.evaluate(() => (window as unknown as { __gumOptions: Record<string, unknown> }).__gumOptions);
   expect(opts).toMatchObject({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
   await expect(card.getByRole('status')).toContainText('0:01', { timeout: 5_000 });
 
-  await card.getByRole('button', { name: '■ 停止並轉譜' }).click();
+  await card.getByRole('button', { name: '停止並轉譜' }).click();
   await expect(card.getByRole('status')).toHaveCount(0);
   // 錄完關掉麥克風
   expect(await page.evaluate(() => (window as unknown as { __micTracks: MediaStreamTrack[] }).__micTracks.map((t) => t.readyState))).toEqual(['ended']);
-  await expect(page.locator('.tx-card .dropzone')).toContainText(`${TITLE}.webm`);
+  await expect(page.locator('.tx-file .dropzone')).toContainText(`${TITLE}.webm`);
   await expect(page.locator('.progress-row')).toContainText('載入模型…');
 });
 
@@ -280,11 +281,11 @@ test('麥克風權限被拒：顯示怎麼開權限，不開始轉譜', async ({
   await asFirefox(page);
   await mockMic(page, { allow: false });
   const card = await openCapture(page);
-  await card.getByRole('button', { name: '🎙 開始錄音' }).click();
-  await page.getByRole('dialog', { name: '改用麥克風錄音' }).getByRole('button', { name: '🎙 用麥克風開始錄音' }).click();
+  await card.getByRole('button', { name: '開始錄音', exact: true }).click();
+  await page.getByRole('dialog', { name: '改用麥克風錄音' }).getByRole('button', { name: '用麥克風開始錄音' }).click();
   await expect(card.locator('.error')).toContainText('沒有取得麥克風權限');
   await expect(page.locator('.progress-row')).toHaveCount(0);
-  await expect(card.getByRole('button', { name: '🎙 開始錄音' })).toBeEnabled();
+  await expect(card.getByRole('button', { name: '開始錄音', exact: true })).toBeEnabled();
 });
 
 test('能錄分頁的瀏覽器也可以改用麥克風錄音', async ({ page }) => {
@@ -297,7 +298,7 @@ test('能錄分頁的瀏覽器也可以改用麥克風錄音', async ({ page }) 
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await card.getByRole('button', { name: '改用麥克風錄音' }).click();
-  await page.getByRole('dialog', { name: '改用麥克風錄音' }).getByRole('button', { name: '🎙 用麥克風開始錄音' }).click();
+  await page.getByRole('dialog', { name: '改用麥克風錄音' }).getByRole('button', { name: '用麥克風開始錄音' }).click();
   await expect(card.getByRole('status')).toContainText('麥克風錄音中');
   // 沒有開分享畫面
   expect(await page.evaluate(() => (window as unknown as { __gdmOptions?: unknown }).__gdmOptions)).toBeUndefined();
@@ -360,7 +361,7 @@ test('MediaRecorder 錄下的 webm/opus 解碼得開（轉譜頁用同一個 dec
  * 只驗證「錄音中就有進度、錄完很快出結果」，不驗證速度比即時快（CI 機器快慢不一）。
  * 軟體 WebGL 很吃 CPU：這幾個測試彼此依序執行，同時開好幾個會互搶到編譯 shader 失敗。
  */
-test.describe('真的跑模型', { tag: '@slow' }, () => {
+test.describe('真的跑模型', { tag: ['@slow', '@model'] }, () => {
   test.describe.configure({ mode: 'serial' });
 
   const LIVE_RECORD_MS = 9_000;
@@ -386,10 +387,10 @@ test.describe('真的跑模型', { tag: '@slow' }, () => {
     const first = await done();
     await page.waitForTimeout(LIVE_RECORD_MS);
     await expect.poll(done).toBeGreaterThanOrEqual(first + 2);
-    await card.getByRole('button', { name: '■ 停止並轉譜' }).click();
+    await card.getByRole('button', { name: '停止並轉譜' }).click();
     // 錄完只剩最後一兩個窗口，不用整段重跑（假的聲音是合成的音，轉出幾個音不一定，這裡只看有沒有出結果）
-    await expect(page.locator('.result-bar .count')).toContainText(/轉出 \d+ 個音符|沒有偵測到音符/, { timeout: 20_000 });
-    await expect(page.locator('.result-bar')).toContainText('轉譜耗時');
+    await expect(page.locator('.tx-count:visible')).toContainText(/^\d+ 個音符$|沒有偵測到音符/, { timeout: 20_000 });
+    await expect(page.getByTestId('tx-result')).toContainText('轉譜耗時');
   }
 
   test('邊錄邊轉：錄音中就開始轉譜，停止後很快出結果', async ({ page }) => {
@@ -398,14 +399,14 @@ test.describe('真的跑模型', { tag: '@slow' }, () => {
     await mockDisplayMedia(page);
     const card = await openCapture(page);
     await page.waitForFunction(() => (window as unknown as { __ytPlayers?: unknown[] }).__ytPlayers?.length === 1);
-    await card.getByRole('button', { name: '🎙 開始錄音' }).click();
+    await card.getByRole('button', { name: '開始錄音', exact: true }).click();
     await expect(card.getByRole('status')).toContainText('錄音中');
     await expectLiveTranscription(page, card);
-    await expect(page.locator('.tx-card .dropzone')).toContainText(`${TITLE}.webm`);
+    await expect(page.getByTestId('tx-title')).toHaveText(TITLE);
     // 「原音」試聽用的錄音檔照樣解碼
     await expect(page.getByRole('checkbox', { name: '原音' })).toBeVisible();
-    // 錄影片聲音用錄音的門檻預設（sourcePresets.ts 的 CAPTURE_THRESHOLDS），進階設定的滑桿顯示同樣的值
-    await page.locator('details.params summary').click();
+    // 錄影片聲音用錄音的門檻預設（sourcePresets.ts 的 CAPTURE_THRESHOLDS），「轉譜設定」的滑桿顯示同樣的值
+    await openFix(page, '轉譜設定');
     await expect(page.locator('.slider', { hasText: '音符起始門檻' }).locator('.slider-value')).toHaveText('0.65');
     await expect(page.locator('.slider', { hasText: '音符持續門檻' }).locator('.slider-value')).toHaveText('0.30');
     await expect(page.locator('.slider', { hasText: '最短音長' }).locator('.slider-value')).toHaveText('60 ms');
@@ -418,8 +419,8 @@ test.describe('真的跑模型', { tag: '@slow' }, () => {
     await asFirefox(page);
     await mockMic(page);
     const card = await openCapture(page);
-    await card.getByRole('button', { name: '🎙 開始錄音' }).click();
-    await page.getByRole('dialog', { name: '改用麥克風錄音' }).getByRole('button', { name: '🎙 用麥克風開始錄音' }).click();
+    await card.getByRole('button', { name: '開始錄音', exact: true }).click();
+    await page.getByRole('dialog', { name: '改用麥克風錄音' }).getByRole('button', { name: '用麥克風開始錄音' }).click();
     await expect(card.getByRole('status')).toContainText('麥克風錄音中');
     await expectLiveTranscription(page, card);
     expect(fallbacks).toEqual([]);
@@ -432,10 +433,10 @@ test.describe('真的跑模型', { tag: '@slow' }, () => {
     });
     await mockDisplayMedia(page);
     const card = await openCapture(page);
-    await card.getByRole('button', { name: '🎙 開始錄音' }).click();
+    await card.getByRole('button', { name: '開始錄音', exact: true }).click();
     await expect(card.getByRole('status')).toContainText('0:02', { timeout: 10_000 });
     await expect(card.getByRole('status')).not.toContainText('轉譜');
-    await card.getByRole('button', { name: '■ 停止並轉譜' }).click();
-    await expect(page.locator('.result-bar .count')).toContainText(/轉出 \d+ 個音符|沒有偵測到音符/, { timeout: 60_000 });
+    await card.getByRole('button', { name: '停止並轉譜' }).click();
+    await expect(page.locator('.tx-count:visible')).toContainText(/^\d+ 個音符$|沒有偵測到音符/, { timeout: 60_000 });
   });
 });

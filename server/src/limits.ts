@@ -165,7 +165,7 @@ export class QuotaGuard {
     if (this.exhaustedDay === this.day || (this.budget > 0 && this.used >= this.budget)) {
       throw new LimitError(
         'DAILY_BUDGET_EXHAUSTED',
-        '今天的搜尋額度已用完，已經有人搜過的歌曲仍可搜尋，或先看看首頁的熱門影片，明天再來試試新歌',
+        '今天的搜尋額度已用完，已經有人搜過的歌曲仍可搜尋，或先看看「找曲子」頁的熱門影片，明天再來試試新歌',
         secondsUntilPtMidnight(),
         503,
       );

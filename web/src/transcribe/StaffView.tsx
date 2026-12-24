@@ -5,10 +5,13 @@ import type { Practice, Step } from '@arpeglow/midi-core/practice';
 import { buildScore, DURATIONS, quantizeNote, vexKey, type Measure, type ScoreEvent } from '@arpeglow/midi-core/score';
 import { beatToSec, keySpec, type Timing } from '@arpeglow/midi-core/timing';
 import { useTheme } from '../theme';
-import { extentOfMeasures, FOCUS_BOTTOM_PAD, focusPxPerSec, shortNoteGap, staffBoxScale, stripGeometry, STRIP_SCALE as S, type StaffExtent, type StripGeometry } from './staffLayout';
+import { readScoreColors } from './scoreColors';
+import { FOCUS_PADS, FOCUS_STRIP_SCALE, focusPxPerSec, shortNoteGap, staffBoxScale, stripGeometry, stripExtent, STRIP_SCALE, type StaffExtent, type StripGeometry } from './staffLayout';
 import { staffFingerKey, staffFingerMap } from './pianoFingers';
 import { matchHeads, type StaffName } from './staffHeadMatch';
 import StaffFeedback from './StaffFeedback';
+import { barBounds } from './staffLoop';
+import { LoopBand, LoopControls, useScreenUnit, useStaffLoop, type LoopGeometry } from './StaffLoopOverlay';
 import { RhythmPractice } from '@arpeglow/midi-core/rhythm';
 import type { NoteNameStyle } from '@arpeglow/midi-core/noteNames'; // pragma: allowlist secret
 
@@ -34,69 +37,38 @@ const RIBBON_CUT_Q = 4;
 const TIED_OPACITY = 0.5;
 const TIE_ARC_OPACITY = 0.4;
 
-/**
- * 深色主題和瀑布同一套：深色舞台、右手（高音譜）紫、左手（低音譜）藍、正在響的音發綠光；
- * 五線和小節線調淡，音符才跳得出來。淺色主題維持白底黑字。
- */
-const PALETTE = {
-  dark: {
-    bg: 'linear-gradient(to bottom, #07080d, #12162a)',
-    line: 'rgba(255,255,255,0.2)',
-    bar: 'rgba(255,255,255,0.3)',
-    ledger: 'rgba(255,255,255,0.5)',
-    ink: '#dfe3f2',
-    treble: '#c4b5ff',
-    bass: '#8fd8fb',
-    past: '#4d556b',
-    on: '#86efac',
-    glow: 'drop-shadow(0 0 5px rgba(74,222,128,0.95))',
-    head: '#4ade80',
-    cursorGlow: '0 0 12px 1px rgba(74,222,128,0.75)',
-    spark: '200,255,220',
-    blend: 'lighter' as GlobalCompositeOperation,
-    num: '#6b7387',
-    finger: '#fbbf24',
-    /** 長音光帶：底色（手的顏色）的不透明度、按住時填色的不透明度 */
-    ribbon: 0.2,
-    ribbonOn: 0.6,
-    // 跟彈回饋：彈對的符頭、這一輪彈過的符頭（淡綠）、等你彈的光圈與音名、按錯的幽靈符頭
-    hit: '#4ade80',
-    played: 'rgba(74,222,128,0.5)',
-    cur: 'drop-shadow(0 0 4px rgba(245,247,255,0.55))',
-    ring: '#f5f7ff',
-    name: '#f5f7ff',
-    nameHalo: '#0b0d17',
-    wrong: '#f87171',
-  },
-  light: {
-    bg: 'var(--panel)',
-    line: '#5e6678',
-    bar: '#5e6678',
-    ledger: '#5e6678',
-    ink: '#0f1115',
-    treble: '#0f1115',
-    bass: '#0f1115',
-    past: '#9aa1b1',
-    on: '#16a34a',
+/** 譜紙配色：紙和墨，播放線是樂器色，綠、紅只留給彈對、彈錯，「下一個」是藍鉛筆 */
+function scorePalette() {
+  const { v, rgb } = readScoreColors(document.querySelector('.app') ?? document.documentElement);
+  return {
+    bg: v('paper'),
+    line: v('rule'),
+    bar: v('rule'),
+    ledger: v('rule'),
+    ink: v('ink'),
+    treble: v('ink'),
+    bass: v('ink'),
+    past: v('rule'),
+    on: v('inst'),
     glow: 'none',
-    head: '#16a34a',
+    head: v('inst'),
     cursorGlow: 'none',
-    spark: '22,163,74',
+    spark: rgb('v-ok'),
     blend: 'source-over' as GlobalCompositeOperation,
-    num: '#8a91a3',
-    finger: '#b45309',
-    ribbon: 0.13,
-    ribbonOn: 0.45,
-    hit: '#16a34a',
-    played: 'rgba(22,163,74,0.55)',
+    num: v('faint'),
+    finger: v('ink2'),
+    ribbon: 0.16,
+    ribbonOn: 0.5,
+    hit: v('v-ok'),
+    played: `rgba(${rgb('v-ok')},0.6)`,
     cur: 'none',
-    ring: '#2563eb',
-    name: '#0f1115',
-    nameHalo: '#ffffff',
-    wrong: '#dc2626',
-  },
-};
-type Colors = (typeof PALETTE)['dark'];
+    ring: v('blue'),
+    name: v('ink'),
+    nameHalo: v('paper'),
+    wrong: v('v-miss'),
+  };
+}
+type Colors = ReturnType<typeof scorePalette>;
 
 interface Strip {
   /** SVG 寬度（px） */
@@ -567,6 +539,10 @@ interface Props {
    * 不跟著放大倍數變稀（＋－縮放在這個版面看不到）
    */
   focus?: boolean;
+  /** 目前的循環範圍（秒），畫在譜上 */
+  loop?: { a: number; b: number } | null;
+  /** 在譜上拖一段就循環那幾小節（貼齊小節線）；null = 取消。沒給就不能拖 */
+  onLoop?: (range: { a: number; b: number } | null) => void;
 }
 
 interface Spark {
@@ -601,7 +577,7 @@ const reduceMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-red
  * 音和音之間依拍子自然地留空，不再拖一條代表長度的尾巴。
  * 播放時游標固定、譜面連續往左流；暫停時可以自己左右捲動看譜，點譜面就把那個位置拉到游標上。
  */
-export default function StaffView({ notes, timing, duration, position, onSeek, onBpm, practice = null, fitToBox = false, fingers = null, noteNames = 'letter', focus = false }: Props) {
+export default function StaffView({ notes, timing, duration, position, onSeek, onBpm, practice = null, fitToBox = false, fingers = null, noteNames = 'letter', focus = false, loop = null, onLoop, }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
   const clefRef = useRef<HTMLDivElement>(null);
@@ -616,16 +592,17 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
   /** 滑鼠所在位置會跳到的時間（秒），顯示成一條虛線讓人點之前就知道 */
   const [hover, setHover] = useState<number | null>(null);
   const theme = useTheme();
-  const c = PALETTE[theme];
+  // theme 換了 --sc-* 也跟著換，所以要重讀
+  const c = useMemo(scorePalette, [theme]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const measures = useMemo(() => buildScore(notes, timing), [notes, timing]);
   const realEnds = useMemo(() => sustainEnds(notes, timing), [notes, timing]);
   // 整首用同一個高度：捲動譜是一條連續的大譜表，取全曲最高、最低、兩行中間加線的最大值
   const fingerMap = useMemo(() => (fingers ? staffFingerMap(notes, fingers, timing) : null), [notes, fingers, timing]);
-  const extent = useMemo(() => withFingerRoom(extentOfMeasures(measures, timing.fifths), measures, fingerMap), [measures, timing.fifths, fingerMap]);
+  const extent = useMemo(() => withFingerRoom(stripExtent(measures, timing.fifths), measures, fingerMap), [measures, timing.fifths, fingerMap]);
   const naturalH = useMemo(() => stripGeometry(extent).height, [extent]);
   const [fit, setFit] = useState(1);
-  const layout = useMemo(() => stripGeometry(extent, S * fit, focus ? FOCUS_BOTTOM_PAD : undefined), [extent, fit, focus]);
+  const layout = useMemo(() => (focus ? stripGeometry(extent, FOCUS_STRIP_SCALE * fit, FOCUS_PADS) : stripGeometry(extent, STRIP_SCALE * fit)), [extent, fit, focus]);
   // 專注版面的橫向疏密要用的：平均一拍幾秒、常見的最短音符間距（秒）
   const pace = useMemo(() => {
     if (!focus) return null;
@@ -708,12 +685,43 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
   // 位置一變（播放、拖進度條、點譜面）譜面就對齊到游標，游標本身不動。
   // 點譜面跳轉時用平滑捲動：直接瞬移的話，剛點的音會從滑鼠底下消失，看不出跳去哪
   const glide = useRef(false);
+
+  // 在譜上拖一段就循環那幾小節（只有給了 onLoop 才有；沒給時下面的 DOM、class、事件都和以前一樣）
+  const loopable = !!onLoop;
+  const lastBar = measures[measures.length - 1];
+  const scoreEnd = lastBar ? beatToSec(timing, (lastBar.start + lastBar.length) / 4) : 0;
+  const bounds = useMemo(() => (loopable ? barBounds(timing, duration, scoreEnd) : []), [loopable, timing, duration, scoreEnd]);
+  const loopGeom: LoopGeometry = {
+    bounds,
+    clefW,
+    viewW,
+    origin,
+    pxPerSec,
+    barGap: BAR_GAP * layout.scale,
+    endSec: Math.max(scoreEnd, bounds[bounds.length - 1] ?? 0),
+    position,
+  };
+  const staffLoop = useStaffLoop({
+    scrollRef,
+    geometry: loopGeom,
+    loop,
+    onLoop,
+    onDragStart: () => setHover(null),
+    onWillSeek: () => {
+      glide.current = true;
+    },
+  });
+  const unit = useScreenUnit(scrollRef, loopable, viewW);
+
   useEffect(() => {
     const el = scrollRef.current;
-    if (!el) return;
+    // 正在拖循環、已經捲到邊緣外面：放開才跟上播放位置
+    if (!el || staffLoop.holding.current) return;
     if (glide.current) el.scrollTo({ left: position * pxPerSec, behavior: 'smooth' });
     else el.scrollLeft = position * pxPerSec;
     glide.current = false;
+    // holding 是 ref，不用列
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [position, pxPerSec, viewW, strip]);
 
   // 跟彈：每一組對到譜上的符頭（一個一個符頭對，和弦可以分在兩行譜、量化後可以偏左偏右一點）
@@ -723,18 +731,22 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
   const waiting = !!(practice && step && !(practice instanceof RhythmPractice) && position >= step.waitAt - 1e-3);
   const curHeads = waiting && match ? (match.stepHeads[practice!.idx] ?? []) : null;
 
+  /** 等待模式彈完一組，畫面可能還在追（waitClock.ts）：符頭的顏色不等畫面，彈完的那一組馬上算到了 */
+  const litPos =
+    practice && !(practice instanceof RhythmPractice) && practice.idx > practice.startStep ? Math.max(position, practice.steps[practice.idx - 1].waitAt) : position;
+
   // 正在響的音變綠、彈過的音變淡。跟彈停著等的那一組維持原本的顏色（cur），彈對的符頭才一個一個變綠
   useEffect(() => {
     if (!strip) return;
     const prev = lit.current;
     const now = new Map<SVGElement, 'on' | 'past' | 'cur'>();
     for (const ev of strip.events) {
-      if (ev.start > position + 1e-3) break;
-      if (ev.el) now.set(ev.el, ev.end > position + 1e-3 ? 'on' : 'past');
+      if (ev.start > litPos + 1e-3) break;
+      if (ev.el) now.set(ev.el, ev.end > litPos + 1e-3 ? 'on' : 'past');
     }
     // 連結線接下去的那段不是新的一下：不亮綠色，播放線經過就算彈過
     for (const t of strip.tied) {
-      if (t.start > position + 1e-3) break;
+      if (t.start > litPos + 1e-3) break;
       if (t.el) now.set(t.el, 'past');
     }
     // 譜上的音對齊到拍子，這一組有的符頭會在播放線右邊一點點：一樣算這一組
@@ -742,7 +754,7 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
     for (const [el, cls] of prev) if (now.get(el) !== cls) el.classList.remove(cls);
     for (const [el, cls] of now) if (prev.get(el) !== cls) el.classList.add(cls);
     lit.current = now;
-  }, [strip, position, curHeads]);
+  }, [strip, litPos, curHeads]);
 
   // 長音光帶：只看播放線附近的那幾條（開始得比播放線早超過最長一條的，一定已經彈過），密的曲子每格才不會掃過全部。
   // 正在響的每一格都要重填到播放線，其他的只在狀態變了才動。
@@ -978,7 +990,7 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
       }}>
       <div className="roll-tools">
         <span className="view-title">
-          五線譜 <span className="muted small hint">譜面往左流到綠線時彈奏，點譜面可以跳到該位置</span>
+          五線譜 <span className="muted small hint">譜面往左流到播放線時彈奏，點譜面可以跳到該位置</span>
         </span>
         <span className="roll-zoom">
           {timing.assumed && onBpm && (
@@ -1006,13 +1018,18 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
           ))}
         </div>
         <div
-          className="roll-scroll"
+          className={loopable ? 'roll-scroll staff-loopable' : 'roll-scroll'}
           ref={scrollRef}
-          onClick={(e) => seekAt(e.clientX)}
-          onMouseMove={(e) => setHover(targetAt(e.clientX))}
+          onClick={(e) => {
+            if (loopable && staffLoop.takeClick()) return;
+            seekAt(e.clientX);
+          }}
+          onMouseMove={(e) => setHover(loopable && (staffLoop.busy() || (e.target as Element).closest('.staff-loop-handle, .staff-loop-clear')) ? null : targetAt(e.clientX))}
           onMouseLeave={() => setHover(null)}
+          {...(staffLoop.enabled ? { ...staffLoop.handlers, style: { touchAction: 'none' } } : null)}
         >
           <div style={{ width: contentW, height: layout.height, position: 'relative' }}>
+            {loopable && <LoopBand state={staffLoop} geometry={loopGeom} top={layout.cursorTop} height={layout.cursorHeight} lineYs={layout.staffLineYs} lineColor={c.line} unit={unit} />}
             <div ref={stripRef} className="staff-svg" style={{ left: origin - (strip?.lead ?? LEAD) }} />
             {strip && practice && match && (
               <StaffFeedback
@@ -1040,6 +1057,7 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
                 style={{ left: origin + hover * pxPerSec - 1, top: layout.cursorTop, height: layout.cursorHeight, borderColor: c.head }}
               />
             )}
+            {loopable && <LoopControls state={staffLoop} geometry={loopGeom} midY={(layout.staffLineYs[4] + layout.staffLineYs[5]) / 2} unit={unit} />}
           </div>
         </div>
         <div className="staff-cursor" style={{ left: origin - 1, top: layout.cursorTop, height: layout.cursorHeight, background: c.head, boxShadow: c.cursorGlow }} />
@@ -1053,7 +1071,7 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
 
 /**
  * 標指法時譜表上下多留幾列：高音譜最多同時標幾個手指就在上面加幾列，低音譜加在下面。
- * 數字疊在符桿／符頭外面，所以直接加在原本的 above / below 上。
+ * 數字疊在符桿／符頭外面，所以直接加在原本算好的空間上。
  */
 function withFingerRoom(extent: StaffExtent, measures: Measure[], fingers: Map<string, number> | null): StaffExtent {
   if (!fingers?.size) return extent;
@@ -1064,7 +1082,15 @@ function withFingerRoom(extent: StaffExtent, measures: Measure[], fingers: Map<s
   };
   const t = most('treble');
   const b = most('bass');
-  return { ...extent, above: extent.above + (t ? t * FINGER_ROW + 5 : 0), below: extent.below + (b ? b * FINGER_ROW + 5 : 0) };
+  const up = t ? t * FINGER_ROW + 5 : 0;
+  const down = b ? b * FINGER_ROW + 5 : 0;
+  return {
+    ...extent,
+    above: extent.above + up,
+    below: extent.below + down,
+    fingerAbove: up,
+    fingerBelow: down,
+  };
 }
 
 function clampBpm(v: number) {

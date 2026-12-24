@@ -1,5 +1,5 @@
 /**
- * 鋼琴模式找曲子（首頁搜尋 MIDI）。一律無視窗；/api 全部用 page.route 擋掉，不會真的打 YouTube。
+ * 鋼琴模式找曲子（/find，搜尋 MIDI）。一律無視窗；/api 全部用 page.route 擋掉，不會真的打 YouTube。
  * - 同意前不搜尋，同意視窗；同意後搜尋（不帶 instrument）。
  * - 結果清單：有附 MIDI 的先只看 MIDI、篩選（有 MIDI 連結 / 任何下載連結 / 授權明確）、排序、可能不相關的收起來、載入更多。
  * - 影片詳細：MIDI 連結、授權標記，點連結先做安全檢查；Esc 關閉。
@@ -55,8 +55,8 @@ async function search(page: Page, q = QUERY) {
 test('同意前不搜尋：先跳出同意視窗；同意後才搜尋，結果只先列有 MIDI 的', async ({ page }) => {
   const calls = await mockPianoApi(page, { search: () => ({ items: ITEMS }) });
   await startAsPiano(page, { consented: false });
-  await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: /打開琴，\s*跟著彈/ })).toBeVisible();
+  await page.goto('/find');
+  await expect(page.getByRole('heading', { level: 1, name: '找曲子' })).toBeVisible();
 
   await search(page);
   const consent = page.getByRole('dialog', { name: '使用前請先同意' });
@@ -97,7 +97,7 @@ test('篩選、排序、可能不相關的影片、載入更多', async ({ page 
         : { items: ITEMS, nextPageToken: 'p2' },
   });
   await startAsPiano(page);
-  await page.goto('/');
+  await page.goto('/find');
   await search(page);
   await expect(page.getByRole('heading', { level: 1, name: `「${QUERY}」的搜尋結果` })).toBeVisible();
 
@@ -148,7 +148,7 @@ test('篩選、排序、可能不相關的影片、載入更多', async ({ page 
 test('影片詳細：MIDI 與下載連結、授權標記，點連結先做安全檢查；Esc 關閉', async ({ page }) => {
   const calls = await mockPianoApi(page, { search: () => ({ items: ITEMS }) });
   await startAsPiano(page);
-  await page.goto('/');
+  await page.goto('/find');
   await search(page);
   await page.locator('.results > ul.list .card', { hasText: 'Canon in D (Public Domain MIDI)' }).click();
 
@@ -180,7 +180,7 @@ test('影片詳細：MIDI 與下載連結、授權標記，點連結先做安全
 
   // 有其他連結的影片：其他連結另外收起來
   await page.locator('.results > ul.list .card', { hasText: 'Canon in D Piano Tutorial (MIDI)' }).click();
-  await expect(dialog.locator('.other-links summary')).toHaveText('🔗 其他連結（1）');
+  await expect(dialog.locator('.other-links summary')).toHaveText('其他連結（1）');
   await dialog.getByRole('button', { name: '關閉' }).click();
   await expect(dialog).toHaveCount(0);
 });
@@ -188,7 +188,7 @@ test('影片詳細：MIDI 與下載連結、授權標記，點連結先做安全
 test('沒有結果：顯示「沒有找到相關影片」', async ({ page }) => {
   await mockPianoApi(page, { search: (): SearchPage => ({ items: [] }) });
   await startAsPiano(page);
-  await page.goto('/');
+  await page.goto('/find');
   await search(page, 'zzzz no such song');
   await expect(page.getByRole('heading', { level: 1, name: '「zzzz no such song」的搜尋結果' })).toBeVisible();
   await expect(page.getByText('沒有找到相關影片')).toBeVisible();
@@ -201,7 +201,7 @@ test('沒有結果：顯示「沒有找到相關影片」', async ({ page }) => 
 test('有結果但都沒有 MIDI：顯示全部，提示可以用音檔轉 MIDI', async ({ page }) => {
   await mockPianoApi(page, { search: () => ({ items: [ITEMS[3]] }) });
   await startAsPiano(page);
-  await page.goto('/');
+  await page.goto('/find');
   await search(page);
   await expect(tab(page, '全部')).toHaveAttribute('aria-selected', 'true');
   await expect(titles(page)).toHaveText(['Canon in D Cover']);
@@ -223,7 +223,7 @@ test('搜尋失敗：額度用完顯示訊息；連不上伺服器顯示「無�
         : route.abort('failed'),
   });
   await startAsPiano(page);
-  await page.goto('/');
+  await page.goto('/find');
   await search(page);
   await expect(page.locator('main .error')).toContainText('今天的搜尋額度已用完（約 10 分鐘後）');
   await expect(page.locator('.results .card')).toHaveCount(0);

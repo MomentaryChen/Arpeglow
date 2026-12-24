@@ -107,8 +107,12 @@ test.describe('TAB 指彈', () => {
     await expect(page).toHaveURL(/\/tab\?file=/);
     await page.reload();
     await expect(page.locator('.song-stage .count')).toHaveText('小練習', { timeout: 20_000 });
-    // 最近開過的檔案：重新整理之後還在
-    await page.getByRole('button', { name: 'practice.musicxml TAB' }).click();
+    // 最近開過的檔案：重新整理之後還在「換一首」選單裡，換到別首再換回來
+    await page.getByTestId('change-song').click();
+    await page.getByRole('dialog', { name: '換一首' }).getByRole('button', { name: /歡樂頌/ }).click();
+    await expect(page.locator('.song-stage .count')).toHaveText(/歡樂頌/);
+    await page.getByTestId('change-song').click();
+    await page.getByRole('dialog', { name: '換一首' }).getByRole('button', { name: /^practice/ }).click();
     await expect(page.locator('.fretboard-cell.target')).toHaveAttribute('aria-label', 'G3弦 5品');
   });
 

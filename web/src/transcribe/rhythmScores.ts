@@ -1,9 +1,11 @@
 /**
- * 跟彈「節奏」模式的成績（鋼琴，以及用麥克風練的吉他、烏克麗麗）：v1 只存在這台裝置的瀏覽器（localStorage），不上傳。
+ * 跟彈「節奏」模式的成績（鋼琴，以及用麥克風練的吉他、烏克麗麗）：存在瀏覽器（localStorage）。沒登入時只在這台裝置上；
+ * 登入後也會私人同步到帳號（collection rhythmScore，docs/account-sync-design.md §7）。
  * 伺服器的練習分數（/api/practice）是等待模式的「正確率」，欄位（彈對的音、錯音、一次就彈對的組數）
  * 跟節奏模式的準 / 早 / 晚 / 漏彈對不上，混進去會把兩種成績算在一起，所以分開放。
  */
 import { parseRhythmLevel, type RhythmLevel, type RhythmStats } from '@arpeglow/midi-core/rhythm';
+import { noteLocalWrite } from '../sync/hooks';
 
 export const RHYTHM_SCORES_KEY = 'yt2midi.pianoRhythmScores';
 /** 每一把琴最多留幾筆（鋼琴、吉他、烏克麗麗各自算），超過時那把琴最舊的先刪 */
@@ -67,24 +69,25 @@ function storage(): StorageLike | null {
 
 const num = (x: unknown) => typeof x === 'number' && Number.isFinite(x);
 
+function isRhythmScore(r: unknown): r is RhythmScore {
+  return (
+    !!r &&
+    typeof r === 'object' &&
+    typeof (r as RhythmScore).id === 'string' &&
+    typeof (r as RhythmScore).songKey === 'string' &&
+    ['both', 'right', 'left'].includes((r as RhythmScore).hand) &&
+    ['rate', 'at', 'judged', 'onTime', 'early', 'late', 'missed', 'wrong'].every((k) => num((r as unknown as Record<string, unknown>)[k])) &&
+    [undefined, 'piano', 'guitar', 'ukulele'].includes((r as RhythmScore).instrument) &&
+    [undefined, 'melody', 'chords', 'original'].includes((r as RhythmScore).method) &&
+    ((r as RhythmScore).title === undefined || typeof (r as RhythmScore).title === 'string')
+  );
+}
+
 export function loadRhythmScores(s: StorageLike | null = storage()): RhythmScore[] {
   try {
     const v = JSON.parse(s?.getItem(RHYTHM_SCORES_KEY) ?? '[]') as unknown;
     if (!Array.isArray(v)) return [];
-    return v
-      .filter(
-      (r): r is RhythmScore =>
-        !!r &&
-        typeof r === 'object' &&
-        typeof (r as RhythmScore).id === 'string' &&
-        typeof (r as RhythmScore).songKey === 'string' &&
-        ['both', 'right', 'left'].includes((r as RhythmScore).hand) &&
-        ['rate', 'at', 'judged', 'onTime', 'early', 'late', 'missed', 'wrong'].every((k) => num((r as unknown as Record<string, unknown>)[k])) &&
-        [undefined, 'piano', 'guitar', 'ukulele'].includes((r as RhythmScore).instrument) &&
-        [undefined, 'melody', 'chords', 'original'].includes((r as RhythmScore).method) &&
-        ((r as RhythmScore).title === undefined || typeof (r as RhythmScore).title === 'string'),
-      )
-      .map((r) => ({ ...r, level: parseRhythmLevel(r.level) }));
+    return v.filter(isRhythmScore).map((r) => ({ ...r, level: parseRhythmLevel(r.level) }));
   } catch {
     return [];
   }
@@ -127,12 +130,33 @@ export function saveRhythmScore(score: RhythmScore, s: StorageLike | null = stor
   if (score.judged > 0 && !all.some((r) => r.id === score.id)) {
     const next = capPerInstrument([...all, score], MAX_RHYTHM_SCORES, scoreInstrument);
     try {
-      s?.setItem(RHYTHM_SCORES_KEY, JSON.stringify(next));
+      if (s) {
+        s.setItem(RHYTHM_SCORES_KEY, JSON.stringify(next));
+        noteLocalWrite('rhythmScore', score.id, 'put');
+      }
     } catch {
       /* 存不下就算了 */
     }
   }
   return before;
+}
+
+// ---------- 同步用（sync/adapters.ts）：直接寫，不排進同步佇列 ----------
+
+/**
+ * 存一筆雲端來的（同一個 id 換掉）。依練的時間排，每一把琴留最新的；
+ * 比較舊的只丟雲端已經有的（inCloud）。形狀不對的略過
+ */
+export function putSyncedRhythmScore(raw: unknown, inCloud: ReadonlySet<string>, s: StorageLike | null = storage()) {
+  if (!isRhythmScore(raw)) return;
+  const all = [...loadRhythmScores(s).filter((r) => r.id !== raw.id), raw].sort((a, b) => a.at - b.at);
+  const newest = new Set(capPerInstrument(all, MAX_RHYTHM_SCORES, scoreInstrument));
+  const kept = all.filter((r) => newest.has(r) || (r.id !== raw.id && !inCloud.has(r.id)));
+  s?.setItem(RHYTHM_SCORES_KEY, JSON.stringify(kept));
+}
+
+export function removeSyncedRhythmScore(id: string, s: StorageLike | null = storage()) {
+  s?.setItem(RHYTHM_SCORES_KEY, JSON.stringify(loadRhythmScores(s).filter((r) => r.id !== id)));
 }
 
 /** 準時率（0–1）；沒判任何一組是 null */

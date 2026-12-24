@@ -5,34 +5,38 @@
  * （/practice 是練習紀錄頁；跟彈本身在 /midi。）一律無視窗；console.error / pageerror 一律判失敗。
  */
 import {
-  connectMockPiano,
+  type ApiCalls,
+  continueSong,
   expect,
   learnButton,
+  leavePractice,
   midiFixture,
   mockPianoApi,
+  openLibrary,
   openMidiFile,
   sendMock,
+  songTitle,
   startAsPiano,
   test,
   testButton,
   TWO_HANDS,
-  type ApiCalls,
 } from './piano-helpers';
 import type { Page } from '@playwright/test';
+import tonejs from '@tonejs/midi';
+
+const { Midi } = tonejs;
 
 /** 鋼琴鍵盤上的某個鍵（aria-label 是「MIDI 60」或「MIDI 60，電腦鍵盤 A」） */
 const key = (page: Page, pitch: number) =>
   page.getByRole('group', { name: /鋼琴鍵盤/ }).getByRole('button', { name: new RegExp(`^MIDI ${pitch}(\\D|$)`) });
-const bar = (page: Page) => page.getByRole('group', { name: '跟彈練習' });
+const bar = (page: Page) => page.getByTestId('practice-stage');
 const result = (page: Page) => page.locator('.practice-result');
 const chooser = (page: Page) => page.getByRole('region', { name: '用什麼彈' });
 
 /** 開練習頁、開測試曲，練右手（4 組，每組一個音：C4 D4 E4 G4） */
 async function openSong(page: Page, path = '/midi') {
   await page.goto(path);
-  await expect(page.locator('.song-stage .midi-info .count')).toContainText('歡樂頌');
-  // 沒有分頁、也不用先按「換一首」：選曲子一直在上面
-  await expect(page.getByRole('tab')).toHaveCount(0);
+  await expect(page.getByTestId('continue-song')).toContainText('歡樂頌');
   await openMidiFile(page, { name: TWO_HANDS.name, buffer: midiFixture() });
   await page.getByRole('radiogroup', { name: '練習哪隻手' }).getByLabel('右手').check();
 }
@@ -49,7 +53,7 @@ async function startPractice(page: Page) {
 
 /** 等播放停在這一組（「等你彈：…」）再彈 */
 async function waitFor(page: Page, name: string) {
-  await expect(bar(page).locator('.practice-hint')).toContainText(`等你彈：${name}`, { timeout: 10_000 });
+  await expect(page.locator('.practice-caption')).toContainText(`等你彈：${name}`, { timeout: 10_000 });
 }
 
 /** 從假琴彈一個音（按下、放開） */
@@ -100,7 +104,7 @@ test('用接上的琴（假琴）跟彈右手：彈錯一個音，成績 80%，�
   await expect(result(page).locator('.practice-misses')).toContainText('C♯4');
 
   // 存到伺服器，下面列出這首曲子的歷史
-  await expect(result(page)).toContainText('✓ 已記錄到「我」');
+  await expect(result(page)).toContainText('已記錄到「我」');
   const s = expectSaved(calls);
   expect(s).toMatchObject({ correct: 4, wrong: 1, cleanSteps: 3, misses: [61] });
   await expect(result(page).locator('.song-history-table tbody tr')).toHaveCount(1);
@@ -154,7 +158,7 @@ test('螢幕鍵盤／電腦鍵盤是試玩：可以練完看成績，但不存�
   expect(calls.sessions).toHaveLength(0);
   expect(await page.evaluate(() => localStorage.getItem('yt2midi.sectionMastery'))).toBeNull();
 
-  await bar(page).getByRole('button', { name: '結束練習' }).click();
+  await leavePractice(page);
   await expect(bar(page)).toHaveCount(0);
   await expect(learnButton(page)).toBeVisible();
   await expect(testButton(page)).toBeVisible();
@@ -194,7 +198,7 @@ test('選了接上的琴、卻用螢幕鍵盤按了一個音：這一輪也當�
     await waitFor(page, name);
     await tap(page, pitch);
   }
-  await expect(result(page)).toContainText('✓ 已記錄到「我」');
+  await expect(result(page)).toContainText('已記錄到「我」');
   expectSaved(calls);
 });
 
@@ -224,7 +228,7 @@ test('還沒同意隱私權政策：練完不存，按「同意並記錄」才�
   expect(await page.evaluate(() => localStorage.getItem('yt2midi.visitorId'))).toBeNull();
 
   await result(page).getByRole('button', { name: '同意並記錄' }).click();
-  await expect(result(page)).toContainText('✓ 已記錄到「我」');
+  await expect(result(page)).toContainText('已記錄到「我」');
   expectSaved(calls);
 
   await page.goto('/practice');
@@ -261,8 +265,9 @@ test('第一次按「學」：先選用什麼彈；連上假琴後「已連線�
   expect(await page.evaluate(() => localStorage.getItem('yt2midi.pianoInput'))).toBe('screen');
 
   // 下次開頁面就不再問
-  await bar(page).getByRole('button', { name: '結束練習' }).click();
+  await leavePractice(page);
   await page.reload();
+  await continueSong(page, TWO_HANDS.title);
   await learnButton(page).click();
   await expect(chooser(page)).toHaveCount(0);
   await expect(bar(page)).toBeVisible();
@@ -282,9 +287,9 @@ test('選麥克風：說明之後按按鈕才開、彈一個音就確認；麥�
   await expectStarted(page);
   expect(await page.evaluate(() => localStorage.getItem('yt2midi.pianoInput'))).toBe('mic');
 
-  await bar(page).getByRole('button', { name: '結束練習' }).click();
+  await leavePractice(page);
   await expect(testButton(page)).toBeDisabled();
-  await expect(page.getByRole('group', { name: '開始練習' })).toContainText('用麥克風時「考（節奏）」不能判定');
+  await expect(page.getByRole('group', { name: '開始練習' })).toContainText('MIDI 琴');
 });
 
 test('沒有 Web MIDI 的瀏覽器（Safari、iPhone／iPad）：先說明不能接琴，建議 Chrome／Firefox 或麥克風', async ({ page }) => {
@@ -300,7 +305,7 @@ test('沒有 Web MIDI 的瀏覽器（Safari、iPhone／iPad）：先說明不能
   await expect(chooser(page).getByRole('button', { name: '連接鋼琴 / 電子琴' })).toHaveCount(0);
   await expect(chooser(page).getByRole('button', { name: '開啟麥克風並試音' })).toBeVisible();
   // 取消就不開始
-  await chooser(page).getByRole('button', { name: '取消' }).click();
+  await page.getByRole('dialog', { name: '你要用什麼彈' }).getByRole('button', { name: '關閉' }).click();
   await expect(chooser(page)).toHaveCount(0);
   await expect(bar(page)).toHaveCount(0);
 });
@@ -311,17 +316,51 @@ test('每首曲子記住上次的手、速度與學或考', async ({ page }) => 
   await openSong(page);
   const speed = page.getByRole('group', { name: '開始速度' });
   await speed.getByRole('button', { name: '放慢' }).click();
-  await expect(speed.locator('.step-value')).toHaveText('×0.75');
+  await expect(speed.locator('b')).toHaveText('×0.75');
   await testButton(page).click();
-  await expect(bar(page)).toContainText('跟彈練習（節奏）');
-  await bar(page).getByRole('button', { name: '結束練習' }).click();
+  await expect(bar(page)).toContainText('考（節奏）');
+  await leavePractice(page);
 
   // 重新整理：自動開最近一首，手、速度與上次選的「考」照這首記下的
   await page.reload();
-  await expect(page.locator('.song-stage .midi-info .count')).toHaveText(TWO_HANDS.title);
+  await continueSong(page, TWO_HANDS.title);
   await expect(page.getByRole('radiogroup', { name: '練習哪隻手' }).getByLabel('右手')).toBeChecked();
-  await expect(page.getByRole('group', { name: '開始速度' }).locator('.step-value')).toHaveText('×0.75');
+  await expect(page.getByRole('group', { name: '開始速度' }).locator('b')).toHaveText('×0.75');
   await expect(testButton(page)).toHaveClass(/last/);
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('yt2midi.pianoSongPrefs') ?? '{}'));
   expect(Object.values(stored)).toEqual([expect.objectContaining({ hand: 'right', mode: 'rhythm', rate: 0.75 })]);
+});
+
+test('照檔案的分軌分左右手：左手軌跨到中央 C 上面的音，練右手時不會要你彈，按了也不算錯', async ({ page }) => {
+  // 兩軌同名、同聲道。左手第 7 拍單獨跨到 G4，依音高猜會算成右手（右手就變成 9 組）
+  const midi = new Midi();
+  midi.header.setTempo(120);
+  const right = [[76, 0], [77, 0.5], [79, 1], [81, 1.5], [79, 2], [77, 2.5], [76, 3.5], [72, 4]];
+  const left = [[48, 0], [55, 0.5], [52, 1], [55, 1.5], [48, 2], [55, 2.5], [67, 3], [55, 3.5]];
+  for (const notes of [right, left]) {
+    const track = midi.addTrack();
+    track.name = 'Piano\0';
+    for (const [pitch, time] of notes) track.addNote({ midi: pitch, time, duration: 0.4, velocity: 0.8 });
+  }
+
+  await mockPianoApi(page);
+  await startAsPiano(page, { input: 'midi' });
+  await openLibrary(page, '/midi?midimock');
+  await openMidiFile(page, { name: 'crossing.mid', buffer: Buffer.from(midi.toArray()) });
+  await page.getByRole('radiogroup', { name: '練習哪隻手' }).getByLabel('右手').check();
+  await learnButton(page).click();
+  await expect(bar(page)).toContainText('1 / 8 組');
+
+  for (const [pitch, name] of [[76, 'E5'], [77, 'F5'], [79, 'G5'], [81, 'A5'], [79, 'G5'], [77, 'F5']] as const) {
+    await waitFor(page, name);
+    await tap(page, pitch);
+  }
+  // 左手的 G4 在這裡：直接等下一個右手的音，順手彈了 G4 不算錯
+  await waitFor(page, 'E5');
+  await tap(page, 67);
+  await tap(page, 76);
+  await waitFor(page, 'C5');
+  await tap(page, 72);
+  await expect(result(page)).toContainText('練習完成');
+  await expect(result(page)).toContainText('100%');
 });

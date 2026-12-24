@@ -8,118 +8,10 @@
  * 設定 CHORD_LISTEN_SHOTS=<資料夾> 會順便存截圖。
  */
 import { expect, test, type Page } from '@playwright/test';
+import { fakeMic, mic, pluck, setMic } from './chord-mic';
+import { leaveStage, openSettings, player } from './chord-page';
 
 const SHOTS = process.env.CHORD_LISTEN_SHOTS;
-
-interface FakeMic {
-  gumCalls: number;
-  tracks: MediaStreamTrack[];
-  /** 彈的人比嘀嗒晚幾秒刷 */
-  offset: number;
-  /** false：沒有人刷，只有漏進來的聲音 */
-  strumming: boolean;
-  strums: number;
-  /** 撥一根空弦：hz 的單音送進麥克風（漸弱） */
-  pluck(hz: number, seconds?: number): void;
-}
-
-async function fakeMic(page: Page, offset: number) {
-  await page.addInitScript((initialOffset) => {
-    const w = window as unknown as { fakeMic: FakeMic };
-    const mic: FakeMic = { gumCalls: 0, tracks: [], offset: initialOffset, strumming: true, strums: 0, pluck: () => {} };
-    w.fakeMic = mic;
-    const ctxs: AudioContext[] = [];
-    const Orig = window.AudioContext;
-    window.AudioContext = class extends Orig {
-      constructor(...args: ConstructorParameters<typeof AudioContext>) {
-        super(...args);
-        ctxs.push(this);
-      }
-    };
-    const loops = new WeakMap<BaseAudioContext, MediaStreamAudioDestinationNode>();
-    const loopOf = (ctx: BaseAudioContext) => {
-      let d = loops.get(ctx);
-      if (!d) {
-        d = (ctx as AudioContext).createMediaStreamDestination();
-        loops.set(ctx, d);
-      }
-      return d;
-    };
-    // 喇叭的聲音也漏進麥克風（小聲一點）
-    const connect = AudioNode.prototype.connect as (this: AudioNode, ...a: unknown[]) => unknown;
-    AudioNode.prototype.connect = function (this: AudioNode, ...a: unknown[]) {
-      const r = connect.apply(this, a);
-      if (a[0] instanceof AudioDestinationNode) {
-        const bleed = this.context.createGain();
-        bleed.gain.value = 0.5;
-        connect.call(this, bleed);
-        connect.call(bleed, loopOf(this.context));
-      }
-      return r;
-    } as typeof AudioNode.prototype.connect;
-
-    // 一下刷弦（C 和弦、下刷），每個取樣率算一次
-    const strumBuffers = new Map<number, Promise<Float32Array>>();
-    const strumWave = (rate: number) => {
-      let p = strumBuffers.get(rate);
-      if (!p) {
-        p = import(/* @vite-ignore */ '/src/chords/listenSignals.ts').then((m) =>
-          m.renderTrack({ sampleRate: rate, seconds: 2, strums: [{ time: 0, chord: 'C', velocity: 0.8, strumMs: 20 }] }),
-        );
-        strumBuffers.set(rate, p);
-      }
-      return p;
-    };
-    const start = OscillatorNode.prototype.start;
-    OscillatorNode.prototype.start = function (this: OscillatorNode, when?: number) {
-      start.call(this, when);
-      const hz = this.frequency.value;
-      if (!mic.strumming || (hz !== 3000 && hz !== 3600)) return;
-      const ctx = this.context as AudioContext;
-      const at = (when ?? ctx.currentTime) + mic.offset;
-      void strumWave(ctx.sampleRate).then((wave) => {
-        const buf = ctx.createBuffer(1, wave.length, ctx.sampleRate);
-        buf.copyToChannel(wave as Float32Array<ArrayBuffer>, 0);
-        const src = ctx.createBufferSource();
-        src.buffer = buf;
-        connect.call(src, loopOf(ctx));
-        src.start(Math.max(at, ctx.currentTime));
-        mic.strums++;
-      });
-    };
-    mic.pluck = (hz, seconds = 1.2) => {
-      const ctx = ctxs[ctxs.length - 1];
-      const osc = ctx.createOscillator();
-      osc.type = 'triangle';
-      osc.frequency.value = hz;
-      const g = ctx.createGain();
-      const t = ctx.currentTime + 0.02;
-      g.gain.setValueAtTime(0, ctx.currentTime);
-      g.gain.linearRampToValueAtTime(0.5, t + 0.005);
-      g.gain.exponentialRampToValueAtTime(0.05, t + seconds);
-      connect.call(osc, g);
-      connect.call(g, loopOf(ctx));
-      osc.start(t);
-      osc.stop(t + seconds);
-    };
-    navigator.mediaDevices.getUserMedia = async () => {
-      mic.gumCalls++;
-      const ctx = ctxs[ctxs.length - 1];
-      const stream = loopOf(ctx).stream.clone();
-      mic.tracks.push(...stream.getTracks());
-      return stream;
-    };
-  }, offset);
-}
-
-const mic = (page: Page) => page.evaluate(() => {
-  const m = (window as unknown as { fakeMic: FakeMic }).fakeMic;
-  return { gumCalls: m.gumCalls, states: m.tracks.map((t) => t.readyState), strums: m.strums };
-});
-const pluck = (page: Page, hz: number) =>
-  page.evaluate((f) => (window as unknown as { fakeMic: FakeMic }).fakeMic.pluck(f), hz);
-const setMic = (page: Page, patch: Partial<Pick<FakeMic, 'offset' | 'strumming'>>) =>
-  page.evaluate((p) => Object.assign((window as unknown as { fakeMic: FakeMic }).fakeMic, p), patch);
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/**', (route) => route.fulfill({ status: 503, json: { error: 'e2e: no backend' } }));
@@ -129,14 +21,6 @@ test.beforeEach(async ({ page }) => {
     } catch {}
   });
 });
-
-const player = (page: Page) => page.getByTestId('chord-play');
-
-/** 截圖：目前和弦的卡片與「聽我彈」面板都在畫面裡 */
-async function shotStage(page: Page, name: string) {
-  await page.locator('.cp-stage').evaluate((el) => scrollTo(0, el.getBoundingClientRect().top + scrollY - 80));
-  await page.screenshot({ path: `${SHOTS}/${name}.png` });
-}
 
 /** 第一次：準備卡整張打開，先說明再按按鈕開麥克風 */
 async function turnOnMic(page: Page) {
@@ -169,6 +53,7 @@ test('試聽模式不開麥克風，也沒有「聽我彈」', async ({ page }) 
   await page.getByTestId('cp-play').click();
   await expect(player(page)).toHaveAttribute('data-event', '1', { timeout: 6000 });
   await page.getByTestId('cp-play').click();
+  await leaveStage(page);
   // 換到練習再換回試聽：只要沒按，都不會要麥克風
   await page.getByRole('radio', { name: /練習/ }).click();
   await expect(page.getByTestId('prepare-mic')).toBeVisible();
@@ -205,23 +90,24 @@ test('校準延遲 → 準 / 晚了 / 早了 → 存成練習紀錄，練習頁�
   const playedAt = Date.now();
   await expect(page.getByTestId('cp-timing')).toHaveAttribute('data-verdict', 'onTime', { timeout: 15_000 });
   await expect(page.getByTestId('cp-tally')).toContainText(/準 [2-9]/, { timeout: 10_000 });
-  if (SHOTS) await shotStage(page, 'listen-on-time');
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/listen-on-time.png` });
 
   // 晚 160 ms
   await setMic(page, { offset: OFFSET + 0.16 });
   await expect(page.getByTestId('cp-timing')).toHaveAttribute('data-verdict', 'late', { timeout: 8000 });
-  await expect(page.getByTestId('cp-timing')).toContainText(/晚了\s*\+1[3-9]\d ms/);
-  if (SHOTS) await shotStage(page, 'listen-late');
+  await expect(page.getByTestId('cp-timing')).toContainText(/晚\s*\+1[3-9]\d ms/);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/listen-late.png` });
 
   // 早 140 ms
   await setMic(page, { offset: OFFSET - 0.14 });
   await expect(page.getByTestId('cp-timing')).toHaveAttribute('data-verdict', 'early', { timeout: 8000 });
-  await expect(page.getByTestId('cp-timing')).toContainText('早了');
-  if (SHOTS) await shotStage(page, 'listen-early');
+  await expect(page.getByTestId('cp-timing')).toContainText(/早\s*−1\d\d ms/);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/listen-early.png` });
 
   // 停下來、離開這一頁：練習紀錄存起來，麥克風關掉（少於 10 秒的練習不存，所以至少練 12 秒）
   await page.waitForTimeout(Math.max(0, 12_000 - (Date.now() - playedAt)));
   await page.getByTestId('cp-play').click();
+  await leaveStage(page);
   await page.getByRole('link', { name: '← 和弦譜' }).click();
   await expect(page.getByRole('heading', { level: 1, name: '練習', exact: true })).toBeVisible();
   expect((await mic(page)).states.every((s) => s === 'ended')).toBe(true);
@@ -283,10 +169,12 @@ test('換到試聽就關掉麥克風；練習紀錄可以清除全部', { tag: '
   // 練 11 秒（沒校準，只記時間與換和弦次數）
   await page.getByTestId('cp-play').click();
   await page.waitForTimeout(11_000);
+  await openSettings(page);
   await page.getByTestId('cp-listen').click();
   await expect(player(page)).toHaveAttribute('data-mode', 'listen');
   await expect(player(page)).toHaveAttribute('data-mic', 'off');
   expect((await mic(page)).states).toEqual(['ended']);
+  await leaveStage(page);
   await expect(page.getByTestId('cp-history-item')).toHaveCount(1);
   await expect(page.getByTestId('cp-history-item')).toContainText('沒有算準確率');
 
@@ -325,9 +213,11 @@ test('麥克風權限被拒：顯示說明，不影響跟彈', async ({ page }) 
   await page.getByTestId('prepare-watch').click();
   await expect(player(page)).toHaveAttribute('data-playing', 'true');
   await expect(page.getByTestId('prepare-card')).toHaveCount(0);
-  await expect(page.getByTestId('prepare-status-text')).toHaveText('只看不判定');
+  await expect(page.getByTestId('cp-mic')).toContainText('只看不判定');
   // 沒通過過：狀態燈的「開始聽」先打開準備卡，不直接開麥克風
   await page.getByTestId('cp-play').click();
+  await leaveStage(page);
+  await expect(page.getByTestId('prepare-status-text')).toHaveText('只看不判定');
   await page.getByTestId('prepare-listen').click();
   await expect(page.getByTestId('prepare-card')).toBeVisible();
 });
@@ -346,7 +236,7 @@ test('準備卡（吉他）：電吉他提示、撥 6 弦測音準、不準時�
   const cardBox = await card.boundingBox();
   const playBox = await page.getByTestId('cp-play').boundingBox();
   expect(cardBox!.y).toBeLessThan(playBox!.y);
-  await expect(page.getByTestId('prepare-status-text')).toHaveText('🎤 麥克風關著');
+  await expect(page.getByTestId('prepare-status-text')).toHaveText('麥克風關著');
   // 打開頁面不會要麥克風
   await page.waitForTimeout(300);
   expect((await mic(page)).gumCalls).toBe(0);
@@ -364,14 +254,14 @@ test('準備卡（吉他）：電吉他提示、撥 6 弦測音準、不準時�
   await expect(page.getByTestId('prepare-tune')).toHaveAttribute('data-tune', 'out', { timeout: 5000 });
   await expect(page.getByTestId('prepare-tune')).toContainText('偏低');
   await expect(page.getByTestId('prepare-tuner')).toBeVisible();
-  await expect(page.getByTestId('prepare-status-text')).toHaveText('🎤 聽得到 · 音不準');
+  await expect(page.getByTestId('prepare-status-text')).toHaveText('聽得到 · 音不準');
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/prepare-out-of-tune.png`, fullPage: true });
 
   // 調好了再撥：準
   await page.waitForTimeout(1200);
   await pluck(page, E2);
   await expect(page.getByTestId('prepare-tune')).toHaveAttribute('data-tune', 'in', { timeout: 5000 });
-  await expect(page.getByTestId('prepare-status-text')).toHaveText('🎤 聽得到 · 已調音');
+  await expect(page.getByTestId('prepare-status-text')).toHaveText('聽得到 · 已調音');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('yt2midi.stringPrepare') ?? 'null'));
   expect(saved.guitar.tune).toBe('in');
 

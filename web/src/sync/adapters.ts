@@ -2,9 +2,12 @@ import type { ChordSheetRecord, SheetBackend } from '@arpeglow/midi-core/chordSh
 import { isExpired, planApply, toHistoryData, type HistoryEntry } from '@arpeglow/midi-core/history';
 import { songKey, type SongData, type SongMeta, type SongStore } from '@arpeglow/midi-core/songLibrary';
 import { hashBytes } from '@arpeglow/midi-core/songKey';
+import { mergeMastery } from '@arpeglow/midi-core/sync/mastery';
+import { isValidItemId } from '@arpeglow/midi-core/sync/types';
 import type {
   ChordPracticeData,
   ChordSheetData,
+  Collection,
   HistoryData,
   LocalCollection,
   LocalItem,
@@ -15,6 +18,9 @@ import type {
 import type { PracticeSession, SessionBackend } from '../chords/practiceRecords';
 import { isHistoryEnabled, type HistoryBackend } from '../history/historyStore';
 import type { TabFileBackend, TabFileRecord } from '../tab/tabFiles';
+import { loadRhythmScores, putSyncedRhythmScore, removeSyncedRhythmScore } from '../transcribe/rhythmScores';
+import { listMastery, masteryItemId, putSyncedMastery, removeSyncedMastery } from '../transcribe/sectionMastery';
+import { loadWaitScores, putSyncedWaitScore, removeSyncedWaitScore } from '../transcribe/waitScores';
 import { noteLocalWrite } from './hooks';
 
 /**
@@ -192,6 +198,69 @@ export const tabBlobMatches = (id: string, bytes: Uint8Array) => hashBytes(bytes
 /** 登出後：只在雲端的 TAB 檔在這台打不開了，從清單拿掉（不是刪除，雲端上的還在） */
 export async function dropCloudOnlyTabs(b: TabFileBackend): Promise<void> {
   for (const r of await b.getAll()) if (r.cloud) await b.delete(r.id);
+}
+
+// ---------- 練習成績（localStorage）：節奏、等待、段落熟練度 ----------
+
+type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
+/** 雲端上有的 id（引擎的 syncedIds）：拉下來的超過本機上限時，還沒上傳的不能被擠掉（§7.4） */
+type InCloud = (c: Collection) => Promise<Set<string>>;
+
+/**
+ * 每次都重讀 localStorage、改完馬上寫回（中間沒有 await）：同時開著的分頁寫的才不會被蓋掉。
+ * 寫不下（空間滿了）只記 log：這幾筆這台看不到，但雲端還在，也不會讓其他資料的同步停下來。
+ */
+function write(fn: () => void) {
+  try {
+    fn();
+  } catch (e) {
+    console.warn('[sync] saving a practice score failed', e);
+  }
+}
+
+/** 超過本機上限的（每把琴 100 筆）雲端還留著：apply 時不存，引擎照樣記下 version，不會一直重拉；本機淘汰也不送刪除 */
+function scoreAdapter<C extends 'rhythmScore' | 'waitScore'>(
+  collection: C,
+  load: () => Array<{ id: string }>,
+  put: (raw: unknown, inCloud: Set<string>) => void,
+  remove: (id: string) => void,
+  inCloud: InCloud,
+): LocalCollection<C> {
+  const items = () =>
+    load()
+      .filter((r) => isValidItemId(collection, r.id))
+      .map(({ id, ...data }) => ({ id, data, hasBlob: false }) as unknown as LocalItem<C>);
+  return {
+    collection,
+    list: async () => items(),
+    get: async (id) => items().find((r) => r.id === id),
+    async apply(r) {
+      const cloud = await inCloud(collection);
+      if (isObj(r.data)) write(() => put({ ...(r.data as object), id: r.id }, cloud));
+    },
+    removeLocal: async (id) => write(() => remove(id)),
+  };
+}
+
+export const rhythmScoreAdapter = (s: StorageLike, inCloud: InCloud): LocalCollection<'rhythmScore'> =>
+  scoreAdapter('rhythmScore', () => loadRhythmScores(s), (raw, cloud) => putSyncedRhythmScore(raw, cloud, s), (id) => removeSyncedRhythmScore(id, s), inCloud);
+
+export const waitScoreAdapter = (s: StorageLike, inCloud: InCloud): LocalCollection<'waitScore'> =>
+  scoreAdapter('waitScore', () => loadWaitScores(s), (raw, cloud) => putSyncedWaitScore(raw, cloud, s), (id) => removeSyncedWaitScore(id, s), inCloud);
+
+export function masteryAdapter(s: StorageLike, inCloud: InCloud): LocalCollection<'sectionMastery'> {
+  const items = () => listMastery(s).map((data): LocalItem<'sectionMastery'> => ({ id: masteryItemId(data.key), data, hasBlob: false }));
+  return {
+    collection: 'sectionMastery',
+    list: async () => items(),
+    get: async (id) => items().find((r) => r.id === id),
+    async apply(r) {
+      const cloud = await inCloud('sectionMastery');
+      write(() => putSyncedMastery(r.id, r.data, cloud, s));
+    },
+    removeLocal: async (id) => write(() => removeSyncedMastery(id, s)),
+    merge: mergeMastery,
+  };
 }
 
 // ---------- 瀏覽紀錄（§8） ----------

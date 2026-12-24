@@ -250,6 +250,7 @@ test('匯入說明裡的和弦 → 預覽 → 存起來開始練', async ({ page
   await expect(pv.getByText('移調夾')).toBeVisible();
   await expect(pv).toContainText('來源：desc1 吉他教室 YouTube');
   await expect(pv).toContainText('只存在這台裝置');
+  await expect(pv.getByTestId('fs-chord-check')).toHaveCount(0);
   await expect(pv).toContainText('只使用你有權使用的譜');
   await expectNoMidi(page);
   if (SHOTS) {
@@ -281,6 +282,33 @@ test('匯入：存起來先編輯', async ({ page }) => {
   await page.getByTestId('fs-import-preview').getByRole('button', { name: '存起來，先編輯' }).click();
   await expect(page).toHaveURL(/\/chords\/edit\?id=/);
   await expect(page.locator('textarea').first()).toHaveValue(/\{c: 來源：desc1 吉他教室 YouTube\}/);
+});
+
+test('匯入預覽：和弦可能不對時說有幾個，可以直接到編輯頁檢查', async ({ page }) => {
+  const line = (chords: string) => chords.split(' ').map((c) => `[${c}]啦啦`).join('');
+  const text = [line('C G Am F'), line('C G Am F'), line('C G Am F'), line('C G A F'), line('C Xyz F C')].join('\n');
+  await mockApi(page, { chords: (route) => route.fulfill({ json: { ...CHORDS, text } }) });
+  await page.goto('/chords/find?q=%E6%99%B4%E5%A4%A9');
+  await cards(page).nth(1).click();
+  await page.getByRole('button', { name: '匯入練習' }).click();
+  const note = page.getByTestId('fs-chord-check');
+  await expect(note).toContainText('有 2 個和弦可能不對');
+  if (SHOTS) {
+    for (const theme of ['light', 'dark'])
+      for (const instrument of ['guitar', 'ukulele'])
+        for (const [width, height] of [[1280, 800], [820, 1180], [375, 812], [844, 390]]) {
+          await page.setViewportSize({ width, height });
+          await page.evaluate(([t, i]) => {
+            document.documentElement.dataset.theme = t;
+            document.querySelector<HTMLElement>('.app')!.dataset.instrument = i;
+          }, [theme, instrument]);
+          await page.waitForTimeout(250);
+          await page.screenshot({ path: `${SHOTS}/4-import-${instrument}-${theme}-${width}.png` });
+        }
+  }
+  await page.getByTestId('fs-import-preview').getByRole('button', { name: '存起來，先編輯' }).click();
+  await expect(page).toHaveURL(/\/chords\/edit\?id=/);
+  await expect(page.getByTestId('sheet-check-checks')).toContainText('「A」可能是「Am」');
 });
 
 test('匯入：說明裡其實沒有和弦（NO_CHORDS）、配額用完', async ({ page }) => {
@@ -320,8 +348,8 @@ test('360px：不會橫向捲動，按鈕夠大', async ({ page }) => {
   await expect(page.getByRole('navigation', { name: '主要功能' }).getByRole('link', { name: '找譜' })).toBeVisible();
   const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(await overflow()).toBeLessThanOrEqual(0);
-  // 多了「找譜」，導覽列仍然是一行
-  expect(await page.locator('.topbar').evaluate((e) => e.getBoundingClientRect().height)).toBeLessThan(70);
+  // 手機的導覽列固定兩行（標誌與樂器切換、各頁連結），不會擠出第三行
+  expect(await page.locator('.topbar').evaluate((e) => e.getBoundingClientRect().height)).toBeLessThan(110);
   for (const el of [
     page.getByRole('switch', { name: /只看有免費譜的/ }).locator('xpath=..'),
     page.getByRole('button', { name: '找譜' }),
@@ -335,7 +363,8 @@ test('360px：不會橫向捲動，按鈕夠大', async ({ page }) => {
   await cards(page).nth(1).click();
   await expect(page.getByRole('button', { name: '返回清單' })).toBeVisible();
   const imp = page.getByRole('button', { name: '匯入練習' });
-  expect((await imp.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  // 面板打開的動畫還在跑時，量到的會是 43.99997
+  expect(Math.round((await imp.boundingBox())!.height)).toBeGreaterThanOrEqual(44);
   expect(await overflow()).toBeLessThanOrEqual(0);
   await imp.click();
   const pv = page.getByTestId('fs-import-preview');
@@ -397,7 +426,6 @@ test('換成烏克麗麗：不自動重新搜尋，按了才用烏克麗麗搜',
   const calls = await mockApi(page);
   await page.goto('/chords/find?q=%E6%99%B4%E5%A4%A9');
   await expect(cards(page)).toHaveCount(3);
-  await page.getByRole('button', { name: /^樂器：/ }).click();
   await page.getByRole('menuitemradio', { name: /烏克麗麗/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: '找烏克麗麗譜' })).toBeVisible();
   await expect(page).toHaveURL(/\/chords\/find\?q=/);

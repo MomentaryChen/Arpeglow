@@ -75,3 +75,82 @@ test('鋼琴模式的介紹頁：維持原本的內容', async ({ page }) => {
   await expect(intro.getByRole('heading', { level: 2, name: /和弦譜怎麼寫/ })).toHaveCount(0);
   await expect(intro.locator('#preview')).toContainText('TAB 指彈');
 });
+
+// ---------- 第一眼、錨點、窄螢幕 ----------
+
+/** 直接用某個樂器打開（樂器怎麼選由上面的測試管） */
+async function openAs(page: Page, instrument: string, path = '/intro') {
+  await page.addInitScript((id) => localStorage.setItem('yt2midi.instrument', id), instrument);
+  await page.goto(path);
+  await expect(page.getByTestId('intro-open')).toBeVisible();
+}
+
+const OPENINGS = [
+  { instrument: 'piano', title: '譜停下來，等你彈對', cta: /開始練習/, art: [/放大的大譜表.*右手 E4、左手 C3、G3/], order: ['preview', 'features', 'search', 'transcribe', 'privacy', 'faq', 'open-source'] },
+  { instrument: 'guitar', title: '拿起吉他，跟著刷', cta: /開始練習/, art: [/大字畫面.*六弦按法/, /TAB 指彈的畫面.*六條弦/], order: ['start', 'tab', 'features', 'chord-sheet', 'privacy', 'faq', 'piano', 'open-source'] },
+  { instrument: 'ukulele', title: '拿起烏克麗麗，邊彈邊唱', cta: /彈唱〈小星星〉/, art: [/要唱的「小星」最大.*四弦按法/], order: ['start', 'chord-sheet', 'features', 'tab', 'privacy', 'faq', 'piano', 'open-source'] },
+] as const;
+
+for (const o of OPENINGS) {
+  test(`${o.instrument}：自己的開頭、示意圖與順序，第一個畫面看得到標題和主要按鈕`, async ({ page }) => {
+    for (const viewport of [{ width: 1180, height: 746 }, { width: 375, height: 812 }]) {
+      await page.setViewportSize(viewport);
+      await openAs(page, o.instrument);
+      const open = page.getByTestId('intro-open');
+      await expect(open.getByRole('heading', { level: 1 })).toContainText(o.title);
+      await expect(open.getByRole('heading', { level: 1 })).toBeInViewport({ ratio: 1 });
+      await expect(open.getByRole('link', { name: o.cta })).toBeInViewport({ ratio: 1 });
+      // inert 裡面的練習元件自己也有 role="img"，不算
+      await expect(open.locator('[role="img"]:not([inert] *)')).toHaveCount(o.art.length);
+      for (const [i, name] of o.art.entries()) {
+        const art = open.getByRole('img', { name });
+        await expect(art).toBeVisible();
+        if (i === 0) await expect(art).toBeInViewport({ ratio: 1 });
+      }
+    }
+    expect(await page.locator('article.intro section[id]').evaluateAll((els) => els.map((el) => el.id))).toEqual(o.order);
+    // 目錄的每一項都有對應的段落
+    const toc = await page.getByRole('navigation', { name: '本頁目錄' }).getByRole('link').evaluateAll((els) => els.map((el) => el.getAttribute('href')));
+    expect(toc.map((h) => h?.slice(1)).sort()).toEqual([...o.order].sort());
+  });
+
+  test(`${o.instrument}：錨點捲到那一段（直接打開、點目錄、頁尾連結）`, async ({ page }) => {
+    const top = (id: string) => page.locator(`#${id}`).evaluate((el) => el.getBoundingClientRect().top);
+    /** 段落的上緣在頁首下面一點 */
+    const landed = (id: string) => expect.poll(() => top(id)).toBeLessThan(140);
+    await openAs(page, o.instrument, '/intro#open-source');
+    await landed('open-source');
+    expect(await top('open-source')).toBeGreaterThan(40);
+
+    await page.goto('/intro#faq');
+    await landed('faq');
+    await page.getByRole('navigation', { name: '本頁目錄' }).getByRole('link', { name: '功能總覽' }).click();
+    await landed('features');
+    expect(await top('features')).toBeGreaterThan(40);
+
+    await page.goto('/about');
+    await page.getByRole('contentinfo').getByRole('link', { name: '原始碼公開' }).click();
+    await expect(page).toHaveURL(/\/intro#open-source$/);
+    await landed('open-source');
+    expect(await top('open-source')).toBeGreaterThan(40);
+  });
+
+  test(`${o.instrument}：360 px 寬不會橫向捲動，示意圖不能用鍵盤選到`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await openAs(page, o.instrument);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    // 紙沒有超出視窗（溢出的部分被裁掉時，上面那一條看不出來）
+    const wide = await page.locator('article.intro section, [data-testid="intro-open"] .paper').evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.id || el.className));
+    expect(wide).toEqual([]);
+    const focusable = await page.locator('article.intro [role="img"] :is(a, button, input)').evaluateAll((els) => els.filter((el) => !el.closest('[inert]')).length);
+    expect(focusable).toBe(0);
+  });
+}
+
+test('示意的結果都標著「示意」', async ({ page }) => {
+  await openAs(page, 'guitar');
+  const result = page.getByRole('img', { name: /示意的結果，不是真的成績/ });
+  await expect(result).toBeVisible();
+  await expect(page.locator('figure').filter({ has: result })).toContainText('示意');
+  await expect(result.getByText('練這裡')).toBeVisible();
+});

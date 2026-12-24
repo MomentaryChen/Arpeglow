@@ -1,13 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Note } from './engine';
 import { keyRect } from './PianoKeyboard';
-import { HAND_SPLIT, type Practice } from '@arpeglow/midi-core/practice'; // pragma: allowlist secret
+import type { Practice } from '@arpeglow/midi-core/practice'; // pragma: allowlist secret
+import { leftHandNotes } from '@arpeglow/midi-core/score'; // pragma: allowlist secret
 import { useTheme } from '../theme';
+import { readScoreColors } from './scoreColors';
+import { RhythmPractice } from '@arpeglow/midi-core/rhythm';
 import { FrameBudget, LABEL_SIZES, firstSounding, fxLevel, pickLabelSize, quantizeBlur, type FxPref } from './waterfallFx';
 import { clearGlowSprites, drawDot, drawFadeUp, drawGlow, drawRadialUp, LabelAtlas, type LabelSlot } from './waterfallSprites';
 import { drawPedalLane } from './pedalLane';
 import type { PedalSpan } from '@arpeglow/midi-core/recording';
-import { FingerAtlas, pickFingerSize } from './waterfallFingers';
+import { FingerAtlas, pickFingerSize, type FingerColors } from './waterfallFingers';
 
 /** 一種狀態的顏色：base 音符本體、hi 高光、rgb 光暈、spark 火花（後兩個是 "r,g,b"，方便配不同透明度）；fill 是 rgb(...)，先組好不用每格拼字串 */
 interface Tone {
@@ -22,43 +25,35 @@ function tone(base: string, hi: string, rgb: string, spark: string): Tone {
   return { base, hi, rgb, spark, fill: `rgb(${rgb})` };
 }
 
-/** canvas 不吃 CSS 變數，深淺色各準備一組。深色用加色混合（越疊越亮），淺色底上加色會糊成白的，用一般混合 */
-const PALETTE = {
-  dark: {
-    bgTop: '#07080d',
-    bgBottom: '#12162a',
-    lane: 'rgba(255,255,255,0.035)',
-    octave: 'rgba(255,255,255,0.09)',
-    beat: 'rgba(255,255,255,0.045)',
-    label: '#5b6377',
-    blend: 'lighter' as GlobalCompositeOperation,
-    outline: '#ffffff',
-    /** 貼著琴鍵那段發白的光，最亮的透明度 */
-    hotA: 0.6,
-    right: tone('#7c5cff', '#cfc3ff', '140,110,255', '214,203,255'),
-    left: tone('#0ea5e9', '#bae6fd', '56,189,248', '186,230,253'),
-    on: tone('#22c55e', '#dcfce7', '74,222,128', '200,255,220'),
-    wrong: tone('#ef4444', '#fecaca', '248,113,113', '254,202,202'),
-    live: tone('#f59e0b', '#fef3c7', '251,191,36', '254,240,180'),
-  },
-  light: {
-    bgTop: '#fbfbfe',
-    bgBottom: '#e9ecf7',
-    lane: 'rgba(23,26,35,0.035)',
-    octave: 'rgba(23,26,35,0.1)',
-    beat: 'rgba(23,26,35,0.05)',
-    label: '#8a91a3',
+type Palette = ReturnType<typeof scorePalette>;
+
+/**
+ * 譜紙配色：從元素的 --sc-* 讀（scoreTokens.css）。右手是樂器色、左手是藍色，都是實心音符；
+ * 綠、紅只留給彈對、彈錯，正在按的鍵用墨色，不用「早」「晚」的顏色
+ */
+function scorePalette(el: Element, dark: boolean) {
+  const { v, rgb } = readScoreColors(el);
+  const flat = (name: string): Tone => tone(v(name), v(name), rgb(name), rgb(name));
+  const ink = rgb('ink');
+  return {
+    bgTop: v('paper'),
+    bgBottom: v('paper'),
+    lane: `rgba(${ink},0.05)`,
+    octave: `rgba(${ink},0.14)`,
+    beat: `rgba(${ink},0.07)`,
+    label: v('faint'),
     blend: 'source-over' as GlobalCompositeOperation,
-    outline: '#1f2333',
-    hotA: 0.45,
-    right: tone('#6a46f5', '#b7a4ff', '106,70,245', '106,70,245'),
-    left: tone('#0284c7', '#7dd3fc', '2,132,199', '2,132,199'),
-    on: tone('#16a34a', '#86efac', '22,163,74', '22,163,74'),
-    wrong: tone('#dc2626', '#fca5a5', '220,38,38', '220,38,38'),
-    live: tone('#d97706', '#fcd34d', '217,119,6', '217,119,6'),
-  },
-};
-type Palette = (typeof PALETTE)['dark'];
+    outline: v('ink'),
+    hotA: dark ? 0.3 : 0.2,
+    right: flat('inst'),
+    left: flat('left'),
+    on: flat('v-ok'),
+    wrong: flat('v-miss'),
+    live: flat('ink2'),
+    line: v('inst'),
+    fingers: { bg: v('paper'), edge: v('ink'), text: v('ink') },
+  };
+}
 const WHITE = '255,255,255';
 
 interface Props {
@@ -169,6 +164,10 @@ interface Fx {
   labelW: (number[] | undefined)[];
   /** 指法數字的 atlas：像素倍率變了才換 */
   fingerAtlas: FingerAtlas | null;
+  /** 目前的配色；主題換了才重新讀 */
+  /** 第一次畫的時候才從 CSS 讀 */
+  palette: Palette | null;
+  paletteKey: string;
 }
 
 type Kind = 'plain' | 'lit' | 'target';
@@ -210,9 +209,12 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
   const [autoSimple, setAutoSimple] = useState(autoSimpleSession);
   const level = fxLevel(effects, autoSimple, !!reduceMotion?.matches);
 
+  // 左右手的顏色：跟樂譜、練習同一套分法。整首只算一次，畫的時候每個音只查表
+  const leftHand = useMemo(() => leftHandNotes(notes), [notes]);
+
   // 每一格都讀最新的值（Practice 的 hit / wrong 是原地修改的，不能當 effect 的依賴）
-  const latest = useRef({ notes, position, pxPerSec, live, practice, waiting, paused, quiet, size, theme, running, effects, autoSimple, onAutoSimple, labels, pedal, fingers });
-  latest.current = { notes, position, pxPerSec, live, practice, waiting, paused, quiet, size, theme, running, effects, autoSimple, onAutoSimple, labels, pedal, fingers };
+  const latest = useRef({ notes, leftHand, position, pxPerSec, live, practice, waiting, paused, quiet, size, theme, running, effects, autoSimple, onAutoSimple, labels, pedal, fingers });
+  latest.current = { notes, leftHand, position, pxPerSec, live, practice, waiting, paused, quiet, size, theme, running, effects, autoSimple, onAutoSimple, labels, pedal, fingers };
   const fx = useRef<Fx>({
     particles: Array.from({ length: MAX_PARTICLES }, newParticle),
     nParticles: 0,
@@ -243,6 +245,8 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
     labelTable: [],
     labelW: [],
     fingerAtlas: null,
+    palette: null,
+    paletteKey: '',
   });
 
   useEffect(() => {
@@ -264,9 +268,16 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
       return;
     }
     const { w: W, h: H } = s.size;
-    const { notes, position, pxPerSec } = s;
+    const { notes, leftHand, position, pxPerSec } = s;
     const still = !!reduceMotion?.matches;
     const lv = fxLevel(s.effects, s.autoSimple, still);
+    const paletteKey = s.theme;
+    if (!f.palette || paletteKey !== f.paletteKey) {
+      f.paletteKey = paletteKey;
+      f.palette = scorePalette(cv, s.theme === 'dark');
+      f.fingerAtlas = null;
+    }
+    const c = f.palette;
 
     // 掉格偵測：只在 auto 模式、還沒降級時看，而且只看連續動畫的畫格（播放中，或自己的 rAF 在放火花、呼吸）。
     // 停著拖進度條、點琴鍵時畫的那幾格間隔很長，不能算成掉格
@@ -302,14 +313,13 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
     const atlas = f.atlas;
     // 指法：跟這份 notes 一起算的才用（長度對不上就是還沒重算，不標）
     const fingers = s.fingers && s.fingers.length === notes.length ? s.fingers : null;
-    if (fingers && f.fingerAtlas?.dpr !== dpr) f.fingerAtlas = new FingerAtlas(dpr);
+    if (fingers && f.fingerAtlas?.dpr !== dpr) f.fingerAtlas = new FingerAtlas(dpr, c.fingers);
     const fAtlas = f.fingerAtlas;
     const g = cv.getContext('2d')!;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.globalCompositeOperation = 'source-over';
     g.globalAlpha = 1;
-    const c = PALETTE[s.theme];
-    cachedGradients(f, g, s.theme, c, H);
+    cachedGradients(f, g, f.paletteKey, c, H);
     const dt = f.lastT ? Math.min(0.05, Math.max(0, (now - f.lastT) / 1000)) : 0;
     f.lastT = now;
     const dPos = position - f.prevPos;
@@ -403,6 +413,9 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
     // 要彈的音的呼吸：0–1
     const pulse = lv.pulse ? 0.5 + 0.5 * Math.sin((now / 1000) * TAU * 1.5) : 1;
 
+    // 等待模式提早彈完一組，畫面可能還在追（waitClock.ts）：顏色不等畫面，彈完的那一組馬上算到了
+    const litPos = p && !(p instanceof RhythmPractice) && p.idx > p.startStep ? Math.max(position, p.steps[p.idx - 1].waitAt) : position;
+
     // 音符：白鍵的音先畫，黑鍵的音（比較窄）疊在上面。已經結束的音直接跳過（二分搜尋）
     f.nImp = 0;
     const first = firstSounding(notes, position);
@@ -423,14 +436,14 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
         const h = Math.max(3, yBottom - yTop);
         const y = yBottom - h;
         // 和 activePitches 同一個判定，跟鍵盤亮起的鍵一致
-        const sounding = n.start <= position && end > position;
-        const hand = n.pitch < HAND_SPLIT ? c.left : c.right;
+        const sounding = n.start <= litPos && end > position;
+        const hand = leftHand.has(n) ? c.left : c.right;
 
         let tone = hand;
         let kind: Kind = 'plain';
         let alpha = 0.6 + 0.4 * n.velocity;
         if (p && !p.plays(n)) {
-          alpha = 0.26; // 這隻手不用彈（跟樂譜的左右手同一批音符，顏色仍看中央 C）
+          alpha = 0.26; // 這隻手不用彈（跟顏色、樂譜的左右手同一批音符）
         } else if (!p && s.quiet?.has(n)) {
           alpha = 0.26; // 試聽只開一隻手：另一隻手變淡，檔案本身不變
         } else if (p && step && n.start >= step.time - 1e-6 && n.start <= step.waitAt + 1e-6) {
@@ -555,8 +568,8 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
     // 底部：琴鍵上緣一條光帶，亮著的音在這裡打光
     g.fillStyle = f.band!;
     g.fillRect(0, H - 34, W, 34);
-    g.fillStyle = c.on.fill;
-    g.globalAlpha = 0.85;
+    g.fillStyle = c.line;
+    g.globalAlpha = 1;
     g.fillRect(0, H - 2, W, 2);
     for (let k = 0; k < f.nImp; k++) {
       g.globalAlpha = 0.85 * f.impStrength[k];

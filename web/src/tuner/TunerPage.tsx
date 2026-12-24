@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   centsFrom,
-  DEFAULT_TUNING_ID,
   IN_TUNE_CENTS,
   nearestNote,
   nearestString,
@@ -16,19 +15,13 @@ import {
 import { pitchName } from '../transcribe/computerKeys';
 import { playReference, stopReference, type ReferenceVoice } from './referenceTone';
 import { startTuner, stopTuner, tunerMockEnabled, useTunerMic } from './tunerMic';
-import { readStoredTuning, saveTuningId } from '../ukuleleStrings';
+import { useInstrument } from '../instrumentMode';
+import { saveTuningId, tuningIdFor } from '../ukuleleStrings';
 import './tuner.css';
+import { Icon } from '../components/Icon';
 
 /** 低於這個音量算「沒有聲音」；介於它和偵測門檻之間算「太小聲」 */
 const SOUND_RMS = 0.002;
-
-function loadTuning(): Tuning {
-  try {
-    return tuningById(readStoredTuning()) ?? tuningById(DEFAULT_TUNING_ID)!;
-  } catch {
-    return tuningById(DEFAULT_TUNING_ID)!;
-  }
-}
 
 /** 參考音用哪種音色：吉他、烏克麗麗用合成撥弦，半音階用簡單的音 */
 function referenceVoice(id: TuningId): ReferenceVoice {
@@ -55,7 +48,9 @@ function centsText(cents: number, verdict: TuneVerdict): string {
 
 export default function TunerPage() {
   const s = useTunerMic();
-  const [tuning, setTuning] = useState<Tuning>(loadTuning);
+  const { profile } = useInstrument();
+  const [tuning, setTuning] = useState<Tuning>(() => tuningById(tuningIdFor(profile.id))!);
+  const shownFor = useRef(profile.id);
   /** 鎖定的弦；null 是自動（聽到哪根就是哪根） */
   const [locked, setLocked] = useState<number | null>(null);
   /** 正在播的參考音（MIDI 音高）；null 是沒有在播 */
@@ -88,13 +83,24 @@ export default function TunerPage() {
     };
   }, []);
 
-  function pickTuning(t: Tuning) {
+  function showTuning(t: Tuning) {
     stopReference();
     setRefPitch(null);
     setTuning(t);
     setLocked(null);
+  }
+
+  function pickTuning(t: Tuning) {
+    showTuning(t);
     saveTuning(t.id);
   }
+
+  // 在這一頁換樂器（右上角的切換）：跟著換成那把琴的弦
+  useEffect(() => {
+    if (shownFor.current === profile.id) return;
+    shownFor.current = profile.id;
+    showTuning(tuningById(tuningIdFor(profile.id))!);
+  }, [profile.id]);
 
   const strings = tuning.strings;
   const hasStrings = strings.length > 0;
@@ -170,7 +176,7 @@ export default function TunerPage() {
           </button>
         ) : (
           <button type="button" className="btn primary" onClick={() => void startTuner()} disabled={s.status === 'requesting'}>
-            {s.status === 'requesting' ? '等待瀏覽器授權…' : s.status === 'denied' ? '再試一次' : '🎤 開啟麥克風'}
+            {s.status === 'requesting' ? '等待瀏覽器授權…' : s.status === 'denied' ? '再試一次' : '開啟麥克風'}
           </button>
         )}
         {s.status === 'on' && (
@@ -181,7 +187,7 @@ export default function TunerPage() {
       </div>
       {s.error && (
         <div className="error" role="alert">
-          ⚠️ {s.error}
+          <Icon name="warn" /> {s.error}
         </div>
       )}
       {s.status === 'off' && !s.error && <p className="muted small">按「開啟麥克風」後，瀏覽器會詢問是否允許使用麥克風。</p>}
@@ -198,7 +204,7 @@ export default function TunerPage() {
           {/* 準了才在音名旁打勾；偏高偏低不放 ♯ ♭，免得看成升降記號 */}
           {verdict === 'in' && (
             <span className="tuner-mark" aria-hidden>
-              ✓
+              <Icon name="check" size="0.7em" />
             </span>
           )}
         </div>
@@ -234,10 +240,10 @@ export default function TunerPage() {
         <div className="tuner-verdict" data-testid="tuner-verdict">
           {cents != null && verdict ? (
             <>
-              {verdict === 'low' && <span aria-hidden>◀ </span>}
+              {verdict === 'low' && <Icon name="back" size={18} />}
               {centsText(cents, verdict)}
-              {verdict === 'in' && <span aria-hidden> ✓</span>}
-              {verdict === 'high' && <span aria-hidden> ▶</span>}
+              {verdict === 'in' && <Icon name="check" size={22} />}
+              {verdict === 'high' && <Icon name="play" size={18} />}
             </>
           ) : s.status === 'on' && s.paused ? (
             <span className="muted">參考音播放中</span>
@@ -300,7 +306,7 @@ export default function TunerPage() {
             aria-label={`聽 ${pitchName(pitch)}${i >= 0 ? `（${stringNumber(tuning, i)} 弦的音）` : '（440 Hz）'}`}
             onClick={() => toggleReference(pitch)}
           >
-            <span aria-hidden>{refPitch === pitch ? '■' : '▶'}</span> {pitchName(pitch)}
+            <Icon name={refPitch === pitch ? 'stop' : 'play'} size={14} /> {pitchName(pitch)}
           </button>
         ))}
       </div>
@@ -308,8 +314,8 @@ export default function TunerPage() {
         {refPitch != null
           ? `正在播放 ${pitchName(refPitch)}。這段時間調音器暫停聆聽，不會把喇叭的聲音當成你的弦。`
           : hasStrings
-            ? `點「▶」聽那根弦該有的音（${tuning.id === 'guitar-standard' ? '吉他' : '烏克麗麗'}音色），再撥自己的弦對照。播放時調音器會暫停聆聽。`
-            : '點「▶ A4」聽 440 Hz 的 A。播放時調音器會暫停聆聽。'}
+            ? `點音名旁的播放鈕，聽那根弦該有的音（${tuning.id === 'guitar-standard' ? '吉他' : '烏克麗麗'}音色），再撥自己的弦對照。播放時調音器會暫停聆聽。`
+            : '點「A4」聽 440 Hz 的 A。播放時調音器會暫停聆聽。'}
       </p>
 
       <p className="muted small">

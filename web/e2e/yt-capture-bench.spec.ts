@@ -62,15 +62,15 @@ test.describe('錄音轉譜計時', () => {
       return String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
     });
     const card = page.getByRole('region', { name: '錄下 YouTube 影片的聲音' });
-    await card.getByRole('button', { name: '🎙 開始錄音' }).click();
+    await card.getByRole('button', { name: '開始錄音', exact: true }).click();
     await expect(card.getByRole('status')).toContainText('錄音中');
     await page.waitForTimeout(SECS * 1000);
     const before = await card.getByRole('status').textContent();
     const t = Date.now();
-    await card.getByRole('button', { name: '■ 停止並轉譜' }).click();
+    await card.getByRole('button', { name: '停止並轉譜' }).click();
     await expect(page.getByText(/轉譜耗時/)).toBeVisible({ timeout: 600_000 });
     const sec = (Date.now() - t) / 1000;
-    const result = await page.locator('.result-bar .count').textContent();
+    const result = await page.locator('.tx-count:visible').textContent();
     console.log(
       [
         `renderer: ${renderer}`,

@@ -1,21 +1,21 @@
 /* 吉他、烏克麗麗練習前的準備卡與狀態燈。只用主題變數，跟著樂器主色 */
 .pc-card {
-  display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid var(--accent);
-  border-radius: 14px; background: var(--panel); box-shadow: 0 0 0 3px var(--accent-soft);
+  display: flex; flex-direction: column; gap: 14px; padding: 20px 24px 24px; border-top: 6px solid var(--accent);
+  background: var(--panel); box-shadow: var(--shadow-sheet);
 }
 .pc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.pc-head h2 { margin: 0; font-size: 17px; }
-.pc-steps { margin: 0; padding: 0 0 0 22px; display: flex; flex-direction: column; gap: 12px; }
-.pc-step { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 14px; }
+.pc-head h2 { margin: 0; font-family: var(--font-score); font-size: 22px; }
+.pc-steps { margin: 0; padding: 0 0 0 22px; display: flex; flex-direction: column; gap: 0; }
+.pc-step { padding: 12px 0; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 14px; }
 .pc-step::marker { color: var(--accent-text); font-weight: 700; }
 .pc-step-label { font-weight: 700; min-width: 4.5em; }
 .pc-step.pc-extra { flex-direction: column; align-items: stretch; }
-.pc-note { margin: 0; width: 100%; font-size: 13px; color: var(--muted); line-height: 1.6; }
+.pc-note { margin: 0; width: 100%; font-size: 14px; color: var(--muted); line-height: 1.6; }
 .pc-why { color: var(--text); }
-.pc-muted { color: var(--muted); font-size: 13px; }
-.pc-ok { color: var(--accent-text); font-weight: 600; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pc-muted { color: var(--muted); font-size: 14px; }
+.pc-ok { color: var(--ok-text); font-weight: 600; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .pc-warn { color: var(--warn-text); font-weight: 600; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.pc-error { width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--warn-text); font-size: 13px; }
+.pc-error { width: 100%; padding: 8px 10px; border: 1px solid var(--warn-text); font-size: 13px; }
 .pc-error p { margin: 0 0 4px; }
 .pc-error p:first-child { color: var(--warn-text); font-weight: 600; }
 .pc-result { width: 100%; }
@@ -23,23 +23,22 @@
 .pc-tuner { display: inline-flex; align-items: center; text-decoration: none; margin-left: 4px; }
 .pc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
-.pc-seg { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.pc-seg { display: inline-flex; flex-wrap: wrap; background: var(--surface-2); }
 .pc-seg button {
-  min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel);
-  color: var(--muted); font-size: 14px; font-weight: 600;
+  min-height: 44px; padding: 0 14px; border: 0; background: transparent;
+  color: var(--text); font-size: 15px; font-weight: 600;
 }
-.pc-seg button:hover { color: var(--text); border-color: var(--border-strong); }
-.pc-seg button.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.pc-seg button:hover { background: var(--border); }
+.pc-seg button.active { background: var(--accent); color: var(--on-accent); }
 
 .pc-level { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
 .pc-level-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--border-strong); transition: background 0.1s; }
-.pc-level.is-on { color: var(--accent-text); }
+.pc-level.is-on { color: var(--text); font-weight: 600; }
 .pc-level.is-on .pc-level-dot { background: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
 
 /* 一行狀態燈（練習台上方） */
 .pc-status {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 10px; border: 1px solid var(--border);
-  border-radius: 22px; background: var(--panel); font-size: 14px; min-height: 44px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 10px; border: 1px solid var(--border); background: var(--panel); font-size: 14px; min-height: 44px;
 }
 .pc-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--border-strong); flex: none; }
 .pc-dot.is-on { background: var(--accent); animation: pc-heard 0.5s ease-out both; }
@@ -48,9 +47,10 @@
 @keyframes pc-heard { from { transform: scale(1.9); } to { transform: scale(1); } }
 .pc-status-text { font-weight: 600; }
 .pc-link, .pc-chip {
-  min-height: 44px; min-width: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border); background: transparent;
+  min-height: 44px; min-width: 44px; padding: 0 12px; border: 1px solid var(--border); background: transparent;
   color: var(--accent-text); font-size: 13px; font-weight: 600; cursor: pointer;
 }
 .pc-link:hover { border-color: var(--accent); }
 .pc-chip { background: var(--accent-soft); border-color: var(--accent); }
+@media (max-width: 600px) { .pc-card { padding: 14px 14px 18px; } .pc-actions .btn.primary { flex: 1 1 100%; } }
 @media (prefers-reduced-motion: reduce) { .pc-dot.is-on { animation: none; } }

@@ -5,7 +5,6 @@ export interface NoteEditActions {
   editing: boolean;
   dirty: boolean;
   selected: number | null;
-  toggleEditing: () => void;
   select: (index: number | null) => void;
   setPitch: (index: number, pitch: number) => void;
   removeSelected: () => void;

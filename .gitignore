@@ -8,3 +8,6 @@ infra/docker-compose.vm.yml
 test-results/
 playwright-report/
 playwright/.cache/
+
+# Intro demo recordings (pnpm --filter ./web demo:record) before they are encoded into docs/demo/
+web/demo/out/

@@ -9,6 +9,7 @@ import { LinkGate } from './LinkGate';
 import { ReportDialog } from './ReportDialog';
 import { AfterDownloadHint } from './SearchShared';
 import { practiceTargetFor } from '../searchEntry';
+import { Icon } from './Icon';
 
 /**
  * 影片詳細：左邊影片與資訊，右邊是使用者真正要找的「MIDI 與下載連結」。
@@ -45,21 +46,21 @@ export function Detail({ video }: { video: VideoResult }) {
     <li key={l.url} className="dl-item">
       <button type="button" className={`dl-btn${l.kind === 'midi' ? ' midi' : ''}`} title={l.url} onClick={() => setGate(l)}>
         <span className="ico" aria-hidden>
-          {l.kind === 'midi' ? '🎼' : l.kind === 'download' ? '📦' : '🔗'}
+          <Icon name={l.kind === 'midi' ? 'score' : l.kind === 'download' ? 'download' : 'link'} />
         </span>
         <span className="txt">
           <span className="lbl">{l.label || l.host}</span>
           <span className="host">
-            {l.trusted && <span title="此網站聲明採自由授權 / 公有領域政策">✓ </span>}
+            {l.trusted && <span title="此網站聲明採自由授權 / 公有領域政策"><Icon name="check" size={14} /> </span>}
             {l.host}
           </span>
         </span>
         <span className="go-arrow" aria-hidden>
-          ↗
+          <Icon name="external" size={18} />
         </span>
       </button>
       <button type="button" className="dl-report" title="檢舉這個連結" aria-label="檢舉這個連結" onClick={() => setReport({ url: l.url })}>
-        ⚑
+        <Icon name="flag" size={16} />
       </button>
     </li>
   );
@@ -82,8 +83,8 @@ export function Detail({ video }: { video: VideoResult }) {
             {video.channelTitle}
           </a>
           {video.publishedAt && <> · {formatDate(video.publishedAt)}</>}
-          {video.likeCount != null && <> · 👍 {formatCount(video.likeCount)}</>}
-          {video.viewCount != null && <> · ▶ {formatCount(video.viewCount)}</>}
+          {video.likeCount != null && <> · <Icon name="like" size={14} /> {formatCount(video.likeCount)}</>}
+          {video.viewCount != null && <> · <Icon name="play" size={12} /> {formatCount(video.viewCount)}</>}
         </div>
         <div className="sub source">
           來源：YouTube ·{' '}
@@ -96,7 +97,7 @@ export function Detail({ video }: { video: VideoResult }) {
       <aside className="detail-side" aria-label="MIDI 與下載連結">
         {wentOut && <AfterDownloadHint target={practiceTargetFor('piano', { kind: 'midi' })} />}
         <div className="side-card">
-          <h3>🎼 MIDI 與下載連結</h3>
+          <h3>MIDI 與下載連結</h3>
           {main.length > 0 ? (
             <>
               <p className="desc">
@@ -115,7 +116,7 @@ export function Detail({ video }: { video: VideoResult }) {
           ) : (
             <div className="no-links">
               <div className="big" aria-hidden>
-                🔎
+                <Icon name="search" size={32} />
               </div>
               <p>
                 {others.length > 0
@@ -126,7 +127,7 @@ export function Detail({ video }: { video: VideoResult }) {
                 (canCapture ? (
                   <div className="capture-cta">
                     <Link className="btn primary capture-btn" to={captureHref}>
-                      🎙 錄下這部影片的聲音，轉成 MIDI <span className="badge-beta">Beta</span>
+                      <Icon name="mic" /> 錄下這部影片的聲音，轉成 MIDI <span className="badge-beta">Beta</span>
                     </Link>
                     <p className="fineprint">
                       在你的瀏覽器裡錄音與轉譜，不會上傳；僅供個人練習。{BETA_NOTE}
@@ -145,7 +146,7 @@ export function Detail({ video }: { video: VideoResult }) {
 
         {others.length > 0 && (
           <details className="side-card other-links" open={main.length === 0}>
-            <summary>🔗 其他連結（{others.length}）</summary>
+            <summary>其他連結（{others.length}）</summary>
             <ul className="dl-list">{others.map(linkItem)}</ul>
           </details>
         )}
@@ -155,7 +156,7 @@ export function Detail({ video }: { video: VideoResult }) {
         </p>
         <div>
           <button className="link-btn" onClick={() => setReport({})}>
-            ⚑ 檢舉這部影片 / 要求下架
+            <Icon name="flag" size={14} /> 檢舉這部影片 / 要求下架
           </button>
         </div>
       </aside>

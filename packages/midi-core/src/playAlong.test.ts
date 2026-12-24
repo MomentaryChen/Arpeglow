@@ -21,6 +21,7 @@ import {
   prepareSheet,
   reanchor,
   rebeatBlock,
+  rebeatChord,
   shapePitches,
   soundingKey,
   strumArrows,
@@ -424,4 +425,19 @@ describe('這一段每個和弦幾拍', () => {
     assert.equal(rebeatBlock(text, 1, 4), null);
     assert.equal(rebeatBlock(text, 7, 2), null);
   });
+});
+
+test('rebeatChord：只改一個和弦，跳回那一行開頭；改回原本的拍數就拿掉標記', () => {
+  const text = '{key: G}\r\n[G]颳風[Em7]握著\r\n但偏[C]偏 雨漸[D]漸 大到[G]不見\r\n| C G |';
+  const a = rebeatChord(text, 1, 1, 2);
+  assert.ok(a);
+  assert.equal(a.text, text.replace('[C]偏', '[C:2]偏'));
+  assert.equal(a.seekBeat, 8);
+  assert.equal(rebeatChord(a.text, 1, 1, 2), null);
+  assert.equal(rebeatChord(a.text, 1, 1, 4)?.text, text);
+  assert.equal(rebeatChord(text, 1, 1, 4), null);
+  assert.equal(rebeatChord(text, 1, 0, 2), null);
+  assert.equal(rebeatChord(text, 2, 0, 1), null);
+  // 緊貼的兩個和弦本來就是各一半
+  assert.equal(rebeatChord('響起[C:3][G]', 0, 1, 2)?.text, '響起[C][G]');
 });

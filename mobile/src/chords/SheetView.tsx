@@ -112,7 +112,10 @@ function SegmentBox({ s, on, press, fs }: { s: Segment; on: boolean; press?: () 
   return (
     <Pressable disabled={!press} onPress={press} style={styles.seg} accessibilityRole={press ? 'button' : undefined}>
       <View style={[styles.chordPill, on && styles.chordOn]}>
-        <Text style={[styles.chord, fs(15), s.invalid && styles.invalid, on && styles.chordTextOn]}>{s.chord ?? ' '}</Text>
+        <Text style={[styles.chord, fs(15), s.invalid && styles.invalid, on && styles.chordTextOn]}>
+          {s.chord ?? ' '}
+          {s.beats !== undefined && <Text style={fs(11)}> {s.beats} 拍</Text>}
+        </Text>
       </View>
       <Text style={[styles.text, fs(17), on && styles.textOn]}>{s.text || ' '}</Text>
     </Pressable>

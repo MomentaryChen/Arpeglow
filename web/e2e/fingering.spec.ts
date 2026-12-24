@@ -40,7 +40,9 @@ for (const width of [1280, 360]) {
     await expect(board).toContainText('指法由程式推算');
     await expect(board.locator('.fretboard-position')).toContainText(/第 \d+ 把位/);
 
-    // TAB：旋律預設顯示手指
+    // TAB：旋律預設顯示手指。開關在暫停時才出現
+    await expect(page.locator('.tab-lane')).toHaveAttribute('data-fingers', 'on');
+    await page.locator('.player-bar .play').click();
     const lane = page.locator('.tab-lane');
     const toggle = lane.getByRole('button', { name: '顯示手指' });
     await expect(toggle).toHaveAttribute('aria-pressed', 'true');

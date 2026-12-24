@@ -283,3 +283,19 @@ test('半拍的事件：首尾相接，eventIndexAtBeat 找得到', () => {
   assert.equal(eventIndexAtBeat(tl.events, 1.5), 2);
   assert.equal(eventIndexAtBeat(tl.events, 1.99), 2);
 });
+
+// ───────────── 單一和弦的拍數 [C:2] ─────────────
+
+test('[C:2]：只改那個和弦，蓋過 {beats} 與緊貼共用；寫回、移調都留著', () => {
+  const src = '[G]颳風 [Em7]握著\n但偏[C:2]偏 雨漸[D:2]漸 大到[G]不見';
+  assert.equal(beatsOf(src), 'G4 Em74 C2 D2 G4');
+  const s = parseChordSheet(src);
+  assert.equal(serializeChordSheet(s), src);
+  assert.equal(serializeChordSheet(transposeSheet(s, 2)), src.replace('[G]颳', '[A]颳').replace('Em7', 'F#m7').replace('C:2', 'D:2').replace('雨漸[D:2]', '雨漸[E:2]').replace('[G]不', '[A]不'));
+  assert.equal(beatsOf('{beats: 2}\n[C : 1.5]a[G]b'), 'C1.5 G2');
+  assert.equal(beatsOf('響起[C:3][G:1]'), 'C3 G1');
+  // 單獨一行是和弦，不是段落標籤；數字不對、前面不是和弦就照舊看不懂
+  assert.equal(beatsOf('[C:2]'), 'C2');
+  assert.equal(beatsOf('啦[C:0]啦[Xyz:2]啦'), '');
+  assert.equal(parseChordSheet('[Verse:2]').lines[0].kind, 'section');
+});

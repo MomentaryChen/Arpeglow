@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import Fastify from 'fastify';
@@ -13,6 +13,7 @@ import { Settings } from './settings.js';
 import { applySearchTemplates } from './searchTemplates.js';
 import { registerAdmin } from './admin.js';
 import { errorHandler } from './errors.js';
+import { productionCsp } from './csp.js';
 import { ajvOptions, allowEmptyJsonBody } from './http.js';
 import { Analytics } from './analytics.js';
 import type { RouteDeps } from './routes/deps.js';
@@ -194,6 +195,7 @@ if (existsSync(webDist)) {
     // index.html 等：每次都要重新驗證，部署後才拿得到新的 hash 檔名
     return 'no-cache';
   };
+  const csp = productionCsp(readFileSync(path.join(webDist, 'index.html'), 'utf8'));
   await app.register(fastifyStatic, {
     root: webDist,
     // build 時已產生 .br / .gz（web/scripts/compress.mjs），依 Accept-Encoding 直接送壓縮檔
@@ -204,6 +206,8 @@ if (existsSync(webDist)) {
       const rel = path.relative(webDist, filePath.replace(/\.(br|gz)$/, ''));
       res.setHeader('Cache-Control', cacheControlOf(rel));
       res.setHeader('Vary', 'Accept-Encoding');
+      // 不只 index.html：web worker 用的是它自己那個 .js 回應的 CSP
+      res.setHeader('Content-Security-Policy', csp);
     },
   });
   app.setNotFoundHandler((req, reply) =>

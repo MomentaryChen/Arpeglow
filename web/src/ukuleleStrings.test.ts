@@ -8,6 +8,7 @@ import {
   resetUkuleleStringsMemory,
   saveTuningId,
   setUkuleleStrings,
+  tuningIdFor,
 } from './ukuleleStrings.ts';
 
 function memoryStorage(init: Record<string, string> = {}) {
@@ -122,5 +123,39 @@ describe('ukulele strings remember the last ukulele tuning chosen', () => {
     assert.equal(currentUkuleleStrings(brokenStorage), 'low-g');
     saveTuningId('ukulele-standard', brokenStorage);
     assert.equal(currentUkuleleStrings(brokenStorage), 'high-g');
+  });
+});
+
+describe('the tuning the tuner opens with', () => {
+  const low = { [UKULELE_STRINGS_KEY]: 'low-g' };
+
+  test('first visit: the strings of the current instrument', () => {
+    assert.equal(tuningIdFor('piano', memoryStorage()), 'guitar-standard');
+    assert.equal(tuningIdFor('guitar', memoryStorage()), 'guitar-standard');
+    assert.equal(tuningIdFor('ukulele', memoryStorage()), 'ukulele-standard');
+    assert.equal(tuningIdFor('ukulele', memoryStorage(low)), 'ukulele-low-g');
+    assert.equal(tuningIdFor('ukulele', brokenStorage), 'ukulele-standard');
+  });
+
+  test('a stored tuning of the other instrument is not used, and not overwritten', () => {
+    const guitar = memoryStorage({ [TUNING_KEY]: 'guitar-standard', ...low });
+    assert.equal(tuningIdFor('ukulele', guitar), 'ukulele-low-g');
+    assert.equal(guitar.data.get(TUNING_KEY), 'guitar-standard');
+    const uke = memoryStorage({ [TUNING_KEY]: 'ukulele-low-g' });
+    assert.equal(tuningIdFor('guitar', uke), 'guitar-standard');
+    assert.equal(uke.data.get(TUNING_KEY), 'ukulele-low-g');
+    assert.equal(tuningIdFor('ukulele', uke), 'ukulele-low-g');
+  });
+
+  test('chromatic belongs to no instrument; piano keeps any stored tuning', () => {
+    for (const i of ['piano', 'guitar', 'ukulele']) assert.equal(tuningIdFor(i, memoryStorage({ [TUNING_KEY]: 'chromatic' })), 'chromatic');
+    assert.equal(tuningIdFor('piano', memoryStorage({ [TUNING_KEY]: 'ukulele-low-g' })), 'ukulele-low-g');
+    assert.equal(tuningIdFor('piano', memoryStorage({ [TUNING_KEY]: 'x' })), 'guitar-standard');
+  });
+
+  test('storage that refuses writes: the choice of this visit is used', () => {
+    saveTuningId('ukulele-low-g', brokenStorage);
+    assert.equal(tuningIdFor('piano', brokenStorage), 'ukulele-low-g');
+    assert.equal(tuningIdFor('ukulele', brokenStorage), 'ukulele-low-g');
   });
 });

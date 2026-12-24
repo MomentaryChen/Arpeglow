@@ -6,6 +6,7 @@
  * 設定 CHORD_PLAY_SHOTS=<資料夾> 會順便存截圖。
  */
 import { expect, test, type Page } from '@playwright/test';
+import { closeDialog, leaveStage, openSettings, player } from './chord-page';
 
 const SHOTS = process.env.CHORD_PLAY_SHOTS;
 
@@ -18,8 +19,6 @@ test.beforeEach(async ({ page }) => {
     } catch {}
   });
 });
-
-const player = (page: Page) => page.getByTestId('chord-play');
 
 async function expectNoMidi(page: Page) {
   await expect(page.locator('body')).not.toContainText('MIDI');
@@ -55,8 +54,6 @@ test('示範曲：預備拍、和弦往前走、暫停', async ({ page }) => {
   await page.goto('/chords/play?demo=twinkle');
   await expect(page.getByRole('heading', { level: 1, name: '小星星' })).toBeVisible();
   await expect(page.getByTestId('cp-current')).toHaveText('C');
-  await expect(page.getByTestId('cp-next')).toHaveText('G');
-  await expect(page.getByTestId('cp-countdown')).toHaveText('4 拍後');
   await expect(page.getByRole('img', { name: /^吉他 C 和弦：/ }).first()).toBeVisible();
   await expect(page.getByTestId('cp-tempo')).toContainText('80');
   await expectNoMidi(page);
@@ -76,6 +73,13 @@ test('示範曲：預備拍、和弦往前走、暫停', async ({ page }) => {
 
   // 預備拍結束，第一個和弦 C，之後換到 G（第 2 個事件）
   await expect(page.getByTestId('cp-countin')).toHaveCount(0, { timeout: 5000 });
+  // 第一個和弦 4 拍：下一個是 G，剩幾拍跟播放位置對得上
+  await expect(page.getByTestId('cp-next')).toHaveText('G');
+  const [left, at] = await page.evaluate(() => [
+    document.querySelector('[data-testid="cp-countdown"]')?.textContent,
+    Number(document.querySelector('[data-testid="chord-play"]')?.getAttribute('data-beat')),
+  ]);
+  expect(left).toBe(`再 ${4 - Number(at)} 拍`);
   await expect(player(page)).toHaveAttribute('data-event', '1', { timeout: 6000 });
   await expect(page.getByTestId('cp-current')).toHaveText('G');
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/play-desktop-playing.png` });
@@ -109,7 +113,9 @@ test('示範曲：點一行譜就跳到那裡；移調夾與移調改變按法',
   await expect(player(page)).toHaveAttribute('data-playing', 'true');
   await page.keyboard.press('Space');
   await expect(player(page)).toHaveAttribute('data-playing', 'false');
+  await leaveStage(page);
   await page.getByRole('button', { name: /滿天/ }).first().click();
+  await openSettings(page);
   await page.getByRole('button', { name: '升半音' }).click();
   await expect(page.getByTestId('cp-transpose')).toContainText('+1');
   await expect(page.getByTestId('cp-current')).toHaveText('Gb');
@@ -164,7 +170,7 @@ test('360px 手機：第一次先看到開始前準備；之後和弦與播放�
     await expect(player(page)).toHaveAttribute('data-event', /^[1-9]/, { timeout: 8000 });
     await page.screenshot({ path: `${SHOTS}/play-360-playing.png` });
     await page.getByTestId('cp-play').click();
-    await page.locator('.cp-settings > summary').click();
+    await openSettings(page);
     await page.screenshot({ path: `${SHOTS}/play-360-settings.png`, fullPage: true });
     // 深色主題
     await page.evaluate(() => localStorage.setItem('yt2midi.theme', 'dark'));
@@ -173,7 +179,7 @@ test('360px 手機：第一次先看到開始前準備；之後和弦與播放�
     await page.screenshot({ path: `${SHOTS}/play-360-dark.png` });
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.screenshot({ path: `${SHOTS}/play-desktop-dark.png` });
-    await page.getByRole('button', { name: '滿版' }).click();
+    await page.getByTestId('cp-play').click();
     await page.screenshot({ path: `${SHOTS}/play-desktop-full.png` });
   }
 });
@@ -192,15 +198,18 @@ test('?id=：讀 IndexedDB 裡的和弦譜；看不懂的和弦顯示但跳過�
   await expect(page.getByTestId('cp-invalid')).toContainText('Xyz');
   await expect(page.locator('.cp-chord.is-invalid')).toHaveText('Xyz');
   await expect(page.getByTestId('cp-tempo')).toContainText('200');
-  await expect(page.locator('.cp-beat')).toHaveCount(3);
   // 吉他模式：和弦圖跟著網站的樂器（吉他）
   await expect(page.getByRole('img', { name: /^吉他 Am 和弦：/ }).first()).toBeVisible();
+  await openSettings(page);
   await page.getByRole('radio', { name: '烏克麗麗' }).click();
   await expect(page.getByRole('img', { name: /^烏克麗麗 Am 和弦：/ }).first()).toBeVisible();
 
   // 預備拍關掉：直接開始，Am → Dm（跳過 Xyz）
   await page.getByRole('button', { name: /預備拍/ }).click();
+  await closeDialog(page);
   await page.getByTestId('cp-play').click();
+  // 3/4 拍：舞台上三拍
+  await expect(page.locator('.cp-beat')).toHaveCount(3);
   await expect(player(page)).toHaveAttribute('data-event', '1', { timeout: 4000 });
   await expect(page.getByTestId('cp-current')).toHaveText('Dm');
   // 彈完會停下來
@@ -229,15 +238,15 @@ test('?id= 的譜裡沒有和弦：說明怎麼寫', async ({ page }) => {
 test('360px 播放中：長的譜自動捲動，目前這一行一直在畫面裡', { tag: '@slow' }, async ({ page }) => {
   const lines = Array.from({ length: 30 }, (_, i) => `[C]第 ${i + 1} 行[G]歌詞`).join('\n');
   await seedSheet(page, { id: 'e2e-long', title: '很長的歌', text: `{tempo: 240}\n{beats: 1}\n${lines}`, createdAt: 1, updatedAt: 1 });
-  await page.evaluate(() => localStorage.setItem('yt2midi.chordPlay', JSON.stringify({ countIn: false })));
+  await page.evaluate(() => localStorage.setItem('yt2midi.chordPlay', JSON.stringify({ countIn: false, stageView: { guitar: 'full' } })));
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto('/chords/play?id=e2e-long');
   await page.getByTestId('cp-play').click();
-  await expect(player(page)).toHaveClass(/is-compact/);
+  await expect(player(page)).toHaveAttribute('data-view', 'stage');
   const inView = async () =>
     page.evaluate(() => {
       const line = document.querySelector('.cp-line.is-now')?.getBoundingClientRect();
-      const box = document.querySelector('.cp-sheet')?.getBoundingClientRect();
+      const box = document.querySelector('.cp-full-sheet')?.getBoundingClientRect();
       if (!line || !box) return false;
       return line.top >= box.top - 1 && line.bottom <= box.bottom + 1 && line.bottom <= innerHeight && line.top >= 0;
     });
@@ -250,7 +259,8 @@ test('360px 播放中：長的譜自動捲動，目前這一行一直在畫面�
   await expect(page.getByTestId('cp-current')).toBeInViewport();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/play-360-compact.png` });
   await page.getByTestId('cp-play').click();
-  await expect(player(page)).not.toHaveClass(/is-compact/);
+  await leaveStage(page);
+  await expect(player(page)).toHaveAttribute('data-view', 'song');
 });
 
 test('和弦圖：封閉、起始格與手指都寫在說明裡；移調後換按法', async ({ page }) => {
@@ -263,6 +273,7 @@ test('和弦圖：封閉、起始格與手指都寫在說明裡；移調後換�
   await expect(page.getByTestId('cp-current')).toHaveText('C#m');
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/play-desktop-basefret.png` });
   await page.goto('/chords/play?demo=twinkle');
+  await openSettings(page);
   await page.getByRole('button', { name: '升半音' }).click();
   await expect(page.getByTestId('cp-current')).toHaveText('Db');
   await expect(page.getByRole('img', { name: /^吉他 Db 和弦：/ }).first()).toBeVisible();
@@ -271,6 +282,7 @@ test('和弦圖：封閉、起始格與手指都寫在說明裡；移調後換�
 
 test('和弦聲開關：預設開著，關掉之後記在 yt2midi.chordPlay，重新整理還是關的', async ({ page }) => {
   await page.goto('/chords/play?demo=twinkle');
+  await openSettings(page);
   const toggle = page.getByRole('button', { name: /^和弦聲/ });
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   // 開關在節拍器旁邊
@@ -282,7 +294,9 @@ test('和弦聲開關：預設開著，關掉之後記在 yt2midi.chordPlay，�
   expect(saved.chordSound).toBe(false);
   expect(saved.metronome).toBe(true);
   await page.reload();
+  await openSettings(page);
   await expect(page.getByRole('button', { name: /^和弦聲/ })).toHaveAttribute('aria-pressed', 'false');
+  await closeDialog(page);
   // 關著也能照常播放、暫停
   await page.getByTestId('cp-play').click();
   await expect(player(page)).toHaveAttribute('data-playing', 'true');
@@ -311,12 +325,14 @@ test('試聽（?listen=1）：不數預備拍、和弦聲一定開、節拍器�
   await page.goto('/chords/play?demo=twinkle&listen=1');
   await expect(player(page)).toHaveAttribute('data-mode', 'listen');
   await expect(page.getByTestId('cp-listen-note')).toHaveText('試聽中：只會彈出和弦伴奏，沒有旋律');
-  await expect(page.getByRole('radio', { name: '🎧 試聽' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('radio', { name: '試聽' })).toHaveAttribute('aria-checked', 'true');
+  await openSettings(page);
   const chordSound = page.getByRole('button', { name: /^和弦聲/ });
   await expect(chordSound).toHaveAttribute('aria-pressed', 'true');
   await expect(chordSound).toBeDisabled();
   await expect(page.getByRole('button', { name: /^節拍器聲音/ })).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByRole('button', { name: /^預備拍/ })).toBeDisabled();
+  await closeDialog(page);
 
   for (let i = 0; i < 8; i++) await page.getByRole('button', { name: '快一點' }).click();
   await page.getByTestId('cp-play').click();
@@ -330,6 +346,7 @@ test('試聽（?listen=1）：不數預備拍、和弦聲一定開、節拍器�
   expect(await strings()).toBeGreaterThanOrEqual(5);
 
   // 切回練習：停下來，設定回到平常（和弦聲關、節拍器開），試聽本身不存
+  await openSettings(page);
   await page.getByRole('radio', { name: '練習', exact: true }).click();
   await expect(player(page)).toHaveAttribute('data-mode', 'practice');
   await expect(player(page)).toHaveAttribute('data-playing', 'false');
@@ -401,27 +418,62 @@ test('這一段每個和弦：改主歌成 2 拍，副歌不變，存回我的�
   });
   await page.goto('/chords/play?id=e2e-beats');
   const select = page.getByTestId('cp-block-beats');
+  await openSettings(page);
   // 一開始在前奏：小節線寫的，不能改
   await expect(select).toBeDisabled();
+  await closeDialog(page);
   await page.locator('[data-line]', { hasText: /主歌.*一句/ }).click();
+  await openSettings(page);
   await expect(select).toHaveValue('4');
   await select.selectOption('2');
+  await closeDialog(page);
   // 跳回主歌第一句的開頭（前奏 2 小節 = 8 拍）
   await expect(player(page)).toHaveAttribute('data-beat', '8');
   // 主歌前面寫上 2 拍，副歌前面補回 4 拍；副歌從 8 + 2×4 = 16 拍開始
   await expect(page.locator('.cp-beats-mark')).toHaveText(['以下每個和弦 2 拍', '以下每個和弦 4 拍']);
   await page.locator('[data-line]', { hasText: /副歌.*一句/ }).click();
   await expect(player(page)).toHaveAttribute('data-beat', '16');
+  await openSettings(page);
   await expect(select).toHaveValue('4');
   // 重新整理：存回去了
   await page.reload();
   await page.locator('[data-line]', { hasText: /主歌.*兩句/ }).click();
+  await openSettings(page);
   await expect(select).toHaveValue('2');
   await expect(player(page)).toHaveAttribute('data-beat', '12');
 });
 
 test('示範曲沒有「這一段每個和弦」（不能存）', async ({ page }) => {
   await page.goto('/chords/play?demo=twinkle');
-  await expect(player(page)).toBeVisible();
+  await openSettings(page);
   await expect(page.getByTestId('cp-block-beats')).toHaveCount(0);
+});
+
+test('這一行各別的和弦：副歌的 C、D 各 2 拍，其他不變，存回我的和弦譜', async ({ page }) => {
+  await seedSheet(page, {
+    id: 'e2e-own-beats',
+    title: '混合拍數',
+    text: '[G]第一句[Em7]開頭\n第二[C]句 有兩[D]個 短的[G]和弦\n[Em]第三句',
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  });
+  await page.goto('/chords/play?id=e2e-own-beats');
+  const second = page.locator('[data-line]', { hasText: '有兩' });
+  const third = page.locator('[data-line]', { hasText: '第三句' });
+  await second.click();
+  await openSettings(page);
+  await page.getByLabel('第 1 個和弦 C 幾拍').selectOption('2');
+  await page.getByLabel('第 2 個和弦 D 幾拍').selectOption('2');
+  await expect(page.getByLabel('第 3 個和弦 G 幾拍')).toHaveValue('4');
+  await expect(page.getByTestId('cp-block-beats')).toHaveValue('4');
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/own-beats.png` });
+  await closeDialog(page);
+  await expect(player(page)).toHaveAttribute('data-beat', '8');
+  await expect(page.locator('.cp-chord-beats')).toHaveText(['2 拍', '2 拍']);
+  await third.click();
+  await expect(player(page)).toHaveAttribute('data-beat', '16');
+  await page.reload();
+  await expect(page.locator('.cp-chord-beats')).toHaveText(['2 拍', '2 拍']);
+  await third.click();
+  await expect(player(page)).toHaveAttribute('data-beat', '16');
 });

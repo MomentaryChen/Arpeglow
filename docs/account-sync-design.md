@@ -21,6 +21,7 @@ own PR, and says so in the commit message. The pattern follows `docs/admin-desig
   - piano practice records (already on the server, keyed by the anonymous visitor ID)
   - 「我的和弦譜」 (my chord sheets)
   - chord practice records
+  - rhythm-mode scores, guitar and ukulele wait-mode scores, and section mastery (added after launch)
   - 「我的曲子」 (my songs: MIDI files and own recordings)
   - recently opened TAB files
   - a new **personal history** (recently opened videos, sheets and songs)
@@ -433,6 +434,16 @@ These use the existing in-memory `RateLimiter`:
 | `song` | `songKey` | `SongMeta` minus `key`, `size` and per-open fields; plus `recording` if present | MIDI bytes | blob immutable; meta last-writer-wins | `data` ≤ 512 KB; blob ≤ 2 MB; 200 items (`MAX_SONGS`) |
 | `tabFile` | file `id` (content hash) | `{ name, kind, track, addedAt }` | file bytes | blob immutable; meta last-writer-wins | `data` ≤ 4 KB; blob ≤ 10 MB; 200 items |
 | `history` | uuid | `{ kind, ref, title, openedAt }` | – | create or delete only | `data` ≤ 2 KB; newest 500 kept |
+| `rhythmScore` (added) | run uuid | `RhythmScore` minus `id` (piano, guitar, ukulele) | – | create or delete only | `data` ≤ 4 KB; newest 5,000 kept by `at` |
+| `waitScore` (added) | run uuid | `WaitScore` minus `id` (guitar, ukulele) | – | create or delete only | `data` ≤ 4 KB; newest 5,000 kept by `at` |
+| `sectionMastery` (added) | `hashBytes(key)` | `{ key, sig, at, s }`, `key` = `songKey\|hand\|mode` | – | merge ([§7.4](#74-conflicts-deletes-and-local-eviction)) | `data` ≤ 4 KB; newest 1,000 kept by `at` |
+
+- Piano **wait-mode** scores are not a collection: they stay in `/api/practice` ([§6](#6-claiming-anonymous-data)),
+  whose fields (accuracy, clean steps) do not fit rhythm runs (on time, early, late, missed).
+- **Added collections.** The first five are frozen as the first release; everything else in
+  `COLLECTIONS` is an "added" collection (`isAddedCollection`), which the engine introduces to
+  devices that already sync as described in [§7.5](#75-client-engine-midi-core). Adding one needs no
+  migration: `sync_items.collection` is checked in code.
 
 - **Fields that change on every open (`openedAt` on songs and TAB files) stay local** and are not
   synced, or every open would cost a write and a version bump.
@@ -467,7 +478,7 @@ These use the existing in-memory `RateLimiter`:
   tombstone with `version: 0`, so the client can re-create it with `baseVersion = 0`. For blob-carrying
   collections the meta item is written first and the blob after it. Pull reports `hasBlob`, so
   other devices know when the blob has arrived.
-- **Create/delete collections** (`chordPractice`, `history`): a `baseVersion = 0` PUT on an item that
+- **Create/delete collections** (`chordPractice`, `history`, `rhythmScore`, `waitScore`): a `baseVersion = 0` PUT on an item that
   is already live returns 200 with its current version and changes nothing, so a retried create
   never conflicts.
 - **Blob upload rules** (`PUT /api/sync/blobs/…`, `song` and `tabFile` only; other collections 404):
@@ -530,7 +541,20 @@ These use the existing in-memory `RateLimiter`:
   「（衝突副本）」 (conflict copy) appended to the title, then pushed. Nothing is lost.
 - **Meta conflicts** (`song`, `tabFile`): last writer wins. The client re-reads, re-applies its
   change and retries once.
-- **Create/delete collections** (`chordPractice`, `history`) never conflict.
+- **Create/delete collections** (`chordPractice`, `history`, `rhythmScore`, `waitScore`) never conflict.
+- **`sectionMastery` conflict:** the two entries are merged (`mergeMastery`), and no conflict copy is
+  made. Per section, the entry with the later `at` wins; a section it has never practised is filled
+  from the other. If the sections were cut differently (`sig`), the later entry wins whole. The merge
+  is commutative and idempotent, so devices converge. A pull always merges with what the device has
+  now, and pushes the result back when it holds more than the server's copy. Saving locally sets `at`
+  above the entry it read, so a device with a slow clock does not lose to its own starting point.
+  Limit: when both devices practise the **same** section offline, only the later device's recent
+  scores for that section are kept.
+- **Score caps.** A device keeps the newest 100 scores per instrument and 60 mastery entries; the
+  account keeps more. Dropping an old one locally never sends a DELETE. A pulled item over the local
+  cap is not stored but its version is recorded, so it is not pulled again. Pulling only makes room by
+  dropping items the account already has (`SyncEngine.syncedIds`), so a local score that is still
+  waiting to upload, or for the user's answer, is not pushed out by newer ones from another device.
 - **Deletes come only from the user's own action.** Local eviction (`MAX_TAB_FILES = 20` in
   `tabFiles.ts`, or a full device) **never** sends a DELETE. An evicted item keeps its meta locally,
   marked 「雲端」 (in the cloud), and its blob is downloaded again when opened.
@@ -614,6 +638,25 @@ interface SyncState {          // per device: cursor, accountId, pending-op queu
     as existing ones.
   - 「稍後再說」 (`later`, also Esc, or the account signs out while the dialog is open): no sync
     this time. The dialog asks again on the next page load.
+- **Collections added after launch.** Until then the site told users that this data stays in the
+  browser, so a device that already answered the adoption question must not upload it silently.
+  - *Asking.* Before local writes are connected, `SyncEngine.introduce()` marks every item the device
+    already has in a new collection as local-only and records the collection as `ask` in
+    `StateSnapshot.introduced`. The marks are the ones above, so nothing is pushed or overwritten,
+    whatever the user answered before. Sync then starts normally, and the same dialog opens with only
+    the new kinds (`AdoptionGate` gets `added = true`). `merge` removes the marks and pushes;
+    `localOnly` keeps them; `later` asks again on the next page load. Items created after the marks
+    sync at once. A score saved while the page is still loading, before the marks, counts as existing.
+    A first sync covers all collections with its own dialog, so it does not ask twice.
+  - *Items an older client skipped.* An older web client ignores collections it does not know but
+    still moves `cursor` past them. Each added collection therefore has its own position in
+    `StateSnapshot.cursors`. A pull starts from the oldest position and handles only the collections
+    that have not seen an item yet. The first pull of a collection follows the adoption rules.
+    Older clients keep both fields when they save the state.
+  - *Version skew.* A new client on an older server gets 404 for the new collections; the item is
+    parked and retried on the next page load. An older tab that finds a queued op for a collection it
+    does not know drops the op. The next full sync in a new client pushes a new score again; for
+    section mastery already in the cloud, the change goes up with the next practice of that song.
 - **Pacing.** Adoption can mean hundreds of requests, for example 200 songs and their blobs. The
   engine sends one request at a time. On 429 it waits for `Retry-After` (or 30 s) and continues. The
   progress (「同步中 37 / 412」, syncing 37 of 412) is exposed for the UI.
@@ -629,9 +672,10 @@ interface SyncState {          // per device: cursor, accountId, pending-op queu
 - Per account: `SYNC_ACCOUNT_QUOTA_MB` (default 50) across `data` and `blob`. Over quota, the
   server returns 413 `QUOTA_EXCEEDED`. The item limits in §7.1 apply too: creating an item past the
   limit of `chordSheet`, `song` or `tabFile` returns 413 `TOO_MANY_ITEMS` (updates of existing items
-  still work). For create/delete collections the oldest items are pruned instead of refused: they
+  still work). For create/delete collections and `sectionMastery` the oldest items are pruned instead of refused: they
   become **tombstones with new versions**, so other devices delete them too. "Oldest" is by
-  `data.startedAt` (`chordPractice`) or `data.openedAt` (`history`). The new item is compared as
+  `data.startedAt` (`chordPractice`), `data.openedAt` (`history`) or `data.at` (`rhythmScore`,
+  `waitScore`, `sectionMastery`). The new item is compared as
   well; if it is itself the oldest it becomes a tombstone right away.
 - Whole server: when the total of `sync_bytes` would pass `SYNC_TOTAL_QUOTA_MB` (default 500), new
   blob uploads get 507 `STORAGE_FULL`. Metadata writes still work.
@@ -690,8 +734,8 @@ Every error is `{ error: "<CODE>", message?: "…" }` (409 also carries `current
 
 - `video` entries are deleted after 30 days, because YouTube API data (id and title) may be kept at
   most 30 days (privacy policy §6). The deletion is synced.
-- 「最近看過」 is shown on the home page of each mode (piano: videos and songs; chords: sheets, demos,
-  TAB files and videos), lazy-loaded and hidden when empty. Settings (switch and clear) are in the
+- 「最近看過」 is shown on 找曲子 (`/find`) for piano (videos and songs) and on the home page for guitar
+  and ukulele (sheets, demos, TAB files, songs and videos), lazy-loaded and hidden when empty. Settings (switch and clear) are in the
   privacy policy, `/privacy#history`, so they are reachable without signing in.
 - When signed in it syncs as the `history` collection:
   - Re-opening something deletes the old entry and creates a new one (a create/delete collection
@@ -942,6 +986,9 @@ in production:
   - account deletion, checked with SQL;
   - feature off: `/api/config` is rewritten to have no providers, and no `/api/sync` or
     `/api/account` request is made.
+- `web/e2e-account/scores.spec.ts` covers the added collections: guitar and piano rhythm scores made on
+  one device appear on the other's open `/practice`; section mastery merges; a device upgraded from
+  the older state uploads nothing old before the answer (both answers); sign-out with keep and clear.
 - The account e2e server runs with `RATE_LIMIT_API_PER_MIN=100000` and
   `RATE_LIMIT_AUTH_PER_15MIN=1000`. All test traffic comes from 127.0.0.1: the default `/api` limit
   of 120 per minute blocked `/api/config` partway through the run, and the suite signs in about 20
