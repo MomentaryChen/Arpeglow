@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import './admin.css';
+import { useMessages } from '../i18n';
+import { adminMessages } from './messages';
 import { adminApi, setSessionLostHandler } from './api';
 import { Login, type LoginMode } from './Login';
 import { BrandMark } from '../components/BrandMark';
@@ -16,6 +18,7 @@ import { Audit } from './tabs/Audit';
 import { Users } from './tabs/Users';
 import { Account } from './tabs/Account';
 import { TABS, type Tab } from './nav';
+import { usePageTitle } from '../pageTitle';
 
 function tabFromHash(): Tab {
   const h = location.hash.replace(/^#/, '');
@@ -29,20 +32,17 @@ function useNoIndex() {
     meta.name = 'robots';
     meta.content = 'noindex, nofollow';
     document.head.appendChild(meta);
-    const prevTitle = document.title;
-    document.title = '管理後台 — Arpeglow';
-    return () => {
-      meta.remove();
-      document.title = prevTitle;
-    };
+    return () => meta.remove();
   }, []);
 }
 
 export default function AdminApp() {
+  const t = useMessages(adminMessages);
   useNoIndex();
+  usePageTitle(t.pageTitle);
   const [user, setUser] = useState<AdminUser | null>(null);
   const [checking, setChecking] = useState(true);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<'expired' | 'signedOut' | null>(null);
   const [mode, setMode] = useState<LoginMode>('login');
   // 已經登出後才回來的舊請求（401）不要把「已登出」改成「登入已過期」
   const loggedIn = useRef(false);
@@ -52,7 +52,7 @@ export default function AdminApp() {
     setSessionLostHandler(() => {
       if (!loggedIn.current) return;
       loggedIn.current = false;
-      setNotice('登入已過期或已被登出，請重新登入');
+      setNotice('expired');
       setUser(null);
     });
     // 先看是不是還沒有任何管理者（網頁初始化）；這支 API 失敗時當作一般登入
@@ -68,7 +68,7 @@ export default function AdminApp() {
     return () => setSessionLostHandler(null);
   }, []);
 
-  if (checking) return <div className="adm-root adm-center adm-muted">載入中…</div>;
+  if (checking) return <div className="adm-root adm-center adm-muted">{t.loading}</div>;
 
   return (
     <div className="adm-root">
@@ -76,9 +76,9 @@ export default function AdminApp() {
         {user ? (
           <Shell
             user={user}
-            onLoggedOut={(msg) => {
+            onLoggedOut={() => {
               loggedIn.current = false;
-              setNotice(msg);
+              setNotice('signedOut');
               setUser(null);
             }}
           />
@@ -86,7 +86,7 @@ export default function AdminApp() {
           <Login
             key={mode}
             initialMode={mode}
-            notice={notice}
+            notice={notice && t.notices[notice]}
             onDone={(u) => {
               setNotice(null);
               setMode('login'); // 初始化完成後，之後登出 / 過期都回到一般登入
@@ -99,7 +99,8 @@ export default function AdminApp() {
   );
 }
 
-function Shell({ user, onLoggedOut }: { user: AdminUser; onLoggedOut: (msg: string) => void }) {
+function Shell({ user, onLoggedOut }: { user: AdminUser; onLoggedOut: () => void }) {
+  const t = useMessages(adminMessages);
   const [tab, setTab] = useState<Tab>(tabFromHash);
   const [openReports, setOpenReports] = useState<number | null>(null);
   const confirm = useConfirm();
@@ -122,47 +123,47 @@ function Shell({ user, onLoggedOut }: { user: AdminUser; onLoggedOut: (msg: stri
     };
   }, [tab]);
 
-  function go(t: Tab) {
-    setTab(t);
-    history.replaceState(null, '', `${location.pathname}#${t}`);
+  function go(next: Tab) {
+    setTab(next);
+    history.replaceState(null, '', `${location.pathname}#${next}`);
     scrollTo({ top: 0 });
   }
 
   async function logout() {
-    if (!(await confirm({ title: '登出', message: '確定要登出嗎？（信任裝置不會被移除）', confirmLabel: '登出' }))) return;
+    if (!(await confirm({ title: t.signOut, message: t.signOutConfirm, confirmLabel: t.signOut }))) return;
     try {
       await adminApi.logout();
     } catch {
       /* 無論如何都回到登入畫面 */
     }
-    onLoggedOut('已登出');
+    onLoggedOut();
   }
 
-  const groups = [...new Set(TABS.map((t) => t.group))];
+  const groups = [...new Set(TABS.map((x) => x.group))];
 
   return (
     <div className="adm-shell">
       <aside className="adm-side">
         <div className="adm-brand">
-          <BrandMark size={24} /> Arpeglow <span>管理後台</span>
+          <BrandMark size={24} /> Arpeglow <span>{t.brand}</span>
         </div>
-        <nav className="adm-nav" aria-label="後台分頁">
+        <nav className="adm-nav" aria-label={t.nav}>
           {groups.map((g) => (
             <div key={g} className="adm-nav-group">
-              <div className="adm-nav-label">{g}</div>
-              {TABS.filter((t) => t.group === g).map((t) => (
+              <div className="adm-nav-label">{t.navGroups[g]}</div>
+              {TABS.filter((x) => x.group === g).map((x) => (
                 <button
-                  key={t.key}
-                  aria-current={tab === t.key ? 'page' : undefined}
-                  className={tab === t.key ? 'active' : ''}
-                  onClick={() => go(t.key)}
+                  key={x.key}
+                  aria-current={tab === x.key ? 'page' : undefined}
+                  className={tab === x.key ? 'active' : ''}
+                  onClick={() => go(x.key)}
                 >
                   <span className="adm-nav-icon" aria-hidden>
-                    {t.icon}
+                    {x.icon}
                   </span>
-                  <span className="adm-nav-text">{t.label}</span>
-                  {t.key === 'reports' && !!openReports && (
-                    <span className="adm-nav-badge" title={`${openReports} 筆待處理`}>
+                  <span className="adm-nav-text">{t.tabs[x.key].label}</span>
+                  {x.key === 'reports' && !!openReports && (
+                    <span className="adm-nav-badge" title={t.openReportsBadge(openReports)}>
                       {openReports}
                     </span>
                   )}
@@ -180,10 +181,10 @@ function Shell({ user, onLoggedOut }: { user: AdminUser; onLoggedOut: (msg: stri
           </div>
           <div className="adm-row">
             <a href="/" className="adm-btn small">
-              回到網站
+              {t.backToSite}
             </a>
             <button className="adm-btn small" onClick={logout}>
-              登出
+              {t.signOut}
             </button>
           </div>
         </div>

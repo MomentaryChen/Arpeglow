@@ -1,23 +1,20 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useMessages } from '../i18n';
+import { adminMessages } from './messages';
 import { adminApi } from './api';
+import { instrumentName } from '@arpeglow/midi-core/music/messages';
+import { rich } from '../i18n';
+import { formatList } from '../format';
 import type { SearchTemplates, SettingItem, TemplateInstrument, TemplateLang, TemplatePreview } from './types';
-import { ErrorBox, errorText, fmtTime, useConfirm } from './ui';
+import { ErrorBox, fmtTime, textOf, useConfirm } from './ui';
 
 /**
  * 搜尋查詢範本（settings 的 searchTemplates）：各樂器、各語言要補在歌名後面的字與別名，
  * 以及比對歌名時忽略的字。管理者只填一般文字，regex 由伺服器產生（server/src/searchTemplates.ts）。
  */
 
-const INSTRUMENTS: [TemplateInstrument, string][] = [
-  ['piano', '鋼琴'],
-  ['guitar', '吉他'],
-  ['ukulele', '烏克麗麗'],
-];
-const LANGS: [TemplateLang, string, string][] = [
-  ['zh', '中文輸入', '輸入裡有中日韓文字時用這組'],
-  ['en', '其他輸入', '輸入沒有中日韓文字時用這組'],
-];
-const SOURCE_TEXT: Record<SettingItem['source'], string> = { db: '後台設定', env: '環境變數', default: '程式預設' };
+const INSTRUMENTS: TemplateInstrument[] = ['piano', 'guitar', 'ukulele'];
+const LANGS: TemplateLang[] = ['zh', 'en'];
 
 type DraftWord = { word: string; aliases: string };
 type DraftInstrument = { append: Record<TemplateLang, DraftWord[]>; ignore: string };
@@ -53,20 +50,21 @@ function fromDraft(d: Draft): SearchTemplates {
 }
 
 export function SearchTemplatesEditor({ item, onSaved }: { item: SettingItem; onSaved: (i: SettingItem) => void }) {
+  const t = useMessages(adminMessages);
   const confirm = useConfirm();
   const value = item.value as unknown as SearchTemplates;
   const defaults = item.default as unknown as SearchTemplates;
   const [draft, setDraft] = useState<Draft>(() => toDraft(value));
   const [inst, setInst] = useState<TemplateInstrument>('guitar');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [saved, setSaved] = useState(false);
 
   useEffect(() => setDraft(toDraft(value)), [value]);
   useEffect(() => {
     if (!saved) return;
-    const t = setTimeout(() => setSaved(false), 2000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setSaved(false), 2000);
+    return () => clearTimeout(timer);
   }, [saved]);
 
   const next = useMemo(() => fromDraft(draft), [draft]);
@@ -83,14 +81,9 @@ export function SearchTemplatesEditor({ item, onSaved }: { item: SettingItem; on
     e.preventDefault();
     if (!dirty || busy) return;
     const ok = await confirm({
-      title: '儲存搜尋查詢範本',
-      message: (
-        <>
-          儲存後立刻生效。改過的樂器不會再沿用舊的搜尋快取：熱門歌曲的下一次搜尋都會重新向 YouTube 查詢，
-          會使用每日配額（每次約 101 units）。確定要儲存嗎？
-        </>
-      ),
-      confirmLabel: '儲存',
+      title: t.tplSaveTitle,
+      message: t.tplSaveConfirm,
+      confirmLabel: t.save,
     });
     if (!ok) return;
     setBusy(true);
@@ -99,7 +92,7 @@ export function SearchTemplatesEditor({ item, onSaved }: { item: SettingItem; on
       onSaved(await adminApi.updateSetting(item.key, next));
       setSaved(true);
     } catch (err) {
-      setError(errorText(err));
+      setError(err);
     } finally {
       setBusy(false);
     }
@@ -107,9 +100,9 @@ export function SearchTemplatesEditor({ item, onSaved }: { item: SettingItem; on
 
   async function resetAll() {
     const ok = await confirm({
-      title: '還原預設',
-      message: '確定要把三種樂器的搜尋查詢範本都還原成程式預設嗎？還原後會重新使用改之前的搜尋快取。',
-      confirmLabel: '還原預設',
+      title: t.tplReset,
+      message: t.tplResetConfirm,
+      confirmLabel: t.tplReset,
     });
     if (!ok) return;
     setBusy(true);
@@ -118,26 +111,23 @@ export function SearchTemplatesEditor({ item, onSaved }: { item: SettingItem; on
       onSaved(await adminApi.resetSetting(item.key));
       setSaved(true);
     } catch (err) {
-      setError(errorText(err));
+      setError(err);
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <form className="adm-panel adm-setting adm-templates" onSubmit={save} aria-label="搜尋查詢範本">
+    <form className="adm-panel adm-setting adm-templates" onSubmit={save} aria-label={t.settings.searchTemplates.label}>
       <div className="adm-setting-head">
-        <span className="adm-setting-label">{item.label}</span>
-        <span className={`adm-tag src-${item.source}`}>{SOURCE_TEXT[item.source] ?? item.source}</span>
+        <span className="adm-setting-label">{t.settings.searchTemplates.label}</span>
+        <span className={`adm-tag src-${item.source}`}>{textOf(t.sources, item.source)}</span>
         <code className="adm-muted adm-small">{item.key}</code>
       </div>
-      <p className="adm-muted adm-small adm-tight">
-        搜尋時依序補在歌名後面的字；輸入裡已經有這個字或任一別名就不補。比對時忽略的字只用來判斷影片跟歌名是否相關，不會送給
-        YouTube。全部用一般文字填寫，別名、忽略的字用逗號分隔。
-      </p>
+      <p className="adm-muted adm-small adm-tight">{t.tplHelp}</p>
 
-      <div className="adm-row" role="tablist" aria-label="樂器">
-        {INSTRUMENTS.map(([id, label]) => (
+      <div className="adm-row" role="tablist" aria-label={t.tplInstrument}>
+        {INSTRUMENTS.map((id) => (
           <button
             key={id}
             type="button"
@@ -146,41 +136,41 @@ export function SearchTemplatesEditor({ item, onSaved }: { item: SettingItem; on
             className={`adm-btn small${inst === id ? ' primary' : ''}`}
             onClick={() => setInst(id)}
           >
-            {label}
+            {instrumentName(id)}
             {instDirty(id) ? ' •' : ''}
           </button>
         ))}
       </div>
 
       <div className="adm-grid2">
-        {LANGS.map(([lang, label, hint]) => (
+        {LANGS.map((lang) => (
           <fieldset key={lang} className="adm-templates-lang">
             <legend className="adm-small">
-              補上的字（{label}）
-              <span className="adm-muted"> · {hint}</span>
+              {t.tplWords(t.tplLangs[lang].label)}
+              <span className="adm-muted"> · {t.tplLangs[lang].hint}</span>
             </legend>
             {cur.append[lang].map((w, i) => (
               <div key={i} className="adm-row adm-templates-word">
                 <input
                   className="adm-input"
                   value={w.word}
-                  placeholder="要補的字"
-                  aria-label={`${label}第 ${i + 1} 個補上的字`}
+                  placeholder={t.tplWord}
+                  aria-label={t.tplWordLabel(t.tplLangs[lang].label, i + 1)}
                   maxLength={30}
                   onChange={(e) => setWords(lang, (ws) => ws.map((x, j) => (j === i ? { ...x, word: e.target.value } : x)))}
                 />
                 <input
                   className="adm-input grow"
                   value={w.aliases}
-                  placeholder="別名（逗號分隔）"
-                  aria-label={`${label}第 ${i + 1} 個字的別名`}
+                  placeholder={t.tplAliases}
+                  aria-label={t.tplAliasesLabel(t.tplLangs[lang].label, i + 1)}
                   onChange={(e) => setWords(lang, (ws) => ws.map((x, j) => (j === i ? { ...x, aliases: e.target.value } : x)))}
                 />
                 <button
                   type="button"
                   className="adm-btn small"
-                  title="往前"
-                  aria-label="往前"
+                  title={t.tplMoveUp}
+                  aria-label={t.tplMoveUp}
                   disabled={i === 0}
                   onClick={() => setWords(lang, (ws) => ws.map((x, j) => (j === i - 1 ? ws[i] : j === i ? ws[i - 1] : x)))}
                 >
@@ -189,8 +179,8 @@ export function SearchTemplatesEditor({ item, onSaved }: { item: SettingItem; on
                 <button
                   type="button"
                   className="adm-btn small"
-                  title="往後"
-                  aria-label="往後"
+                  title={t.tplMoveDown}
+                  aria-label={t.tplMoveDown}
                   disabled={i === cur.append[lang].length - 1}
                   onClick={() => setWords(lang, (ws) => ws.map((x, j) => (j === i + 1 ? ws[i] : j === i ? ws[i + 1] : x)))}
                 >
@@ -199,16 +189,16 @@ export function SearchTemplatesEditor({ item, onSaved }: { item: SettingItem; on
                 <button
                   type="button"
                   className="adm-btn small danger"
-                  aria-label="刪除"
+                  aria-label={t.delete}
                   onClick={() => setWords(lang, (ws) => ws.filter((_, j) => j !== i))}
                 >
-                  刪除
+                  {t.delete}
                 </button>
               </div>
             ))}
             {cur.append[lang].length < 6 && (
               <button type="button" className="adm-btn small" onClick={() => setWords(lang, (ws) => [...ws, { word: '', aliases: '' }])}>
-                新增一個字
+                {t.tplAddWord}
               </button>
             )}
           </fieldset>
@@ -216,7 +206,7 @@ export function SearchTemplatesEditor({ item, onSaved }: { item: SettingItem; on
       </div>
 
       <label className="adm-small" htmlFor="tpl-ignore">
-        比對歌名時忽略的字（逗號分隔）
+        {t.tplIgnore}
       </label>
       <textarea
         id="tpl-ignore"
@@ -228,11 +218,11 @@ export function SearchTemplatesEditor({ item, onSaved }: { item: SettingItem; on
 
       <div className="adm-row">
         <button className="adm-btn primary" disabled={!dirty || busy}>
-          {busy ? '儲存中…' : saved ? '已儲存' : '儲存'}
+          {busy ? t.saving : saved ? t.saved : t.save}
         </button>
         {dirty && (
           <button type="button" className="adm-btn" onClick={() => setDraft(toDraft(value))} disabled={busy}>
-            取消變更
+            {t.tplDiscard}
           </button>
         )}
         {!instIsDefault && (
@@ -242,21 +232,19 @@ export function SearchTemplatesEditor({ item, onSaved }: { item: SettingItem; on
             onClick={() => setDraft((d) => ({ ...d, [inst]: toDraft(defaults)[inst] }))}
             disabled={busy}
           >
-            這個樂器改回預設
+            {t.tplInstrumentDefault}
           </button>
         )}
         {item.source === 'db' && (
           <button type="button" className="adm-btn" onClick={resetAll} disabled={busy}>
-            還原預設
+            {t.tplReset}
           </button>
         )}
       </div>
       {item.source === 'db' && item.updatedAt && (
-        <div className="adm-small adm-muted">
-          {item.updatedBy ?? '?'} 於 {fmtTime(item.updatedAt)} 修改
-        </div>
+        <div className="adm-small adm-muted">{t.changedBy(item.updatedBy ?? '?', fmtTime(item.updatedAt))}</div>
       )}
-      <ErrorBox>{error}</ErrorBox>
+      <ErrorBox error={error} />
 
       <TemplateTrial instrument={inst} draft={next} dirty={dirty} />
     </form>
@@ -265,9 +253,10 @@ export function SearchTemplatesEditor({ item, onSaved }: { item: SettingItem; on
 
 /** 試算：輸入歌名，看會送給 YouTube 的查詢（伺服器計算，不打 YouTube、不花配額） */
 function TemplateTrial({ instrument, draft, dirty }: { instrument: TemplateInstrument; draft: SearchTemplates; dirty: boolean }) {
+  const t = useMessages(adminMessages);
   const [input, setInput] = useState('');
   const [result, setResult] = useState<TemplatePreview | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => setResult(null), [instrument, draft]);
@@ -280,20 +269,20 @@ function TemplateTrial({ instrument, draft, dirty }: { instrument: TemplateInstr
       setResult(await adminApi.previewSearchTemplate(instrument, input, draft));
     } catch (err) {
       setResult(null);
-      setError(errorText(err));
+      setError(err);
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <section className="adm-templates-trial" aria-label="試算">
+    <section className="adm-templates-trial" aria-label={t.tplTrial}>
       <div className="adm-row">
         <input
           className="adm-input grow"
           value={input}
-          placeholder="輸入歌名試算，例如：晴天、Yesterday chords"
-          aria-label="試算歌名"
+          placeholder={t.tplTrialExample}
+          aria-label={t.tplTrialInput}
           maxLength={100}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {
@@ -304,26 +293,21 @@ function TemplateTrial({ instrument, draft, dirty }: { instrument: TemplateInstr
           }}
         />
         <button type="button" className="adm-btn" onClick={() => void run()} disabled={!input.trim() || busy}>
-          試算
+          {t.tplTrial}
         </button>
       </div>
       {result && (
         <div className="adm-small">
           <div>
-            送給 YouTube 的查詢：<code data-testid="tpl-preview-query">{result.query}</code>
+            {rich(t.tplQuery(<code data-testid="tpl-preview-query">{result.query}</code>))}
             {dirty && result.liveQuery !== result.query && (
-              <span className="adm-muted">
-                （目前生效：<code>{result.liveQuery}</code>）
-              </span>
+              <span className="adm-muted">{rich(t.tplLiveQuery(<code>{result.liveQuery}</code>))}</span>
             )}
           </div>
-          <div className="adm-muted">
-            比對歌名的關鍵詞：{result.terms.length ? result.terms.join('、') : '（無）'} · 使用{result.lang === 'zh' ? '中文' : '其他'}
-            輸入的範本{result.isDefault ? ' · 與程式預設相同' : ''}
-          </div>
+          <div className="adm-muted">{t.tplTerms(formatList(result.terms), result.lang === 'zh', result.isDefault)}</div>
         </div>
       )}
-      <ErrorBox>{error}</ErrorBox>
+      <ErrorBox error={error} />
     </section>
   );
 }

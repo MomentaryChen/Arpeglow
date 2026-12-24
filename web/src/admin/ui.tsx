@@ -1,24 +1,41 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useMessages } from '../i18n';
+import { adminMessages } from './messages';
+import { DEFAULT_LOCALE } from '@arpeglow/midi-core/i18n';
+import { getLocale, getMessages, rich } from '../i18n';
+import { formatNumber } from '../format';
 import { AdminApiError } from './api';
 import { tabMeta, type Tab } from './nav';
 
+/** 用代碼查文字；目錄裡沒有的代碼原樣顯示 */
+export const textOf = (texts: Record<string, string>, code: string): string => texts[code] ?? code;
+
+/** 前端自己發現的錯誤：state 只存代碼，顯示時才查文字 */
+export const localError = (code: 'SETUP_COMPLETED' | 'TOO_MANY_CODES' | 'ACCOUNT_ID_FORMAT' | 'CLOSE_REASON_REQUIRED') => new AdminApiError(0, code, '');
+
+/** 伺服器的說明比目錄詳細、每次不同的代碼（例如「必須介於 1 到 30」）：有說明就用伺服器的，即使是中文 */
+const SERVER_TEXT_FIRST = new Set(['INVALID_VALUE', 'NOT_FOUND']);
+
+/**
+ * 錯誤 → 目前語言的說明。
+ * 中文優先用伺服器的 message；其他語言優先用目錄，沒有這個代碼才顯示伺服器的（中文）。
+ */
 export function errorText(e: unknown): string {
-  if (e instanceof AdminApiError) return e.message;
-  return (e as Error)?.message || '發生未知錯誤';
+  const t = getMessages(adminMessages);
+  if (!(e instanceof AdminApiError)) return (e as Error)?.message || t.unknownError;
+  const known = (t.errors as Record<string, string | undefined>)[e.code];
+  const serverFirst = getLocale() === DEFAULT_LOCALE || SERVER_TEXT_FIRST.has(e.code);
+  // INTERNAL 的 message 只說「伺服器發生錯誤」，換成有狀態碼的那一句
+  const fromServer = !serverFirst && e.code === 'INTERNAL' ? '' : e.message;
+  const text = (serverFirst ? fromServer || known : known || fromServer) || t.requestFailed(e.status);
+  return e.status === 429 && e.retryAfterSec ? t.retryAfter(text, Math.ceil(e.retryAfterSec / 60)) : text;
 }
 
 export function fmtTime(iso: string | null | undefined): string {
   if (!iso) return '—';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return String(iso);
-  return d.toLocaleString(undefined, {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
+  return getMessages(adminMessages).time(d);
 }
 
 /** 複製到剪貼簿；非安全環境（http + 非 localhost）時改用 execCommand */
@@ -48,16 +65,17 @@ export async function copyText(text: string): Promise<boolean> {
   return ok;
 }
 
-export function CopyButton({ text, label = '複製' }: { text: string; label?: string }) {
+export function CopyButton({ text, label }: { text: string; label?: string }) {
+  const t = useMessages(adminMessages);
   const [done, setDone] = useState<'' | 'ok' | 'fail'>('');
   useEffect(() => {
     if (!done) return;
-    const t = setTimeout(() => setDone(''), 1500);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setDone(''), 1500);
+    return () => clearTimeout(timer);
   }, [done]);
   return (
     <button type="button" className="adm-btn" onClick={async () => setDone((await copyText(text)) ? 'ok' : 'fail')}>
-      {done === 'ok' ? '已複製' : done === 'fail' ? '請手動複製' : label}
+      {done === 'ok' ? t.copied : done === 'fail' ? t.copyManually : (label ?? t.copy)}
     </button>
   );
 }
@@ -65,7 +83,7 @@ export function CopyButton({ text, label = '複製' }: { text: string; label?: s
 /** 載入資料：回傳 data / error / loading / reload；元件卸載或重新載入時忽略舊的回應 */
 export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
   const seq = useRef(0);
   const reload = useCallback(async () => {
@@ -76,7 +94,7 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
       const d = await fn();
       if (my === seq.current) setData(d);
     } catch (e) {
-      if (my === seq.current) setError(errorText(e));
+      if (my === seq.current) setError(e);
     } finally {
       if (my === seq.current) setLoading(false);
     }
@@ -92,16 +110,16 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
 
 /** 每個分頁最上方的標題列：圖示 + 標題 + 說明，右邊放操作按鈕 */
 export function PageHeader({ tab, children }: { tab: Tab; children?: ReactNode }) {
-  const t = tabMeta(tab);
+  const { label, hint } = useMessages(adminMessages).tabs[tab];
   return (
     <header className="adm-page-head">
       <div className="adm-page-title">
         <span className="adm-page-icon" aria-hidden>
-          {t.icon}
+          {tabMeta(tab).icon}
         </span>
         <div>
-          <h2>{t.label}</h2>
-          <p>{t.hint}</p>
+          <h2>{label}</h2>
+          <p>{hint}</p>
         </div>
       </div>
       {children && <div className="adm-row">{children}</div>}
@@ -133,7 +151,7 @@ export function Section({
       <header className="adm-section-head">
         <h3>{title}</h3>
         {hint && <span className="adm-section-hint">{hint}</span>}
-        {count !== undefined && <span className="adm-count">{count.toLocaleString()}</span>}
+        {count !== undefined && <span className="adm-count">{formatNumber(count)}</span>}
         {actions && <div className="adm-section-actions">{actions}</div>}
       </header>
       {children}
@@ -150,11 +168,14 @@ export function decodeHtml(s: string) {
 
 export const ytThumb = (id: string) => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
 
-export function ErrorBox({ children }: { children: ReactNode }) {
-  if (!children) return null;
+/** error 是 catch 到的錯誤（空的就不顯示）；wrap 在前面加上是哪一項的錯誤 */
+export function ErrorBox({ error, wrap }: { error: unknown; wrap?: (message: string) => string }) {
+  useMessages(adminMessages); // 換語言時重新查文字
+  if (!error) return null;
+  const text = errorText(error);
   return (
     <div className="adm-error" role="alert">
-      {children}
+      {wrap ? wrap(text) : text}
     </div>
   );
 }
@@ -199,10 +220,11 @@ interface ConfirmOpts {
 }
 
 type ConfirmFn = (o: ConfirmOpts) => Promise<boolean>;
-const ConfirmCtx = createContext<ConfirmFn>(async () => window.confirm('確定嗎？'));
+const ConfirmCtx = createContext<ConfirmFn>(async () => window.confirm(getMessages(adminMessages).confirmFallback));
 export const useConfirm = () => useContext(ConfirmCtx);
 
 export function ConfirmProvider({ children }: { children: ReactNode }) {
+  const t = useMessages(adminMessages);
   const [state, setState] = useState<(ConfirmOpts & { resolve: (v: boolean) => void }) | null>(null);
   const [typed, setTyped] = useState('');
   const confirm = useCallback<ConfirmFn>(
@@ -228,7 +250,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
           actions={
             <>
               <button type="button" className="adm-btn" onClick={() => close(false)}>
-                取消
+                {t.cancel}
               </button>
               <button
                 type="button"
@@ -237,7 +259,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                 autoFocus={!state.typeToConfirm}
                 onClick={() => close(true)}
               >
-                {state.confirmLabel ?? '確定'}
+                {state.confirmLabel ?? t.ok}
               </button>
             </>
           }
@@ -245,9 +267,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
           <div>{state.message}</div>
           {state.typeToConfirm && (
             <label className="adm-field">
-              <span>
-                請輸入「<b>{state.typeToConfirm}</b>」確認
-              </span>
+              <span>{rich(t.typeToConfirm(<b>{state.typeToConfirm}</b>))}</span>
               <input
                 className="adm-input"
                 value={typed}
@@ -265,23 +285,22 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
 
 /** 一次性顯示的密碼（新增管理者、重設密碼）。關閉後就從 state 清掉，不會再出現 */
 export function OneTimeSecret({ title, username, secret, onClose }: { title: string; username: string; secret: string; onClose: () => void }) {
+  const t = useMessages(adminMessages);
   return (
     <Modal
       title={title}
       actions={
         <button type="button" className="adm-btn primary" onClick={onClose}>
-          我已經記下來了
+          {t.secretNoted}
         </button>
       }
     >
-      <p>
-        帳號 <b>{username}</b> 的初始密碼如下。<b>只會顯示這一次</b>，關閉後無法再查看；請用安全的方式交給對方，並請對方登入後立即修改密碼。
-      </p>
+      <p>{rich(t.secretLead(username, (text) => <b>{text}</b>))}</p>
       <div className="adm-secret">
         <code>{secret}</code>
         <CopyButton text={secret} />
       </div>
-      <p className="adm-muted adm-small">對方第一次登入時需要用驗證器 App 掃描 QR code 設定兩步驟驗證。</p>
+      <p className="adm-muted adm-small">{t.secretTotp}</p>
     </Modal>
   );
 }

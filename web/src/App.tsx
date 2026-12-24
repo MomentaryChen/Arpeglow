@@ -377,7 +377,7 @@ function PublicApp() {
 }
 
 // 管理後台：另外打包（React.lazy），一般訪客不會下載；不顯示同意視窗、不送使用紀錄
-const AdminApp = lazyPage(() => import('./admin/AdminApp'));
+const AdminApp = lazyPage(() => import('./admin/AdminApp'), 'admin');
 
 export default function App() {
   const path = usePath();

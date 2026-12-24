@@ -1,15 +1,12 @@
 import { useState, type FormEvent } from 'react';
+import { useMessages } from '../../i18n';
+import { adminMessages } from '../messages';
 import { adminApi } from '../api';
+import { rich } from '../../i18n';
 import type { BlockEntry, BlockKind } from '../types';
-import { PageHeader, ErrorBox, errorText, fmtTime, useConfirm, useLoad } from '../ui';
+import { PageHeader, ErrorBox, fmtTime, useConfirm, useLoad } from '../ui';
 
-const KINDS: [BlockKind, string, string][] = [
-  ['video', '影片', 'YouTube 網址或 11 碼影片 ID'],
-  ['channel', '頻道', '頻道網址或 UC 開頭的頻道 ID'],
-  ['url', '連結', '完整網址 https://…'],
-  ['host', '網站', '網域，例如 example.com'],
-];
-const KIND_TEXT = Object.fromEntries(KINDS.map(([k, t]) => [k, t])) as Record<BlockKind, string>;
+const KINDS: BlockKind[] = ['video', 'channel', 'url', 'host'];
 
 function blockHref(b: BlockEntry): string | null {
   switch (b.kind) {
@@ -25,13 +22,14 @@ function blockHref(b: BlockEntry): string | null {
 }
 
 export function Blocklist() {
+  const t = useMessages(adminMessages);
   const list = useLoad(() => adminApi.blocklist(), []);
   const confirm = useConfirm();
   const [kind, setKind] = useState<BlockKind>('video');
   const [value, setValue] = useState('');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [filter, setFilter] = useState('');
 
   async function add(e: FormEvent) {
@@ -45,7 +43,7 @@ export function Blocklist() {
       setReason('');
       void list.reload();
     } catch (err) {
-      setError(errorText(err));
+      setError(err);
     } finally {
       setBusy(false);
     }
@@ -53,13 +51,9 @@ export function Blocklist() {
 
   async function remove(b: BlockEntry) {
     const ok = await confirm({
-      title: '解除封鎖',
-      message: (
-        <>
-          確定要解除封鎖 {KIND_TEXT[b.kind]}「<code>{b.value}</code>」嗎？解除後會立即重新出現在搜尋結果中。
-        </>
-      ),
-      confirmLabel: '解除封鎖',
+      title: t.unblock,
+      message: rich(t.unblockConfirm(t.blockKinds[b.kind].label, <code>{b.value}</code>)),
+      confirmLabel: t.unblock,
       danger: true,
     });
     if (!ok) return;
@@ -67,7 +61,7 @@ export function Blocklist() {
       await adminApi.removeBlock(b.id);
       void list.reload();
     } catch (err) {
-      setError(errorText(err));
+      setError(err);
     }
   }
 
@@ -80,56 +74,56 @@ export function Blocklist() {
     <div className="adm-stack">
       <PageHeader tab="blocklist">
         <button className="adm-btn" onClick={() => void list.reload()}>
-          重新整理
+          {t.refresh}
         </button>
       </PageHeader>
       <form className="adm-panel adm-inline-form" onSubmit={add}>
         <label className="adm-field">
-          <span>種類</span>
+          <span>{t.kind}</span>
           <select className="adm-input" value={kind} onChange={(e) => setKind(e.target.value as BlockKind)}>
-            {KINDS.map(([k, t]) => (
+            {KINDS.map((k) => (
               <option key={k} value={k}>
-                {t}
+                {t.blockKinds[k].label}
               </option>
             ))}
           </select>
         </label>
         <label className="adm-field grow">
-          <span>值</span>
+          <span>{t.value}</span>
           <input
             className="adm-input"
             value={value}
             onChange={(e) => setValue(e.target.value)}
-            placeholder={KINDS.find(([k]) => k === kind)?.[2]}
+            placeholder={t.blockKinds[kind].placeholder}
           />
         </label>
         <label className="adm-field grow">
-          <span>原因（選填）</span>
-          <input className="adm-input" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} placeholder="例如：權利人 Email 下架通知" />
+          <span>{t.reasonOptional}</span>
+          <input className="adm-input" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} placeholder={t.reasonExample} />
         </label>
         <button className="adm-btn danger" disabled={busy || !value.trim()}>
-          {busy ? '新增中…' : '封鎖'}
+          {busy ? t.adding : t.block}
         </button>
       </form>
-      <ErrorBox>{error}</ErrorBox>
-      <ErrorBox>{list.error}</ErrorBox>
+      <ErrorBox error={error} />
+      <ErrorBox error={list.error} />
 
       <div className="adm-row">
-        <input className="adm-input" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="篩選值或原因" aria-label="篩選" />
-        {list.data && <span className="adm-muted adm-small">共 {list.data.items.length} 筆</span>}
+        <input className="adm-input" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t.blockFilter} aria-label={t.filter} />
+        {list.data && <span className="adm-muted adm-small">{t.entries(list.data.items.length)}</span>}
       </div>
 
-      {list.loading && !list.data && <div className="adm-muted">載入中…</div>}
-      {list.data && items.length === 0 && <div className="adm-empty">沒有封鎖項目</div>}
+      {list.loading && !list.data && <div className="adm-muted">{t.loading}</div>}
+      {list.data && items.length === 0 && <div className="adm-empty">{t.blocklistEmpty}</div>}
       {items.length > 0 && (
         <div className="adm-table-wrap">
           <table className="adm-table">
             <thead>
               <tr>
-                <th>種類</th>
-                <th>值</th>
-                <th>原因</th>
-                <th>建立時間</th>
+                <th>{t.kind}</th>
+                <th>{t.value}</th>
+                <th>{t.reason}</th>
+                <th>{t.createdAt}</th>
                 <th />
               </tr>
             </thead>
@@ -139,7 +133,7 @@ export function Blocklist() {
                 return (
                   <tr key={String(b.id)}>
                     <td>
-                      <span className="adm-tag">{KIND_TEXT[b.kind] ?? b.kind}</span>
+                      <span className="adm-tag">{t.blockKinds[b.kind]?.label ?? b.kind}</span>
                     </td>
                     <td className="adm-break">
                       {href ? (
@@ -152,12 +146,12 @@ export function Blocklist() {
                     </td>
                     <td className="adm-break">
                       {b.reason}
-                      {b.report_id != null && <span className="adm-muted"> （檢舉 #{String(b.report_id)}）</span>}
+                      {b.report_id != null && <span className="adm-muted"> {t.fromReport(String(b.report_id))}</span>}
                     </td>
                     <td className="adm-nowrap">{fmtTime(b.created_at)}</td>
                     <td>
                       <button className="adm-btn small" onClick={() => remove(b)}>
-                        刪除
+                        {t.delete}
                       </button>
                     </td>
                   </tr>

@@ -1,44 +1,48 @@
 import { useState, type FormEvent } from 'react';
+import { useMessages } from '../../i18n';
+import { adminMessages } from '../messages';
 import { adminApi } from '../api';
-import { PageHeader, ErrorBox, errorText, useConfirm, useLoad } from '../ui';
+import type { PurgeResult } from '../types';
+import { PageHeader, ErrorBox, useConfirm, useLoad } from '../ui';
+import { formatNumber } from '../../format';
 import { QuotaCard } from './Overview';
 
 export function CacheTab() {
+  const t = useMessages(adminMessages);
   const data = useLoad(() => adminApi.cache(), []);
   const confirm = useConfirm();
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [msg, setMsg] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [purged, setPurged] = useState<PurgeResult | null>(null);
 
   async function purge(query?: string) {
     const ok = await confirm(
       query
         ? {
-            title: '清除關鍵字快取',
-            message: `確定要清除「${query}」的搜尋快取（含所有分頁）嗎？下次搜尋會重新呼叫 YouTube API。`,
-            confirmLabel: '清除',
+            title: t.purgeOneTitle,
+            message: t.purgeOneConfirm(query),
+            confirmLabel: t.purge,
             danger: true,
           }
         : {
-            title: '清除全部快取',
-            message: '這會清除所有搜尋快取，之後每個關鍵字都要重新呼叫 YouTube API，可能很快用完今天的配額。',
-            confirmLabel: '全部清除',
+            title: t.purgeAllTitle,
+            message: t.purgeAllConfirm,
+            confirmLabel: t.purgeAll,
             danger: true,
-            typeToConfirm: '全部清除',
+            typeToConfirm: t.purgeAll,
           },
     );
     if (!ok) return;
     setBusy(true);
     setError(null);
-    setMsg(null);
+    setPurged(null);
     try {
-      const r = await adminApi.purgeCache(query);
-      setMsg(`已清除：記憶體 ${r.memory} 筆、資料庫 ${r.database ?? '（無法連線）'} 筆`);
+      setPurged(await adminApi.purgeCache(query));
       if (query) setQ('');
       void data.reload();
     } catch (err) {
-      setError(errorText(err));
+      setError(err);
     } finally {
       setBusy(false);
     }
@@ -54,59 +58,59 @@ export function CacheTab() {
     <div className="adm-stack">
       <PageHeader tab="cache">
         <button className="adm-btn" onClick={() => void data.reload()}>
-          重新整理
+          {t.refresh}
         </button>
       </PageHeader>
-      <ErrorBox>{data.error}</ErrorBox>
+      <ErrorBox error={data.error} />
       {data.data && (
         <div className="adm-cards">
           <QuotaCard quota={data.data.quota} />
           {c ? (
             <>
               <div className="adm-stat">
-                <div className="adm-stat-label">有效快取</div>
+                <div className="adm-stat-label">{t.cacheLive}</div>
                 <div className="adm-stat-value">
                   {c.live_entries}
                   <small> / {c.entries}</small>
                 </div>
               </div>
               <div className="adm-stat">
-                <div className="adm-stat-label">累計命中</div>
-                <div className="adm-stat-value">{c.hits.toLocaleString()}</div>
+                <div className="adm-stat-label">{t.cacheHits}</div>
+                <div className="adm-stat-value">{formatNumber(c.hits)}</div>
               </div>
               <div className="adm-stat">
-                <div className="adm-stat-label">資料表大小</div>
+                <div className="adm-stat-label">{t.cacheSize}</div>
                 <div className="adm-stat-value">{c.table_size}</div>
               </div>
             </>
           ) : (
             <div className="adm-stat">
-              <div className="adm-stat-label">資料庫快取</div>
-              <div className="adm-stat-value adm-muted">無法取得</div>
-              <div className="adm-small adm-muted">資料庫未設定或無法連線（只剩記憶體快取）</div>
+              <div className="adm-stat-label">{t.cacheDatabase}</div>
+              <div className="adm-stat-value adm-muted">{t.unavailable}</div>
+              <div className="adm-small adm-muted">{t.cacheDatabaseDown}</div>
             </div>
           )}
         </div>
       )}
 
       <section className="adm-panel">
-        <h3>清除快取</h3>
+        <h3>{t.purgeSection}</h3>
         <form className="adm-inline-form" onSubmit={onSubmit}>
           <label className="adm-field grow">
-            <span>關鍵字</span>
-            <input className="adm-input" value={q} maxLength={100} onChange={(e) => setQ(e.target.value)} placeholder="例如 canon in d" />
+            <span>{t.keyword}</span>
+            <input className="adm-input" value={q} maxLength={100} onChange={(e) => setQ(e.target.value)} placeholder={t.keywordExample} />
           </label>
           <button className="adm-btn" disabled={busy || !q.trim()}>
-            清除這個關鍵字
+            {t.purgeOne}
           </button>
         </form>
         <div className="adm-row adm-gap-top">
           <button className="adm-btn danger" disabled={busy} onClick={() => void purge()}>
-            清除全部快取…
+            {t.purgeAllButton}
           </button>
         </div>
-        {msg && <div className="adm-info adm-gap-top">{msg}</div>}
-        <ErrorBox>{error}</ErrorBox>
+        {purged && <div className="adm-info adm-gap-top">{t.purged(purged.memory, purged.database)}</div>}
+        <ErrorBox error={error} />
       </section>
     </div>
   );

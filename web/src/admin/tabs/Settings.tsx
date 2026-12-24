@@ -1,18 +1,16 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { useMessages } from '../../i18n';
+import { adminMessages } from '../messages';
 import { adminApi } from '../api';
+import { rich } from '../../i18n';
 import type { SettingItem, SettingsResponse, SettingValue } from '../types';
 import { SearchTemplatesEditor } from '../SearchTemplatesEditor';
-import { PageHeader, ErrorBox, errorText, fmtTime, useConfirm, useLoad } from '../ui';
+import { PageHeader, ErrorBox, fmtTime, textOf, useConfirm, useLoad } from '../ui';
 
-const SOURCE_TEXT: Record<SettingItem['source'], string> = { db: '後台設定', env: '環境變數', default: '程式預設' };
-
-const SECRET_TEXT: [keyof SettingsResponse['secrets'], string][] = [
-  ['youtubeApiKey', 'YouTube API 金鑰（YOUTUBE_API_KEY）'],
-  ['adminToken', '初始化金鑰（ADMIN_TOKEN）'],
-  ['database', '資料庫（DATABASE_URL）'],
-];
+const SECRETS: (keyof SettingsResponse['secrets'])[] = ['youtubeApiKey', 'adminToken', 'database'];
 
 export function Settings() {
+  const t = useMessages(adminMessages);
   const data = useLoad(() => adminApi.settings(), []);
 
   function replace(item: SettingItem) {
@@ -23,14 +21,12 @@ export function Settings() {
     <div className="adm-stack">
       <PageHeader tab="settings">
         <button className="adm-btn" onClick={() => void data.reload()}>
-          重新整理
+          {t.refresh}
         </button>
       </PageHeader>
-      <p className="adm-muted adm-small adm-tight">
-        環境變數是預設值，在這裡修改的值優先。標示「重啟後生效」的設定要重新啟動伺服器才會套用。
-      </p>
-      <ErrorBox>{data.error}</ErrorBox>
-      {data.loading && !data.data && <div className="adm-muted">載入中…</div>}
+      <p className="adm-muted adm-small adm-tight">{t.settingsHelp}</p>
+      <ErrorBox error={data.error} />
+      {data.loading && !data.data && <div className="adm-muted">{t.loading}</div>}
       {data.data && (
         <>
           <div className="adm-settings">
@@ -46,13 +42,13 @@ export function Settings() {
               <SearchTemplatesEditor key={item.key} item={item} onSaved={replace} />
             ))}
           <section className="adm-panel">
-            <h3>機密設定</h3>
-            <p className="adm-muted adm-small">機密只能由伺服器的環境變數設定，後台無法查看或修改。</p>
+            <h3>{t.secretsTitle}</h3>
+            <p className="adm-muted adm-small">{t.secretsHelp}</p>
             <ul className="adm-secrets">
-              {SECRET_TEXT.map(([k, label]) => (
+              {SECRETS.map((k) => (
                 <li key={k}>
-                  <span>{label}</span>
-                  {data.data!.secrets[k] ? <span className="adm-tag ok">已設定</span> : <span className="adm-tag">未設定</span>}
+                  <span>{t.secrets[k]}</span>
+                  {data.data!.secrets[k] ? <span className="adm-tag ok">{t.secretSet}</span> : <span className="adm-tag">{t.secretUnset}</span>}
                 </li>
               ))}
             </ul>
@@ -68,17 +64,20 @@ function toInput(v: SettingValue): string {
 }
 
 function SettingRow({ item, onSaved }: { item: SettingItem; onSaved: (i: SettingItem) => void }) {
+  const t = useMessages(adminMessages);
   const confirm = useConfirm();
+  // 名稱與說明照 key 查；目錄還沒有的設定用伺服器給的
+  const { label, description } = (t.settings as Record<string, { label: string; description: string } | undefined>)[item.key] ?? item;
   const [value, setValue] = useState(toInput(item.value));
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [saved, setSaved] = useState(false);
 
   useEffect(() => setValue(toInput(item.value)), [item.value]);
   useEffect(() => {
     if (!saved) return;
-    const t = setTimeout(() => setSaved(false), 2000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setSaved(false), 2000);
+    return () => clearTimeout(timer);
   }, [saved]);
 
   const dirty = value !== toInput(item.value);
@@ -96,9 +95,9 @@ function SettingRow({ item, onSaved }: { item: SettingItem; onSaved: (i: Setting
     if (!dirty || invalid || busy) return;
     if (item.key === 'consentVersion') {
       const ok = await confirm({
-        title: '變更同意版本',
-        message: '變更後，所有訪客下次造訪時都要重新同意服務條款與隱私權政策。確定要變更嗎？',
-        confirmLabel: '變更',
+        title: t.consentTitle,
+        message: t.consentConfirm,
+        confirmLabel: t.consentButton,
       });
       if (!ok) return;
     }
@@ -113,7 +112,7 @@ function SettingRow({ item, onSaved }: { item: SettingItem; onSaved: (i: Setting
       );
       setSaved(true);
     } catch (err) {
-      setError(errorText(err));
+      setError(err);
     } finally {
       setBusy(false);
     }
@@ -121,13 +120,9 @@ function SettingRow({ item, onSaved }: { item: SettingItem; onSaved: (i: Setting
 
   async function reset() {
     const ok = await confirm({
-      title: '恢復預設',
-      message: (
-        <>
-          確定要把「{item.label}」恢復成{item.default == null ? '未設定' : <>預設值「<code>{String(item.default)}</code>」</>}嗎？
-        </>
-      ),
-      confirmLabel: '恢復預設',
+      title: t.settingReset,
+      message: item.default == null ? t.settingResetToUnset(label) : rich(t.settingResetConfirm(label, <code>{String(item.default)}</code>)),
+      confirmLabel: t.settingReset,
     });
     if (!ok) return;
     setBusy(true);
@@ -136,7 +131,7 @@ function SettingRow({ item, onSaved }: { item: SettingItem; onSaved: (i: Setting
       onSaved(await adminApi.resetSetting(item.key));
       setSaved(true);
     } catch (err) {
-      setError(errorText(err));
+      setError(err);
     } finally {
       setBusy(false);
     }
@@ -151,13 +146,13 @@ function SettingRow({ item, onSaved }: { item: SettingItem; onSaved: (i: Setting
     <form className="adm-panel adm-setting" onSubmit={save}>
       <div className="adm-setting-head">
         <label htmlFor={`setting-${item.key}`} className="adm-setting-label">
-          {item.label}
+          {label}
         </label>
-        <span className={`adm-tag src-${item.source}`}>{SOURCE_TEXT[item.source] ?? item.source}</span>
-        {!item.live && <span className="adm-tag warn">重啟後生效</span>}
+        <span className={`adm-tag src-${item.source}`}>{textOf(t.sources, item.source)}</span>
+        {!item.live && <span className="adm-tag warn">{t.needsRestart}</span>}
         <code className="adm-muted adm-small">{item.key}</code>
       </div>
-      {item.description && <p className="adm-muted adm-small adm-tight">{item.description}</p>}
+      {description && <p className="adm-muted adm-small adm-tight">{description}</p>}
       <div className="adm-row">
         <input
           id={`setting-${item.key}`}
@@ -170,25 +165,25 @@ function SettingRow({ item, onSaved }: { item: SettingItem; onSaved: (i: Setting
           {...numProps}
         />
         <button className="adm-btn primary" disabled={!dirty || invalid || busy}>
-          {busy ? '儲存中…' : saved ? '已儲存' : '儲存'}
+          {busy ? t.saving : saved ? t.saved : t.save}
         </button>
         {dirty && (
           <button type="button" className="adm-btn" onClick={() => setValue(toInput(item.value))} disabled={busy}>
-            取消
+            {t.cancel}
           </button>
         )}
         {item.source === 'db' && (
           <button type="button" className="adm-btn" onClick={reset} disabled={busy}>
-            恢復預設
+            {t.settingReset}
           </button>
         )}
       </div>
       <div className="adm-small adm-muted">
-        預設值：{item.default == null || item.default === '' ? '（未設定）' : String(item.default)}
-        {isInt && (item.min != null || item.max != null) && ` · 範圍 ${item.min ?? '…'}–${item.max ?? '…'}`}
-        {item.source === 'db' && item.updatedAt && ` · ${item.updatedBy ?? '?'} 於 ${fmtTime(item.updatedAt)} 修改`}
+        {t.settingDefault(item.default == null || item.default === '' ? null : String(item.default))}
+        {isInt && (item.min != null || item.max != null) && ` · ${t.settingRange(String(item.min ?? '…'), String(item.max ?? '…'))}`}
+        {item.source === 'db' && item.updatedAt && ` · ${t.changedBy(item.updatedBy ?? '?', fmtTime(item.updatedAt))}`}
       </div>
-      <ErrorBox>{error}</ErrorBox>
+      <ErrorBox error={error} />
     </form>
   );
 }
