@@ -72,6 +72,8 @@
   padding: 12px; border: 1px solid var(--border); background: var(--bg);
 }
 .fs-save-note { margin: 8px 0 0; padding: 10px 12px; background: var(--accent-soft); font-size: 13px; line-height: 1.6; }
+.fs-chord-check { display: flex; align-items: center; gap: 10px; margin: 0; padding: 8px 12px; border: 1px solid var(--sc-rule); border-left: 4px solid var(--sc-inst); font-size: 14px; }
+.fs-chord-check .icon { flex: none; }
 .fs-import-actions { flex-wrap: wrap; }
 .fs-import-actions .btn { min-height: 44px; }
 

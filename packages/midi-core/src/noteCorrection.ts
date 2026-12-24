@@ -7,15 +7,13 @@
  * AI 只能刪音、從候選音補音，不能自己填音高或時間。
  * 編號是音在 notes / candidates 裡的位置（候選音前面加 c），整首曲子共用，分段時不重編。
  */
+import { cleanReason, extractJson, MAX_REPLY_CHARS, type JsonError } from './aiReply';
 import type { Note } from './note';
 import { noteLabel } from './noteNames';
 
 export const CORRECTION_VERSION = 1;
 /** 一段最多幾列（音＋候選音） */
 export const MAX_PART_ROWS = 400;
-/** 貼回來的文字上限，避免貼錯東西時卡住 */
-export const MAX_REPLY_CHARS = 1_000_000;
-const MAX_REASON_CHARS = 120;
 
 /** onset：起音強度 0–1，velocity：持續能量。兩者都是模型的信心 */
 export interface ScoredNote extends Note {
@@ -135,62 +133,11 @@ export function buildRepairPrompt(input: CorrectionInput, part: CorrectionPart):
   return `Your last reply could not be read (it was incomplete or not in the required format). Send the complete answer again.\n\n${format(correctionSongId(input), part.part)}`;
 }
 
-export type ReplyError = 'too-long' | 'no-json' | 'bad-json' | 'bad-shape' | 'wrong-version' | 'wrong-song' | 'wrong-part';
+export type ReplyError = 'too-long' | JsonError | 'wrong-version' | 'wrong-song' | 'wrong-part';
 export type SkipReason = 'unknown-op' | 'unknown-id' | 'bad-value' | 'duplicate';
 export type ReplyResult =
   | { ok: true; part: number; edits: Edit[]; skipped: { reason: SkipReason; raw: unknown }[] }
   | { ok: false; error: ReplyError };
-
-/** 從第 from 個字元的 { 開始，找到對應的 }（字串裡的括號不算）；沒有收尾回傳 -1 */
-function objectEnd(text: string, from: number): number {
-  let depth = 0;
-  let inString = false;
-  for (let i = from; i < text.length; i++) {
-    const ch = text[i];
-    if (inString) {
-      if (ch === '\\') i++;
-      else if (ch === '"') inString = false;
-    } else if (ch === '"') inString = true;
-    else if (ch === '{') depth++;
-    else if (ch === '}' && --depth === 0) return i + 1;
-  }
-  return -1;
-}
-
-/** AI 常在 JSON 前後加說明或 ```：取出文字裡最後一個有 edits 的 JSON 物件（先寫草稿再寫定稿時要用定稿） */
-function extractJson(text: string): { value?: Record<string, unknown>; error?: ReplyError } {
-  let found: Record<string, unknown> | undefined;
-  let sawObject = false;
-  let broken = false;
-  for (let i = text.indexOf('{'); i >= 0; ) {
-    const end = objectEnd(text, i);
-    if (end < 0) {
-      // 沒收尾：被截斷的回覆，或說明文字裡單獨的 {
-      if (/^\{\s*"/.test(text.slice(i, i + 200))) {
-        broken = true;
-        break;
-      }
-      i = text.indexOf('{', i + 1);
-      continue;
-    }
-    let next = end;
-    try {
-      const v: unknown = JSON.parse(text.slice(i, end));
-      if (v && typeof v === 'object') {
-        sawObject = true;
-        if ('edits' in v) found = v as Record<string, unknown>;
-      }
-    } catch {
-      if (text.slice(i, end).includes('"edits"')) broken = true;
-      else next = i + 1;
-    }
-    i = text.indexOf('{', next);
-  }
-  // 後面還有一份壞掉的，不能確定前面那份就是定稿：整份不用
-  if (broken) return { error: 'bad-json' };
-  if (found) return { value: found };
-  return { error: sawObject ? 'bad-shape' : 'no-json' };
-}
 
 /** 讀 AI 的回覆。整份有問題（貼錯首、被截斷）就拒收；個別修改有問題只略過那幾項 */
 export function parseCorrectionReply(text: string, input: CorrectionInput, parts: readonly CorrectionPart[], expectedPart?: number): ReplyResult {
@@ -208,8 +155,7 @@ export function parseCorrectionReply(text: string, input: CorrectionInput, parts
 function parseEdit(raw: unknown, part: CorrectionPart): Edit | SkipReason {
   if (!raw || typeof raw !== 'object') return 'bad-value';
   const e = raw as Record<string, unknown>;
-  // reason 只給人看：去掉控制字元、限制長度，畫面上要當純文字顯示
-  const reason = typeof e.reason === 'string' ? e.reason.replace(/\p{Cc}+/gu, ' ').trim().slice(0, MAX_REASON_CHARS) : '';
+  const reason = cleanReason(e.reason);
   const inside = (i: number, [from, to]: [number, number]) => i >= from && i < to;
   if (e.op === 'add') {
     const m = typeof e.candidate === 'string' ? /^c(\d+)$/.exec(e.candidate.trim()) : null;

@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import type { InstrumentProfile } from '@arpeglow/midi-core/instrumentProfiles';
 import { parseChordSheet, sheetChords } from '@arpeglow/midi-core/chordSheet';
+import { checkSheet } from '@arpeglow/midi-core/sheetCheck';
 import { convertChordsOverLyrics, looksLikeChordsOverLyrics } from '@arpeglow/midi-core/chordsOverLyrics';
 import { Link, navigate } from '../router';
 import type { SheetInstrument, SheetStore } from '@arpeglow/midi-core/chordSheetStore';
 import { sheetStore } from './sheetStore';
 import { SheetPreview } from './SheetPreview';
+import { SheetCheckPanel } from './SheetCheckPanel';
 import { editHref, playHref } from './ChordHubPage';
 import { exportFileName, IMPORT_ACCEPT, sheetTitle, titleFromFileName, transposeText } from '@arpeglow/midi-core/sheetText';
 import './chordLibrary.css';
@@ -40,11 +42,15 @@ export function ChordEditorPage({ profile }: { profile: InstrumentProfile }) {
   const [error, setError] = useState<string | null>(null);
   const [offer, setOffer] = useState<ConvertOffer | null>(null);
   const [shift, setShift] = useState(0);
+  /** 上一次一鍵修改或 AI 校正；譜再改過就不能還原 */
+  const [fixed, setFixed] = useState<{ before: string; after: string; label: string; ai: boolean } | null>(null);
   const pasted = useRef(false);
+  const sheetInput = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const dirty = title !== saved.title || text !== saved.text;
   const activeOffer = offer && offer.original === text ? offer : null;
+  const check = useMemo(() => checkSheet(text), [text]);
 
   useEffect(() => {
     let alive = true;
@@ -138,6 +144,31 @@ export function ChordEditorPage({ profile }: { profile: InstrumentProfile }) {
     setStatus(null);
   }
 
+  function applyFix(next: string, label: string, ai: boolean) {
+    setFixed({ before: text, after: next, label, ai });
+    setText(next);
+    setStatus(null);
+  }
+
+  function undoFix() {
+    if (!fixed) return;
+    setText(fixed.before);
+    setFixed(null);
+    setStatus(null);
+  }
+
+  /** 選取編輯框裡的一段。textarea 把 CRLF 當一個字，位置要換算 */
+  function locate(start: number, end: number) {
+    const el = sheetInput.current;
+    if (!el) return;
+    const at = (i: number) => text.slice(0, i).replace(/\r\n/g, '\n').length;
+    el.focus({ preventScroll: true });
+    el.setSelectionRange(at(start), at(end));
+    const lines = el.value.split('\n').length;
+    el.scrollTop = (el.value.slice(0, at(start)).split('\n').length / lines) * el.scrollHeight - el.clientHeight / 2;
+    el.scrollIntoView({ block: 'center' });
+  }
+
   async function save(): Promise<string | null> {
     if (!store || !text.trim()) return null;
     try {
@@ -185,10 +216,9 @@ export function ChordEditorPage({ profile }: { profile: InstrumentProfile }) {
       </div>
     );
 
-  const keyLabel = (() => {
-    const sheet = parseChordSheet(text);
-    return sheet.meta.key ?? sheetChords(sheet)[0] ?? null;
-  })();
+  const sheet = parseChordSheet(text);
+  const canTranspose = !!sheet.meta.key || sheetChords(sheet).length > 0;
+  const keyLabel = sheet.meta.key ? `${sheet.meta.key} 調` : check.guess.key ? `可能是 ${check.guess.key} 調` : canTranspose ? '調不確定' : '—';
 
   return (
     <div className="chord-lib chord-editor">
@@ -225,6 +255,7 @@ export function ChordEditorPage({ profile }: { profile: InstrumentProfile }) {
           <label className="cl-field">
             <span>和弦譜</span>
             <textarea
+              ref={sheetInput}
               value={text}
               onChange={onTextChange}
               onPaste={() => (pasted.current = true)}
@@ -261,14 +292,14 @@ export function ChordEditorPage({ profile }: { profile: InstrumentProfile }) {
 
           <div className="editor-tools" role="group" aria-label="移調與檔案">
             <div className="transpose" role="group" aria-label="移調">
-              <button type="button" className="btn" onClick={() => transpose(-1)} disabled={!keyLabel}>
+              <button type="button" className="btn" onClick={() => transpose(-1)} disabled={!canTranspose}>
                 降半音
               </button>
               <span className="transpose-key" aria-live="polite">
-                {keyLabel ? `${keyLabel} 調` : '—'}
+                {keyLabel}
                 {shift !== 0 && <small>（{shift > 0 ? `+${shift}` : shift}）</small>}
               </span>
-              <button type="button" className="btn" onClick={() => transpose(1)} disabled={!keyLabel}>
+              <button type="button" className="btn" onClick={() => transpose(1)} disabled={!canTranspose}>
                 升半音
               </button>
             </div>
@@ -342,7 +373,18 @@ export function ChordEditorPage({ profile }: { profile: InstrumentProfile }) {
           <SheetPreview
             text={activeOffer ? activeOffer.converted : text}
             label={activeOffer ? '轉換後的樣子（還沒套用）' : undefined}
+            listInvalid={!!activeOffer}
           />
+          {!activeOffer && text.trim() && (
+            <SheetCheckPanel
+              text={text}
+              check={check}
+              instrument={instrument}
+              undo={fixed && fixed.after === text ? { label: fixed.label, ai: fixed.ai, onUndo: undoFix } : null}
+              onChange={applyFix}
+              onLocate={locate}
+            />
+          )}
         </div>
       </div>
 

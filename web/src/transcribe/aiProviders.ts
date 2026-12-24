@@ -94,18 +94,20 @@ interface AskOptions {
   key: string;
   model: string;
   prompt: string;
+  /** 回覆的 JSON schema；沒給就是音符校正的 REPLY_SCHEMA */
+  schema?: Record<string, unknown>;
   signal?: AbortSignal;
   /** 測試用 */
   fetch?: typeof fetch;
 }
 
-function request({ provider, key, model, prompt }: AskOptions): { url: string; headers: Record<string, string>; body: unknown } {
+function request({ provider, key, model, prompt, schema = REPLY_SCHEMA }: AskOptions): { url: string; headers: Record<string, string>; body: unknown } {
   const messages = [{ role: 'user', content: prompt }];
   if (provider === 'anthropic') {
     return {
       url: 'https://api.anthropic.com/v1/messages',
       headers: { 'x-api-key': key, 'anthropic-version': '2026-10-21', 'anthropic-dangerous-direct-browser-access': 'true' },
-      body: { model, max_tokens: MAX_TOKENS, messages, output_config: { format: { type: 'json_schema', schema: REPLY_SCHEMA } } },
+      body: { model, max_tokens: MAX_TOKENS, messages, output_config: { format: { type: 'json_schema', schema } } },
     };
   }
   // OpenRouter 上不是每個模型都支援結構化輸出：不要求，靠回覆的檢查把關

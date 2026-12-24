@@ -198,7 +198,7 @@ export function TermsPage({ config }: { config: SiteConfig }) {
           而你使用 YouTube 時仍須遵守 YouTube 服務條款。
         </li>
         <li>
-          <strong>AI 校正（選用）</strong>：你可以用自己的 AI 服務檢查轉譜結果。只有在你按下「開始校正」，或自己把 prompt 貼給 AI 時，音符資料才會傳給你選的那個 AI 服務；
+          <strong>AI 校正（選用）</strong>：你可以用自己的 AI 服務檢查轉譜結果，或檢查和弦譜的和弦。只有在你按下「開始校正」，或自己把 prompt 貼給 AI 時，轉譜的音符資料或和弦資料（不含歌詞）才會傳給你選的那個 AI 服務；
           使用該服務須遵守它的條款，費用由你自行負擔。AI 可能判斷錯誤，本站不保證校正結果正確。
         </li>
         <li>你保證你有權使用所選擇或錄下的音訊，例如你自己的演奏或作品、已取得授權的錄音，或屬於公有領域的內容。</li>
@@ -365,6 +365,7 @@ export function PrivacyPage({ config }: { config: SiteConfig }) {
           <strong>AI 校正</strong>：在「音檔轉 MIDI」用 AI 校正時選的服務與模型存在 localStorage 的 <code>yt2midi.aiCorrection</code>。
           你填的 API key 預設只留在這個分頁的記憶體，重新整理或關掉就消失；只有勾選「記住這把 key」才會存在這個瀏覽器的 localStorage（<code>yt2midi.aiKey.anthropic</code>、
           <code>yt2midi.aiKey.openrouter</code>），取消勾選就會刪除。key 不會傳到本站伺服器，也不會同步到你的帳號。
+          和弦譜編輯頁的 AI 校正用的是同一份設定與 key。
         </li>
         <li>
           <strong>和弦譜與和弦跟彈</strong>：你存下的和弦譜存在瀏覽器的 IndexedDB（資料庫 <code>arpeglow-chord-sheets</code>），可以在和弦譜清單上逐份刪除。
@@ -421,7 +422,7 @@ export function PrivacyPage({ config }: { config: SiteConfig }) {
       </ul>
       <h2>4. 第三方內容</h2>
       <p>
-        影片內容由 YouTube 提供。本站不刊登廣告，也不會出售你的資料，或把它分享給第三方；唯一的例外是你自己選擇使用「AI 校正」時送出的音符資料（見下方）。影片說明中的連結會帶你前往第三方網站，該網站的隱私做法不受本政策規範。
+        影片內容由 YouTube 提供。本站不刊登廣告，也不會出售你的資料，或把它分享給第三方；唯一的例外是你自己選擇使用「AI 校正」時送出的音符資料或和弦資料（見下方）。影片說明中的連結會帶你前往第三方網站，該網站的隱私做法不受本政策規範。
       </p>
       <p>
         <strong>登入服務</strong>：你選擇登入時，會被導到登入服務（例如 Google）的頁面登入，該服務會知道你登入了本站；這部分受該服務的隱私權政策規範。
@@ -430,6 +431,10 @@ export function PrivacyPage({ config }: { config: SiteConfig }) {
       <p>
         <strong>AI 校正</strong>：你在轉譜頁選擇用 API key 校正並按下「開始校正」時，你的瀏覽器會把轉出的音符（音高、時間、長度、辨識強度）、樂器與速度，連同你的 API key，直接傳給你選的 AI 服務（Claude 或 OpenRouter；
         OpenRouter 會再轉給你選的模型的供應商），不經過本站伺服器。不會傳送錄音、檔名或曲名。這些資料由該服務依它的隱私權政策處理。
+      </p>
+      <p>
+        <strong>和弦譜的 AI 校正</strong>：你在和弦譜編輯頁按下「開始校正」時，用同樣的方式傳給你選的 AI 服務的是：和弦與它們的順序、小節、段落名稱（只限前奏、主歌、副歌這類常見的名稱）、調、移調夾、速度與樂器，連同你的
+        API key。不會傳送歌詞、歌名、演出者、註解，或方括號裡不像和弦的字。編輯頁上的「檢查」不用 AI，全部在你的瀏覽器裡進行，不會傳送任何資料。
       </p>
       <p>
         <strong>連結安全檢查</strong>：你點連結時，瀏覽器會把該連結的網址送到本站伺服器檢查。若是短網址，本站伺服器會連線到該短網址服務（例如

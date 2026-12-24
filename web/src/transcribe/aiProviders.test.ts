@@ -29,6 +29,12 @@ describe('askAi', () => {
     assert.ok(!url.includes(KEY) && !String(init.body).includes(KEY));
     assert.equal(init.referrerPolicy, 'no-referrer');
   });
+  test('Claude：可以換成別的回覆格式', async () => {
+    const { f, calls } = fake(200, { stop_reason: 'end_turn', content: [{ type: 'text', text: '{}' }] });
+    const schema = { type: 'object', properties: { x: { type: 'integer' } } };
+    await askAi({ provider: 'anthropic', key: KEY, model: 'm', prompt: 'hi', schema, fetch: f });
+    assert.deepEqual(JSON.parse(String(calls[0].init.body)).output_config.format, { type: 'json_schema', schema });
+  });
   test('OpenRouter', async () => {
     const { f, calls } = fake(200, { choices: [{ finish_reason: 'stop', message: { content: 'ok' } }] });
     assert.equal(await ask('openrouter', f), 'ok');

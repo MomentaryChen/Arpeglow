@@ -14,6 +14,7 @@ import { pianoSearchUrl, practiceTargetFor, readSheetInstrument, SEARCH_INSTRUME
 import { setInstrument } from '../instrumentMode';
 import { SheetPreview } from './SheetPreview';
 import { sheetStore } from './sheetStore';
+import { checkSheet } from '@arpeglow/midi-core/sheetCheck';
 import { summarize } from '@arpeglow/midi-core/sheetText';
 import {
   buildImportedSheet,
@@ -772,6 +773,7 @@ function ImportPreview({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { chords } = useMemo(() => summarize(sheet.text), [sheet.text]);
+  const { chordWarnings } = useMemo(() => checkSheet(sheet.text), [sheet.text]);
 
   useEffect(() => {
     let alive = true;
@@ -826,6 +828,12 @@ function ImportPreview({
         <div className="fs-preview-scroll">
           <SheetPreview text={sheet.text} />
         </div>
+        {chordWarnings > 0 && (
+          <p className="fs-chord-check" data-testid="fs-chord-check">
+            <Icon name="warn" size={18} />
+            <span>有 {chordWarnings} 個和弦可能不對，按「存起來，先編輯」可以看是哪幾個。</span>
+          </p>
+        )}
         <p className="fs-save-note">
           <Icon name="device" size={16} />{' '}
           {synced ? '存在這台裝置的瀏覽器裡，並私人同步到你的帳號，只有你看得到。' : '只存在這台裝置的瀏覽器裡，不會上傳。'}譜的著作權屬於原作者，只使用你有權使用的譜（例如自己練習）。
