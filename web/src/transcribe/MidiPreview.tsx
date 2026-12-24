@@ -38,6 +38,7 @@ import { PianoSettings } from './PianoSettings';
 import { PianoSongPage } from './PianoSongPage';
 import type { PianoStep } from './pianoFlow';
 import { useWakeLock } from './useWakeLock';
+import { EscHint, useEscape } from '../escape';
 import './pianoFlow.css';
 import { pianoFingering } from '@arpeglow/midi-core/pianoFingering'; // pragma: allowlist secret
 import { loadPianoFingering, savePianoFingering } from './pianoFingers';
@@ -588,15 +589,17 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     document.addEventListener('fullscreenchange', onChange);
     return () => document.removeEventListener('fullscreenchange', onChange);
   }, []);
+  /** TAB 指彈頁正在跟彈（或在數預備拍）：Esc 由下面的 useEscape 處理 */
+  const stringPracticing = !!stringStart && (practice.on || practice.counting);
   useEffect(() => {
-    if (!full || document.fullscreenElement) return;
+    if (!full || stringPracticing || document.fullscreenElement) return;
     const onKey = (e: KeyboardEvent) => {
       // 設定抽屜開著時 Esc 只關抽屜（dialog 自己處理），不離開滿版
       if (e.key === 'Escape' && !drawerOpenRef.current) setFull(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [full]);
+  }, [full, stringPracticing]);
 
   function changeZoom(next: number) {
     const z = clampStageZoom(next);
@@ -767,15 +770,28 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   }, [runTick]);
   const finished = !!practice.practice?.finished && !practiceLoop.engaged;
   useWakeLock(inPractice && !finished);
+  /** 回歌曲頁是退一筆瀏覽紀錄，下一刻才換畫面：這之間再按一次 Esc 不能多退一步 */
+  const leaving = useRef(false);
   useEffect(() => {
-    if (!inPractice || finished) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog[open]')) return;
-      setPauseOpen((o) => !o || !practiceRef.current.on);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [inPractice, finished]);
+    leaving.current = false;
+  }, [inPractice]);
+  /** Esc 結束練習，跟畫面上的按鈕（回歌曲頁／結束練習）做一樣的事。TAB 指彈頁先一層層關掉打開著的東西 */
+  useEscape(inPractice || stringPracticing, () => {
+    if (inPractice) {
+      if (leaving.current) return;
+      leaving.current = true;
+      startScreen?.toSong();
+      return;
+    }
+    if (!stringStart) return;
+    const stage = stageRef.current;
+    if (scoreOpen) closeScore(); // 全譜還在載入；載入好了由它自己關
+    else if (stringStart.prepareOpen) stage?.querySelector<HTMLElement>('[data-testid="prepare-close"]')?.click();
+    else if (stringStart.settings.open) {
+      if (stage?.querySelector('.string-settings')?.contains(document.activeElement)) stage.querySelector<HTMLElement>('[data-testid="tab-tools"]')?.focus();
+      stringStart.settings.setOpen(false);
+    } else endStrings();
+  });
 
   /**
    * TAB 指彈頁在跟彈的哪一段；其他頁是 null。play、pause 時練習台蓋滿整個畫面。
@@ -808,6 +824,12 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     }
     player().unlock();
     practice.start();
+  }
+
+  /** 「結束練習」：回到開始前的頁面。數預備拍時就是取消 */
+  function endStrings() {
+    setStringHeld(false);
+    practice.stop();
   }
 
   /** 只看不判定：不跟彈，照常播放（TAB 捲軸、光軌照樣走），不判斷彈得對不對 */
@@ -1659,8 +1681,9 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
                   extra={<TakeCompare practice={practice.practice} sessionId={practice.sessionId} take={practice.take} notes={stageNotes} songPedal={songPedal} onSpot={jumpToMiss} />}
                 />
                 <div className="pf-result-foot">
-                  <button type="button" className="pf-btn" onClick={startScreen.toSong}>
+                  <button type="button" className="pf-btn" onClick={startScreen.toSong} title="回歌曲頁（Esc）" aria-keyshortcuts="Escape">
                     回歌曲頁
+                    <EscHint />
                   </button>
                   <button type="button" className="pf-btn" onClick={startScreen.changeSong}>
                     <PianoIcon name="list" />
@@ -1729,15 +1752,9 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
       >
         重新開始
       </button>
-      <button
-        type="button"
-        className="btn"
-        onClick={() => {
-          setStringHeld(false);
-          practice.stop();
-        }}
-      >
+      <button type="button" className="btn" onClick={endStrings} title="結束練習（Esc）" aria-keyshortcuts="Escape">
         結束練習
+        <EscHint />
       </button>
     </span>
   );
