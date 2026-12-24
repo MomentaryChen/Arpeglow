@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { stateFrom } from './instrumentMode.ts';
-import { GATE_EXEMPT_PATHS, modeGateFor, pageModeOf } from './modeGate.ts';
+import { modeGateFor } from './modeGate.ts';
+import { GATE_EXEMPT_PATHS, pageModeOf } from './modePaths.ts';
 
 // 與 App.tsx 的 NOTES_ONLY_PATHS / CHORDS_ONLY_PATHS 相同
 const PATHS = { notes: ['/midi'], chords: ['/chords', '/tuner'] };

@@ -4,7 +4,8 @@ import { sourceKey } from '../chords/practiceRecords';
 import { HAND_LABEL, listSessions, type SongSummary } from '../practiceApi';
 import { onTimeRate, type RhythmGroup } from '../transcribe/rhythmScores';
 import type { WaitGroup } from '../transcribe/waitScores';
-import { fmtDay, fmtTime, LEVEL_TEXT, methodLabel, pct } from './RhythmLogTable';
+import { formatDay, formatDayTime } from '../format';
+import { LEVEL_TEXT, methodLabel, pct } from './RhythmLogTable';
 import './practiceToday.css';
 
 /**
@@ -149,11 +150,11 @@ function Chart({ points, metric, label }: { points: CurvePoint[]; metric: string
           </g>
         ))}
         <text x={PAD.l} y={H - 6} className="pc-axis">
-          {fmtDay(points[0].at)}
+          {formatDay(points[0].at)}
         </text>
         {last > 0 && (
           <text x={w - PAD.r} y={H - 6} textAnchor="end" className="pc-axis">
-            {fmtDay(points[last].at)}
+            {formatDay(points[last].at)}
           </text>
         )}
         {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={PAD.t} y2={H - PAD.b} className="pc-cross" />}
@@ -171,7 +172,7 @@ function Chart({ points, metric, label }: { points: CurvePoint[]; metric: string
             {metric} {pct(h.value)}
           </strong>
           <br />
-          {fmtTime(h.at)}
+          {formatDayTime(h.at)}
           {h.note && (
             <>
               <br />

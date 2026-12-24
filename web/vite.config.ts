@@ -5,6 +5,16 @@ import pkg from './package.json' with { type: 'json' };
 import { developmentCsp } from '../server/src/csp';
 import { serviceWorker } from './vite-plugin-sw';
 
+/**
+ * 文字目錄（messages.<語言>.ts）的 chunk 用所在的位置命名：tuner.en-<hash>.js，不要全部叫 messages.en。
+ * service worker 更新時照檔名（去掉 hash）找使用者用過的檔案，同名的話會把每一頁的目錄都下載下來（src/pwa/routes.ts 的 carryOver）
+ */
+function chunkName({ name, moduleIds }: { name: string; moduleIds: string[] }): string {
+  const id = moduleIds.at(-1)?.replaceAll('\\', '/') ?? '';
+  const m = name.includes('messages') && /\/src\/(.+?)\/?\.?messages\.(?:([\w-]+)\.)?ts$/.exec(id);
+  return m ? `assets/${[m[1].replaceAll('/', '-'), m[2] ?? 'text'].join('.')}-[hash].js` : 'assets/[name]-[hash].js';
+}
+
 export default defineConfig({
   plugins: [react(), serviceWorker()],
   // 版本號在 build 時寫進前端（顯示在「關於」頁）
@@ -29,7 +39,7 @@ export default defineConfig({
   // 轉譜 worker 用 ES module 格式（預設 iife 不支援 worker 內的 code splitting）
   worker: { format: 'es' },
   // dist/.vite/manifest.json：每個 chunk 靜態 import 了誰，scripts/check-bundle-size.mjs 用它算各頁要下載多少
-  build: { manifest: true },
+  build: { manifest: true, rollupOptions: { output: { chunkFileNames: chunkName } } },
   optimizeDeps: {
     // 開發模式：basic-pitch 若被預先打包，alias 進去的 tfjs-lite 會被複製一份，
     // 變成兩份後端註冊；不預先打包它，就和我們的程式共用同一個 tfjs-core

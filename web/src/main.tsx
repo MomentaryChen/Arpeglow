@@ -10,6 +10,7 @@ import { initSync } from './sync';
 import { startPracticeClaim } from './practiceClaim';
 import { oldSearchRedirect } from './searchEntry';
 import { registerServiceWorker } from './pwa/register';
+import { initLocale } from './i18n';
 
 // 以前分享的搜尋連結 /?q=歌名 → /find?q=歌名
 const moved = oldSearchRedirect(location);
@@ -29,10 +30,13 @@ function markInstrument() {
 markInstrument();
 subscribeInstrument(markInstrument);
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
+// 語言決定好、這個語言的文字到了才畫第一個畫面（預設語言不用下載，馬上就好）
+void initLocale().then(() =>
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  ),
 );
 
 registerServiceWorker();

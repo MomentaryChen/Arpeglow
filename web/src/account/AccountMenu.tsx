@@ -4,6 +4,8 @@ import { useAccount } from './session';
 import { useUnreadNotices } from './noticeBadge';
 import './account.css';
 import { ErrorBoundary } from '../components/ErrorBoundary';
+import { useMessages, withMessages } from '../i18n';
+import { shellMessages } from '../shell/messages';
 
 /**
  * 頂部導覽列的帳號入口（docs/account-sync-design.md §5.7.1，G1）。
@@ -15,12 +17,12 @@ import { ErrorBoundary } from '../components/ErrorBoundary';
  * 對話框與提示用 portal 放到 body：.topbar 有 backdrop-filter，裡面的 position: fixed 會以導覽列為準而不是整個畫面。
  */
 
-const SignOutDialog = lazy(() => import('./SignOutDialog'));
+const SignOutDialog = lazy(withMessages(() => import('./SignOutDialog')));
 // 選單內容（登入方式的標誌等）點開才下載；頭像（依帳號 id 產生的圖案）登入後才下載，之前先顯示人形圖示
-const AccountPopover = lazy(() => import('./AccountPopover'));
+const AccountPopover = lazy(withMessages(() => import('./AccountPopover')));
 const AccountAvatar = lazy(() => import('./avatar'));
 // 提示與各種登入錯誤的說明：從登入流程導回來時才下載
-const SigninToast = lazy(() => import('./SigninToast'));
+const SigninToast = lazy(withMessages(() => import('./SigninToast')));
 
 const PERSON = (
   <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -30,6 +32,7 @@ const PERSON = (
 );
 
 export function AccountMenu() {
+  const t = useMessages(shellMessages);
   const account = useAccount();
   const unread = useUnreadNotices();
   const [open, setOpen] = useState(false);
@@ -63,8 +66,8 @@ export function AccountMenu() {
         aria-haspopup="true"
         aria-expanded={open}
         aria-controls={open ? popId : undefined}
-        aria-label={signedIn ? '帳號' : '登入'}
-        title={signedIn ? '帳號' : '登入（選用）'}
+        aria-label={signedIn ? t.account : t.signIn}
+        title={signedIn ? t.account : t.signInOptional}
         onClick={() => setOpen((o) => !o)}
       >
         {signedIn && account.accountId ? (
@@ -74,15 +77,15 @@ export function AccountMenu() {
         ) : (
           PERSON
         )}
-        <span className="acct-btn-label">{signedIn ? '帳號' : '登入'}</span>
-        {signedIn && unread > 0 && <span className="acct-dot" role="img" aria-label="有未讀通知" />}
+        <span className="acct-btn-label">{signedIn ? t.account : t.signIn}</span>
+        {signedIn && unread > 0 && <span className="acct-dot" role="img" aria-label={t.unread} />}
       </button>
       {open && (
         <div
           className="acct-pop"
           id={popId}
           role="group"
-          aria-label={signedIn ? '帳號選單' : '登入'}
+          aria-label={signedIn ? t.accountMenu : t.signIn}
           onKeyDown={(e) => {
             if (e.key === 'Escape') {
               e.preventDefault();

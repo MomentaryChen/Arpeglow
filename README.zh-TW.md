@@ -48,7 +48,7 @@ pnpm workspaces：
 | `packages/midi-core/` | `@arpeglow/midi-core`：不依賴 DOM 的 MIDI 與練習邏輯（跟彈練習、節奏判定、樂譜、時間與速度、錄音、MIDI 匯出／解析／輸出排程、曲子雜湊、MIDI 訊息解析與裝置管理、「我的曲子」邏輯、和弦譜與和弦按法、定弦、弦樂器編曲、TAB 遊戲的計分與光軌排版）。純 TypeScript、不用任何瀏覽器 API，型別檢查時不載入 DOM 函式庫，所以網頁版和開發中的手機 App 可以共用。詳見[它的 README](packages/midi-core/README.md) |
 | `server/` | Fastify 後端：YouTube 搜尋、快取、使用紀錄、練習紀錄、管理 API、migration |
 | `infra/` | 部署與本機 PostgreSQL 用的 Dockerfile 與 Docker Compose 檔 |
-| `docs/` | 設計文件（`docs/admin-design.md`、`docs/account-sync-design.md`、`docs/mobile-version.md`、`docs/oauth-setup.md`）、備份與還原手冊（`docs/runbooks/`）、研究筆記（`docs/research/`）、設計文件與原型存檔（`docs/design/`）與介紹頁的示範短片（`docs/demo/`） |
+| `docs/` | 設計文件（`docs/admin-design.md`、`docs/account-sync-design.md`、`docs/mobile-version.md`、`docs/oauth-setup.md`）、介面語言的寫法與詞彙表（`docs/i18n.md`、`docs/i18n-glossary.md`）、備份與還原手冊（`docs/runbooks/`）、研究筆記（`docs/research/`）、設計文件與原型存檔（`docs/design/`）與介紹頁的示範短片（`docs/demo/`） |
 
 ## 為什麼後端選 Node.js
 
@@ -92,8 +92,15 @@ pnpm dev        # 同時啟動 server (http://localhost:8787) 與 web (http://lo
 | `pnpm db:up` / `pnpm db:down` | 啟動或停止本機開發用的 PostgreSQL |
 | `pnpm db:psql` | 進入資料庫的 psql |
 | `pnpm test` | 執行全部測試（共用套件、後端與前端），不需要 YouTube API key 或資料庫 |
-| `pnpm lint` | 用 ESLint 檢查 `web`、`server`、`mobile` 與共用套件（`eslint.config.js`）。只有正確性規則，不管排版；錯誤會讓 CI 失敗，`react-hooks/exhaustive-deps` 只是警告 |
+| `pnpm lint` | 用 ESLint 檢查 `web`、`server`、`mobile` 與共用套件（`eslint.config.js`）。只有正確性規則，不管排版；錯誤會讓 CI 失敗，`react-hooks/exhaustive-deps` 只是警告。還沒放進文字目錄的介面文字只列各區的數目 |
+| `pnpm lint:i18n <路徑>` | 列出還要搬進文字目錄的是哪幾行（[docs/i18n.md](docs/i18n.md)） |
 | `pnpm --filter ./packages/midi-core test` / `pnpm --filter ./server test` / `pnpm --filter ./web test` | 只執行共用套件、後端或前端測試 |
+
+### 介面語言
+
+介面正在從繁體中文翻成英文。目前導覽列、頁尾與調音器有兩種語言。全部頁面翻完之前，大家看到的都是中文；網址加 `?lang=en` 可以在那個分頁預覽英文（`?lang=zh-TW` 換回來）。`web/src/i18n/rollout.ts` 的 `LOCALE_ROLLOUT` 打開後，才會照瀏覽器的語言顯示，並在頁尾出現語言選單。
+
+文字放在程式旁邊、有型別的文字目錄（`messages.zh-TW.ts`、`messages.en.ts`），少翻一句就過不了型別檢查；使用者只下載自己的語言。怎麼寫文字、怎麼找出沒翻譯的、怎麼加一種語言見 [docs/i18n.md](docs/i18n.md)，用詞見 [docs/i18n-glossary.md](docs/i18n-glossary.md)（都是英文）。
 
 ### 端對端 UI 測試（Playwright）
 

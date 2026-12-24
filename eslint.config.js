@@ -5,11 +5,24 @@ const { defineConfig } = require('eslint/config');
 const reactHooks = require('eslint-plugin-react-hooks');
 const globals = require('globals');
 const tseslint = require('typescript-eslint');
+const hanText = require('./scripts/eslint-han-text.js');
 
 // 沒有開需要型別資訊的規則（no-floating-promises 等）：整個 repo 從約 20 秒變成 70 秒以上，抓到的又都是刻意不等的 promise
 
 const SOURCES = ['web/src/**/*.{ts,tsx}', 'server/src/**/*.ts', 'packages/*/src/**/*.{ts,tsx}', 'mobile/src/**/*.{ts,tsx}'];
 const TESTS = ['**/*.test.{ts,tsx}'];
+
+/** 介面文字要放進文字目錄（docs/i18n.md）。全部搬完後把這裡改成 'error' */
+const HAN_TEXT = 'warn';
+/** 可以有漢字的檔案：文字目錄、每種語言一份的長文、內容本身就是中文的資料 */
+const HAN_TEXT_ALLOWED = [
+  ...TESTS,
+  '**/*messages.*.ts',
+  '**/*.zh-TW.tsx',
+  'packages/midi-core/src/i18n.ts', // 語言清單：每種語言用自己的說法
+  'packages/midi-core/src/testing/**',
+  'packages/midi-core/src/demoChordSongs.ts', // 示範曲的歌名與歌詞
+];
 
 /** Node 與 React Native（Hermes）都有、但不屬於 ECMAScript 的 */
 const RN_GLOBALS = {
@@ -69,6 +82,14 @@ module.exports = defineConfig(
       // 只警告：照著補依賴會改變 effect 執行的時機，音訊與 rAF 迴圈會壞掉，要一個一個看
       'react-hooks/exhaustive-deps': 'warn',
     },
+  },
+
+  // ───── 介面文字 ─────
+  {
+    files: ['web/src/**/*.{ts,tsx}', 'mobile/src/**/*.{ts,tsx}', 'packages/midi-core/src/**/*.ts'],
+    ignores: HAN_TEXT_ALLOWED,
+    plugins: { arpeglow: { rules: { 'han-text': hanText } } },
+    rules: { 'arpeglow/han-text': HAN_TEXT },
   },
 
   // ───── 各區能用的全域 ─────

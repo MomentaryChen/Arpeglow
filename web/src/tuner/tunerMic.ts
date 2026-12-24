@@ -15,9 +15,12 @@ const HOP_MS = 40;
 
 export type TunerMicStatus = 'off' | 'requesting' | 'on' | 'denied' | 'unsupported';
 
+/** 開不了麥克風的原因；畫面上的說明在 messages.*.ts 的 micErrors */
+export type TunerMicError = 'denied' | 'insecure' | 'notFound' | 'failed' | 'unsupported';
+
 export interface TunerMicState {
   status: TunerMicStatus;
-  error: string | null;
+  error: TunerMicError | null;
   /** 平滑後的頻率；沒有聲音時是 null */
   hz: number | null;
   /** 最近一幀的音量（RMS） */
@@ -77,13 +80,13 @@ function onVisibility() {
 function fail(e: unknown) {
   const name = e instanceof DOMException ? e.name : '';
   if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
-    patch({ status: 'denied', error: '沒有麥克風權限。請在瀏覽器的網站設定允許麥克風，再按一次。' });
+    patch({ status: 'denied', error: 'denied' });
   } else if (name === 'SecurityError') {
-    patch({ status: 'denied', error: '開啟麥克風需要 HTTPS（或在本機 localhost）。' });
+    patch({ status: 'denied', error: 'insecure' });
   } else if (name === 'NotFoundError' || name === 'OverconstrainedError') {
-    patch({ status: 'off', error: '找不到麥克風。' });
+    patch({ status: 'off', error: 'notFound' });
   } else {
-    patch({ status: 'off', error: '無法開啟麥克風。' });
+    patch({ status: 'off', error: 'failed' });
   }
 }
 
@@ -96,7 +99,7 @@ export async function startTuner() {
     return;
   }
   if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-    patch({ status: 'unsupported', error: '這個瀏覽器沒有麥克風輸入。' });
+    patch({ status: 'unsupported', error: 'unsupported' });
     return;
   }
   const my = ++token;

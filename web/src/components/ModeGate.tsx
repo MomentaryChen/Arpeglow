@@ -1,46 +1,22 @@
-import type { ProfileId } from '@arpeglow/midi-core/instrumentProfiles';
+import { lazy, Suspense, type ComponentProps } from 'react';
 import { useInstrument } from '../instrumentMode';
-import { modeGateFor, type ModePaths } from '../modeGate';
-import { InstrumentIcon } from './InstrumentIcon';
-import './modeGate.css';
+import { pageModeOf } from '../modePaths';
+import { withMessages } from '../i18n';
+import type Notice from './ModeGateNotice';
 
-/**
- * 打開別的練習模式的頁面時，頁面上方的提示：「這是鋼琴模式的功能」＋「切換到鋼琴」「回吉他首頁」。
- * 不擋畫面、不自動轉走（分享的連結要能直接用）；模式一致或頁面不屬於任何模式時不顯示。
- */
-export function ModeGate({
-  path,
-  notesPaths,
-  chordsPaths,
-  onSwitch,
-  onHome,
-}: {
-  path: string;
-  notesPaths: ModePaths['notes'];
-  chordsPaths: ModePaths['chords'];
-  /** 切換樂器；切換後停留在這一頁 */
-  onSwitch: (id: ProfileId) => void;
-  onHome: () => void;
-}) {
-  const state = useInstrument();
-  const gate = modeGateFor(path, state, { notes: notesPaths, chords: chordsPaths });
-  if (!gate) return null;
+/** 多半的人不會看到，另外打包。下載不到（離線）就不提示，頁面照樣能用 */
+const ModeGateNotice = lazy(() =>
+  withMessages(() => import('./ModeGateNotice'), 'components/modeGate')().catch(() => ({ default: () => null as never })),
+);
+
+/** 打開別的練習模式的頁面時，頁面上方的提示（ModeGateNotice）；模式一致或頁面不屬於任何模式時不顯示 */
+export function ModeGate(props: ComponentProps<typeof Notice>) {
+  const { profile } = useInstrument();
+  const pageMode = pageModeOf(props.path, { notes: props.notesPaths, chords: props.chordsPaths });
+  if (!pageMode || pageMode === profile.mode) return null;
   return (
-    <aside className="mode-gate" aria-label="練習模式提示" data-page-mode={gate.pageMode}>
-      <div className="mode-gate-text">
-        <strong>{gate.title}</strong>
-        <span>{gate.detail}</span>
-      </div>
-      <div className="mode-gate-actions">
-        {gate.targets.map((p) => (
-          <button key={p.id} type="button" className="btn small primary" onClick={() => onSwitch(p.id as ProfileId)}>
-            <InstrumentIcon id={p.id} fallback={p.icon} /> 切換到{p.label}
-          </button>
-        ))}
-        <button type="button" className="btn small" onClick={onHome}>
-          {gate.homeLabel}
-        </button>
-      </div>
-    </aside>
+    <Suspense fallback={null}>
+      <ModeGateNotice {...props} />
+    </Suspense>
   );
 }

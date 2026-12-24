@@ -1,5 +1,7 @@
 import { Component, type ReactNode } from 'react';
 import { failureText, mayHoldState, shouldAutoReload, watchPreloadErrors } from '../chunkError';
+import { getMessages } from '../i18n';
+import { shellMessages } from '../shell/messages';
 
 watchPreloadErrors(window);
 
@@ -53,7 +55,7 @@ export class ErrorBoundary extends Component<Props, State> {
         {detail}
         <div>
           <button type="button" className="btn primary" onClick={() => location.reload()}>
-            重新載入
+            {getMessages(shellMessages).reload}
           </button>
         </div>
       </div>

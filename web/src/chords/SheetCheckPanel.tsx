@@ -4,9 +4,11 @@ import { applyTextEdits } from '@arpeglow/midi-core/chordTokens';
 import type { SheetInstrument } from '@arpeglow/midi-core/chordSheetStore';
 import { Icon } from '../components/Icon';
 import './sheetCheck.css';
+import { withMessages } from '../i18n';
+import { findingText } from './sheetCheck.messages';
 
 /** 用到才下載 */
-const ChordAiPanel = lazy(() => import('./ChordAiPanel'));
+const ChordAiPanel = lazy(withMessages(() => import('./ChordAiPanel')));
 
 /** 一次先列幾項要確認的，避免貼到壞掉的譜時整頁都是 */
 const FIRST = 6;
@@ -44,9 +46,9 @@ export function SheetCheckPanel({ text, check, instrument, undo, onChange, onLoc
               {placeText(f)}
             </button>
           )}
-          <strong>{f.title}</strong>
+          <strong>{findingText(f).title}</strong>
         </p>
-        <p>{f.detail}</p>
+        <p>{findingText(f).detail}</p>
       </div>
       {f.fix && (
         <button type="button" className="btn" onClick={() => onChange(applyTextEdits(text, f.fix!.edits), f.fix!.label, false)}>

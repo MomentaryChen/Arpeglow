@@ -5,6 +5,7 @@ import type { PracticeSession } from '../chords/practiceRecords';
 import { PRACTICE_DAYS_KEY, PRACTICE_GOAL_KEY, saveGoal, useStored } from '../practiceDays';
 import { HAND_LABEL } from '../practiceApi';
 import { Link } from '../router';
+import { formatWeekday } from '../format';
 import { useFocusList, type FocusItem, type FocusList } from './focusItems';
 import { Icon } from './Icon';
 import './practiceToday.css';
@@ -18,7 +19,7 @@ const minutes = (sec: number) => Math.floor(sec / 60);
 const minText = (sec: number) => (sec > 0 && sec < 60 ? '不到 1 分鐘' : `${minutes(sec)} 分鐘`);
 const weekday = (day: string) => {
   const [y, m, d] = day.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString('zh-TW', { weekday: 'narrow' });
+  return formatWeekday(new Date(y, m - 1, d));
 };
 const dateText = (day: string) => day.split('-').slice(1).map(Number).join('/');
 
