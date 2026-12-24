@@ -6,6 +6,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Daily goal, progress curve and "what to practise today" on the practice records page** (`/practice`), separately for piano, guitar and ukulele.
+  - **「今天練了多久」 (how long you practised today)** counts practice time towards a daily goal (10 minutes by default, 5 to 60 minutes or off), with the streak of days that met it and the last 7 days. Changing the goal affects today, not past days.
+  - Only time spent practising counts: not pauses, previews, 「試聽」 (listen) or 「只看不判定」 (watch only) on `/tab`. In piano and TAB practice, waiting more than 30 seconds without a note stops the clock. Piano trials on the on-screen or computer keyboard count as time, though they are still not scored.
+  - **「今天練什麼」 (what to practise today)** suggests up to three weak spots: the least mastered sections on piano; the chord change you miss most (runs judged by the microphone) and low TAB scores on guitar and ukulele. A suggestion opens the song with that spot already set to loop. Songs you have deleted are not suggested.
+  - **「進步曲線」 (progress curve)** draws the on-time rate or accuracy of the last 30 runs of one song.
+  - Chord changes and TAB sections are remembered from this version on; earlier runs only have a score for the whole song.
+  - Practice time, the goal and these weak spots stay on this device and do not sync, even when signed in (`yt2midi.practiceDays`, `yt2midi.practiceGoal`, `yt2midi.weakSpots`).
+
 ## [4.0.0] - 2026-12-24
 
 ### Added

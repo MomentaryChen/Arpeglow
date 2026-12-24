@@ -41,6 +41,7 @@ import { PianoSongPage } from './PianoSongPage';
 import type { PianoStep } from './pianoFlow';
 import { useWakeLock } from './useWakeLock';
 import { EscHint, useEscape } from '../escape';
+import type { PracticeSpot } from '../practiceSpot';
 import './pianoFlow.css';
 import { pianoFingering } from '@arpeglow/midi-core/pianoFingering'; // pragma: allowlist secret
 import { loadPianoFingering, savePianoFingering } from './pianoFingers';
@@ -97,6 +98,8 @@ interface Props {
    * （沒有另外一層「跟彈練習」），練完多一顆「放慢再練」。沒給就是原本的版面（轉譜頁）
    */
   stringStage?: StringStage;
+  /** 從「今天練什麼」連過來：打開時就選好手（練法）與模式、循環這一段（practiceSpot.ts） */
+  spot?: PracticeSpot | null;
 }
 
 export interface StringStage {
@@ -222,7 +225,7 @@ function loadViews(fallback: View[] = DEFAULT_VIEWS): Set<View> {
  * MIDI 試聽：播放列 + 可各自開關的檢視（五線譜、瀑布、卷簾）+ 88 鍵鍵盤。轉譜結果和使用者上傳的 MIDI 共用。
  * 換一首曲子請用 key 讓元件重新掛載；notes 在播放中改變（例如調轉譜參數）會從目前位置接著播。
  */
-export function MidiPreview({ notes, duration, original = null, timing, title, bpm: bpmProp, onBpm, bpmEstimated = false, practiceKey, instrument = 'piano', sourceInstrument = null, fixedMethod = false, fingeringFor = null, pedal, startScreen, stringStage }: Props) {
+export function MidiPreview({ notes, duration, original = null, timing, title, bpm: bpmProp, onBpm, bpmEstimated = false, practiceKey, instrument = 'piano', sourceInstrument = null, fixedMethod = false, fingeringFor = null, pedal, startScreen, stringStage, spot }: Props) {
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(0);
   const [mixSynth, setMixSynth] = useState(true);
@@ -975,6 +978,16 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     setMarkB(s.end);
     seek(s.start);
   }
+
+  // 從「今天練什麼」連過來：放在每首的上次設定（songPrefsKey）與清循環的 effect 後面，才不會被蓋掉。只在打開時做一次
+  useEffect(() => {
+    if (!spot) return;
+    if (spot.part && instrumentInfo(practice.instrument).methods.some((m) => m.id === spot.part) && !fixedMethod) practice.chooseMethod(spot.part);
+    if (spot.mode) practice.chooseMode(spot.mode);
+    const section = practiceLoop.sections[spot.section];
+    if (section) loopSection(section);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function stepRate(dir: -1 | 1) {
     const next = PLAYBACK_RATES[PLAYBACK_RATES.indexOf(rate) + dir];
@@ -1745,7 +1758,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         ) : (
           <PianoSongPage
             title={title ?? ''}
-            info={startScreen.info}
+            info={loopText ? `${startScreen.info}，開始後會循環${loopText}` : startScreen.info}
             controls={pianoControls}
             inputLight={startScreen.inputLight}
             actions={startScreen.actions}
@@ -1853,6 +1866,14 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
                 : '停在下一組，等你彈對才往下；沒有麥克風也能點指板'}
           </span>
         </div>
+      )}
+      {!practice.on && loop && (
+        <p className="small string-start-note" role="note" data-testid="tab-loop-note">
+          開始後會循環 {fmtTime(loop.a)}–{fmtTime(loop.b)}。
+          <button type="button" className="link-btn" onClick={() => chooseLoop(null)}>
+            改練整首
+          </button>
+        </p>
       )}
       {!practice.on && practice.mode === 'rhythm' && stringStart.noMic && (
         <p className="small string-start-note" role="note" data-testid="tab-rhythm-needs-mic">

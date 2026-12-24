@@ -33,6 +33,10 @@ import { PlayEngine } from './playEngine';
 import type { StrumSong } from '@arpeglow/midi-core/strummer';
 import { useStringOpen } from '../ukuleleStrings';
 import { recordOpen } from '../history/record';
+import { hashBytes } from '@arpeglow/midi-core/songKey';
+import { changeSpots, chordSpotKey, withChordRun } from '@arpeglow/midi-core/practiceFocus';
+import { recordPractice, updateWeakSpots } from '../practiceDays';
+import { changeFromSearch } from '../practiceSpot';
 import { resolveSource, sourceFromSearch, type PlayableSource, type ResolveResult } from './playSource';
 import { sheetStore } from './sheetStore';
 import { ListenSettings, ListenTally } from './ListenPanel';
@@ -41,7 +45,7 @@ import { useListenProbe } from './useListenProbe';
 import { openPrepareCard, PrepareCard, PrepareStatus } from '../prepare/PrepareCard';
 import { usePrepare, usePrepareTest, type PrepareProbe } from '../prepare/usePrepare';
 import { onTimePct } from './listenTiming';
-import { notifyPracticeChange, practiceStore } from './practiceRecords';
+import { notifyPracticeChange, practiceStore, sourceKey } from './practiceRecords';
 import { PracticeHistory } from './PracticeHistory';
 import { BigStage, type StageProps } from './BigStage';
 import { FrameBus } from './frameBus';
@@ -118,7 +122,7 @@ export default function ChordPlayPage() {
 
   if (!result) return <div className="cp-root"><div className="cp-desk" aria-hidden="true" /><div className="empty">載入和弦譜…</div></div>;
   if (result.status === 'ok')
-    return <Player key={`${result.source.kind}:${result.source.id}`} source={result.source} initialListen={listenFromSearch(search)} onSwitch={onSwitch} />;
+    return <Player key={`${result.source.kind}:${result.source.id}`} source={result.source} initialListen={listenFromSearch(search)} initialChange={changeFromSearch(search)} onSwitch={onSwitch} />;
   return <PlayMessage result={result} />;
 }
 
@@ -157,7 +161,7 @@ interface Display {
   countIn: number | null;
 }
 
-function Player({ source, initialListen, onSwitch }: { source: PlayableSource; initialListen: boolean; /** 從「換一首」選單換到別首 */ onSwitch: () => void }) {
+function Player({ source, initialListen, initialChange, onSwitch }: { source: PlayableSource; initialListen: boolean; /** 從「今天練什麼」連過來：先循環換到第幾個和弦 */ initialChange: number | null; /** 從「換一首」選單換到別首 */ onSwitch: () => void }) {
   const { profile } = useInstrument();
   // 譜的原文：「這一段每個和弦幾拍」會改它（存回我的和弦譜）
   const [text, setText] = useState(source.text);
@@ -260,8 +264,10 @@ function Player({ source, initialListen, onSwitch }: { source: PlayableSource; i
     setStageOpen(false);
     setDialog(null);
     setDisplay({ beat: 0, countIn: null });
+    recordPracticeRef.current();
     sessionEndRef.current(true);
   }, []);
+  const recordPracticeRef = useRef<() => void>(() => {});
   const sessionEndRef = useRef<(finished: boolean) => void>(() => {});
 
   const frameRef = useRef(onFrame);
@@ -340,9 +346,21 @@ function Player({ source, initialListen, onSwitch }: { source: PlayableSource; i
   const sessionPause = () => {
     const s = session.current;
     if (s && s.since !== null) {
-      s.playedMs += performance.now() - s.since;
+      const ms = performance.now() - s.since;
+      s.playedMs += ms;
+      recordPractice(instrument, { sec: ms / 1000 });
       s.since = null;
     }
+  };
+  recordPracticeRef.current = () => {
+    if (session.current) recordPractice(instrument, { runs: 1 });
+  };
+  /** 這一輪的弱點，給「今天練什麼」用（只在這台裝置）。和弦名稱用重新打開這首時會看到的那一份（還沒移調） */
+  const saveWeakSpots = (run: RunReview) => {
+    const chords = prepareSheet(base, { transpose: 0, capo: sheetCapo(base), simplify: settings.simplify }).timeline.events.map((e) => e.chord);
+    const key = chordSpotKey(instrument, sourceKey(source.kind === 'sheet' ? { sheetId: source.id } : { demoId: source.id }));
+    const sig = hashBytes(new TextEncoder().encode(chords.join('\n')));
+    updateWeakSpots((w) => withChordRun(w, key, sig, changeSpots(chords, run.results), Date.now()));
   };
   const sessionEnd = () => {
     sessionPause();
@@ -354,6 +372,7 @@ function Player({ source, initialListen, onSwitch }: { source: PlayableSource; i
     const t = run.tally;
     if (!s) return;
     const heard = t.onTime + t.early + t.late > 0;
+    if (mic && heard) saveWeakSpots(run);
     setReview(mic && heard ? run : null);
     setRunNote(!mic || heard ? null : listener.calibration ? '這一輪沒有聽到你刷弦，所以沒有判定。靠近麥克風一點再試一次。' : '還沒校準延遲，所以這一輪沒有判定。');
     const record = {
@@ -468,12 +487,22 @@ function Player({ source, initialListen, onSwitch }: { source: PlayableSource; i
     void play();
   };
   /** 只練結果圈起來的那個轉換：前一個和弦加上沒對上的那個，補滿整小節重複 */
-  const loopWeak = (index: number) => {
+  const setWeakLoop = (index: number) => {
     const e = events[index];
     const from = events[index - 1] ?? e;
     const l = wholeBars(from.startBeat, e.startBeat + e.beats, beatsPerBar, totalBeats, e.line);
     setLoop(l);
     engine.seek(l.start);
+    return l;
+  };
+  // 從「今天練什麼」連過來：循環先設好，等使用者按開始
+  useEffect(() => {
+    if (initialChange === null || !events[initialChange]) return;
+    setDisplay({ beat: setWeakLoop(initialChange).start, countIn: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const loopWeak = (index: number) => {
+    const l = setWeakLoop(index);
     void play(false, { loop: l });
   };
   /** 離開練習畫面：回到譜。有判定的這一輪就到這裡，直接看結果；沒有的話位置留著，可以接著練 */
@@ -1174,7 +1203,7 @@ function Player({ source, initialListen, onSwitch }: { source: PlayableSource; i
           <section className="cp-paper cp-song">
             {head}
             <p className="cp-status" role="status" data-testid="cp-status">
-              {status}
+              {loop && !finished && !session.current ? `按開始就只${loopText}。` : status}
             </p>
             {view.invalid.length > 0 && (
               <p className="cp-warn" role="note" data-testid="cp-invalid">

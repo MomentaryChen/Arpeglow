@@ -1,0 +1,45 @@
+/* /practice 上面的「今天練什麼」「今天練了多久」與進步曲線。顏色只用 scoreTokens.css 的變數，淺色、深色與三種樂器色都跟著換 */
+.practice-today { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 14px; }
+.pt-card { min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid var(--sc-ghost); border-radius: 10px; background: var(--sc-paper); }
+.pt-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.practice-log .pt-head h2 { margin: 0; font-size: 18px; }
+.pt-goal-pick { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--sc-ink2); }
+.pt-head select { min-height: 36px; padding: 4px 8px; font: inherit; font-size: 14px; color: var(--sc-ink); background: var(--sc-paper); border: 1px solid var(--sc-rule); border-radius: 6px; }
+.pc-pick { max-width: 100%; min-width: 0; flex: 0 1 340px; text-overflow: ellipsis; }
+
+.practice-log p.pt-now { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; line-height: 1.3; }
+.pt-now strong { font-size: 28px; font-variant-numeric: tabular-nums; }
+.pt-now span { color: var(--sc-ink2); }
+.pt-meter { height: 10px; border-radius: 5px; background: var(--sc-hl); overflow: hidden; }
+.pt-meter i { display: block; height: 100%; border-radius: 5px; background: var(--sc-inst); }
+.pt-streak b { font-size: 18px; }
+
+.pt-week { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.pt-day { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: var(--sc-ink2); font-variant-numeric: tabular-nums; }
+.pt-day-min { display: inline-flex; align-items: center; height: 16px; color: var(--sc-ink); white-space: nowrap; }
+.pt-day-track { display: flex; align-items: flex-end; justify-content: center; width: 100%; height: 64px; border-bottom: 1px solid var(--sc-rule); }
+.pt-day-track i { width: min(24px, 70%); border-radius: 4px 4px 0 0; background: var(--sc-rule); }
+.pt-day.met .pt-day-track i { background: var(--sc-inst); }
+.pt-day.today .pt-day-name { color: var(--sc-ink); font-weight: 700; }
+.pt-how summary { cursor: pointer; color: var(--sc-ink2); }
+.practice-log .pt-how p { margin-top: 6px; }
+
+.pt-focus { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.pt-focus a { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--sc-ghost); border-radius: 8px; color: var(--sc-ink); text-decoration: none; }
+.pt-focus a:hover { border-color: var(--sc-inst); background: var(--sc-hl); }
+.pt-focus a:focus-visible, .pc-plot svg:focus-visible { outline: 2px solid var(--sc-inst); outline-offset: 2px; }
+.pt-focus-what { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pt-focus-what strong { font-size: 17px; }
+.pt-focus-song { overflow-wrap: anywhere; }
+.pt-focus-go { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border-radius: 6px; background: var(--sc-inst); color: var(--sc-onhead); font-weight: 700; font-size: 14px; }
+
+.pc-plot { position: relative; min-width: 0; height: 180px; }
+.pc-plot svg { position: absolute; inset: 0; display: block; touch-action: pan-y; }
+.pc-grid { stroke: var(--sc-ghost); stroke-width: 1; }
+.pc-axis { fill: var(--sc-ink2); font-size: 12px; }
+.pc-label { fill: var(--sc-ink); font-size: 13px; font-weight: 700; }
+.pc-line { fill: none; stroke: var(--sc-inst); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.pc-dot { fill: var(--sc-inst); stroke: var(--sc-paper); stroke-width: 2; }
+.pc-cross { stroke: var(--sc-rule); stroke-width: 1; }
+.pc-tip { position: absolute; z-index: 2; transform: translate(12px, -50%); pointer-events: none; white-space: nowrap; padding: 6px 10px; line-height: 1.5; color: var(--sc-ink); background: var(--sc-paper); border: 1px solid var(--sc-rule); border-radius: 6px; }
+.pc-tip.left { transform: translate(calc(-100% - 12px), -50%); }
