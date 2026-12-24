@@ -58,6 +58,7 @@ import { Link } from '../router';
 import { stepFingers } from './pianoFingers';
 import { fingerSong, fretSpotsFor, initialStringMethod, stageNotesFor, type Fingering, type StringMethod } from './instrumentNotes';
 import { useStringOpen } from '../ukuleleStrings';
+import { useCloudSynced } from '../sync/status';
 import { countsTowardScore } from './pianoInput';
 
 const HAND_KEY = 'yt2midi.practiceHand';
@@ -1696,10 +1697,11 @@ export function PracticeResult({
   );
 }
 
-/** 吉他、烏克麗麗等待模式練完：成績記在這台裝置的瀏覽器（waitScores.ts），在 /practice 看得到；不送到伺服器 */
+/** 吉他、烏克麗麗等待模式練完：成績記在瀏覽器（waitScores.ts，登入時也私人同步到帳號），在 /practice 看得到 */
 function StringWaitRecord({ state, stats, songKey, songTitle }: { state: PracticeState; stats: PracticeStats; songKey?: string | null; songTitle?: string }) {
   const inst = state.instrument;
   const method = state.method;
+  const synced = useCloudSynced();
   useEffect(() => {
     if (!songKey || inst === 'piano' || !(method === 'melody' || method === 'chords' || method === 'original')) return;
     saveWaitScore(waitScoreFrom(state.sessionId, songKey, inst, method, stats, Date.now(), songTitle));
@@ -1710,7 +1712,7 @@ function StringWaitRecord({ state, stats, songKey, songTitle }: { state: Practic
     <p className="muted small practice-local">
       {songKey ? (
         <>
-          等待模式的成績只記在這台裝置的瀏覽器，可以在<Link to="/practice">練習紀錄</Link>看每首的進步。
+          {synced ? '等待模式的成績會私人同步到你的帳號' : '等待模式的成績只記在這台裝置的瀏覽器'}，可以在<Link to="/practice">練習紀錄</Link>看每首的進步。
         </>
       ) : (
         <>
@@ -1725,7 +1727,7 @@ const fmtOffset = (ms: number | null) => (ms === null ? '—' : ms === 0 ? '0 ms
 
 /**
  * 節奏模式練完的統計：準時率、早 / 準 / 晚 / 漏彈、平均偏差。
- * 成績只記在這台裝置的瀏覽器（rhythmScores.ts），不送到伺服器，也不跟等待模式的正確率混在一起。
+ * 成績記在瀏覽器（rhythmScores.ts，登入時也私人同步到帳號），不跟等待模式的正確率混在一起。
  */
 function RhythmResult({
   state,
@@ -1764,6 +1766,7 @@ function RhythmResult({
         ? '右手'
         : '左手';
   const trial = state.trial;
+  const synced = useCloudSynced();
   useEffect(() => {
     if (!songKey || trial) return;
     setBefore(saveRhythmScore(scoreFrom(session, songKey, part ? 'both' : state.hand, rhythm.playbackRate, rhythm.level, s, Date.now(), part, songTitle)));
@@ -1811,14 +1814,8 @@ function RhythmResult({
       <AgainButtons state={state} slower={slower} />
       {trial && <TrialNote />}
       <p className="muted small practice-local" hidden={trial}>
-        {part ? (
-          // 吉他、烏克麗麗：節奏成績就是這把琴在 /practice 看得到的紀錄
-          <>
-            節奏模式的成績只記在這台裝置的瀏覽器，可以在<Link to="/practice">練習紀錄</Link>看每首的進步。
-          </>
-        ) : (
-          '節奏模式的成績只記在這台裝置的瀏覽器，不寫進練習紀錄（跟等待模式的正確率分開）。'
-        )}
+        {synced ? '節奏模式的成績會私人同步到你的帳號' : '節奏模式的成績只記在這台裝置的瀏覽器'}，可以在<Link to="/practice">練習紀錄</Link>看每首的進步
+        {part ? '。' : '（跟等待模式的正確率分開列）。'}
         {best !== null &&
           ` 這首（${partText}、判定${LEVEL_TEXT[rhythm.level]}）之前最好的準時率 ${pct(best)}。`}
       </p>

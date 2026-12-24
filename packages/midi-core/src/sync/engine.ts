@@ -1,6 +1,7 @@
 import {
   COLLECTION_RULES,
   emptyState,
+  isAddedCollection,
   type ChangesPage,
   type Collection,
   type LocalCollection,
@@ -25,6 +26,8 @@ import {
  *   引擎從不因為「本機少了一筆」而刪伺服器的資料。
  * - 429 RATE_LIMITED、503 SERVER_BUSY：等 Retry-After（沒有就 30 秒）再送同一個請求；網路錯誤、5xx、401：停下來，佇列留著下次再送；
  *   其他 4xx、507（太大、配額滿了…）：這筆先停放（parked），不擋住後面的，下次載入頁面再試。
+ * - 第一版之後才加的 collection（isAddedCollection）：已經同步過的裝置第一次遇到時，原有的資料先標成只留在這台，
+ *   問過使用者才上傳（introduce、answerIntroduced）；舊版網頁跳過的項目用各自的 cursor 補拉（§7.5）。
  * - 狀態每改一次就讀出來改完再寫回（不在記憶體留整份），同步途中排進來的修改才不會被覆蓋。
  */
 
@@ -361,14 +364,64 @@ export class SyncEngine {
    * 第一次同步要做完才會設 adopted；回答當下就記下來，中途換頁或重新整理時才不會再問一次。
    */
   async answerAdoption(choice: 'merge' | 'localOnly'): Promise<number> {
-    return choice === 'localOnly' ? this.markLocalOnly(true) : this.mutate((s) => ((s.adoptionAnswered = true), 0));
+    return choice === 'localOnly' ? this.markLocalOnly(true) : this.mutate((s) => (this.setAnswered(s), 0));
+  }
+
+  /** 第一次同步的問題回答過了：對話框列的是所有的 collection，之後才加的也算問過了 */
+  private setAnswered(s: StateSnapshot) {
+    s.adoptionAnswered = true;
+    for (const c of this.adapters.keys()) if (isAddedCollection(c)) (s.introduced ??= {})[c] = 'done';
+  }
+
+  /**
+   * 已經同步過（或回答過第一次同步的問題）的裝置換成新版網頁，多了幾種會同步的資料時（§7.5）：
+   * 以前跟使用者說過這些只留在這台，所以把本機現在有的先標成 localOnly，等使用者回答（answerIntroduced）。
+   * 之後新增的不在標記裡，照常同步。要在接上本機修改的 hook 之前叫。
+   * 回傳還要問的筆數（每次載入頁面都叫；上次選「稍後再說」的會再列出來）。
+   */
+  async introduce(): Promise<Partial<Record<Collection, number>>> {
+    const local = new Map<Collection, string[]>();
+    for (const a of this.adapters.values()) if (isAddedCollection(a.collection)) local.set(a.collection, (await a.list()).map((it) => it.id));
+    return this.mutate((s) => {
+      const counts: Partial<Record<Collection, number>> = {};
+      if (!s.adopted && !s.adoptionAnswered) return counts; // 還沒回答第一次同步的問題：那個對話框會一起問
+      for (const [c, ids] of local) {
+        const seen = (s.introduced ??= {});
+        if (!seen[c]) {
+          for (const id of ids) {
+            if (SyncEngine.known(s, c, id) !== undefined || s.pending.some((p) => p.collection === c && p.id === id)) continue;
+            SyncEngine.setLocalOnly(s, c, id, true);
+          }
+          seen[c] = 'ask';
+        }
+        if (seen[c] !== 'ask') continue;
+        const n = ids.filter((id) => SyncEngine.isLocalOnly(s, c, id)).length;
+        if (n > 0) counts[c] = n;
+        else seen[c] = 'done';
+      }
+      return counts;
+    });
+  }
+
+  /**
+   * 使用者回答了 introduce 列出來的資料：merge = 拿掉標記，下次完整同步時推上去；localOnly = 維持標記。
+   * 別的分頁已經回答過的不再改。
+   */
+  answerIntroduced(choice: 'merge' | 'localOnly'): Promise<void> {
+    return this.mutate((s) => {
+      for (const c of this.adapters.keys()) {
+        if (s.introduced?.[c] !== 'ask') continue;
+        s.introduced[c] = 'done';
+        if (choice === 'merge' && s.localOnly) delete s.localOnly[c];
+      }
+    });
   }
 
   private async markLocalOnly(answered: boolean): Promise<number> {
     const items: Array<[Collection, string]> = [];
     for (const a of this.adapters.values()) for (const it of await a.list()) items.push([a.collection, it.id]);
     return this.mutate((s) => {
-      if (answered) s.adoptionAnswered = true;
+      if (answered) this.setAnswered(s);
       let n = 0;
       for (const [c, id] of items) {
         if (SyncEngine.known(s, c, id) !== undefined) continue;
@@ -387,6 +440,12 @@ export class SyncEngine {
     return new Set(Object.keys(s.localOnly?.[c] ?? {}));
   }
 
+  /** 雲端上有的項目 id。本機有上限的 collection 要騰位子時只能丟這些：其他的丟了就真的沒了（還沒上傳、還沒問過） */
+  async syncedIds(c: Collection): Promise<Set<string>> {
+    const s = await this.snapshot();
+    return new Set(Object.keys(s.known[c] ?? {}));
+  }
+
   /** 伺服器上的 blob（打開只在雲端的 TAB 檔時） */
   getBlob(c: Collection, id: string): Promise<Uint8Array> {
     return this.call(() => this.api.getBlob(c, id));
@@ -398,6 +457,8 @@ export class SyncEngine {
       Object.assign(s, emptyState(this.opts.accountId));
       delete s.localOnly;
       delete s.adoptionAnswered;
+      delete s.introduced;
+      delete s.cursors;
     });
   }
 
@@ -446,6 +507,8 @@ export class SyncEngine {
           for (const p of s.parked) if (!s.pending.some((q) => sameOp(q, p))) s.pending.push({ op: p.op, collection: p.collection, id: p.id, queuedAt: p.queuedAt });
           s.parked = [];
         }
+        // 沒有經過對話框的第一次同步（沒給 gate）：全部都推，之後才加的 collection 也不用再問
+        if (!s.adopted && !s.adoptionAnswered) for (const c of this.adapters.keys()) if (isAddedCollection(c)) (s.introduced ??= {})[c] = 'done';
         return { adopted: s.adopted };
       });
       if (!s.adopted) {
@@ -457,8 +520,10 @@ export class SyncEngine {
           // 伺服器已經清掉這台還沒看過的 tombstone：從 0 重拉、和本機比對，不套用刪除（跟 adoption 一樣）
           await this.mutate((s) => {
             s.cursor = 0;
+            s.cursors = {};
             s.known = {};
             s.adopted = false;
+            s.adoptionAnswered = true; // 重拉到一半換頁：不是第一次同步，不用再問
           });
           await this.adopt();
         } else if (full) {
@@ -554,9 +619,18 @@ export class SyncEngine {
 
   // ---------- 拉 ----------
 
-  /** 依 cursor 拉；adoption 從 0 開始。回 'resync' 表示要從 0 重來 */
+  /**
+   * 依 cursor 拉；adoption 從 0 開始。回 'resync' 表示要從 0 重來。
+   * 之後才加的 collection 有自己的 cursor（舊版網頁會跳過它們）：從最舊的開始拉，已經看過的 collection 略過不處理。
+   */
   private async pull(adoption: boolean): Promise<'ok' | 'resync'> {
-    let cursor = adoption ? 0 : (await this.snapshot()).cursor;
+    const start = await this.mutate((s) => {
+      // 比共用的 cursor 還前面：舊版網頁做過 resync（從 0 重來，它不認得 cursors），這個 collection 也從頭來
+      for (const c of this.adapters.keys()) if ((s.cursors?.[c] ?? 0) > s.cursor) delete s.cursors![c];
+      return { cursor: s.cursor, cursors: { ...s.cursors } };
+    });
+    const from = (c: Collection) => (adoption ? 0 : isAddedCollection(c) ? start.cursors[c] ?? 0 : start.cursor);
+    let cursor = adoption ? 0 : Math.min(start.cursor, ...[...this.adapters.keys()].map(from));
     for (;;) {
       const page: ChangesPage = await this.call(() => this.api.changes(cursor));
       // 從 0 拉時不會漏看 tombstone，伺服器說要 resync 也不用理
@@ -564,12 +638,18 @@ export class SyncEngine {
       this.grow(page.items.length);
       for (const item of page.items) {
         this.checkStop();
-        await this.handleRemote(item, adoption);
+        // 這個 collection 第一次拉：跟 adoption 一樣，不蓋掉本機沒同步過的、不套用沒看過的刪除
+        const first = adoption || (isAddedCollection(item.collection) && start.cursors[item.collection] === undefined);
+        if (item.version > from(item.collection)) await this.handleRemote(item, first);
         this.tick();
       }
       const next = Math.max(cursor, page.cursor);
       await this.mutate((s) => {
-        s.cursor = next;
+        s.cursor = adoption ? next : Math.max(s.cursor, next);
+        // 第一次拉完才記（中途停了，下次還是當作第一次）
+        for (const c of this.adapters.keys()) {
+          if (isAddedCollection(c) && (s.cursors?.[c] !== undefined || !page.more)) (s.cursors ??= {})[c] = Math.max(s.cursors[c] ?? 0, next);
+        }
       });
       cursor = next;
       if (!page.more) return 'ok';
@@ -623,6 +703,8 @@ export class SyncEngine {
       return;
     }
 
+    if (COLLECTION_RULES[c].mutability === 'merge') return this.mergeRemote(a, item, local, s);
+
     if (untracked || pending) {
       // 本機有沒同步過的內容：不能蓋掉。一樣就記下 version；不一樣交給推送時的衝突規則
       if (!sameContent(c, local.data, item.data)) return;
@@ -645,6 +727,29 @@ export class SyncEngine {
     await this.mutate((s) => {
       SyncEngine.setKnown(s, c, item.id, item.version);
       SyncEngine.setBlob(s, c, item.id, item.hasBlob);
+    });
+  }
+
+  /**
+   * merge 的 collection：本機跟伺服器的合併（adapter 的 apply 在寫入當下合併，不會蓋掉同時間的修改），記下 version。
+   * 合併後跟伺服器的不一樣（這台有伺服器沒有的）就排進佇列送回去；一樣就不用送了。
+   * 本機沒寫成功（空間滿了）：不記 version，之後推的時候會衝突、再合併一次，不會拿舊的蓋掉伺服器的。
+   */
+  private async mergeRemote(a: LocalCollection, item: RemoteItem, before: LocalItem, seen: StateSnapshot) {
+    const c = item.collection;
+    if (!a.merge) throw new Error(`adapter ${c} needs merge`);
+    await a.apply(item);
+    const after = await this.getLocal(a, item.id);
+    if (after && !sameContent(c, a.merge(after.data, item.data!), after.data)) return;
+    if (!after || !sameContent(c, after.data, before.data)) this.opts.onApplied?.(c);
+    const resolved = !after || sameContent(c, after.data, item.data);
+    const mine = (p: PendingOp) => p.op === 'put' && p.collection === c && p.id === item.id;
+    const was = seen.pending.find(mine)?.queuedAt;
+    await this.mutate((s) => {
+      SyncEngine.setKnown(s, c, item.id, item.version);
+      // 只拿掉合併之前排的；合併途中又改的那次還會再送
+      if (resolved) s.pending = s.pending.filter((p) => !(mine(p) && p.queuedAt === was));
+      else this.queue(s, c, item.id, ['put']);
     });
   }
 
@@ -738,6 +843,7 @@ export class SyncEngine {
       if (rule.hasBlob && local.hasBlob && !current.hasBlob) await this.enqueue(c, op.id, ['putBlob']);
       return;
     }
+    if (rule.mutability === 'merge') return this.mergeRemote(a, current, local, { ...emptyState(this.opts.accountId), pending: [op] });
     if (rule.mutability === 'mutable') {
       // 和弦譜：伺服器那份留在原本的 id；本機的存成新的一筆「（衝突副本）」再推上去，什麼都不會丟
       if (!a.putLocal) throw new Error(`adapter ${c} needs putLocal for conflict copies`);
