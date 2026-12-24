@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as at from '@coderline/alphatab/core';
 import { GUITAR, UKULELE } from '@arpeglow/midi-core/instrument';
-import { defaultTrack, fileFingeringProblem, isMidiBytes, isMusicXml, parseTab, scoreToTab } from './importTab';
+import { defaultTrack, fileFingeringProblem, isMidiBytes, isMusicXml, parseTab } from './importTab';
 import { fileFingering } from './tabFingering';
 
 const enc = (s: string) => new TextEncoder().encode(s);
