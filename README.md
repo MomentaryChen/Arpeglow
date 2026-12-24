@@ -15,14 +15,14 @@ Arpeglow (formerly yt2MIDI) takes you from finding a song to playing it. Pick �
    The site itself **never downloads or re-hosts** any file, and its server never fetches audio or video from YouTube.
 2. **Audio to MIDI** (`/transcribe`): no MIDI out there? Transcribe your own audio file to MIDI with AI, entirely in the browser, in three steps: choose audio, listen to the result, fix it. 「用範例試試」 (try an example) needs no file of your own, and your own AI can suggest corrections (see [AI correction](#ai-correction-advanced)).
    You can also record a YouTube video's sound while it plays in the embedded player and transcribe it as it records (Beta): desktop Chrome and Edge capture the tab's audio, other browsers record the speakers with the microphone. The recording stays in browser memory and is never saved or uploaded (see [Recording a YouTube video](#recording-a-youtube-video)).
-3. **Practise** (`/midi`): play a MIDI file, the built-in demo or one of your songs on a scrolling staff (the default), a falling-notes waterfall or both, or open the full score, and play along. Three screens follow each other: the song library, the song's own page with 「學（等待）」 (learn, wait mode) and 「考（節奏）」 (test, rhythm mode), and practice filling the whole screen. The first Start asks what you play with.
+3. **Practise** (`/midi`): play a MIDI file, the built-in demo or one of your songs on a scrolling staff (the default), a falling-notes waterfall or both, or open the full score, and play along. Three screens follow each other: the [song library](#choosing-a-song-midi-chords), the song's own page with 「學（等待）」 (learn, wait mode) and 「考（節奏）」 (test, rhythm mode), and practice filling the whole screen. The first Start asks what you play with.
    Connect a MIDI piano or keyboard in Chrome or Firefox on the desktop (Safari and iPhone / iPad can't use Web MIDI; the on-screen keyboard, the computer keyboard and the microphone work everywhere, but the on-screen and computer keyboards are a trial that is not scored), record what you play, and keep your songs in the browser.
 4. **Practice records** (`/practice`): wait-mode and rhythm-mode scores per song, with the best and latest runs, a daily goal, a progress curve and suggestions for what to practise today (see [Daily goal and suggestions](#daily-goal-progress-curve-and-suggestions-practice)).
 5. **Mini drills** (`/drills`): two minutes of note reading or rhythm tapping, no song needed. Guitar and ukulele have their own (see [Mini drills](#mini-drills-drills)).
 
 **Guitar and ukulele** (chords mode)
 
-- **Practice** (「練習」, `/chords`): one entry for both kinds of practice, laid out per instrument. Guitar gets two equal cards, chord play-along and 「TAB 指彈」 (TAB fingerstyle); ukulele puts chord play-along and singing first, with TAB as a smaller card. A 「最近練習」 (recently practised) list mixes both.
+- **Practice** (「練習」, `/chords`): one entry for both kinds of practice, laid out per instrument. Your songs come first, as sheets to swipe through ([Choosing a song](#choosing-a-song-midi-chords)): guitar treats chords and 「TAB 指彈」 (TAB fingerstyle) as equals, ukulele puts songs to sing first and shows their first line. The starter course, demos and mini drills are below.
 - **Chords** (`/chords/play`, `/chords/find`): chord diagrams, chord-sheet play-along with strumming patterns and microphone timing, and a chord-sheet search. The editor (`/chords/edit`) checks a sheet for likely mistakes, and your own AI can suggest corrections without seeing the lyrics. Before play-along a 「開始前準備」 (get ready) card sets up the microphone: acoustic or electric guitar, or high or low G on ukulele, then one open string to check that the mic hears it and that it is in tune.
 - **TAB practice** (`/tab`): a rhythm game on a scrolling TAB lane with a light trail, for Guitar Pro, MusicXML and MIDI files, My songs and a built-in demo, judged in wait mode or by the microphone in rhythm mode. 「改指法」 (change fingering) points out spots that are hard to play and moves a note to another string and fret. Ukulele can be played with high or low G.
 - **Tuner** (`/tuner`), **transcription** (`/transcribe`, saving straight to TAB practice) and **practice records** (`/practice`, the instrument's own daily goal, suggestions, TAB scores and chord play-along log).
@@ -395,9 +395,28 @@ Practice time (400 days), goals and weak spots (60 chord songs, 60 TAB entries) 
 - Backing played through speakers can leak into the microphone; the page recommends headphones.
 - In first position the fret number and its finger badge are often the same digit.
 
+## Choosing a song (`/midi`, `/chords`)
+
+The piano library and the guitar and ukulele practice page share one layout (`web/src/components/songShelf/`):
+
+- **「接著練」 (carry on)**: a pile of sheets. The song practised last is in front, with where to carry on and one button; recent songs and the next course lesson show behind it. On guitar the second sheet is of the other kind (chords or TAB) when there is one.
+- **「全部」 (all)**: one horizontal strip with every song, divided into groups. The index tabs jump to a group and follow the scrolling. A small control changes what divides the strip: 「熟悉度」 (how well known), 「來源」 (source) or, for guitar and ukulele, 「種類」 (chords or TAB). Nothing is filtered away, and there are no manual tags. With more than 12 songs of your own there is also a search box.
+
+Both rows scroll by swiping, with a trackpad, by pressing and dragging with the mouse, with the previous and next buttons, and with Left, Right, Home and End. The mouse wheel still scrolls the page. Pinned songs come first in their group. Pins on chord sheets, TAB files and lessons stay on this device (`yt2midi.shelfPins`); pins in My songs sync as before.
+
+**How well known** is worked out from practice records already on the device (`packages/midi-core/src/songShelf.ts`); it is not stored:
+
+| State | Rule |
+|---|---|
+| 「還沒練」 (not practised) | No practice record. Opening a song is not practice |
+| 「熟了」 (known) | In at least one way of practising the whole song (both hands on piano), the latest full run or every section is at 85% or better, and no section or chord change is below 85% |
+| 「練習中」 (learning) | Any other record |
+
+The records are section mastery, rhythm and wait scores, chord play-along sessions, weak spots and course progress. Piano scores kept on the server are not used, because they do not say which hand was practised. The button opens the weakest section or chord change when the records name one, and otherwise the whole song.
+
 ## Starter courses (「入門課程」)
 
-A graded set of built-in songs for each instrument, for people who have no sheet yet. The lessons are listed in order in the piano library (`/midi`) and on the guitar and ukulele practice page (`/chords`), with the finished ones and the next one marked; none is locked. A lesson opens in the normal practice page through `?lesson=<id>` on `/midi`, `/tab` or `/chords/play`, so every practice feature works on it. An open lesson is not saved to My songs.
+A graded set of built-in songs for each instrument, for people who have no sheet yet. The lessons are listed in order in the piano library (`/midi`) and on the guitar and ukulele practice page (`/chords`), with the finished ones and the next one marked; none is locked. They are also cards among your songs, with 「課程」 (course) as their source. A lesson opens in the normal practice page through `?lesson=<id>` on `/midi`, `/tab` or `/chords/play`, so every practice feature works on it. An open lesson is not saved to My songs.
 
 **When a lesson is done.** One judged run from the first note to the last, at any speed:
 
@@ -480,7 +499,7 @@ On the MIDI preview page (`/midi`) you can connect a digital piano, keyboard or 
 
 The page has three steps, one screen each. The browser's back button (or the tablet's back gesture) goes back one step (`web/src/transcribe/pianoFlow.ts`; the URL stays `/midi`).
 
-1. **Library.** The song to continue with, 「我的曲子」 (My songs), 「開 MIDI 檔」 (open a MIDI file; dropping one anywhere works too), 「接琴與錄音」 (piano connection and recording) and 「找曲子」 (find songs).
+1. **Library.** The songs to carry on with, and every song and lesson in one strip ([Choosing a song](#choosing-a-song-midi-chords)); also 「開 MIDI 檔」 (open a MIDI file; dropping one anywhere works too), 「接琴與錄音」 (piano connection and recording) and 「找曲子」 (find songs).
 2. **Song page.** Hand, speed, 「學（等待）」 (learn, wait mode) and 「考（節奏）」 (test, rhythm mode), remembered per song (`yt2midi.pianoSongPrefs`), next to a preview that plays the song. 「練習設定」 (practice settings) opens the settings.
 3. **Practice.** Fills the screen and keeps it awake where the browser supports it. Only a pause button, the song, the input light and the position stay visible. Pausing shows hand, speed, 「循環這一小節」 (loop this bar), 「從頭」 (from the top), settings and the ways out. `Esc` ends practice and goes back to the song page. Dragging across the staff loops those bars; two fingers or the mouse wheel scroll it. The result covers the practice screen when the run ends.
 
@@ -489,7 +508,7 @@ Settings are one dialog with four tabs: sound, view, method, and piano and micro
 The first Start asks once which input you play with (`yt2midi.pianoInput`): a connected MIDI piano (press a key to confirm; it also asks whether the piano makes its own sound, so the computer does not double it, and 「電腦發聲」 (computer sound) in the settings changes that later), the microphone (opened only by a button press), or the on-screen / computer keyboard as a trial that is not scored. Browsers without Web MIDI (Safari, and every browser on iPhone / iPad) get a notice there. After that, the 「輸入」 (input) light reopens the choice. The device panel and the recorder stay mounted when their dialog is closed, so the piano's sound and a recording in progress aren't interrupted.
 
 **My songs** (我的曲子): MIDI files you open and your recordings are saved automatically in the browser's IndexedDB and listed in the library, so next time you click one to play or practise along without picking the file again. Audio to MIDI results are saved only when you press 「存到我的曲子並練習」 (save to my songs and practise), as the same MIDI file the download gives you; they aren't saved automatically, so adjusting the settings doesn't add a new song each time.
-- Songs are keyed by file content: opening the same file again only updates its name and last-opened time instead of adding a duplicate. The list is sorted by last opened, and each song can be deleted.
+- Songs are keyed by file content: opening the same file again only updates its name and last-opened time instead of adding a duplicate. Each group in the library is sorted by last practised or opened, pinned songs first, and each song can be deleted.
 - Recordings also keep their raw data, so a reopened recording still previews with the sustain pedal applied and can be downloaded as .mid again.
 - Up to 200 songs; when full, new ones aren't saved and a notice says so.
 - Stored only in this browser and **not uploaded to the server** unless the user signs in, in which case songs sync privately to their account. Signed out, clearing browser data, switching browsers or using a private window hides them. If IndexedDB is unsupported or can't be opened, the list is hidden and everything else works as before.

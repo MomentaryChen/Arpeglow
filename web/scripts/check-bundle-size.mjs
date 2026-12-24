@@ -23,9 +23,10 @@ const ROUTES = [
   { name: '/（吉他、烏克麗麗）', modules: ['src/components/ChordHome.tsx', 'src/history/RecentlyViewed.tsx'], budgetKb: 121 },
   { name: '/find', modules: ['src/components/FindSongsPage.tsx'], budgetKb: 106 },
   // 曲庫一打開就列出入門課程（課程內容、目錄、練完的結果，約 11 kB）
-  { name: '/midi（選曲）', modules: ['src/transcribe/MidiPreviewPage.tsx'], budgetKb: 264 },
+  // 選歌的兩列譜（拖曳、索引標籤、熟悉度，components/songShelf，約 11 kB，換掉原本的格狀曲庫）：2026-12 加 9 kB
+  { name: '/midi（選曲）', modules: ['src/transcribe/MidiPreviewPage.tsx'], budgetKb: 273 },
   // 打開曲子之後：預設的顯示方式是五線譜，所以包含 VexFlow
-  { name: '/midi（含五線譜）', modules: ['src/transcribe/MidiPreviewPage.tsx', 'src/transcribe/StaffView.tsx'], budgetKb: 414 },
+  { name: '/midi（含五線譜）', modules: ['src/transcribe/MidiPreviewPage.tsx', 'src/transcribe/StaffView.tsx'], budgetKb: 423 },
   { name: '/chords/play', modules: ['src/chords/ChordPlayPage.tsx'], budgetKb: 165 },
   { name: '/tab', modules: ['src/tab/TabPracticePage.tsx'], budgetKb: 266 },
   { name: '/tuner', modules: ['src/tuner/TunerPage.tsx'], budgetKb: 118 },

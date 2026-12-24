@@ -2,7 +2,7 @@
  * 吉他、烏克麗麗的「練習」頁（/chords）：依樂器排版，不是同一個版面換名字。一律無視窗，不需要後端。
  * - 吉他：和弦跟彈、TAB 指彈兩張一樣大的卡片並排（窄螢幕上下排）
  * - 烏克麗麗：和弦跟彈是大卡片，TAB 指彈是下面的小卡片
- * - 最近練習：和弦跟彈的紀錄與 TAB 最近開過的檔案照時間混在一起
+ * - 接著練：和弦跟彈的紀錄與 TAB 最近開過的檔案照時間混在一起（卡片本身在 song-cards.spec.ts）
  */
 import { devices, expect, test, type Page } from '@playwright/test';
 
@@ -63,11 +63,14 @@ test('吉他：和弦跟彈與 TAB 指彈兩張一樣大的卡片並排，標題
   expect(Math.abs(a.y - b.y)).toBeLessThan(2);
   expect(b.x).toBeGreaterThan(a.x + a.width - 1);
   await expect(card(page, 'chords').getByRole('link', { name: '開始練示範曲' })).toHaveAttribute('href', '/chords/play?demo=twinkle');
-  await expect(card(page, 'chords').getByRole('link', { name: '貼上和弦譜' })).toHaveAttribute('href', '/chords/edit');
+  const actions = page.getByRole('navigation', { name: '練習', exact: true });
+  await expect(actions.getByRole('link', { name: '貼上和弦譜' })).toHaveAttribute('href', '/chords/edit');
+  await expect(actions.getByRole('link', { name: '開 TAB 檔' })).toHaveAttribute('href', '/tab');
+  await expect(actions.getByRole('link', { name: '找譜' })).toHaveAttribute('href', '/chords/find');
   await expect(card(page, 'tab').getByRole('link', { name: '先玩示範曲' })).toHaveAttribute('href', '/tab?demo=1');
   await expect(card(page, 'tab').getByRole('link', { name: '開自己的譜' })).toHaveAttribute('href', '/tab');
-  // 沒有紀錄時不顯示最近練習
-  await expect(page.getByTestId('practice-recent')).toHaveCount(0);
+  // 沒有紀錄時不擺兩列空的
+  await expect(page.getByTestId('shelf-pile')).toHaveCount(0);
 });
 
 test('烏克麗麗：和弦跟彈是主要的大卡片，TAB 指彈是下面的小卡片', async ({ page }) => {
@@ -75,31 +78,32 @@ test('烏克麗麗：和弦跟彈是主要的大卡片，TAB 指彈是下面的�
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/chords');
   await expect(page.getByRole('heading', { level: 1, name: '練習', exact: true })).toBeVisible();
-  await expect(page.locator('.chord-lib-lead')).toContainText('邊彈邊唱');
+  await expect(card(page, 'chords')).toContainText('邊彈邊唱');
   const a = (await card(page, 'chords').boundingBox())!;
   const b = (await card(page, 'tab').boundingBox())!;
   // 不並排：TAB 在和弦下面，而且矮很多
   expect(b.y).toBeGreaterThan(a.y + a.height - 1);
-  expect(b.height).toBeLessThan(a.height / 2);
+  expect(b.width).toBeLessThan(a.width * 0.6);
   await expect(card(page, 'tab').getByRole('link', { name: '先玩示範曲' })).toHaveAttribute('href', '/tab?demo=1');
   await expect(card(page, 'tab').getByRole('link', { name: '開自己的譜' })).toHaveAttribute('href', '/tab');
 });
 
-test('最近練習：和弦跟彈與 TAB 檔照時間混在一起，只列這把琴的和弦紀錄', async ({ page }) => {
+test('接著練：和弦跟彈與 TAB 檔照時間混在一起，只列這把琴的和弦紀錄', async ({ page }) => {
   await setup(page, 'guitar');
   await seedRecent(page);
   await page.goto('/chords');
-  const recent = page.getByTestId('practice-recent');
+  const recent = page.getByTestId('shelf-pile');
   await expect(recent).toBeVisible();
   const items = recent.getByRole('listitem');
-  await expect(items).toHaveCount(2);
+  // 兩首練過的，加上入門課程的下一課
+  await expect(items).toHaveCount(3);
   // TAB 檔 2 分鐘前開過，比 3 分鐘前練的〈小星星〉新；同一首只列一次；烏克麗麗的紀錄不列
   await expect(items.nth(0)).toContainText('TAB');
-  await expect(items.nth(0)).toContainText('練習曲.gp');
+  await expect(items.nth(0)).toContainText('練習曲');
   await expect(items.nth(0).getByRole('link')).toHaveAttribute('href', '/tab?file=tab1');
-  await expect(items.nth(1)).toContainText('和弦');
-  await expect(items.nth(1)).toContainText('小星星');
-  await expect(items.nth(1).getByRole('link')).toHaveAttribute('href', '/chords/play?demo=twinkle');
+  const star = items.filter({ hasText: '小星星' });
+  await expect(star).toHaveCount(1);
+  await expect(star.locator('a')).toHaveAttribute('href', '/chords/play?demo=twinkle');
   await expect(recent).not.toContainText('烏克麗麗的歌');
 });
 
@@ -108,11 +112,11 @@ test.describe('手機 360px', () => {
   test.use({ ...pixel7, viewport: { width: 360, height: 780 } });
 
   for (const inst of ['guitar', 'ukulele'] as const) {
-    test(`${inst}：卡片上下排，最近練習不會撐寬，導覽列一行`, async ({ page }) => {
+    test(`${inst}：卡片上下排，兩列卡片不會撐寬，導覽列一行`, async ({ page }) => {
       await setup(page, inst);
       await seedRecent(page);
       await page.goto('/chords');
-      await expect(page.getByTestId('practice-recent')).toBeVisible();
+      await expect(page.getByTestId('shelf-pile')).toBeVisible();
       const a = (await card(page, 'chords').boundingBox())!;
       const b = (await card(page, 'tab').boundingBox())!;
       expect(b.y).toBeGreaterThan(a.y + a.height - 1);
