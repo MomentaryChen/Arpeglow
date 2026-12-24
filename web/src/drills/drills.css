@@ -1,0 +1,142 @@
+/* 小練習（/drills）。顏色一律用 scoreTokens.css 的 --sc-* 與跟著樂器的 --accent */
+.drills, .drill { max-width: 960px; margin: 0 auto; }
+
+/* ---------- 清單 ---------- */
+.drills-head h1 { margin: 6px 0 4px; font-size: 30px; }
+.drills-head p { margin: 0 0 20px; color: var(--sc-ink2); font-size: 16px; line-height: 1.7; }
+.drills-group { margin: 0 0 32px; }
+.drills-group h2 { margin: 0; font-size: 22px; }
+.drills-group > p { margin: 4px 0 10px; color: var(--sc-ink2); line-height: 1.7; }
+.drills-group ol { margin: 0; padding: 0; list-style: none; border-bottom: 1px solid var(--sc-ghost); }
+.drills-group a {
+  display: flex; align-items: center; gap: 4px 16px; min-height: 60px; padding: 8px 12px 8px 4px;
+  border-top: 1px solid var(--sc-ghost); color: var(--sc-ink); text-decoration: none;
+}
+.drills-group a:hover { background: var(--sc-hl); color: var(--sc-ink); }
+.drills-num { flex: none; width: 32px; text-align: center; font-family: var(--font-score); font-size: 22px; font-weight: 700; color: var(--accent-text); }
+.drills-level { flex: 1 1 0; min-width: 0; line-height: 1.5; }
+.drills-level strong { display: block; font-size: 17px; }
+.drills-level span { font-size: 14px; color: var(--sc-ink2); }
+.drills-best { flex: none; display: flex; flex-direction: column; align-items: flex-end; font-size: 14px; font-variant-numeric: tabular-nums; }
+.drills-best .none { color: var(--sc-faint); }
+
+/* ---------- 每個練習共用 ---------- */
+.drill-crumb { margin: 0; font-size: 14px; }
+.drill-crumb a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent-text); }
+.drill-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 16px; margin-bottom: 12px; }
+.drill-head h1 { margin: 0; font-size: 26px; }
+.drill-head small { margin-left: 12px; font-size: 16px; font-weight: 400; color: var(--sc-ink2); }
+.drill-progress { margin: 0; font-size: 15px; color: var(--sc-ink2); font-variant-numeric: tabular-nums; }
+.drill-ready p { margin: 0 0 16px; max-width: 40em; line-height: 1.7; }
+.drill-note, .drill-ready .drill-note { margin: 16px 0 0; font-size: 14px; line-height: 1.7; color: var(--sc-ink2); }
+.drill-ready .drill-note { margin: 0 0 16px; }
+.drill-input { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 20px; font-size: 14px; line-height: 1.6; color: var(--sc-ink2); }
+.drill-input label { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+.drill-input-on { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--sc-ink); }
+.drill-say { min-height: 1.7em; margin: 12px 0; text-align: center; font-size: 18px; line-height: 1.7; }
+.drill-say[data-kind='right'], .drill-say[data-kind='fixed'] { color: var(--sc-v-ok); }
+.drill-say[data-kind='wrong'] { color: var(--sc-v-miss); }
+.drill-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 16px; }
+
+/* ---------- 認音 ---------- */
+.note-staff { max-width: 420px; height: 210px; margin: 0 auto; }
+.note-staff.grand { height: 300px; }
+.note-staff svg { display: block; width: 100%; height: 100%; }
+/* 琴鍵做高一點；手機上放大到一次看得到一個八度多，由程式捲到用得到的範圍，手指滑過去是彈琴不是捲動 */
+.drill-kbd .kbd { height: 132px; }
+
+/* ---------- 指板找音 ---------- */
+.fret-ask { display: flex; align-items: baseline; justify-content: center; gap: 10px; margin: 8px 0 16px; font-size: 18px; }
+.fret-ask strong { font-family: var(--font-score); font-size: 44px; line-height: 1.2; color: var(--accent-text); }
+.fret-board { display: grid; max-width: 720px; margin: 0 auto; }
+.fret-row { display: contents; }
+.fret-num { padding-bottom: 4px; text-align: center; font-size: 13px; color: var(--sc-ink2); }
+.fret-string { display: flex; align-items: center; gap: 6px; padding-right: 10px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.fret-string small { font-size: 13px; font-weight: 400; color: var(--sc-ink2); }
+.fret-row[data-asked] .fret-string, .fret-row[data-asked] .fret-string small { color: var(--accent-text); }
+.fret-cell {
+  position: relative; display: grid; place-items: center; min-width: 0; height: 48px; padding: 0; border: 0;
+  border-right: 2px solid var(--sc-rule); background: linear-gradient(var(--sc-ink2), var(--sc-ink2)) center / 100% var(--string-w, 1px) no-repeat;
+  color: var(--sc-ink); touch-action: manipulation;
+}
+.fret-cell.open { border-right: 6px solid var(--sc-ink); }
+.fret-cell:hover { background-color: var(--sc-hl); }
+.fret-cell:focus-visible { z-index: 1; }
+.fret-cell span {
+  display: grid; place-items: center; min-width: 34px; height: 34px; padding: 0 4px; border-radius: 17px;
+  background: var(--sc-paper); border: 2px solid currentColor; font-size: 14px; font-weight: 700;
+}
+.fret-cell.ok { color: var(--sc-v-ok); }
+.fret-cell.target { color: var(--sc-blue); }
+.fret-cell.wrong { color: var(--sc-v-miss); }
+
+/* ---------- 打拍子 ---------- */
+.tap-speed { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 0 0 8px; }
+.tap-speed label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.tap-speed small { color: var(--sc-ink2); font-variant-numeric: tabular-nums; }
+.tap-beats { display: flex; justify-content: center; gap: 14px; margin: 8px 0 16px; }
+.tap-beats span {
+  display: grid; place-items: center; width: 44px; height: 44px; border: 2px solid var(--sc-ghost); border-radius: 50%;
+  font-family: var(--font-score); font-size: 20px; font-weight: 700; color: var(--sc-ink2);
+}
+.tap-beats span[data-on] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.tap-beats[data-count='in'] span[data-on] { background: transparent; color: var(--accent-text); }
+.tap-pattern { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tap-pattern.strum { grid-template-columns: minmax(0, 1fr); max-width: 640px; margin: 0 auto; }
+.bar-staff { aspect-ratio: 360 / 84; }
+.bar-staff svg { display: block; width: 100%; height: 100%; }
+.tap-marks { position: relative; height: 24px; font-size: 14px; font-weight: 700; line-height: 24px; }
+.tap-marks[data-on] { background: var(--sc-hl); }
+.tap-marks span { position: absolute; transform: translateX(-50%); }
+.tap-marks [data-v='onTime'] { color: var(--sc-v-ok); }
+.tap-marks [data-v='early'] { color: var(--sc-v-early); }
+.tap-marks [data-v='late'] { color: var(--sc-v-late); }
+.tap-marks [data-v='missed'] { color: var(--sc-v-miss); }
+.strum-row { display: grid; padding-bottom: 8px; }
+.strum-row span { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+.strum-row svg { width: 100%; max-width: 38px; height: 60px; fill: none; stroke: var(--sc-ink); stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+.strum-row [data-stroke='-'] svg { stroke: var(--sc-ghost); stroke-width: 2; }
+.strum-row [data-stroke='X'] svg { stroke: var(--accent-text); }
+.strum-row small { font-size: 13px; line-height: 1.4; color: var(--sc-ink2); }
+.strum-row [data-beat] small { font-size: 16px; font-weight: 700; color: var(--sc-ink); }
+.tap-pad {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; max-width: 480px; height: 132px; margin: 0 auto;
+  border: 0; background: var(--accent); color: var(--on-accent); font-family: var(--font-score); font-size: 36px; font-weight: 700; line-height: 1.2;
+  touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.tap-pad small { font-family: var(--font-ui); font-size: 14px; font-weight: 400; }
+.tap-pad.hit { animation: tap-hit 0.12s ease-out; }
+@keyframes tap-hit { from { transform: scale(0.97); filter: brightness(1.25); } }
+
+/* ---------- 結果 ---------- */
+.drill-done { padding: 8px 0 16px; text-align: center; }
+.drill-score { margin: 0; line-height: 1.1; }
+.drill-score strong { font-family: var(--font-score); font-size: 72px; font-variant-numeric: tabular-nums; color: var(--accent-text); }
+.drill-score span { margin-left: 6px; font-size: 20px; }
+.drill-best { margin: 4px 0 20px; font-size: 16px; }
+.drill-stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 28px; margin: 0 0 20px; }
+.drill-stats dt { font-size: 14px; color: var(--sc-ink2); }
+.drill-stats dd { margin: 0; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.drill-missed h2 { margin: 0 0 8px; font-size: 18px; }
+.drill-missed ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 20px; margin: 0 0 16px; padding: 0; list-style: none; }
+.drill-missed li { display: flex; align-items: baseline; gap: 6px; font-size: 14px; color: var(--sc-ink2); }
+.drill-missed strong { font-size: 18px; color: var(--sc-ink); }
+.drill-advice { max-width: 34em; margin: 0 auto; line-height: 1.7; }
+
+@media (max-width: 640px) {
+  .drills-head h1 { font-size: 26px; }
+  .drills-group a { flex-wrap: wrap; gap: 0 10px; }
+  .drills-level { flex-basis: calc(100% - 42px); }
+  .drills-best { flex: 1 1 100%; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; gap: 0 14px; padding-left: 42px; }
+  .drill-head h1 { font-size: 22px; }
+  .drill-head small { display: block; margin: 0; font-size: 15px; }
+  .drill-say { font-size: 16px; }
+  .drill-actions .btn { flex: 1 1 100%; }
+  .note-staff { height: 170px; }
+  .note-staff.grand { height: 250px; }
+  .drill-kbd .kbd { width: 1508px; height: 170px; touch-action: none; }
+  .drill-kbd .kbd-legend { display: none; }
+  .drill-kbd .kbd-hint { display: none; }
+  .tap-pattern { grid-template-columns: minmax(0, 1fr); row-gap: 8px; }
+  .fret-ask strong { font-size: 38px; }
+}

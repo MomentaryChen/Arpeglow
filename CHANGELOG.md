@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **`pnpm lint` checks the code with ESLint**, and CI runs it after the build. One `eslint.config.js` at the root covers `web`, `server`, `mobile` and the shared packages with correctness rules only (no formatting). Calling a React hook conditionally is an error; `react-hooks/exhaustive-deps` is a warning, because adding dependencies changes when audio and animation effects run.
+- **Two-minute drills that need no song** (「小練習」, `/drills`), different for each instrument. Piano opens them from the home page, guitar and ukulele from the practice page (`/chords`).
+  - **Piano:** 「認音」 (note reading) shows one note at a time, from C4–C5 up to ledger lines and accidentals, answered on a MIDI piano, the on-screen keyboard or the computer keyboard. Missed notes come back more often. 「打拍子」 (rhythm tapping) has two-bar rhythms in notation, from quarter notes to 16ths.
+  - **Guitar and ukulele:** strum patterns as down / up arrows, tapped to a metronome (ukulele adds the island strum and chucks), and finding notes on the neck, starting with the roots on strings 6 and 5 for guitar and the melody strings for ukulele.
+  - Taps come from the space bar, a button or a MIDI key and are judged on time, early or late. The microphone is never opened, so a real guitar or ukulele is not heard.
+  - Best results stay in this browser (`yt2midi.drills`); they are not synced or sent to the server. The on-screen and computer keyboards keep a separate best, as a trial.
 
 ## [4.0.0] - 2026-12-24
 

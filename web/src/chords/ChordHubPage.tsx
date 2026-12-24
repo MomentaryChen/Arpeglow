@@ -135,6 +135,8 @@ export function ChordHubPage({ profile }: { profile: InstrumentProfile }) {
         </div>
       )}
 
+      {kind && <DrillsCard instrument={kind} />}
+
       {/* 還沒有譜：到找譜用歌名找（有最近練過的曲子就帶它的歌名，例如想找另一個版本或 TAB） */}
       <p className="hub-find-hint" data-testid="hub-find-hint">
         還沒有譜？<Link to={findUrl('')}>用歌名找譜</Link>
@@ -323,6 +325,23 @@ function TabPathCard({ variant }: { variant: 'pair' | 'mini' }) {
         </Link>
         <Link to="/tab" className="btn lg">
           開自己的譜
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+/** 小練習（/drills）：不用先選歌，兩分鐘練刷法或指板。兩把琴一樣是次要的小紙，內容照樂器 */
+function DrillsCard({ instrument }: { instrument: 'guitar' | 'ukulele' }) {
+  return (
+    <section className="practice-tab-mini" aria-labelledby="drills-title" data-testid="practice-path-drills">
+      <div className="practice-tab-mini-body">
+        <h2 id="drills-title">小練習</h2>
+        <p>{instrument === 'ukulele' ? '唱歌前先練兩分鐘：把刷法拍穩，認四根弦上的音。' : '還沒決定彈哪首？先練兩分鐘的刷弦拍子，或在指板上找音。'}</p>
+      </div>
+      <div className="practice-tab-mini-actions">
+        <Link to="/drills" className="btn">
+          選一個練習
         </Link>
       </div>
     </section>

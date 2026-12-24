@@ -404,6 +404,10 @@ export function PrivacyPage({ config }: { config: SiteConfig }) {
           節奏模式用麥克風聽你彈時，聲音只在這台裝置上即時分析，不錄成檔案、不存、不上傳。
         </li>
         <li>
+          <strong>小練習（/drills）的本機資料</strong>：每個練習、每一級的最佳成績（分數、平均作答時間、練完的時間，與用接上的琴還是螢幕鍵盤、選的速度），最近 60 次成績，以及還不熟的音，存在 localStorage 的{' '}
+          <code>yt2midi.drills</code>。只在這台裝置，登入時也不會同步，不會傳送到伺服器。小練習不使用麥克風。
+        </li>
+        <li>
           <strong>成績的筆數上限</strong>：節奏模式的成績（<code>yt2midi.pianoRhythmScores</code>）與吉他、烏克麗麗等待模式的成績（<code>yt2midi.stringWaitScores</code>）在每台裝置上都是每一把琴各留最近 100 筆（登入時，帳號裡兩種成績各保留最近 5,000 筆、段落熟練度最近 1,000 份）：
           鋼琴、吉他、烏克麗麗分開計算，超過時只刪那把琴最舊的一筆；沒有記樂器的舊成績算鋼琴。
         </li>

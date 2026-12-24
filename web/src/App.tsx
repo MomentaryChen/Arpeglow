@@ -53,6 +53,7 @@ const FindSheetsPage = lazyPage(() => import('./chords/FindSheetsPage').then((m)
 const ChordPlayPage = lazyPage(() => import('./chords/ChordPlayPage'));
 const TunerPage = lazyPage(() => import('./tuner/TunerPage'));
 const TabPracticePage = lazyPage(() => import('./tab/TabPracticePage'));
+const DrillsPage = lazyPage(() => import('./drills/DrillsPage'));
 // 帳號頁（選用登入）：只有登入的人會打開
 const AccountPage = lazyPage(() => import('./account/AccountPage'));
 // 吉他、烏克麗麗首頁的「最近看過」：讀 IndexedDB，另外打包
@@ -217,6 +218,10 @@ function PublicApp() {
     ) : path === '/tuner' ? (
       <Loading label="載入調音器…">
         <TunerPage />
+      </Loading>
+    ) : path === '/drills' ? (
+      <Loading label="載入小練習…">
+        <DrillsPage />
       </Loading>
     ) : path === '/account' ? (
       <Loading label="載入帳號…">
