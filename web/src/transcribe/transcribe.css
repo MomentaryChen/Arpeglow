@@ -1,0 +1,220 @@
+/* 音檔轉 MIDI（/transcribe）的三個畫面：選音檔、結果、修正。
+   外觀跟鋼琴練習的歌曲頁同一套（pianoFlow.css、pianoLibrary.css 的 pf-*）：桌面上的譜紙，只用 --sc-* 變數。
+   只放這一頁自己的東西；.dropzone、.credits、.badge-beta 這些跟 TAB 指彈共用的在 styles.css */
+.tx-page [hidden] { display: none !important; }
+.tx-page.on-desk { padding-top: 12px; }
+.tx-page :is(h1, h2) { font-family: var(--pf-serif); color: var(--sc-ink); }
+.tx-page h1:focus { outline: none; }
+.tx-hint { font-size: 14px; line-height: 1.55; color: var(--sc-ink2); }
+.tx-page .muted { color: var(--sc-ink2); }
+.tx-page .btn, .tx-page .btn.lg { min-height: 46px; border: 1px solid var(--sc-rule); border-radius: 0; background: var(--sc-paper); color: var(--sc-ink); font-size: 15px; white-space: normal; }
+.tx-page .btn:hover:not(:disabled) { background: var(--sc-hl); }
+.tx-page .btn.primary { background: var(--sc-inst); border-color: var(--sc-inst); color: var(--sc-onhead); }
+.tx-page .btn.primary:hover:not(:disabled) { background: var(--sc-inst); filter: brightness(1.08); }
+.tx-page .ghost { min-height: 44px; border: 1px solid var(--sc-rule); border-radius: 0; background: none; color: var(--sc-ink); }
+.tx-page .badge-beta { background: none; border: 1px solid currentColor; color: inherit; font-family: var(--font-ui, inherit); }
+.tx-page .error { border-radius: 0; }
+
+/* ---------- 步驟 ---------- */
+.tx-steps { display: flex; gap: 6px 22px; margin: 0 0 10px; padding: 0; list-style: none; font-size: 15px; color: var(--sc-ink); }
+.tx-steps li { display: flex; align-items: center; gap: 7px; min-height: 28px; border-bottom: 2px solid transparent; }
+.tx-steps li span { font-variant-numeric: tabular-nums; }
+.tx-steps li[aria-current] { border-color: currentColor; font-weight: 700; }
+
+/* ---------- 單選、多選的格子（歌曲頁裡的已經有樣子，這裡補選音檔畫面） ---------- */
+.tx-page .toggle-group { max-width: 100%; box-sizing: border-box; padding: 0; gap: 0; border: 1px solid var(--sc-rule); background: none; }
+.tx-page .toggle-group label { position: relative; flex: 1; justify-content: center; min-height: 46px; min-width: 0; box-sizing: border-box; padding: 4px 12px; font-size: 15px; font-weight: 600; line-height: 1.3; text-align: center; white-space: normal; touch-action: manipulation; }
+.tx-page .toggle-group label + label { border-left: 1px solid var(--sc-rule); }
+.tx-page .toggle-group label:has(input:checked) { background: var(--sc-inst); color: var(--sc-onhead); box-shadow: none; }
+.tx-page .toggle-group label:has(input:focus-visible) { outline: 3px solid var(--sc-blue); outline-offset: 2px; z-index: 1; }
+.tx-page .toggle-group label:has(input:disabled) { opacity: 0.55; cursor: not-allowed; }
+.tx-page .toggle-group input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+
+/* ---------- 1 選音檔 ---------- */
+.tx-page .tx-head { margin-bottom: 14px; }
+.tx-page .tx-head h1 { margin: 0 0 4px; font-size: 32px; line-height: 1.25; }
+.tx-page .tx-head p { color: var(--sc-ink); font-size: 15px; line-height: 1.6; }
+.tx-choose { display: flex; flex-direction: column; gap: 14px; }
+.tx-choose > .pf-sheet { margin: 0; padding: 18px 20px; }
+/* 轉譜時進度排最上面：錄影片聲音的卡片很高，按下停止後不用往下找 */
+.tx-choose.is-busy .tx-file { order: -1; }
+.tx-kept { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
+.tx-kept p { flex: 1 1 220px; min-width: 0; margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.tx-kept strong { font-family: var(--pf-serif); font-size: 20px; overflow-wrap: anywhere; }
+.tx-kept span { font-size: 15px; color: var(--sc-ink2); }
+
+.tx-page .dropzone { padding: 30px 16px; border: 2px dashed var(--sc-rule); background: var(--sc-paper); color: var(--sc-ink); }
+.tx-page .dropzone:is(:hover, .over):not(.busy) { border-color: var(--sc-inst); background: var(--sc-hl); }
+.tx-page .dropzone:focus-visible { outline: 3px solid var(--sc-blue); outline-offset: 2px; }
+.tx-page .dropzone.busy { opacity: 1; }
+.tx-page .dropzone .main { font-size: 18px; overflow-wrap: anywhere; }
+.tx-page .dropzone .main u { color: var(--sc-inst); }
+.tx-page .dropzone.has-file { padding: 16px; }
+.tx-file-side { display: flex; flex-direction: column; gap: 16px; margin-top: 16px; }
+.tx-example { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+.tx-source { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+.tx-label { font-size: 15px; font-weight: 600; color: var(--sc-ink); }
+.tx-choose .tx-source .toggle-group label { flex: 1 0 auto; }
+.tx-source .tx-hint { flex: 1 1 260px; }
+
+.progress-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin-top: 14px; font-size: 15px; }
+.progress { flex: 1 1 140px; height: 10px; background: var(--sc-ghost); overflow: hidden; position: relative; }
+.progress > div { height: 100%; background: var(--sc-inst); transition: width 0.2s; }
+.progress > div.indeterminate { width: 30%; position: absolute; animation: tx-indeterminate 1.2s ease-in-out infinite; }
+@keyframes tx-indeterminate { from { left: -30%; } to { left: 100%; } }
+
+.tx-legal { font-size: 14px; line-height: 1.7; }
+.tx-legal p { margin: 0 0 8px; color: var(--sc-ink2); }
+.tx-legal p:last-child { margin: 0; }
+.tx-legal .tx-privacy { color: var(--sc-ink); font-weight: 600; }
+.tx-legal a { color: var(--sc-blue); }
+
+/* 錄下 YouTube 影片的聲音：播放器照原樣嵌入，只限制外框寬度 */
+.tx-page .yt-capture { border: 0; }
+.yt-capture-title { margin: 0 0 12px; font-size: 20px; line-height: 1.4; overflow-wrap: anywhere; }
+.yt-capture .player { max-width: 640px; }
+.yt-capture-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin: 14px 0 6px; }
+.yt-capture-rec { font-weight: 600; color: var(--sc-red); font-variant-numeric: tabular-nums; }
+.yt-capture > p.muted { margin: 6px 0 0; font-size: 14px; line-height: 1.7; }
+.yt-capture .link-btn { font-size: inherit; color: var(--sc-blue); }
+.yt-mic-dialog { max-width: 520px; }
+/* 影片在左、錄音鈕在右：不用捲動就按得到「開始錄音」 */
+@media (min-width: 700px) {
+  .tx-page .yt-capture { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); column-gap: 22px; align-content: start; }
+  .yt-capture > * { grid-column: 2; }
+  .yt-capture > .yt-capture-title { grid-column: 1 / -1; }
+  .yt-capture > .player { grid-column: 1; grid-row: 2 / span 9; align-self: start; width: 100%; }
+  .yt-capture-actions { margin-top: 0; grid-row: 2; }
+}
+.yt-link-form { display: flex; flex-direction: column; gap: 10px; }
+.yt-link-form > label { font-size: 17px; font-weight: 700; }
+.yt-link-row { display: flex; gap: 8px; min-width: 0; }
+.yt-link-row .pf-btn { flex: none; }
+.yt-link-row input { flex: 1; min-width: 0; min-height: 48px; box-sizing: border-box; padding: 0 14px; font: inherit; font-size: 16px; color: var(--sc-ink); background: var(--sc-paper); border: 1px solid var(--sc-rule); border-radius: 0; }
+.yt-link-row input::placeholder { color: var(--sc-ink2); opacity: 1; }
+.yt-link-row input[aria-invalid='true'] { border-color: var(--sc-red); }
+/* 還沒同意就開了 /transcribe?yt=：先同意才嵌入影片 */
+.yt-consent h2 { margin: 0 0 8px; font-size: 22px; }
+.yt-consent p { line-height: 1.7; overflow-wrap: anywhere; }
+.yt-consent ul { padding-left: 20px; line-height: 1.8; }
+.yt-consent a { color: var(--sc-blue); }
+.yt-consent-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 8px; }
+
+/* ---------- 2 結果、3 修正：左邊一張紙，右邊試聽 ---------- */
+.tx-page .tx-work { gap: 14px; }
+.tx-page .tx-back { display: inline-flex; align-items: center; gap: 4px; flex: 1 0 100%; min-height: 44px; margin: -8px 0 -6px -8px; padding: 0 8px; border: 0; background: none; color: var(--sc-ink); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; touch-action: manipulation; }
+.tx-page .tx-back:hover { background: var(--sc-hl); }
+.tx-page .pf-song-name .tx-count { color: var(--sc-ink); font-weight: 600; }
+.tx-warn { margin: 12px 0 0; padding-left: 12px; border-left: 4px solid var(--sc-inst); font-size: 15px; line-height: 1.6; color: var(--sc-ink); }
+.tx-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+.tx-actions > :is(.tx-go, .tx-warn) { grid-column: 1 / -1; margin: 0; }
+.tx-page .tx-actions .tx-go { min-height: 60px; font-size: 18px; }
+.tx-page .tx-second { padding: 0 8px; }
+.tx-copyright { grid-column: 1 / -1; margin: 0; font-size: 14px; line-height: 1.6; color: var(--sc-ink2); }
+.tx-took { margin: 10px 0 0; }
+
+.tx-page .tx-listen .pf-song-tools { gap: 8px 12px; }
+.tx-page .tx-listen .toggle-group { flex: none; }
+.tx-page .tx-listen .toggle-group label { flex: none; padding: 0 12px; }
+.tx-vol { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 15px; }
+/* 線細，但整條 44px 高都能按（跟歌曲頁的進度條一樣） */
+.tx-page .tx-vol .vol-slider {
+  --midi: var(--sc-inst); box-sizing: border-box; width: 92px; height: 44px; padding: 19px 0; border-radius: 0;
+  background-image: linear-gradient(to right, var(--sc-inst) var(--pct, 100%), var(--sc-ghost) var(--pct, 100%)); background-origin: content-box; background-clip: content-box; background-repeat: no-repeat;
+}
+.tx-page .tx-vol .vol-slider::-webkit-slider-thumb { width: 22px; height: 22px; border: 2px solid var(--sc-paper); background: var(--sc-inst); box-shadow: none; }
+.tx-note, .tx-preview { margin: 0 0 10px; font-size: 14px; line-height: 1.6; color: var(--sc-ink2); }
+.tx-stage > .tx-note { margin: 10px 0 0; }
+.tx-preview { padding: 8px 12px; background: var(--sc-hl); color: var(--sc-ink); font-size: 15px; font-weight: 600; }
+/* 只聽：譜不用縮放。改音符時卷簾要放大才點得準，留著 */
+.tx-page .tx-stage .staff .roll-zoom { display: none; }
+.tx-page .tx-stage .staff .roll-tools { padding: 8px 10px; }
+/* 只聽：指板下面「彈對、按錯」的說明用不到 */
+.tx-page .tx-stage .fretboard-legend { display: none; }
+.tx-stage .roll + .roll { margin-top: 8px; }
+.roll-edit { display: inline-flex; align-items: center; gap: 6px; }
+.roll-edit button { min-height: 44px; padding: 0 16px; border: 1px solid var(--sc-rule); background: var(--sc-paper); color: var(--sc-ink); font: inherit; font-weight: 600; cursor: pointer; touch-action: manipulation; }
+.roll-edit button:hover:not(:disabled) { background: var(--sc-hl); }
+.roll-edit button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* 修正 */
+.tx-page .tx-fix-head { padding-bottom: 0; }
+.tx-page .tx-fix-head .pf-song-head { flex-wrap: nowrap; }
+.tx-page .tx-fix-head .pf-song-name { flex: 1 1 0; }
+.tx-page .tx-fix-head .pf-song-name p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.tx-tabs { display: flex; margin: 12px -20px 0; border-top: 1px solid var(--sc-rule); }
+.tx-tabs button { flex: 1 1 auto; min-height: 48px; padding: 0 4px; border: 0; border-bottom: 4px solid transparent; background: none; color: var(--sc-ink); font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; touch-action: manipulation; }
+.tx-tabs button:hover { background: var(--sc-hl); }
+.tx-tabs button[aria-selected='true'] { border-color: var(--sc-inst); background: var(--sc-hl); }
+.tx-tabs button:focus-visible { outline-offset: -3px; }
+.tx-page .tx-fix-body { min-width: 0; padding: 16px 20px 20px; }
+.tx-panel { font-size: 15px; line-height: 1.6; }
+.tx-panel > p { margin: 0 0 12px; }
+.tx-panel > p:last-child { margin: 0; }
+.tx-panel > .tx-warn { margin-bottom: 14px; }
+.tx-panel .tx-source { flex-direction: column; align-items: stretch; margin-bottom: 14px; }
+.tx-panel .tx-source .tx-hint { flex: none; }
+.tx-panel .slider { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; margin: 0 0 12px; }
+.tx-panel .slider-label { font-weight: 600; }
+.tx-panel .slider-value { font-variant-numeric: tabular-nums; }
+.tx-panel .slider input { grid-column: 1 / -1; width: 100%; height: 44px; margin: 0; accent-color: var(--sc-inst); }
+.tx-panel .slider .tx-hint { grid-column: 1 / -1; }
+.tx-check { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; margin: 0 0 12px; cursor: pointer; font-weight: 600; }
+.tx-check > input, .ai-fix .check input, .ai-fix-list input { flex: none; width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--sc-inst); }
+.tx-check .tx-hint { display: block; font-weight: 400; }
+.tx-bpm { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 14px; }
+.tx-bpm label { font-weight: 600; }
+.tx-bpm input { width: 76px; min-height: 46px; box-sizing: border-box; padding: 0 4px; border: solid var(--sc-rule); border-width: 0 1px; border-radius: 0; background: var(--sc-paper); color: var(--sc-ink); font: inherit; font-size: 18px; text-align: center; font-variant-numeric: tabular-nums; appearance: textfield; -moz-appearance: textfield; }
+.tx-bpm input::-webkit-inner-spin-button { appearance: none; -webkit-appearance: none; }
+.tx-panel > .pf-btn { margin-bottom: 14px; }
+.ai-fix .check { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 4px 10px; min-height: 44px; font-size: 15px; cursor: pointer; }
+.ai-fix a { color: var(--sc-blue); }
+
+/* 兩欄：電腦、平板橫放，還有手機橫放（矮，上下排會看不到譜） */
+@media (min-width: 1000px), (min-width: 700px) and (max-height: 500px) {
+  .tx-page .tx-work { grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .tx-page .tx-work > .pf-song-side, .tx-page .tx-work > .tx-fix-body { grid-column: 1; }
+  .tx-page .tx-listen { grid-column: 2; grid-row: 1 / span 2; }
+  /* 面板很長時，試聽留在畫面上 */
+  .tx-page [data-testid='tx-result'][hidden] ~ .tx-listen { position: sticky; top: 12px; }
+  .tx-page[data-step='fix'] .tx-work { row-gap: 0; }
+}
+@media (max-width: 600px) {
+  .tx-page .tx-head h1 { font-size: 27px; }
+  .tx-choose > .pf-sheet { padding: 14px; }
+  .tx-page .dropzone { padding: 20px 12px; }
+  .tx-source .toggle-group { width: 100%; }
+  .tx-choose .tx-source .toggle-group label { flex: 1 1 0; }
+  .tx-page .tx-listen .pf-song-player { flex-basis: 100%; }
+  .tx-page .tx-listen .toggle-group { flex: 1 1 auto; }
+  .tx-page .tx-listen .toggle-group label { flex: 1; padding: 0 6px; }
+  .tx-vol { order: 1; flex: 1 1 100%; }
+  .tx-page .tx-vol .vol-slider { flex: 1; }
+  /* 面板接在譜的下面：先讓鍵盤，調的時候才看得到譜 */
+  .tx-page[data-step='fix'] .tx-stage .kbd-scroll { display: none; }
+  .tx-tabs { margin: 10px -14px 0; }
+  .tx-tabs button { font-size: 15px; }
+  .tx-page .tx-fix-body { padding: 14px; }
+}
+/* 手機橫放 */
+@media (max-height: 500px) and (min-width: 601px) {
+  .tx-page.on-desk { padding-top: 6px; }
+  .tx-steps { margin-bottom: 6px; font-size: 14px; }
+  .tx-page .tx-head { margin-bottom: 8px; }
+  .tx-page .tx-head h1 { font-size: 22px; }
+  .tx-page .tx-head p { font-size: 14px; line-height: 1.45; }
+  .tx-file { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; }
+  .tx-file > :is(.progress-row, .error, .warn) { grid-column: 1 / -1; margin: 0; }
+  .tx-file-side { margin: 0; gap: 10px; }
+  .tx-choose > .pf-sheet { padding: 12px 16px; }
+  .tx-page .dropzone { padding: 10px; display: grid; align-content: center; }
+  .tx-page .dropzone .big { display: none; }
+  .tx-actions { gap: 8px; margin-top: 8px; }
+  .tx-page .tx-actions .tx-go { min-height: 50px; }
+  .tx-page .tx-back { margin-top: -4px; }
+  .tx-page .tx-vol .vol-slider { width: 64px; }
+}
+/* 小螢幕：TAB 下面那一行已經寫了第幾弦第幾格，指板不再佔一塊 */
+@media (max-width: 600px), (max-height: 500px) {
+  .tx-page .tx-stage .fretboard { display: none; }
+}

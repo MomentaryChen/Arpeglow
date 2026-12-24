@@ -6,6 +6,7 @@
  * 2. 「我的和弦譜」清單的譜名是 16px 粗體，而影片詳細面板（.sheet-bar）同 class 的標題維持 14px、600。
  */
 import { devices, expect, test, type Page } from '@playwright/test';
+import { chooseAudio, expectStep, fakeModel, openFix } from './transcribe-helpers';
 
 const PAGES = ['/', '/find', '/midi', '/chords', '/tuner', '/tab', '/tab?demo=1', '/transcribe', '/intro'];
 
@@ -31,6 +32,21 @@ for (const width of [360, 412]) {
           await expect(page.locator('main')).toBeVisible();
           await page.waitForLoadState('networkidle');
           expect(await overflow(page), `${path} 比畫面寬`).toBeLessThanOrEqual(0);
+        }
+      });
+
+      test(`${instrument} 模式：轉譜的結果與修正不會橫向捲動`, async ({ page }) => {
+        await noBackend(page);
+        await fakeModel(page);
+        await page.addInitScript((inst) => localStorage.setItem('yt2midi.instrument', inst), instrument);
+        await page.goto('/transcribe');
+        await chooseAudio(page);
+        await expectStep(page, '結果');
+        expect(await overflow(page), '結果比畫面寬').toBeLessThanOrEqual(0);
+        for (const tab of ['轉譜設定', '速度', 'AI 校正'] as const) {
+          if (tab === '轉譜設定') await openFix(page, tab);
+          else await page.getByRole('tab', { name: tab }).click();
+          expect(await overflow(page), `${tab}比畫面寬`).toBeLessThanOrEqual(0);
         }
       });
     }

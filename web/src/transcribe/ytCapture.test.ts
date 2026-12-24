@@ -1,6 +1,5 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hashBytes } from '@arpeglow/midi-core/songKey';
 import {
   displayMediaOptions,
   extensionForMime,
@@ -8,7 +7,6 @@ import {
   pickRecorderMime,
   RECORD_LIMIT_MARGIN_SEC,
   recordLimitSec,
-  ytPracticeKey,
 } from './ytCapture';
 
 test('錄音格式：優先 webm/opus，依序退回，都不支援就交給瀏覽器預設', () => {
@@ -39,14 +37,6 @@ test('經過時間 m:ss', () => {
   assert.equal(fmtElapsed(65), '1:05');
   assert.equal(fmtElapsed(597), '9:57');
   assert.equal(fmtElapsed(-3), '0:00');
-});
-
-test('練習紀錄識別碼：同一部影片每次都一樣，不同影片不同，與錄音內容無關', () => {
-  const a = ytPracticeKey('dQw4w9WgXcQ');
-  assert.equal(a, ytPracticeKey('dQw4w9WgXcQ'));
-  assert.notEqual(a, ytPracticeKey('aaaaaaaaaaa'));
-  assert.equal(a, hashBytes(new TextEncoder().encode('youtube:dQw4w9WgXcQ')));
-  assert.match(a, /^[0-9a-f]{32}$/);
 });
 
 test('分享選項：關掉通話音訊處理、建議目前分頁、不要整台電腦的聲音', () => {

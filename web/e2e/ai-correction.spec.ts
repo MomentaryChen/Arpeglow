@@ -1,39 +1,24 @@
 /**
- * 轉譜頁的「AI 校正」。一律無視窗。
- * 不跑真的模型：轉譜 worker 換成回固定結果的假 worker（通訊協定見 engine.ts 的 WorkerRequest / WorkerResponse），
+ * 轉譜頁「修正」裡的「AI 校正」。一律無視窗。
+ * 不跑真的模型：轉譜 worker 換成假的（transcribe-helpers.ts），
  * AI 服務的網址用 route 攔下來回假的回覆，不會連出去。
  * 設定 AI_SHOTS=<資料夾> 會順便存截圖。
  */
-import { expect, test, mockPianoApi, startAsPiano, wavFixture } from './piano-helpers';
+import { expect, test, mockPianoApi, startAsPiano } from './piano-helpers';
+import { chooseAudio, fakeModel, noteCount as count, openFix } from './transcribe-helpers';
 import type { Page } from '@playwright/test';
 
 const SHOTS = process.env.AI_SHOTS;
 const KEY = 'sk-ant-e2e-secret';
 
-/** 10 個清楚的音（最後一個當泛音刪掉），加一個太弱、沒過門檻的 G4 */
-const FAKE_WORKER = `
-const nFrames = 1100;
-const frames = () => {
-  const f = new Float32Array(nFrames * 88), o = new Float32Array(nFrames * 88);
-  const add = (t, p, on, e) => { o[t * 88 + p - 21] = on; for (let i = t; i < t + 40; i++) f[i * 88 + p - 21] = e; };
-  for (let i = 0; i < 9; i++) add(20 + i * 100, 60 + i, 0.9, 0.8);
-  add(20, 72, 0.9, 0.8);
-  add(960, 67, 0.6, 0.4);
-  return { frames: f, onsets: o, nFrames };
-};
-self.onmessage = (e) => {
-  if (e.data.type === 'load') self.postMessage({ type: 'loaded', backend: 'webgl' });
-  if (e.data.type === 'run') self.postMessage({ type: 'result', id: e.data.id, raw: frames() });
-};`;
-
 async function transcribe(page: Page) {
-  await page.route(/transcribe\.worker/, (r) => r.fulfill({ contentType: 'text/javascript', body: FAKE_WORKER }));
+  await fakeModel(page);
   await mockPianoApi(page);
   await startAsPiano(page);
   await page.goto('/transcribe');
-  await page.locator('.dropzone input[type=file]').setInputFiles({ name: 'my-song.wav', mimeType: 'audio/wav', buffer: wavFixture(13) });
-  await expect(page.locator('.result-bar .count')).toContainText('轉出 10 個音符');
-  await page.locator('.ai-fix > summary').click();
+  await chooseAudio(page);
+  await expect(count(page)).toHaveText('10 個音符');
+  await openFix(page, 'AI 校正');
 }
 
 /** 照 prompt 回一份修改：刪掉 C5、補上候選的 G4 */
@@ -50,7 +35,6 @@ function answer(prompt: string) {
 }
 
 const review = (page: Page) => page.getByRole('region', { name: 'AI 建議的修改' });
-const count = (page: Page) => page.locator('.result-bar .count');
 
 test('API key：直接呼叫 AI，試聽、取消一項、套用、還原；key 不存、不送到本站', async ({ page }) => {
   let prompt = '';
@@ -74,20 +58,28 @@ test('API key：直接呼叫 AI，試聽、取消一項、套用、還原；key 
 
   await expect(review(page)).toContainText('AI 建議刪 1 個、補 1 個音');
   expect(prompt).not.toContain('my-song');
-  await expect(page.getByText('下面播放的是 AI 校正後的音，還沒套用')).toBeVisible();
-  await expect(page.getByRole('button', { name: '編輯', exact: true })).toBeDisabled();
-  await expect(count(page)).toContainText('轉出 10 個音符');
+  await expect(page.getByText('現在播的是 AI 校正後的音，還沒套用')).toBeVisible();
+  // 還沒套用：音符數、「改音符」的卷簾、結果都還是原本的音
+  await expect(count(page)).toHaveText('10 個音符');
+  await page.getByRole('tab', { name: '改音符' }).click();
+  await expect(page.getByText('現在播的是 AI 校正後的音')).toHaveCount(0);
+  await page.getByRole('button', { name: '完成' }).click();
+  await expect(page.getByText('現在播的是 AI 校正後的音')).toHaveCount(0);
+  await expect(count(page)).toHaveText('10 個音符');
+  // 再回來：AI 的建議還在，不用重新送出
+  await openFix(page, 'AI 校正');
+  await expect(page.getByText('現在播的是 AI 校正後的音，還沒套用')).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/ai-correction-review.png`, fullPage: true });
 
   await review(page).getByRole('radio', { name: '聽校正前' }).check();
-  await expect(page.getByText('還沒套用', { exact: false }).filter({ hasText: '下面播放的' })).toHaveCount(0);
+  await expect(page.getByText('還沒套用', { exact: false }).filter({ hasText: '現在播的' })).toHaveCount(0);
   // 不要補的那個音，只套用刪除
   await review(page).getByRole('checkbox', { name: /G4/ }).uncheck();
   await review(page).getByRole('button', { name: '套用勾選的 1 項' }).click();
-  await expect(count(page)).toContainText('9 個音符（已修改）');
+  await expect(count(page)).toHaveText('9 個音符（已修改）');
   await expect(review(page)).toHaveCount(0);
   await page.getByRole('button', { name: '還原校正' }).click();
-  await expect(count(page)).toContainText('轉出 10 個音符');
+  await expect(count(page)).toHaveText('10 個音符');
 
   expect(leaked).toEqual([]);
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(KEY);
@@ -135,9 +127,10 @@ test('複製 prompt、貼回回覆：格式壞掉可以請 AI 重回，貼對了
   }
 
   // 起始門檻調低：候選的 G4 變成轉譜結果，舊的建議對不上了
-  await page.getByText('進階設定').click();
+  await page.getByRole('tab', { name: '轉譜設定' }).click();
   await page.locator('.slider input').first().fill('0.5');
-  await expect(count(page)).toContainText('轉出 11 個音符');
+  await expect(count(page)).toHaveText('11 個音符');
+  await page.getByRole('tab', { name: 'AI 校正' }).click();
   await expect(review(page)).toHaveCount(0);
   await box.fill(answer(prompt));
   await read.click();

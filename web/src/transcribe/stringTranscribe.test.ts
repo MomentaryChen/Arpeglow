@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { initialSource, remembersSource, stringKindOf, tabSongHref } from './stringTranscribe.ts';
+import { initialSource, remembersSource, stringKindOf, songHref } from './stringTranscribe.ts';
 
 describe('stringKindOf', () => {
   test('吉他、烏克麗麗是弦樂器；鋼琴不是', () => {
@@ -33,10 +33,11 @@ describe('remembersSource', () => {
   });
 });
 
-describe('tabSongHref', () => {
-  test('連到 TAB 練習的我的曲子，key 會編碼', () => {
-    assert.equal(tabSongHref('abc123'), '/tab?song=abc123');
-    assert.equal(tabSongHref('a b&c'), '/tab?song=a+b%26c');
-    assert.equal(new URLSearchParams(tabSongHref('a b&c').split('?')[1]).get('song'), 'a b&c');
+describe('songHref', () => {
+  test('鋼琴到練習、弦樂器到 TAB 指彈，key 會編碼', () => {
+    assert.equal(songHref(null, 'abc123'), '/midi?song=abc123');
+    assert.equal(songHref('guitar', 'abc123'), '/tab?song=abc123');
+    assert.equal(songHref('ukulele', 'a b&c'), '/tab?song=a+b%26c');
+    assert.equal(new URLSearchParams(songHref('ukulele', 'a b&c').split('?')[1]).get('song'), 'a b&c');
   });
 });

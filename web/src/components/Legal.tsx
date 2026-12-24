@@ -357,7 +357,7 @@ export function PrivacyPage({ config }: { config: SiteConfig }) {
           這些設定本身只存在這個瀏覽器，不會傳送到伺服器（使用紀錄裡記下的樂器見第 2 條）。
         </li>
         <li>
-          <strong>我的曲子</strong>：在鋼琴練習頁（/midi）開過的 MIDI 檔、錄下的彈奏，以及你在「音檔轉 MIDI」按下「存到我的曲子」的轉譜結果，存在瀏覽器的 IndexedDB（資料庫{' '}
+          <strong>我的曲子</strong>：在鋼琴練習頁（/midi）開過的 MIDI 檔、錄下的彈奏，以及你在「音檔轉 MIDI」按下「存到我的曲子並練習」的轉譜結果，存在瀏覽器的 IndexedDB（資料庫{' '}
           <code>yt2midi</code>），方便下次直接開啟，鋼琴練習頁與「TAB 指彈」都讀得到；可以在清單上逐首刪除，或清除瀏覽器的網站資料一次刪除。「我的曲子」的備份檔在你的裝置上產生，不會上傳到伺服器。
         </li>
         <li>

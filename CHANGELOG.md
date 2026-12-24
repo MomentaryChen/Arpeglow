@@ -32,6 +32,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Audio to MIDI (`/transcribe`) is three steps instead of one long page.** The browser's Back button goes back one step.
+  - **「選音檔」 (choose audio)** has the file, the example and the YouTube recording. Going back to it keeps the last result until you choose another file.
+  - **「結果」 (result)** is for listening: the staff (or the views you chose on the song page) on piano, TAB and the fretboard on guitar and ukulele. The save button is visible without scrolling on every screen size.
+  - **「修正」 (fix)** holds everything that changes the notes, in tabs next to the player: editing notes (piano), transcription settings, tempo and quantizing, and AI correction.
+  - **Practice moved off this page.** 「存到我的曲子並練習」 (save to my songs and practise) opens the song on `/midi` for piano, as it already did on `/tab` for guitar and ukulele. Scores made on the old page stay in the practice records under their own entry; they are not joined to the saved song.
+  - The page says why a song cannot be saved (storage blocked, or 200 songs saved) and still offers the download.
 - **The tuner opens on the strings of your instrument.** In ukulele mode it starts on the ukulele with the high G / low G you last chose, also when the stored tuning is the guitar's, and the other way round. Opening it changes nothing that is stored, chromatic mode is kept, and switching instrument on the tuner page switches the strings. In piano mode it still opens on the last tuning used.
 - **The score on the piano home page uses the height of the window.** Tall windows, such as a tablet held upright, show three larger systems of the same demo song instead of an empty area under the bar; 「開始練習」 (start practising) stays in the first screen.
 - **Transcription, my songs, the input chooser, the full score and the practice records use line icons instead of emoji.** Button names no longer contain the symbols, and the best score in a list is announced as 「最佳成績」 (best score).
@@ -74,6 +80,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A transcription is saved and downloaded at the pitch you hear.** A transpose set on another page was written into the MIDI file from `/transcribe` and then applied again when practising the saved song. The page now ignores it.
+- **「對齊節拍（量化）」 (align to beat) can be heard on `/transcribe`.** It used to change only the exported file.
 - **Line icons replace the remaining emoji** on `/chords/find` and in the notices of `/transcribe` and `/about`; the legend box on `/chords/find` has square corners like the rest of the site.
 - **Starting practice at the end of a song begins from the top.** After finishing a song, Start could open practice with nothing left to play.
 - **Unplugging a piano while keys are held lets them go.** A wrong key held at that moment stayed red, and a recorded note ran on until the recording stopped.

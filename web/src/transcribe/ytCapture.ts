@@ -4,7 +4,6 @@
  * 錄到的聲音只放在記憶體裡：不寫進 IndexedDB / localStorage，也不上傳；轉成 File 交給轉譜後就不再保留。
  * 匯入時不碰 DOM 全域，node 測試直接載得起來（錄音器只在呼叫時才用到瀏覽器 API）。
  */
-import { hashBytes } from '@arpeglow/midi-core/songKey';
 
 /** MediaRecorder 的格式偏好：webm/opus 最好（Chrome、Edge 都支援，decodeAudioData 也解得開） */
 export const RECORDER_MIME_TYPES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'];
@@ -35,14 +34,6 @@ export function recordLimitSec(maxDurationSec: number): number {
 export function fmtElapsed(sec: number): string {
   const s = Math.max(0, Math.floor(sec));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-}
-
-/**
- * 跟彈練習紀錄用的曲子識別碼：用影片 ID 算，不用錄到的檔案內容。
- * 同一部影片每次錄的位元組都不一樣，用影片 ID 才能讓重錄的紀錄歸在同一首。
- */
-export function ytPracticeKey(videoId: string): string {
-  return hashBytes(new TextEncoder().encode('youtube:' + videoId));
 }
 
 /** getDisplayMedia 的選項：關掉通話用的音訊處理（會把音樂當雜音削掉），並建議分享目前分頁 */
