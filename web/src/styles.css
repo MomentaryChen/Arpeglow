@@ -705,6 +705,8 @@ button.ghost { min-height: 44px; padding: 4px 12px; border: 1px solid var(--bord
 .yt-consent-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 
 /* 轉譜頁「影片裡的樂器」：一行放不下時整組換行，選項本身也可以換行（手機寬度） */
+.tx-example { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-top: 12px; }
+.tx-example .btn { min-height: 44px; }
 .tx-source { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 12px; }
 .tx-source .toggle-group { flex-wrap: wrap; }
 .progress-row { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 14px; }
