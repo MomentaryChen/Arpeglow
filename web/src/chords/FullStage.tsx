@@ -35,10 +35,10 @@ export function FullStage(props: StageProps & { title: string; onLine: (line: nu
   const rest = H - neckHeight(nw, strings) - (H < 480 ? 0 : 325);
   const nw2 = Math.round(top ? nw * 0.8 : Math.max(44, Math.min(nw * 0.62, (rest * 100) / neckHeight(100, strings))));
 
-  // 判定的字縮到放得進「現在」那一格（有的語言比較長）；2.8 是形狀、毫秒數與留白的寬度（em）
+  // 判定的字縮到放得進「現在」那一格（有的語言比較長）；3.2 是形狀、毫秒數與留白的寬度（em）
   const measure = useMeasure(root);
   const cell = top ? W / 2 : H < 480 ? Math.max(280, W * 0.36) / 2 : Math.max(240, W * 0.25);
-  const verdictMax = verdict ? cell / (measure(words[verdict.verdict]) + 2.8) : 0;
+  const verdictMax = verdict ? cell / (measure(words[verdict.verdict]) + 3.2) : 0;
 
   useBeatMarks(bus, root, { beatsPerBar, pattern, countInTotal });
   useFrame(bus, (f) => {
