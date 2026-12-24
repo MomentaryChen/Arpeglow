@@ -3,7 +3,7 @@ import { Link } from '../router';
 import { instrumentInfo } from '@arpeglow/midi-core/instrument';
 import { formatEdited } from '@arpeglow/midi-core/sheetText';
 import { groupRhythmScores, loadRhythmScores, scoresFor } from '../transcribe/rhythmScores';
-import { groupWaitScores, isFullRun, loadWaitScores, type WaitGroup, type WaitScore } from '../transcribe/waitScores';
+import { groupWaitScores, isFullRun, loadWaitScores, type WaitScore } from '../transcribe/waitScores';
 import { useSessions } from '../chords/PracticeHistory';
 import { instrumentSummary } from '../chords/practiceRecords';
 import { useCloudSynced, useSyncRevision } from '../sync/status';
