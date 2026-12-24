@@ -189,14 +189,15 @@ export default function Privacy({ config }: { config: SiteConfig }) {
           only in “Practice history” (/practice) when it is switched to that instrument. While you are not signed in, they are not sent to the server, and you do not need
           to agree to this policy first; when you are signed in, they sync to your account (see section 2). TAB and MIDI files opened recently (the file’s content, name,
           size and selected track, and the times it was added and last opened) are stored in IndexedDB (database <code>arpeglow-tab-files</code>), up to 20 of them; beyond
-          that, the one not opened for the longest time is deleted first. “Recent practice” on the practice page (/chords) reads this list and the chord play-along
-          practice history to list the songs you practised recently on the screen; it does not store them separately or upload them. Positions you changed with “Edit
+          that, the one not opened for the longest time is deleted first. The practice page (/chords) reads this list, “My songs” and the practice results
+          described above to arrange on the screen the songs to carry on with and how well you know them; it does not store this separately or upload it. Positions you changed with “Edit
           fingering” (the song’s identifier, the instrument and tuning, the method and transposition, the time and pitch of the note, which string and fret it was moved
           to, and the time of the last change) are stored in localStorage under <code>yt2midi.tabPlaces</code>, for up to 60 songs and 6,000 notes in total; beyond that,
           those not changed for the longest time are deleted first. They are only on this device and do not sync even when you are signed in; pressing “Reset all”
           deletes that set. Which lessons of the starter course you have completed (the lesson’s code, the time it was first completed, the best score and the practice
           mode) is stored in localStorage under <code>yt2midi.courseProgress</code>, in the same way for all three instruments; it is only on this device and does not sync
-          even when you are signed in. When rhythm mode listens to you through the microphone, the sound is only analysed live on this device; it is not recorded to a
+          even when you are signed in. The chord sheets, TAB files and lessons you pin on the song chooser (the code and the time it was pinned, up to 200 entries) are stored
+          under <code>yt2midi.shelfPins</code>, also only on this device and not synced. When rhythm mode listens to you through the microphone, the sound is only analysed live on this device; it is not recorded to a
           file, stored or uploaded.
         </li>
         <li>
