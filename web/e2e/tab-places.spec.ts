@@ -107,6 +107,7 @@ test('移調、換練法時不套，切回來就回來', async ({ page }) => {
 test('烏克麗麗換 4 弦（高音 G／低音 G）：各記各的', async ({ page }) => {
   await openDemo(page, 'ukulele');
   await expect(say(page)).toHaveText(/^2 弦空弦/);
+  await expect(entry(page)).toHaveText('改指法');
   await entry(page).click();
   await option(page, '3 弦 4 格').click();
   await esc(page);
@@ -118,6 +119,7 @@ test('烏克麗麗換 4 弦（高音 G／低音 G）：各記各的', async ({ p
   await strings('低音 G');
   await expect(page.locator('.tab-lane')).toHaveAttribute('data-tuning', 'low-g');
   await expect(say(page)).toHaveText(/^2 弦空弦/);
+  await expect(entry(page)).toHaveText('改指法');
   await strings('高音 G');
   await expect(say(page)).toHaveText(/^3 弦 4 格/);
 });
@@ -144,7 +146,15 @@ test('點 TAB 上的數字打開那個音；暫停時 Esc 一次退一層，練�
   await page.locator('.fretboard-cell.target').click();
   const bar = page.getByRole('group', { name: '跟彈練習' });
   await expect(bar).toContainText(/2 \/ 30 組/);
-  await page.waitForTimeout(1200); // 走到第 2 個音停下來
+  // 走到第 2 個音停下來：位置往前了，而且連續兩次讀到一樣
+  const seek = page.locator('.player-bar input[type="range"]').first();
+  let last = '0';
+  await expect.poll(async () => {
+    const now = await seek.inputValue();
+    const still = Number(now) > 0 && now === last;
+    last = now;
+    return still;
+  }, { intervals: [250] }).toBe(true);
   await play(page).click();
   await phase(page, 'pause');
   // 判定線上（停著等的第 2 個音）的 1 弦
@@ -218,5 +228,13 @@ for (const size of [{ width: 1280, height: 800 }, { width: 820, height: 1106 }, 
     expect(box.x + box.width).toBeLessThanOrEqual(size.width);
     expect(await dialog(page).locator('.tp-body').evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
     for (const b of await dialog(page).locator('button, label').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    // 暫停的那一條也一樣
+    await esc(page);
+    await expect(dialog(page)).toBeHidden();
+    await page.getByTestId('tab-start').click();
+    await phase(page, 'play');
+    await play(page).click();
+    await phase(page, 'pause');
+    expect((await entry(page).boundingBox())!.height).toBeGreaterThanOrEqual(44);
   });
 }
