@@ -12,18 +12,8 @@ import {
   type Edit,
   type ReplyError,
 } from '@arpeglow/midi-core/noteCorrection';
-import {
-  AI_ERROR_TEXT,
-  AiError,
-  askAi,
-  loadAiKey,
-  loadAiSettings,
-  providerOf,
-  PROVIDERS,
-  saveAiKey,
-  saveAiSettings,
-  type ProviderId,
-} from './aiProviders';
+import { AI_ERROR_TEXT, AiError, askAi } from './aiProviders';
+import AiServiceFields, { useAiService } from './AiServiceFields';
 import { findCandidates, onsetStrength } from './correctionCandidates';
 import type { Note, NoteParams, RawOutput } from './engine';
 import { fmtTime } from './MidiPreview';
@@ -256,44 +246,27 @@ interface ModeProps {
 }
 
 function KeyMode({ input, parts, promptOf, results, onResult }: ModeProps) {
-  const [settings, setSettings] = useState(loadAiSettings);
-  const provider = providerOf(settings.provider);
-  const [saved] = useState(() => loadAiKey(settings.provider));
-  const [key, setKey] = useState(saved.key);
-  const [remember, setRemember] = useState(saved.remembered);
+  const service = useAiService();
+  const { provider } = service;
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const ctrlRef = useRef<AbortController | null>(null);
   useEffect(() => () => ctrlRef.current?.abort(), []);
 
-  const model = settings.models[provider.id] ?? provider.defaultModel;
   const todo = parts.filter((p) => !results.has(p.part));
   const chars = todo.reduce((s, p) => s + promptOf(p).length, 0);
-
-  function chooseProvider(id: ProviderId) {
-    const s = { ...settings, provider: id };
-    setSettings(s);
-    saveAiSettings(s);
-    const k = loadAiKey(id);
-    setKey(k.key);
-    setRemember(k.remembered);
-    setError(null);
-  }
 
   async function run() {
     const ctrl = new AbortController();
     ctrlRef.current = ctrl;
-    // 瀏覽器自動填入、貼上時常帶空白
-    const k = key.trim();
-    saveAiKey(provider.id, k, remember);
-    saveAiSettings(settings);
+    const ai = service.save();
     setError(null);
     setRunning(true);
     const queue = [...todo];
     let failed: string | null = null;
     const worker = async () => {
       for (let p = queue.shift(); p; p = queue.shift()) {
-        const text = await askAi({ provider: provider.id, key: k, model: model.trim(), prompt: promptOf(p), signal: ctrl.signal });
+        const text = await askAi({ ...ai, prompt: promptOf(p), signal: ctrl.signal });
         if (ctrl.signal.aborted) return;
         const r = parseCorrectionReply(text, input, parts, p.part);
         if (r.ok) onResult(p.part, { edits: r.edits, skipped: r.skipped.length });
@@ -323,59 +296,12 @@ function KeyMode({ input, parts, promptOf, results, onResult }: ModeProps) {
       aria-label="用 API key 校正"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!running && key.trim() && model.trim() && todo.length) void run();
+        if (!running && service.ready && todo.length) void run();
       }}
     >
-      <label>
-        AI 服務
-        <select value={provider.id} disabled={running} onChange={(e) => chooseProvider(e.target.value as ProviderId)}>
-          {PROVIDERS.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        模型
-        <input
-          list={`ai-fix-models-${provider.id}`}
-          value={model}
-          disabled={running}
-          spellCheck={false}
-          onChange={(e) => setSettings({ ...settings, models: { ...settings.models, [provider.id]: e.target.value } })}
-        />
-        <datalist id={`ai-fix-models-${provider.id}`}>
-          {provider.models.map((m) => (
-            <option key={m} value={m} />
-          ))}
-        </datalist>
-      </label>
-      <label className="ai-fix-wide">
-        <span>
-          API key（
-          <a href={provider.keyUrl} target="_blank" rel="noreferrer">
-            到 {provider.label} 建立
-          </a>
-          ）
-        </span>
-        <input type="password" value={key} disabled={running} placeholder={provider.keyHint} autoComplete="off" spellCheck={false} onChange={(e) => setKey(e.target.value)} />
-      </label>
-      <label className="check ai-fix-wide">
-        <input
-          type="checkbox"
-          checked={remember}
-          disabled={running}
-          onChange={(e) => {
-            setRemember(e.target.checked);
-            // 取消記住要馬上清掉，不等下一次送出
-            if (!e.target.checked) saveAiKey(provider.id, key.trim(), false);
-          }}
-        />
-        記住這把 key<span className="muted small">存在這個瀏覽器裡，共用的電腦請不要勾。沒勾的話，重新整理就會忘記</span>
-      </label>
+      <AiServiceFields service={service} disabled={running} onSwitch={() => setError(null)} />
       <p className="muted small ai-fix-wide">
-        按下開始後，音符資料會從你的瀏覽器直接傳給 {provider.label}（不含錄音和曲名），費用算在你的帳戶。key 不會傳給本站。建議用設了額度上限的 key。
+        按下開始後，音符資料會從你的瀏覽器直接傳給 {provider.label}（由{provider.place}的 {provider.company} 營運，不含錄音和曲名），費用算在你的帳戶。key 不會傳給本站。建議用設了額度上限的 key。
         {todo.length > 0 && ` 這次要送 ${todo.length} 段，約 ${Math.max(1, Math.round(chars / 1000))} 千字元。`}
       </p>
       <div className="ai-fix-actions ai-fix-wide">
@@ -389,7 +315,7 @@ function KeyMode({ input, parts, promptOf, results, onResult }: ModeProps) {
             </button>
           </>
         ) : (
-          <button type="submit" className="btn primary" disabled={!key.trim() || !model.trim() || todo.length === 0}>
+          <button type="submit" className="btn primary" disabled={!service.ready || todo.length === 0}>
             {todo.length === 0 ? '已完成' : todo.length < parts.length ? '繼續剩下的段落' : '開始校正'}
           </button>
         )}
@@ -434,7 +360,7 @@ function PasteMode({ input, parts, promptOf, results, onResult }: ModeProps) {
   return (
     <div className="ai-fix-paste">
       <p className="muted small">
-        適合 Claude、ChatGPT、Gemini 等聊天訂閱。prompt 只有音符資料，沒有錄音和曲名；貼給哪個 AI，資料就會傳給它。
+        適合 Claude、ChatGPT、Gemini、智譜清言等聊天服務。prompt 只有音符資料，沒有錄音和曲名；貼給哪個 AI，資料就會傳給它。
         {parts.length > 1 && ` 這首比較長，分成 ${parts.length} 段，可以在同一個對話裡一段一段貼。`}
       </p>
       <ol>
