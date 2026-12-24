@@ -24,6 +24,8 @@ import { addMastery, loadMastery, masteryColor, masteryKey, masteryLevel, saveMa
 import type { PassEndHandler, PracticeState } from './PracticePanel';
 import { Icon } from '../components/Icon';
 import { onSyncApplied } from '../sync/status';
+import { logPractice } from '../practiceLog';
+import { usePracticeTimer } from '../practiceTimer';
 
 /** 自動加速的開關（隱私權政策會列出） */
 export const COACH_KEY = 'yt2midi.loopCoach';
@@ -68,6 +70,9 @@ export function usePracticeLoop({ notes, duration, timing, songKey, practice, lo
   const sig = useMemo(() => sectionSignature(sections), [sections]);
   const piano = practice.instrument === 'piano';
   const mode: MasteryMode = practice.mode === 'rhythm' ? 'rhythm' : 'wait';
+
+  // 每日目標的練習時間（practiceDays.ts）：跟彈中、沒有暫停才算
+  usePracticeTimer(practice.on && practice.running, practice.instrument);
 
   // ── 段落熟練度 ──
   const [cache, setCache] = useState<MasteryCache>({});
@@ -121,6 +126,13 @@ export function usePracticeLoop({ notes, duration, timing, songKey, practice, lo
 
   passRef.current = (p, reason, range) => {
     const rhythm = p instanceof RhythmPractice;
+    if (reason === 'end' && !range) logPractice((s) => s.recordPractice(practice.instrument, { runs: 1 }));
+    // 吉他、烏克麗麗：每一段最近一次的成績，只給「今天練什麼」用（只在這台裝置，不同步）
+    if (!piano && songKey && sections.length) {
+      const scores = sectionPassScores(sections, p.steps, passOutcomes(p, reason === 'loop' && range ? range.b : undefined), rhythm);
+      const run = { songKey, method: practice.method, mode: rhythm ? ('rhythm' as const) : ('wait' as const), sig, count: sections.length, scores };
+      if (scores.length) logPractice((s) => s.saveTabSpots(practice.instrument as 'guitar' | 'ukulele', run));
+    }
     // 試玩（螢幕鍵盤、電腦鍵盤彈的）不記段落熟練度；自動加速照樣判
     if (piano && sections.length && practice.counts()) {
       const scores = sectionPassScores(sections, p.steps, passOutcomes(p, reason === 'loop' && range ? range.b : undefined), rhythm);

@@ -26,6 +26,7 @@ import { tabFileStore, type TabFileKind, type TabFileMeta, type TabFileStore } f
 import { downloadFromCloud } from '../sync/hooks';
 import { onSyncApplied, useCloudSynced } from '../sync/status';
 import { recordOpen } from '../history/record';
+import { SPOT_PARAMS, spotFromSearch } from '../practiceSpot';
 import { StringTuningOverride, useUkuleleStrings } from '../ukuleleStrings';
 import { ukuleleOpen, type UkuleleStrings } from '@arpeglow/midi-core/tunings';
 import type { PrepareInstrument } from '../prepare/prepareState';
@@ -73,7 +74,7 @@ const SONG_PARAMS = ['demo', 'song', 'file'];
 /** 換了曲子：網址跟著換（不留瀏覽紀錄），重新整理後還是這一首。其他參數（例如開發用的 ?micmock）照留 */
 function replaceUrl(params: Record<string, string> | null) {
   const q = new URLSearchParams(location.search);
-  SONG_PARAMS.forEach((k) => q.delete(k));
+  [...SONG_PARAMS, ...SPOT_PARAMS].forEach((k) => q.delete(k));
   Object.entries(params ?? {}).forEach(([k, v]) => q.set(k, v));
   const search = q.toString();
   const next = `${location.pathname}${search ? `?${search}` : ''}`;
@@ -113,6 +114,12 @@ export default function TabPracticePage() {
   const { songs, available: libraryAvailable } = useSongList();
   const [libNotice, setLibNotice] = useState<string | null>(null);
   const bootOnce = useRef(false);
+  /** 從「今天練什麼」連過來：要練哪一段（practiceSpot.ts），只給網址指的那一首 */
+  const [spot] = useState(() => {
+    const at = spotFromSearch(location.search);
+    const q = new URLSearchParams(location.search);
+    return at && { at, id: q.get('song') ?? q.get('file') ?? 'demo' };
+  });
   const instName = instrument ? KIND_LABEL[instrument] : '';
 
   // 開始前準備：麥克風走音高那一路（micPitch，一次一個音），只有按了按鈕才開
@@ -665,6 +672,7 @@ export default function TabPracticePage() {
                     fixedMethod={fixedMethod}
                     fingeringFor={useFile ? fingeringFor : null}
                     stringStage={stage}
+                    spot={spot?.id === loaded.id ? spot.at : null}
                   />
                 </div>
                 </LaneBars.Provider>

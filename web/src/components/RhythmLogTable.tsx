@@ -8,7 +8,7 @@ import { Icon } from './Icon';
 
 export const RECENT_RUNS = 10;
 /** 跟 PracticePanel 的 LEVEL_TEXT 相同（不 import 那個大模組） */
-const LEVEL_TEXT: Record<RhythmScore['level'], string> = { loose: '寬鬆', standard: '標準', strict: '嚴格' };
+export const LEVEL_TEXT: Record<RhythmScore['level'], string> = { loose: '寬鬆', standard: '標準', strict: '嚴格' };
 
 export const pct = (x: number | null) => (x === null ? '—' : `${Math.round(x * 100)}%`);
 export const fmtDay = (ms: number) => new Date(ms).toLocaleDateString('zh-TW', { year: 'numeric', month: 'numeric', day: 'numeric' });

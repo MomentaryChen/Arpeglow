@@ -7,6 +7,8 @@ import { useCloudSynced, useSyncRevision } from '../sync/status';
 import { groupRhythmScores, loadRhythmScores, scoresFor } from '../transcribe/rhythmScores';
 import { RhythmLogTable } from './RhythmLogTable';
 import { StringPracticeLog } from './StringPracticeLog';
+import { PracticeToday } from './PracticeToday';
+import { pianoWaitSeries, ProgressCurve, rhythmSeries } from './ProgressCurve';
 import { Icon } from './Icon';
 
 const pct = (x: number | null) => (x === null ? '—' : `${Math.round(x * 100)}%`);
@@ -28,12 +30,24 @@ export function PracticeLogPage() {
 
 const SYNCED = ['rhythmScore'] as const;
 
+function usePianoRhythmGroups() {
+  const rev = useSyncRevision(SYNCED);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => groupRhythmScores(scoresFor(loadRhythmScores(), 'piano')), [rev]);
+}
+
+const NO_SONGS: SongSummary[] = [];
+/** 鋼琴的進步曲線：節奏模式在這台裝置，等待模式（songs）在伺服器 */
+function PianoCurve({ songs = NO_SONGS }: { songs?: SongSummary[] }) {
+  const groups = usePianoRhythmGroups();
+  const series = useMemo(() => [...pianoWaitSeries(songs), ...rhythmSeries(groups, 'piano')], [songs, groups]);
+  return <ProgressCurve series={series} />;
+}
+
 /** 鋼琴節奏模式的成績：讀瀏覽器裡的，不分練習人，也不需要先同意隱私權政策 */
 function PianoRhythmLog() {
   const synced = useCloudSynced();
-  const rev = useSyncRevision(SYNCED);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const groups = useMemo(() => groupRhythmScores(scoresFor(loadRhythmScores(), 'piano')), [rev]);
+  const groups = usePianoRhythmGroups();
   return (
     <div className="practice-log piano-rhythm-log" data-testid="piano-rhythm-log">
       <h2 className="string-log-title">「考」（節奏模式）</h2>
@@ -73,11 +87,16 @@ function PianoPracticeLog() {
     // players.list 變了（新增、改名、刪除）就重新讀
   }, [players.consented, players.list]);
 
+  const current = players.current;
+  const songs = useMemo(() => (data?.songs ?? []).filter((s) => s.playerId === current), [data, current]);
+
   if (players.consented === null) return <div className="empty">載入中…</div>;
   if (players.consented === false) {
     return (
       <section className="practice-log">
         <h1>練習紀錄</h1>
+        <PracticeToday instrument="piano" />
+        <PianoCurve />
         <p>
           到 <Link to="/midi">練習</Link> 開一首曲子，按「學（等待）」，練完會記下分數，這裡可以看每首曲子的進步。
         </p>
@@ -90,12 +109,12 @@ function PianoPracticeLog() {
     );
   }
 
-  const current = players.current;
-  const songs = (data?.songs ?? []).filter((s) => s.playerId === current);
 
   return (
     <section className="practice-log">
       <h1>練習紀錄</h1>
+      <PracticeToday instrument="piano" />
+      <PianoCurve songs={songs} />
       <p className="muted small">
         {synced ? (
           <>紀錄存在你的帳號，只有你看得到，在你登入的其他裝置上也看得到；會一直保留，直到你刪除練習人或帳號。</>

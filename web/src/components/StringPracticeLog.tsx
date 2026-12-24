@@ -8,6 +8,8 @@ import { useSessions } from '../chords/PracticeHistory';
 import { instrumentSummary } from '../chords/practiceRecords';
 import { useCloudSynced, useSyncRevision } from '../sync/status';
 import { Icon } from './Icon';
+import { PracticeToday } from './PracticeToday';
+import { chordSeries, ProgressCurve, rhythmSeries, waitSeries } from './ProgressCurve';
 import { fmtDay, fmtTime, methodLabel, pct, RECENT_RUNS, RhythmLogTable } from './RhythmLogTable';
 
 /**
@@ -39,6 +41,10 @@ export function StringPracticeLog({ instrument }: { instrument: 'guitar' | 'ukul
   const [open, setOpen] = useState<string | null>(null);
   const { sessions } = useSessions();
   const chords = sessions ? instrumentSummary(sessions, instrument) : null;
+  const series = useMemo(
+    () => [...chordSeries(sessions ?? [], instrument), ...rhythmSeries(groups, instrument), ...waitSeries(waitGroups, instrument)],
+    [sessions, groups, waitGroups, instrument],
+  );
 
   return (
     <section className="practice-log string-log" data-instrument={instrument}>
@@ -47,6 +53,9 @@ export function StringPracticeLog({ instrument }: { instrument: 'guitar' | 'ukul
         這裡是<strong>{label}</strong>的紀錄，
         {synced ? '私人同步到你的帳號（只有你看得到），在你登入的其他裝置上也看得到。' : '只存在這台裝置的瀏覽器，不會上傳；清除瀏覽器資料就沒了。'}鋼琴的紀錄分開放，切換成鋼琴才看得到。
       </p>
+
+      <PracticeToday instrument={instrument} sessions={sessions} />
+      <ProgressCurve series={series} />
 
       <h2 className="string-log-title">TAB 跟彈（節奏模式）</h2>
       {groups.length === 0 ? (

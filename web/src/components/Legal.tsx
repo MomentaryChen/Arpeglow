@@ -405,6 +405,11 @@ export function PrivacyPage({ config }: { config: SiteConfig }) {
           節奏模式用麥克風聽你彈時，聲音只在這台裝置上即時分析，不錄成檔案、不存、不上傳。
         </li>
         <li>
+          <strong>每日目標與今天練什麼</strong>：練習紀錄頁（/practice）用的每天練習時間（日期，每一把琴練了幾秒、練完幾輪、當天的目標，最多 400 天，<code>yt2midi.practiceDays</code>）、每一把琴的每日目標（
+          <code>yt2midi.practiceGoal</code>），以及吉他、烏克麗麗練習時的弱點（和弦譜或示範曲的識別碼、換和弦的和弦名稱與位置、判定次數與沒對上的次數；TAB 曲子的識別碼、練法、模式、每一段最近一次的成績；最後練習的時間，各最多 60 筆，
+          <code>yt2midi.weakSpots</code>）存在 localStorage，只在這台裝置，登入時也不會同步。
+        </li>
+        <li>
           <strong>小練習（/drills）的本機資料</strong>：每個練習、每一級的最佳成績（分數、平均作答時間、練完的時間，與用接上的琴還是螢幕鍵盤、選的速度），最近 60 次成績，以及還不熟的音，存在 localStorage 的{' '}
           <code>yt2midi.drills</code>。只在這台裝置，登入時也不會同步，不會傳送到伺服器。小練習不使用麥克風。
         </li>

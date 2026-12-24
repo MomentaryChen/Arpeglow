@@ -17,7 +17,7 @@ Arpeglow (formerly yt2MIDI) takes you from finding a song to playing it. Pick �
    You can also record a YouTube video's sound while it plays in the embedded player and transcribe it as it records (Beta): desktop Chrome and Edge capture the tab's audio, other browsers record the speakers with the microphone. The recording stays in browser memory and is never saved or uploaded (see [Recording a YouTube video](#recording-a-youtube-video)).
 3. **Practise** (`/midi`): play a MIDI file, the built-in demo or one of your songs on a scrolling staff (the default), a falling-notes waterfall or both, or open the full score, and play along. Three screens follow each other: the song library, the song's own page with 「學（等待）」 (learn, wait mode) and 「考（節奏）」 (test, rhythm mode), and practice filling the whole screen. The first Start asks what you play with.
    Connect a MIDI piano or keyboard in Chrome or Firefox on the desktop (Safari and iPhone / iPad can't use Web MIDI; the on-screen keyboard, the computer keyboard and the microphone work everywhere, but the on-screen and computer keyboards are a trial that is not scored), record what you play, and keep your songs in the browser.
-4. **Practice records** (`/practice`): wait-mode and rhythm-mode scores per song, with the best and latest runs.
+4. **Practice records** (`/practice`): wait-mode and rhythm-mode scores per song, with the best and latest runs, a daily goal, a progress curve and suggestions for what to practise today (see [Daily goal and suggestions](#daily-goal-progress-curve-and-suggestions-practice)).
 5. **Mini drills** (`/drills`): two minutes of note reading or rhythm tapping, no song needed. Guitar and ukulele have their own (see [Mini drills](#mini-drills-drills)).
 
 **Guitar and ukulele** (chords mode)
@@ -25,7 +25,7 @@ Arpeglow (formerly yt2MIDI) takes you from finding a song to playing it. Pick �
 - **Practice** (「練習」, `/chords`): one entry for both kinds of practice, laid out per instrument. Guitar gets two equal cards, chord play-along and 「TAB 指彈」 (TAB fingerstyle); ukulele puts chord play-along and singing first, with TAB as a smaller card. A 「最近練習」 (recently practised) list mixes both.
 - **Chords** (`/chords/play`, `/chords/find`): chord diagrams, chord-sheet play-along with strumming patterns and microphone timing, and a chord-sheet search. The editor (`/chords/edit`) checks a sheet for likely mistakes, and your own AI can suggest corrections without seeing the lyrics. Before play-along a 「開始前準備」 (get ready) card sets up the microphone: acoustic or electric guitar, or high or low G on ukulele, then one open string to check that the mic hears it and that it is in tune.
 - **TAB practice** (`/tab`): a rhythm game on a scrolling TAB lane with a light trail, for Guitar Pro, MusicXML and MIDI files, My songs and a built-in demo, judged in wait mode or by the microphone in rhythm mode. 「改指法」 (change fingering) points out spots that are hard to play and moves a note to another string and fret. Ukulele can be played with high or low G.
-- **Tuner** (`/tuner`), **transcription** (`/transcribe`, saving straight to TAB practice) and **practice records** (`/practice`, the instrument's own TAB scores and chord play-along log).
+- **Tuner** (`/tuner`), **transcription** (`/transcribe`, saving straight to TAB practice) and **practice records** (`/practice`, the instrument's own daily goal, suggestions, TAB scores and chord play-along log).
 
 See [Guitar and ukulele: chords mode](#guitar-and-ukulele-chords-mode).
 
@@ -338,6 +338,35 @@ Chord sheets are plain text, a small subset of ChordPro (full syntax in `package
 - `| C | F G |`: a bar line; two chords in a bar split it, an empty bar keeps the previous chord.
 - `{title: …}`, `{artist: …}`, `{key: …}`, `{capo: …}`, `{tempo: …}`, `{time: 3/4}`: song information, one per line.
 - Section labels such as `[Chorus]`, `副歌：` or `{chorus}`; comments with `# …` or `{comment: …}`.
+
+### Daily goal, progress curve and suggestions (`/practice`)
+
+The top of 練習紀錄 (practice records) is the same for every instrument, but shows only the current instrument's data.
+
+**「今天練什麼」 (what to practise today).** Up to three weak spots, one per song first, songs practised in the last 60 days first. Only results below 85% are suggested. On ukulele, chord changes come before TAB.
+
+| Instrument | Source | Link |
+|---|---|---|
+| Piano | Section mastery (`yt2midi.sectionMastery`) | `/midi?song=<key>&section=<n>&part=<hand>&mode=<wait\|rhythm>` (`?demo=1` for the demo) |
+| Guitar, ukulele: chords | The weakest chord change of runs judged by the microphone (`yt2midi.weakSpots`); for older runs, the song's last on-time rate | `/chords/play?id=<sheet>&change=<n>` (or `?demo=<id>`) |
+| Guitar, ukulele: TAB | The weakest section of each song and method (`yt2midi.weakSpots`); for older runs, the last score | `/tab?song=<key>&section=<n>&part=<method>&mode=<wait\|rhythm>` (or `?file=`, `?demo=1`) |
+
+`section` and `change` count from 1. The link sets the loop, hand or method, and mode, but never starts playing or opens the microphone. Songs, files and sheets that are no longer on the device are left out; a chord sheet edited after the run opens without the loop, because the position may have moved.
+
+**「今天練了多久」 (how long you practised today).** A goal per instrument (10 minutes by default, 5 to 60, or off), the streak of days that met it, and the last 7 days. Days follow the browser's time zone, and practice across midnight is split between the two days. Each day keeps the goal it had, so raising the goal does not break an old streak.
+
+| What | Counts as practice time |
+|---|---|
+| Piano and TAB play-along | While running, not paused. Gaps of more than 30 seconds without a note count as 30 seconds |
+| Piano trial (on-screen or computer keyboard) | Yes, although the run is not scored and is never suggested |
+| Chord play-along, 「練習」 (practice) | While playing, count-in included, with or without the microphone |
+| Previews, 「試聽」 (listen), 「只看不判定」 (watch only) on `/tab`, mini drills (`/drills`) | No |
+
+One stretch counts for at most 60 minutes. A run is counted when the song is played to its end without a loop.
+
+**「進步曲線」 (progress curve).** The last 30 runs of one song and method: on-time rate for rhythm mode and chord play-along, accuracy for wait mode. Different songs and measures are never mixed in one line.
+
+Practice time (400 days), goals and weak spots (60 chord songs, 60 TAB entries) are stored only in this browser's localStorage. They are **not synced** in this version, even when signed in; 「登出並清除這台裝置上的資料」 (sign out and clear this device) removes them. Code: `practiceDays.ts` and `practiceFocus.ts` in `packages/midi-core/src/`; `practiceDays.ts`, `practiceSpot.ts` and `components/{PracticeToday,ProgressCurve}.tsx`, `components/focusItems.ts` in `web/src/`.
 
 ### TAB practice (`/tab`)
 

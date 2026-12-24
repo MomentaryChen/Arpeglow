@@ -40,6 +40,7 @@ import {
 } from '../chords/listenTiming';
 import { bestRate, saveRhythmScore, scoreFrom, type RhythmScore, type StringPart } from './rhythmScores';
 import { saveWaitScore, waitScoreFrom } from './waitScores';
+import { notePracticeActivity } from '../practiceTimer';
 import { TakeRecorder } from '@arpeglow/midi-core/takeCompare';
 import { notesForHand } from './listenHand';
 import {
@@ -925,6 +926,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
       return;
     }
     onsetsRef.current = [...onsetsRef.current.filter((t) => ctxTime - t <= 2), ctxTime];
+    notePracticeActivity();
     const p = ref.current;
     if (!(p instanceof RhythmPractice) || !runningRef.current || calibratingRef.current) return;
     const t = ctxToSong(ctxTime - micLatencyRef.current / 1000);
