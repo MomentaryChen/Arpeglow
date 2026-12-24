@@ -216,9 +216,10 @@ function kindOfStatus(status: number): AiErrorKind {
 
 /** 同一個狀態碼在各家意思不同（例如 400 可能是 key 錯，也可能是參數錯），先看錯誤代碼與訊息；由上往下比對 */
 const ERROR_WORDS: readonly [RegExp, AiErrorKind][] = [
-  [/unsupported_country|location is not supported/i, 'region'],
+  [/unsupported_country|country, region,? or territory not supported|location is not supported/i, 'region'],
   [/insufficient_quota|credit[_ ]balance|spend(ing)?[_ ]limit|usage_limit_exceeded|used all available credits|arrearage|free_?tier_?(only|verification)/i, 'quota'],
-  [/model_?not_?found|model[._]access_?denied|not a valid model/i, 'model'],
+  // 最後兩項：百煉有的模型只能串流，這裡沒有用串流，要換模型
+  [/model_?not_?found|model[._]access_?denied|not a valid model|only support stream|for non-streaming calls/i, 'model'],
   [/data_?inspection_?failed/i, 'refused'],
   [/(incorrect|invalid|valid) api[- _]?key|api[- _]?key not valid|invalid_?api_?key/i, 'key'],
 ];

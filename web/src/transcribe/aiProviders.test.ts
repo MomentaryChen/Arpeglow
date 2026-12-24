@@ -62,6 +62,7 @@ describe('askAi', () => {
       const choice = (finish_reason: string, message: object = { content: '{' }) => fake(200, { choices: [{ finish_reason, message }] }).f;
       await assert.rejects(ask(id, choice('length')), failsWith('cut'));
       await assert.rejects(ask(id, choice('content_filter')), failsWith('refused'));
+      await assert.rejects(ask(id, choice('insufficient_system_resource')), failsWith('busy'));
       await assert.rejects(ask(id, choice('stop', { content: null, refusal: 'no' })), failsWith('refused'));
       await assert.rejects(ask(id, choice('stop', { content: '', reasoning_content: 'x' })), failsWith('empty'));
       const http: [number, string][] = [[401, 'key'], [403, 'key'], [402, 'quota'], [404, 'model'], [429, 'busy'], [503, 'busy'], [400, 'other']];
@@ -76,6 +77,7 @@ describe('askAi', () => {
     ['上限', 'openai', 429, { error: { type: 'x', code: 'api_key_spend_limit_exceeded' } }, 'quota'],
     ['頻率', 'openai', 429, { error: { type: 'rate_limit_error', code: 'slow_down' } }, 'busy'],
     ['地區', 'openai', 403, { error: { code: 'unsupported_country_region_territory' } }, 'region'],
+    ['地區，只有訊息', 'openai', 403, { error: { message: 'Country, region, or territory not supported' } }, 'region'],
     ['模型', 'openai', 404, { error: { code: 'model_not_found' } }, 'model'],
     ['實測', 'gemini', 400, [{ error: { code: 400, message: 'Please pass a valid API key', status: 'INVALID_ARGUMENT' } }], 'key'],
     ['參數錯不算 key 錯', 'gemini', 400, [{ error: { code: 400, message: 'Unknown name', status: 'INVALID_ARGUMENT' } }], 'other'],
@@ -89,6 +91,8 @@ describe('askAi', () => {
     ['欠費', 'bailian', 403, { error: { code: 'Arrearage' } }, 'quota'],
     ['免費額度', 'bailian', 403, { error: { code: 'AllocationQuota.FreeTierOnly' } }, 'quota'],
     ['模型沒開通', 'bailian', 403, { error: { code: 'Model.AccessDenied' } }, 'model'],
+    ['只能串流', 'bailian', 400, { error: { code: 'invalid_parameter_error', message: 'This model only support stream mode, please enable the stream parameter to access the model.' } }, 'model'],
+    ['只能串流', 'bailian', 400, { error: { code: 'InvalidParameter', message: 'parameter.enable_thinking must be set to false for non-streaming calls' } }, 'model'],
     ['內容審查', 'bailian', 400, { error: { code: 'data_inspection_failed' } }, 'refused'],
     ['實測', 'openrouter', 401, { error: { message: 'Invalid API key: this is not an OpenRouter API key.', code: 401 } }, 'key'],
     ['模型', 'openrouter', 400, { error: { message: 'x/y is not a valid model ID', code: 400 } }, 'model'],
