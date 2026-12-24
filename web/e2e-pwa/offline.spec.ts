@@ -42,8 +42,12 @@ test('第一次打開調音器後，離線重新整理、換到首頁都能用�
   const heading = page.getByRole('heading', { level: 1 });
   await expect(heading).toBeVisible();
   const title = await heading.innerText();
-  await expect.poll(async () => (await cached(page)).some((p) => p.includes('/TunerPage-') && p.endsWith('.js'))).toBe(true);
-  await expect.poll(() => cached(page)).toContain('/');
+  // 這一頁載入過的檔案全部存好才斷線：只等 TunerPage 的話，它用到的其他 chunk 可能還沒存完
+  const loaded = await page.evaluate(() =>
+    performance.getEntriesByType('resource').map((e) => new URL(e.name).pathname).filter((p) => p.startsWith('/assets/')),
+  );
+  expect(loaded.some((p) => p.includes('/TunerPage-'))).toBe(true);
+  await expect.poll(() => cached(page), { timeout: 15_000 }).toEqual(expect.arrayContaining(['/', ...loaded]));
 
   // 沒用到的大檔案沒有被下載，/api 沒有被存
   const files = await cached(page);
@@ -61,6 +65,7 @@ test('第一次打開調音器後，離線重新整理、換到首頁都能用�
 
   // 連上網路後重新載入就好了
   await page.goto('/tab');
+  await expect(page.getByRole('alert')).toContainText('目前離線');
   await context.setOffline(false);
   await page.getByRole('button', { name: '重新載入' }).click();
   await expect(page.getByRole('alert')).toHaveCount(0);
