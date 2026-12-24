@@ -18,6 +18,7 @@ Arpeglow (formerly yt2MIDI) takes you from finding a song to playing it. Pick �
 3. **Practise** (`/midi`): play a MIDI file, the built-in demo or one of your songs on a scrolling staff (the default), a falling-notes waterfall or both, or open the full score, and play along. Three screens follow each other: the song library, the song's own page with 「學（等待）」 (learn, wait mode) and 「考（節奏）」 (test, rhythm mode), and practice filling the whole screen. The first Start asks what you play with.
    Connect a MIDI piano or keyboard in Chrome or Firefox on the desktop (Safari and iPhone / iPad can't use Web MIDI; the on-screen keyboard, the computer keyboard and the microphone work everywhere, but the on-screen and computer keyboards are a trial that is not scored), record what you play, and keep your songs in the browser.
 4. **Practice records** (`/practice`): wait-mode and rhythm-mode scores per song, with the best and latest runs, a daily goal, a progress curve and suggestions for what to practise today (see [Daily goal and suggestions](#daily-goal-progress-curve-and-suggestions-practice)).
+5. **Mini drills** (`/drills`): two minutes of note reading or rhythm tapping, no song needed. Guitar and ukulele have their own (see [Mini drills](#mini-drills-drills)).
 
 **Guitar and ukulele** (chords mode)
 
@@ -359,7 +360,7 @@ The top of 練習紀錄 (practice records) is the same for every instrument, but
 | Piano and TAB play-along | While running, not paused. Gaps of more than 30 seconds without a note count as 30 seconds |
 | Piano trial (on-screen or computer keyboard) | Yes, although the run is not scored and is never suggested |
 | Chord play-along, 「練習」 (practice) | While playing, count-in included, with or without the microphone |
-| Previews, 「試聽」 (listen), 「只看不判定」 (watch only) on `/tab` | No |
+| Previews, 「試聽」 (listen), 「只看不判定」 (watch only) on `/tab`, mini drills (`/drills`) | No |
 
 One stretch counts for at most 60 minutes. A run is counted when the song is played to its end without a loop.
 
@@ -393,6 +394,31 @@ Practice time (400 days), goals and weak spots (60 chord songs, 60 TAB entries) 
 - Microphone judging was tested only with synthetic audio and a fake microphone: the onset path for strummed chords is unit-tested, the browser test (`e2e/string-rhythm.spec.ts`) uses a silent stream with simulated pitches, and the prepare-card test (`e2e/tab-prepare.spec.ts`) feeds a pure sine tone, not a real string. It runs two microphone streams at once (onset detector and pitch tracker); Safari and iOS were not tested.
 - Backing played through speakers can leak into the microphone; the page recommends headphones.
 - In first position the fret number and its finger badge are often the same digit.
+
+## Mini drills (`/drills`)
+
+「小練習」 (mini drills) needs no song: each drill takes about two minutes and ends with a score and what to do next. The page follows the instrument switcher and has no mode notice. Piano opens it from the bar on the home page, guitar and ukulele from a card on the 「練習」 (practice) page, `/chords`. The drill in progress is in the URL (`/drills?d=notes&l=treble`), so the back button returns to the list.
+
+| Instrument | Drill | Levels |
+|---|---|---|
+| Piano | 「認音」 (note reading), 20 questions | treble C4–C5; bass C3–C4; both staves; ledger lines; accidentals |
+| Piano | 「打拍子」 (rhythm tapping), 6 two-bar rhythms in notation, each tapped twice | quarters; eighths; rests; syncopation and dots; 16ths |
+| Guitar | 「刷弦拍子」 (strum timing), 6 one-bar strums as down / up arrows, each played four times | down strums; down-up; a silent beat; the folk strum; 16ths |
+| Guitar | 「指板找音」 (find the note on the neck), 20 questions | roots on strings 6 and 5; open position; frets 5–9; accidentals |
+| Ukulele | 「刷法拍子」 (strum timing), as above | down strums; down-up; the island strum; chucks (切音); a silent beat; 16ths |
+| Ukulele | 「四根弦找音」 (find the note on four strings), 20 questions | melody notes on strings 1 and 2; all strings; accidentals |
+
+- **Note reading** takes a MIDI piano, the on-screen keyboard or the computer keyboard (which moves to the octave of the question by itself). A wrong key shows its name and the right one, and the question ends when the right key is pressed. Only the first answer counts. A missed note returns within three questions and is more likely next time. As on `/midi`, the on-screen and computer keyboards are a trial: their best is kept separately from the MIDI piano's.
+- **Rhythm tapping** gives a one-bar count-in and a metronome, and takes the space bar, the button on the page or any key of a connected MIDI keyboard. Judging is the piano rhythm mode's (`RhythmPractice`, on time within ±80 ms, tighter for 16ths). The score is on-time taps ÷ (expected taps + extra taps). It uses the delay calibrated in piano rhythm mode (`yt2midi.pianoLatency`), or the output latency the browser reports. Slow (×0.75) and fast (×1.25) keep their own best.
+- **Strum timing** draws the hand moving down and up all the time; pale arrows are strokes that miss the strings. A tap plays a guitar or ukulele strum, or a chuck.
+- **Finding notes** asks for a note on a named string, and the same note on another string is wrong. The ukulele follows the high or low G setting (`yt2midi.ukuleleStrings`).
+
+Results are in `localStorage` (`yt2midi.drills`: up to 80 bests, the last 60 results and the notes still being missed). They are not synced and not sent to the server. Levels, question choice and scoring are DOM-free in `packages/midi-core/src/` (`drillQuiz.ts`, `noteDrill.ts`, `fretDrill.ts`, `tapDrill.ts`, `drillRecords.ts`); the page is in `web/src/drills/`.
+
+**Known limits**
+- Drills never open the microphone, so a real guitar or ukulele is not heard: tapping trains timing, not strokes, and a tap does not tell a down strum from an up strum.
+- Tested with simulated MIDI and key events only, not with a real instrument. Delay on Bluetooth headphones can make every tap look late; there is no calibration on this page.
+- Only 4/4.
 
 ## Connect a MIDI piano (`/midi`, Web MIDI)
 

@@ -31,6 +31,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Search, sign-in, sync, the YouTube player and AI correction still need a connection. Safari may delete the stored files after about a week without a visit unless the site is on the home screen.
   - `pnpm --filter ./web test:e2e:pwa` tests this against the production build and server, and runs in CI.
 - **`pnpm lint` checks the code with ESLint**, and CI runs it after the build. One `eslint.config.js` at the root covers `web`, `server`, `mobile` and the shared packages with correctness rules only (no formatting). Calling a React hook conditionally is an error; `react-hooks/exhaustive-deps` is a warning, because adding dependencies changes when audio and animation effects run.
+- **Two-minute drills that need no song** (「小練習」, `/drills`), different for each instrument. Piano opens them from the home page, guitar and ukulele from the practice page (`/chords`).
+  - **Piano:** 「認音」 (note reading) shows one note at a time, from C4–C5 up to ledger lines and accidentals, answered on a MIDI piano, the on-screen keyboard or the computer keyboard. Missed notes come back more often. 「打拍子」 (rhythm tapping) has two-bar rhythms in notation, from quarter notes to 16ths.
+  - **Guitar and ukulele:** strum patterns as down / up arrows, tapped to a metronome (ukulele adds the island strum and chucks), and finding notes on the neck, starting with the roots on strings 6 and 5 for guitar and the melody strings for ukulele.
+  - Taps come from the space bar, a button or a MIDI key and are judged on time, early or late. The microphone is never opened, so a real guitar or ukulele is not heard.
+  - Best results stay in this browser (`yt2midi.drills`); they are not synced or sent to the server. The on-screen and computer keyboards keep a separate best, as a trial.
 - Dependabot opens grouped weekly update pull requests to `develop` for GitHub Actions and the pnpm workspace. TensorFlow.js 4.x and the packages tied to the Expo SDK are left out. It starts once `.github/dependabot.yml` is on `main`.
 
 ### Changed
@@ -40,7 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `/transcribe` needs 118 kB instead of 260 kB before a transcription starts. It used to load the whole practice screen for one time-formatting function. The player and the MIDI writer now load together with the model, and the AI correction when 「修正」 (fix) is opened.
   - The home pages need 14–15 kB less, and so do `/chords` and `/intro`: drawing the demo song no longer loads the MIDI parser.
   - The staff on `/midi` needs 19 kB less: only the VexFlow classes the site uses are bundled (`web/src/transcribe/vexflow-lite.js`). The drawing code and fonts are the same.
-- **The bundle size check covers each main page, not only the entry.** `pnpm --filter ./web size` follows the imports in Vite's manifest and fails when a page goes over its budget. The entry budget is now 90 kB instead of 96 kB. Pages that were within about 2 kB of their budget (both home pages, `/find`, `/tuner` and `/transcribe`) have about 5% of room, so a small addition does not fail CI.
+- **The bundle size check covers each main page, not only the entry.** `pnpm --filter ./web size` follows the imports in Vite's manifest and fails when a page goes over its budget. The entry budget is now 90 kB instead of 96 kB. Pages that were within about 2 kB of their budget (both home pages, `/find`, `/midi`, `/tab`, `/tuner` and `/transcribe`) have about 5% of room, so a small addition does not fail CI.
 
 ### Fixed
 
