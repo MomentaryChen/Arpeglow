@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getSummary, playerName, type Player, type SongSummary } from '../practiceApi';
 import { Link } from '../router';
+import { formatDay } from '../format';
 import { MAX_NICKNAME, SongHistory, usePlayers } from '../transcribe/PracticeScores';
 import { useInstrument } from '../instrumentMode';
 import { useCloudSynced, useSyncRevision } from '../sync/status';
@@ -12,7 +13,6 @@ import { pianoWaitSeries, ProgressCurve, rhythmSeries } from './ProgressCurve';
 import { Icon } from './Icon';
 
 const pct = (x: number | null) => (x === null ? '—' : `${Math.round(x * 100)}%`);
-const fmtDay = (iso: string) => new Date(iso).toLocaleDateString('zh-TW', { year: 'numeric', month: 'numeric', day: 'numeric' });
 
 /**
  * /practice：兩種模式都有這一頁，只顯示目前選的樂器自己的紀錄。
@@ -221,7 +221,7 @@ function PianoPracticeLog() {
                   <td>{s.sessions}</td>
                   <td>{s.fullRuns}</td>
                   <td>{pct(s.bestAccuracy)}</td>
-                  <td>{fmtDay(s.lastAt)}</td>
+                  <td>{formatDay(s.lastAt)}</td>
                 </tr>,
                 isOpen && current && (
                   <tr key={`${s.songKey}-detail`} className="practice-log-detail">

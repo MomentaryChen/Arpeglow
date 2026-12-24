@@ -10,7 +10,8 @@ import { useCloudSynced, useSyncRevision } from '../sync/status';
 import { Icon } from './Icon';
 import { PracticeToday } from './PracticeToday';
 import { chordSeries, ProgressCurve, rhythmSeries, waitSeries } from './ProgressCurve';
-import { fmtDay, fmtTime, methodLabel, pct, RECENT_RUNS, RhythmLogTable } from './RhythmLogTable';
+import { formatDay, formatDayTime } from '../format';
+import { methodLabel, pct, RECENT_RUNS, RhythmLogTable } from './RhythmLogTable';
 
 /**
  * /practice 在吉他、烏克麗麗模式：只看這把琴自己的紀錄，不跟鋼琴（或另一把琴）的數字混在一起。
@@ -103,7 +104,7 @@ export function StringPracticeLog({ instrument }: { instrument: 'guitar' | 'ukul
                     <td>{g.count}</td>
                     <td>{accText(g.best)}</td>
                     <td>{accText(g.latest)}</td>
-                    <td>{fmtDay(g.latest.at)}</td>
+                    <td>{formatDay(g.latest.at)}</td>
                   </tr>
                   {isOpen && (
                     <tr className="practice-log-detail">
@@ -121,7 +122,7 @@ export function StringPracticeLog({ instrument }: { instrument: 'guitar' | 'ukul
                           <tbody>
                             {g.runs.slice(0, RECENT_RUNS).map((r) => (
                               <tr key={r.id}>
-                                <td>{fmtTime(r.at)}</td>
+                                <td>{formatDayTime(r.at)}</td>
                                 <td>{accText(r)}</td>
                                 <td>
                                   {r.cleanSteps} / {r.steps} 組

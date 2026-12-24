@@ -646,6 +646,8 @@ button.ghost { min-height: 44px; padding: 4px 12px; border: 1px solid var(--bord
 .footer nav { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 .footer a { display: inline-flex; align-items: center; min-height: 32px; color: var(--sc-ink); }
 .footer a:hover { color: var(--sc-ink); text-decoration-thickness: 2px; }
+.locale-select { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; }
+.locale-select select { min-height: 44px; padding: 0 8px; border: 1px solid currentColor; background: var(--sc-desk); color: var(--sc-ink); font: inherit; font-size: 16px; }
 .legal { max-width: 760px; margin: 12px auto; line-height: 1.8; }
 .legal h1 { font-size: 26px; }
 .legal h2 { font-size: 17px; margin-top: 28px; }

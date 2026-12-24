@@ -1,4 +1,6 @@
 import { currentInstrument } from './instrumentMode';
+import { getMessages } from './i18n';
+import { apiMessages } from './api.messages';
 import type { Dashboard, LinkCheck, ReportReason, SearchResponse, SheetInstrumentParam, SiteConfig, VideoChords } from './types';
 
 export class ApiError extends Error {
@@ -11,9 +13,19 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * 伺服器的錯誤代碼 → 目前語言的說明。目錄裡沒有的代碼用伺服器給的 message（中文）。
+ * 代碼有好幾種意思的（NOT_FOUND、INVALID_REQUEST、QUOTA_EXCEEDED）不進目錄，由呼叫的地方自己說明
+ */
+export function apiErrorText(status: number, code?: string, message?: string): string {
+  const t = getMessages(apiMessages);
+  const known: Record<string, string | undefined> = t.errors;
+  return known[code ?? ''] ?? message ?? t.failed(status);
+}
+
 async function failed(res: Response): Promise<never> {
   const body = await res.json().catch(() => null);
-  throw new ApiError(body?.error ?? 'HTTP_' + res.status, body?.message ?? `請求失敗（${res.status}）`, body?.retryAfterSec);
+  throw new ApiError(body?.error ?? 'HTTP_' + res.status, apiErrorText(res.status, body?.error, body?.message), body?.retryAfterSec);
 }
 
 const VISITOR_KEY = 'yt2midi.visitorId';
@@ -87,7 +99,7 @@ export async function getVideoChords(
 
 export async function getDashboard(signal?: AbortSignal): Promise<Dashboard> {
   const res = await fetch('/api/dashboard', { signal });
-  if (!res.ok) throw new ApiError('HTTP_' + res.status, `Dashboard 載入失敗（${res.status}）`);
+  if (!res.ok) throw new ApiError('HTTP_' + res.status, getMessages(apiMessages).dashboardFailed(res.status));
   return res.json();
 }
 

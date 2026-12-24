@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { Link } from '../router';
 import { PRACTICE_PLAYER_KEY } from '../api';
+import { formatDayTime } from '../format';
 import {
   addPlayer,
   agreeForPractice,
@@ -31,8 +32,6 @@ export function fmtMs(ms: number) {
   const s = Math.round(ms / 1000);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
-const fmtDate = (iso: string) =>
-  new Date(iso).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
 
 export const MAX_NICKNAME = 30;
 
@@ -461,7 +460,7 @@ export function SongHistory({
             <tbody>
               {recent.map((r) => (
                 <tr key={r.id} className={r.id === highlight ? 'now' : undefined}>
-                  <td>{fmtDate(r.createdAt)}</td>
+                  <td>{formatDayTime(r.createdAt)}</td>
                   <td>
                     {pct(r.accuracy)}
                     {best && r.id === best.id && ' '}
@@ -600,7 +599,7 @@ export function TrendChart({
           >
             <strong>{format(hp.v)}</strong> · 第 {hover! + 1} 次
             <br />
-            {fmtDate(hp.r.createdAt)} · 正確率 {pct(hp.r.accuracy)} · 用時 {fmtMs(hp.r.elapsedMs)}
+            {formatDayTime(hp.r.createdAt)} · 正確率 {pct(hp.r.accuracy)} · 用時 {fmtMs(hp.r.elapsedMs)}
           </div>
         )}
       </div>

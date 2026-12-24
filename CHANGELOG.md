@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **English interface, first part.** The header, footer, instrument switcher and tuner are available in English; the other pages are still Traditional Chinese and follow in later changes.
+  - A first visit follows the browser's language: Chinese browsers get 繁體中文, all others English. The language menu in the footer changes it without reloading the page, so practice in progress is kept. `?lang=en` or `?lang=zh-TW` in an address does the same. The choice is stored as `yt2midi.locale`.
+  - Dates and numbers follow the interface language, in the parts that already share `web/src/format.ts`.
+  - Chinese visitors download no English text. The entry grows by 1.3 kB (gzipped); no size budget was raised. The notice about pages of another instrument, the fallback instrument menu and the 「換一首」 (change song) list of chord play-along are now downloaded separately.
+  - Text is kept in typed message catalogs, and adding a language only adds files. The conventions, the check for untranslated text and the terms are in `docs/i18n.md` and `docs/i18n-glossary.md`. `pnpm lint` counts the text that still has to move.
 - **Starter courses: 「入門課程」, a graded path of built-in songs for each instrument.** Ten piano lessons (right hand, left hand, then both), eight for guitar (five strumming, three TAB melodies) and seven for ukulele (five sing-and-strum, two TAB melodies). They are listed in order in the piano library (`/midi`) and on the guitar and ukulele practice page (`/chords`), with the finished lessons and the next one marked. No lesson is locked.
   - Lessons open in the normal practice pages (`/midi?lesson=<id>`, `/tab?lesson=<id>`, `/chords/play?lesson=<id>`), so wait and rhythm modes, looping, fingering and practice scores work as with any song.
   - A lesson is done after one judged run from start to finish: 80% accuracy in wait mode, 70% on time in rhythm mode, or 60% of chord changes on time with the microphone. Any speed counts. Piano runs with the on-screen or computer keyboard are trials and do not count.

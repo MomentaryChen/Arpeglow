@@ -1,5 +1,8 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { profilesByFamily, type InstrumentProfile, type ProfileId } from '@arpeglow/midi-core/instrumentProfiles';
+import { instrumentName } from '@arpeglow/midi-core/music/messages';
+import { useMessages } from '../i18n';
+import { instrumentMenuMessages } from './instrumentMenu.messages';
 import { Icon } from './Icon';
 import { InstrumentIcon } from './InstrumentIcon';
 
@@ -7,7 +10,9 @@ import { InstrumentIcon } from './InstrumentIcon';
  * 頂部導覽列放不下三格樂器切換（InstrumentSwitch）時的選單：顯示目前的樂器（例如「鋼琴 ▾」），點開依家族分組列出所有樂器。
  * 鍵盤：上下鍵移動、Home / End、Esc 關閉並回到按鈕。
  */
-export function InstrumentMenu({ current, onSelect }: { current: InstrumentProfile; onSelect: (id: ProfileId) => void }) {
+export default function InstrumentMenu({ current, onSelect }: { current: InstrumentProfile; onSelect: (id: ProfileId) => void }) {
+  const t = useMessages(instrumentMenuMessages);
+  const name = instrumentName(current.id);
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -65,8 +70,8 @@ export function InstrumentMenu({ current, onSelect }: { current: InstrumentProfi
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        aria-label={`樂器：${current.label}，切換樂器`}
-        title="切換樂器"
+        aria-label={t.buttonLabel(name)}
+        title={t.button}
         onClick={() => setOpen((o) => !o)}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -78,15 +83,15 @@ export function InstrumentMenu({ current, onSelect }: { current: InstrumentProfi
         <span className="inst-btn-icon" aria-hidden>
           <InstrumentIcon id={current.id} fallback={current.icon} />
         </span>
-        <span className="inst-btn-label">{current.label}</span>
+        <span className="inst-btn-label">{name}</span>
       </button>
       {open && (
-        <div className="inst-pop" id={menuId} role="menu" aria-label="選擇樂器" ref={menuRef} onKeyDown={onMenuKey}>
-          <p className="inst-pop-hint">選你彈的樂器，整個網站會跟著換</p>
+        <div className="inst-pop" id={menuId} role="menu" aria-label={t.title} ref={menuRef} onKeyDown={onMenuKey}>
+          <p className="inst-pop-hint">{t.hint}</p>
           {groups.map((g) => (
-            <div key={g.family} role="group" aria-label={g.label} className="inst-group">
+            <div key={g.family} role="group" aria-label={t.families[g.family]} className="inst-group">
               <div className="inst-group-label" aria-hidden>
-                {g.label}
+                {t.families[g.family]}
               </div>
               {g.profiles.map((p) => (
                 <button
@@ -105,7 +110,7 @@ export function InstrumentMenu({ current, onSelect }: { current: InstrumentProfi
                   <span aria-hidden className="inst-item-icon">
                     <InstrumentIcon id={p.id} fallback={p.icon} />
                   </span>
-                  <span className="inst-item-label">{p.label}</span>
+                  <span className="inst-item-label">{instrumentName(p.id)}</span>
                   {p.id === current.id && (
                     <Icon name="check" size={18} />
                   )}

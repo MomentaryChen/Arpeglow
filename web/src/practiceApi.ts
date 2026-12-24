@@ -1,4 +1,4 @@
-import { ApiError, getConfig, getVisitorId, giveConsent, hasConsent, PRACTICE_PLAYER_KEY, uuid } from './api';
+import { ApiError, apiErrorText, getConfig, getVisitorId, giveConsent, hasConsent, PRACTICE_PLAYER_KEY, uuid } from './api';
 import { practiceClaimSettled } from './practiceClaim';
 
 /**
@@ -109,7 +109,7 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
   const res = await fetch(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   if (!res.ok) {
     const b = await res.json().catch(() => null);
-    throw new ApiError(b?.error ?? 'HTTP_' + res.status, b?.message ?? `請求失敗（${res.status}）`, b?.retryAfterSec);
+    throw new ApiError(b?.error ?? 'HTTP_' + res.status, apiErrorText(res.status, b?.error, b?.message), b?.retryAfterSec);
   }
   return res.status === 204 ? (undefined as T) : res.json();
 }

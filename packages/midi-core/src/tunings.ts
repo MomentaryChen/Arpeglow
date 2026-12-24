@@ -13,11 +13,8 @@ import { estimatePitch } from './pitchInput';
 export type TuningId = 'guitar-standard' | 'ukulele-standard' | 'ukulele-low-g' | 'chromatic';
 
 export interface Tuning {
+  /** 名稱與說明由介面依 id 決定（網頁在 web/src/tuner/messages.*.ts） */
   id: TuningId;
-  /** 介面上的名稱 */
-  name: string;
-  /** 補充說明，例如各弦的音 */
-  detail: string;
   /**
    * 空弦 MIDI 音高，順序跟 instrument.ts 一樣：index 0 是朝向自己的那根
    * （吉他 6 弦、烏克麗麗 4 弦）。半音階模式是空陣列：任何音都算。
@@ -27,10 +24,10 @@ export interface Tuning {
 
 
 export const TUNINGS: readonly Tuning[] = [
-  { id: 'guitar-standard', name: '吉他・標準', detail: 'E A D G B E', strings: GUITAR.open },
-  { id: 'ukulele-standard', name: '烏克麗麗・標準', detail: '高音 G：G C E A', strings: UKULELE.open },
-  { id: 'ukulele-low-g', name: '烏克麗麗・低音 G', detail: 'G C E A（4 弦低八度）', strings: UKULELE_LOW_G_OPEN },
-  { id: 'chromatic', name: '半音階', detail: '任何音', strings: [] },
+  { id: 'guitar-standard', strings: GUITAR.open },
+  { id: 'ukulele-standard', strings: UKULELE.open },
+  { id: 'ukulele-low-g', strings: UKULELE_LOW_G_OPEN },
+  { id: 'chromatic', strings: [] },
 ];
 
 export const DEFAULT_TUNING_ID: TuningId = 'guitar-standard';

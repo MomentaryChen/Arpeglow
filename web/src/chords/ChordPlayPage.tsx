@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type RefObject } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type RefObject } from 'react';
 import { blockBeats, parseChordSheet, type ChordSheet } from '@arpeglow/midi-core/chordSheet';
 import { chordShape, type ShapeInstrument } from '@arpeglow/midi-core/chordShapes';
 import { Link } from '../router';
@@ -54,11 +54,14 @@ import { PlayDialog } from './PlayDialog';
 import { verdictByEvent, weakestChange, type RunReview } from './runReview';
 import { BarLine, LyricLine } from './ScoreLine';
 import { SheetView } from './SheetView';
-import { ChordSongPicker } from './ChordSongPicker';
-import { useSongPicker } from '../components/SongPicker';
+import { withMessages } from '../i18n';
+import { useSongPicker } from '../components/useSongPicker';
 import { barAt, displayBeat, scoreLineHeight, wholeBars } from './stageFit';
 import { loadWebSettings, saveWebSettings, type StageView, type WebPlaySettings } from './stageView';
 import './chordPlay.css';
+
+const loadSongPicker = withMessages(() => import('./ChordSongPicker').then((m) => ({ default: m.ChordSongPicker })));
+const ChordSongPicker = lazy(loadSongPicker);
 
 const INSTRUMENT_LABEL: Record<ShapeInstrument, string> = { guitar: '吉他', ukulele: '烏克麗麗' };
 const TEMPO_STEP = 5;
@@ -978,6 +981,10 @@ function Player({ source, LessonResult, initialListen, initialChange, onSwitch }
 
   /** 「換一首」選單：正在播就先停 */
   const picker = useSongPicker(() => rootRef.current?.querySelector<HTMLElement>('.cp-title'));
+  // 頁面出來之後先在背景下載，按「換一首」時已經在了（離線時也是）；打開過就留著，關閉由它自己處理
+  useEffect(() => void loadSongPicker().catch(() => {}), []);
+  const pickerUsed = useRef(false);
+  if (picker.open) pickerUsed.current = true;
   const openPicker = (e: MouseEvent<HTMLElement>) => {
     if (engine.playing || playing) pause();
     picker.show(e);
@@ -1289,7 +1296,11 @@ function Player({ source, LessonResult, initialListen, initialChange, onSwitch }
           </div>
         </>
       )}
-      <ChordSongPicker open={picker.open} onClose={picker.close} source={source} instrument={instrument} onSwitch={onSwitch} />
+      {pickerUsed.current && (
+        <Suspense fallback={null}>
+          <ChordSongPicker open={picker.open} onClose={picker.close} source={source} instrument={instrument} onSwitch={onSwitch} />
+        </Suspense>
+      )}
       {dialog === 'settings' && (
         <PlayDialog title="設定" testId="cp-settings-dialog" onClose={closeDialog}>
           {settingsPanel}

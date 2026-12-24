@@ -1,6 +1,7 @@
 import { Fragment, useState } from 'react';
 import { instrumentInfo } from '@arpeglow/midi-core/instrument';
 import { HAND_LABEL } from '../practiceApi';
+import { formatDay, formatDayTime } from '../format';
 import { onTimeRate, type RhythmGroup, type RhythmScore, type ScoreInstrument } from '../transcribe/rhythmScores';
 import { Icon } from './Icon';
 
@@ -11,9 +12,6 @@ export const RECENT_RUNS = 10;
 export const LEVEL_TEXT: Record<RhythmScore['level'], string> = { loose: '寬鬆', standard: '標準', strict: '嚴格' };
 
 export const pct = (x: number | null) => (x === null ? '—' : `${Math.round(x * 100)}%`);
-export const fmtDay = (ms: number) => new Date(ms).toLocaleDateString('zh-TW', { year: 'numeric', month: 'numeric', day: 'numeric' });
-export const fmtTime = (ms: number) =>
-  new Date(ms).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
 
 export function methodLabel(inst: 'guitar' | 'ukulele', method: RhythmGroup['method']) {
   return instrumentInfo(inst).methods.find((m) => m.id === method)?.label ?? '—';
@@ -51,7 +49,7 @@ export function RhythmLogTable({ groups, instrument }: { groups: RhythmGroup[]; 
                 <td>{g.count}</td>
                 <td>{rateText(g.best)}</td>
                 <td>{rateText(g.latest)}</td>
-                <td>{fmtDay(g.latest.at)}</td>
+                <td>{formatDay(g.latest.at)}</td>
               </tr>
               {isOpen && (
                 <tr className="practice-log-detail">
@@ -70,7 +68,7 @@ export function RhythmLogTable({ groups, instrument }: { groups: RhythmGroup[]; 
                       <tbody>
                         {g.runs.slice(0, RECENT_RUNS).map((r) => (
                           <tr key={r.id}>
-                            <td>{fmtTime(r.at)}</td>
+                            <td>{formatDayTime(r.at)}</td>
                             <td>{rateText(r)}</td>
                             <td>{Math.round(r.rate * 100)}%</td>
                             <td>
