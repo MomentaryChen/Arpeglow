@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type RefObject } from 'react';
 import { blockBeats, parseChordSheet, type ChordSheet } from '@arpeglow/midi-core/chordSheet';
 import { chordShape, type ShapeInstrument } from '@arpeglow/midi-core/chordShapes';
 import { Link } from '../router';
@@ -49,6 +49,8 @@ import { PlayDialog } from './PlayDialog';
 import { verdictByEvent, weakestChange, type RunReview } from './runReview';
 import { BarLine, LyricLine } from './ScoreLine';
 import { SheetView } from './SheetView';
+import { ChordSongPicker } from './ChordSongPicker';
+import { useSongPicker } from '../components/SongPicker';
 import { barAt, displayBeat, scoreLineHeight, wholeBars } from './stageFit';
 import { loadWebSettings, saveWebSettings, type StageView, type WebPlaySettings } from './stageView';
 import './chordPlay.css';
@@ -77,6 +79,16 @@ export default function ChordPlayPage() {
   const search = useSearch();
   const ref = useMemo(() => sourceFromSearch(search), [search]);
   const [result, setResult] = useState<ResolveResult | null>(null);
+  /** 剛從「換一首」選單換過來：焦點放到新曲子的曲名 */
+  const switched = useRef(false);
+  const onSwitch = useCallback(() => {
+    switched.current = true;
+  }, []);
+  useEffect(() => {
+    if (!switched.current || !result) return;
+    switched.current = false;
+    document.querySelector<HTMLElement>('.cp-title')?.focus({ preventScroll: true });
+  }, [result]);
 
   useEffect(() => {
     let live = true;
@@ -103,7 +115,7 @@ export default function ChordPlayPage() {
 
   if (!result) return <div className="cp-root"><div className="cp-desk" aria-hidden="true" /><div className="empty">載入和弦譜…</div></div>;
   if (result.status === 'ok')
-    return <Player key={`${result.source.kind}:${result.source.id}`} source={result.source} initialListen={listenFromSearch(search)} />;
+    return <Player key={`${result.source.kind}:${result.source.id}`} source={result.source} initialListen={listenFromSearch(search)} onSwitch={onSwitch} />;
   return <PlayMessage result={result} />;
 }
 
@@ -142,7 +154,7 @@ interface Display {
   countIn: number | null;
 }
 
-function Player({ source, initialListen }: { source: PlayableSource; initialListen: boolean }) {
+function Player({ source, initialListen, onSwitch }: { source: PlayableSource; initialListen: boolean; /** 從「換一首」選單換到別首 */ onSwitch: () => void }) {
   const { profile } = useInstrument();
   // 譜的原文：「這一段每個和弦幾拍」會改它（存回我的和弦譜）
   const [text, setText] = useState(source.text);
@@ -889,6 +901,13 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
           ? '只看不判定'
           : '麥克風關著';
 
+  /** 「換一首」選單：正在播就先停 */
+  const picker = useSongPicker(() => rootRef.current?.querySelector<HTMLElement>('.cp-title'));
+  const openPicker = (e: MouseEvent<HTMLElement>) => {
+    if (engine.playing || playing) pause();
+    picker.show(e);
+  };
+
   const stageProps: StageProps = {
     bus: bus.current,
     instrument,
@@ -908,9 +927,14 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
 
   const head = (
     <header className="cp-head">
-      <Link to="/chords" className="cp-back">
-        ← 和弦譜
-      </Link>
+      <div className="cp-head-nav">
+        <Link to="/chords" className="cp-back">
+          ← 和弦譜
+        </Link>
+        <button type="button" className="cp-act cp-change" onClick={openPicker} aria-haspopup="dialog" data-testid="change-song">
+          換一首
+        </button>
+      </div>
       <h1 className="cp-title" tabIndex={-1}>
         {source.title || '未命名的和弦譜'}
       </h1>
@@ -1053,6 +1077,12 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
             </div>
             {tempoStepper}
             {settingsButton}
+            {/* 暫停才出現；浮在控制列上緣，練習台和控制列都不動 */}
+            {!playing && (
+              <button type="button" className="cp-stage-change" onClick={openPicker} aria-haspopup="dialog" data-testid="cp-stage-change">
+                換一首
+              </button>
+            )}
           </div>
         </section>
       ) : view3 === 'result' && review ? (
@@ -1179,6 +1209,7 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
           </div>
         </>
       )}
+      <ChordSongPicker open={picker.open} onClose={picker.close} source={source} instrument={instrument} onSwitch={onSwitch} />
       {dialog === 'settings' && (
         <PlayDialog title="設定" testId="cp-settings-dialog" onClose={closeDialog}>
           {settingsPanel}

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { getAudioContext } from './audio';
 import type { Note } from './engine';
 import { LiveKeys, PianoTools, useMidiDevices } from './MidiDevicePanel';
@@ -131,6 +131,8 @@ export interface StartScreen {
   /** 從練習回到歌曲頁／從任何地方回曲庫 */
   toSong: () => void;
   toLibrary: () => void;
+  /** 暫停選單與成績的「換一首」：打開選單（SongPicker） */
+  changeSong: (e: ReactMouseEvent<HTMLElement>) => void;
   /** 音符數、長度、軌數（寫在曲名下面） */
   info: string;
   inputLight: ReactNode;
@@ -1637,7 +1639,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
                 onClearLoop={() => chooseLoop(null)}
                 onSettings={() => setSettingsOpen(true)}
                 onSong={startScreen.toSong}
-                onLibrary={startScreen.toLibrary}
+                onChangeSong={startScreen.changeSong}
               />
             )}
             {finished && practice.practice && (
@@ -1660,7 +1662,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
                   <button type="button" className="pf-btn" onClick={startScreen.toSong}>
                     回歌曲頁
                   </button>
-                  <button type="button" className="pf-btn" onClick={startScreen.toLibrary}>
+                  <button type="button" className="pf-btn" onClick={startScreen.changeSong}>
                     <PianoIcon name="list" />
                     換一首
                   </button>
