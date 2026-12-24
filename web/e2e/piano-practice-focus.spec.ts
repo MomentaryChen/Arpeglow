@@ -171,11 +171,11 @@ test.describe('桌機 1440×900', () => {
     await expect(caption).toContainText('A0 不對');
     await expect(page.locator('.kbd-strip button.wrong')).toHaveCount(1);
     await page.mouse.up();
-    // 彈對這一組的一個鍵：提示標 ✓、那個鍵變成「彈對」，其他的還是「要彈」
+    // 彈對這一組的一個鍵：提示寫「彈對」、那個鍵變成「彈對」，其他的還是「要彈」
     const targets = await page.locator('.kbd-strip button.target').count();
     if (targets > 1) {
       await page.locator('.kbd-strip button.target').first().click();
-      await expect(caption).toContainText('✓');
+      await expect(caption).toContainText('彈對');
       await expect(caption).toContainText('還差');
       await expect(page.locator('.kbd-strip button.target')).toHaveCount(targets - 1);
       await expect(page.locator('.kbd-strip button.on')).toHaveCount(1);
@@ -274,7 +274,7 @@ test.describe('桌機 1440×900', () => {
     await inView();
     await expect(page.locator('.practice-caption')).toContainText('等你彈', { timeout: 10_000 });
     await page.locator('.kbd-strip button.target').first().click();
-    await expect(page.locator('.practice-caption')).toContainText('✓');
+    await expect(page.locator('.practice-caption')).toContainText('彈對');
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/focus-dark-1440-fall.png` });
 
     // 離開、重新整理：記得上次的選擇

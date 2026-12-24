@@ -51,6 +51,7 @@ import {
   type InstrumentId,
   type PracticeMethod,
 } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
+import { Icon } from '../components/Icon';
 import { fmtMs, PlayerPicker, PracticeRecord, usePlayers } from './PracticeScores';
 import { fretSpotLabel } from './Fretboard';
 import { Link } from '../router';
@@ -1141,8 +1142,9 @@ export type PracticeState = ReturnType<typeof usePractice>;
 
 /**
  * 練什麼：手（鋼琴）或練法（吉他、烏克麗麗），緊鄰「跟彈練習」。樂器由頁面決定（/midi 鋼琴、/tab 吉他或烏克麗麗），這裡不能換。
+ * brief：先不顯示少用的節奏選項（判定寬嚴、伴奏），延遲校準留著，沒校準要看得到
  */
-export function PracticeSetup({ state }: { state: PracticeState }) {
+export function PracticeSetup({ state, brief = false }: { state: PracticeState; brief?: boolean }) {
   const info = instrumentInfo(state.instrument);
   const piano = state.instrument === 'piano';
   const rhythm = state.mode === 'rhythm';
@@ -1151,7 +1153,7 @@ export function PracticeSetup({ state }: { state: PracticeState }) {
     return (
       <span className="tool-group practice-setup">
         <ModeToggle state={state} />
-        {rhythm && <RhythmOptions state={state} />}
+        {rhythm && !brief && <RhythmOptions state={state} />}
         {rhythm && <RhythmLatency state={state} />}
       </span>
     );
@@ -1174,7 +1176,7 @@ export function PracticeSetup({ state }: { state: PracticeState }) {
         </span>
       </span>
       <ModeToggle state={state} />
-      {rhythm && <RhythmOptions state={state} />}
+      {rhythm && !brief && <RhythmOptions state={state} />}
       {rhythm && <RhythmLatency state={state} />}
     </span>
   );
@@ -1307,7 +1309,7 @@ function RhythmLatency({ state }: { state: PracticeState }) {
               ? '按到的太少，請再試一次'
               : '聽到的太少，請靠近麥克風再試一次'
             : '每一下差太多，請跟著嘀嗒再試一次')}
-        {!piano && mic.status === 'error' && <span className="error"> ⚠️ {mic.message}</span>}
+        {!piano && mic.status === 'error' && <span className="error"> <Icon name="warn" size={16} /> {mic.message}</span>}
       </span>
     </span>
   );
@@ -1359,10 +1361,11 @@ function RhythmFeedback({ rhythm, micIgnored }: { rhythm: RhythmPractice; micIgn
 /** 吉他、烏克麗麗的節奏模式：麥克風的狀態 */
 function MicListenNote({ state }: { state: PracticeState }) {
   const m = state.micListen;
-  if (m.status === 'error') return <span className="error small">⚠️ {m.message}（節奏模式要用麥克風聽你彈）</span>;
+  if (m.status === 'error') return <span className="error small"><Icon name="warn" size={16} /> {m.message}（節奏模式要用麥克風聽你彈）</span>;
   return (
     <span className="muted small mic-listen-note" aria-live="polite">
-      {m.status === 'on' ? '🎤 在聽' : m.status === 'starting' ? '🎤 開啟麥克風…' : ''}
+      {(m.status === 'on' || m.status === 'starting') && <Icon name="mic" size={16} />}
+      {m.status === 'on' ? ' 在聽' : m.status === 'starting' ? ' 開啟麥克風…' : ''}
       {state.backing !== 'off' && `（${STRING_HEADPHONE_HINT}）`}
     </span>
   );
@@ -1414,13 +1417,13 @@ export function PracticeCaption({
       ) : (
         <>
           {wrong.length > 0 && <span className="caption-wrong">{wrong.map(name).join(' ')} 不對</span>}
-          {hit.length > 0 && <span className="caption-hit">{hit.map((x) => `${name(x)} ✓`).join(' ')}</span>}
+          {hit.length > 0 && <span className="caption-hit"><Icon name="check" size={18} /> 彈對 {hit.map(name).join(' ')}</span>}
           <span className="practice-hint">
             {hit.length > 0 || wrong.length > 0 ? '還差' : '等你彈'}：<b>{pending}</b>
           </span>
         </>
       );
-  } else if (p?.finished) body = <span className="caption-hit">✓ 練習完成</span>;
+  } else if (p?.finished) body = <span className="caption-hit"><Icon name="check" size={18} /> 練習完成</span>;
   return (
     <div className="practice-caption" aria-live="polite">
       {body}
@@ -1463,13 +1466,11 @@ export function PracticeBar({
     state.instrument === 'piano' ? (
       !inputConnected && <span className="muted">{state.trial ? '（沒接琴時可以開麥克風，或用滑鼠點下方鍵盤）' : '（沒接琴時可以開麥克風；點下方鍵盤是試玩）'}</span>
     ) : (
-      <span className="muted">
-        {fretboardHidden ? ' 沒接琴時可以開麥克風，或按「顯示指板」點格子。音高對了就過。' : ' 沒接琴時可以開麥克風，或點指板。音高對了就過。'}
-      </span>
+      <span className="muted">{stringHintTail(fretboardHidden)}</span>
     );
   return (
     <div className="practice-bar" role="group" aria-label={label}>
-      <strong className="practice-title">🎯 跟彈練習{rhythm ? '（節奏）' : ''}</strong>
+      <strong className="practice-title">跟彈練習{rhythm ? '（節奏）' : ''}</strong>
       {state.trial && (
         <span className="trial-badge" title={TRIAL_NOTE} aria-label="試玩，不計分">
           試玩
@@ -1504,6 +1505,67 @@ export function PracticeBar({
           結束練習
         </button>
       </span>
+    </div>
+  );
+}
+
+/** 「等你彈」後面的說明：沒有麥克風時怎麼彈（吉他、烏克麗麗） */
+const stringHintTail = (fretboardHidden: boolean) =>
+  fretboardHidden ? ' 沒接琴時可以開麥克風，或按「顯示指板」點格子。音高對了就過。' : ' 沒接琴時可以開麥克風，或點指板。音高對了就過。';
+
+/**
+ * TAB 指彈頁跟彈時弦上面唯一的一列：麥克風、第幾組、等你彈什麼（節奏模式是剛才那一組的判定）。
+ * 其他控制（重新開始、結束、設定）在暫停時才出現，由 MidiPreview 擺；children 放在這一列的右邊
+ */
+export function StringPracticeBar({
+  state,
+  status,
+  hearing,
+  fretboardHidden,
+  children,
+}: {
+  state: PracticeState;
+  /** 麥克風狀態燈 */
+  status: ReactNode;
+  /** 麥克風正在聽：不用再教沒有麥克風時怎麼彈 */
+  hearing: boolean;
+  fretboardHidden: boolean;
+  children?: ReactNode;
+}) {
+  const p = state.practice;
+  if (!p) return null;
+  const pending = pendingText(state, null);
+  const mic = state.micListen;
+  return (
+    <div className="practice-bar" role="group" aria-label="跟彈練習">
+      <strong className="sr-only">跟彈練習{state.rhythm ? '（節奏）' : ''}</strong>
+      {status}
+      <span className="practice-count">
+        <b>{Math.min(p.idx + 1, p.steps.length)}</b> / {p.steps.length} 組
+      </span>
+      {state.rhythm ? (
+        <>
+          <RhythmFeedback rhythm={state.rhythm} micIgnored={state.micIgnored} />
+          {mic.status === 'error' ? (
+            <span className="error small"><Icon name="warn" size={16} /> {mic.message}（節奏模式要用麥克風聽你彈）</span>
+          ) : (
+            <span className="sr-only" aria-live="polite">
+              {mic.status === 'on' ? '在聽' : mic.status === 'starting' ? '開啟麥克風…' : ''}
+            </span>
+          )}
+          {state.backing !== 'off' && <span className="muted small practice-headphones">{STRING_HEADPHONE_HINT}</span>}
+        </>
+      ) : (
+        <span className="practice-hint" aria-live="polite">
+          {pending !== null && (
+            <>
+              等你彈：{pending}
+              {!hearing && <span className="muted">{stringHintTail(fretboardHidden)}</span>}
+            </>
+          )}
+        </span>
+      )}
+      {children}
     </div>
   );
 }

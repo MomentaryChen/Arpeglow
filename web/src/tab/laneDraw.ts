@@ -405,6 +405,8 @@ export function paintLane(g: CanvasRenderingContext2D, s: LaneScene, now: number
   g.textAlign = 'left';
   const small = gutter < 50;
   for (let i = 0; i < strings; i++) {
+    // 弦擠在一起（手機橫放又打開指板）：只標頭尾兩條，字才不會疊在一起
+    if (gap < 12 && i > 0 && i < strings - 1) continue;
     const y = top + i * gap;
     const label = s.labels[i];
     const stacked = small && label[1].length > 1;

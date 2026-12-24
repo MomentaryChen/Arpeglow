@@ -250,7 +250,13 @@ export function PrepareCard({
 }
 
 /** 練習台上方的一行狀態燈：麥克風、音準，點一下重新檢查或打開準備卡 */
-export function PrepareStatus({ prep, probe, extra }: { prep: PrepareState; probe: PrepareProbe; extra?: ReactNode }) {
+export function PrepareStatus({ prep, probe, extra, part = 'all' }: {
+  prep: PrepareState;
+  probe: PrepareProbe;
+  extra?: ReactNode;
+  /** TAB 跟彈時分兩處放：line = 狀態與開始聽／停止聽（彈的時候），tools = 調音提醒、重新檢查與 extra（暫停時） */
+  part?: 'all' | 'line' | 'tools';
+}) {
   const mic = micState(prep, probe);
   const on = probe.status === 'on';
   const open = () => openPrepareCard(prep);
@@ -263,6 +269,44 @@ export function PrepareStatus({ prep, probe, extra }: { prep: PrepareState; prob
     prep.setWatchOnly(false);
     void probe.start();
   };
+  const reminder = prep.tuneReminder && mic !== 'watchOnly' && (
+    <button
+      type="button"
+      className="pc-chip"
+      onClick={() => {
+        prep.recheck();
+        open();
+      }}
+      data-testid="prepare-tune-reminder"
+    >
+      {prep.visit === 'out' ? '音不準，去調音' : '記得先調音'}
+    </button>
+  );
+  const recheck = (
+    <button
+      type="button"
+      className="pc-link"
+      onClick={() => {
+        if (prep.view === 'full') prep.setExpanded(false);
+        else {
+          prep.recheck();
+          open();
+        }
+      }}
+      aria-expanded={prep.view === 'full'}
+      data-testid="prepare-recheck"
+    >
+      {prep.view === 'full' ? '收起' : '重新檢查'}
+    </button>
+  );
+  if (part === 'tools')
+    return (
+      <>
+        {reminder}
+        {recheck}
+        {extra}
+      </>
+    );
   return (
     <div className="pc-status" data-testid="prepare-status" data-mic={mic} role="group" aria-label="麥克風狀態">
       <span className={`pc-dot is-${mic}`} key={on ? probe.heard : -1} data-heard={probe.heard} aria-hidden />
@@ -270,19 +314,7 @@ export function PrepareStatus({ prep, probe, extra }: { prep: PrepareState; prob
       <span className="pc-status-text" data-testid="prepare-status-text">
         {statusText(mic, prep.visit, prep.heardThisVisit)}
       </span>
-      {prep.tuneReminder && mic !== 'watchOnly' && (
-        <button
-          type="button"
-          className="pc-chip"
-          onClick={() => {
-            prep.recheck();
-            open();
-          }}
-          data-testid="prepare-tune-reminder"
-        >
-          {prep.visit === 'out' ? '音不準，去調音' : '記得先調音'}
-        </button>
-      )}
+      {part === 'all' && reminder}
       {(mic === 'off' || mic === 'watchOnly' || mic === 'error') && (
         <button type="button" className="pc-link" onClick={listen} data-testid="prepare-listen">
           開始聽
@@ -293,22 +325,8 @@ export function PrepareStatus({ prep, probe, extra }: { prep: PrepareState; prob
           停止聽
         </button>
       )}
-      <button
-        type="button"
-        className="pc-link"
-        onClick={() => {
-          if (prep.view === 'full') prep.setExpanded(false);
-          else {
-            prep.recheck();
-            open();
-          }
-        }}
-        aria-expanded={prep.view === 'full'}
-        data-testid="prepare-recheck"
-      >
-        {prep.view === 'full' ? '收起' : '重新檢查'}
-      </button>
-      {extra}
+      {part === 'all' && recheck}
+      {part === 'all' && extra}
     </div>
   );
 }

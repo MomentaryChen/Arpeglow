@@ -1,6 +1,6 @@
 /**
  * TAB 指彈的練習台（/tab）：播放鍵不用捲就在畫面裡、弦把練習台填滿、少用的設定收在一塊面板、
- * 跟彈時鋪滿整個畫面、下一小節是淡藍底、換深淺色會重畫，而且這一頁的 CSS 不影響鋼琴練習頁（/midi）。
+ * 跟彈時鋪滿整個畫面、弦上面只有一列狀態（其他的在暫停時）、下一小節是淡藍底、換深淺色會重畫，而且這一頁的 CSS 不影響鋼琴練習頁（/midi）。
  */
 import { expect, test, type Page } from '@playwright/test';
 import { mockPianoApi, startAsPiano } from './piano-helpers';
@@ -94,7 +94,7 @@ test('少用的設定平常收著，按「更多設定」全部都在', async ({
   const rare = [
     page.getByRole('button', { name: '設 A 點' }).or(page.locator('.loop-marks button').first()).first(),
     page.locator('.semi-step'),
-    page.locator('.preview > .view-bar > .toggle-group'),
+    page.locator('.preview .view-bar > .toggle-group'),
     page.locator('.stage-controls.fall-speed'),
     page.locator('.stage-step[aria-label="譜面大小"]'),
     page.getByRole('button', { name: '滿版' }),
@@ -125,9 +125,144 @@ test('跟彈時鋪滿整個畫面、頁面不能捲；結束後回到頁面', as
   await page.mouse.move(600, 400);
   await page.mouse.wheel(0, 600);
   expect(await page.evaluate(() => scrollY)).toBe(0);
+  // 重新開始、結束在暫停時才出現
+  await play(page).click();
   await page.getByRole('button', { name: '結束練習' }).click();
   await expect(preview).not.toHaveCSS('position', 'fixed');
   await expect(page.locator('html')).not.toHaveCSS('overflow-y', 'hidden');
+});
+
+for (const inst of INSTRUMENTS) {
+  for (const size of [...SIZES, { width: 844, height: 390 }]) {
+    test(`${inst.id} ${size.width}×${size.height}：正在彈時弦上面只有一列狀態，暫停才有重新開始、結束、設定與開關`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await openDemo(page, inst.id);
+      await page.getByTestId('tab-start').click();
+      const preview = page.locator('.tab-stage .preview');
+      await expect(preview).toHaveAttribute('data-string-phase', 'play');
+      const bar = page.getByRole('group', { name: '跟彈練習' });
+      await expect(bar).toContainText(/1 \/ \d+ 組/);
+      // 一列：不換行，裡面的東西都在畫面裡、互相不重疊
+      expect((await bar.boundingBox())!.height).toBeLessThanOrEqual(48);
+      const parts = await bar.evaluate((el) =>
+        [...el.querySelectorAll('.pc-status-text, button, .practice-count')].map((x) => x.getBoundingClientRect()).map((r) => [r.left, r.right]),
+      );
+      for (let i = 0; i < parts.length; i++) {
+        expect(parts[i][1]).toBeLessThanOrEqual(size.width);
+        if (i) expect(parts[i][0]).toBeGreaterThanOrEqual(parts[i - 1][1]);
+      }
+      // 弦（含光軌細細一條）佔掉大部分的高度
+      const strings = page.locator('.tab-lane-stage');
+      const playing = (await strings.boundingBox())!;
+      expect(playing.height).toBeGreaterThan(size.height * (size.height < 520 ? 0.6 : 0.66));
+      const later = [
+        page.getByRole('button', { name: '重新開始' }),
+        page.getByRole('button', { name: '結束練習' }),
+        page.getByTestId('tab-tools'),
+        page.getByTestId('prepare-recheck'),
+        page.getByRole('button', { name: '顯示手指' }),
+      ];
+      const trailToggle = page.getByRole('button', { name: '顯示光軌' });
+      for (const l of [...later, trailToggle]) await expect(l).toBeHidden();
+      // 沒開麥克風：開始聽、指板在這一列就找得到
+      await expect(bar.getByRole('button', { name: '開始聽' })).toBeInViewport({ ratio: 1 });
+      await expect(bar.getByRole('button', { name: '顯示指板' })).toBeInViewport({ ratio: 1 });
+
+      await play(page).click();
+      await expect(preview).toHaveAttribute('data-string-phase', 'pause');
+      for (const l of later) {
+        await expect(l).toBeInViewport({ ratio: 1 });
+        expect((await l.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      }
+      if (size.height > 520) await expect(trailToggle).toBeVisible();
+      await expect(page.getByRole('button', { name: '顯示指板' })).toBeInViewport({ ratio: 1 });
+      await expect(strings).toBeVisible();
+      if (inst.id === 'ukulele') await expect(page.getByTestId('tab-strings-chip')).toBeInViewport({ ratio: 1 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      await expectPlayReachable(page);
+      // 接著彈：回到一列，弦一樣高
+      await play(page).click();
+      await expect(preview).toHaveAttribute('data-string-phase', 'play');
+      await expect.poll(async () => (await strings.boundingBox())!.height).toBe(playing.height);
+    });
+  }
+}
+
+test('手機上沒有麥克風：被拒絕後還是能打開指板，點格子彈對', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.addInitScript(() => {
+    const md = navigator.mediaDevices ?? ({} as MediaDevices);
+    md.getUserMedia = async () => {
+      throw new DOMException('denied', 'NotAllowedError');
+    };
+    if (!navigator.mediaDevices) Object.defineProperty(navigator, 'mediaDevices', { value: md });
+  });
+  await openDemo(page, 'guitar');
+  await page.getByTestId('tab-start').click();
+  const bar = page.getByRole('group', { name: '跟彈練習' });
+  const listen = bar.getByRole('button', { name: '開始聽' });
+  await listen.click();
+  // 開不了：準備卡打開說明原因，在卡片上按「開始練習」接著彈
+  await expect(page.getByTestId('prepare-mic-error')).toContainText('沒有麥克風權限');
+  await page.getByTestId('prepare-start').click();
+  await expect(page.locator('.tab-stage .preview')).toHaveAttribute('data-string-phase', 'play');
+  const fold = page.getByRole('button', { name: '顯示指板' });
+  for (const b of [listen, fold]) {
+    await expect(b).toBeInViewport({ ratio: 1 });
+    const box = (await b.boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+  }
+  await fold.click();
+  const target = page.getByRole('group', { name: '吉他指板' }).locator('.fretboard-cell.target').first();
+  await target.click();
+  await expect(bar).toContainText(/2 \/ \d+ 組/);
+  await expect(page.locator('.tab-lane-stats')).toContainText('×1');
+});
+
+for (const instrument of ['guitar', 'ukulele'] as const) {
+  test(`${instrument} 手機橫放：打開指板每條弦都看得到；設定捲得到最下面`, async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await openDemo(page, instrument);
+    await page.getByTestId('tab-start').click();
+    const fold = page.getByRole('button', { name: '顯示指板' });
+    await fold.click();
+    const cells = page.locator('.fretboard-cell.open');
+    await expect(cells).toHaveCount(instrument === 'guitar' ? 6 : 4);
+    const bar = (await page.locator('.preview .player-bar').boundingBox())!;
+    for (const c of await cells.all()) {
+      const box = (await c.boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual(bar.y + 0.5);
+    }
+    await expect(page.locator('.tab-lane-stage')).toBeInViewport({ ratio: 1 });
+    await fold.click();
+    await play(page).click();
+    await page.getByTestId('tab-tools').click();
+    await page.getByRole('radiogroup', { name: '練習方式' }).getByLabel('和弦').check();
+    await page.getByRole('button', { name: '全譜' }).scrollIntoViewIfNeeded();
+    await expect(page.getByRole('button', { name: '全譜' })).toBeInViewport({ ratio: 1 });
+  });
+}
+
+test('暫停時在設定裡換練法、模式：還是停著，按播放才接著彈，設定收起來', async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 746 });
+  await openDemo(page, 'guitar');
+  await page.getByTestId('tab-start').click();
+  await play(page).click();
+  const preview = page.locator('.tab-stage .preview');
+  const tools = page.getByTestId('tab-tools');
+  await tools.click();
+  await page.getByRole('radiogroup', { name: '練習方式' }).getByLabel('和弦').check();
+  await expect(preview).toHaveAttribute('data-string-phase', 'pause');
+  await expect(tools).toHaveAttribute('aria-expanded', 'true');
+  await expect(play(page)).toHaveAttribute('aria-label', '播放');
+  await play(page).click();
+  await expect(preview).toHaveAttribute('data-string-phase', 'play');
+  await expect(page.locator('.string-settings')).toHaveCount(0);
+  // 重新開始：從第 1 組接著彈
+  await play(page).click();
+  await expect(tools).toHaveAttribute('aria-expanded', 'false');
+  await page.getByRole('button', { name: '重新開始' }).click();
+  await expect(preview).toHaveAttribute('data-string-phase', 'play');
 });
 
 test('跑道：下一小節是淡藍底、用說的寫現在和再來；換深淺色會重畫', async ({ page }) => {
