@@ -2,12 +2,12 @@ import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { Link } from '../router';
 import { PRACTICE_PLAYER_KEY } from '../api';
 import { formatDayTime } from '../format';
+import { rich, useMessages } from '../i18n';
 import {
   addPlayer,
   agreeForPractice,
   currentPlayerId,
   deletePlayer,
-  HAND_LABEL,
   listPlayers,
   listSessions,
   playerName,
@@ -21,6 +21,7 @@ import {
 } from '../practiceApi';
 import type { PracticeStats } from '@arpeglow/midi-core/practice';
 import { Icon } from '../components/Icon';
+import { practiceScoresMessages } from './practiceScores.messages';
 
 /**
  * 跟彈練習的分數紀錄：練習人切換、練完自動存到伺服器、這首曲子的歷史與趨勢。
@@ -118,6 +119,7 @@ export type PlayersState = ReturnType<typeof usePlayers>;
 
 /** 練習人選單：切換、新增、改暱稱 */
 export function PlayerPicker({ players, compact }: { players: PlayersState; compact?: boolean }) {
+  const t = useMessages(practiceScoresMessages);
   const [editing, setEditing] = useState<'add' | 'rename' | null>(null);
   const [name, setName] = useState('');
   const selectId = useId();
@@ -144,8 +146,8 @@ export function PlayerPicker({ players, compact }: { players: PlayersState; comp
           value={name}
           maxLength={MAX_NICKNAME}
           onChange={(e) => setName(e.target.value)}
-          placeholder="暱稱（可留空，勿填真實姓名）"
-          aria-label="練習人暱稱"
+          placeholder={t.nicknamePlaceholder}
+          aria-label={t.nickname}
           onKeyDown={(e) => {
             if (e.key !== 'Escape') return;
             e.preventDefault(); // 只取消改名，不要連練習也結束（escape.tsx）
@@ -153,10 +155,10 @@ export function PlayerPicker({ players, compact }: { players: PlayersState; comp
           }}
         />
         <button className="btn small" type="submit">
-          {editing === 'add' ? '新增' : '儲存'}
+          {editing === 'add' ? t.add : t.save}
         </button>
         <button className="btn small" type="button" onClick={() => setEditing(null)}>
-          取消
+          {t.cancel}
         </button>
       </form>
     );
@@ -166,7 +168,7 @@ export function PlayerPicker({ players, compact }: { players: PlayersState; comp
     <span className="player-picker">
       {players.error && <span className="error-text small"><Icon name="warn" size={16} /> {players.error}</span>}
       <label htmlFor={selectId} className={compact ? 'sr-only' : 'muted small'}>
-        練習人
+        {t.player}
       </label>
       <select
         id={selectId}
@@ -183,18 +185,18 @@ export function PlayerPicker({ players, compact }: { players: PlayersState; comp
             {playerName(p)}
           </option>
         ))}
-        <option value="__add">＋ 新增練習人…</option>
+        <option value="__add">{t.addPlayer}</option>
       </select>
       <button
         className="btn small"
         type="button"
-        title="設定這個練習人的暱稱"
+        title={t.renameTitle}
         onClick={() => {
           setName(players.currentPlayer?.nickname ?? '');
           setEditing('rename');
         }}
       >
-        改暱稱
+        {t.rename}
       </button>
     </span>
   );
@@ -223,6 +225,7 @@ export function PracticeRecord({
   hand: Hand;
   stats: PracticeStats;
 }) {
+  const t = useMessages(practiceScoresMessages);
   const [save, setSave] = useState<SaveState>({ kind: 'idle' });
   const [retry, setRetry] = useState(0);
   /** 存的時候的練習人：存完之後切換練習人，這一次的紀錄仍屬於原本那個人 */
@@ -266,12 +269,9 @@ export function PracticeRecord({
   if (players.consented === false) {
     return (
       <div className="practice-record">
-        <span className="muted small">
-          想記錄每次的分數、看進步嗎？分數會存在伺服器上（不需要登入），請先同意
-          <Link to="/privacy">隱私權政策</Link>。
-        </span>
+        <span className="muted small">{rich(t.consentAsk((text) => <Link to="/privacy">{text}</Link>))}</span>
         <button className="btn small" onClick={() => void players.agree()}>
-          同意並記錄
+          {t.consentAgree}
         </button>
       </div>
     );
@@ -282,28 +282,32 @@ export function PracticeRecord({
     <div className="practice-record">
       <div className="practice-record-status small">
         {stats.steps === 0 ? (
-          <span className="muted">這次沒有彈到任何一組，不記錄。</span>
+          <span className="muted">{t.nothingPlayed}</span>
         ) : !songKey ? (
-          <span className="muted">準備記錄…</span>
+          <span className="muted">{t.preparing}</span>
         ) : save.kind === 'saving' ? (
-          <span className="muted">記錄中…</span>
+          <span className="muted">{t.saving}</span>
         ) : save.kind === 'saved' ? (
           <span>
-            <Icon name="check" size={16} /> 已記錄到「{playerName(players.list.find((p) => p.id === savedFor))}」
-            {stats.startStep > 0 || stats.startStep + stats.steps < stats.totalSteps ? (
-              <span className="muted">（只彈了一段，不列入最佳成績與趨勢）</span>
-            ) : null}
+            <Icon name="check" size={16} />{' '}
+            {rich(
+              t.saved(
+                playerName(players.list.find((p) => p.id === savedFor)),
+                stats.startStep > 0 || stats.startStep + stats.steps < stats.totalSteps,
+                (text) => <span className="muted">{text}</span>,
+              ),
+            )}
           </span>
         ) : save.kind === 'error' ? (
           <span className="error-text">
-            記錄失敗：{save.message}{' '}
+            {t.saveFailed(save.message)}{' '}
             <button className="btn small" onClick={() => setRetry((x) => x + 1)}>
-              重試
+              {t.retry}
             </button>
           </span>
         ) : null}
         <Link to="/practice" className="practice-record-all">
-          所有練習紀錄 →
+          {t.allHistory}
         </Link>
       </div>
       {songKey && savedFor && save.kind === 'saved' && (
@@ -352,6 +356,7 @@ export function SongHistory({
   initialHand?: Hand;
   highlight?: string;
 }) {
+  const t = useMessages(practiceScoresMessages);
   const [rows, setRows] = useState<SessionRecord[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [hand, setHand] = useState<Hand | null>(initialHand ?? null);
@@ -371,9 +376,9 @@ export function SongHistory({
     };
   }, [playerId, songKey, highlight]);
 
-  if (error) return <div className="error-text small">讀取紀錄失敗：{error}</div>;
-  if (!rows) return <div className="muted small">讀取紀錄…</div>;
-  if (!rows.length) return <div className="muted small">還沒有紀錄。</div>;
+  if (error) return <div className="error-text small">{t.loadFailed(error)}</div>;
+  if (!rows) return <div className="muted small">{t.loading}</div>;
+  if (!rows.length) return <div className="muted small">{t.empty}</div>;
 
   const missed = topMissedNotes(rows);
 
@@ -392,35 +397,35 @@ export function SongHistory({
   return (
     <div className="song-history">
       <div className="song-history-head">
-        <span className="toggle-group" role="radiogroup" aria-label="看哪隻手的紀錄">
+        <span className="toggle-group" role="radiogroup" aria-label={t.handGroup}>
           {HANDS.map((x, i) => (
             <label key={x}>
-              <input type="radio" checked={h === x} onChange={() => setHand(x)} disabled={!counts[i]} /> {HAND_LABEL[x]}
-              <span className="muted small">（{counts[i]}）</span>
+              <input type="radio" checked={h === x} onChange={() => setHand(x)} disabled={!counts[i]} /> {t.hands[x]}
+              <span className="muted small">{t.handCount(counts[i])}</span>
             </label>
           ))}
         </span>
       </div>
       {mine.length === 0 ? (
-        <div className="muted small">{HAND_LABEL[h]}還沒有紀錄。</div>
+        <div className="muted small">{t.handEmpty[h]}</div>
       ) : (
         <>
           <dl className="song-history-best">
             <div>
-              <dt>最佳正確率</dt>
+              <dt>{t.bestAccuracy}</dt>
               <dd>{best ? pct(best.accuracy) : '—'}</dd>
             </div>
             <div>
-              <dt>最快彈完</dt>
+              <dt>{t.fastest}</dt>
               <dd>{fastest ? fmtMs(fastest.elapsedMs) : '—'}</dd>
             </div>
             <div>
-              <dt>完整彈完</dt>
-              <dd>{full.length} 次</dd>
+              <dt>{t.fullRuns}</dt>
+              <dd>{t.times(full.length)}</dd>
             </div>
             <div>
-              <dt>練習次數</dt>
-              <dd>{mine.length} 次</dd>
+              <dt>{t.runs}</dt>
+              <dd>{t.times(mine.length)}</dd>
             </div>
           </dl>
           {full.length >= 2 ? (
@@ -428,7 +433,7 @@ export function SongHistory({
               <TrendChart
                 runs={full}
                 highlight={highlight}
-                title="正確率"
+                title={t.accuracy}
                 value={(r) => r.accuracy ?? 0}
                 format={(v) => pct(v)}
                 domain={[0, 1]}
@@ -437,24 +442,24 @@ export function SongHistory({
               <TrendChart
                 runs={full}
                 highlight={highlight}
-                title="用時（越低越快）"
+                title={t.timeTrend}
                 value={(r) => r.elapsedMs / 1000}
                 format={(v) => fmtMs(v * 1000)}
               />
             </div>
           ) : (
-            <p className="muted small">從頭到尾完整彈完兩次以上，就會畫出正確率與用時的進步趨勢。</p>
+            <p className="muted small">{t.trendHint}</p>
           )}
           <table className="song-history-table">
-            <caption className="sr-only">最近 {recent.length} 次練習</caption>
+            <caption className="sr-only">{t.recentCaption(recent.length)}</caption>
             <thead>
               <tr>
-                <th scope="col">時間</th>
-                <th scope="col">正確率</th>
-                <th scope="col">一次彈對</th>
-                <th scope="col">錯音</th>
-                <th scope="col">用時</th>
-                <th scope="col">範圍</th>
+                <th scope="col">{t.date}</th>
+                <th scope="col">{t.accuracy}</th>
+                <th scope="col">{t.clean}</th>
+                <th scope="col">{t.wrong}</th>
+                <th scope="col">{t.elapsed}</th>
+                <th scope="col">{t.range}</th>
               </tr>
             </thead>
             <tbody>
@@ -464,14 +469,14 @@ export function SongHistory({
                   <td>
                     {pct(r.accuracy)}
                     {best && r.id === best.id && ' '}
-                    {best && r.id === best.id && <span role="img" aria-label="最佳成績" title="最佳成績"><Icon name="trophy" size={16} /></span>}
+                    {best && r.id === best.id && <span role="img" aria-label={t.best} title={t.best}><Icon name="trophy" size={16} /></span>}
                   </td>
                   <td>
                     {r.cleanSteps} / {r.steps}
                   </td>
                   <td>{r.wrong}</td>
                   <td>{fmtMs(r.elapsedMs)}</td>
-                  <td className="muted">{r.full ? '整首' : `第 ${r.startStep + 1}–${r.startStep + r.steps} 組`}</td>
+                  <td className="muted">{r.full ? t.wholeSong : t.steps(r.startStep + 1, r.startStep + r.steps)}</td>
                 </tr>
               ))}
             </tbody>
@@ -480,7 +485,7 @@ export function SongHistory({
       )}
       {missed.length > 0 && (
         <div className="song-history-misses">
-          <span className="muted small">常錯的音</span>
+          <span className="muted small">{t.missedNotes}</span>
           <ol>
             {missed.map((m) => (
               <li key={m.pitch}>
@@ -528,6 +533,7 @@ export function TrendChart({
   domain?: [number, number];
   ticks?: number[];
 }) {
+  const t = useMessages(practiceScoresMessages);
   const [hover, setHover] = useState<number | null>(null);
   const vals = runs.map(value);
   const [lo, hi] = domain ?? [0, niceMax(Math.max(...vals, 1))];
@@ -548,7 +554,7 @@ export function TrendChart({
     <figure className="trend">
       <figcaption className="small muted">{title}</figcaption>
       <div className="trend-plot">
-        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${title}：從 ${format(vals[0])} 到 ${format(last.v)}，共 ${runs.length} 次`}>
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t.trendLabel(title, format(vals[0]), format(last.v), runs.length)}>
           {tk.map((v) => (
             <g key={v}>
               <line x1={PAD.l} x2={W - PAD.r} y1={yOf(v)} y2={yOf(v)} className="trend-grid" />
@@ -558,10 +564,10 @@ export function TrendChart({
             </g>
           ))}
           <text x={PAD.l} y={H - 6} className="trend-axis">
-            第 1 次
+            {t.runNumber(1)}
           </text>
           <text x={W - PAD.r} y={H - 6} textAnchor="end" className="trend-axis">
-            第 {runs.length} 次
+            {t.runNumber(runs.length)}
           </text>
           {hp && <line x1={hp.x} x2={hp.x} y1={PAD.t} y2={H - PAD.b} className="trend-cross" />}
           <path d={path} className="trend-line" />
@@ -597,9 +603,9 @@ export function TrendChart({
             style={{ left: `${(hp.x / W) * 100}%`, top: `${(hp.y / H) * 100}%` }}
             role="status"
           >
-            <strong>{format(hp.v)}</strong> · 第 {hover! + 1} 次
+            <strong>{format(hp.v)}</strong> · {t.runNumber(hover! + 1)}
             <br />
-            {formatDayTime(hp.r.createdAt)} · 正確率 {pct(hp.r.accuracy)} · 用時 {fmtMs(hp.r.elapsedMs)}
+            {t.runDetail(formatDayTime(hp.r.createdAt), pct(hp.r.accuracy), fmtMs(hp.r.elapsedMs))}
           </div>
         )}
       </div>

@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { PracticeSession } from '../chords/practiceRecords';
 import { sourceKey } from '../chords/practiceRecords';
-import { HAND_LABEL, listSessions, type SongSummary } from '../practiceApi';
+import { useMessages } from '../i18n';
+import { handLabel, listSessions, type SongSummary } from '../practiceApi';
 import { onTimeRate, type RhythmGroup } from '../transcribe/rhythmScores';
 import type { WaitGroup } from '../transcribe/waitScores';
 import { formatDay, formatDayTime } from '../format';
-import { LEVEL_TEXT, methodLabel, pct } from './RhythmLogTable';
+import { practiceLogPageMessages } from './practiceLogPage.messages';
+import { methodLabel, pct, type LogText } from './RhythmLogTable';
 import './practiceToday.css';
 
 /**
@@ -19,14 +21,15 @@ export interface CurvePoint {
   /** 0–1 */
   value: number;
   /** 提示裡多寫的一句（判定寬嚴、片段） */
-  note?: string;
+  note?: (t: LogText) => string;
 }
 
 export interface CurveSeries {
   id: string;
-  group: string;
-  label: string;
-  metric: '準時率' | '正確率';
+  group: keyof LogText['curveGroups'];
+  /** 選單上的名字；換語言時重新算，所以是函式 */
+  label: (t: LogText) => string;
+  metric: keyof LogText['metrics'];
   /** 最後練的時間：預設選最近練的 */
   at: number;
   /** 有幾次；兩次以上才畫得出線 */
@@ -36,29 +39,28 @@ export interface CurveSeries {
 }
 
 const MAX_POINTS = 30;
-const NO_TITLE = '（沒有曲名）';
 
 export function rhythmSeries(groups: readonly RhythmGroup[], instrument: 'piano' | 'guitar' | 'ukulele'): CurveSeries[] {
   return groups.map((g) => ({
     id: `rhythm|${g.songKey}|${g.method ?? g.hand}`,
-    group: instrument === 'piano' ? '「考」（節奏模式）' : 'TAB 節奏模式',
-    label: `${g.title ?? NO_TITLE}・${instrument === 'piano' ? HAND_LABEL[g.hand] : methodLabel(instrument, g.method)}`,
-    metric: '準時率',
+    group: instrument === 'piano' ? 'pianoRhythm' : 'tabRhythm',
+    label: (t) => t.curveSong(g.title ?? t.noTitle, instrument === 'piano' ? handLabel(g.hand) : methodLabel(t, g.method) || '—'),
+    metric: 'onTime',
     at: g.latest.at,
     count: g.count,
-    load: () => g.runs.flatMap((r) => ({ at: r.at, value: onTimeRate(r) ?? -1, note: `判定${LEVEL_TEXT[r.level]}，速度 ${pct(r.rate)}` })).reverse(),
+    load: () => g.runs.flatMap((r) => ({ at: r.at, value: onTimeRate(r) ?? -1, note: (t: LogText) => t.pointRhythm(t.levels[r.level], pct(r.rate)) })).reverse(),
   }));
 }
 
 export function waitSeries(groups: readonly WaitGroup[], instrument: 'guitar' | 'ukulele'): CurveSeries[] {
   return groups.map((g) => ({
     id: `wait|${g.songKey}|${g.method}`,
-    group: 'TAB 等待模式',
-    label: `${g.title ?? NO_TITLE}・${methodLabel(instrument, g.method)}`,
-    metric: '正確率',
+    group: 'tabWait',
+    label: (t) => t.curveSong(g.title ?? t.noTitle, methodLabel(t, g.method) || '—'),
+    metric: 'accuracy',
     at: g.latest.at,
     count: g.count,
-    load: () => g.runs.map((r) => ({ at: r.at, value: r.accuracy ?? -1, note: r.steps < r.totalSteps ? '片段' : undefined })).reverse(),
+    load: () => g.runs.map((r) => ({ at: r.at, value: r.accuracy ?? -1, note: r.steps < r.totalSteps ? (t: LogText) => t.pointPartial : undefined })).reverse(),
   }));
 }
 
@@ -72,27 +74,27 @@ export function chordSeries(sessions: readonly PracticeSession[], instrument: 'g
   }
   return [...songs].map(([k, list]) => ({
     id: `chord|${k}`,
-    group: '和弦跟彈',
-    label: list[0].title,
-    metric: '準時率',
+    group: 'chords',
+    label: () => list[0].title,
+    metric: 'onTime',
     at: list[0].startedAt,
     count: list.length,
-    load: () => list.map((s) => ({ at: s.startedAt, value: s.onTimePct! / 100, note: `${s.tempo} BPM` })).reverse(),
+    load: () => list.map((s) => ({ at: s.startedAt, value: s.onTimePct! / 100, note: (t: LogText) => t.pointTempo(s.tempo) })).reverse(),
   }));
 }
 
 export function pianoWaitSeries(songs: readonly SongSummary[]): CurveSeries[] {
   return songs.map((s) => ({
     id: `wait|${s.playerId}|${s.songKey}`,
-    group: '「學」（等待模式）',
-    label: s.songTitle ?? NO_TITLE,
-    metric: '正確率',
+    group: 'pianoWait',
+    label: (t) => s.songTitle ?? t.noTitle,
+    metric: 'accuracy',
     at: Date.parse(s.lastAt),
     count: s.sessions,
     load: () =>
       listSessions(s.playerId, s.songKey).then((list) =>
         list
-          .map((r) => ({ at: Date.parse(r.createdAt), value: r.accuracy ?? -1, note: `${HAND_LABEL[r.hand]}${r.full ? '' : '，片段'}` }))
+          .map((r) => ({ at: Date.parse(r.createdAt), value: r.accuracy ?? -1, note: (t: LogText) => t.pointHand(handLabel(r.hand), r.full) }))
           .sort((a, b) => a.at - b.at),
       ),
   }));
@@ -103,6 +105,7 @@ const PAD = { l: 44, r: 48, t: 14, b: 26 };
 const TICKS = [0, 0.5, 1];
 
 function Chart({ points, metric, label }: { points: CurvePoint[]; metric: string; label: string }) {
+  const t = useMessages(practiceLogPageMessages);
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(640);
   const [hover, setHover] = useState<number | null>(null);
@@ -134,18 +137,18 @@ function Chart({ points, metric, label }: { points: CurvePoint[]; metric: string
         height={H}
         role="img"
         tabIndex={0}
-        aria-label={`${label}的${metric}：從 ${pct(points[0].value)} 到 ${pct(points[last].value)}，共 ${points.length} 次。左右鍵看每一次`}
+        aria-label={t.curveLabel(label, metric, pct(points[0].value), pct(points[last].value), points.length)}
         onPointerMove={move}
         onPointerDown={move}
         onPointerLeave={() => setHover(null)}
         onKeyDown={key}
         onBlur={() => setHover(null)}
       >
-        {TICKS.map((t) => (
-          <g key={t}>
-            <line x1={PAD.l} x2={w - PAD.r} y1={y(t)} y2={y(t)} className="pc-grid" />
-            <text x={PAD.l - 8} y={y(t) + 4} textAnchor="end" className="pc-axis">
-              {pct(t)}
+        {TICKS.map((v) => (
+          <g key={v}>
+            <line x1={PAD.l} x2={w - PAD.r} y1={y(v)} y2={y(v)} className="pc-grid" />
+            <text x={PAD.l - 8} y={y(v) + 4} textAnchor="end" className="pc-axis">
+              {pct(v)}
             </text>
           </g>
         ))}
@@ -168,15 +171,13 @@ function Chart({ points, metric, label }: { points: CurvePoint[]; metric: string
       </svg>
       {h && hover !== null && (
         <div className={`pc-tip small${x(hover) > w / 2 ? ' left' : ''}`} style={{ left: x(hover), top: Math.max(56, y(h.value)) }} role="status">
-          <strong>
-            {metric} {pct(h.value)}
-          </strong>
+          <strong>{t.curveValue(metric, pct(h.value))}</strong>
           <br />
           {formatDayTime(h.at)}
           {h.note && (
             <>
               <br />
-              {h.note}
+              {h.note(t)}
             </>
           )}
         </div>
@@ -186,6 +187,7 @@ function Chart({ points, metric, label }: { points: CurvePoint[]; metric: string
 }
 
 export function ProgressCurve({ series }: { series: CurveSeries[] }) {
+  const t = useMessages(practiceLogPageMessages);
   const sorted = useMemo(() => [...series].sort((a, b) => Number(b.count > 1) - Number(a.count > 1) || b.at - a.at), [series]);
   const [picked, setPicked] = useState<string | null>(null);
   const cur = sorted.find((s) => s.id === picked) ?? sorted[0];
@@ -206,16 +208,16 @@ export function ProgressCurve({ series }: { series: CurveSeries[] }) {
   return (
     <section className="pt-card progress-curve" aria-labelledby="pc-title" data-testid="progress-curve">
       <div className="pt-head">
-        <h2 id="pc-title">進步曲線</h2>
+        <h2 id="pc-title">{t.curveTitle}</h2>
         {cur && (
-          <select className="pc-pick" aria-label="看哪一首" value={cur.id} onChange={(e) => setPicked(e.target.value)}>
+          <select className="pc-pick" aria-label={t.curvePick} value={cur.id} onChange={(e) => setPicked(e.target.value)}>
             {groups.map((g) => (
-              <optgroup key={g} label={g}>
+              <optgroup key={g} label={t.curveGroups[g]}>
                 {sorted
                   .filter((s) => s.group === g)
                   .map((s) => (
                     <option key={s.id} value={s.id}>
-                      {s.label}
+                      {s.label(t)}
                     </option>
                   ))}
               </optgroup>
@@ -224,20 +226,19 @@ export function ProgressCurve({ series }: { series: CurveSeries[] }) {
         )}
       </div>
       {!cur ? (
-        <p className="muted">同一首練完兩次，這裡就會畫出進步的曲線。</p>
+        <p className="muted">{t.curveEmpty}</p>
       ) : !shown ? (
-        <p className="muted">讀取中…</p>
+        <p className="muted">{t.loading}</p>
       ) : !shown.points ? (
-        <p className="muted">讀不到這首的紀錄，稍後再試。</p>
+        <p className="muted">{t.curveFailed}</p>
       ) : shown.points.length === 0 ? (
-        <p className="muted">這首還沒有可以畫的成績。</p>
+        <p className="muted">{t.curveNone}</p>
       ) : (
         <>
           <p className="muted small">
-            {cur.group}的{cur.metric}，{shown.points.length === MAX_POINTS ? `最近 ${MAX_POINTS} 次` : `共 ${shown.points.length} 次`}
-            {shown.points.length === 1 && '；再練一次就看得到變化'}
+            {t.curveSummary(t.curveGroups[cur.group], t.metrics[cur.metric], shown.points.length, shown.points.length === MAX_POINTS)}
           </p>
-          <Chart key={cur.id} points={shown.points} metric={cur.metric} label={cur.label} />
+          <Chart key={cur.id} points={shown.points} metric={t.metrics[cur.metric]} label={cur.label(t)} />
         </>
       )}
     </section>
