@@ -1,21 +1,24 @@
 import type { Segment, SheetLine } from '@arpeglow/midi-core/chordSheet';
 import { lineViews, summarize } from '@arpeglow/midi-core/sheetText';
+import { useMessages } from '../i18n';
+import { sheetPreviewMessages } from './sheetPreview.messages';
 
 /**
  * 和弦譜即時預覽：和弦在歌詞上方、小節行畫成格子、看不懂的和弦標出來。
  * listInvalid = false：編輯頁由「檢查」列出看不懂的和弦，這裡就不再列一次
  */
 export function SheetPreview({ text, label, listInvalid = true }: { text: string; label?: string; listInvalid?: boolean }) {
+  const t = useMessages(sheetPreviewMessages);
   const { meta, chords, invalid } = summarize(text);
   const views = lineViews(text);
   const info = [
-    meta.title && { k: '歌名', v: meta.title },
-    meta.artist && { k: '演出', v: meta.artist },
-    meta.key && { k: '調', v: meta.key },
-    meta.capo !== undefined && { k: '移調夾', v: String(meta.capo) },
-    meta.tempo !== undefined && { k: '速度', v: `${meta.tempo} BPM` },
-    meta.time && { k: '拍號', v: `${meta.time.num}/${meta.time.den}` },
-    meta.beatsPerChord !== undefined && { k: '每個和弦', v: `${meta.beatsPerChord} 拍` },
+    meta.title && { k: t.metaTitle, v: meta.title },
+    meta.artist && { k: t.metaArtist, v: meta.artist },
+    meta.key && { k: t.metaKey, v: meta.key },
+    meta.capo !== undefined && { k: t.metaCapo, v: String(meta.capo) },
+    meta.tempo !== undefined && { k: t.metaTempo, v: `${meta.tempo} BPM` },
+    meta.time && { k: t.metaTime, v: `${meta.time.num}/${meta.time.den}` },
+    meta.beatsPerChord !== undefined && { k: t.metaBeatsPerChord, v: t.beats(meta.beatsPerChord) },
   ].filter(Boolean) as { k: string; v: string }[];
   const empty = !text.trim();
 
@@ -34,7 +37,7 @@ export function SheetPreview({ text, label, listInvalid = true }: { text: string
       )}
 
       {empty ? (
-        <p className="pv-empty">在左邊輸入或貼上和弦譜，這裡會即時顯示和弦排在歌詞上方的樣子。</p>
+        <p className="pv-empty">{t.empty}</p>
       ) : (
         <div className="pv-body">
           {views.map((v) => (v.line ? <PreviewLine key={v.lineNo} line={v.line} /> : null))}
@@ -43,21 +46,19 @@ export function SheetPreview({ text, label, listInvalid = true }: { text: string
 
       {listInvalid && invalid.length > 0 && (
         <div className="pv-invalid" role="alert" data-testid="invalid-chords">
-          <strong>有 {invalid.length} 個看不懂的和弦</strong>
+          <strong>{t.invalidCount(invalid.length)}</strong>
           <ul>
             {invalid.map((x, i) => (
-              <li key={i}>
-                第 {x.lineNo} 行的「{x.chord}」
-              </li>
+              <li key={i}>{t.invalidAt(x.lineNo, x.chord)}</li>
             ))}
           </ul>
-          <p>檢查拼法，例如 Am、G7、C/E、F#m；不是和弦的話拿掉方括號。看不懂的和弦跟彈時會跳過。</p>
+          <p>{t.invalidHelp}</p>
         </div>
       )}
 
       {!empty && (
         <div className="pv-summary" data-testid="chord-summary">
-          <strong>{chords.length ? `用到 ${chords.length} 個和弦` : '還沒有看得懂的和弦'}</strong>
+          <strong>{t.chordCount(chords.length)}</strong>
           {chords.length > 0 && (
             <ul className="chord-chips">
               {chords.map((c) => (
@@ -72,21 +73,23 @@ export function SheetPreview({ text, label, listInvalid = true }: { text: string
 }
 
 function ChordMark({ s }: { s: Segment }) {
+  const t = useMessages(sheetPreviewMessages);
   if (s.chord === undefined) return null;
   return s.invalid ? (
-    <span className="pv-chord invalid" title="看不懂的和弦" data-invalid="true">
+    <span className="pv-chord invalid" title={t.invalidChord} data-invalid="true">
       {s.chord}
-      <span className="sr-only">（看不懂的和弦）</span>
+      <span className="sr-only">{t.invalidChordNote}</span>
     </span>
   ) : (
     <span className="pv-chord">
       {s.chord}
-      {s.beats !== undefined && <small> {s.beats} 拍</small>}
+      {s.beats !== undefined && <small> {t.beats(s.beats)}</small>}
     </span>
   );
 }
 
 function PreviewLine({ line }: { line: SheetLine }) {
+  const t = useMessages(sheetPreviewMessages);
   switch (line.kind) {
     case 'blank':
       return <div className="pv-blank" />;
@@ -99,7 +102,7 @@ function PreviewLine({ line }: { line: SheetLine }) {
     case 'directive':
       return <div className="pv-directive">{line.raw}</div>;
     case 'beats':
-      return <div className="pv-beats">以下每個和弦 {line.beats} 拍</div>;
+      return <div className="pv-beats">{t.beatsFromHere(line.beats)}</div>;
     case 'lyrics': {
       const hasChord = line.segments.some((s) => s.chord !== undefined);
       if (!hasChord) return <div className="pv-lyrics plain">{line.segments.map((s) => s.text).join('')}</div>;
@@ -130,7 +133,7 @@ function PreviewLine({ line }: { line: SheetLine }) {
                 {chords.length ? (
                   chords.map((s, j) => <ChordMark key={j} s={s} />)
                 ) : (
-                  <span className="pv-hold" aria-label="延續前一個和弦">
+                  <span className="pv-hold" aria-label={t.holdBar}>
                     ─
                   </span>
                 )}

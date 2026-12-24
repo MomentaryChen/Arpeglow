@@ -58,9 +58,9 @@ const PrivacyPage = lazyPage(() => import('./components/Legal').then((m) => ({ d
 // 找曲子（鋼琴用歌名找 MIDI）：搜尋、結果、推薦影片與影片面板都在這一頁
 const FindSongsPage = lazyPage(() => import('./components/FindSongsPage').then((m) => ({ default: m.FindSongsPage })));
 // 和弦模式（吉他 / 烏克麗麗）的頁面：鋼琴模式的使用者不會下載
-const ChordHome = lazyPage(() => import('./components/ChordHome').then((m) => ({ default: m.ChordHome })));
+const ChordHome = lazyPage(() => import('./components/ChordHome').then((m) => ({ default: m.ChordHome })), 'components/chordHome');
 const ChordHubPage = lazyPage(() => import('./chords/ChordHubPage').then((m) => ({ default: m.ChordHubPage })));
-const ChordEditorPage = lazyPage(() => import('./chords/ChordEditorPage').then((m) => ({ default: m.ChordEditorPage })));
+const ChordEditorPage = lazyPage(() => import('./chords/ChordEditorPage').then((m) => ({ default: m.ChordEditorPage })), 'chords/chordEditor');
 const FindSheetsPage = lazyPage(() => import('./chords/FindSheetsPage').then((m) => ({ default: m.FindSheetsPage })));
 const ChordPlayPage = lazyPage(() => import('./chords/ChordPlayPage'));
 const TunerPage = lazyPage(() => import('./tuner/TunerPage'), 'tuner');

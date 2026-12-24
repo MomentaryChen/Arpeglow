@@ -153,6 +153,7 @@ Rules:
 - Do not reharmonise, simplify or decorate. You can only replace one chord with one chord; you cannot add, remove or move chords.
 - Change beats only for chords in lyric lines, never between "|".`;
 
+/* eslint-disable arpeglow/han-text -- 送給 AI 的 prompt，不是介面文字 */
 const format = (id: string) => `Reply with one JSON object in a \`\`\`json code block and nothing else:
 {"version":${CHORD_CORRECTION_VERSION},"sheet":"${id}","edits":[
 {"index":12,"from":"A","to":"Am","beats":0,"reason":"其他段落同一個位置都是 Am"},
@@ -162,6 +163,7 @@ const format = (id: string) => `Reply with one JSON object in a \`\`\`json code 
 - beats: how many beats the chord should last, a whole number; 0 keeps its beats. To change only the beats, repeat the same chord name in to.
 - reason: one short sentence in Traditional Chinese.
 - No changes needed: "edits":[]`;
+/* eslint-enable arpeglow/han-text */
 
 export function buildChordPrompt(input: ChordCorrectionInput): string {
   return [RULES, input.payload, format(input.id)].join('\n\n');

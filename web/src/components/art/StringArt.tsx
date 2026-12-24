@@ -2,7 +2,9 @@ import { chordTimeline, parseChordSheet, type ChordSheet } from '@arpeglow/midi-
 import { demoChordSong } from '@arpeglow/midi-core/demoChordSongs';
 import { demoNotes } from '@arpeglow/midi-core/demoNotes';
 import { arrangeForPractice, fingerSequence } from '@arpeglow/midi-core/instrument';
+import { useMessages } from '../../i18n';
 import { Bar, Glyph, Lines, Sheet } from './engrave';
+import { stringArtMessages } from './stringArt.messages';
 
 /**
  * 吉他、烏克麗麗首頁與練習頁的示範譜，資料都是 App 真的會打開的示範曲：
@@ -16,6 +18,7 @@ const TOTAL_BARS = Math.ceil(Math.max(...EVENTS.map((e) => e.startBeat + e.beats
 
 /** 吉他的和弦譜：前奏兩小節自己一行，後面每行 perLine 小節 */
 export function ChordChart({ perLine, maxLines }: { perLine: number; maxLines?: number }) {
+  const t = useMessages(stringArtMessages);
   const intro = 2;
   const rows: number[][] = [Array.from({ length: intro }, (_, i) => i)];
   for (let b = intro; b < TOTAL_BARS; b += perLine) rows.push(Array.from({ length: Math.min(perLine, TOTAL_BARS - b) }, (_, i) => b + i));
@@ -24,7 +27,7 @@ export function ChordChart({ perLine, maxLines }: { perLine: number; maxLines?: 
   const w = perLine * barW + 0.4;
   const rowH = 8.6;
   return (
-    <Sheet w={w} h={shown.length * rowH} label="示範曲〈小星星〉的和弦譜：四拍一小節，和弦 C、F、G">
+    <Sheet w={w} h={shown.length * rowH} label={t.chordChart}>
       {shown.map((bars, r) => {
         const y = r * rowH + 3.4;
         return (
@@ -58,10 +61,11 @@ export function ChordChart({ perLine, maxLines }: { perLine: number; maxLines?: 
 
 /** 烏克麗麗的歌本頁：歌詞是主角，和弦寫在它開始的那個字上面 */
 export function SongLines({ max }: { max?: number }) {
+  const t = useMessages(stringArtMessages);
   const lines = TWINKLE.lines.filter((l) => l.kind === 'lyrics').slice(0, max);
-  const words = lines.map((l) => l.segments.map((s) => s.text).join('')).join('，');
+  const words = lines.map((l) => l.segments.map((s) => s.text).join(''));
   return (
-    <div className="art-song" role="img" aria-label={`示範曲〈小星星〉的歌詞與和弦：${words}`}>
+    <div className="art-song" role="img" aria-label={t.songLines(words)}>
       {lines.map((l, i) => (
         <div key={i} className="art-song-line">
           {l.segments.map((s, k) => (
@@ -78,6 +82,7 @@ export function SongLines({ max }: { max?: number }) {
 
 /** 〈歡樂頌〉旋律的 TAB */
 export function TabArt({ instrument, bars, perLine = bars }: { instrument: 'guitar' | 'ukulele'; bars: number; perLine?: number }) {
+  const t = useMessages(stringArtMessages);
   const beat = 60 / 96;
   const notes = arrangeForPractice(demoNotes(), instrument, 'melody')
     .slice()
@@ -92,7 +97,7 @@ export function TabArt({ instrument, bars, perLine = bars }: { instrument: 'guit
   const lineH = (strings - 1) * gap + 3.4;
   const w = clef + perLine * barW + 0.4;
   return (
-    <Sheet w={w} h={lines * lineH} label={`示範曲〈歡樂頌〉的 TAB 譜，${strings} 條弦`}>
+    <Sheet w={w} h={lines * lineH} label={t.tab(strings)}>
       {Array.from({ length: lines }, (_, l) => {
         const y = l * lineH + 1.4;
         const bottom = y + (strings - 1) * gap;
