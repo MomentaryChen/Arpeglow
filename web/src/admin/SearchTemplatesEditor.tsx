@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { useMessages } from '../i18n';
+import { rich, useMessages } from '../i18n';
 import { adminMessages } from './messages';
 import { adminApi } from './api';
 import { instrumentName } from '@arpeglow/midi-core/music/messages';
-import { rich } from '../i18n';
 import { formatList } from '../format';
 import type { SearchTemplates, SettingItem, TemplateInstrument, TemplateLang, TemplatePreview } from './types';
 import { ErrorBox, fmtTime, textOf, useConfirm } from './ui';

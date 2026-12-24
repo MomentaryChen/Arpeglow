@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { useMessages } from '../../i18n';
+import { rich, useMessages } from '../../i18n';
 import { adminMessages } from '../messages';
 import { adminApi } from '../api';
-import { rich } from '../../i18n';
 import type { BlockKind, Report } from '../types';
 import { ErrorBox, Modal, PageHeader, decodeHtml, fmtTime, textOf, useLoad, ytThumb } from '../ui';
 

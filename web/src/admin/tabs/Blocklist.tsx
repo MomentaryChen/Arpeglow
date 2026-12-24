@@ -1,8 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import { useMessages } from '../../i18n';
+import { rich, useMessages } from '../../i18n';
 import { adminMessages } from '../messages';
 import { adminApi } from '../api';
-import { rich } from '../../i18n';
 import type { BlockEntry, BlockKind } from '../types';
 import { PageHeader, ErrorBox, fmtTime, useConfirm, useLoad } from '../ui';
 

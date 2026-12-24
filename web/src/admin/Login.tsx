@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useMessages } from '../i18n';
+import { rich, useMessages } from '../i18n';
 import { adminMessages } from './messages';
 import { toDataURL } from 'qrcode';
 import { AdminApiError, adminApi } from './api';
 import type { AdminUser } from './types';
-import { rich } from '../i18n';
 import { CopyButton, ErrorBox, localError } from './ui';
 
 type Step =

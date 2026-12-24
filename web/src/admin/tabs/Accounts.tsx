@@ -1,8 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import { useMessages } from '../../i18n';
+import { rich, useMessages } from '../../i18n';
 import { adminMessages } from '../messages';
 import { adminApi } from '../api';
-import { rich } from '../../i18n';
 import { formatList } from '../../format';
 import type { AdminAccountView, TakedownCollection } from '../types';
 import { ErrorBox, PageHeader, Section, fmtTime, localError, textOf, useConfirm } from '../ui';

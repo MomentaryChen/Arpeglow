@@ -1,8 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { useMessages } from '../i18n';
+import { getLocale, getMessages, rich, useMessages } from '../i18n';
 import { adminMessages } from './messages';
 import { DEFAULT_LOCALE } from '@arpeglow/midi-core/i18n';
-import { getLocale, getMessages, rich } from '../i18n';
 import { formatNumber } from '../format';
 import { AdminApiError } from './api';
 import { tabMeta, type Tab } from './nav';

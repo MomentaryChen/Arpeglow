@@ -1,8 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useMessages } from '../../i18n';
+import { rich, useMessages } from '../../i18n';
 import { adminMessages } from '../messages';
 import { adminApi } from '../api';
-import { rich } from '../../i18n';
 import type { SettingItem, SettingsResponse, SettingValue } from '../types';
 import { SearchTemplatesEditor } from '../SearchTemplatesEditor';
 import { PageHeader, ErrorBox, fmtTime, textOf, useConfirm, useLoad } from '../ui';

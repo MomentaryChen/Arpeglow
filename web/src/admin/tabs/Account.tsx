@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { getMessages } from '../../i18n';
-import { useMessages } from '../../i18n';
+import { getMessages, useMessages } from '../../i18n';
 import { adminMessages } from '../messages';
 import { adminApi, AdminApiError, notifySessionLost } from '../api';
 import type { AdminUser, TrustedDevice } from '../types';

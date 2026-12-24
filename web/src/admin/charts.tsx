@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { useMessages } from '../i18n';
+import { rich, useMessages } from '../i18n';
 import { adminMessages } from './messages';
-import { rich } from '../i18n';
 import { formatNumber } from '../format';
 
 /** 量容器實際寬度：SVG 用實際像素畫，文字才不會跟著縮放 */

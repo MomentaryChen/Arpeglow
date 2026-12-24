@@ -1,11 +1,10 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { useMessages } from '../../i18n';
+import { getMessages, useMessages } from '../../i18n';
 import { adminMessages } from '../messages';
 import { adminApi } from '../api';
 import { ErrorBox, PageHeader, decodeHtml, Section, fmtTime, useLoad, ytThumb } from '../ui';
 import type { CacheResponse, StatsInstrument } from '../types';
 import { instrumentName } from '@arpeglow/midi-core/music/messages';
-import { getMessages } from '../../i18n';
 import { formatNumber } from '../../format';
 import type { Tab } from '../nav';
 import { BarChart, RankList, Sparkline, fillDays } from '../charts';
