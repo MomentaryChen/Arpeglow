@@ -11,7 +11,8 @@
   display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 0.12em; box-sizing: border-box; padding: 6px 0;
   background: var(--sc-paper); font-size: var(--lane-judge-size); line-height: 1.12; opacity: 0; pointer-events: none; transition: opacity 0.25s;
 }
-.tab-lane-judge b { font-weight: 800; white-space: nowrap; }
+/* 英文兩個詞（On time、Wrong note）放不下時在空格換行；漢字不拆開 */
+.tab-lane-judge b { font-weight: 800; word-break: keep-all; text-align: center; }
 .tab-lane-judge small { flex: 1 0 100%; text-align: center; font-size: 14px; font-weight: 600; color: var(--sc-ink2); }
 .tab-lane-judge small:empty { display: none; }
 .tab-lane-judge svg { flex: none; width: 0.86em; height: 0.86em; }
@@ -50,6 +51,8 @@
 
 @media (max-width: 640px) {
   .tab-lane-say { padding: 6px 12px 0; }
+  /* 英文的位置（String 1, fret 12）比中文長：小一點，現在與再來兩邊都放得下 */
+  .tab-lane-say:lang(en) { gap: 4px 12px; font-size: 16px; }
   .tab-lane[data-score-inst] .tab-lane-bar { padding: 2px 8px 4px 12px; gap: 4px 10px; }
   /* 窄的時候手指只留在品數旁邊的小圓 */
   .tab-lane-say-finger { display: none; }

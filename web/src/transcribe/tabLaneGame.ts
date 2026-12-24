@@ -7,7 +7,10 @@
  */
 import { chordFromPitches } from '@arpeglow/midi-core/chords'; // pragma: allowlist secret
 import { waitJudgements, type GameJudgement } from '@arpeglow/midi-core/gameScore'; // pragma: allowlist secret
+import { getMessages } from '@arpeglow/midi-core/i18n';
+import { musicMessages } from '@arpeglow/midi-core/music/messages';
 import type { Note } from './engine';
+import { tabLaneMessages } from './tabLane.messages';
 
 /** 判定的種類（hit 是等待模式彈完一組，判定區不寫字） */
 export type JudgeKind = 'onTime' | 'early' | 'late' | 'missed' | 'hit' | 'wrong';
@@ -15,19 +18,25 @@ export type JudgeKind = 'onTime' | 'early' | 'late' | 'missed' | 'hit' | 'wrong'
 export function judgeLabel(kind: string): string {
   switch (kind) {
     case 'onTime':
-      return '準';
     case 'early':
-      return '早';
     case 'late':
-      return '晚';
     case 'missed':
-      return '漏掉';
+      return getMessages(musicMessages).judgement[kind];
     case 'wrong':
-      return '錯音';
+      return getMessages(tabLaneMessages).wrongNote;
     default:
       // hit（等待模式彈完一組）不寫字：彈對才會往下走，寫了也沒有多的資訊
       return '';
   }
+}
+
+/**
+ * 目前語言的判定字裡最寬的一個詞大約幾 em：判定紙片照它決定字級。詞跟詞之間可以換行；
+ * 漢字一個 1 em，拉丁字母平均 0.58 em。
+ */
+export function judgeEm(): number {
+  const words = ['onTime', 'early', 'late', 'missed', 'wrong'].flatMap((k) => judgeLabel(k).split(' '));
+  return Math.max(...words.map((w) => [...w].reduce((sum, c) => sum + (/\p{Script=Han}/u.test(c) ? 1 : 0.58), 0)));
 }
 
 /** 時間差：+12 ms、−8 ms、±0 ms。沒有時間差（漏掉、等待模式）是空字串 */
@@ -298,14 +307,19 @@ export function lastAtOrBefore(starts: readonly number[], t: number): number {
   return lo - 1;
 }
 
-const FINGER_NAME = ['', '食指', '中指', '無名指', '小指'];
+/** 左手手指的名稱（目前的語言）：1 食指…4 小指，0 是空弦 */
+export function fingerName(finger: number): string {
+  const names: Record<number, string> = getMessages(tabLaneMessages).fingers;
+  return names[finger] ?? '';
+}
 
 /** 一組音用說的：單音「1 弦 3 格」＋手指，認得出的和弦「C 和弦」，其他列出每一根弦 */
 export function sayGroup(spots: readonly { string: number; fret: number; finger?: number }[], rows: number, chord: string | null): { pos: string; finger: string } {
   if (!spots.length) return { pos: '', finger: '' };
-  const one = (s: { string: number; fret: number }) => `${rows - s.string} 弦${s.fret ? ` ${s.fret} 格` : '空弦'}`;
-  if (spots.length === 1) return { pos: one(spots[0]), finger: spots[0].fret ? (FINGER_NAME[spots[0].finger ?? 0] ?? '') : '' };
-  if (chord) return { pos: `${chord} 和弦`, finger: '' };
-  if (spots.length > 3) return { pos: `${spots.length} 根弦一起彈`, finger: '' };
-  return { pos: [...spots].sort((a, b) => b.string - a.string).map(one).join('、'), finger: '' };
+  const t = getMessages(tabLaneMessages);
+  if (spots.length > 1 && chord) return { pos: t.chord(chord), finger: '' };
+  if (spots.length > 3) return { pos: t.manyStrings(spots.length), finger: '' };
+  const pos = t.places([...spots].sort((a, b) => b.string - a.string).map((s) => ({ string: rows - s.string, fret: s.fret })));
+  const { fret, finger = 0 } = spots[0];
+  return { pos, finger: spots.length === 1 && fret && finger ? fingerName(finger) : '' };
 }

@@ -64,7 +64,7 @@ const ChordEditorPage = lazyPage(() => import('./chords/ChordEditorPage').then((
 const FindSheetsPage = lazyPage(() => import('./chords/FindSheetsPage').then((m) => ({ default: m.FindSheetsPage })));
 const ChordPlayPage = lazyPage(() => import('./chords/ChordPlayPage'));
 const TunerPage = lazyPage(() => import('./tuner/TunerPage'), 'tuner');
-const TabPracticePage = lazyPage(() => import('./tab/TabPracticePage'));
+const TabPracticePage = lazyPage(() => import('./tab/TabPracticePage'), 'tab');
 const DrillsPage = lazyPage(() => import('./drills/DrillsPage'));
 // 帳號頁（選用登入）：只有登入的人會打開
 const AccountPage = lazyPage(() => import('./account/AccountPage'));

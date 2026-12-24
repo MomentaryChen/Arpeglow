@@ -30,6 +30,7 @@ export type ProbeErrorKind = 'denied' | 'insecure' | 'notFound' | 'unsupported' 
 /** 準備卡要的麥克風介面：起音管線或音高管線都可以餵 */
 export interface PrepareProbe {
   status: 'off' | 'starting' | 'on';
+  /** 開不了的原因，直接顯示（目前的語言） */
   error: string | null;
   errorKind: ProbeErrorKind | null;
   /** 聽到一下（起音或一個音）就加一；管線不給就一直是 0 */

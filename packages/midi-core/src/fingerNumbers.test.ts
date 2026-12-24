@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { fingerName, fingerNumbers, type Fretting } from './fingerNumbers.ts';
+import { fingerNumbers, type Fretting } from './fingerNumbers.ts';
 import { fingerSequence, GUITAR } from './instrument.ts';
 import { TUNINGS } from './tunings.ts';
 
@@ -211,8 +211,4 @@ describe('接在 fingerSequence 後面', () => {
   test('沒有組：空陣列', () => {
     assert.deepEqual(fingerNumbers([], 'guitar'), []);
   });
-});
-
-test('fingerName', () => {
-  assert.deepEqual([0, 1, 2, 3, 4].map(fingerName), ['空弦', '食指', '中指', '無名指', '小指']);
 });
