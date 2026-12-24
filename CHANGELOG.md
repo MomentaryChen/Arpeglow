@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Try a transcription without a file of your own.** 「用範例試試」 (try an example) on `/transcribe` downloads a short clip for the current instrument and transcribes it: Ode to Joy on piano (17 s) or guitar (9 s), Twinkle Twinkle on ukulele (9 s). The clips are 110–205 kB, are downloaded only when the button is pressed, and are rendered from the site's own sounds by `web/scripts/example-audio.ts`.
 - **Correct a transcription with your own AI (advanced).** 「AI 校正」 (AI correction) on `/transcribe` suggests notes to delete and weakly heard notes to add. You see every suggestion, listen before and after, tick the ones you want and can undo.
   - **With an API key** (Claude or OpenRouter), the browser calls the AI service directly. The key never reaches our server and is forgotten on reload unless 「記住這把 key」 (remember this key) is ticked.
   - **With a chat subscription**, copy the prompt into any AI and paste the reply back. Broken replies are rejected with a follow-up prompt to copy.
