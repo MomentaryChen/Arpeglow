@@ -98,7 +98,7 @@ pnpm dev        # 同時啟動 server (http://localhost:8787) 與 web (http://lo
 
 ### 介面語言
 
-介面正在從繁體中文翻成英文。目前導覽列、頁尾與調音器有兩種語言，其他頁面還是中文。第一次來時照瀏覽器的語言；頁尾的選單可以換語言，不會重新載入頁面，並記住選擇（`yt2midi.locale`），網址加 `?lang=en` 或 `?lang=zh-TW` 也一樣。
+介面正在從繁體中文翻成英文。目前導覽列、頁尾與調音器有兩種語言。全部頁面翻完之前，大家看到的都是中文；網址加 `?lang=en` 可以在那個分頁預覽英文（`?lang=zh-TW` 換回來）。`web/src/i18n/rollout.ts` 的 `LOCALE_ROLLOUT` 打開後，才會照瀏覽器的語言顯示，並在頁尾出現語言選單。
 
 文字放在程式旁邊、有型別的文字目錄（`messages.zh-TW.ts`、`messages.en.ts`），少翻一句就過不了型別檢查；使用者只下載自己的語言。怎麼寫文字、怎麼找出沒翻譯的、怎麼加一種語言見 [docs/i18n.md](docs/i18n.md)，用詞見 [docs/i18n-glossary.md](docs/i18n-glossary.md)（都是英文）。
 

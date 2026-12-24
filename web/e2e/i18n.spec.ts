@@ -1,9 +1,11 @@
 /**
  * 多國語言（docs/i18n.md）。一律無視窗。
  * 1. 調音器與每頁共用的外框：沒有寫死的字（假語言）
- * 2. 選語言：瀏覽器語言、?lang=、頁尾的選單；換語言不重新載入、不丟掉畫面上的狀態
+ * 2. 英文：一律用 ?lang=en 打開（語言開放前後都能用，見 src/i18n/rollout.ts）；換語言不重新載入、不丟掉畫面上的狀態
+ * 3. 開放之前：英文的瀏覽器看到的就是原本的中文網站；開放之後：瀏覽器語言與頁尾的選單
  */
 import { expect, test, type Page } from '@playwright/test';
+import { LOCALE_ROLLOUT } from '../src/i18n/rollout';
 import { openPseudo, unmarkedText } from './i18n-helpers';
 
 async function noBackend(page: Page) {
@@ -102,10 +104,48 @@ test.describe('沒有寫死的字（假語言）', () => {
   });
 });
 
+/** 記下打開頁面時要求過的其他語言目錄 */
+function catalogRequests(page: Page): string[] {
+  const urls: string[] = [];
+  page.on('request', (r) => {
+    if (/messages\.en\.ts|catalogs\.ts/.test(r.url())) urls.push(r.url());
+  });
+  return urls;
+}
+
 test.describe('瀏覽器是英文', () => {
   test.use({ locale: 'en-GB' });
 
-  test('第一次來就是英文，不先閃中文；選中文後重新整理還是中文', async ({ page }) => {
+  test('還沒開放：跟原本的中文網站一樣，沒有語言選單，不理以前記下的選擇，也不下載英文', async ({ page }) => {
+    test.skip(LOCALE_ROLLOUT, '已經開放');
+    await noBackend(page);
+    await instrument(page, 'guitar'); // 導覽列有調音器
+    await page.addInitScript(() => localStorage.setItem('yt2midi.locale', 'en'));
+    const catalogs = catalogRequests(page);
+    await page.goto('/tuner');
+    await expect(page.getByRole('heading', { level: 1, name: '調音器' })).toBeVisible();
+    await expect(page).toHaveTitle('調音器 — Arpeglow');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-TW');
+    await expect(page.locator('.topbar').getByRole('link', { name: '調音器' })).toBeVisible();
+    await expect(page.locator('.footer').getByRole('link', { name: '服務條款', exact: true })).toBeVisible();
+    await expect(page.locator('.locale-select')).toHaveCount(0);
+    expect(catalogs).toEqual([]);
+  });
+
+  test('開放之後：第一次來就是英文；選中文後重新整理還是中文', async ({ page }) => {
+    test.skip(!LOCALE_ROLLOUT, '還沒開放');
+    await noBackend(page);
+    await page.goto('/tuner');
+    await expect(page.getByRole('heading', { level: 1, name: 'Tuner' })).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem('yt2midi.locale'))).toBeNull();
+    await page.getByRole('combobox', { name: 'Language' }).selectOption({ label: '繁體中文' });
+    await expect(page.getByRole('heading', { level: 1, name: '調音器' })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1, name: '調音器' })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-TW');
+  });
+
+  test('英文的第一個畫面就是英文，不先閃中文；重新整理還在', async ({ page }) => {
     await noBackend(page);
     // 記下畫面出現過的標題
     await page.addInitScript(() => {
@@ -115,18 +155,13 @@ test.describe('瀏覽器是英文', () => {
         if (h) seen.add(h);
       }).observe(document, { childList: true, subtree: true, characterData: true });
     });
-    await page.goto('/tuner');
+    await page.goto('/tuner?lang=en');
     await expect(page.getByRole('heading', { level: 1, name: 'Tuner' })).toBeVisible();
     await expect(page).toHaveTitle('Tuner — Arpeglow');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     expect(await page.evaluate(() => [...(window as any).seen])).toEqual(['Tuner']);
-    expect(await page.evaluate(() => localStorage.getItem('yt2midi.locale'))).toBeNull();
-
-    await page.getByRole('combobox', { name: 'Language' }).selectOption({ label: '繁體中文' });
-    await expect(page.getByRole('heading', { level: 1, name: '調音器' })).toBeVisible();
     await page.reload();
-    await expect(page.getByRole('heading', { level: 1, name: '調音器' })).toBeVisible();
-    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-TW');
+    await expect(page.getByRole('heading', { level: 1, name: 'Tuner' })).toBeVisible();
   });
 
   for (const id of ['piano', 'guitar', 'ukulele']) {
@@ -134,7 +169,7 @@ test.describe('瀏覽器是英文', () => {
       await noBackend(page);
       await instrument(page, id);
       await page.setViewportSize({ width: 360, height: 780 });
-      await page.goto('/tuner');
+      await page.goto('/tuner?lang=en');
       await expect(page.locator('.tuner')).toBeVisible();
       expect(await overflow(page)).toBeLessThanOrEqual(0);
       await expect(page.locator('.inst-seg')).toBeVisible();
@@ -152,7 +187,7 @@ test.describe('瀏覽器是英文', () => {
     await instrument(page, 'guitar');
     await page.route('**/api/config', (route) => route.fulfill({ json: { siteName: 'Arpeglow', consentVersion: '1' } }));
     await page.route('**/api/search?*', (route) => route.fulfill({ status: 429, json: { error: 'RATE_LIMITED', message: '搜尋太頻繁，請稍等一下再試' } }));
-    await page.goto('/chords/find?q=test');
+    await page.goto('/chords/find?q=test&lang=en');
     await expect(page.getByText('Too many requests. Please try again later.')).toBeVisible();
 
     await page.goto('/chords/edit');
@@ -161,18 +196,19 @@ test.describe('瀏覽器是英文', () => {
   });
 });
 
-test('中文的瀏覽器不下載其他語言；從頁尾換語言不重新載入，調音器的狀態都在', async ({ page }) => {
+test('中文的瀏覽器不下載其他語言；換語言不重新載入，調音器的狀態都在', async ({ page }) => {
   await noBackend(page);
   await instrument(page, 'guitar');
-  const catalogs: string[] = [];
-  page.on('request', (r) => /messages\.en\.ts|catalogs\.ts/.test(r.url()) && catalogs.push(r.url()));
+  const catalogs = catalogRequests(page);
   await page.goto('/tuner?micmock');
   await page.getByRole('button', { name: '開啟麥克風' }).click();
   await page.getByRole('button', { name: /5 弦 A2/ }).click();
   expect(catalogs).toEqual([]);
 
   await page.evaluate(() => ((window as any).sameDocument = true));
-  await page.getByRole('combobox', { name: '語言' }).selectOption('en');
+  if (LOCALE_ROLLOUT) await page.getByRole('combobox', { name: '語言' }).selectOption('en');
+  // 還沒有選單：直接呼叫選單用的函式（開發伺服器上跟頁面用的是同一個模組）
+  else await page.evaluate(async (module) => (await import(module)).chooseLocale('en'), '/src/i18n/index.ts');
   await expect(page.getByRole('heading', { level: 1, name: 'Tuner' })).toBeVisible();
   await expect(page).toHaveTitle('Tuner — Arpeglow');
   await expect(page.getByRole('button', { name: 'String 5, A2 (locked)' })).toHaveAttribute('aria-pressed', 'true');

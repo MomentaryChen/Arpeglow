@@ -45,7 +45,8 @@ for (const { ns, base } of catalogs) {
         const file = `${base}messages.${id}.ts`;
         const target = shape(await load(file));
         assert.deepEqual(target, shape(await load(base + SOURCE)));
-        const text = readFileSync(file, 'utf8');
+        // 註解可以是中文
+        const text = readFileSync(file, 'utf8').replace(/^\s*\/\/.*$|\/\*[\s\S]*?\*\//gm, '');
         assert.ok(!/: (''|""|``),?$/m.test(text), '有空的翻譯');
         // 日文等本來就用漢字的語言不檢查
         if (!/^(zh|ja|ko)/.test(id)) assert.ok(!/\p{Script=Han}/u.test(text), '有漢字');

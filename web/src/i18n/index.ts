@@ -1,7 +1,6 @@
 import { createElement, Fragment, useSyncExternalStore, type ReactNode } from 'react';
 import {
   DEFAULT_LOCALE,
-  FALLBACK_LOCALE,
   getLocale,
   getMessages,
   loadMessages,
@@ -12,6 +11,7 @@ import {
   type Catalog,
   type MessageSet,
 } from '@arpeglow/midi-core/i18n';
+import { LOCALE_ROLLOUT, startLocale } from './rollout';
 
 /**
  * 網頁的多國語言：決定用哪一種語言、下載目錄、給 React 用的 hook。核心在 midi-core 的 i18n.ts，寫法見 docs/i18n.md。
@@ -31,9 +31,12 @@ setCatalogLoader(download);
 const known = (tag: string | null): string | null =>
   tag === null ? null : import.meta.env.DEV && tag === 'pseudo' ? tag : matchLocale([tag]);
 
+/** 選的語言記在哪裡：開放之前只記在這個分頁（見 rollout.ts） */
+const store = () => (LOCALE_ROLLOUT ? localStorage : sessionStorage);
+
 function stored(): string | null {
   try {
-    return localStorage.getItem(LOCALE_KEY);
+    return store().getItem(LOCALE_KEY);
   } catch {
     return null;
   }
@@ -46,18 +49,18 @@ function apply(locale: string): Promise<void> {
 /** 使用者選的語言（頁尾的選單、?lang=）：記下來，目錄載入完就換，不重新載入頁面 */
 export function chooseLocale(locale: string): Promise<void> {
   try {
-    localStorage.setItem(LOCALE_KEY, locale);
+    store().setItem(LOCALE_KEY, locale);
   } catch {}
   return apply(locale);
 }
 
 /**
- * 第一次畫面之前呼叫一次。?lang= 優先（記下來並從網址拿掉），再來是以前選的，最後照瀏覽器的語言。
+ * 第一次畫面之前呼叫一次。?lang= 優先（記下來並從網址拿掉），再來是以前選的，最後照瀏覽器的語言（開放之前是中文，見 rollout.ts）。
  * 等到目錄載入才 resolve；用預設語言時不下載任何東西。
  */
 export function initLocale(): Promise<void> {
   // 別的分頁換了語言，這個分頁也跟著換
-  addEventListener('storage', (e) => e.key === LOCALE_KEY && void apply(known(e.newValue) ?? getLocale()));
+  if (LOCALE_ROLLOUT) addEventListener('storage', (e) => e.key === LOCALE_KEY && void apply(known(e.newValue) ?? getLocale()));
   const url = new URL(location.href);
   const asked = url.searchParams.get('lang');
   if (asked !== null) {
@@ -65,7 +68,7 @@ export function initLocale(): Promise<void> {
     history.replaceState(history.state, '', url);
   }
   const choice = known(asked);
-  return choice ? chooseLocale(choice) : apply(known(stored()) ?? matchLocale(navigator.languages) ?? FALLBACK_LOCALE);
+  return choice ? chooseLocale(choice) : apply(startLocale(known(stored()), navigator.languages));
 }
 
 export const useLocale = (): string => useSyncExternalStore(subscribeLocale, getLocale);

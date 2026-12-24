@@ -29,6 +29,7 @@ import { AccountMenu } from './account/AccountMenu';
 import { getMessages, useMessages, withMessages } from './i18n';
 import { shellMessages } from './shell/messages';
 import { LocaleSelect } from './shell/LocaleSelect';
+import { LOCALE_ROLLOUT } from './i18n/rollout';
 import { instrumentName } from '@arpeglow/midi-core/music/messages';
 import { setSiteTitle } from './pageTitle';
 
@@ -368,7 +369,7 @@ function PublicApp() {
               {t.footGoogle}
             </a>
           </nav>
-          <LocaleSelect />
+          {LOCALE_ROLLOUT && <LocaleSelect />}
         </div>
       </footer>
     </div>

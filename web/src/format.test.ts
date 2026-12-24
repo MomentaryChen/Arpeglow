@@ -1,6 +1,18 @@
 import assert from 'node:assert/strict';
-import { afterEach, describe, mock, test } from 'node:test';
-import { formatCount, formatDate, formatDateTime, formatRelative } from './format.ts';
+import { after, afterEach, before, describe, mock, test } from 'node:test';
+import { setCatalogLoader, setLocale } from '@arpeglow/midi-core/i18n';
+import {
+  formatCount,
+  formatDate,
+  formatDateTime,
+  formatDay,
+  formatDayTime,
+  formatList,
+  formatNumber,
+  formatRelative,
+  formatWeekday,
+} from './format.ts';
+import en from './format.messages.en.ts';
 
 // decodeHtml 需要 DOM（document），不在 Node 測試範圍內
 
@@ -31,6 +43,50 @@ describe('formatDate / formatDateTime', () => {
   test('有值時回傳非空字串', () => {
     assert.ok(formatDate('2026-12-07T00:00:00Z').length > 0);
     assert.ok(formatDateTime('2026-12-07T00:00:00Z').length > 0);
+  });
+});
+
+// 沒有寫時區：用當地時間，在哪個時區跑都一樣
+const AT = new Date(2026, 11, 7, 15, 5);
+
+test('中文的日期、數字與列舉', () => {
+  assert.equal(formatDate(AT), '2026/12/07');
+  assert.equal(formatDateTime(AT), '2026/12/07 下午03:05');
+  assert.equal(formatDay(AT), '2026/12/7');
+  assert.equal(formatDayTime(AT), '12/7 15:05');
+  assert.equal(formatWeekday(AT), '一');
+  assert.equal(formatNumber(1234), '1,234');
+  assert.equal(formatList(['A', 'B', 'C']), 'A、B、C');
+});
+
+describe('英文', () => {
+  before(() => {
+    setCatalogLoader(async () => en);
+    return setLocale('en');
+  });
+  after(() => setLocale('zh-TW'));
+
+  test('日期：月份寫字，不會把日和月看反', () => {
+    assert.equal(formatDate(AT), '7 Dec 2026');
+    assert.equal(formatDateTime(AT), '7 Dec 2026, 15:05');
+    assert.equal(formatDay(AT), '7 Dec 2026');
+    assert.equal(formatDayTime(AT), '7 Dec, 15:05');
+    assert.equal(formatWeekday(AT), 'M');
+    assert.equal(formatDate(null), '');
+  });
+  test('數字與列舉', () => {
+    assert.equal(formatNumber(1234), '1,234');
+    assert.equal(formatCount(9_999), '9,999');
+    assert.equal(formatCount(123_456), '123.5K');
+    assert.equal(formatCount(1_234_000_000), '1.2B');
+    assert.equal(formatList(['A', 'B', 'C']), 'A, B, C');
+  });
+  test('相對時間', () => {
+    const ago = (sec: number) => new Date(Date.now() - sec * 1000).toISOString();
+    assert.equal(formatRelative(ago(5)), 'just now');
+    assert.equal(formatRelative(ago(3 * 86400)), '3 days ago');
+    assert.equal(formatRelative(ago(86400)), 'yesterday');
+    assert.equal(formatRelative(ago(40 * 86400)), formatDate(ago(40 * 86400)));
   });
 });
 

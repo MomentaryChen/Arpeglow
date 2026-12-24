@@ -18,7 +18,7 @@ export function decodeHtml(s: string): string {
 /** 1,234 */
 export const formatNumber = (n: number): string => n.toLocaleString(getLocale());
 
-/** 大概的數字：12.3 萬、12.3K */
+/** 大概的數字：12.3 萬、123.5K */
 export const formatCount = (n: number | null): string => (n == null ? '' : getMessages(formatMessages).count(n));
 
 /** 列舉：「A、B、C」、「A, B, C」 */
@@ -26,19 +26,19 @@ export const formatList = (items: readonly string[]): string => getMessages(form
 
 /** ISO 字串、毫秒數或 Date；空值顯示空字串 */
 type When = string | number | Date | null | undefined;
-const dateFormat = (options: Intl.DateTimeFormatOptions) => (at: When) =>
-  at == null || at === '' ? '' : new Date(at).toLocaleString(getLocale(), options);
+type DateStyle = 'date' | 'dateTime' | 'day' | 'dayTime' | 'weekday';
+const dateFormat = (style: DateStyle) => (at: When) => (at == null || at === '' ? '' : getMessages(formatMessages)[style](new Date(at)));
 
-/** 2026/12/07 */
-export const formatDate = dateFormat({ year: 'numeric', month: '2-digit', day: '2-digit' });
-/** 2026/12/07 下午03:05 */
-export const formatDateTime = dateFormat({ year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
-/** 2026/12/7：表格裡不補零 */
-export const formatDay = dateFormat({ year: 'numeric', month: 'numeric', day: 'numeric' });
-/** 12/7 15:05：最近幾次練習，不寫年份 */
-export const formatDayTime = dateFormat({ month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+/** 2026/12/07、7 Dec 2026 */
+export const formatDate = dateFormat('date');
+/** 2026/12/07 下午03:05、7 Dec 2026, 15:05 */
+export const formatDateTime = dateFormat('dateTime');
+/** 2026/12/7、7 Dec 2026：表格裡不補零 */
+export const formatDay = dateFormat('day');
+/** 12/7 15:05、7 Dec, 15:05：最近幾次練習，不寫年份 */
+export const formatDayTime = dateFormat('dayTime');
 /** 星期一個字：「一」、「M」 */
-export const formatWeekday = dateFormat({ weekday: 'narrow' });
+export const formatWeekday = dateFormat('weekday');
 
 export function formatRelative(iso: string | null | undefined): string {
   if (!iso) return '';

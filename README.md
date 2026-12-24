@@ -99,7 +99,7 @@ Open http://localhost:5173 during development. Vite proxies `/api` to the backen
 
 ### Interface languages
 
-The interface is being translated from Traditional Chinese to English. So far the header, footer and tuner are in both languages; the other pages are still Chinese. A first visit follows the browser's language. The menu in the footer changes it without reloading the page and stores the choice (`yt2midi.locale`), and `?lang=en` or `?lang=zh-TW` in an address does the same.
+The interface is being translated from Traditional Chinese to English. So far the header, footer and tuner are in both languages. Until every page is, visitors always get Chinese; add `?lang=en` to an address to preview English in that tab (`?lang=zh-TW` goes back). `LOCALE_ROLLOUT` in `web/src/i18n/rollout.ts` turns on following the browser's language and the language menu in the footer.
 
 Text lives in typed message catalogs next to the code (`messages.zh-TW.ts`, `messages.en.ts`); a missing translation is a type error. Only the chosen language is downloaded. [docs/i18n.md](docs/i18n.md) explains how to write text, find what is not translated and add a language, and [docs/i18n-glossary.md](docs/i18n-glossary.md) lists the terms.
 
