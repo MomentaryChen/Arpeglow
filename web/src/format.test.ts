@@ -48,12 +48,14 @@ describe('formatDate / formatDateTime', () => {
 
 // 沒有寫時區：用當地時間，在哪個時區跑都一樣
 const AT = new Date(2026, 11, 7, 15, 5);
+/** 日期與時間之間的空白是哪一種字元（一般、窄的不斷行空白…）依 ICU 版本而定，比對時不管 */
+const plain = (s: string) => s.replace(/\s/g, ' ');
 
 test('中文的日期、數字與列舉', () => {
   assert.equal(formatDate(AT), '2026/12/07');
-  assert.equal(formatDateTime(AT), '2026/12/07 下午03:05');
+  assert.equal(plain(formatDateTime(AT)), '2026/12/07 下午03:05');
   assert.equal(formatDay(AT), '2026/12/7');
-  assert.equal(formatDayTime(AT), '12/7 15:05');
+  assert.equal(plain(formatDayTime(AT)), '12/7 15:05');
   assert.equal(formatWeekday(AT), '一');
   assert.equal(formatNumber(1234), '1,234');
   assert.equal(formatList(['A', 'B', 'C']), 'A、B、C');
@@ -68,9 +70,9 @@ describe('英文', () => {
 
   test('日期：月份寫字，不會把日和月看反', () => {
     assert.equal(formatDate(AT), '7 Dec 2026');
-    assert.equal(formatDateTime(AT), '7 Dec 2026, 15:05');
+    assert.equal(plain(formatDateTime(AT)), '7 Dec 2026, 15:05');
     assert.equal(formatDay(AT), '7 Dec 2026');
-    assert.equal(formatDayTime(AT), '7 Dec, 15:05');
+    assert.equal(plain(formatDayTime(AT)), '7 Dec, 15:05');
     assert.equal(formatWeekday(AT), 'M');
     assert.equal(formatDate(null), '');
   });
