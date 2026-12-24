@@ -2,8 +2,10 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEven
 import type { Note } from './engine';
 import type { Practice } from '@arpeglow/midi-core/practice';
 import type { PedalSpan } from '@arpeglow/midi-core/recording';
+import { dynamicsOfTake, type DynamicsDetail } from '@arpeglow/midi-core/dynamics';
 import { compareTake, stepNear, type Comparison, type CompareVerdict, type Take } from '@arpeglow/midi-core/takeCompare';
 import { useTheme } from '../theme';
+import { DynamicsSummary } from './DynamicsSummary';
 
 /** 對照圖的每秒寬度（px） */
 const PX_PER_SEC = 120;
@@ -15,6 +17,8 @@ const NOTES_H = 240;
 /** 下面兩條踏板（原曲、你的）各多高 */
 const PEDAL_ROW = 12;
 const PEDAL_GAP = 4;
+/** 最下面的力度（接上的琴有送力度時才有） */
+const DYN_ROW = 48;
 
 /** 判定的顏色：跟節奏模式的小圓點一致（準綠、早藍、晚橘、漏紅），多彈是洋紅，不判是灰 */
 export const VERDICT_COLOR: Record<CompareVerdict, string> = {
@@ -28,8 +32,8 @@ export const VERDICT_COLOR: Record<CompareVerdict, string> = {
 };
 
 const PALETTE = {
-  dark: { bg: '#12141a', octave: '#262b36', step: 'rgba(255,255,255,0.06)', label: '#8d95a8', pedalSong: '#8d95a8', pedalYou: '#f59e0b' },
-  light: { bg: '#ffffff', octave: '#d5d9e4', step: 'rgba(23,26,35,0.06)', label: '#5e6678', pedalSong: '#8a91a3', pedalYou: '#d97706' },
+  dark: { bg: '#12141a', octave: '#262b36', step: 'rgba(255,255,255,0.06)', label: '#8d95a8', pedalSong: '#8d95a8', pedalYou: '#f59e0b', right: '#a99bff', left: '#38a0f5', spot: 'rgba(255,255,255,0.1)' },
+  light: { bg: '#ffffff', octave: '#d5d9e4', step: 'rgba(23,26,35,0.06)', label: '#5e6678', pedalSong: '#8a91a3', pedalYou: '#d97706', right: '#5b4bc4', left: '#0a74cc', spot: 'rgba(23,26,35,0.09)' },
 };
 
 const NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
@@ -52,6 +56,7 @@ export function PedalIndicator({ down }: { down: boolean }) {
 /**
  * 練完的「看對照」：按下才把這一輪彈的音跟原曲對在一起（只在記憶體，不存、不上傳）。
  * 開著時換了一輪（再練一次、點錯的地方）就收起來。
+ * dynamics 有給就在上面加力度回饋（dynamics.ts）：練完才算一次，彈的時候不做任何事。
  */
 export function TakeCompare({
   practice,
@@ -60,6 +65,7 @@ export function TakeCompare({
   notes,
   songPedal,
   onSpot,
+  dynamics,
 }: {
   practice: Practice;
   sessionId: string;
@@ -71,11 +77,22 @@ export function TakeCompare({
   songPedal?: readonly PedalSpan[] | null;
   /** 點對照圖：把 A–B 設在那一組並跳過去 */
   onSpot: (at: number) => void;
+  /** 力度回饋；關掉就不給。bars：每一小節的開始與曲子的結尾；guessed：檔案的力度是轉譜估的；onBars：循環那幾小節 */
+  dynamics?: { bars: readonly number[]; guessed: boolean; onBars: (range: { start: number; end: number }) => void };
 }) {
+  const bars = dynamics?.bars;
+  const guessed = dynamics?.guessed;
+  const report = useMemo(
+    () => (bars ? dynamicsOfTake(practice, notes, take(), { bars, guessed }) : null),
+    // take 每次重畫都是新的函式，讀的是 sessionId 這一輪；練完就不會再變
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [practice, sessionId, notes, bars, guessed],
+  );
   const [shown, setShown] = useState<{ session: string; c: Comparison } | null>(null);
   const open = shown !== null && shown.session === sessionId ? shown.c : null;
   return (
     <div className="take-compare">
+      {dynamics && report && <DynamicsSummary report={report} guessed={dynamics.guessed} onBars={dynamics.onBars} />}
       <button
         type="button"
         className="btn"
@@ -84,7 +101,7 @@ export function TakeCompare({
       >
         {open ? '收起對照' : '看對照'}
       </button>
-      {open && <CompareView c={open} songPedal={songPedal} onSpot={onSpot} />}
+      {open && <CompareView c={open} songPedal={songPedal} onSpot={onSpot} dyn={report?.kind === 'ok' ? report : null} />}
     </div>
   );
 }
@@ -112,7 +129,7 @@ function Legend({ c, songPedal, userPedal }: { c: Comparison; songPedal: number;
   );
 }
 
-function CompareView({ c, songPedal, onSpot }: { c: Comparison; songPedal?: readonly PedalSpan[] | null; onSpot: (at: number) => void }) {
+function CompareView({ c, songPedal, onSpot, dyn }: { c: Comparison; songPedal?: readonly PedalSpan[] | null; onSpot: (at: number) => void; dyn: DynamicsDetail | null }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [scrollX, setScrollX] = useState(0);
@@ -129,7 +146,8 @@ function CompareView({ c, songPedal, onSpot }: { c: Comparison; songPedal?: read
   hi = Math.min(127, hi + 2);
   const rowH = Math.max(ROW_MIN, Math.min(ROW_MAX, NOTES_H / (hi - lo + 1)));
   const notesH = rowH * (hi - lo + 1);
-  const height = notesH + PEDAL_GAP + PEDAL_ROW * 2 + 2;
+  const yDyn = notesH + PEDAL_GAP + PEDAL_ROW * 2 + 2;
+  const height = yDyn + (dyn ? DYN_ROW : 0);
   const contentW = Math.max(viewW, KEYS_W + (c.to - c.from) * PX_PER_SEC);
 
   useEffect(() => {
@@ -210,6 +228,27 @@ function CompareView({ c, songPedal, onSpot }: { c: Comparison; songPedal?: read
     pedalRow(song, yPedal, p.pedalSong);
     pedalRow(c.pedal, yPedal + PEDAL_ROW, p.pedalYou);
 
+    // 力度：每個音一根，越高越大聲；原曲有寫強弱時加一條短橫線。特別的小節鋪底色
+    if (dyn) {
+      const h = DYN_ROW - 6;
+      const yOfV = (v: number) => height - 1 - (v / 127) * h;
+      g.fillStyle = p.octave;
+      g.fillRect(KEYS_W, yDyn, viewW, 1);
+      g.fillStyle = p.spot;
+      for (const s of dyn.spots) if (s.start < t1 && s.end > t0) g.fillRect(xOf(s.start), yDyn + 1, (s.end - s.start) * PX_PER_SEC, DYN_ROW - 1);
+      for (const n of dyn.notes) {
+        if (n.time > t1 || n.time < t0 - 0.2) continue;
+        // 兩手同時彈：左手往右錯開，兩根都看得到
+        const x = Math.round(xOf(n.time)) + (n.hand === 'left' ? 5 : 0);
+        g.fillStyle = p[n.hand];
+        g.fillRect(x, yOfV(n.velocity), 3, height - 1 - yOfV(n.velocity));
+        if (dyn.compared) {
+          g.fillStyle = p.label;
+          g.fillRect(x - 2, yOfV(n.score), 7, 2);
+        }
+      }
+    }
+
     // 左邊的音名欄（蓋在最上面，捲動時不動）
     g.fillStyle = p.bg;
     g.fillRect(0, 0, KEYS_W, height);
@@ -219,7 +258,8 @@ function CompareView({ c, songPedal, onSpot }: { c: Comparison; songPedal?: read
     for (let pitch = lo; pitch <= hi; pitch++) if (pitch % 12 === 0) g.fillText(noteName(pitch), 3, yOf(pitch) + rowH / 2);
     g.fillText('原曲', 3, yPedal + PEDAL_ROW / 2 - 1);
     g.fillText('你', 3, yPedal + PEDAL_ROW * 1.5 - 1);
-  }, [c, song, scrollX, viewW, theme, lo, hi, rowH, notesH, height]);
+    if (dyn) g.fillText('力度', 3, yDyn + DYN_ROW / 2);
+  }, [c, song, dyn, scrollX, viewW, theme, lo, hi, rowH, notesH, yDyn, height]);
 
   function onClick(e: ReactMouseEvent<HTMLDivElement>) {
     const el = scrollRef.current;
@@ -244,9 +284,11 @@ function CompareView({ c, songPedal, onSpot }: { c: Comparison; songPedal?: read
       data-extra={c.playedCounts.extra}
       data-song-pedal={song.length}
       data-user-pedal={c.pedal.length}
+      data-dynamics={dyn ? dyn.notes.length : 0}
     >
       <p className="small muted take-hint">
         框是原曲、中間的實心條是你彈的（{c.mode === 'rhythm' ? '照每一組的判定上色' : '等待模式沒有早晚，彈對的都是綠色'}）。點一下就從那一組循環。
+        {dyn && `最下面是你的力度，越高越大聲：紫色右手、藍色左手${dyn.compared ? '，灰線是原曲' : ''}。`}
       </p>
       <Legend c={c} songPedal={song.length} userPedal={c.pedal.length} />
       <div className="take-scroll" ref={scrollRef} onScroll={(e) => setScrollX(e.currentTarget.scrollLeft)} onClick={onClick}>

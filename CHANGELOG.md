@@ -12,8 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Lessons open in the normal practice pages (`/midi?lesson=<id>`, `/tab?lesson=<id>`, `/chords/play?lesson=<id>`), so wait and rhythm modes, looping, fingering and practice scores work as with any song.
   - A lesson is done after one judged run from start to finish: 80% accuracy in wait mode, 70% on time in rhythm mode, or 60% of chord changes on time with the microphone. Any speed counts. Piano runs with the on-screen or computer keyboard are trials and do not count.
   - Progress stays on this device (`yt2midi.courseProgress`) and is not synced.
-  - `/midi` downloads about 11 kB more (gzipped) because the piano library lists the lessons; its size budgets go from 246 to 256 kB, and from 400 to 406 kB with the staff. `/tab` and `/chords/play` download the lessons only when one is opened.
+  - `/midi` downloads about 11 kB more (gzipped) because the piano library lists the lessons; its size budgets go from 246 to 264 kB, and from 400 to 414 kB with the staff. `/tab` and `/chords/play` download the lessons only when one is opened.
   - All tunes are in the public domain and arranged for this site; sources are in the README and on the page. Nobody has played the arrangements on a real instrument yet.
+- **See how loud and how evenly you played, after a piano run** (`/midi`, wait and rhythm mode, with a connected MIDI piano). A 「力度」 (dynamics) section in the result shows the overall level, how even each hand was, which hand was louder, and the bars that stood out. Tapping a bar loops it, and 「看對照」 (compare) draws the velocity of every note under the notes.
+  - **Songs whose MIDI file has real dynamics are compared with the file.** Many files are flat (every note the same, or one value per hand) and transcriptions only estimate loudness; those are not compared, and the result says so; it then describes only your own playing (evenness, hand balance, bars unlike the rest).
+  - **Only for keys that report touch.** Runs that use the on-screen or computer keyboard or the microphone show nothing. A piano that sends the same velocity for every key is told so instead of being called even. Very short runs show nothing.
+  - Information only: accuracy, rhythm verdicts, section mastery and saved scores are unchanged, and nothing is stored or sent. 「力度回饋」 (dynamics feedback) in the view tab of the settings turns it off (`yt2midi.dynamicsFeedback`).
+  - The thresholds were chosen by reasoning and synthetic data. They have not been measured on a real piano.
 - **Install Arpeglow and use it offline.** The site has a web app manifest and icons, so it can be installed from the browser or added to the home screen. Practice, the tuner and audio to MIDI work without a connection once each page has been opened and used online.
   - Pages always ask the server first, so a new deploy still shows up on the next load. Other files are stored when they are first used; nothing large is downloaded ahead. `/api/` and other sites are never cached.
   - After a deploy, the files a browser had already stored are replaced by their new versions, and the old cache is deleted.
@@ -29,7 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `/transcribe` needs 118 kB instead of 260 kB before a transcription starts. It used to load the whole practice screen for one time-formatting function. The player and the MIDI writer now load together with the model, and the AI correction when 「修正」 (fix) is opened.
   - The home pages need 14–15 kB less, and so do `/chords` and `/intro`: drawing the demo song no longer loads the MIDI parser.
   - The staff on `/midi` needs 19 kB less: only the VexFlow classes the site uses are bundled (`web/src/transcribe/vexflow-lite.js`). The drawing code and fonts are the same.
-- **The bundle size check covers each main page, not only the entry.** `pnpm --filter ./web size` follows the imports in Vite's manifest and fails when a page goes over its budget. The entry budget is now 90 kB instead of 96 kB.
+- **The bundle size check covers each main page, not only the entry.** `pnpm --filter ./web size` follows the imports in Vite's manifest and fails when a page goes over its budget. The entry budget is now 90 kB instead of 96 kB. Pages that were within about 2 kB of their budget (both home pages, `/find`, `/tuner` and `/transcribe`) have about 5% of room, so a small addition does not fail CI.
 
 ### Fixed
 

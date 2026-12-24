@@ -33,6 +33,7 @@ import { loopAroundMiss, loopRange, PLAYBACK_RATES, stepNoteEnd, transposeNotes,
 import { Waterfall, waterfallAutoSimple } from './Waterfall';
 import { TakeCompare } from './TakeCompare';
 import { LessonContext } from '../course/LessonContext';
+import { loadDynamicsFeedback, saveDynamicsFeedback } from './dynamicsPref';
 import { pedalSpans, type PedalEvent } from '@arpeglow/midi-core/recording';
 import type { PianoControls, Stepper } from './pianoControls';
 import { PianoIcon } from './PianoIcons';
@@ -84,6 +85,8 @@ interface Props {
   fingeringFor?: ((notes: Note[]) => Fingering | null) | null;
   /** 曲子的延音踏板（CC64）事件：瀑布右邊畫踏板條、彈完對照也畫一條。沒有就不畫 */
   pedal?: PedalEvent[];
+  /** 音符的力度是轉譜估出來的，不是原曲寫的：力度回饋不拿來比 */
+  velocityGuessed?: boolean;
   /**
    * 鋼琴練習頁（/midi）：歌曲頁（試聽、學／考、手與速度）和整頁練習兩個畫面，設定收在彈窗，
    * 每首曲子記住上次的手、模式與速度（pianoSongPrefs.ts）。沒給就是原本的練習設定列（轉譜頁、TAB 頁）
@@ -219,7 +222,7 @@ function loadViews(fallback: View[] = DEFAULT_VIEWS): Set<View> {
  * MIDI 試聽：播放列 + 可各自開關的檢視（五線譜、瀑布、卷簾）+ 88 鍵鍵盤。轉譜結果和使用者上傳的 MIDI 共用。
  * 換一首曲子請用 key 讓元件重新掛載；notes 在播放中改變（例如調轉譜參數）會從目前位置接著播。
  */
-export function MidiPreview({ notes, duration, original = null, timing, title, bpm: bpmProp, onBpm, bpmEstimated = false, practiceKey, instrument = 'piano', sourceInstrument = null, fixedMethod = false, fingeringFor = null, pedal, startScreen, stringStage }: Props) {
+export function MidiPreview({ notes, duration, original = null, timing, title, bpm: bpmProp, onBpm, bpmEstimated = false, practiceKey, instrument = 'piano', sourceInstrument = null, fixedMethod = false, fingeringFor = null, pedal, velocityGuessed = false, startScreen, stringStage }: Props) {
   const LessonRun = useContext(LessonContext)?.Run;
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(0);
@@ -280,6 +283,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   const fallSimple = fallFx === 'simple' || (fallFx === 'auto' && fallAutoSimple);
   const [noteNames, setNoteNames] = useState<NoteNames>(loadNoteNames);
   const [fingerOn, setFingerOn] = useState(loadPianoFingering);
+  const [dynamicsOn, setDynamicsOn] = useState(loadDynamicsFeedback);
   const [scoreOpen, setScoreOpen] = useState(false);
   /** 沒有由呼叫端控制速度時（上傳 MIDI 的頁面），使用者自己設的速度；null = 用偵測的 */
   const [ownBpm, setOwnBpm] = useState<number | null>(null);
@@ -1612,6 +1616,13 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
             savePianoFingering(on);
           },
         },
+        dynamics: {
+          on: dynamicsOn,
+          set: (on) => {
+            setDynamicsOn(on);
+            saveDynamicsFeedback(on);
+          },
+        },
         fallSpeed: stepper(`×${fallSpeed}`, fallIdx, FALL_SPEEDS.length - 1, stepFall),
         simpleFx: {
           on: fallSimple,
@@ -1722,7 +1733,28 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
                     setRunTick((n) => n + 1);
                   }}
                   slower={{ rate: slowerRate === undefined ? null : rateText(slowerRate), onClick: slowerAgain }}
-                  extra={<TakeCompare practice={practice.practice} sessionId={practice.sessionId} take={practice.take} notes={stageNotes} songPedal={songPedal} onSpot={jumpToMiss} />}
+                  extra={
+                    <TakeCompare
+                      practice={practice.practice}
+                      sessionId={practice.sessionId}
+                      take={practice.take}
+                      notes={stageNotes}
+                      songPedal={songPedal}
+                      onSpot={jumpToMiss}
+                      dynamics={
+                        dynamicsOn
+                          ? {
+                              bars: barLines,
+                              guessed: velocityGuessed,
+                              onBars: (range) => {
+                                loopSection(range);
+                                setRunTick((n) => n + 1);
+                              },
+                            }
+                          : undefined
+                      }
+                    />
+                  }
                 />
                 <div className="pf-result-foot">
                   <button type="button" className="pf-btn" onClick={startScreen.toSong} title="回歌曲頁（Esc）" aria-keyshortcuts="Escape">
