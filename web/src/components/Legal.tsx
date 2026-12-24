@@ -352,7 +352,7 @@ export function PrivacyPage({ config }: { config: SiteConfig }) {
           <code>yt2midi.playbackRate</code>、<code>yt2midi.transpose</code>、<code>yt2midi.volume</code>、<code>yt2midi.metronome</code>、
           <code>yt2midi.countIn</code>、<code>yt2midi.listenHand</code>、<code>yt2midi.stageZoom</code>、<code>yt2midi.fallSpeed</code>）、
           瀑布「簡潔特效」（<code>yt2midi.fallEffects</code>）、琴鍵與瀑布的「音名」（<code>yt2midi.noteNames</code>）、鋼琴「指法」（
-          <code>yt2midi.pianoFingering</code>）、練習畫面看五線譜、瀑布或兩個都要（<code>yt2midi.focusWaterfall</code>）、電腦鍵盤彈奏的開關（<code>yt2midi.computerKeys</code>）、麥克風與 MIDI 鋼琴要不要用內建鋼琴聲出聲（
+          <code>yt2midi.pianoFingering</code>）、練習畫面看五線譜、瀑布或兩個都要（<code>yt2midi.focusWaterfall</code>）、練完後「力度回饋」的開關（<code>yt2midi.dynamicsFeedback</code>）、電腦鍵盤彈奏的開關（<code>yt2midi.computerKeys</code>）、麥克風與 MIDI 鋼琴要不要用內建鋼琴聲出聲（
           <code>yt2midi.micMonitor</code>、<code>yt2midi.midiMonitor</code>）、連接 MIDI 鋼琴時選的輸入與輸出裝置和輸出方式（
           <code>yt2midi.midiInput</code>、<code>yt2midi.midiOutput</code>、<code>yt2midi.midiOutMode</code>）、音檔轉 MIDI 選的「影片裡的樂器」（
           <code>yt2midi.transcribeSource</code>，只在鋼琴模式記），以及吉他、烏克麗麗的調音器定弦（<code>yt2midi.tuning</code>）、

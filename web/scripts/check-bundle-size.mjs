@@ -12,22 +12,23 @@ import { constants, gzipSync } from 'node:zlib';
 const ENTRY_GZIP_BUDGET_KB = 90;
 
 /**
- * 第一次就直接打開某一頁時，要下載的全部 JS（含入口）gzip 後的上限，比實際大小多一點點。
+ * 第一次就直接打開某一頁時，要下載的全部 JS（含入口）gzip 後的上限。
+ * 離上限不到約 2 kB 的頁面留大約 5% 的空間：太貼的話加幾十行程式就要調數字，上限就失去警示的意義；入口的上限（上面）不放寬。
  * modules：這一頁一定會載入的動態 import（原始檔路徑），它們靜態 import 的 chunk 會自動算進來；
  * 頁面打開後才 import() 的東西（TensorFlow.js、alphaTab、AI 校正…）不在內。
  * 某一頁多了「一打開就載入」的 lazy() 時要加到這裡。調整上限時請在 CHANGELOG / PR 說明原因
  */
 const ROUTES = [
-  { name: '/（鋼琴）', modules: ['src/components/art/PianoScore.tsx'], budgetKb: 98 },
-  { name: '/（吉他、烏克麗麗）', modules: ['src/components/ChordHome.tsx', 'src/history/RecentlyViewed.tsx'], budgetKb: 116 },
-  { name: '/find', modules: ['src/components/FindSongsPage.tsx'], budgetKb: 102 },
+  { name: '/（鋼琴）', modules: ['src/components/art/PianoScore.tsx'], budgetKb: 102 },
+  { name: '/（吉他、烏克麗麗）', modules: ['src/components/ChordHome.tsx', 'src/history/RecentlyViewed.tsx'], budgetKb: 121 },
+  { name: '/find', modules: ['src/components/FindSongsPage.tsx'], budgetKb: 106 },
   { name: '/midi（選曲）', modules: ['src/transcribe/MidiPreviewPage.tsx'], budgetKb: 246 },
   // 打開曲子之後：預設的顯示方式是五線譜，所以包含 VexFlow
   { name: '/midi（含五線譜）', modules: ['src/transcribe/MidiPreviewPage.tsx', 'src/transcribe/StaffView.tsx'], budgetKb: 400 },
   { name: '/chords/play', modules: ['src/chords/ChordPlayPage.tsx'], budgetKb: 165 },
   { name: '/tab', modules: ['src/tab/TabPracticePage.tsx'], budgetKb: 253 },
-  { name: '/tuner', modules: ['src/tuner/TunerPage.tsx'], budgetKb: 114 },
-  { name: '/transcribe（開始轉譜前）', modules: ['src/transcribe/TranscribePage.tsx'], budgetKb: 120 },
+  { name: '/tuner', modules: ['src/tuner/TunerPage.tsx'], budgetKb: 118 },
+  { name: '/transcribe（開始轉譜前）', modules: ['src/transcribe/TranscribePage.tsx'], budgetKb: 125 },
   { name: '/drills（選練習）', modules: ['src/drills/DrillsPage.tsx'], budgetKb: 98 },
   // 每個練習自己打包：五線譜與節奏譜用 VexFlow，吉他、烏克麗麗的練習不能載入它
   { name: '/drills（認音）', modules: ['src/drills/DrillsPage.tsx', 'src/drills/NoteDrill.tsx'], budgetKb: 253 },
