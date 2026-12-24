@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The built-in piano responds to touch.** A soft key now sounds darker as well as quieter, and a hard one brighter, for live keys, playback and rhythm-mode backing. It is one filter per note on the existing samples; there is nothing new to download.
+  - Velocity 90 (what the on-screen keys send) sounds exactly as before, and 80 to 100 stay within 1 dB. Softer notes are quieter than they were, about 5 dB at velocity 30, so songs with low velocities, such as some transcriptions, play a little softer.
+  - On by default. 「觸鍵音色」 (touch tone) in the sound tab of the practice settings brings the old sound back (`yt2midi.pianoTouchTone`).
+- **Reverb for the built-in piano**: 「殘響」 (reverb) in the same tab, off (default), small room or hall (`yt2midi.pianoReverb`). It is computed in the browser and mixed in beside the direct sound, so keys do not respond later. The metronome, the original recording, a connected piano's own sound and the guitar and ukulele voices have no reverb.
+  - The sound was checked by measurement, not by ear.
 - **See how loud and how evenly you played, after a piano run** (`/midi`, wait and rhythm mode, with a connected MIDI piano). A 「力度」 (dynamics) section in the result shows the overall level, how even each hand was, which hand was louder, and the bars that stood out. Tapping a bar loops it, and 「看對照」 (compare) draws the velocity of every note under the notes.
   - **Songs whose MIDI file has real dynamics are compared with the file.** Many files are flat (every note the same, or one value per hand) and transcriptions only estimate loudness; those are not compared, and the result says so; it then describes only your own playing (evenness, hand balance, bars unlike the rest).
   - **Only for keys that report touch.** Runs that use the on-screen or computer keyboard or the microphone show nothing. A piano that sends the same velocity for every key is told so instead of being called even. Very short runs show nothing.

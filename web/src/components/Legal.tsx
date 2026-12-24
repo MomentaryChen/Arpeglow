@@ -354,7 +354,8 @@ export function PrivacyPage({ config }: { config: SiteConfig }) {
           瀑布「簡潔特效」（<code>yt2midi.fallEffects</code>）、琴鍵與瀑布的「音名」（<code>yt2midi.noteNames</code>）、鋼琴「指法」（
           <code>yt2midi.pianoFingering</code>）、練習畫面看五線譜、瀑布或兩個都要（<code>yt2midi.focusWaterfall</code>）、練完後「力度回饋」的開關（<code>yt2midi.dynamicsFeedback</code>）、電腦鍵盤彈奏的開關（<code>yt2midi.computerKeys</code>）、麥克風與 MIDI 鋼琴要不要用內建鋼琴聲出聲（
           <code>yt2midi.micMonitor</code>、<code>yt2midi.midiMonitor</code>）、連接 MIDI 鋼琴時選的輸入與輸出裝置和輸出方式（
-          <code>yt2midi.midiInput</code>、<code>yt2midi.midiOutput</code>、<code>yt2midi.midiOutMode</code>）、音檔轉 MIDI 選的「影片裡的樂器」（
+          <code>yt2midi.midiInput</code>、<code>yt2midi.midiOutput</code>、<code>yt2midi.midiOutMode</code>）、內建鋼琴的「觸鍵音色」與「殘響」（
+          <code>yt2midi.pianoTouchTone</code>、<code>yt2midi.pianoReverb</code>）、音檔轉 MIDI 選的「影片裡的樂器」（
           <code>yt2midi.transcribeSource</code>，只在鋼琴模式記），以及吉他、烏克麗麗的調音器定弦（<code>yt2midi.tuning</code>）、
           烏克麗麗練習用的 4 弦（高音 G 或低音 G，<code>yt2midi.ukuleleStrings</code>：記住你最後一次選的烏克麗麗定弦，在調音器選烏克麗麗定弦、在和弦跟彈或「TAB 指彈」的「開始前準備」選 4 弦時記下，在調音器選吉他或半音階不會改它）、
           TAB 譜「顯示手指」「顯示光軌」「顯示指板」的開關（<code>yt2midi.tabFingers</code>、<code>yt2midi.lightTrail</code>、
