@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Screens the redesign had missed.** The consent, filter and import cards on `/chords/find` and the account menu, notices and dialogs have the same square, flat look as the rest of the site. The MIDI marker in piano search results uses the instrument colour. On phones, the opened practice log no longer scrolls sideways, and song names, small buttons and the report link are at least 44 px high.
 - **The tuner opens on the strings of your instrument.** In ukulele mode it starts on the ukulele with the high G / low G you last chose, also when the stored tuning is the guitar's, and the other way round. Opening it changes nothing that is stored, chromatic mode is kept, and switching instrument on the tuner page switches the strings. In piano mode it still opens on the last tuning used.
 - **The score on the piano home page uses the height of the window.** Tall windows, such as a tablet held upright, show three larger systems of the same demo song instead of an empty area under the bar; 「開始練習」 (start practising) stays in the first screen.
 - **Transcription, my songs, the input chooser, the full score and the practice records use line icons instead of emoji.** Button names no longer contain the symbols, and the best score in a list is announced as 「最佳成績」 (best score).
