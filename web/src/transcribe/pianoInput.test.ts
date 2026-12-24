@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { countsTowardScore, loadPianoInput, parsePianoInput, pianoInputLabel, PIANO_INPUT_KEY, savePianoInput, webMidiAvailable } from './pianoInput.ts';
+import { countsTowardScore, loadPianoInput, parsePianoInput, PIANO_INPUT_KEY, savePianoInput, webMidiAvailable } from './pianoInput.ts';
+import { pianoInputSetupMessages } from './pianoInputSetup.messages.ts';
 import { loadSongPrefs, MAX_SONG_PREFS, PIANO_SONG_PREFS_KEY, saveSongPrefs } from './pianoSongPrefs.ts';
 
 function mem() {
@@ -47,11 +48,11 @@ test('計分：鋼琴選了試玩、或這一輪用了螢幕／電腦鍵盤就�
 });
 
 test('狀態燈的字與 Web MIDI 可不可用', () => {
-  assert.equal(pianoInputLabel('midi', 'FP-30'), '鋼琴：FP-30');
-  assert.equal(pianoInputLabel('midi', null), '鋼琴（未連線）');
-  assert.equal(pianoInputLabel('mic', null), '麥克風');
-  assert.equal(pianoInputLabel('screen', null), '螢幕鍵盤（試玩）');
-  assert.equal(pianoInputLabel(null, null), '還沒選輸入');
+  const t = pianoInputSetupMessages.source;
+  assert.equal(t.lightMidi('FP-30', true, true), '輸入：鋼琴：FP-30');
+  assert.equal(t.lightMidi(null, false, true), '輸入：鋼琴（未連線）（沒有偵測到琴）');
+  assert.equal(t.lightMicOn('C4'), '輸入：麥克風 · C4');
+  assert.equal(t.lightMicOff(true), '輸入：麥克風（沒有權限）');
   assert.equal(webMidiAvailable('unsupported'), false);
   assert.equal(webMidiAvailable('insecure'), false);
   assert.equal(webMidiAvailable('idle'), true);

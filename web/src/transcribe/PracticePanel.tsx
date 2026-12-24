@@ -15,6 +15,7 @@ import {
   PIANO_LATENCY_OPTIONS,
   PIANO_LATENCY_RANGE,
   PIANO_RHYTHM_LEVEL_KEY,
+  RHYTHM_LEVELS,
   findOnset,
   MIC_PITCH_LAG_SEC,
   MIC_POLL_MARGIN_SEC,
@@ -25,11 +26,10 @@ import {
   type LatencyCalibration,
   type RhythmLevel,
   type RhythmStepResult,
-  type TimingVerdict,
 } from '@arpeglow/midi-core/rhythm';
 import { getAudioContext } from './audio';
 import { scheduleClick, setSafeClicks } from './metronome';
-import { micMockEnabled, micPitchState, startMic, stopMic, suppressMicMonitor } from './micPitch';
+import { micErrorText, micMockEnabled, micPitchState, startMic, stopMic, suppressMicMonitor, type MicErrorKind } from './micPitch';
 import { MicError, startListening, type ListenHandle } from '../chords/listenMic';
 import { scheduleSafeClick } from '../chords/listenClick';
 import {
@@ -61,6 +61,10 @@ import { fingerSong, fretSpotsFor, initialStringMethod, stageNotesFor, type Fing
 import { useStringOpen } from '../ukuleleStrings';
 import { useCloudSynced } from '../sync/status';
 import { countsTowardScore } from './pianoInput';
+import { formatList } from '../format';
+import { getMessages, rich, useMessages } from '../i18n';
+import { instrumentName } from '@arpeglow/midi-core/music/messages';
+import { practicePanelMessages } from './practicePanel.messages';
 
 const HAND_KEY = 'yt2midi.practiceHand';
 const STRING_METHOD_KEY = 'yt2midi.practiceStringMethod';
@@ -82,18 +86,6 @@ interface BackingPrefs {
 }
 /** 預設：只練一隻手時播另一隻手（像有人幫你彈伴奏）；兩手都練時不播（整首都是你要彈的音，播了就是蓋過你） */
 const DEFAULT_BACKING: BackingPrefs = { one: 'other', both: 'off' };
-export const LEVEL_TEXT: Record<RhythmLevel, string> = { loose: '寬鬆', standard: '標準', strict: '嚴格' };
-const LEVEL_HINT: Record<RhythmLevel, string> = {
-  loose: '差 ±120 ms 以內算準',
-  standard: '差 ±80 ms 以內算準',
-  strict: '差 ±50 ms 以內算準',
-};
-/** 吉他、烏克麗麗（麥克風）的窗口比較寬，數字照 STRING_RHYTHM_LEVELS */
-const STRING_LEVEL_HINT: Record<RhythmLevel, string> = {
-  loose: `差 ±${STRING_RHYTHM_LEVELS.loose.toleranceMs} ms 以內算準`,
-  standard: `差 ±${STRING_RHYTHM_LEVELS.standard.toleranceMs} ms 以內算準`,
-  strict: `差 ±${STRING_RHYTHM_LEVELS.strict.toleranceMs} ms 以內算準`,
-};
 
 function loadBacking(): BackingPrefs {
   try {
@@ -130,7 +122,6 @@ const RHYTHM_LEAD_SEC = 1.5;
 /** 判漏彈前多等這麼久（秒，再加上延遲）：晚一點才送到的按鍵還算得到 */
 const RHYTHM_POLL_MARGIN_SEC = 0.03;
 
-export const VERDICT_TEXT: Record<TimingVerdict, string> = { onTime: '準', early: '早了', late: '晚了', missed: '漏彈' };
 const fmtDelta = (ms: number) => `${ms > 0 ? '+' : ms < 0 ? '−' : '±'}${Math.abs(ms)} ms`;
 
 function loadMode(key = MODE_KEY): PracticeMode {
@@ -162,7 +153,7 @@ function loadMicLatency(): LatencyCalibration | null {
 }
 
 /** 吉他、烏克麗麗節奏模式的麥克風（起音偵測）：off／開啟中／在聽／打不開 */
-export type MicListenState = { status: 'off' | 'starting' | 'on' } | { status: 'error'; message: string };
+export type MicListenState = { status: 'off' | 'starting' | 'on' } | { status: 'error'; error: MicErrorKind };
 
 /** 還沒校準時的估計：瀏覽器回報的音訊輸出延遲（ms）。拿不到就是 0 */
 function deviceLatencyMs(): number {
@@ -205,8 +196,6 @@ function releaseKey(p: Practice, pitch: number): boolean {
   return p.release(pitch) || wasHeld;
 }
 const noteName = (p: number) => `${NAMES[p % 12]}${Math.floor(p / 12) - 1}`;
-/** 「等你彈」音名後面的建議手指，例如 C4（1）；沒有就不標 */
-const fingerMark = (f: number | undefined) => (f ? `（${f}）` : '');
 const fmtSpot = (sec: number) => {
   const s = Math.max(0, Math.floor(sec));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -706,7 +695,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
         if (cancelled) return;
         calibratingRef.current = null;
         micCalibRef.current = null;
-        setMicListen({ status: 'error', message: e instanceof MicError ? e.message : '無法開啟麥克風。' });
+        setMicListen({ status: 'error', error: e instanceof MicError ? e.kind : 'other' });
         setCalibration({ phase: 'idle' });
         return;
       }
@@ -958,7 +947,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
       },
       (e) => {
         if (dead) return;
-        setMicListen({ status: 'error', message: e instanceof MicError ? e.message : '無法開啟麥克風。' });
+        setMicListen({ status: 'error', error: e instanceof MicError ? e.kind : 'other' });
         // 聽不到就不要一路判漏彈：停下來
         setRunning(false);
         needsAnchorRef.current = false;
@@ -1148,6 +1137,7 @@ export type PracticeState = ReturnType<typeof usePractice>;
  * brief：先不顯示少用的節奏選項（判定寬嚴、伴奏），延遲校準留著，沒校準要看得到
  */
 export function PracticeSetup({ state, brief = false }: { state: PracticeState; brief?: boolean }) {
+  const t = useMessages(practicePanelMessages);
   const info = instrumentInfo(state.instrument);
   const piano = state.instrument === 'piano';
   const rhythm = state.mode === 'rhythm';
@@ -1163,17 +1153,17 @@ export function PracticeSetup({ state, brief = false }: { state: PracticeState; 
   return (
     <span className="tool-group practice-setup">
       <span className="setup-pair">
-        <span className="tool-label">{piano ? '手' : '練法'}</span>
-        <span className="toggle-group" role="radiogroup" aria-label={piano ? '練習哪隻手' : '練習方式'}>
+        <span className="tool-label">{piano ? t.hand : t.method}</span>
+        <span className="toggle-group" role="radiogroup" aria-label={piano ? t.handGroup : t.methodGroup}>
           {info.methods.map((m) => (
-            <label key={m.id} title={m.hint}>
+            <label key={m.id} title={t.methods[m.id].hint}>
               <input
                 type="radio"
                 name={piano ? 'practice-hand' : 'practice-method'}
                 checked={state.method === m.id}
                 onChange={() => state.chooseMethod(m.id)}
               />{' '}
-              {m.label}
+              {t.methods[m.id].label}
             </label>
           ))}
         </span>
@@ -1187,14 +1177,15 @@ export function PracticeSetup({ state, brief = false }: { state: PracticeState; 
 
 /** 鋼琴練習頁開始畫面的「手」：左手／右手／雙手（跟 PracticeSetup 同一組選項） */
 export function HandPicker({ state }: { state: PracticeState }) {
+  const t = useMessages(practicePanelMessages);
   const info = instrumentInfo(state.instrument);
   return (
     <span className="setup-pair">
-      <span className="tool-label">手</span>
-      <span className="toggle-group" role="radiogroup" aria-label="練習哪隻手">
+      <span className="tool-label">{t.hand}</span>
+      <span className="toggle-group" role="radiogroup" aria-label={t.handGroup}>
         {info.methods.map((m) => (
-          <label key={m.id} title={m.hint}>
-            <input type="radio" name="practice-hand" checked={state.method === m.id} onChange={() => state.chooseMethod(m.id)} /> {m.label}
+          <label key={m.id} title={t.methods[m.id].hint}>
+            <input type="radio" name="practice-hand" checked={state.method === m.id} onChange={() => state.chooseMethod(m.id)} /> {t.methods[m.id].label}
           </label>
         ))}
       </span>
@@ -1214,59 +1205,57 @@ export function RhythmSettings({ state }: { state: PracticeState }) {
 
 /** 等待／節奏。吉他、烏克麗麗的節奏模式用麥克風聽 */
 function ModeToggle({ state }: { state: PracticeState }) {
+  const t = useMessages(practicePanelMessages);
   const piano = state.instrument === 'piano';
   return (
     <span className="setup-pair">
-      <span className="tool-label">模式</span>
-      <span className="toggle-group" role="radiogroup" aria-label="跟彈模式">
-        <label title="播放停在下一組，等你彈對才繼續">
-          <input type="radio" name="practice-mode" checked={state.mode === 'wait'} onChange={() => state.chooseMode('wait')} /> 等待
+      <span className="tool-label">{t.mode}</span>
+      <span className="toggle-group" role="radiogroup" aria-label={t.modeGroup}>
+        <label title={t.modeWaitHint}>
+          <input type="radio" name="practice-mode" checked={state.mode === 'wait'} onChange={() => state.chooseMode('wait')} /> {t.modeWait}
         </label>
-        <label title={piano ? '不停下來，照速度往下播；每一組判彈得早、準、晚，或漏彈' : STRING_RHYTHM_HINT}>
-          <input type="radio" name="practice-mode" checked={state.mode === 'rhythm'} onChange={() => state.chooseMode('rhythm')} /> 節奏
+        <label title={piano ? t.modeRhythmHint : t.modeRhythmMicHint}>
+          <input type="radio" name="practice-mode" checked={state.mode === 'rhythm'} onChange={() => state.chooseMode('rhythm')} /> {t.modeRhythm}
         </label>
       </span>
     </span>
   );
 }
 
-const STRING_RHYTHM_HINT = '不停下來，照速度往下播；用麥克風聽，每一組判彈得早、準、晚，或漏彈。單音要音高對，和弦只聽刷下去的時間';
-/** 吉他、烏克麗麗：喇叭的聲音（伴奏、監聽的鋼琴聲）會被麥克風聽成你彈的 */
-const STRING_HEADPHONE_HINT = '麥克風會把喇叭放出來的聲音也當成你彈的，伴奏請戴耳機聽';
-
-/** 伴奏一律用內建音色：琴若開著 MIDI thru，送出去的伴奏會傳回來被當成你按的鍵 */
-const BACKING_OUT_HINT = '伴奏只從這台裝置的喇叭出聲，不送到外接的琴（琴若會把收到的音再送回來，伴奏會被當成你按的鍵）';
-
 /** 節奏模式的判定寬嚴與伴奏 */
 function RhythmOptions({ state }: { state: PracticeState }) {
+  const t = useMessages(practicePanelMessages);
   const piano = state.instrument === 'piano';
   const one = piano && state.hand !== 'both';
-  const hints = piano ? LEVEL_HINT : STRING_LEVEL_HINT;
+  // 吉他、烏克麗麗（麥克風）的窗口比較寬
+  const levels = piano ? RHYTHM_LEVELS : STRING_RHYTHM_LEVELS;
+  // 琴：伴奏只從喇叭出聲；吉他、烏克麗麗：喇叭的聲音會被麥克風聽成你彈的
+  const backingHint = piano ? t.backingOutHint : t.headphones;
   const choices: [RhythmBacking, string, string][] = piano
     ? [
-        ['off', '不播', '只有節拍器（有開的話）'],
-        ...(one ? ([['other', '另一隻手', '播你沒在練的那隻手，判斷只看你的按鍵']] as [RhythmBacking, string, string][]) : []),
-        ['all', '整首', '兩手都播（你彈的音也會一起響），判斷只看你的按鍵'],
+        ['off', t.backingOff, t.backingOffHint],
+        ...(one ? ([['other', t.backingOther, t.backingOtherHint]] as [RhythmBacking, string, string][]) : []),
+        ['all', t.backingAll, t.backingAllHint],
       ]
     : [
-        ['off', '不播', '只有節拍器（有開的話）'],
-        ['all', '整首', `用內建音色播整首。${STRING_HEADPHONE_HINT}`],
+        ['off', t.backingOff, t.backingOffHint],
+        ['all', t.backingAll, t.backingAllMicHint],
       ];
   return (
     <>
       <span className="setup-pair">
-        <span className="tool-label">判定</span>
-        <span className="toggle-group" role="radiogroup" aria-label="節奏判定">
+        <span className="tool-label">{t.judging}</span>
+        <span className="toggle-group" role="radiogroup" aria-label={t.judgingGroup}>
           {(['loose', 'standard', 'strict'] as const).map((lv) => (
-            <label key={lv} title={hints[lv]}>
-              <input type="radio" name="rhythm-level" checked={state.level === lv} onChange={() => state.chooseLevel(lv)} /> {LEVEL_TEXT[lv]}
+            <label key={lv} title={t.levelHint(levels[lv].toleranceMs)}>
+              <input type="radio" name="rhythm-level" checked={state.level === lv} onChange={() => state.chooseLevel(lv)} /> {t.levels[lv]}
             </label>
           ))}
         </span>
       </span>
       <span className="setup-pair">
-        <span className="tool-label" title={piano ? BACKING_OUT_HINT : STRING_HEADPHONE_HINT}>伴奏</span>
-        <span className="toggle-group" role="radiogroup" aria-label="節奏伴奏" title={piano ? BACKING_OUT_HINT : STRING_HEADPHONE_HINT}>
+        <span className="tool-label" title={backingHint}>{t.backing}</span>
+        <span className="toggle-group" role="radiogroup" aria-label={t.backingGroup} title={backingHint}>
           {choices.map(([id, label, hint]) => (
             <label key={id} title={hint}>
               <input type="radio" name="rhythm-backing" checked={state.backingPref === id} onChange={() => state.chooseBacking(id)} /> {label}
@@ -1280,39 +1269,36 @@ function RhythmOptions({ state }: { state: PracticeState }) {
 
 /** 節奏模式用的延遲：顯示目前用多少，可以（重新）校準。吉他、烏克麗麗是麥克風的延遲（跟和弦「聽我彈」共用） */
 function RhythmLatency({ state }: { state: PracticeState }) {
+  const t = useMessages(practicePanelMessages);
   const c = state.calibration;
   const piano = state.instrument === 'piano';
   const mic = state.micListen;
   return (
-    <span className="setup-pair rhythm-latency" role="group" aria-label="節奏延遲校準">
-      <span className="tool-label">{piano ? '延遲' : '麥克風延遲'}</span>
+    <span className="setup-pair rhythm-latency" role="group" aria-label={t.latencyGroup}>
+      <span className="tool-label">{piano ? t.latency : t.latencyMic}</span>
       <span
         className="small"
-        title={
-          piano
-            ? '按鍵的時間會先減掉這段，再跟拍子比。藍牙耳機的延遲通常比較大，換了喇叭或耳機請重新校準'
-            : '麥克風聽到的時間會先減掉這段，再跟拍子比。跟和弦「聽我彈」用同一份校準；換了喇叭、耳機或麥克風請重新校準'
-        }
+        title={piano ? t.latencyHint : t.latencyMicHint}
       >
-        {state.latencyMs} ms{state.latencyCalibrated ? '' : '（裝置估計，未校準）'}
-        {piano && !state.latencyApplied && <span className="muted">（節拍器、伴奏都沒有出聲：照畫面彈，不扣延遲）</span>}
+        {t.latencyValue(state.latencyMs, state.latencyCalibrated)}
+        {piano && !state.latencyApplied && <span className="muted">{t.latencyUnused}</span>}
       </span>
       <button type="button" className="btn" onClick={state.calibrate}>
-        {c.phase === 'running' ? '取消校準' : state.latencyCalibrated ? '重新校準' : '校準延遲'}
+        {c.phase === 'running' ? t.calibrateCancel : state.latencyCalibrated ? t.recalibrate : t.calibrate}
       </button>
       <span className="small calibration-status" aria-live="polite">
         {c.phase === 'running' &&
           (piano
-            ? `跟著嘀嗒在琴上按任一個鍵（前 ${PIANO_CALIBRATION.lead} 下先聽）：${c.taps} / ${c.total}`
-            : `跟著嗶聲撥一下弦或刷一下（前 ${MIC_CALIBRATION.lead} 下先聽）：${c.taps} / ${c.total}`)}
-        {c.phase === 'done' && `校準完成：${c.ms} ms`}
+            ? t.calibrating(PIANO_CALIBRATION.lead, c.taps, c.total)
+            : t.calibratingMic(MIC_CALIBRATION.lead, c.taps, c.total))}
+        {c.phase === 'done' && t.calibrated(c.ms)}
         {c.phase === 'failed' &&
           (c.reason === 'tooFew'
             ? piano
-              ? '按到的太少，請再試一次'
-              : '聽到的太少，請靠近麥克風再試一次'
-            : '每一下差太多，請跟著嘀嗒再試一次')}
-        {!piano && mic.status === 'error' && <span className="error"> <Icon name="warn" size={16} /> {mic.message}</span>}
+              ? t.calibrateTooFew
+              : t.calibrateTooFewMic
+            : t.calibrateUnsteady)}
+        {!piano && mic.status === 'error' && <span className="error"> <Icon name="warn" size={16} /> {micErrorText(mic.error)}</span>}
       </span>
     </span>
   );
@@ -1326,50 +1312,48 @@ function stringFingering(instrument: 'guitar' | 'ukulele', pitches: number[], hi
     ...spots.filter((s) => !hit.has(s.pitch)).map((s) => fretSpotLabel(inst.open[s.string], s.fret)),
     ...pitches.filter((x) => !hit.has(x) && !placed.has(x)).map(noteName),
   ];
-  return parts.join('、');
+  return formatList(parts);
 }
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
+/** 用目前的語言：在 render 時呼叫 */
 function verdictText(r: RhythmStepResult): string {
-  if (r.verdict === 'missed') return VERDICT_TEXT.missed;
-  const base = `${VERDICT_TEXT[r.verdict]} ${fmtDelta(r.deltaMs ?? 0)}`;
-  return r.missing > 0 ? `${base}（少 ${r.missing} 個音）` : base;
+  return getMessages(practicePanelMessages).verdict(r.verdict, fmtDelta(r.deltaMs ?? 0), r.missing);
 }
 
 /** 節奏模式：最近一組的結果，和最近幾組的小標記 */
 function RhythmFeedback({ rhythm, micIgnored }: { rhythm: RhythmPractice; micIgnored: boolean }) {
+  const t = useMessages(practicePanelMessages);
   const recent = rhythm.recent(8);
   const last = recent[recent.length - 1];
   const s = rhythm.rhythmStats();
   return (
     <span className="rhythm-feedback small">
       <span className={`rhythm-last${last ? ` verdict-${last.verdict}` : ''}`} aria-live="polite">
-        {last ? verdictText(last) : '跟著拍子彈，不會停下來等'}
+        {last ? verdictText(last) : t.keepUp}
       </span>
       <span className="rhythm-recent" aria-hidden="true">
         {recent.map((r) => (
           <span key={r.index} className={`rhythm-dot verdict-${r.verdict}`} title={verdictText(r)} />
         ))}
       </span>
-      <span className="muted rhythm-tally">
-        準 {s.onTime}・早 {s.early}・晚 {s.late}・漏 {s.missed}
-        {s.wrong > 0 && `・錯音 ${s.wrong}`}
-      </span>
-      {micIgnored && <span className="muted">（麥克風聽到的音不判節奏，請用琴；螢幕鍵盤、電腦鍵盤可以試玩，不計分）</span>}
+      <span className="muted rhythm-tally">{t.tally(s)}</span>
+      {micIgnored && <span className="muted">{t.micIgnored}</span>}
     </span>
   );
 }
 
 /** 吉他、烏克麗麗的節奏模式：麥克風的狀態 */
 function MicListenNote({ state }: { state: PracticeState }) {
+  const t = useMessages(practicePanelMessages);
   const m = state.micListen;
-  if (m.status === 'error') return <span className="error small"><Icon name="warn" size={16} /> {m.message}（節奏模式要用麥克風聽你彈）</span>;
+  if (m.status === 'error') return <span className="error small"><Icon name="warn" size={16} /> {t.micNeeded(micErrorText(m.error))}</span>;
   return (
     <span className="muted small mic-listen-note" aria-live="polite">
       {(m.status === 'on' || m.status === 'starting') && <Icon name="mic" size={16} />}
-      {m.status === 'on' ? ' 在聽' : m.status === 'starting' ? ' 開啟麥克風…' : ''}
-      {state.backing !== 'off' && `（${STRING_HEADPHONE_HINT}）`}
+      {m.status === 'on' ? ` ${t.micListening}` : m.status === 'starting' ? ` ${t.micStarting}` : ''}
+      {state.backing !== 'off' && t.headphonesAside}
     </span>
   );
 }
@@ -1386,7 +1370,12 @@ function pendingText(state: PracticeState, fingers: Uint8Array | null | undefine
     return stringFingering(state.instrument, cur.pitches, p.hit, fretSpotsFor(state.fingering, cur.time, cur.pitches, state.instrument, state.open), state.open);
   // 開了「指法」：音名後面標建議的手指（例如 C4（1））
   const fingerOf = fingers ? stepFingers(state.practiceNotes, fingers, cur) : null;
-  return cur.pitches.filter((x) => !p.hit.has(x)).map((x) => name(x) + fingerMark(fingerOf?.get(x))).join(' ');
+  const t = getMessages(practicePanelMessages);
+  const label = (x: number) => {
+    const f = fingerOf?.get(x);
+    return f ? t.noteFinger(name(x), f) : name(x);
+  };
+  return cur.pitches.filter((x) => !p.hit.has(x)).map(label).join(' ');
 }
 
 /**
@@ -1403,12 +1392,13 @@ export function PracticeCaption({
   /** 音名的寫法（「音名」開了唱名就是 Do Re Mi）；沒給就是字母 */
   noteName?: (pitch: number) => string;
 }) {
+  const t = useMessages(practicePanelMessages);
   const p = state.practice;
   const rhythm = state.rhythm;
   let body: ReactNode = null;
   if (rhythm) {
     const last = rhythm.recent(1)[0];
-    body = <span className={`rhythm-last${last ? ` verdict-${last.verdict}` : ''}`}>{last ? verdictText(last) : '跟著拍子彈，不會停下來等'}</span>;
+    body = <span className={`rhythm-last${last ? ` verdict-${last.verdict}` : ''}`}>{last ? verdictText(last) : t.keepUp}</span>;
   } else if (p?.current) {
     const cur = p.current;
     const pending = pendingText(state, fingers, name);
@@ -1416,17 +1406,17 @@ export function PracticeCaption({
     const wrong = [...state.wrong].sort((a, b) => a - b);
     body =
       pending === null ? (
-        <span className="muted">下一組：{cur.pitches.map(name).join(' ')}</span>
+        <span className="muted">{t.nextUp(cur.pitches.map(name).join(' '))}</span>
       ) : (
         <>
-          {wrong.length > 0 && <span className="caption-wrong">{wrong.map(name).join(' ')} 不對</span>}
-          {hit.length > 0 && <span className="caption-hit"><Icon name="check" size={18} /> 彈對 {hit.map(name).join(' ')}</span>}
+          {wrong.length > 0 && <span className="caption-wrong">{t.wrongNotes(wrong.map(name).join(' '))}</span>}
+          {hit.length > 0 && <span className="caption-hit"><Icon name="check" size={18} /> {t.rightNotes(hit.map(name).join(' '))}</span>}
           <span className="practice-hint">
-            {hit.length > 0 || wrong.length > 0 ? '還差' : '等你彈'}：<b>{pending}</b>
+            {rich((hit.length > 0 || wrong.length > 0 ? t.stillToPlayBold : t.toPlayBold)((notes) => <b>{notes}</b>, pending))}
           </span>
         </>
       );
-  } else if (p?.finished) body = <span className="caption-hit"><Icon name="check" size={18} /> 練習完成</span>;
+  } else if (p?.finished) body = <span className="caption-hit"><Icon name="check" size={18} /> {t.finished}</span>;
   return (
     <div className="practice-caption" aria-live="polite">
       {body}
@@ -1444,7 +1434,7 @@ export function PracticeBar({
   inputConnected,
   tools,
   fingers,
-  label = '跟彈練習',
+  label,
   fretboardHidden = false,
   noteName: name = noteName,
 }: {
@@ -1457,6 +1447,7 @@ export function PracticeBar({
   /** 音名的寫法，同 PracticeCaption */
   noteName?: (pitch: number) => string;
 }) {
+  const t = useMessages(practicePanelMessages);
   /** 上一次「等你彈」的內容：兩組之間播放線在走、還沒停下來等時，用看不見的同一段字佔住位置，練習列才不會忽然少一行、把下面的鍵盤往上拉（滑鼠按著的鍵會滑走） */
   const lastPending = useRef<string | null>(null);
   const p = state.practice;
@@ -1467,54 +1458,46 @@ export function PracticeBar({
   const rhythm = state.rhythm;
   const hintTail =
     state.instrument === 'piano' ? (
-      !inputConnected && <span className="muted">{state.trial ? '（沒接琴時可以開麥克風，或用滑鼠點下方鍵盤）' : '（沒接琴時可以開麥克風；點下方鍵盤是試玩）'}</span>
+      !inputConnected && <span className="muted">{state.trial ? t.noPianoTrial : t.noPiano}</span>
     ) : (
-      <span className="muted">{stringHintTail(fretboardHidden)}</span>
+      <span className="muted"> {fretboardHidden ? t.noInstrumentNoFretboard : t.noInstrument}</span>
     );
   return (
-    <div className="practice-bar" role="group" aria-label={label}>
-      <strong className="practice-title">跟彈練習{rhythm ? '（節奏）' : ''}</strong>
+    <div className="practice-bar" role="group" aria-label={label ?? t.playAlong}>
+      <strong className="practice-title">{t.playAlongTitle(!!rhythm)}</strong>
       {state.trial && (
-        <span className="trial-badge" title={TRIAL_NOTE} aria-label="試玩，不計分">
-          試玩
+        <span className="trial-badge" title={t.trialTitle} aria-label={t.trialLabel}>
+          {t.trial}
         </span>
       )}
       {!rhythm && <PlayerPicker players={state.players} />}
-      <span className="muted small">
-        {Math.min(p.idx + 1, p.steps.length)} / {p.steps.length} 組
-      </span>
+      <span className="muted small">{t.stepOf(Math.min(p.idx + 1, p.steps.length), p.steps.length)}</span>
       {rhythm && <RhythmFeedback rhythm={rhythm} micIgnored={state.micIgnored} />}
       {rhythm && state.instrument !== 'piano' && <MicListenNote state={state} />}
       {cur && pending !== null && (
         <span className="practice-hint small" aria-live="polite">
-          等你彈：
-          {pending}
+          {t.toPlay(pending)}
           {hintTail}
         </span>
       )}
       {cur && pending === null && !rhythm && lastPending.current !== null && (
         <span className="practice-hint-slot small" aria-hidden="true">
-          等你彈：
-          {lastPending.current}
+          {t.toPlay(lastPending.current)}
           {hintTail}
         </span>
       )}
       {tools}
       <span className="practice-actions">
         <button className="btn" onClick={state.restart}>
-          重新開始
+          {t.restart}
         </button>
         <button className="btn" onClick={state.stop}>
-          結束練習
+          {t.end}
         </button>
       </span>
     </div>
   );
 }
-
-/** 「等你彈」後面的說明：沒有麥克風時怎麼彈（吉他、烏克麗麗） */
-const stringHintTail = (fretboardHidden: boolean) =>
-  fretboardHidden ? ' 沒接琴時可以開麥克風，或按「顯示指板」點格子。音高對了就過。' : ' 沒接琴時可以開麥克風，或點指板。音高對了就過。';
 
 /**
  * TAB 指彈頁跟彈時弦上面唯一的一列：麥克風、第幾組、等你彈什麼（節奏模式是剛才那一組的判定）。
@@ -1535,35 +1518,34 @@ export function StringPracticeBar({
   fretboardHidden: boolean;
   children?: ReactNode;
 }) {
+  const t = useMessages(practicePanelMessages);
   const p = state.practice;
   if (!p) return null;
   const pending = pendingText(state, null);
   const mic = state.micListen;
   return (
-    <div className="practice-bar" role="group" aria-label="跟彈練習">
-      <strong className="sr-only">跟彈練習{state.rhythm ? '（節奏）' : ''}</strong>
+    <div className="practice-bar" role="group" aria-label={t.playAlong}>
+      <strong className="sr-only">{t.playAlongTitle(!!state.rhythm)}</strong>
       {status}
-      <span className="practice-count">
-        <b>{Math.min(p.idx + 1, p.steps.length)}</b> / {p.steps.length} 組
-      </span>
+      <span className="practice-count">{rich(t.stepOfBold((n) => <b>{n}</b>, Math.min(p.idx + 1, p.steps.length), p.steps.length))}</span>
       {state.rhythm ? (
         <>
           <RhythmFeedback rhythm={state.rhythm} micIgnored={state.micIgnored} />
           {mic.status === 'error' ? (
-            <span className="error small"><Icon name="warn" size={16} /> {mic.message}（節奏模式要用麥克風聽你彈）</span>
+            <span className="error small"><Icon name="warn" size={16} /> {t.micNeeded(micErrorText(mic.error))}</span>
           ) : (
             <span className="sr-only" aria-live="polite">
-              {mic.status === 'on' ? '在聽' : mic.status === 'starting' ? '開啟麥克風…' : ''}
+              {mic.status === 'on' ? t.micListening : mic.status === 'starting' ? t.micStarting : ''}
             </span>
           )}
-          {state.backing !== 'off' && <span className="muted small practice-headphones">{STRING_HEADPHONE_HINT}</span>}
+          {state.backing !== 'off' && <span className="muted small practice-headphones">{t.headphones}</span>}
         </>
       ) : (
         <span className="practice-hint" aria-live="polite">
           {pending !== null && (
             <>
-              等你彈：{pending}
-              {!hearing && <span className="muted">{stringHintTail(fretboardHidden)}</span>}
+              {t.toPlay(pending)}
+              {!hearing && <span className="muted"> {fretboardHidden ? t.noInstrumentNoFretboard : t.noInstrument}</span>}
             </>
           )}
         </span>
@@ -1573,13 +1555,14 @@ export function StringPracticeBar({
   );
 }
 
-/** 試玩（鋼琴用螢幕鍵盤、電腦鍵盤彈）：成績只看，不存 */
-export const TRIAL_NOTE = '試玩：這一輪用了螢幕鍵盤或電腦鍵盤，成績只顯示在這裡，不存分數、段落熟練度與練習紀錄。接上琴或用麥克風彈才會記錄。';
+/** 試玩（鋼琴用螢幕鍵盤、電腦鍵盤彈）：成績只看，不存。固定是中文，只剩 PianoSongPage 在用；它改用目錄之後就拿掉 */
+export const TRIAL_NOTE = practicePanelMessages.source.trialTitle;
 
 function TrialNote() {
+  const t = useMessages(practicePanelMessages);
   return (
     <p className="practice-trial-note small" role="note">
-      <span className="trial-badge">試玩</span> {TRIAL_NOTE.replace(/^試玩：/, '')}
+      <span className="trial-badge">{t.trial}</span> {t.trialNote}
     </p>
   );
 }
@@ -1591,9 +1574,10 @@ export interface SlowerAgain {
 
 /** 練完：「再練一次」，TAB 指彈頁再多一顆「放慢再練」（已經最慢時停用） */
 function AgainButtons({ state, slower }: { state: PracticeState; slower?: SlowerAgain }) {
+  const t = useMessages(practicePanelMessages);
   const again = (
     <button className="btn primary" onClick={state.restart} data-testid="practice-again">
-      再練一次
+      {t.again}
     </button>
   );
   if (!slower) return again;
@@ -1601,7 +1585,7 @@ function AgainButtons({ state, slower }: { state: PracticeState; slower?: Slower
     <div className="practice-again">
       {again}
       <button className="btn" onClick={slower.onClick} disabled={slower.rate === null} data-testid="practice-slower">
-        {slower.rate === null ? '已經是最慢的速度' : `放慢再練（${slower.rate}）`}
+        {slower.rate === null ? t.slowest : t.slower(slower.rate)}
       </button>
     </div>
   );
@@ -1617,7 +1601,7 @@ export function PracticeResult({
   onSpot,
   extra,
   slower,
-  spotHint = '（點一下就從那裡循環，可以按播放聽，或開始跟彈）',
+  spotHint: givenHint,
 }: {
   state: PracticeState;
   stats: PracticeStats;
@@ -1634,38 +1618,38 @@ export function PracticeResult({
   /** 「再練一次」旁邊的「放慢再練」（TAB 指彈頁）：rate 是慢一級的速度文字，已經最慢是 null */
   slower?: SlowerAgain;
 }) {
+  const t = useMessages(practicePanelMessages);
+  const spotHint = givenHint ?? t.missesHint;
   const groups = groupSpots(spots);
   if (state.rhythm) return <RhythmResult state={state} rhythm={state.rhythm} songKey={songKey} songTitle={songTitle} groups={groups} onSpot={onSpot} extra={extra} slower={slower} spotHint={spotHint} />;
   return (
     <div className="practice-result" role="status">
-      <div className="practice-result-title">練習完成</div>
+      <div className="practice-result-title">{t.finished}</div>
       <dl>
         <div>
-          <dt>正確率</dt>
+          <dt>{t.accuracy}</dt>
           <dd>{stats.accuracy === null ? '—' : pct(stats.accuracy)}</dd>
         </div>
         <div>
-          <dt>一次就彈對</dt>
-          <dd>
-            {stats.cleanSteps} / {stats.steps} 組
-          </dd>
+          <dt>{t.firstTry}</dt>
+          <dd>{t.cleanOf(stats.cleanSteps, stats.steps)}</dd>
         </div>
         <div>
-          <dt>彈對的音</dt>
+          <dt>{t.rightCount}</dt>
           <dd>{stats.correct}</dd>
         </div>
         <div>
-          <dt>錯音</dt>
+          <dt>{t.wrongCount}</dt>
           <dd>{stats.wrong}</dd>
         </div>
         <div>
-          <dt>用時</dt>
+          <dt>{t.timeTaken}</dt>
           <dd>{fmtMs(stats.elapsedMs)}</dd>
         </div>
       </dl>
       {groups.length > 0 && (
         <div className="practice-misses">
-          <p>這次彈錯的地方{spotHint}</p>
+          <p>{t.misses(spotHint)}</p>
           <ul>
             {groups.map((g) => (
               <li key={g.at}>
@@ -1699,8 +1683,11 @@ export function PracticeResult({
   );
 }
 
+const practiceLink = (text: string) => <Link to="/practice">{text}</Link>;
+
 /** 吉他、烏克麗麗等待模式練完：成績記在瀏覽器（waitScores.ts，登入時也私人同步到帳號），在 /practice 看得到 */
 function StringWaitRecord({ state, stats, songKey, songTitle }: { state: PracticeState; stats: PracticeStats; songKey?: string | null; songTitle?: string }) {
+  const t = useMessages(practicePanelMessages);
   const inst = state.instrument;
   const method = state.method;
   const synced = useCloudSynced();
@@ -1712,20 +1699,10 @@ function StringWaitRecord({ state, stats, songKey, songTitle }: { state: Practic
   }, [state.sessionId, songKey]);
   return (
     <p className="muted small practice-local">
-      {songKey ? (
-        <>
-          {synced ? '等待模式的成績會私人同步到你的帳號' : '等待模式的成績只記在這台裝置的瀏覽器'}，可以在<Link to="/practice">練習紀錄</Link>看每首的進步。
-        </>
-      ) : (
-        <>
-          這首沒有曲子的識別碼，這次成績只留在畫面上；其他曲子的成績記在<Link to="/practice">練習紀錄</Link>。
-        </>
-      )}
+      {rich(songKey ? t.waitSaved(synced, practiceLink) : t.waitNotSaved(practiceLink))}
     </p>
   );
 }
-
-const fmtOffset = (ms: number | null) => (ms === null ? '—' : ms === 0 ? '0 ms' : `${fmtDelta(ms)}（偏${ms > 0 ? '晚' : '早'}）`);
 
 /**
  * 節奏模式練完的統計：準時率、早 / 準 / 晚 / 漏彈、平均偏差。
@@ -1752,6 +1729,7 @@ function RhythmResult({
   extra?: ReactNode;
   slower?: SlowerAgain;
 }) {
+  const t = useMessages(practicePanelMessages);
   const s = rhythm.rhythmStats();
   const [before, setBefore] = useState<RhythmScore[] | null>(null);
   const session = state.sessionId;
@@ -1760,13 +1738,6 @@ function RhythmResult({
   // 吉他、烏克麗麗：記下琴與練法，成績跟鋼琴、跟別的練法分開比；手一律記雙手
   const part: StringPart | null =
     inst !== 'piano' && (method === 'melody' || method === 'chords' || method === 'original') ? { instrument: inst, method } : null;
-  const partText = part
-    ? `${instrumentInfo(part.instrument).label}・${instrumentInfo(part.instrument).methods.find((m) => m.id === part.method)?.label ?? ''}`
-    : state.hand === 'both'
-      ? '雙手'
-      : state.hand === 'right'
-        ? '右手'
-        : '左手';
   const trial = state.trial;
   const synced = useCloudSynced();
   useEffect(() => {
@@ -1784,23 +1755,23 @@ function RhythmResult({
   );
   return (
     <div className="practice-result rhythm-result" role="status">
-      <div className="practice-result-title">練習完成（節奏）</div>
+      <div className="practice-result-title">{t.finishedRhythm}</div>
       <dl>
-        {row('判定', LEVEL_TEXT[rhythm.level])}
-        {row('準時率', s.onTimeRate === null ? '—' : pct(s.onTimeRate))}
-        {row('準', `${s.onTime} 組`)}
-        {row('早了', `${s.early} 組`)}
-        {row('晚了', `${s.late} 組`)}
-        {row('漏彈', `${s.missed} 組`)}
-        {row('錯音', s.wrong)}
-        {row('平均偏差', fmtOffset(s.meanOffsetMs))}
-        {row('平均差距', s.meanAbsOffsetMs === null ? '—' : `${s.meanAbsOffsetMs} ms`)}
+        {row(t.judging, t.levels[rhythm.level])}
+        {row(t.onTimeRate, s.onTimeRate === null ? '—' : pct(s.onTimeRate))}
+        {row(t.verdicts.onTime, t.steps(s.onTime))}
+        {row(t.verdicts.early, t.steps(s.early))}
+        {row(t.verdicts.late, t.steps(s.late))}
+        {row(t.verdicts.missed, t.steps(s.missed))}
+        {row(t.wrongCount, s.wrong)}
+        {row(t.meanOffset, s.meanOffsetMs === null ? '—' : s.meanOffsetMs === 0 ? '0 ms' : t.offset(fmtDelta(s.meanOffsetMs), s.meanOffsetMs > 0))}
+        {row(t.meanGap, s.meanAbsOffsetMs === null ? '—' : `${s.meanAbsOffsetMs} ms`)}
       </dl>
-      {s.partial > 0 && <p className="muted small">其中 {s.partial} 組和弦沒彈齊（照有彈到的音判早晚）。</p>}
-      {part && <p className="muted small">和弦只聽刷下去的時間（麥克風分不出每一根弦），單音要音高對。</p>}
+      {s.partial > 0 && <p className="muted small">{t.partial(s.partial)}</p>}
+      {part && <p className="muted small">{t.chordTiming}</p>}
       {groups.length > 0 && (
         <div className="practice-misses">
-          <p>這次彈錯的地方{spotHint}</p>
+          <p>{t.misses(spotHint)}</p>
           <ul>
             {groups.map((g) => (
               <li key={g.at}>
@@ -1816,10 +1787,8 @@ function RhythmResult({
       <AgainButtons state={state} slower={slower} />
       {trial && <TrialNote />}
       <p className="muted small practice-local" hidden={trial}>
-        {synced ? '節奏模式的成績會私人同步到你的帳號' : '節奏模式的成績只記在這台裝置的瀏覽器'}，可以在<Link to="/practice">練習紀錄</Link>看每首的進步
-        {part ? '。' : '（跟等待模式的正確率分開列）。'}
-        {best !== null &&
-          ` 這首（${partText}、判定${LEVEL_TEXT[rhythm.level]}）之前最好的準時率 ${pct(best)}。`}
+        {rich(t.rhythmSaved(synced, part !== null, practiceLink))}
+        {best !== null && ` ${t.rhythmBest(part && instrumentName(part.instrument), part?.method ?? state.hand, rhythm.level, pct(best))}`}
       </p>
     </div>
   );

@@ -4,6 +4,8 @@ import { attachComputerKeys, labelsFor, MAX_OCTAVE, MIN_OCTAVE, rangeText, setCo
 import { pressScreenKey, releaseAllScreenKeys, releaseScreenKey } from './screenPiano';
 import { octaveOf, type NoteNameStyle } from '@arpeglow/midi-core/noteNames'; // pragma: allowlist secret
 import { Icon } from '../components/Icon';
+import { rich, useMessages } from '../i18n';
+import { pianoKeyboardMessages } from './pianoKeyboard.messages';
 
 const LOW = 21; // A0
 const HIGH = 108; // C8
@@ -139,28 +141,29 @@ export function PianoKeyboard({ notes, position, above, live = EMPTY, wrong = EM
 
 /** 鍵盤下面的說明列：電腦鍵盤彈奏的開關與升降八度。專注版面把它放進設定抽屜 */
 export function KeyboardLegend() {
+  const t = useMessages(pianoKeyboardMessages);
   const ck = useComputerKeys();
   return (
     <div className="kbd-legend small">
       {ck.enabled ? (
         <>
           <span>
-            <Icon name="keyboard" size={18} /> 電腦鍵盤彈奏：按琴鍵上標的字母（中間一排是白鍵、上一排是黑鍵），目前 <strong>{rangeText(ck.octave)}</strong>
+            <Icon name="keyboard" size={18} /> {rich(t.computerKeys((range) => <strong>{range}</strong>, rangeText(ck.octave)))}
           </span>
           <span className="kbd-octave">
-            <button className="btn" onClick={() => shiftOctave(-1)} disabled={ck.octave <= MIN_OCTAVE} title="降八度（Z）">
-              Z 低八度
+            <button className="btn" onClick={() => shiftOctave(-1)} disabled={ck.octave <= MIN_OCTAVE} title={t.octaveDownHint}>
+              {t.octaveDown}
             </button>
-            <button className="btn" onClick={() => shiftOctave(1)} disabled={ck.octave >= MAX_OCTAVE} title="升八度（X）">
-              X 高八度
+            <button className="btn" onClick={() => shiftOctave(1)} disabled={ck.octave >= MAX_OCTAVE} title={t.octaveUpHint}>
+              {t.octaveUp}
             </button>
           </span>
         </>
       ) : (
-        <span className="muted"><Icon name="keyboard" size={18} /> 電腦鍵盤彈奏已關閉</span>
+        <span className="muted"><Icon name="keyboard" size={18} /> {t.computerKeysOff}</span>
       )}
       <label className="kbd-toggle muted">
-        <input type="checkbox" checked={ck.enabled} onChange={(e) => setComputerKeysEnabled(e.target.checked)} /> 顯示按鍵並用電腦鍵盤彈
+        <input type="checkbox" checked={ck.enabled} onChange={(e) => setComputerKeysEnabled(e.target.checked)} /> {t.computerKeysToggle}
       </label>
     </div>
   );
@@ -219,9 +222,10 @@ function KeyName({ pitch, black, name }: { pitch: number; black: boolean; name: 
 }
 
 const Keys = memo(function Keys({ active, target, live, wrong, labels, names, style }: KeysProps) {
+  const t = useMessages(pianoKeyboardMessages);
   const w = 100 / WHITE_COUNT;
   return (
-    <div className="kbd" role="group" aria-label="鋼琴鍵盤，可以用滑鼠或觸控按住琴鍵彈奏" data-names={style ?? undefined}>
+    <div className="kbd" role="group" aria-label={t.keyboard} data-names={style ?? undefined}>
       {KEYS.map((k) => (
         <button
           key={k.pitch}
@@ -241,7 +245,7 @@ const Keys = memo(function Keys({ active, target, live, wrong, labels, names, st
           onPointerLeave={() => releaseScreenKey(k.pitch)}
           onPointerUp={() => releaseScreenKey(k.pitch)}
           tabIndex={-1}
-          aria-label={`MIDI ${k.pitch}${names ? `，${names[k.pitch % 12]}${octaveOf(k.pitch)}` : ''}${labels.has(k.pitch) ? `，電腦鍵盤 ${labels.get(k.pitch)}` : ''}`}
+          aria-label={t.key(k.pitch, names && `${names[k.pitch % 12]}${octaveOf(k.pitch)}`, labels.get(k.pitch) ?? null)}
         >
           {labels.has(k.pitch) && <kbd className="kbd-hint">{labels.get(k.pitch)}</kbd>}
           {names ? <KeyName pitch={k.pitch} black={k.black} name={names[k.pitch % 12]} /> : k.pitch % 12 === 0 && <span>C{k.pitch / 12 - 1}</span>}
