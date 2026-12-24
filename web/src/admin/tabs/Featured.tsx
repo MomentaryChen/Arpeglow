@@ -1,16 +1,20 @@
 import { useState, type FormEvent } from 'react';
+import { useMessages } from '../../i18n';
+import { adminMessages } from '../messages';
 import { adminApi } from '../api';
+import { formatDate } from '../../format';
 import type { FeaturedVideo } from '../types';
-import { ErrorBox, PageHeader, decodeHtml, Section, errorText, fmtTime, useConfirm, useLoad, ytThumb } from '../ui';
+import { ErrorBox, PageHeader, decodeHtml, Section, fmtTime, useConfirm, useLoad, ytThumb } from '../ui';
 
 export function Featured() {
+  const t = useMessages(adminMessages);
   const list = useLoad(() => adminApi.featured(), []);
   const confirm = useConfirm();
   const [video, setVideo] = useState('');
   const [note, setNote] = useState('');
   const [order, setOrder] = useState('0');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   async function add(e: FormEvent) {
     e.preventDefault();
@@ -24,7 +28,7 @@ export function Featured() {
       setNote('');
       void list.reload();
     } catch (err) {
-      setError(errorText(err));
+      setError(err);
     } finally {
       setBusy(false);
     }
@@ -32,9 +36,9 @@ export function Featured() {
 
   async function remove(v: FeaturedVideo) {
     const ok = await confirm({
-      title: '移除精選',
-      message: `確定要把「${decodeHtml(v.title)}」從精選移除嗎？`,
-      confirmLabel: '移除',
+      title: t.featuredRemove,
+      message: t.featuredRemoveConfirm(decodeHtml(v.title)),
+      confirmLabel: t.remove,
       danger: true,
     });
     if (!ok) return;
@@ -42,7 +46,7 @@ export function Featured() {
       await adminApi.removeFeatured(v.id);
       void list.reload();
     } catch (err) {
-      setError(errorText(err));
+      setError(err);
     }
   }
 
@@ -52,46 +56,46 @@ export function Featured() {
     <div className="adm-stack">
       <PageHeader tab="featured">
         <a className="adm-btn" href="/find" target="_blank" rel="noreferrer">
-          在「找曲子」頁查看
+          {t.featuredView}
         </a>
         <button className="adm-btn" onClick={() => void list.reload()}>
-          重新整理
+          {t.refresh}
         </button>
       </PageHeader>
-      <Section title="➕ 加入精選" hint="排序數字小的排前面；同一部影片再加一次會更新備註與排序">
+      <Section title={t.featuredAddTitle} hint={t.featuredAddHint}>
         <form className="adm-inline-form" onSubmit={add}>
           <label className="adm-field grow">
-            <span>YouTube 網址或影片 ID</span>
+            <span>{t.featuredVideo}</span>
             <input className="adm-input" value={video} onChange={(e) => setVideo(e.target.value)} placeholder="https://www.youtube.com/watch?v=…" />
           </label>
           <label className="adm-field grow">
-            <span>備註（選填）</span>
+            <span>{t.noteOptional}</span>
             <input className="adm-input" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} />
           </label>
           <label className="adm-field narrow">
-            <span>排序</span>
+            <span>{t.featuredOrder}</span>
             <input className="adm-input" type="number" step={1} value={order} onChange={(e) => setOrder(e.target.value)} />
           </label>
           <button className="adm-btn primary" disabled={busy || !video.trim() || !Number.isInteger(Number(order))}>
-            {busy ? '新增中…' : '加入精選'}
+            {busy ? t.adding : t.featuredAdd}
           </button>
         </form>
-        <p className="adm-muted adm-small adm-tight">資料庫沒有這部影片時會向 YouTube 查詢（1 unit）。</p>
+        <p className="adm-muted adm-small adm-tight">{t.featuredLookup}</p>
       </Section>
-      <ErrorBox>{error}</ErrorBox>
-      <ErrorBox>{list.error}</ErrorBox>
-      {list.loading && !list.data && <div className="adm-muted">載入中…</div>}
+      <ErrorBox error={error} />
+      <ErrorBox error={list.error} />
+      {list.loading && !list.data && <div className="adm-muted">{t.loading}</div>}
       {list.data && (
-        <Section title="⭐ 目前的精選" hint="依排序顯示，和「找曲子」頁順序相同" count={items.length} panel={false}>
+        <Section title={t.featuredNow} hint={t.featuredNowHint} count={items.length} panel={false}>
           {items.length === 0 ? (
-            <div className="adm-empty adm-panel">還沒有精選影片</div>
+            <div className="adm-empty adm-panel">{t.featuredEmpty}</div>
           ) : (
             <ul className="adm-tiles">
               {items.map((v) => (
                 <li key={v.id} className="adm-tile">
                   <a className="adm-tile-thumb" href={`https://www.youtube.com/watch?v=${v.id}`} target="_blank" rel="noreferrer">
                     <img src={v.thumbnail || ytThumb(v.id)} alt="" loading="lazy" />
-                    <span className="adm-tile-badge">排序 {v.sortOrder}</span>
+                    <span className="adm-tile-badge">{t.featuredOrderBadge(v.sortOrder)}</span>
                     {v.hasMidiLink && <span className="adm-tile-badge right midi">MIDI</span>}
                   </a>
                   <a className="adm-tile-title" href={`https://www.youtube.com/watch?v=${v.id}`} target="_blank" rel="noreferrer">
@@ -101,10 +105,10 @@ export function Featured() {
                   {v.note && <div className="adm-tile-note">💬 {v.note}</div>}
                   <div className="adm-tile-foot">
                     <span className="adm-small adm-muted" title={fmtTime(v.featuredAt)}>
-                      加入於 {fmtTime(v.featuredAt).slice(0, 10)}
+                      {t.featuredSince(formatDate(v.featuredAt))}
                     </span>
                     <button className="adm-btn small danger" onClick={() => remove(v)}>
-                      移除
+                      {t.remove}
                     </button>
                   </div>
                 </li>

@@ -1,4 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { rich, useMessages } from '../i18n';
+import { adminMessages } from './messages';
+import { formatNumber } from '../format';
 
 /** 量容器實際寬度：SVG 用實際像素畫，文字才不會跟著縮放 */
 function useWidth<T extends HTMLElement>(fallback: number) {
@@ -41,9 +44,10 @@ export function BarChart({
   data: { date: string; value: number }[];
   valueLabel: string;
 }) {
+  const t = useMessages(adminMessages);
   const [hover, setHover] = useState<number | null>(null);
   const [ref, W] = useWidth<HTMLDivElement>(720);
-  if (data.length === 0) return <div className="adm-empty">沒有資料</div>;
+  if (data.length === 0) return <div className="adm-empty">{t.noData}</div>;
 
   const H = 220;
   const pad = { l: 36, r: 8, t: 10, b: 22 };
@@ -62,12 +66,12 @@ export function BarChart({
 
   return (
     <div className="adm-chart" ref={ref}>
-      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`每日${valueLabel}`} onMouseLeave={() => setHover(null)}>
-        {ticks.map((t) => (
-          <g key={t}>
-            <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} className={t === 0 ? 'adm-axis' : 'adm-grid'} />
-            <text x={pad.l - 6} y={y(t)} dy="0.32em" textAnchor="end" className="adm-tick">
-              {fmtShort(t)}
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t.dailyOf(valueLabel)} onMouseLeave={() => setHover(null)}>
+        {ticks.map((v) => (
+          <g key={v}>
+            <line x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} className={v === 0 ? 'adm-axis' : 'adm-grid'} />
+            <text x={pad.l - 6} y={y(v)} dy="0.32em" textAnchor="end" className="adm-tick">
+              {fmtShort(v)}
             </text>
           </g>
         ))}
@@ -86,7 +90,7 @@ export function BarChart({
               )}
               {showLabel(i) && (
                 <text x={x + bw / 2} y={H - 6} textAnchor="middle" className="adm-tick">
-                  {d.date.slice(5).replace('-', '/')}
+                  {t.chartDay(d.date)}
                 </text>
               )}
               {/* 命中範圍：整個欄位高度，比長條大 */}
@@ -101,9 +105,7 @@ export function BarChart({
           style={{ left: Math.min(Math.max(pad.l + hover * slot + slot / 2, 60), W - 60), top: y(hv.value) }}
         >
           <div className="adm-small adm-muted">{hv.date}</div>
-          <div>
-            <b>{hv.value.toLocaleString()}</b> {valueLabel}
-          </div>
+          <div>{rich(t.chartValue(<b>{formatNumber(hv.value)}</b>, valueLabel))}</div>
         </div>
       )}
     </div>
@@ -116,7 +118,7 @@ export function RankList<T>({
   value,
   label,
   sub,
-  empty = '沒有資料',
+  empty,
 }: {
   items: T[];
   value: (t: T) => number;
@@ -124,7 +126,8 @@ export function RankList<T>({
   sub?: (t: T) => React.ReactNode;
   empty?: string;
 }) {
-  if (items.length === 0) return <div className="adm-empty">{empty}</div>;
+  const t = useMessages(adminMessages);
+  if (items.length === 0) return <div className="adm-empty">{empty ?? t.noData}</div>;
   const max = Math.max(...items.map(value), 1);
   return (
     <ol className="adm-rank">
@@ -134,7 +137,7 @@ export function RankList<T>({
           <div className="adm-rank-body">
             <div className="adm-rank-row">
               <span className="adm-rank-label">{label(it)}</span>
-              <span className="adm-rank-value">{value(it).toLocaleString()}</span>
+              <span className="adm-rank-value">{formatNumber(value(it))}</span>
             </div>
             <div className="adm-rank-bar" aria-hidden>
               <div style={{ width: `${(value(it) / max) * 100}%` }} />
@@ -156,7 +159,7 @@ function niceMax(v: number) {
 
 function fmtShort(n: number) {
   if (n >= 10000) return `${+(n / 1000).toFixed(1)}k`;
-  return Number.isInteger(n) ? n.toLocaleString() : n.toFixed(1);
+  return Number.isInteger(n) ? formatNumber(n) : n.toFixed(1);
 }
 
 /** 後端只回有事件的日子（新 → 舊）；補上中間沒有資料的日子並改成舊 → 新 */
