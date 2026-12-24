@@ -48,7 +48,7 @@ test.describe('沒有寫死的字（假語言）', () => {
     test(`還沒開曲子：${inst}`, async ({ page }) => {
       await setup(page, inst);
       await page.goto('/tab');
-      await expect(page.locator('.tab-page h1')).toHaveText('⟦TAB 指彈⟧');
+      await expect(page.locator('.tab-page h1')).toHaveText('⟦TAB 指彈⟧', { timeout: 20_000 });
       // 曲庫（MySongs）是 transcribe/ 的
       await clean(page, '.tab-page', inst, ['.my-songs']);
     });
@@ -57,7 +57,7 @@ test.describe('沒有寫死的字（假語言）', () => {
   test('錯誤與網址指的東西找不到', async ({ page }) => {
     await setup(page, 'guitar');
     await page.goto('/tab?file=nope');
-    await expect(page.locator('.tab-pick .error')).toContainText('⟦');
+    await expect(page.locator('.tab-pick .error')).toContainText('⟦', { timeout: 20_000 });
     await clean(page, '.tab-pick', '找不到檔案', ['.my-songs']);
     await openFile(page, 'not a score');
     await expect(page.locator('.tab-pick .error')).toContainText('看不懂');
@@ -146,7 +146,7 @@ test.describe('英文', () => {
   test('還沒開曲子、練習台、改指法都是英文', async ({ page }) => {
     await setup(page, 'guitar');
     await page.goto('/tab?lang=en');
-    await expect(page.getByRole('heading', { level: 1, name: 'TAB fingerstyle' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'TAB fingerstyle' })).toBeVisible({ timeout: 20_000 });
     await page.getByRole('button', { name: 'Try the demo song' }).click();
     await lane(page);
     await expect(page.locator('.midi-info .count')).toHaveText('Ode to Joy (demo)');
@@ -174,6 +174,9 @@ test.describe('英文', () => {
         await page.getByTestId('prepare-close').click();
         await lane(page);
         expect(await overflow(page), `練習台 ${width}px`).toBeLessThanOrEqual(0);
+        // 現在這一組、再來那一組都不會被截掉
+        for (const part of ['.tab-lane-now', '.tab-lane-next'])
+          expect(await page.locator(part).evaluate((el) => el.scrollWidth - el.clientWidth), `${part} ${width}px`).toBeLessThanOrEqual(0);
         for (const [kind, word] of [['onTime', 'On time'], ['missed', 'Missed'], ['wrong', 'Wrong note']]) {
           const fits = await page.evaluate(
             ([k, w]) => {

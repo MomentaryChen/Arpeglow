@@ -47,7 +47,7 @@ const en: Catalog<typeof zh> = {
   transcribe: 'Transcribe audio or YouTube',
   transcribeDetail: (instrument) => `No TAB? Let AI transcribe a recording, save it to My songs and practise it here on ${lower(instrument)}.`,
   find: 'Find sheets',
-  findLead: (instrument, link, muted) => [link('No TAB yet? Find sheets'), muted(`: search by song title for ${lower(instrument)} lessons and sheets`)],
+  findLead: (instrument, link, muted) => [link('No TAB yet? Find sheets'), muted(`Search by song title for ${lower(instrument)} lessons and sheets.`)],
 
   changeSong: 'Change song',
   kinds: { demo: 'Demo song', lesson: 'Starter course', song: 'My songs', tab: 'TAB file', midi: 'MIDI file' },
