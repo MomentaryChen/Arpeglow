@@ -1,6 +1,8 @@
 /** 「整頁譜」：整份譜在框裡自己捲（頁面不捲），旁邊（直的螢幕在上面）是現在與下一個和弦 */
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { chordShape } from '@arpeglow/midi-core/chordShapes';
+import { useMessages } from '../i18n';
+import { bigStageMessages } from './bigStage.messages';
 import { Beats, useBeatMarks, useSize, type StageProps } from './BigStage';
 import { reducedMotion, useFrame } from './frameBus';
 import { TimingBadge } from './ListenPanel';
@@ -10,6 +12,7 @@ import { chordRun, eventRun, runProgress } from './stageFit';
 
 export function FullStage(props: StageProps & { title: string; onLine: (line: number) => void }) {
   const { bus, instrument, sheet, events, index, beat, countIn, countInTotal, beatsPerBar, pattern, loop, easy, verdict, title, onLine } = props;
+  const t = useMessages(bigStageMessages);
   const root = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const prog = useRef<HTMLDivElement>(null);
@@ -66,7 +69,7 @@ export function FullStage(props: StageProps & { title: string; onLine: (line: nu
           {countIn !== null ? (
             <>
               <div className="cp-blue" data-testid="cp-countdown">
-                {countIn} 拍後開始
+                {t.startsIn(countIn)}
               </div>
               <div className="cp-countin" data-testid="cp-countin">
                 {countIn}
@@ -75,7 +78,7 @@ export function FullStage(props: StageProps & { title: string; onLine: (line: nu
           ) : next ? (
             <>
               <div className="cp-blue" data-testid="cp-countdown">
-                {next.chord === cur?.chord ? '還是' : `再 ${left} 拍`}
+                {next.chord === cur?.chord ? t.same : t.changesIn(left)}
               </div>
               <div className="cp-full-name" data-testid="cp-next">
                 <ChordName name={next.chord} />
@@ -84,7 +87,7 @@ export function FullStage(props: StageProps & { title: string; onLine: (line: nu
             </>
           ) : (
             <div className="cp-blue" data-testid="cp-countdown">
-              彈到最後
+              {t.toTheEnd}
             </div>
           )}
         </div>
@@ -96,7 +99,7 @@ export function FullStage(props: StageProps & { title: string; onLine: (line: nu
           )}
         </div>
       </div>
-      <div className={`cp-full-sheet is-${instrument}`} ref={scroller} role="region" aria-label="和弦譜" tabIndex={0}>
+      <div className={`cp-full-sheet is-${instrument}`} ref={scroller} role="region" aria-label={t.sheet} tabIndex={0}>
         <p className="cp-full-title">{title}</p>
         <SheetView sheet={sheet} events={events} activeLine={line} activeSegment={cur?.segment ?? -1} loop={loop} onLine={onLine} />
       </div>

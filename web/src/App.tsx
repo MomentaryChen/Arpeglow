@@ -62,7 +62,7 @@ const ChordHome = lazyPage(() => import('./components/ChordHome').then((m) => ({
 const ChordHubPage = lazyPage(() => import('./chords/ChordHubPage').then((m) => ({ default: m.ChordHubPage })));
 const ChordEditorPage = lazyPage(() => import('./chords/ChordEditorPage').then((m) => ({ default: m.ChordEditorPage })));
 const FindSheetsPage = lazyPage(() => import('./chords/FindSheetsPage').then((m) => ({ default: m.FindSheetsPage })));
-const ChordPlayPage = lazyPage(() => import('./chords/ChordPlayPage'));
+const ChordPlayPage = lazyPage(() => import('./chords/ChordPlayPage'), 'chords/chordPlay');
 const TunerPage = lazyPage(() => import('./tuner/TunerPage'), 'tuner');
 const TabPracticePage = lazyPage(() => import('./tab/TabPracticePage'));
 const DrillsPage = lazyPage(() => import('./drills/DrillsPage'));

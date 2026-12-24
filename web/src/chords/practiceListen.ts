@@ -3,7 +3,9 @@
  * 只在練習模式、使用者按了才開麥克風；換到試聽、切到背景、離開頁面就關掉（連麥克風的燈一起關）。
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useMessages } from '../i18n';
 import { MicError, startListening, type ListenHandle } from './listenMic';
+import { listenMicMessages } from './listenMic.messages';
 
 export type MicErrorKind = MicError['kind'];
 /** 原始取樣的監聽者（準備卡量音高、音量用） */
@@ -59,6 +61,7 @@ function saveCalibration(c: LatencyCalibration) {
 
 export interface PracticeListen {
   status: MicStatus;
+  /** 開不了麥克風時給使用者看的句子（目前的語言） */
   error: string | null;
   /** 開不了麥克風的原因（權限被拒、找不到麥克風…）；沒有錯誤時是 null */
   errorKind: MicErrorKind | null;
@@ -99,8 +102,8 @@ export function usePracticeListen(opts: {
 }): PracticeListen {
   const { engine, listening, tolerance, bpm, perBeat, pausePlayback } = opts;
   const [status, setStatus] = useState<MicStatus>('off');
-  const [error, setError] = useState<string | null>(null);
-  const [errorKind, setErrorKind] = useState<MicErrorKind | null>(null);
+  const errors = useMessages(listenMicMessages).errors;
+  const [error, setError] = useState<MicError | null>(null);
   const [stoppedInBackground, setStoppedInBackground] = useState(false);
   const [calibration, setCalibration] = useState<LatencyCalibration | null>(loadCalibration);
   const [calib, setCalib] = useState<CalibrationState>({ phase: 'idle' });
@@ -168,13 +171,12 @@ export function usePracticeListen(opts: {
     if (handle.current) return true;
     const my = ++token.current;
     setError(null);
-    setErrorKind(null);
     setStoppedInBackground(false);
     setStatus('starting');
     try {
       const ctx = await engine.audioContext();
       if (my !== token.current) return false;
-      if (!ctx) throw new MicError('unsupported', '這個瀏覽器的音訊沒辦法啟動，聽不了你彈。');
+      if (!ctx) throw new MicError('noAudio');
       // 開麥克風之前就換成聽不到的嘀嗒，第一下才不會被當成刷弦
       engine.setSafeClick(true);
       const h = await startListening(ctx, onOnset, onSamples);
@@ -190,8 +192,7 @@ export function usePracticeListen(opts: {
       if (my !== token.current) return false;
       engine.setSafeClick(false);
       setStatus('off');
-      setError(e instanceof MicError ? e.message : '無法開啟麥克風。');
-      setErrorKind(e instanceof MicError ? e.kind : 'other');
+      setError(e instanceof MicError ? e : new MicError('other'));
       return false;
     }
   }, [engine, onOnset, onSamples]);
@@ -309,8 +310,8 @@ export function usePracticeListen(opts: {
 
   return {
     status,
-    error,
-    errorKind,
+    error: error && errors[error.code],
+    errorKind: error && error.kind,
     stoppedInBackground,
     calibration,
     calib,

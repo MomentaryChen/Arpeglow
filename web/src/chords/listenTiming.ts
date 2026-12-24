@@ -54,9 +54,6 @@ export function calibrationClicks(start: number, plan: CalibrationPlan = CALIBRA
 export type ToleranceId = 'loose' | 'normal' | 'strict';
 /** 寬鬆 ±120 ms、標準 ±80 ms、嚴格 ±50 ms */
 export const TOLERANCE_MS: Record<ToleranceId, number> = { loose: 120, normal: 80, strict: 50 };
-export const TOLERANCE_LABEL: Record<ToleranceId, string> = { loose: '寬鬆', normal: '標準', strict: '嚴格' };
-
-export const VERDICT_LABEL: Record<TimingVerdict, string> = { onTime: '準', early: '早了', late: '晚了', missed: '沒聽到' };
 
 /**
  * 在這個速度與刷法下實際用的容許範圍與配對範圍（秒）。

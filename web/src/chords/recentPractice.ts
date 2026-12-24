@@ -6,6 +6,8 @@
  * - TAB：檔案沒有記是哪一把琴，兩把琴都列；時間是「最後開啟」，不是練完的時間。
  *   TAB 的示範曲和「我的曲子」不在這個清單裡（不存在 arpeglow-tab-files）。
  */
+import { getMessages } from '../i18n';
+import { recentPracticeMessages } from './recentPractice.messages';
 import type { PracticeSession } from './practiceRecords';
 import { sourceKey } from './practiceRecords';
 import type { TabFileMeta } from '../tab/tabFiles';
@@ -21,6 +23,7 @@ export interface RecentPracticeItem {
 
 export const RECENT_PRACTICE_LIMIT = 5;
 
+// eslint-disable-next-line arpeglow/han-text -- 示範曲的曲名，跟 demoChordSongs.ts 一樣不翻譯
 const DEMO_TITLES: Record<string, string> = { twinkle: '小星星' };
 
 export function mixRecentPractice(input: {
@@ -42,7 +45,7 @@ export function mixRecentPractice(input: {
     const cur = chords.get(key);
     if (cur && cur.at >= s.startedAt) continue;
     const href = s.sheetId ? `/chords/play?id=${encodeURIComponent(s.sheetId)}` : `/chords/play?demo=${encodeURIComponent(s.demoId!)}`;
-    const title = s.title || (s.demoId ? (DEMO_TITLES[s.demoId] ?? s.demoId) : '未命名的和弦譜');
+    const title = s.title || (s.demoId ? (DEMO_TITLES[s.demoId] ?? s.demoId) : getMessages(recentPracticeMessages).untitled);
     chords.set(key, { key, kind: 'chord', title, at: s.startedAt, href });
   }
   const tabs: RecentPracticeItem[] = tabFiles.map((f) => ({

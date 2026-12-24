@@ -5,12 +5,10 @@ import { DEMO_CHORD_SONGS } from './demoChordSongs';
 import {
   beatAt,
   blockBeatChoices,
-  blockBeatsHint,
   capoChoices,
   clampTempo,
   clickAccent,
   clickBeats,
-  countdownText,
   countInBeats,
   currentEventIndex,
   fretsWithCapo,
@@ -30,9 +28,9 @@ import {
   strumPatterns,
   strumStepAt,
   timeAtBeat,
-  transposeText,
   wrapBeat,
 } from './playAlong.ts';
+import { chordBeatsText, countdownText, strumName, transposeText } from './playAlong.messages.ts';
 
 const twinkle = parseChordSheet(DEMO_CHORD_SONGS[0].sheet);
 const plain = { transpose: 0, capo: 0, simplify: false };
@@ -281,6 +279,7 @@ test('顯示文字', () => {
   assert.equal(transposeText(0), '原調');
   assert.equal(transposeText(2), '+2');
   assert.equal(transposeText(-3), '−3');
+  assert.equal(strumName('folk'), '民謠');
 });
 
 describe('和弦聲：哪幾下要刷、什麼時候', () => {
@@ -392,11 +391,11 @@ describe('這一段每個和弦幾拍', () => {
     assert.deepEqual(blockBeatChoices(4, null), [8, 4, 2, 1]);
   });
   test('選項說明', () => {
-    assert.equal(blockBeatsHint(4, 4), '（一小節）');
-    assert.equal(blockBeatsHint(8, 4), '（兩小節）');
-    assert.equal(blockBeatsHint(2, 4), '（半小節）');
-    assert.equal(blockBeatsHint(1, 4), '');
-    assert.equal(blockBeatsHint(1, 3), '');
+    assert.equal(chordBeatsText(4, 4), '4 拍（一小節）');
+    assert.equal(chordBeatsText(8, 4), '8 拍（兩小節）');
+    assert.equal(chordBeatsText(2, 4), '2 拍（半小節）');
+    assert.equal(chordBeatsText(1, 4), '1 拍');
+    assert.equal(chordBeatsText(1, 3), '1 拍');
   });
 
   const text = '[Verse]\n[C]一 [G]二\n[Am]三 [F]四\n\n[Chorus]\n[C]五 [G]六\n\n| C G | Am F |';

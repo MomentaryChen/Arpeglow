@@ -6,7 +6,6 @@ import { setInstrument, useInstrument } from '../instrumentMode';
 import { EscHint, useEscape } from '../escape';
 import {
   blockBeatChoices,
-  blockBeatsHint,
   capoChoices,
   clampTempo,
   countInBeats,
@@ -24,11 +23,12 @@ import {
   strumArrows,
   strumPattern,
   strumPatterns,
-  transposeText,
   type Loop,
   type Phase,
   type Rebeat,
 } from '@arpeglow/midi-core/playAlong';
+import { chordBeatsText, strumName, transposeText } from '@arpeglow/midi-core/playAlong.messages';
+import { instrumentName, musicMessages } from '@arpeglow/midi-core/music/messages';
 import { PlayEngine } from './playEngine';
 import type { StrumSong } from '@arpeglow/midi-core/strummer';
 import { useStringOpen } from '../ukuleleStrings';
@@ -54,16 +54,19 @@ import { PlayDialog } from './PlayDialog';
 import { verdictByEvent, weakestChange, type RunReview } from './runReview';
 import { BarLine, LyricLine } from './ScoreLine';
 import { SheetView } from './SheetView';
-import { withMessages } from '../i18n';
+import { rich, useMessages, withMessages } from '../i18n';
+import { formatList } from '../format';
+import { usePageTitle } from '../pageTitle';
+import { chordPlayMessages } from './chordPlay.messages';
+import { listenPanelMessages } from './listenPanel.messages';
 import { useSongPicker } from '../components/useSongPicker';
 import { barAt, displayBeat, scoreLineHeight, wholeBars } from './stageFit';
 import { loadWebSettings, saveWebSettings, type StageView, type WebPlaySettings } from './stageView';
 import './chordPlay.css';
 
-const loadSongPicker = withMessages(() => import('./ChordSongPicker').then((m) => ({ default: m.ChordSongPicker })));
+const loadSongPicker = withMessages(() => import('./ChordSongPicker').then((m) => ({ default: m.ChordSongPicker })), 'chords/chordSongPicker');
 const ChordSongPicker = lazy(loadSongPicker);
 
-const INSTRUMENT_LABEL: Record<ShapeInstrument, string> = { guitar: '吉他', ukulele: '烏克麗麗' };
 const TEMPO_STEP = 5;
 
 /** 路由只給 pathname；這頁自己讀 ?demo= / ?id=，網址只改參數時也要跟著換 */
@@ -122,32 +125,27 @@ export default function ChordPlayPage() {
     };
   }, [ref]);
 
-  useEffect(() => {
-    const prev = document.title;
-    const title = result?.status === 'ok' ? `${result.source.title || '和弦譜'} — 和弦跟彈` : '和弦跟彈';
-    document.title = `${title} — Arpeglow`;
-    return () => {
-      document.title = prev;
-    };
-  }, [result]);
+  const t = useMessages(chordPlayMessages);
+  usePageTitle(result?.status === 'ok' ? t.songPageTitle(result.source.title) : t.pageTitle);
 
-  if (!result) return <div className="cp-root"><div className="cp-desk" aria-hidden="true" /><div className="empty">載入和弦譜…</div></div>;
+  if (!result) return <div className="cp-root"><div className="cp-desk" aria-hidden="true" /><div className="empty">{t.loading}</div></div>;
   if (result.status === 'ok')
     return <Player key={`${result.source.kind}:${result.source.id}`} source={result.source} LessonResult={lessonView.current} initialListen={listenFromSearch(search)} initialChange={changeFromSearch(search)} onSwitch={onSwitch} />;
   return <PlayMessage result={result} />;
 }
 
 function PlayMessage({ result }: { result: Exclude<ResolveResult, { status: 'ok' }> }) {
+  const t = useMessages(chordPlayMessages);
   const [title, body] =
     result.status === 'unknownDemo'
-      ? ['找不到這首示範曲', `網址裡的示範曲「${result.id}」不存在，可能是連結打錯了。`]
+      ? [t.unknownDemo, t.unknownDemoBody(result.id)]
       : result.status === 'offline'
-        ? ['這一課下載不了', '請檢查網路，再重新整理頁面。']
+        ? [t.lessonOffline, t.lessonOfflineBody]
       : result.status === 'missing'
-        ? ['找不到這份和弦譜', '這台裝置上沒有這份和弦譜。和弦譜只存在當初貼上它的瀏覽器裡，可能已經刪掉，或是在別的裝置上。']
+        ? [t.sheetMissing, t.sheetMissingBody]
         : result.status === 'unavailable'
-          ? ['這個瀏覽器讀不到存下的和弦譜', '可能是無痕 / 隱私模式，或瀏覽器關掉了網站資料儲存。示範曲還是可以彈。']
-          : ['還沒選要彈哪一首', '從和弦譜清單挑一首，或先彈示範曲〈小星星〉。'];
+          ? [t.storageUnavailable, t.storageUnavailableBody]
+          : [t.nothingChosen, t.nothingChosenBody];
   return (
     <div className="cp-root">
       <div className="cp-desk" aria-hidden="true" />
@@ -156,10 +154,10 @@ function PlayMessage({ result }: { result: Exclude<ResolveResult, { status: 'ok'
         <p>{body}</p>
         <div className="cp-message-actions">
           <Link to="/chords" className="cp-act is-main">
-            回和弦譜清單
+            {t.toSheets}
           </Link>
           <Link to="/chords/play?demo=twinkle" className="cp-act">
-            彈示範曲〈小星星〉
+            {t.playDemo}
           </Link>
         </div>
       </section>
@@ -175,6 +173,9 @@ interface Display {
 }
 
 function Player({ source, LessonResult, initialListen, initialChange, onSwitch }: { source: PlayableSource; LessonResult: LessonResultView; initialListen: boolean; /** 從「今天練什麼」連過來：先循環換到第幾個和弦 */ initialChange: number | null; /** 從「換一首」選單換到別首 */ onSwitch: () => void }) {
+  const t = useMessages(chordPlayMessages);
+  const music = useMessages(musicMessages);
+  const tListen = useMessages(listenPanelMessages);
   const { profile } = useInstrument();
   // 譜的原文：「這一段每個和弦幾拍」會改它（存回我的和弦譜）
   const [text, setText] = useState(source.text);
@@ -232,7 +233,7 @@ function Player({ source, LessonResult, initialListen, initialChange, onSwitch }
   /** 剛彈完、有開麥克風的那一輪：結果直接標在譜上 */
   const [review, setReview] = useState<RunReview | null>(null);
   /** 開了麥克風卻沒有結果可看的原因 */
-  const [runNote, setRunNote] = useState<string | null>(null);
+  const [runNote, setRunNote] = useState<keyof typeof t.runNotes | null>(null);
   /** 入門課程：剛彈完的這一輪算不算完成這一課 */
   const [lessonRun, setLessonRun] = useState<{ mic: boolean; events: number; results: RunReview['results'] } | null>(null);
   const bus = useRef<FrameBus>(null);
@@ -387,29 +388,29 @@ function Player({ source, LessonResult, initialListen, initialChange, onSwitch }
     // 先問這一輪有沒有開過麥克風（takeRun 會把它重設成「現在開著沒有」）
     const mic = listener.usedMic();
     const run = listener.takeRun();
-    const t = run.tally;
+    const n = run.tally;
     if (!s) return;
-    const heard = t.onTime + t.early + t.late > 0;
+    const heard = n.onTime + n.early + n.late > 0;
     if (mic && heard) saveWeakSpots(run);
     setReview(mic && heard ? run : null);
-    setRunNote(!mic || heard ? null : listener.calibration ? '這一輪沒有聽到你刷弦，所以沒有判定。靠近麥克風一點再試一次。' : '還沒校準延遲，所以這一輪沒有判定。');
+    setRunNote(!mic || heard ? null : listener.calibration ? 'unheard' : 'uncalibrated');
     // 換和弦有幾個、判到幾個（results）決定是不是整首；用別的樂器彈的不記進課程
     if (toEnd && source.lesson?.instrument === instrument) setLessonRun({ mic, events: events.length, results: run.results });
     const record = {
       ...(source.kind === 'sheet' ? { sheetId: source.id } : { demoId: source.id }),
-      title: source.title || '未命名的和弦譜',
+      title: source.title || t.untitled,
       instrument,
       startedAt: s.startedAt,
       durationSec: Math.round(s.playedMs / 100) / 10,
       tempo: tempoRef.current,
       mic,
       tolerance: mic ? settings.tolerance : undefined,
-      onTimePct: mic ? onTimePct(t) : undefined,
-      changes: t.changes,
-      onTime: t.onTime,
-      early: t.early,
-      late: t.late,
-      missed: t.missed,
+      onTimePct: mic ? onTimePct(n) : undefined,
+      changes: n.changes,
+      onTime: n.onTime,
+      early: n.early,
+      late: n.late,
+      missed: n.missed,
     };
     void practiceStore()
       .then((st) => st.add(record))
@@ -659,7 +660,7 @@ function Player({ source, LessonResult, initialListen, initialChange, onSwitch }
   const beatsLine = cur ? cur.line : (events[0]?.line ?? -1);
   const curBlockBeats = beatsLine >= 0 ? blockBeats(base, beatsLine) : null;
   const beatChoices = useMemo(() => blockBeatChoices(beatsPerBar, curBlockBeats), [beatsPerBar, curBlockBeats]);
-  const [beatsError, setBeatsError] = useState<string | null>(null);
+  const [beatsError, setBeatsError] = useState(false);
   const changeBlockBeats = (n: number) => {
     if (source.kind !== 'sheet' || beatsLine < 0) return;
     // 拍數變了，後面的和弦都會移位：回到這一行的開頭（rebeatBlock 算好新的原文跟要跳的拍）
@@ -678,7 +679,7 @@ function Player({ source, LessonResult, initialListen, initialChange, onSwitch }
     setReview(null);
     setText(next);
     pendingSeek.current = r.seekBeat;
-    setBeatsError(null);
+    setBeatsError(false);
     void sheetStore()
       .then(async (st) => {
         const old = await st.get(source.id);
@@ -687,7 +688,7 @@ function Player({ source, LessonResult, initialListen, initialChange, onSwitch }
       })
       .catch((e) => {
         console.warn('[chord-play] save beats failed', e);
-        setBeatsError('沒辦法存回我的和弦譜，這次練習仍然照新的拍數。');
+        setBeatsError(true);
       });
   };
   // 新的時間軸排好、播放器也換了總拍數之後才跳過去
@@ -706,18 +707,18 @@ function Player({ source, LessonResult, initialListen, initialChange, onSwitch }
 
   const capoChoice = choices[capo];
   const status = finished
-    ? (runNote ?? '彈完了！再來一次，或換一首。')
-    : counting
-      ? `預備…${display.countIn}`
+    ? (runNote ? t.runNotes[runNote] : t.finishedNext)
+    : display.countIn !== null
+      ? t.countIn(display.countIn)
       : playing
         ? listening
-          ? '試聽中'
-          : '播放中'
+          ? t.statusListening
+          : t.statusPlaying
         : display.beat > 0
-          ? '已暫停'
+          ? t.paused
           : listening
-            ? '按開始（或空白鍵）試聽。'
-            : '按開始（或空白鍵），先數預備拍再彈；只想聽聽看就按「試聽」。';
+            ? t.pressToListen
+            : t.pressToPlay;
 
   const bars = Math.max(1, Math.ceil(totalBeats / beatsPerBar - 1e-6));
   const bar = Math.min(bars, barAt(display.beat, beatsPerBar) + 1);
@@ -736,39 +737,39 @@ function Player({ source, LessonResult, initialListen, initialChange, onSwitch }
   const onLine = useCallback((line: number) => goLine.current(line), []);
 
   const modeSwitch = (
-    <div className="cp-seg-group" role="radiogroup" aria-label="練習或試聽">
+    <div className="cp-seg-group" role="radiogroup" aria-label={t.modeGroup}>
       <button type="button" role="radio" aria-checked={!listening} onClick={() => chooseMode(false)}>
-        練習
+        {t.practise}
       </button>
       <button type="button" role="radio" aria-checked={listening} onClick={() => chooseMode(true)} data-testid="cp-listen">
         <Icon name="ear" />
-        試聽
+        {t.listen}
       </button>
     </div>
   );
   const tempoStepper = (
-    <div className="cp-tempo" role="group" aria-label="速度">
-      <button type="button" aria-label="慢一點" onClick={() => setTempo((t) => clampTempo(t - TEMPO_STEP))} disabled={tempo <= MIN_TEMPO}>
+    <div className="cp-tempo" role="group" aria-label={t.tempo}>
+      <button type="button" aria-label={t.slower} onClick={() => setTempo((t) => clampTempo(t - TEMPO_STEP))} disabled={tempo <= MIN_TEMPO}>
         −
       </button>
       <output data-testid="cp-tempo">
         {tempo}
         <small> BPM</small>
       </output>
-      <button type="button" aria-label="快一點" onClick={() => setTempo((t) => clampTempo(t + TEMPO_STEP))} disabled={tempo >= MAX_TEMPO}>
+      <button type="button" aria-label={t.faster} onClick={() => setTempo((t) => clampTempo(t + TEMPO_STEP))} disabled={tempo >= MAX_TEMPO}>
         +
       </button>
     </div>
   );
   const settingsButton = (
-    <button type="button" className="cp-bar-btn cp-bar-settings" onClick={() => setDialog('settings')} aria-label="設定" data-testid="cp-settings-open">
+    <button type="button" className="cp-bar-btn cp-bar-settings" onClick={() => setDialog('settings')} aria-label={t.settings} data-testid="cp-settings-open">
       <Icon name="settings" />
-      <span className="cp-wide">設定</span>
+      <span className="cp-wide">{t.settings}</span>
     </button>
   );
   const loopFrom = loop ? barAt(loop.start, beatsPerBar) + 1 : 0;
   const loopTo = loop ? Math.max(loopFrom, Math.ceil(loop.end / beatsPerBar - 1e-6)) : 0;
-  const loopText = loop ? `重複第 ${loopFrom === loopTo ? loopFrom : `${loopFrom}–${loopTo}`} 小節` : '';
+  const loopText = loop ? t.loopBars(loopFrom, loopTo) : '';
 
   const settingsPanel = (
     <div className="cp-settings" data-testid="cp-settings">
@@ -777,23 +778,23 @@ function Player({ source, LessonResult, initialListen, initialChange, onSwitch }
         {tempoStepper}
       </div>
       <div className="cp-settings-row">
-        <button type="button" className="cp-act" onClick={restart} aria-label={loop ? '回到這段開頭' : '從頭開始'}>
+        <button type="button" className="cp-act" onClick={restart} aria-label={loop ? t.toLoopStart : t.fromTop}>
           <Icon name="start" />
-          {loop ? '回到這段開頭' : '從頭開始'}
+          {loop ? t.toLoopStart : t.fromTop}
         </button>
-        <button type="button" className="cp-act" onClick={toggleLoop} aria-pressed={!!loop} disabled={!loop && loopLine < 0} aria-label="重複這一行">
+        <button type="button" className="cp-act" onClick={toggleLoop} aria-pressed={!!loop} disabled={!loop && loopLine < 0} aria-label={t.loopLine}>
           <Icon name="loop" />
-          {loop ? loopText : '重複這一行'}
+          {loop ? loopText : t.loopLine}
         </button>
         {stageOpen && typeof document !== 'undefined' && document.fullscreenEnabled && (
           <button type="button" className="cp-act" onClick={() => setFull(!full)} aria-pressed={full}>
             <Icon name="full" />
-            滿版
+            {t.fullScreen}
           </button>
         )}
       </div>
       <label className="cp-field">
-        <span className="cp-field-label">刷法</span>
+        <span className="cp-field-label">{t.strum}</span>
         <select
           className="cp-select"
           value={pattern.id}
@@ -801,61 +802,59 @@ function Player({ source, LessonResult, initialListen, initialChange, onSwitch }
         >
           {patterns.map((pt) => (
             <option key={pt.id} value={pt.id}>
-              {pt.label}　{strumArrows(pt)}
+              {t.strumOption(strumName(pt.id), strumArrows(pt))}
             </option>
           ))}
         </select>
       </label>
       <Toggle
-        label={`預備拍（${countInBeats(beatsPerBar)} 拍）`}
-        hint={listening ? '試聽不數預備拍' : undefined}
+        label={t.countInToggle(countInBeats(beatsPerBar))}
+        hint={listening ? t.countInListening : undefined}
         on={settings.countIn && !listening}
         disabled={listening}
         onChange={(v) => updateSettings({ countIn: v })}
       />
       <Toggle
-        label="節拍器聲音"
+        label={t.metronome}
         on={metronomeOn}
         onChange={(v) => (listening ? setListenMetronome(v) : updateSettings({ metronome: v }))}
       />
       <Toggle
-        label="和弦聲"
-        hint={listening ? '試聽時一定開著' : micMutesChords && settings.chordSound ? '聽你彈的時候先關掉（沒戴耳機）' : '照刷法刷出目前的和弦'}
+        label={t.chordSound}
+        hint={listening ? t.chordSoundListening : micMutesChords && settings.chordSound ? t.chordSoundMuted : t.chordSoundHint}
         on={chordSoundOn}
         disabled={listening}
         onChange={(v) => updateSettings({ chordSound: v })}
       />
-      <Toggle label="簡化和弦" hint="只彈三和弦、用簡單按法" on={settings.simplify} onChange={(v) => updateSettings({ simplify: v })} />
+      <Toggle label={t.simplify} hint={t.simplifyHint} on={settings.simplify} onChange={(v) => updateSettings({ simplify: v })} />
       <div className="cp-field">
-        <span className="cp-field-label" id="cp-transpose-label">移調</span>
+        <span className="cp-field-label" id="cp-transpose-label">{t.transpose}</span>
         <div className="cp-stepper" role="group" aria-labelledby="cp-transpose-label">
-          <button type="button" aria-label="降半音" onClick={() => setTranspose((t) => Math.max(-11, t - 1))}>
+          <button type="button" aria-label={t.semitoneDown} onClick={() => setTranspose((t) => Math.max(-11, t - 1))}>
             −
           </button>
           <output data-testid="cp-transpose">
             {transposeText(transpose)}
-            {key ? <small>{key} 調</small> : null}
+            {key ? <small>{t.keyOf(key)}</small> : null}
           </output>
-          <button type="button" aria-label="升半音" onClick={() => setTranspose((t) => Math.min(11, t + 1))}>
+          <button type="button" aria-label={t.semitoneUp} onClick={() => setTranspose((t) => Math.min(11, t + 1))}>
             +
           </button>
         </div>
       </div>
       <label className="cp-field">
-        <span className="cp-field-label">移調夾</span>
+        <span className="cp-field-label">{t.capo}</span>
         <select className="cp-select" value={capo} onChange={(e) => setCapo(Number(e.target.value))} data-testid="cp-capo">
           {choices.map((c) => (
             <option key={c.capo} value={c.capo}>
-              {c.capo === 0 ? '不夾' : `第 ${c.capo} 格`}
-              {c.shapeKey ? `・按 ${c.shapeKey} 調` : ''}
-              {c.rank === 1 ? '（最好彈）' : c.rank ? '（建議）' : ''}
+              {t.capoOption(c.capo, c.shapeKey, c.rank === 1 ? 'best' : c.rank ? 'good' : null)}
             </option>
           ))}
         </select>
       </label>
       {source.kind === 'sheet' && (
         <label className="cp-field">
-          <span className="cp-field-label">這一段每個和弦</span>
+          <span className="cp-field-label">{t.sectionBeats}</span>
           <select
             className="cp-select"
             value={curBlockBeats ?? ''}
@@ -863,59 +862,56 @@ function Player({ source, LessonResult, initialListen, initialChange, onSwitch }
             onChange={(e) => changeBlockBeats(Number(e.target.value))}
             data-testid="cp-block-beats"
           >
-            {curBlockBeats === null && <option value="">照小節線</option>}
+            {curBlockBeats === null && <option value="">{t.byBarLines}</option>}
             {beatChoices.map((n) => (
               <option key={n} value={n}>
-                {n} 拍{blockBeatsHint(n, beatsPerBar)}
+                {chordBeatsText(n, beatsPerBar)}
               </option>
             ))}
           </select>
           <small>
-            {beatsError ??
-              (curBlockBeats === null
-                ? '這一段是用小節線寫的，拍數照小節線'
-                : '改的是現在這一段（用空行或段落標題分段），點譜上的一行可以換段')}
+            {beatsError ? t.beatsSaveFailed : curBlockBeats === null ? t.byBarLinesHint : t.sectionBeatsHint}
           </small>
         </label>
       )}
       {source.kind === 'sheet' && lineChords.length > 0 && (
         <div className="cp-field" role="group" aria-labelledby="cp-line-beats-label" data-testid="cp-line-beats">
-          <span className="cp-field-label" id="cp-line-beats-label">這一行各別的和弦</span>
+          <span className="cp-field-label" id="cp-line-beats-label">{t.lineBeats}</span>
           <div className="cp-line-beats">
             {lineChords.map((e, i) => (
               <label key={e.segment}>
                 <span>{e.chord}</span>
                 <select
                   className="cp-select"
-                  aria-label={`第 ${i + 1} 個和弦 ${e.chord} 幾拍`}
+                  aria-label={t.chordBeatsLabel(i + 1, e.chord)}
                   value={e.beats}
                   onChange={(ev) => changeChordBeats(e.segment, Number(ev.target.value))}
                 >
                   {blockBeatChoices(beatsPerBar, e.beats).map((n) => (
                     <option key={n} value={n}>
-                      {n} 拍
+                      {music.beats(n)}
                     </option>
                   ))}
                 </select>
               </label>
             ))}
           </div>
-          <small>同一行有的和弦比較短時改這裡，例如兩個和弦合成一小節就各選 {beatsPerBar / 2} 拍</small>
+          <small>{t.lineBeatsHint(beatsPerBar / 2)}</small>
         </div>
       )}
       <div className="cp-field">
-        <span className="cp-field-label" id="cp-inst-label">和弦圖</span>
+        <span className="cp-field-label" id="cp-inst-label">{t.diagrams}</span>
         <div className="cp-seg-group" role="radiogroup" aria-labelledby="cp-inst-label">
           {(['guitar', 'ukulele'] as const).map((i) => (
             <button key={i} type="button" role="radio" aria-checked={instrument === i} onClick={() => chooseInstrument(i)}>
-              {INSTRUMENT_LABEL[i]}
+              {instrumentName(i)}
             </button>
           ))}
         </div>
       </div>
       {source.kind === 'sheet' && (
         <p className="cp-settings-link">
-          <Link to={`/chords/edit?id=${encodeURIComponent(source.id)}`}>編輯這份和弦譜</Link>
+          <Link to={`/chords/edit?id=${encodeURIComponent(source.id)}`}>{t.editThisSheet}</Link>
         </p>
       )}
     </div>
@@ -930,7 +926,7 @@ function Player({ source, LessonResult, initialListen, initialChange, onSwitch }
         listener.status === 'on' && !listener.calibration && prep.view !== 'full' ? (
           // 還沒校準就不會判斷準 / 早 / 晚：提醒一下，點了打開準備卡（不清掉這次的檢查結果）
           <button type="button" className="pc-chip" onClick={() => openPrepareCard(prep)} data-testid="cp-calib-reminder">
-            還沒校準延遲
+            {tListen.reminder}
           </button>
         ) : null
       }
@@ -964,20 +960,20 @@ function Player({ source, LessonResult, initialListen, initialChange, onSwitch }
     if (micCardWas.current && !micCardOpen && dialog === 'mic') setDialog(null);
     micCardWas.current = micCardOpen;
   }, [micCardOpen, dialog]);
-  const micText =
+  const micState: keyof typeof t.micStates =
     listener.status === 'on'
       ? !listener.calibration
-        ? '還沒校準'
+        ? 'uncalibrated'
         : prep.visit === 'out'
-          ? '音不準'
+          ? 'outOfTune'
           : listener.heard
-            ? '聽得到'
-            : '聽著'
+            ? 'hearing'
+            : 'listening'
       : listener.status === 'starting'
-        ? '開啟中'
+        ? 'starting'
         : prep.watchOnly
-          ? '只看不判定'
-          : '麥克風關著';
+          ? 'watchOnly'
+          : 'off';
 
   /** 「換一首」選單：正在播就先停 */
   const picker = useSongPicker(() => rootRef.current?.querySelector<HTMLElement>('.cp-title'));
@@ -1007,28 +1003,34 @@ function Player({ source, LessonResult, initialListen, initialChange, onSwitch }
   };
   const Line = instrument === 'guitar' ? BarLine : LyricLine;
 
+  const listenNote = rich(t.listenNote((text) => <b>{text}</b>));
   const head = (
     <header className="cp-head">
       <div className="cp-head-nav">
         <Link to="/chords" className="cp-back">
-          ← 和弦譜
+          {t.back}
         </Link>
         <button type="button" className="cp-act cp-change" onClick={openPicker} aria-haspopup="dialog" data-testid="change-song">
-          換一首
+          {t.changeSong}
         </button>
       </div>
       <h1 className="cp-title" tabIndex={-1}>
-        {source.title || '未命名的和弦譜'}
+        {source.title || t.untitled}
       </h1>
       <p className="cp-sub">
-        {source.lesson ? '入門課程・' : source.kind === 'demo' ? '示範曲・' : ''}
-        {key ? `${key} 調・` : ''}
-        {beatsPerBar}/{den} 拍・{INSTRUMENT_LABEL[instrument]}
-        {capo ? `・移調夾第 ${capo} 格${capoChoice?.shapeKey ? `（按 ${capoChoice.shapeKey} 調）` : ''}` : ''}
+        {[
+          source.lesson ? t.lesson : source.kind === 'demo' ? t.demo : null,
+          key && t.keyOf(key),
+          t.meter(beatsPerBar, den),
+          instrumentName(instrument),
+          capo ? t.capoAt(capo, capoChoice?.shapeKey ?? null) : null,
+        ]
+          .filter(Boolean)
+          .join('・')}
       </p>
       {source.kind === 'sheet' && (
-        <Link to={`/chords/edit?id=${encodeURIComponent(source.id)}`} className="cp-edit" aria-label="編輯和弦譜">
-          編輯
+        <Link to={`/chords/edit?id=${encodeURIComponent(source.id)}`} className="cp-edit" aria-label={t.editSheet}>
+          {t.edit}
         </Link>
       )}
       {source.lesson && <p className="cp-hint">{source.lesson.teaches}</p>}
@@ -1039,12 +1041,12 @@ function Player({ source, LessonResult, initialListen, initialChange, onSwitch }
     <>
       <button type="button" className="cp-go" onClick={again} data-testid="cp-again">
         <Icon name="play" />
-        再練一次
+        {t.again}
       </button>
-      <button type="button" className="cp-bar-btn" onClick={slowDown} disabled={tempo <= MIN_TEMPO} aria-label={`放慢再練（${clampTempo(tempo - TEMPO_STEP)} BPM）`} data-testid="cp-slower">
+      <button type="button" className="cp-bar-btn" onClick={slowDown} disabled={tempo <= MIN_TEMPO} aria-label={t.practiseSlowerLabel(clampTempo(tempo - TEMPO_STEP))} data-testid="cp-slower">
         <Icon name="slow" />
-        放慢再練
-        <span className="cp-wide">（{clampTempo(tempo - TEMPO_STEP)} BPM）</span>
+        {t.practiseSlower}
+        <span className="cp-wide">{t.slowerTempo(clampTempo(tempo - TEMPO_STEP))}</span>
       </button>
     </>
   );
@@ -1074,34 +1076,34 @@ function Player({ source, LessonResult, initialListen, initialChange, onSwitch }
       {!events.length ? (
         <section className="cp-paper cp-message" data-testid="cp-empty">
           {head}
-          <h2>這份和弦譜裡沒有可以跟彈的和弦</h2>
+          <h2>{t.noChords}</h2>
           <p>
-            和弦要寫在方括號裡，例如 <code>[C]一閃一閃[F]亮晶晶</code>，或寫成小節 <code>| C | F G |</code>。
+            {rich(t.noChordsHelp((text) => <code>{text}</code>))}
           </p>
           <div className="cp-message-actions">
             {source.kind === 'sheet' && (
               <Link to={`/chords/edit?id=${encodeURIComponent(source.id)}`} className="cp-act is-main">
-                編輯這份和弦譜
+                {t.editThisSheet}
               </Link>
             )}
             <Link to="/chords" className="cp-act">
-              回和弦譜清單
+              {t.toSheets}
             </Link>
           </div>
           {base.lines.length > 0 && <SheetView sheet={view.sheet} events={events} activeLine={-1} activeSegment={-1} />}
         </section>
       ) : view3 === 'stage' ? (
-        <section className="cp-stage" aria-label="練習畫面" tabIndex={-1} data-testid="cp-stage">
+        <section className="cp-stage" aria-label={t.stage} tabIndex={-1} data-testid="cp-stage">
           {stageView === 'big' ? (
             <StageBody
               caption={
                 <p className="cp-cap">
-                  <b>{source.title || '未命名的和弦譜'}</b>
+                  <b>{source.title || t.untitled}</b>
                   {loop && <span className="cp-loop-tag">{loopText}</span>}
                   <span className="cp-cap-end">
                     {listening ? (
                       <span data-testid="cp-listen-note">
-                        <b>試聽中</b>：只會彈出和弦伴奏，沒有旋律
+                        {listenNote}
                       </span>
                     ) : (
                       <ListenTally listen={listener} />
@@ -1114,30 +1116,30 @@ function Player({ source, LessonResult, initialListen, initialChange, onSwitch }
               <BigStage key={instrument} {...stageProps} />
             </StageBody>
           ) : (
-            <FullStage {...stageProps} title={source.title || '未命名的和弦譜'} onLine={onLine} />
+            <FullStage {...stageProps} title={source.title || t.untitled} onLine={onLine} />
           )}
           <p className="sr-only" role="status" data-testid="cp-status">
             {status}
           </p>
           <div className="cp-bar is-play" data-testid="cp-bar">
-            <button type="button" className="cp-bar-btn cp-leave" onClick={leave} aria-label="離開" title="離開練習（Esc）" aria-keyshortcuts="Escape" data-testid="cp-leave">
+            <button type="button" className="cp-bar-btn cp-leave" onClick={leave} aria-label={t.leave} title={t.leaveTitle} aria-keyshortcuts="Escape" data-testid="cp-leave">
               <Icon name="close" />
-              <span className="cp-wide">離開</span>
+              <span className="cp-wide">{t.leave}</span>
               <EscHint />
             </button>
-            <button type="button" className="cp-go is-round" onClick={toggle} aria-label={playing ? '暫停' : '播放'} data-testid="cp-play">
+            <button type="button" className="cp-go is-round" onClick={toggle} aria-label={playing ? t.pause : t.play} data-testid="cp-play">
               <Icon name={playing ? 'pause' : 'play'} />
             </button>
             {!listening && (
-              <button type="button" className="cp-bar-btn cp-mic" onClick={openMic} aria-label={`麥克風：${micText}`} data-testid="cp-mic">
+              <button type="button" className="cp-bar-btn cp-mic" onClick={openMic} aria-label={t.micLabel(micState)} data-testid="cp-mic">
                 <Icon name="mic" />
                 <i className={listener.status === 'on' ? 'is-live' : ''} aria-hidden="true" />
-                <span className="cp-mic-text">{micText}</span>
+                <span className="cp-mic-text">{t.micStates[micState]}</span>
               </button>
             )}
             <div className="cp-pos">
               <output>
-                第 {bar} 小節，共 {bars}
+                {t.barOf(bar, bars)}
               </output>
               <input
                 type="range"
@@ -1148,15 +1150,15 @@ function Player({ source, LessonResult, initialListen, initialChange, onSwitch }
                 onChange={(e) => seekTo(Number(e.target.value))}
                 // 拖完不要留著焦點，空白鍵才會是播放 / 暫停；用鍵盤移過去的照常
                 onPointerUp={(e) => e.currentTarget.blur()}
-                aria-label="位置"
-                aria-valuetext={`第 ${bar} 小節，共 ${bars} 小節`}
+                aria-label={t.position}
+                aria-valuetext={t.barOfSpoken(bar, bars)}
                 data-testid="cp-seek"
               />
             </div>
-            <div className="cp-seg-group cp-view" role="group" aria-label="畫面">
+            <div className="cp-seg-group cp-view" role="group" aria-label={t.viewGroup}>
               {(['big', 'full'] as const).map((v) => (
                 <button key={v} type="button" aria-pressed={stageView === v} onClick={() => setStageView(v)} data-testid={`cp-view-${v}`}>
-                  {v === 'big' ? '大字' : '整頁譜'}
+                  {t.views[v]}
                 </button>
               ))}
             </div>
@@ -1165,14 +1167,14 @@ function Player({ source, LessonResult, initialListen, initialChange, onSwitch }
             {/* 暫停才出現；浮在控制列上緣，練習台和控制列都不動 */}
             {!playing && (
               <button type="button" className="cp-stage-change" onClick={openPicker} aria-haspopup="dialog" data-testid="cp-stage-change">
-                換一首
+                {t.changeSong}
               </button>
             )}
           </div>
         </section>
       ) : view3 === 'result' && review ? (
         <>
-          <section className="cp-paper cp-result" aria-label="這一輪的結果" data-testid="cp-after">
+          <section className="cp-paper cp-result" aria-label={t.result} data-testid="cp-after">
             {head}
             <div className="cp-result-side">
               {lessonResult}
@@ -1187,9 +1189,7 @@ function Player({ source, LessonResult, initialListen, initialChange, onSwitch }
               {weak ? (
                 <>
                   <p className="cp-advice" data-testid="cp-advice">
-                    {weak.from} 換 {weak.to}，{weak.total} 次裡有 {weak.bad} 次沒對上
-                    {`（${[weak.early && `早 ${weak.early}`, weak.late && `晚 ${weak.late}`, weak.missed && `漏掉 ${weak.missed}`].filter(Boolean).join('、')}）`}。
-                    {instrument === 'guitar' ? '單獨練這個轉換。' : '慢慢唱這一句，再練一次。'}
+                    {t.weakChange(weak, instrument === 'guitar')}
                   </p>
                   <div className="cp-shapes">
                     {[weak.from, weak.to].map((c) => (
@@ -1199,29 +1199,29 @@ function Player({ source, LessonResult, initialListen, initialChange, onSwitch }
                 </>
               ) : (
                 <p className="cp-allgood">
-                  {review.tally.early + review.tally.late + review.tally.missed === 0 ? '每個和弦都準時換到了。' : '換和弦都對上了，只有同一個和弦再刷的時候差一點。'}
+                  {review.tally.early + review.tally.late + review.tally.missed === 0 ? t.allOnTime : t.changesOnTime}
                 </p>
               )}
-              {!finished && <p className="cp-hint">這一輪停在第 {bar} 小節。</p>}
+              {!finished && <p className="cp-hint">{t.stoppedAt(bar)}</p>}
             </div>
             <div className="cp-sheet">
               <SheetView sheet={view.sheet} events={events} activeLine={-1} activeSegment={-1} verdicts={verdicts} weak={weak?.events} />
             </div>
           </section>
           <p className="sr-only" role="status" data-testid="cp-status">
-            {finished ? '彈完了' : '已暫停'}
+            {finished ? t.finished : t.paused}
           </p>
           <div className="cp-bar" data-testid="cp-bar">
             {actions}
             {weak && (
               <button type="button" className="cp-bar-btn" onClick={() => loopWeak(weak.events[0])} data-testid="cp-loop-weak">
                 <Icon name="loop" />
-                只練 {weak.from}→{weak.to}
+                {t.loopChange(weak.from, weak.to)}
               </button>
             )}
             <span className="cp-sp" />
             <button type="button" className="cp-bar-btn" onClick={() => setReview(null)} data-testid="cp-back-sheet">
-              回到譜
+              {t.backToSheet}
             </button>
           </div>
         </>
@@ -1230,18 +1230,17 @@ function Player({ source, LessonResult, initialListen, initialChange, onSwitch }
           <section className="cp-paper cp-song">
             {head}
             <p className="cp-status" role="status" data-testid="cp-status">
-              {loop && !finished && !session.current ? `按開始就只${loopText}。` : status}
+              {loop && !finished && !session.current ? t.pressToLoop(loopFrom, loopTo) : status}
             </p>
             {lessonResult}
             {view.invalid.length > 0 && (
               <p className="cp-warn" role="note" data-testid="cp-invalid">
-                有看不懂的和弦：{view.invalid.slice(0, 5).join('、')}
-                {view.invalid.length > 5 ? ' 等' : ''}。照原樣顯示在譜上，跟彈時跳過。
+                {t.invalidChords(formatList(view.invalid.slice(0, 5)), view.invalid.length > 5)}
               </p>
             )}
             {listening ? (
               <p className="cp-listen-note" data-testid="cp-listen-note">
-                <b>試聽中</b>：只會彈出和弦伴奏，沒有旋律
+                {listenNote}
               </p>
             ) : (
               <div className="cp-prep">
@@ -1249,12 +1248,12 @@ function Player({ source, LessonResult, initialListen, initialChange, onSwitch }
                 {prepareCard}
               </div>
             )}
-            <div className="cp-shapes" role="group" aria-label="這首用到的和弦" data-testid="cp-shapes">
+            <div className="cp-shapes" role="group" aria-label={t.chordsUsed} data-testid="cp-shapes">
               {used.map((c) => (
                 <Shape key={c} chord={c} instrument={instrument} easy={easy} />
               ))}
             </div>
-            <div className={`cp-sheet is-${instrument}`} role="region" aria-label="和弦譜">
+            <div className={`cp-sheet is-${instrument}`} role="region" aria-label={t.sheet}>
               <SheetView sheet={view.sheet} events={events} activeLine={cur?.line ?? -1} activeSegment={cur?.segment ?? -1} loop={loop} onLine={onLine} />
             </div>
             <PracticeHistory source={source.kind === 'sheet' ? { sheetId: source.id } : { demoId: source.id }} />
@@ -1265,24 +1264,24 @@ function Player({ source, LessonResult, initialListen, initialChange, onSwitch }
                 {actions}
                 <span className="cp-sp" />
                 <button type="button" className="cp-bar-btn" onClick={() => setFinished(false)} data-testid="cp-back-sheet">
-                  回到譜
+                  {t.backToSheet}
                 </button>
               </>
             ) : (
               <>
                 <button type="button" className="cp-go" onClick={toggle} data-testid="cp-play">
                   <Icon name="play" />
-                  {listening ? '開始試聽' : display.beat > 0 ? '繼續練習' : '開始練習'}
+                  {listening ? t.startListening : display.beat > 0 ? t.resumePractising : t.startPractising}
                 </button>
                 <p className="cp-from">
-                  <span>第 {bar} 小節</span> <b data-testid="cp-current">{cur?.chord ?? ''}</b>
+                  <span>{t.barNo(bar)}</span> <b data-testid="cp-current">{cur?.chord ?? ''}</b>
                   {loop ? (
-                    <button type="button" className="cp-bar-btn" onClick={() => setLoop(null)} aria-label={`取消${loopText}`}>
+                    <button type="button" className="cp-bar-btn" onClick={() => setLoop(null)} aria-label={t.cancelLoop(loopFrom, loopTo)}>
                       <Icon name="loop" />
                       <Icon name="close" />
                     </button>
                   ) : display.beat > 0 ? (
-                    <button type="button" className="cp-bar-btn" onClick={restart} aria-label="從頭開始">
+                    <button type="button" className="cp-bar-btn" onClick={restart} aria-label={t.fromTop}>
                       <Icon name="start" />
                     </button>
                   ) : null}
@@ -1302,12 +1301,12 @@ function Player({ source, LessonResult, initialListen, initialChange, onSwitch }
         </Suspense>
       )}
       {dialog === 'settings' && (
-        <PlayDialog title="設定" testId="cp-settings-dialog" onClose={closeDialog}>
+        <PlayDialog title={t.settings} testId="cp-settings-dialog" onClose={closeDialog}>
           {settingsPanel}
         </PlayDialog>
       )}
       {dialog === 'mic' && (
-        <PlayDialog title="麥克風與判定" testId="cp-mic-dialog" onClose={closeDialog}>
+        <PlayDialog title={t.micDialog} testId="cp-mic-dialog" onClose={closeDialog}>
           {prepareStatus}
           {prepareCard}
         </PlayDialog>
@@ -1344,12 +1343,13 @@ function StageBody({ children, caption, line }: { children: React.ReactNode; cap
 
 /** 紙上的一個和弦：名稱加按法 */
 function Shape({ chord, instrument, easy }: { chord: string; instrument: ShapeInstrument; easy: boolean }) {
+  const t = useMessages(chordPlayMessages);
   const shape = chordShape(chord, instrument, { easy });
   const w = instrument === 'guitar' ? 92 : 70;
   return (
     <figure className="cp-shape">
       <figcaption>{chord}</figcaption>
-      {shape ? <Neck shape={shape} name={chord} w={w} h={neckHeight(w, shape.frets.length)} /> : <span className="cp-hint">沒有按法圖</span>}
+      {shape ? <Neck shape={shape} name={chord} w={w} h={neckHeight(w, shape.frets.length)} /> : <span className="cp-hint">{t.noShape}</span>}
     </figure>
   );
 }

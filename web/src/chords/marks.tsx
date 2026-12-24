@@ -1,11 +1,11 @@
 /** 譜上的記號：判定（字＋形狀）、刷法的箭頭、控制列的圖示、紅鉛筆的圈 */
 import type { ReactNode } from 'react';
+import { musicMessages } from '@arpeglow/midi-core/music/messages';
+import { useMessages } from '../i18n';
 import type { TimingVerdict } from './listenTiming';
 
-/** 這一頁的判定用字 */
-export const VERDICT_WORD: Record<TimingVerdict, string> = { onTime: '準', early: '早', late: '晚', missed: '漏掉' };
-
 export function VerdictMark({ verdict, children }: { verdict: TimingVerdict; children?: ReactNode }) {
+  const t = useMessages(musicMessages);
   return (
     <span className={`cp-v is-${verdict}`} data-verdict={verdict}>
       <svg viewBox="0 0 20 20" aria-hidden="true">
@@ -17,7 +17,7 @@ export function VerdictMark({ verdict, children }: { verdict: TimingVerdict; chi
           <path d={verdict === 'early' ? 'M2 10L17 2V18Z' : 'M18 10L3 2V18Z'} className="f" />
         )}
       </svg>
-      {VERDICT_WORD[verdict]}
+      {t.judgement[verdict]}
       {children}
     </span>
   );

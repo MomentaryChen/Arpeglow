@@ -12,10 +12,8 @@ import { chordContext } from '../../audio/context';
 import { ChordDiagram } from '../../chords/ChordDiagram';
 import {
   blockBeatChoices,
-  blockBeatsHint,
   capoChoices,
   clampTempo,
-  countdownText,
   countInBeats,
   currentEventIndex,
   DEFAULT_TEMPO,
@@ -37,11 +35,11 @@ import {
   strumPattern,
   strumPatterns,
   strumStepAt,
-  transposeText,
   type Loop,
   type Phase,
   type PlaySettings,
 } from '@arpeglow/midi-core/playAlong';
+import { chordBeatsText, countdownText, strumName, transposeText } from '@arpeglow/midi-core/playAlong.messages';
 import { PlayEngine } from '../../chords/playEngine';
 import type { PlaySource } from '../../chords/playSource';
 import { SheetView } from '../../chords/SheetView';
@@ -389,7 +387,7 @@ export function ChordPlayScreen({ source, initialListen, onBack }: { source: Pla
       </View>
       <View style={styles.row}>
         <Text style={styles.fieldLabel}>刷法</Text>
-        <Segmented label="刷法" options={patterns.map((p) => ({ id: p.id, label: p.label }))} value={pattern.id} onChange={(id) => updateSettings({ patterns: { ...settings.patterns, [sigKey]: id } })} accent={amber} />
+        <Segmented label="刷法" options={patterns.map((p) => ({ id: p.id, label: strumName(p.id) }))} value={pattern.id} onChange={(id) => updateSettings({ patterns: { ...settings.patterns, [sigKey]: id } })} accent={amber} />
         <Text style={styles.fieldLabel}>樂器</Text>
         <Segmented label="樂器" options={INSTRUMENTS} value={instrument} onChange={chooseInstrument} accent={amber} />
       </View>
@@ -399,7 +397,7 @@ export function ChordPlayScreen({ source, initialListen, onBack }: { source: Pla
             <Text style={styles.fieldLabel}>這一段每個和弦</Text>
             {beatChoices.map((n) => {
               const on = n === curBlockBeats;
-              const label = `${n} 拍${blockBeatsHint(n, beatsPerBar)}`;
+              const label = chordBeatsText(n, beatsPerBar);
               return (
                 <Button
                   key={n}
