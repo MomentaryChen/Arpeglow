@@ -111,6 +111,8 @@ pnpm --filter ./web test:e2e:all       # 兩者都跑
 
 CI 在每個 PR 與 push 跑平常的測試（`e2e` job，分兩個 shard、各 4 個 worker），失敗時上傳報告。發版前的測試在 `.github/workflows/e2e-release.yml`（`E2E release suite` 檢查），在到 `main` 的 PR 上跑，也可以手動觸發（`workflow_dispatch`）。發版前要確認它在發版 PR 上通過。
 
+只改 Markdown、`docs/`、`.claude/` 或 `.cursor/` 的 PR 與 push 不會跑 `ci.yml`。Dependabot（`.github/dependabot.yml`）每週開分組的套件更新 PR 到 `develop`。TensorFlow.js 4.x 和由 Expo SDK 決定的版本（React、React Native 與它的原生模組）不在內，要手動更新。GitHub 只讀 `main` 上的這個檔案。
+
 ## 正式部署（Docker Compose）
 
 部署檔放在 `infra/`：

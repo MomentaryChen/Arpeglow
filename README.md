@@ -112,6 +112,8 @@ Tests tagged `@slow` (they run the real Basic Pitch model, or wait on real time 
 
 CI runs the everyday suite on every pull request and push (the `e2e` job, two shards with 4 workers each) and uploads the report when it fails. The release suite runs in `.github/workflows/e2e-release.yml` (the `E2E release suite` check) on pull requests to `main` and on demand (`workflow_dispatch`). Before a release, make sure it passes on the release PR.
 
+A pull request or push that only changes Markdown, `docs/`, `.claude/` or `.cursor/` does not run `ci.yml`. Dependabot (`.github/dependabot.yml`) opens grouped update pull requests to `develop` every week. It leaves out TensorFlow.js 4.x and the versions the Expo SDK decides (React, React Native and its native modules), so update those by hand. GitHub reads that file from `main` only.
+
 ## Production deployment (Docker Compose)
 
 Deployment files live in `infra/`:

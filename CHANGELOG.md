@@ -9,9 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **`pnpm lint` checks the code with ESLint**, and CI runs it after the build. One `eslint.config.js` at the root covers `web`, `server`, `mobile` and the shared packages with correctness rules only (no formatting). Calling a React hook conditionally is an error; `react-hooks/exhaustive-deps` is a warning, because adding dependencies changes when audio and animation effects run.
+- Dependabot opens grouped weekly update pull requests to `develop` for GitHub Actions and the pnpm workspace. TensorFlow.js 4.x and the packages tied to the Expo SDK are left out. It starts once `.github/dependabot.yml` is on `main`.
 
 ### Changed
 
+- CI does not run for changes to documentation only.
 - **Pages download less JavaScript.** Sizes are gzipped and include the entry.
   - `/transcribe` needs 118 kB instead of 260 kB before a transcription starts. It used to load the whole practice screen for one time-formatting function. The player and the MIDI writer now load together with the model, and the AI correction when 「修正」 (fix) is opened.
   - The home pages need 14–15 kB less, and so do `/chords` and `/intro`: drawing the demo song no longer loads the MIDI parser.
