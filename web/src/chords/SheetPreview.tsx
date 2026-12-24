@@ -1,8 +1,11 @@
 import type { Segment, SheetLine } from '@arpeglow/midi-core/chordSheet';
 import { lineViews, summarize } from '@arpeglow/midi-core/sheetText';
 
-/** 和弦譜即時預覽：和弦在歌詞上方、小節行畫成格子、看不懂的和弦標出來 */
-export function SheetPreview({ text, label }: { text: string; label?: string }) {
+/**
+ * 和弦譜即時預覽：和弦在歌詞上方、小節行畫成格子、看不懂的和弦標出來。
+ * listInvalid = false：編輯頁由「檢查」列出看不懂的和弦，這裡就不再列一次
+ */
+export function SheetPreview({ text, label, listInvalid = true }: { text: string; label?: string; listInvalid?: boolean }) {
   const { meta, chords, invalid } = summarize(text);
   const views = lineViews(text);
   const info = [
@@ -38,7 +41,7 @@ export function SheetPreview({ text, label }: { text: string; label?: string }) 
         </div>
       )}
 
-      {invalid.length > 0 && (
+      {listInvalid && invalid.length > 0 && (
         <div className="pv-invalid" role="alert" data-testid="invalid-chords">
           <strong>有 {invalid.length} 個看不懂的和弦</strong>
           <ul>

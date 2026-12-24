@@ -55,7 +55,9 @@ test('新增、預覽（含看不懂的和弦）、儲存、出現在清單、�
   const bad = preview.locator('[data-invalid="true"]');
   await expect(bad).toHaveCount(1);
   await expect(bad).toContainText('Xyz');
-  await expect(page.getByTestId('invalid-chords')).toContainText('第 5 行的「Xyz」');
+  // 編輯頁由「檢查」列出，預覽下面不再重複列一次
+  await expect(page.getByTestId('sheet-check-checks').getByRole('listitem').filter({ hasText: '看不懂「Xyz」' })).toContainText('第 5 行');
+  await expect(page.getByTestId('invalid-chords')).toHaveCount(0);
   await expect(page.getByTestId('chord-summary')).toContainText('用到 4 個和弦');
   await expect(page.getByText('有還沒儲存的修改')).toBeVisible();
   await expectNoMidi(page);
@@ -181,7 +183,7 @@ test('360px 手機版：不會橫向捲動，按鈕至少 44px', async ({ page }
   await page.getByRole('link', { name: /新增和弦譜/ }).first().click();
   await page.getByRole('textbox', { name: '歌名' }).fill('手機測試');
   await sheetBox(page).fill('{key: G}\n副歌:\n[G]很長很長很長的一行歌詞[D]一直寫下去[Em]還沒結束[C]最後\n| G | D | Em | C |\n[Bad]錯');
-  await expect(page.getByTestId('invalid-chords')).toBeVisible();
+  await expect(page.getByTestId('sheet-check-summary')).toContainText('1 個地方要確認');
   expect(await noOverflow()).toBe(true);
   const crumbBox = await crumb(page).boundingBox();
   expect(crumbBox!.height).toBeGreaterThanOrEqual(44);

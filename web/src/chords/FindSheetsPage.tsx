@@ -14,6 +14,7 @@ import { pianoSearchUrl, practiceTargetFor, readSheetInstrument, SEARCH_INSTRUME
 import { setInstrument } from '../instrumentMode';
 import { SheetPreview } from './SheetPreview';
 import { sheetStore } from './sheetStore';
+import { checkSheet } from '@arpeglow/midi-core/sheetCheck';
 import { summarize } from '@arpeglow/midi-core/sheetText';
 import {
   buildImportedSheet,
@@ -772,6 +773,7 @@ function ImportPreview({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { chords } = useMemo(() => summarize(sheet.text), [sheet.text]);
+  const { chordWarnings } = useMemo(() => checkSheet(sheet.text), [sheet.text]);
 
   useEffect(() => {
     let alive = true;
@@ -821,8 +823,15 @@ function ImportPreview({
         <p className="muted small">
           {sheet.converted ? '已經把網路上常見的和弦寫法（例如和弦寫在歌詞上一行）轉成和弦譜。' : '這是影片說明裡的和弦。'}
           {chords.length > 0 ? `用到 ${chords.length} 個和弦。` : '沒有找到看得懂的和弦，存起來後可以先編輯。'}
-          存之前看一下，存好之後也能再編輯。
+          {chordWarnings === 0 && '存之前看一下，存好之後也能再編輯。'}
         </p>
+        {/* 取代上面那句，不多佔高度：手機橫放時下面的按鈕才看得到 */}
+        {chordWarnings > 0 && (
+          <p className="fs-chord-check" data-testid="fs-chord-check">
+            <Icon name="warn" size={18} />
+            <span>有 {chordWarnings} 個和弦可能不對，按「存起來，先編輯」可以看是哪幾個。</span>
+          </p>
+        )}
         <div className="fs-preview-scroll">
           <SheetPreview text={sheet.text} />
         </div>
