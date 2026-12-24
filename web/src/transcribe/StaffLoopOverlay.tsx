@@ -6,7 +6,9 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type RefObject, type WheelEvent } from 'react';
 import { PianoIcon } from './PianoIcons';
-import { barIndexAt, dragEdge, edgeScrollSpeed, moveEdge, rangeToSpan, spanBetween, spanText, spanToRange, type BarSpan, type LoopEdge, type LoopRange } from './staffLoop';
+import { barIndexAt, dragEdge, edgeScrollSpeed, moveEdge, rangeToSpan, spanBetween, spanToRange, type BarSpan, type LoopEdge, type LoopRange } from './staffLoop';
+import { useMessages } from '../i18n';
+import { staffViewMessages } from './staffView.messages';
 import './staffLoop.css';
 
 /** 移動超過這麼多（畫面上的 px）才算拖，不然是點一下。手指比滑鼠晃得多 */
@@ -327,6 +329,7 @@ export function LoopBand({ state, geometry: g, top, height, lineYs, lineColor, u
 
 /** 兩頭的把手和「取消循環」：在音符前面。把手放在兩行譜中間，取消放在循環開頭的左邊（譜捲過去時停在譜號旁邊），都不擋還沒彈的音 */
 export function LoopControls({ state, geometry: g, midY, unit }: { state: StaffLoopState; geometry: LoopGeometry; midY: number; unit: number }) {
+  const t = useMessages(staffViewMessages);
   const { range, preview } = state;
   if (!range) return null;
   const span = preview ?? rangeToSpan(g.bounds, range);
@@ -347,12 +350,12 @@ export function LoopControls({ state, geometry: g, midY, unit }: { state: StaffL
         data-loop-edge={edge}
         role="slider"
         tabIndex={0}
-        aria-label={edge === 'a' ? '循環開始' : '循環結束'}
+        aria-label={edge === 'a' ? t.loopStart : t.loopEnd}
         aria-orientation="horizontal"
         aria-valuemin={1}
         aria-valuemax={g.bounds.length - 1}
         aria-valuenow={bar + 1}
-        aria-valuetext={`第 ${bar + 1} 小節`}
+        aria-valuetext={t.bar(bar + 1)}
         style={{ ...vars, left: edge === 'a' ? x1 : x2, top: midY }}
         onKeyDown={(e) => state.onHandleKey(e, edge)}
       >
@@ -366,12 +369,12 @@ export function LoopControls({ state, geometry: g, midY, unit }: { state: StaffL
       {handle('b')}
       <div className="staff-loop-tools" style={{ ...vars, left: x1 - lead, width: x2 - x1 + lead }}>
         {preview ? (
-          <output style={{ left: stick }}>{spanText(preview)}</output>
+          <output style={{ left: stick }}>{t.bars(preview.first + 1, preview.last + 1)}</output>
         ) : (
           <button
             type="button"
             className="staff-loop-clear"
-            aria-label="取消循環"
+            aria-label={t.clearLoop}
             style={{ left: stick }}
             onClick={(e) => {
               e.stopPropagation();
@@ -379,7 +382,7 @@ export function LoopControls({ state, geometry: g, midY, unit }: { state: StaffL
             }}
           >
             <PianoIcon name="close" size={18 * unit} />
-            {wide && '取消循環'}
+            {wide && t.clearLoop}
           </button>
         )}
       </div>
