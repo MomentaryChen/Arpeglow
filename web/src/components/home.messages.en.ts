@@ -17,8 +17,8 @@ const en: Catalog<typeof zh> = {
   history: 'Practice history',
   drills: 'Mini drills',
   /** 後面緊接連結，所以句尾有空格 */
-  own: 'Practise your own songs too: ',
-  ownLink: 'turn audio into MIDI',
+  own: 'Have songs of your own? ',
+  ownLink: 'Turn audio into MIDI',
 
   noteFollow: 'Play along',
   noteFollowText: 'Right and wrong notes are marked on the score, and the accuracy of every run is saved. See your progress in Practice history.',

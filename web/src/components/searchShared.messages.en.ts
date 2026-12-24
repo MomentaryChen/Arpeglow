@@ -53,7 +53,7 @@ const en: Catalog<typeof zh> = {
   close: 'Close',
   source: 'Source: YouTube',
   watchOnYouTube: 'Watch and read the full description on YouTube ↗',
-  readOnYouTube: 'See the description and comments on YouTube ↗',
+  readOnYouTube: 'See comments on YouTube ↗',
   reportLink: 'Report this link',
   reportVideo: 'Report this video / request removal',
 };

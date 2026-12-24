@@ -14,7 +14,7 @@ const en: Catalog<typeof zh> = {
   searchTip: 'For a common title, add the artist, e.g. “Hello Adele”',
   examples: () => ['Wonderwall', 'Hallelujah', 'Perfect', 'Let It Be'],
 
-  tiers: { import: 'Chords in description, ready to import', chords: 'Free chord sheet', tab: 'Free TAB', paid: 'Paid', none: 'No sheet' },
+  tiers: { import: 'Chords ready to import', chords: 'Free chord sheet', tab: 'Free TAB', paid: 'Paid', none: 'No sheet' },
   legend: 'What the labels mean',
   legendImport: 'Save to My chord sheets in one tap and play along',
   legendFree: 'The description links to a free sheet',

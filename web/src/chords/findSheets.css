@@ -49,6 +49,8 @@
 .fs-card .stats { flex-wrap: wrap; }
 .fs-card .stats span { white-space: nowrap; }
 .card.fs-importable::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent); }
+/* 英文的標記比較長：手機上放不下時換行，不把卡片撐寬 */
+.fs-card .badge { white-space: normal; text-align: left; }
 .badge.fs-import { background: var(--accent-soft); color: var(--accent-text); }
 .badge.fs-free { background: var(--ok-bg); color: var(--ok-text); }
 .badge.fs-paid { background: var(--hint-soft); color: var(--muted); font-weight: 600; }

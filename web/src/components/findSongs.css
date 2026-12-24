@@ -17,3 +17,6 @@
   .find-head p { margin-bottom: 12px; font-size: 15px; }
   .find-again { margin-bottom: 16px; }
 }
+
+/* 英文的標記比較長：手機上放不下時換行，不把卡片撐寬 */
+.find-songs .card .badge { white-space: normal; text-align: left; }
