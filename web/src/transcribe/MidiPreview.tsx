@@ -17,6 +17,8 @@ import { CoachStatus, CoachToggle, SectionStrip, rateText, usePracticeLoop } fro
 import { fretSpotsFor, nextGroupSpots, nextPitches, soundingGroup, soundingNotesFor, type Fingering } from './instrumentNotes';
 import { instrumentInfo, type InstrumentId } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
 import { TabLane } from './TabLane';
+import { PlaceEditor, type PlaceView } from '../tab/PlaceEditor';
+import { useTabPlaces } from '../tab/useTabPlaces';
 import { LightTrail } from './LightTrail';
 import { useTheme } from '../theme';
 import { stageVars } from '../instrumentPalette';
@@ -116,6 +118,8 @@ export interface StringStage {
   noMic: boolean;
   /** 打開準備卡（節奏模式沒有麥克風時的說明裡用） */
   openPrepare: () => void;
+  /** 檔案的移調夾在第幾格（品數從琴頭算）；沒有是 0。改指法、檢查好不好按時，那一格等於空弦 */
+  capo?: number;
   /** 播放或跟彈在走（喇叭有聲音）：準備卡這時不拿麥克風聽到的當測試 */
   onRunning?: (running: boolean) => void;
 }
@@ -314,7 +318,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   /** 一輪練完（回到 A 等）時：段落熟練度、自動加速（PracticeLoop.tsx） */
   const passRef = useRef<PassEndHandler | null>(null);
   /** 跟彈練習：開著時播放位置由練習的時鐘推進，不經過 Player。樂器也在這裡選 */
-  const practice = usePractice({
+  const played = usePractice({
     notes: heard,
     duration,
     position,
@@ -338,6 +342,22 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     onPassEnd: passRef,
     trial: startScreen?.trial ?? false,
   });
+  /** 移調夾只管檔案自己的指法；程式推算的從琴頭算起 */
+  const capo = played.fileFingering ? (stringStage?.capo ?? 0) : 0;
+  /** TAB 指彈頁：使用者自己換過的弦與格，和好不好按的檢查。其他頁（鋼琴、轉譜）原樣通過 */
+  const tabPlaces = useTabPlaces({
+    instrument: stringStage && played.instrument !== 'piano' ? played.instrument : null,
+    songKey: practiceKey,
+    open: played.open,
+    method: played.method,
+    semitones,
+    notes: played.practiceNotes,
+    base: played.fingering,
+    rate,
+    capo,
+  });
+  // TAB 捲軸、光軌、指板、「等你彈」的文字都讀 practice.fingering，所以換這一份就好
+  const practice = tabPlaces.fingering === played.fingering ? played : { ...played, fingering: tabPlaces.fingering };
   /** 學／考按下後，等頁面確認完輸入才開始：那時用最新一次渲染的 practice */
   const practiceRef = useRef(practice);
   practiceRef.current = practice;
@@ -1416,6 +1436,35 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
       </div>
     </>
   );
+  /** 改指法：只在停著的時候（開始前、暫停、練完）。打開著時換成看那一組 */
+  const [placeView, setPlaceView] = useState<PlaceView | null>(null);
+  const canEditPlaces = !!stringStart && !running && !practice.counting && !stringStart.prepareOpen;
+  const viewedGroup = placeView?.view === 'edit' ? practice.fingering?.groups[placeView.group] : undefined;
+  /** 跟彈暫停時只移動 TAB 捲軸看到的地方，練到哪裡、成績都不動 */
+  const peeking = !!viewedGroup && practice.on;
+  const lanePosition = peeking ? viewedGroup.start : bgPosition;
+  function showPlace(v: PlaceView | null) {
+    setPlaceView(v);
+    const g = v?.view === 'edit' ? practice.fingering?.groups[v.group] : undefined;
+    if (g && !practice.on) seek(g.start);
+  }
+  function editPlaceOf(note: Note) {
+    const group = tabPlaces.groups.findIndex((g) => g.includes(note));
+    if (group >= 0) showPlace({ view: 'edit', group, note, back: false });
+  }
+  function openPlaces() {
+    if (tabPlaces.findings.length || !tabPlaces.groups.length) return setPlaceView({ view: 'list' });
+    // 沒有要看的：直接改現在這一組（跟彈時是等你彈的那一組）
+    const at = practice.practice?.current?.time ?? position;
+    const i = Math.max(0, tabPlaces.groups.filter((g) => g[0].start <= at + 1e-3).length - 1);
+    showPlace({ view: 'edit', group: i, note: tabPlaces.groups[i].reduce((a, b) => (b.pitch > a.pitch ? b : a)), back: false });
+  }
+  const placesButton = stringStart && (
+    <button type="button" className="tab-tools-btn" onClick={openPlaces} disabled={!canEditPlaces} aria-haspopup="dialog" data-testid="tab-places" data-findings={tabPlaces.findings.length}>
+      {tabPlaces.findings.length > 0 && <Icon name="warn" size={18} />}
+      {tabPlaces.findings.length > 0 ? `${tabPlaces.findings.length} 處不好按` : '改指法'}
+    </button>
+  );
   /** 指法從哪裡來、有幾個音按不下去（吉他、烏克麗麗） */
   const fingeringNotes = stringInstrument && (
     <>
@@ -1765,11 +1814,13 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         <StringPracticeBar state={practice} status={stringPhase === 'done' ? stringStart.status : stringStart.playStatus} fretboardHidden={!fretboardShown} hearing={stringStart.listening}>
           {stringPhase === 'play' && fretboardFoldable && !stringStart.listening && fretboardToggle}
           {stringPhase === 'done' && practiceActions}
+          {stringPhase === 'done' && placesButton}
           {stringPhase === 'done' && settingsButton}
         </StringPracticeBar>
       ) : (
         <>
           {stringStart.status}
+          {placesButton}
           {settingsButton}
           <div className="practice-pick string-start-setup">
             <PracticeSetup state={practice} brief={!stringSettingsOpen} />
@@ -1847,6 +1898,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     <section className="string-pause" aria-label="暫停">
       <strong className="string-pause-title">已暫停</strong>
       {practiceActions}
+      {placesButton}
       {settingsButton}
       <span className="string-pause-tools">{stringStart.pauseTools}</span>
     </section>
@@ -1985,7 +2037,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           notes={stageNotes}
           fingering={practice.fingering}
           sections={practiceLoop.sections}
-          position={bgPosition}
+          position={lanePosition}
           practice={practice.practice}
           paused={scoreOpen}
           hitPx={laneHitX}
@@ -1998,7 +2050,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           instrument={stringInstrument}
           notes={stageNotes}
           fingering={practice.fingering}
-          position={bgPosition}
+          position={lanePosition}
           pxPerSec={fallPxPerSec}
           practice={practice.practice}
           waiting={practice.waiting}
@@ -2007,6 +2059,8 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           sections={practiceLoop.sections}
           onHitLine={setLaneHitX}
           compact={stringPhase === 'play'}
+          onPick={canEditPlaces ? editPlaceOf : undefined}
+          peeking={peeking}
         />
       )}
       {fretboardFoldable && stringPhase !== 'play' && (
@@ -2040,6 +2094,18 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
       {stringPhase === 'pause' && stringSettings}
       {stringPause}
       {stringBar}
+      {stringStart && stringInstrument && (
+        <PlaceEditor
+          state={tabPlaces}
+          view={placeView}
+          setView={showPlace}
+          instrument={stringInstrument}
+          open={practice.open}
+          capo={capo}
+          fmtTime={fmtTime}
+          onPlayFrom={practice.on ? seek : null}
+        />
+      )}
       {focus && (
         // 設定抽屜：原本舞台上面那幾列與練習列整組搬進來。showModal 讓焦點留在裡面，Esc 關掉後焦點回到設定鍵
         <dialog ref={drawerRef} className="focus-drawer" aria-label="練習設定" onClose={closeDrawer}>

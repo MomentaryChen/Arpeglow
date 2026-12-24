@@ -545,6 +545,7 @@ export default function TabPracticePage() {
     noMic: prep.watchOnly || (!!reading.error && reading.status !== 'on'),
     openPrepare: () => openPrepareCard(prep),
     onRunning: setStageRunning,
+    capo: useFile ? (track?.capo ?? 0) : 0,
   };
 
   const rights = (
