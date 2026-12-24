@@ -1,29 +1,44 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CONSENT_EVENT, getConfig, giveConsent, hasConsent } from '../api';
+import { rich, useMessages } from '../i18n';
 import { Link } from '../router';
+import { consentTermsMessages } from './consentTerms.messages';
 
 /**
  * 使用 YouTube API 服務之前的同意（YouTube 政策要求）：首頁搜尋的同意視窗、找譜頁、轉譜頁開影片前都用這一份條款清單，
  * 同意的紀錄也是同一個（api.ts 的 yt2midi.consent），在任何一處同意過，其他地方就不再問。
  */
 export function ConsentTerms() {
+  const t = useMessages(consentTermsMessages);
   return (
     <>
       <ul>
         <li>
-          本站<Link to="/terms">服務條款</Link>，以及{' '}
-          <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">
-            YouTube 服務條款
-          </a>
+          {rich(
+            t.terms(
+              (text) => <Link to="/terms">{text}</Link>,
+              (text) => (
+                <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">
+                  {text}
+                </a>
+              ),
+            ),
+          )}
         </li>
         <li>
-          本站<Link to="/privacy">隱私權政策</Link>，以及{' '}
-          <a href="http://www.google.com/policies/privacy" target="_blank" rel="noreferrer">
-            Google 隱私權政策
-          </a>
+          {rich(
+            t.privacy(
+              (text) => <Link to="/privacy">{text}</Link>,
+              (text) => (
+                <a href="http://www.google.com/policies/privacy" target="_blank" rel="noreferrer">
+                  {text}
+                </a>
+              ),
+            ),
+          )}
         </li>
       </ul>
-      <p className="muted small">本站會在你的瀏覽器儲存一組匿名 ID，並記錄搜尋與點擊，用於統計使用情況。這個選擇只需要做一次。</p>
+      <p className="muted small">{t.records}</p>
     </>
   );
 }

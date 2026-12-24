@@ -16,6 +16,8 @@ export class LimitError extends Error {
     message: string,
     public retryAfterSec: number,
     public status = 429,
+    /** 比 code 更明確的代碼，介面用它選說明（errors.ts 的 ErrorExtra） */
+    public detail?: string,
   ) {
     super(message);
   }
@@ -55,9 +57,9 @@ export class RateLimiter {
   }
 
   /** 檢查並計數，超過就丟 LimitError */
-  hit(key: string, code: string, message: string): void {
+  hit(key: string, code: string, message: string, detail?: string): void {
     const wait = this.check(key);
-    if (wait > 0) throw new LimitError(code, message, wait);
+    if (wait > 0) throw new LimitError(code, message, wait, undefined, detail);
     this.consume(key);
   }
 }

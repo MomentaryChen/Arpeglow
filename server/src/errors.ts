@@ -2,6 +2,15 @@ import type { FastifyReply, FastifyRequest, FastifySchemaValidationError } from 
 import { LimitError } from './limits.js';
 import { YouTubeError } from './youtube.js';
 
+/**
+ * 給介面翻譯用的附加欄位（docs/i18n.md「Codes and parameters」）。只增加、不取代：舊的網頁只看 error 與 message。
+ * detail：同一個 error 有好幾種意思時更明確的代碼；params：句子裡的數字或名稱
+ */
+export interface ErrorExtra {
+  detail?: string;
+  params?: Record<string, string | number>;
+}
+
 declare module 'fastify' {
   interface FastifyContextConfig {
     /**
@@ -22,25 +31,27 @@ export class AppError extends Error {
   statusCode: number;
   code: string;
   readonly publicMessage: string | undefined;
+  readonly extra: ErrorExtra;
 
-  constructor(status: number, code: string, message?: string) {
+  constructor(status: number, code: string, message?: string, extra: ErrorExtra = {}) {
     super(message ?? code);
     this.name = 'AppError';
     this.status = status;
     this.statusCode = status;
     this.code = code;
     this.publicMessage = message;
+    this.extra = extra;
   }
 
-  body(): { error: string; message?: string } {
-    return this.publicMessage === undefined ? { error: this.code } : { error: this.code, message: this.publicMessage };
+  body(): { error: string; message?: string } & ErrorExtra {
+    return { error: this.code, ...this.extra, ...(this.publicMessage === undefined ? {} : { message: this.publicMessage }) };
   }
 }
 
 /** 資料庫與 YouTube 的既有錯誤（以 message 當代碼的 Error、YouTubeError）轉成 AppError；其他回 null */
 export function toAppError(err: unknown): AppError | null {
   if (err instanceof AppError) return err;
-  if (err instanceof YouTubeError) return new AppError(err.status, err.code, err.message);
+  if (err instanceof YouTubeError) return new AppError(err.status, err.code, err.message, err.extra);
   const msg = (err as Error | undefined)?.message;
   if (msg === 'DATABASE_DISABLED' || msg === 'DATABASE_UNAVAILABLE') return new AppError(503, msg, '資料庫未設定或無法連線');
   if (msg === 'VIDEO_NOT_FOUND') return new AppError(404, msg, '找不到這部影片');
@@ -56,7 +67,7 @@ export function errorHandler(
 ) {
   if (err instanceof LimitError) {
     reply.header('Retry-After', String(err.retryAfterSec));
-    return reply.code(err.status).send({ error: err.code, message: err.message, retryAfterSec: err.retryAfterSec });
+    return reply.code(err.status).send({ error: err.code, ...(err.detail ? { detail: err.detail } : {}), message: err.message, retryAfterSec: err.retryAfterSec });
   }
   // YouTubeError 的 API_KEY_INVALID 是 500，所以要在下面「< 500」判斷之前處理
   const known = toAppError(err);

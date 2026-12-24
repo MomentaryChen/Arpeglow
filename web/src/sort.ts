@@ -2,12 +2,8 @@ import type { VideoResult } from './types';
 
 export type SortKey = 'recommended' | 'likes' | 'views' | 'newest';
 
-export const SORT_OPTIONS: [SortKey, string][] = [
-  ['recommended', '推薦（相關 → 授權明確 → 有 MIDI → 讚數）'],
-  ['likes', '讚數最多'],
-  ['views', '觀看數最多'],
-  ['newest', '最新上傳'],
-];
+/** 選單的順序；文字在 components/findSongs 的 sorts */
+export const SORT_KEYS: readonly SortKey[] = ['recommended', 'likes', 'views', 'newest'];
 
 /** 授權資訊明確：作者有聲明、YouTube 標示 CC，或來自自由授權網站（與後端 isLicenseClear 一致） */
 export const isLicenseClear = (v: VideoResult) => Boolean(v.licenseHint || v.youtubeCreativeCommons || v.trustedSource);

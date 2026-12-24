@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import type { HistoryKind } from '@arpeglow/midi-core/sync/types';
 import { formatRelative } from '../format';
+import { useMessages } from '../i18n';
 import { Link, navigate } from '../router';
 import { historyHref, historyStore, onHistoryChange, type HistoryEntry } from './historyStore';
+import { historyMessages } from './messages';
 import './history.css';
 import { Icon } from '../components/Icon';
 
@@ -16,17 +18,10 @@ const PIANO_KINDS: readonly HistoryKind[] = ['video', 'song'];
 /** 吉他、烏克麗麗模式也列我的曲子：點了在 TAB 指彈（/tab）用這把琴開 */
 const CHORD_KINDS: readonly HistoryKind[] = ['chordSheet', 'demo', 'tab', 'song', 'video'];
 
-const KIND_LABEL: Record<HistoryKind, string> = {
-  video: '影片',
-  chordSheet: '和弦譜',
-  demo: '示範曲',
-  song: '我的曲子',
-  tab: 'TAB',
-};
-
 const SHOW = 6;
 
 export default function RecentlyViewed({ chords = false, onVideo }: { chords?: boolean; onVideo?: (title: string) => void }) {
+  const t = useMessages(historyMessages);
   const [items, setItems] = useState<HistoryEntry[] | null>(null);
   const [all, setAll] = useState(false);
   const kinds = chords ? CHORD_KINDS : PIANO_KINDS;
@@ -51,20 +46,20 @@ export default function RecentlyViewed({ chords = false, onVideo }: { chords?: b
   const shown = all ? items.slice(0, 50) : items.slice(0, SHOW);
 
   async function clear() {
-    if (!confirm('清除全部的瀏覽紀錄（最近看過）？\n登入時，你其他裝置上的瀏覽紀錄也會一起清除。')) return;
+    if (!confirm(t.clearConfirm)) return;
     await (await historyStore()).clear();
   }
 
   return (
     <section className="recent-viewed" aria-labelledby="recent-viewed-title">
       <header className="dash-head">
-        <h2 id="recent-viewed-title">最近看過</h2>
-        <span className="dash-hint">只有你看得到</span>
+        <h2 id="recent-viewed-title">{t.title}</h2>
+        <span className="dash-hint">{t.onlyYou}</span>
         <Link to="/privacy#history" className="recent-settings">
-          設定
+          {t.settings}
         </Link>
         <button type="button" className="btn small" onClick={() => void clear()}>
-          清除瀏覽紀錄
+          {t.clear}
         </button>
       </header>
       <ul className="recent-list">
@@ -72,8 +67,8 @@ export default function RecentlyViewed({ chords = false, onVideo }: { chords?: b
           const href = historyHref(e, chords ? 'chords' : 'notes');
           const label = (
             <>
-              <span className="recent-kind">{KIND_LABEL[e.kind]}</span>
-              <span className="recent-title">{e.title || '（沒有標題）'}</span>
+              <span className="recent-kind">{t.kinds[e.kind]}</span>
+              <span className="recent-title">{e.title || t.untitled}</span>
               <span className="recent-time muted">{formatRelative(new Date(e.openedAt).toISOString())}</span>
             </>
           );
@@ -84,14 +79,14 @@ export default function RecentlyViewed({ chords = false, onVideo }: { chords?: b
                   {label}
                 </Link>
               ) : (
-                <button type="button" className="recent-open" onClick={() => openVideo(e.title)} title={`搜尋「${e.title}」`}>
+                <button type="button" className="recent-open" onClick={() => openVideo(e.title)} title={t.searchFor(e.title)}>
                   {label}
                 </button>
               )}
               <button
                 type="button"
                 className="recent-del"
-                aria-label={`從瀏覽紀錄刪除「${e.title}」`}
+                aria-label={t.remove(e.title)}
                 onClick={() => void historyStore().then((s) => s.remove(e.id))}
               >
                 <Icon name="close" size={16} />
@@ -102,7 +97,7 @@ export default function RecentlyViewed({ chords = false, onVideo }: { chords?: b
       </ul>
       {items.length > SHOW && (
         <button type="button" className="btn small recent-more" onClick={() => setAll((a) => !a)}>
-          {all ? '收起' : `顯示更多（共 ${Math.min(items.length, 50)} 筆）`}
+          {all ? t.less : t.more(Math.min(items.length, 50))}
         </button>
       )}
     </section>

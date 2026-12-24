@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { isLicenseClear, isRelevant, SORT_OPTIONS, sortVideos, type SortKey } from './sort.ts';
+import { isLicenseClear, isRelevant, SORT_KEYS, sortVideos, type SortKey } from './sort.ts';
 import type { VideoResult } from './types.ts';
 
 const video = (id: string, over: Partial<VideoResult> = {}): VideoResult => ({
@@ -93,15 +93,12 @@ describe('sortVideos', () => {
 
   test('不修改原陣列', () => {
     const before = ids(items);
-    for (const [key] of SORT_OPTIONS) sortVideos(items, key);
+    for (const key of SORT_KEYS) sortVideos(items, key);
     assert.deepEqual(ids(items), before);
   });
 
-  test('SORT_OPTIONS 涵蓋所有排序方式', () => {
+  test('SORT_KEYS 涵蓋所有排序方式', () => {
     const keys: SortKey[] = ['recommended', 'likes', 'views', 'newest'];
-    assert.deepEqual(
-      SORT_OPTIONS.map(([k]) => k),
-      keys,
-    );
+    assert.deepEqual(SORT_KEYS, keys);
   });
 });

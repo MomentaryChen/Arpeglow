@@ -7,7 +7,6 @@ import {
   canImport,
   defaultOnlyFree,
   findUrl,
-  formatWait,
   groupBySheet,
   hasFreeSheet,
   needsCaution,
@@ -114,13 +113,6 @@ test('readFindQuery / findUrl 來回一致', () => {
   assert.equal(readFindQuery(''), '');
   assert.equal(readFindQuery(findUrl('周杰倫 晴天 & co').split('?')[1]), '周杰倫 晴天 & co');
   assert.equal(findUrl(''), '/chords/find');
-});
-
-test('formatWait', () => {
-  assert.equal(formatWait(), '');
-  assert.equal(formatWait(30), '（約 30 秒後）');
-  assert.equal(formatWait(600), '（約 10 分鐘後）');
-  assert.equal(formatWait(7200), '（約 2 小時後）');
 });
 
 test('buildImportedSheet：和弦在歌詞上一行的會轉換，補上來源、移調夾與調', () => {

@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { ApiError, checkLink } from '../api';
+import { rich, useMessages } from '../i18n';
 import type { ExtractedLink, LinkCheck } from '../types';
 import { Icon } from './Icon';
+import { linkGateMessages, warningText } from './linkGate.messages';
 
 const isWebUrl = (u: string) => /^https?:\/\//i.test(u);
 
@@ -20,8 +22,9 @@ export function LinkGate({
   onReport: () => void;
   onClose: () => void;
 }) {
+  const t = useMessages(linkGateMessages);
   const [check, setCheck] = useState<LinkCheck | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -29,7 +32,7 @@ export function LinkGate({
       .then(setCheck)
       .catch((e) => {
         if (e.name === 'AbortError') return;
-        setError(e instanceof ApiError ? e.message : '無法連線到伺服器');
+        setError(e);
       });
     return () => ctrl.abort();
   }, [link.url]);
@@ -54,64 +57,60 @@ export function LinkGate({
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal gate" role="dialog" aria-modal="true" aria-label="即將離開本站" onClick={(e) => e.stopPropagation()}>
-        <h2>即將離開本站</h2>
-        <p className="muted small">{link.label || '影片說明中的連結'}</p>
+      <div className="modal gate" role="dialog" aria-modal="true" aria-label={t.title} onClick={(e) => e.stopPropagation()}>
+        <h2>{t.title}</h2>
+        <p className="muted small">{link.label || t.fromDescription}</p>
 
         {!check && !error && (
           <p className="gate-loading">
-            <span className="spinner" aria-hidden /> 正在檢查連結…
+            <span className="spinner" aria-hidden /> {t.checking}
           </p>
         )}
 
         {check && (
           <>
             {check.expanded && (
-              <p className="small muted">
-                短網址 <strong>{check.host}</strong> 實際會前往：
-              </p>
+              <p className="small muted">{rich(t.expanded((text) => <strong>{text}</strong>, check.host))}</p>
             )}
-            <div className="gate-dest">{check.finalHost || '（無法辨識的網址）'}</div>
+            <div className="gate-dest">{check.finalHost || t.unknownHost}</div>
             <code className="gate-url">{check.finalUrl}</code>
 
             {check.blocked ? (
-              <div className="gate-box danger">此連結已被本站封鎖，無法前往。</div>
+              <div className="gate-box danger">{t.blocked}</div>
             ) : warnings.length > 0 ? (
               <ul className="gate-warnings">
                 {warnings.map((w) => (
                   <li key={w.code} className={w.level}>
                     <Icon name="warn" size={18} />{' '}
-                    {w.message}
+                    {warningText(w)}
                   </li>
                 ))}
               </ul>
             ) : (
-              <div className="gate-box ok"><Icon name="check" size={18} /> 基本檢查未發現異常</div>
+              <div className="gate-box ok"><Icon name="check" size={18} /> {t.ok}</div>
             )}
             {infos.length > 0 && (
               <ul className="gate-infos">
                 {infos.map((w) => (
-                  <li key={w.code}><Icon name="info" size={16} /> {w.message}</li>
+                  <li key={w.code}><Icon name="info" size={16} /> {warningText(w)}</li>
                 ))}
               </ul>
             )}
           </>
         )}
 
-        {error && !check && (
+        {!!error && !check && (
           <>
             <code className="gate-url">{link.url}</code>
-            <div className="gate-box danger">無法完成安全檢查（{error}），請自行判斷是否前往。</div>
+            <div className="gate-box danger">{t.checkFailed(error instanceof ApiError ? error.message : t.offline)}</div>
           </>
         )}
 
-        <p className="muted small">
-          本站只做基本檢查（網址格式、短網址目的地、本站封鎖清單），無法保證網站或檔案安全；下載的檔案請先以防毒軟體掃描。
-        </p>
+        <p className="muted small">{t.limits}</p>
 
         <div className="actions">
           <button type="button" onClick={onClose}>
-            取消
+            {t.cancel}
           </button>
           {canGo && target && (
             <a
@@ -121,12 +120,12 @@ export function LinkGate({
               rel="noopener noreferrer nofollow"
               onClick={onGo}
             >
-              {danger ? '仍要前往' : '前往'}
+              {danger ? t.goAnyway : t.go}
             </a>
           )}
         </div>
         <button type="button" className="link-btn gate-report" onClick={onReport}>
-          <Icon name="flag" size={14} /> 檢舉這個連結
+          <Icon name="flag" size={14} /> {t.report}
         </button>
       </div>
     </div>

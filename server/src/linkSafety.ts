@@ -51,7 +51,12 @@ export type WarningLevel = 'danger' | 'warn' | 'info';
 export interface LinkWarning {
   code: string;
   level: WarningLevel;
+  /** 中文說明；介面依 detail ?? code 與 params 顯示自己語言的句子，認不得才用它 */
   message: string;
+  /** 同一個 code 有兩種說法時更明確的代碼 */
+  detail?: string;
+  /** 句子裡的網域、檔名、連接埠 */
+  params?: Record<string, string | number>;
 }
 
 export type ExpandError = 'blocked-address' | 'dns' | 'timeout' | 'too-many-redirects' | 'no-redirect' | 'not-found' | 'http-error' | 'network' | 'invalid-redirect';
@@ -163,6 +168,7 @@ export function staticWarnings(raw: string): LinkWarning[] {
       code: 'userinfo',
       level: 'danger',
       message: `網址裡夾帶帳號密碼格式，真正前往的是「${host}」，常見於偽裝連結`,
+      params: { host },
     });
   }
   if (net.isIP(host)) {
@@ -172,7 +178,7 @@ export function staticWarnings(raw: string): LinkWarning[] {
         : { code: 'private-address', level: 'danger', message: '網址指向內部或保留的網路位址' },
     );
   } else if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) {
-    out.push({ code: 'private-address', level: 'danger', message: '網址指向內部網路名稱' });
+    out.push({ code: 'private-address', level: 'danger', message: '網址指向內部網路名稱', detail: 'private-name' });
   }
   if (host.split('.').some((label) => label.startsWith('xn--'))) {
     out.push({
@@ -193,10 +199,11 @@ export function staticWarnings(raw: string): LinkWarning[] {
       code: 'executable',
       level: 'danger',
       message: `連結指向可執行檔（${file}）。MIDI 檔應該是 .mid / .midi，請勿開啟執行檔`,
+      params: { file },
     });
   }
   if (u.port && u.port !== '80' && u.port !== '443') {
-    out.push({ code: 'port', level: 'warn', message: `網址使用非標準連接埠（${u.port}）` });
+    out.push({ code: 'port', level: 'warn', message: `網址使用非標準連接埠（${u.port}）`, params: { port: u.port } });
   }
   if (u.protocol === 'http:') {
     out.push({ code: 'http', level: 'info', message: '未加密連線（http），傳輸內容可能被竄改' });

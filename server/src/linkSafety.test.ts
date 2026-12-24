@@ -61,6 +61,14 @@ describe('staticWarnings', () => {
     const c = codes('http://example.com:8080/x');
     assert.ok(c.includes('port') && c.includes('http'));
   });
+  test('句子裡的值另外放在 params，內部名稱有自己的 detail（介面用來翻譯）', () => {
+    const find = (u: string, code: string) => staticWarnings(u).find((w) => w.code === code);
+    assert.deepEqual(find('https://youtube.com@evil.example/x', 'userinfo')?.params, { host: 'evil.example' });
+    assert.deepEqual(find('https://example.com/dl/song.mid.exe', 'executable')?.params, { file: 'song.mid.exe' });
+    assert.deepEqual(find('http://example.com:8080/x', 'port')?.params, { port: '8080' });
+    assert.equal(find('http://localhost/x', 'private-address')?.detail, 'private-name');
+    assert.equal(find('http://10.0.0.1/x', 'private-address')?.detail, undefined);
+  });
   test('非 http 協定', () => assert.deepEqual(codes('javascript:alert(1)'), ['scheme']));
   test('不合法的百分比編碼不會讓檢查失敗', () => {
     assert.ok(codes('https://example.com/a%zz.exe').includes('executable'));

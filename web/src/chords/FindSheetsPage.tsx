@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { InstrumentProfile } from '@arpeglow/midi-core/instrumentProfiles';
+import { instrumentName } from '@arpeglow/midi-core/music/messages';
 import { ApiError, CONSENT_EVENT, getConfig, getVideoChords, giveConsent, hasConsent, searchVideos, track } from '../api';
 import { decodeHtml, formatCount, formatDate } from '../format';
+import { rich, useMessages } from '../i18n';
+import { usePageTitle } from '../pageTitle';
 import { Link, navigate } from '../router';
 import { isRelevant } from '../sort';
 import type { ExtractedLink, SearchResponse, SheetInstrumentParam, SheetLink, VideoResult } from '../types';
@@ -10,8 +13,10 @@ import { LinkGate } from '../components/LinkGate';
 import { ReportDialog } from '../components/ReportDialog';
 import { SearchBox } from '../components/SearchBox';
 import { AfterDownloadHint, SearchConsentBody, SearchEmpty, SearchSwitchRow } from '../components/SearchShared';
-import { pianoSearchUrl, practiceTargetFor, readSheetInstrument, SEARCH_INSTRUMENT_LABEL, type PracticeTarget } from '../searchEntry';
+import { searchErrorText, searchSharedMessages } from '../components/searchShared.messages';
+import { pianoSearchUrl, practiceTargetFor, readSheetInstrument, type PracticeTarget } from '../searchEntry';
 import { setInstrument } from '../instrumentMode';
+import { findSheetsMessages } from './findSheets.messages';
 import { SheetPreview } from './SheetPreview';
 import { sheetStore } from './sheetStore';
 import { checkSheet } from '@arpeglow/midi-core/sheetCheck';
@@ -21,13 +26,11 @@ import {
   canImport,
   defaultOnlyFree,
   findUrl,
-  formatWait,
   groupBySheet,
   hasFreeSheet,
   needsCaution,
   readFindQuery,
   SHEET_KIND_ICON,
-  SHEET_KIND_LABEL,
   sheetInstrument,
   sortSheets,
   tierBadge,
@@ -41,15 +44,10 @@ import { InstrumentIcon } from '../components/InstrumentIcon';
 import { useCloudSynced } from '../sync/status';
 import { recordOpen } from '../history/record';
 
-const EXAMPLES = ['晴天', '小幸運', '告白氣球', 'Let It Be'];
-
 /** 同一次瀏覽裡搜過的第一頁：按上一頁回來不用再問伺服器 */
 const searchCache = new Map<string, SearchResponse>();
 /** 匯入過的和弦（這支 API 會用到 YouTube 配額，同一部影片只問一次） */
 const chordsCache = new Map<string, ImportedSheet>();
-
-const errorText = (e: unknown) =>
-  e instanceof ApiError ? `${e.message}${formatWait(e.retryAfterSec)}` : '無法連線到伺服器，請稍後再試';
 
 /**
  * 找譜（/chords/find）：輸入歌名，找 YouTube 上附譜的吉他 / 烏克麗麗教學影片。
@@ -65,7 +63,9 @@ export function FindSheetsPage({ profile }: { profile: InstrumentProfile }) {
   const [pinned, setPinned] = useState(() => readSheetInstrument(location.search));
   /** 這一頁現在用哪個樂器搜尋 */
   const active = pinned ?? instrumentNow;
-  const instrumentLabel = SEARCH_INSTRUMENT_LABEL[active];
+  const instrumentLabel = instrumentName(active);
+  const t = useMessages(findSheetsMessages);
+  const shared = useMessages(searchSharedMessages);
 
   const [consentVersion, setConsentVersion] = useState<string | null>(null);
   const [consented, setConsented] = useState<boolean | null>(null);
@@ -77,7 +77,7 @@ export function FindSheetsPage({ profile }: { profile: InstrumentProfile }) {
   const [nextPage, setNextPage] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   /** 第一頁已經有結果（成功、快取或失敗）的歌名；還沒有之前顯示佔位卡片，不會閃出「沒有找到」 */
   const [settled, setSettled] = useState<string | null>(null);
   const [onlyFree, setOnlyFree] = useState(true);
@@ -89,13 +89,7 @@ export function FindSheetsPage({ profile }: { profile: InstrumentProfile }) {
   /** 已經開始（或完成）搜尋的「樂器 + 歌名」，避免重複搜尋 */
   const ranRef = useRef<string | null>(null);
 
-  useEffect(() => {
-    const prev = document.title;
-    document.title = query ? `「${query}」的${instrumentLabel}譜 — 找譜 — Arpeglow` : `找${instrumentLabel}譜 — Arpeglow`;
-    return () => {
-      document.title = prev;
-    };
-  }, [query, instrumentLabel]);
+  usePageTitle(t.pageTitle(query, instrumentLabel));
 
   // 同意狀態：跟首頁同一份設定與紀錄
   useEffect(() => {
@@ -167,7 +161,7 @@ export function FindSheetsPage({ profile }: { profile: InstrumentProfile }) {
           ranRef.current = null;
           setSettled(q);
         }
-        setError(errorText(e));
+        setError(e);
       } finally {
         if (abortRef.current === ctrl) setLoading(false);
       }
@@ -314,13 +308,10 @@ export function FindSheetsPage({ profile }: { profile: InstrumentProfile }) {
     <div className="find-sheets" data-testid="find-sheets">
       <header className="fs-head">
         <p className="chord-crumb">
-          <Link to="/chords">← 練習</Link>
+          <Link to="/chords">{t.back}</Link>
         </p>
-        <h1>找{instrumentLabel}譜</h1>
-        <p className="fs-lead">
-          輸入歌名，找 YouTube 上附譜的{instrumentLabel}教學影片。說明裡就寫著和弦的排最前面，可以直接匯入練習；其次是附免費和弦譜、TAB
-          連結的影片。
-        </p>
+        <h1>{t.title(instrumentLabel)}</h1>
+        <p className="fs-lead">{t.lead(instrumentLabel)}</p>
         <SearchBox
           size="lg"
           className="fs-search"
@@ -329,68 +320,65 @@ export function FindSheetsPage({ profile }: { profile: InstrumentProfile }) {
           onSubmit={search}
           loading={loading && page === 1}
           inputRef={inputRef}
-          placeholder="歌名，例如 晴天"
-          ariaLabel={`搜尋${instrumentLabel}譜的歌名`}
-          submitLabel="找譜"
+          placeholder={t.searchHint}
+          ariaLabel={t.searchLabel(instrumentLabel)}
+          submitLabel={t.search}
           describedBy="fs-hint"
         />
         <p className="fs-hint" id="fs-hint">
-          常見歌名可以加上歌手，例如「再見 張震嶽」
+          {t.searchTip}
         </p>
       </header>
 
       {needConsent ? (
-        <section className="fs-consent" role="region" aria-label="使用前請先同意">
-          <SearchConsentBody query={query} lead="找譜會使用 YouTube API 服務搜尋影片。" />
+        <section className="fs-consent" role="region" aria-label={shared.consentLabel}>
+          <SearchConsentBody query={query} lead={shared.consentSheets} />
           <button type="button" className="btn primary lg" onClick={agree} disabled={!consentVersion}>
-            我同意，開始搜尋
+            {shared.agree}
           </button>
         </section>
       ) : !query ? (
         <section className="fs-start">
-          <p className="fs-try">試試看：</p>
+          <p className="fs-try">{shared.tryThese}</p>
           <div className="fs-examples">
-            {EXAMPLES.map((q) => (
+            {t.examples().map((q) => (
               <button key={q} type="button" className="chip" onClick={() => search(q)}>
                 {q}
               </button>
             ))}
           </div>
-          <ul className="fs-legend" aria-label="標記的意思">
+          <ul className="fs-legend" aria-label={t.legend}>
             <li>
-              <span className="badge fs-import">{tierBadge(1).label}</span>一鍵存進我的和弦譜，馬上跟彈
+              <span className="badge fs-import">{tierBadge(1).label}</span>{t.legendImport}
             </li>
             <li>
               <span className="badge fs-free">{tierBadge(2).label}</span>
-              <span className="badge fs-free">{tierBadge(3).label}</span>說明裡有免費譜的連結
+              <span className="badge fs-free">{tierBadge(3).label}</span>{t.legendFree}
             </li>
             <li>
-              <span className="badge fs-paid">{tierBadge(4).label}</span>譜要付費或登記才拿得到
+              <span className="badge fs-paid">{tierBadge(4).label}</span>{t.legendPaid}
             </li>
           </ul>
         </section>
       ) : (
         <section className="results fs-results" aria-busy={loading}>
-          {error && <div className="error"><Icon name="warn" size={18} /> {error}</div>}
+          {!!error && <div className="error"><Icon name="warn" size={18} /> {searchErrorText(error)}</div>}
 
           <div className="results-head">
             <div>
-              <h2 className="fs-results-title">「{query}」的{searchedWith === 'ukulele' ? '烏克麗麗' : '吉他'}譜</h2>
+              <h2 className="fs-results-title">{t.resultsTitle(query, instrumentName(searchedWith))}</h2>
               <div className="results-meta">
                 {waiting ? (
-                  '搜尋中…'
+                  shared.searching
                 ) : items.length > 0 ? (
-                  <>
-                    找到 {relevantItems.length} 部相關影片，其中 <b>{freeCount} 部有免費譜</b>
-                    {offTopic.length > 0 && `（另有 ${offTopic.length} 部可能不相關）`} · 搜尋結果來自 YouTube
-                  </>
+                  rich(t.resultsMeta((text) => <b>{text}</b>, relevantItems.length, freeCount, offTopic.length))
                 ) : null}
               </div>
             </div>
             {items.length > 0 && (
               <label className="fs-toggle">
                 <input type="checkbox" role="switch" checked={onlyFree} onChange={(e) => setOnlyFree(e.target.checked)} />
-                只看有免費譜的
+                {t.onlyFree}
                 <span className="count">{freeCount}</span>
               </label>
             )}
@@ -402,7 +390,7 @@ export function FindSheetsPage({ profile }: { profile: InstrumentProfile }) {
               onPick={switchInstrument}
               mode={
                 profile.mode === 'chords' && !otherInstrument && searchedWith !== instrumentNow
-                  ? { siteLabel: profile.label, onSwitch: () => setInstrument(searchedWith) }
+                  ? { site: profile.id, onSwitch: () => setInstrument(searchedWith) }
                   : null
               }
             />
@@ -410,9 +398,9 @@ export function FindSheetsPage({ profile }: { profile: InstrumentProfile }) {
 
           {otherInstrument && (
             <p className="chord-notice fs-other-inst">
-              這些結果是用{searchedWith === 'ukulele' ? '烏克麗麗' : '吉他'}搜尋的。
+              {t.otherInstrument(instrumentName(searchedWith))}
               <button type="button" className="btn" onClick={() => void run(query, active)}>
-                改用{instrumentLabel}重新搜尋
+                {t.searchAgain(instrumentLabel)}
               </button>
             </p>
           )}
@@ -434,8 +422,8 @@ export function FindSheetsPage({ profile }: { profile: InstrumentProfile }) {
           ) : relevantItems.length === 0 ? (
             <>
               <div className="empty-state compact">
-                <strong>沒有找到標題或說明提到「{query}」的影片</strong>
-                下面是 YouTube 回傳的其他結果，可能和這首歌無關。試試英文歌名、原曲名稱，或加上歌手名字。
+                <strong>{shared.offTopicTitle(query)}</strong>
+                {shared.offTopicText}
               </div>
               {renderList(offTopic)}
             </>
@@ -444,18 +432,18 @@ export function FindSheetsPage({ profile }: { profile: InstrumentProfile }) {
               <div className="big">
                 <Icon name="score" size={36} />
               </div>
-              <strong>目前載入的影片都沒有附免費的譜</strong>
-              可以看看全部結果（有些附付費譜，或可以照著影片學），或載入更多影片再找。
+              <strong>{t.noneFree}</strong>
+              {t.noneFreeText}
               <div>
                 <button className="btn" onClick={() => setOnlyFree(false)}>
-                  顯示全部 {relevantItems.length} 部
+                  {shared.showAll(relevantItems.length)}
                 </button>
               </div>
             </div>
           ) : (
             <>
               {!onlyFree && freeCount === 0 && !loading && (
-                <p className="fs-none-note">目前載入的相關影片都沒有附免費的譜，可以載入更多影片，或照著影片自己記下和弦。</p>
+                <p className="fs-none-note">{t.noneFreeNote}</p>
               )}
               {renderList(visible)}
             </>
@@ -464,7 +452,7 @@ export function FindSheetsPage({ profile }: { profile: InstrumentProfile }) {
           {relevantItems.length > 0 && visibleOffTopic.length > 0 && (
             <div className="off-topic">
               <button className="btn" aria-expanded={showOffTopic} onClick={() => setShowOffTopic((s) => !s)}>
-                {showOffTopic ? '收起' : '顯示'} {visibleOffTopic.length} 部可能和「{query}」無關的影片
+                {shared.offTopicToggle(showOffTopic, visibleOffTopic.length, query)}
               </button>
               {showOffTopic && renderList(visibleOffTopic)}
             </div>
@@ -473,27 +461,27 @@ export function FindSheetsPage({ profile }: { profile: InstrumentProfile }) {
           {nextPage && items.length > 0 && (
             <div className="more">
               <button className="btn" disabled={loading} onClick={() => void run(query, searchedWith, nextPage, page + 1)}>
-                {loading ? '載入中…' : '載入更多影片'}
+                {loading ? shared.loading : shared.loadMore}
               </button>
             </div>
           )}
-          {!nextPage && items.length > 0 && !loading && <p className="end-note">已經是全部的結果了</p>}
+          {!nextPage && items.length > 0 && !loading && <p className="end-note">{shared.allLoaded}</p>}
         </section>
       )}
 
       {selected && (
         <div className="sheet-backdrop" onClick={closeDetail}>
-          <div className="sheet" role="dialog" aria-modal="true" aria-label="影片詳細資訊" onClick={(e) => e.stopPropagation()}>
+          <div className="sheet" role="dialog" aria-modal="true" aria-label={shared.videoDetails} onClick={(e) => e.stopPropagation()}>
             <div className="sheet-bar">
               {isMobile && (
-                <button className="sheet-back" onClick={closeDetail} aria-label="返回清單">
-                  ← 返回
+                <button className="sheet-back" onClick={closeDetail} aria-label={shared.backLabel}>
+                  {shared.back}
                 </button>
               )}
               <span className="sheet-title">{decodeHtml(selected.title)}</span>
               {!isMobile && (
-                <button className="sheet-back" onClick={closeDetail} aria-label="關閉">
-                  <Icon name="close" size={16} /> 關閉
+                <button className="sheet-back" onClick={closeDetail} aria-label={shared.close}>
+                  <Icon name="close" size={16} /> {shared.close}
                 </button>
               )}
             </div>
@@ -526,6 +514,8 @@ function SheetVideoCard({
   selected: boolean;
   onSelect: (v: VideoResult) => void;
 }) {
+  const t = useMessages(findSheetsMessages);
+  const shared = useMessages(searchSharedMessages);
   const tier = videoTier(video);
   const links = video.sheets?.length ?? 0;
   return (
@@ -543,9 +533,9 @@ function SheetVideoCard({
         <div className="title">{decodeHtml(video.title)}</div>
         <div className="sub">{video.channelTitle}</div>
         <div className="stats">
-          {video.likeCount != null && <span title="讚數"><Icon name="like" size={14} /> {formatCount(video.likeCount)}</span>}
-          {video.viewCount != null && <span title="觀看數"><Icon name="play" size={12} /> {formatCount(video.viewCount)}</span>}
-          {links > 0 && <span title="說明裡的譜連結"><Icon name="link" size={14} /> {links} 個譜連結</span>}
+          {video.likeCount != null && <span title={shared.likes}><Icon name="like" size={14} /> {formatCount(video.likeCount)}</span>}
+          {video.viewCount != null && <span title={shared.views}><Icon name="play" size={12} /> {formatCount(video.viewCount)}</span>}
+          {links > 0 && <span title={t.linkCountHint}><Icon name="link" size={14} /> {t.linkCount(links)}</span>}
         </div>
         <div className="badges">
           <TierBadgeView video={video} />
@@ -571,11 +561,13 @@ function SheetCardSkeleton() {
 type ImportState =
   | { status: 'idle' }
   | { status: 'loading' }
-  | { status: 'error'; message: string; noChords: boolean }
+  | { status: 'error'; error: unknown }
   | { status: 'ready'; sheet: ImportedSheet };
 
 /** 影片詳細：播放器、匯入說明裡的和弦、譜連結（點了先做安全檢查再前往） */
 function SheetDetail({ video, instrument }: { video: VideoResult; instrument: SheetInstrumentParam }) {
+  const t = useMessages(findSheetsMessages);
+  const shared = useMessages(searchSharedMessages);
   const [gate, setGate] = useState<SheetLink | null>(null);
   /** 前往過譜的連結：下載後到哪裡練（TAB → /tab，和弦譜 → /chords/edit 貼上） */
   const [wentOut, setWentOut] = useState<PracticeTarget | null>(null);
@@ -606,12 +598,7 @@ function SheetDetail({ video, instrument }: { video: VideoResult; instrument: Sh
       setImp({ status: 'ready', sheet });
       setPreview(true);
     } catch (e) {
-      const noChords = e instanceof ApiError && e.code === 'NO_CHORDS';
-      setImp({
-        status: 'error',
-        noChords,
-        message: noChords ? '這部影片的說明裡沒有找到可以匯入的和弦。可以看看下面的譜連結，或到 YouTube 看說明與留言。' : errorText(e),
-      });
+      setImp({ status: 'error', error: e });
     }
   }
 
@@ -638,32 +625,32 @@ function SheetDetail({ video, instrument }: { video: VideoResult; instrument: Sh
           {video.viewCount != null && <> · <Icon name="play" size={12} /> {formatCount(video.viewCount)}</>}
         </div>
         <div className="sub source">
-          來源：YouTube ·{' '}
+          {shared.source} ·{' '}
           <a href={watchUrl} target="_blank" rel="noreferrer">
-            在 YouTube 觀看與閱讀完整說明 ↗
+            {shared.watchOnYouTube}
           </a>
         </div>
       </div>
 
-      <aside className="detail-side" aria-label="譜">
+      <aside className="detail-side" aria-label={t.side}>
         {wentOut && <AfterDownloadHint target={wentOut} primary={!importable} />}
         {importable && (
           <div className="side-card fs-import-card">
             <h3>
-              <Icon name="check" size={18} /> 說明裡有和弦
+              <Icon name="check" size={18} /> {t.importTitle}
             </h3>
-            <p className="desc">影片說明裡寫著這首歌的和弦，可以存進「我的和弦譜」直接跟彈。</p>
+            <p className="desc">{t.importText}</p>
             <button
               type="button"
               className="btn primary fs-import-btn"
               onClick={() => (imp.status === 'ready' ? setPreview(true) : void startImport())}
               disabled={imp.status === 'loading'}
             >
-              {imp.status === 'loading' ? '讀取和弦中…' : '匯入練習'}
+              {imp.status === 'loading' ? t.importing : t.import}
             </button>
             {imp.status === 'error' && (
               <p className="chord-note warn fs-import-error" role="alert">
-                {imp.message}
+                {imp.error instanceof ApiError && imp.error.code === 'NO_CHORDS' ? t.noChords : searchErrorText(imp.error)}
               </p>
             )}
           </div>
@@ -671,11 +658,11 @@ function SheetDetail({ video, instrument }: { video: VideoResult; instrument: Sh
 
         <div className="side-card">
           <h3>
-            <InstrumentIcon id={instrument} /> 譜的連結
+            <InstrumentIcon id={instrument} /> {t.links}
           </h3>
           {sheets.length > 0 ? (
             <>
-              <p className="desc">從影片說明擷取，共 {sheets.length} 個。點了會先做安全檢查再前往。</p>
+              <p className="desc">{t.linksText(sheets.length)}</p>
               <ul className="dl-list">
                 {sheets.map((l) => (
                   <li key={l.url} className="dl-item fs-link" data-testid="fs-sheet-link">
@@ -686,10 +673,10 @@ function SheetDetail({ video, instrument }: { video: VideoResult; instrument: Sh
                       <span className="txt">
                         <span className="lbl">{l.label || l.host}</span>
                         <span className="host">
-                          {SHEET_KIND_LABEL[l.kind] ?? '連結'} · {l.host}
-                          {l.paid && <span className="badge fs-paid fs-inline">付費</span>}
+                          {t.kinds[l.kind] ?? t.kinds.unknown} · {l.host}
+                          {l.paid && <span className="badge fs-paid fs-inline">{t.tiers.paid}</span>}
                         </span>
-                        {needsCaution(l) && <span className="fs-caution"><Icon name="warn" size={14} /> 看不出會連到哪裡，點了會先顯示真正的目的地</span>}
+                        {needsCaution(l) && <span className="fs-caution"><Icon name="warn" size={14} /> {t.caution}</span>}
                       </span>
                       <span className="go-arrow" aria-hidden>
                         <Icon name="external" size={18} />
@@ -698,8 +685,8 @@ function SheetDetail({ video, instrument }: { video: VideoResult; instrument: Sh
                     <button
                       type="button"
                       className="dl-report"
-                      title="檢舉這個連結"
-                      aria-label="檢舉這個連結"
+                      title={shared.reportLink}
+                      aria-label={shared.reportLink}
                       onClick={() => setReport({ url: l.url })}
                     >
                       <Icon name="flag" size={18} />
@@ -713,24 +700,18 @@ function SheetDetail({ video, instrument }: { video: VideoResult; instrument: Sh
               <div className="big" aria-hidden>
                 <Icon name="search" size={32} />
               </div>
-              <p>
-                {importable
-                  ? '說明裡沒有其他譜的連結。'
-                  : '影片說明裡沒有找到譜的連結，譜可能放在留言區或作者的頻道首頁，也可以照著影片自己記下和弦。'}
-              </p>
+              <p>{importable ? t.noOtherLinks : t.noLinks}</p>
               <a className="btn" href={watchUrl} target="_blank" rel="noreferrer">
-                到 YouTube 看說明與留言 ↗
+                {shared.readOnYouTube}
               </a>
             </div>
           )}
         </div>
 
-        <p className="fineprint">
-          以上內容擷取自影片說明，屬於第三方公開資訊，著作權屬於原作者。本站不儲存任何譜，也不保證其授權狀態；只使用你有權使用的譜。
-        </p>
+        <p className="fineprint">{t.rights}</p>
         <div>
           <button className="link-btn" onClick={() => setReport({})}>
-            <Icon name="flag" size={16} /> 檢舉這部影片 / 要求下架
+            <Icon name="flag" size={16} /> {shared.reportVideo}
           </button>
         </div>
       </aside>
@@ -768,10 +749,11 @@ function ImportPreview({
   instrument: SheetInstrumentParam;
   onClose: () => void;
 }) {
+  const t = useMessages(findSheetsMessages);
   const synced = useCloudSynced();
   const [persistent, setPersistent] = useState<boolean | null>(null);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const { chords } = useMemo(() => summarize(sheet.text), [sheet.text]);
   const { chordWarnings } = useMemo(() => checkSheet(sheet.text), [sheet.text]);
 
@@ -798,13 +780,13 @@ function ImportPreview({
 
   async function save(then: 'play' | 'edit') {
     setSaving(true);
-    setError(null);
+    setFailed(false);
     try {
       const store = await sheetStore();
       const rec = await store.save({ title: sheet.title, text: sheet.text, instrument });
       navigate(then === 'play' ? `/chords/play?id=${encodeURIComponent(rec.id)}` : `/chords/edit?id=${encodeURIComponent(rec.id)}`);
     } catch {
-      setError('存不進去，請再試一次。');
+      setFailed(true);
       setSaving(false);
     }
   }
@@ -815,49 +797,44 @@ function ImportPreview({
         className="modal fs-import-modal"
         role="dialog"
         aria-modal="true"
-        aria-label="匯入和弦譜"
+        aria-label={t.previewLabel}
         data-testid="fs-import-preview"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2>匯入〈{sheet.title}〉</h2>
-        <p className="muted small">
-          {sheet.converted ? '已經把網路上常見的和弦寫法（例如和弦寫在歌詞上一行）轉成和弦譜。' : '這是影片說明裡的和弦。'}
-          {chords.length > 0 ? `用到 ${chords.length} 個和弦。` : '沒有找到看得懂的和弦，存起來後可以先編輯。'}
-          {chordWarnings === 0 && '存之前看一下，存好之後也能再編輯。'}
-        </p>
+        <h2>{t.previewTitle(sheet.title)}</h2>
+        <p className="muted small">{t.previewText(sheet.converted, chords.length, chordWarnings === 0)}</p>
         {/* 取代上面那句，不多佔高度：手機橫放時下面的按鈕才看得到 */}
         {chordWarnings > 0 && (
           <p className="fs-chord-check" data-testid="fs-chord-check">
             <Icon name="warn" size={18} />
-            <span>有 {chordWarnings} 個和弦可能不對，按「存起來，先編輯」可以看是哪幾個。</span>
+            <span>{t.previewCheck(chordWarnings)}</span>
           </p>
         )}
         <div className="fs-preview-scroll">
           <SheetPreview text={sheet.text} />
         </div>
         <p className="fs-save-note">
-          <Icon name="device" size={16} />{' '}
-          {synced ? '存在這台裝置的瀏覽器裡，並私人同步到你的帳號，只有你看得到。' : '只存在這台裝置的瀏覽器裡，不會上傳。'}譜的著作權屬於原作者，只使用你有權使用的譜（例如自己練習）。
+          <Icon name="device" size={16} /> {t.saveNote(synced)}
         </p>
         {persistent === false && (
           <p className="chord-note warn" role="note">
-            這個瀏覽器不能把和弦譜存在裝置上（可能是隱私模式），重新整理後就會不見，也不能從清單開始跟彈；可以先「存起來，先編輯」。
+            {t.notPersistent}
           </p>
         )}
-        {error && (
+        {failed && (
           <p className="chord-note warn" role="alert">
-            {error}
+            {t.saveFailed}
           </p>
         )}
         <div className="actions fs-import-actions">
           <button type="button" className="btn" onClick={onClose} disabled={saving}>
-            取消
+            {t.cancel}
           </button>
           <button type="button" className="btn" onClick={() => void save('edit')} disabled={saving}>
-            存起來，先編輯
+            {t.saveEdit}
           </button>
           <button type="button" className="btn primary" onClick={() => void save('play')} disabled={saving || persistent === false}>
-            存到我的和弦譜並開始練
+            {t.savePlay}
           </button>
         </div>
       </div>

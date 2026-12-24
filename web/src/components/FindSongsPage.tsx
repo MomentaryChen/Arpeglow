@@ -1,34 +1,37 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ApiError, giveConsent, searchVideos, track } from '../api';
+import { giveConsent, searchVideos, track } from '../api';
 import { decodeHtml } from '../format';
 import { recordOpen } from '../history/record';
-import { useInstrument } from '../instrumentMode';
 import RecentlyViewed from '../history/RecentlyViewed';
+import { rich, useMessages, withMessages } from '../i18n';
+import { usePageTitle } from '../pageTitle';
 import { navigate } from '../router';
 import { normalizeQuery, pianoSearchUrl, readSearchQuery, searchUrl } from '../searchEntry';
-import { isLicenseClear, isRelevant, SORT_OPTIONS, sortVideos, type SortKey } from '../sort';
+import { isLicenseClear, isRelevant, SORT_KEYS, sortVideos, type SortKey } from '../sort';
 import type { SiteConfig, VideoResult } from '../types';
 import { MOBILE_QUERY, useMediaQuery } from '../useMediaQuery';
 import { DashboardView } from './DashboardView';
 import { Icon } from './Icon';
+import { findSongsMessages } from './findSongs.messages';
 import { SearchBox } from './SearchBox';
 import { SearchConsentBody, SearchEmpty, SearchSwitchRow, TranscribeFallback } from './SearchShared';
+import { searchErrorText, searchSharedMessages } from './searchShared.messages';
 import { VideoCard, VideoCardSkeleton } from './VideoCard';
 import './findSongs.css';
 
 // 影片詳細資訊：點了影片才需要
-const Detail = lazy(() => import('./Detail').then((m) => ({ default: m.Detail })));
+const Detail = lazy(withMessages(() => import('./Detail').then((m) => ({ default: m.Detail })), 'components/detail'));
 
 /** 範例關鍵字：寫死的示範，不是統計出來的熱門排行（同意前不能呼叫 API） */
 const EXAMPLE_QUERIES = ['Canon in D', 'River Flows in You', 'Für Elise', 'Clair de Lune', 'Merry Christmas Mr. Lawrence'];
 
 type Filter = 'all' | 'midi' | 'links' | 'license';
 
-const FILTERS: { key: Filter; label: string; test: (v: VideoResult) => boolean }[] = [
-  { key: 'all', label: '全部', test: () => true },
-  { key: 'midi', label: '有 MIDI 連結', test: (v) => v.hasMidiLink },
-  { key: 'links', label: '有任何下載連結', test: (v) => v.hasMidiLink || v.hasDownloadLink },
-  { key: 'license', label: '授權明確', test: isLicenseClear },
+const FILTERS: { key: Filter; test: (v: VideoResult) => boolean }[] = [
+  { key: 'all', test: () => true },
+  { key: 'midi', test: (v) => v.hasMidiLink },
+  { key: 'links', test: (v) => v.hasMidiLink || v.hasDownloadLink },
+  { key: 'license', test: isLicenseClear },
 ];
 
 /** 一個歌名搜到的結果，連同看到一半的狀態（載入了幾頁、選了哪個篩選） */
@@ -93,16 +96,6 @@ const fetchMore = (q: string, { nextPage, page }: Found) =>
     });
   });
 
-function formatWait(sec?: number) {
-  if (!sec) return '';
-  if (sec < 90) return `（約 ${sec} 秒後）`;
-  if (sec < 5400) return `（約 ${Math.ceil(sec / 60)} 分鐘後）`;
-  return `（約 ${Math.ceil(sec / 3600)} 小時後）`;
-}
-
-const errorText = (e: unknown) =>
-  e instanceof ApiError ? `${e.message}${formatWait(e.retryAfterSec)}` : '無法連線到伺服器，請稍後再試';
-
 /**
  * 找曲子（/find）：鋼琴用歌名找 MIDI。空的時候是搜尋框、範例、最近看過與推薦影片；有 ?q= 就是那個歌名的結果。
  *
@@ -120,13 +113,14 @@ export function FindSongsPage({
   /** 每按一次導覽列的「找曲子」加一：已經在這一頁時也把游標放回搜尋框 */
   focusKey: number;
 }) {
-  const { profile } = useInstrument();
+  const t = useMessages(findSongsMessages);
+  const shared = useMessages(searchSharedMessages);
   const [query, setQuery] = useState(() => readSearchQuery(location.search));
   const [input, setInput] = useState(query);
   // 第一次畫就用搜過的結果：上一頁回來時頁面馬上有原本的高度，瀏覽器才捲得回原本的位置
   const [found, setFound] = useState<Found | null>(() => cache.get(query) ?? null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [sort, setSort] = useState<SortKey>(lastSort);
   const [selected, setSelected] = useState<VideoResult | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -153,7 +147,7 @@ export function FindSongsPage({
     request
       .then(
         () => current() && setFound(cache.get(q) ?? null),
-        (e) => current() && setError(errorText(e)),
+        (e) => current() && setError(e),
       )
       .finally(() => current() && setLoading(false));
   }, []);
@@ -206,10 +200,7 @@ export function FindSongsPage({
     return () => removeEventListener('popstate', onPop);
   }, [show]);
 
-  useEffect(() => {
-    document.title = `${query ? `「${query}」的搜尋結果 — ` : ''}找曲子 — ${config?.siteName ?? 'Arpeglow'}`;
-    // 換樂器時 App 會重設標題，這裡再換回來
-  }, [query, config, profile.id]);
+  usePageTitle(t.pageTitle(query, config?.siteName ?? 'Arpeglow'));
 
   // 來找曲子：游標放進搜尋框。打開的是搜尋結果就不放；手機不放，不會一進來就跳出鍵盤
   const firstFocusKey = useRef(focusKey);
@@ -316,11 +307,11 @@ export function FindSongsPage({
       {!query || asking ? (
         <>
           <header className="find-head">
-            <h1>找曲子</h1>
-            <p>用歌名找 MIDI：搜尋 Synthesia、鋼琴教學等影片，標出附有 MIDI 下載連結的。</p>
+            <h1>{t.title}</h1>
+            <p>{t.lead}</p>
             {box}
             <div className="chips">
-              <span className="chips-label">試試看：</span>
+              <span className="chips-label">{shared.tryThese}</span>
               {EXAMPLE_QUERIES.map((q) => (
                 <button key={q} type="button" className="chip" onClick={() => search(q)}>
                   {q}
@@ -339,29 +330,25 @@ export function FindSongsPage({
       ) : (
         <>
           <div className="find-again">{box}</div>
-          {error && (
+          {!!error && (
             <div className="error" role="alert">
-              <Icon name="warn" /> {error}
+              <Icon name="warn" /> {searchErrorText(error)}
             </div>
           )}
           <section className="results" aria-busy={loading}>
             <div className="results-head">
               <div>
-                <h1>「{query}」的搜尋結果</h1>
+                <h1>{t.resultsTitle(query)}</h1>
                 <div className="results-meta">
                   {waiting ? (
-                    '搜尋中…'
+                    shared.searching
                   ) : found ? (
-                    <>
-                      找到 {relevantItems.length} 部相關影片，其中 <b>{counts.midi} 部附 MIDI 連結</b>
-                      {offTopic.length > 0 && `（另有 ${offTopic.length} 部可能不相關）`} · 搜尋結果來自 YouTube
-                      {found.fromCatalog && '（本站近 30 天收錄的影片）'}
-                    </>
+                    rich(t.resultsMeta((text) => <b>{text}</b>, relevantItems.length, counts.midi, offTopic.length, found.fromCatalog))
                   ) : null}
                 </div>
               </div>
               <label className="sort">
-                排序
+                {t.sort}
                 <select
                   value={sort}
                   onChange={(e) => {
@@ -369,9 +356,9 @@ export function FindSongsPage({
                     setSort(lastSort);
                   }}
                 >
-                  {SORT_OPTIONS.map(([key, label]) => (
+                  {SORT_KEYS.map((key) => (
                     <option key={key} value={key}>
-                      {label}
+                      {t.sorts[key]}
                     </option>
                   ))}
                 </select>
@@ -382,7 +369,7 @@ export function FindSongsPage({
                 網站不是鋼琴模式時，上方的模式提示已經有「切換到鋼琴」，這裡不再放一次 */}
             <SearchSwitchRow current="piano" onPick={(id) => navigate(searchUrl(id, query))} />
 
-            <div className="seg" role="tablist" aria-label="篩選">
+            <div className="seg" role="tablist" aria-label={t.filter}>
               {FILTERS.map((f) => (
                 <button
                   key={f.key}
@@ -391,7 +378,7 @@ export function FindSongsPage({
                   className={filter === f.key ? 'active' : ''}
                   onClick={() => patch({ filter: f.key })}
                 >
-                  {f.label}
+                  {t.filters[f.key]}
                   <span className="count">{counts[f.key]}</span>
                 </button>
               ))}
@@ -408,15 +395,15 @@ export function FindSongsPage({
             ) : !found ? null : onlyOffTopic ? (
               <>
                 <div className="empty-state compact">
-                  <strong>沒有找到標題或說明提到「{query}」的影片</strong>
-                  下面是 YouTube 回傳的其他結果，可能和這首歌無關。試試英文歌名、原曲名稱，或加上歌手名字。
+                  <strong>{shared.offTopicTitle(query)}</strong>
+                  {shared.offTopicText}
                 </div>
                 {visibleOffTopic.length > 0 ? (
                   renderList(visibleOffTopic)
                 ) : (
                   <div className="empty-state compact">
                     <button className="btn" onClick={() => patch({ filter: 'all' })}>
-                      顯示全部 {offTopic.length} 部
+                      {shared.showAll(offTopic.length)}
                     </button>
                   </div>
                 )}
@@ -430,11 +417,11 @@ export function FindSongsPage({
                 <div className="big">
                   <Icon name="score" size={36} />
                 </div>
-                <strong>目前載入的影片沒有符合「{activeFilter.label}」的</strong>
-                可以看看全部結果，或載入更多影片再篩選。
+                <strong>{t.noneMatch(t.filters[filter])}</strong>
+                {t.noneMatchText}
                 <div>
                   <button className="btn" onClick={() => patch({ filter: 'all' })}>
-                    顯示全部 {relevantItems.length} 部
+                    {shared.showAll(relevantItems.length)}
                   </button>
                 </div>
               </div>
@@ -442,10 +429,7 @@ export function FindSongsPage({
               <>
                 {filter === 'all' && counts.midi === 0 && !loading && (
                   <div className="no-midi-note">
-                    <p>
-                      目前載入的相關影片都沒有附 MIDI 連結。可以載入更多影片，或打開影片直接錄下它的聲音轉成 MIDI
-                      （桌機版 Chrome、Edge 錄分頁聲音，其他瀏覽器改用麥克風錄喇叭播出的聲音）。
-                    </p>
+                    <p>{t.noMidi}</p>
                     <TranscribeFallback />
                   </div>
                 )}
@@ -456,7 +440,7 @@ export function FindSongsPage({
             {!onlyOffTopic && visibleOffTopic.length > 0 && (
               <div className="off-topic">
                 <button className="btn" aria-expanded={showOffTopic} onClick={() => patch({ showOffTopic: !showOffTopic })}>
-                  {showOffTopic ? '收起' : '顯示'} {visibleOffTopic.length} 部可能和「{query}」無關的影片
+                  {shared.offTopicToggle(showOffTopic, visibleOffTopic.length, query)}
                 </button>
                 {showOffTopic && renderList(visibleOffTopic)}
               </div>
@@ -465,33 +449,33 @@ export function FindSongsPage({
             {found?.nextPage && items.length > 0 && (
               <div className="more">
                 <button className="btn" disabled={loading} onClick={() => follow(query, fetchMore(query, found))}>
-                  {loading ? '載入中…' : found.fromCatalog ? '到 YouTube 搜尋更多影片' : '載入更多影片'}
+                  {loading ? shared.loading : found.fromCatalog ? t.moreFromYouTube : shared.loadMore}
                 </button>
               </div>
             )}
-            {found && !found.nextPage && items.length > 0 && <p className="end-note">已經是全部的結果了</p>}
+            {found && !found.nextPage && items.length > 0 && <p className="end-note">{shared.allLoaded}</p>}
           </section>
         </>
       )}
 
       {sheetOpen && selected && (
         <div className="sheet-backdrop" onClick={closeSheet}>
-          <div className="sheet" role="dialog" aria-modal="true" aria-label="影片詳細資訊" onClick={(e) => e.stopPropagation()}>
+          <div className="sheet" role="dialog" aria-modal="true" aria-label={shared.videoDetails} onClick={(e) => e.stopPropagation()}>
             <div className="sheet-bar">
               {isMobile && (
-                <button className="sheet-back" onClick={closeSheet} aria-label="返回清單">
-                  ← 返回
+                <button className="sheet-back" onClick={closeSheet} aria-label={shared.backLabel}>
+                  {shared.back}
                 </button>
               )}
               <span className="sheet-title">{decodeHtml(selected.title)}</span>
               {!isMobile && (
-                <button className="sheet-back" onClick={closeSheet} aria-label="關閉">
-                  <Icon name="close" size={16} /> 關閉
+                <button className="sheet-back" onClick={closeSheet} aria-label={shared.close}>
+                  <Icon name="close" size={16} /> {shared.close}
                 </button>
               )}
             </div>
             <div className="sheet-body">
-              <Suspense fallback={<div className="empty">載入中…</div>}>
+              <Suspense fallback={<div className="empty">{shared.loading}</div>}>
                 <Detail video={selected} />
               </Suspense>
             </div>
@@ -502,12 +486,12 @@ export function FindSongsPage({
       {/* 歌名在網址上：去看條款再按上一頁回來，還是問同一首 */}
       {asking && (
         <div className="modal-backdrop" onClick={cancel}>
-          <div className="modal" role="dialog" aria-modal="true" aria-label="使用前請先同意" onClick={(e) => e.stopPropagation()}>
-            <SearchConsentBody query={query} lead={`${config.siteName} 使用 YouTube API 服務搜尋影片。`} />
+          <div className="modal" role="dialog" aria-modal="true" aria-label={shared.consentLabel} onClick={(e) => e.stopPropagation()}>
+            <SearchConsentBody query={query} lead={shared.consentSongs(config.siteName)} />
             <div className="actions">
-              <button onClick={cancel}>取消</button>
+              <button onClick={cancel}>{shared.cancel}</button>
               <button className="primary" onClick={agree}>
-                我同意，開始搜尋
+                {shared.agree}
               </button>
             </div>
           </div>

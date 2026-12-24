@@ -1,3 +1,5 @@
+import { useMessages } from '../../i18n';
+import { homeMessages } from '../home.messages';
 import { demoNotes } from '@arpeglow/midi-core/demoNotes';
 import { pianoFingering } from '@arpeglow/midi-core/pianoFingering';
 import { Bar, Glyph, Lines, Sheet } from './engrave';
@@ -37,9 +39,10 @@ const degree = (pitch: number) => Math.floor(pitch / 12) * 7 + DEGREE[pitch % 12
 export const yOf = (n: ArtNote) => (n.left ? BASS + 4 - (degree(n.pitch) - degree(43)) / 2 : TREBLE + 4 - (degree(n.pitch) - degree(64)) / 2);
 
 export default function PianoScore({ barsPerLine, lines }: { barsPerLine: number; lines: number }) {
+  const t = useMessages(homeMessages);
   const w = scoreWidth(barsPerLine);
   return (
-    <Sheet w={w} h={scoreHeight(lines)} label="示範曲〈歡樂頌〉的大譜表：右手旋律、左手和弦，附指法">
+    <Sheet w={w} h={scoreHeight(lines)} label={t.score}>
       {Array.from({ length: lines }, (_, l) => {
         const first = l * barsPerLine;
         // 最後一行可能不滿：小節拉寬，不畫空的小節

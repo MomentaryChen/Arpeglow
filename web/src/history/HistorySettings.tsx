@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react';
+import { useMessages } from '../i18n';
 import { historyStore, isHistoryEnabled, onHistoryChange } from './historyStore';
+import { historyMessages } from './messages';
 import './history.css';
 
 /**
  * 瀏覽紀錄的設定（隱私權政策頁，沒登入也找得到）：開關與「清除瀏覽紀錄」。關閉 = 清除全部並停止記錄（§8）。
  */
 export function HistorySettings() {
+  const t = useMessages(historyMessages);
   const [on, setOn] = useState(isHistoryEnabled);
   const [count, setCount] = useState<number | null>(null);
-  const [note, setNote] = useState<string | null>(null);
+  const [note, setNote] = useState<'on' | 'off' | 'cleared' | null>(null);
 
   // 從「最近看過」的「設定」連過來（/privacy#history）：捲到這一段
   useEffect(() => {
@@ -34,29 +37,29 @@ export function HistorySettings() {
   }, []);
 
   async function toggle(next: boolean) {
-    if (!next && count && !confirm('關閉瀏覽紀錄會清除目前全部的紀錄（登入時，你其他裝置上的也會一起清除），之後也不再記錄。確定關閉？')) return;
+    if (!next && count && !confirm(t.offConfirm)) return;
     await (await historyStore()).setEnabled(next);
     setOn(next);
-    setNote(next ? '已開啟瀏覽紀錄。' : '已關閉並清除瀏覽紀錄。');
+    setNote(next ? 'on' : 'off');
   }
 
   async function clear() {
-    if (!confirm('清除全部的瀏覽紀錄（最近看過）？\n登入時，你其他裝置上的瀏覽紀錄也會一起清除。')) return;
+    if (!confirm(t.clearConfirm)) return;
     await (await historyStore()).clear();
-    setNote('已清除瀏覽紀錄。');
+    setNote('cleared');
   }
 
   return (
     <div className="history-settings" data-testid="history-settings">
       <label>
-        <input type="checkbox" checked={on} onChange={(e) => void toggle(e.target.checked)} /> 記錄「最近看過」
+        <input type="checkbox" checked={on} onChange={(e) => void toggle(e.target.checked)} /> {t.keep}
       </label>
       <button type="button" onClick={() => void clear()} disabled={!count}>
-        清除瀏覽紀錄{count ? `（${count} 筆）` : ''}
+        {t.clearCount(count ?? 0)}
       </button>
       {note && (
         <span className="muted small" role="status">
-          {note}
+          {t.notes[note]}
         </span>
       )}
     </div>

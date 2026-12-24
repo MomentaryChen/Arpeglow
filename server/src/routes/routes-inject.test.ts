@@ -189,6 +189,7 @@ test('POST /api/reports：限流在驗證之前，格式錯誤的檢舉也計次
   const r = await post(app, '/api/reports', {});
   assert.equal(r.status, 429);
   assert.equal(r.body.error, 'RATE_LIMITED');
+  assert.equal(r.body.detail, 'RATE_LIMITED_REPORT');
   assert.equal(r.body.message, '檢舉次數太多，請稍後再試');
   assert.equal(r.headers['retry-after'], String(r.body.retryAfterSec));
 });
@@ -278,6 +279,11 @@ test('以前用 dbError 的路由：錯誤對應與以前相同（未預期錯�
     [new Error('YOUTUBE_API_KEY_MISSING'), 503, { error: 'YOUTUBE_API_KEY_MISSING' }],
     [new YouTubeError(500, 'API_KEY_INVALID', 'bad key'), 500, { error: 'API_KEY_INVALID', message: 'bad key' }],
     [new YouTubeError(429, 'QUOTA_EXCEEDED', 'quota'), 429, { error: 'QUOTA_EXCEEDED', message: 'quota' }],
+    [
+      new YouTubeError(429, 'QUOTA_EXCEEDED', 'quota', { detail: 'YOUTUBE_QUOTA_EXCEEDED', params: { n: 1 } }),
+      429,
+      { error: 'QUOTA_EXCEEDED', detail: 'YOUTUBE_QUOTA_EXCEEDED', params: { n: 1 }, message: 'quota' },
+    ],
     [new Error('boom'), 500, { error: 'INTERNAL' }],
   ];
   for (const [err, status, expected] of cases) {
