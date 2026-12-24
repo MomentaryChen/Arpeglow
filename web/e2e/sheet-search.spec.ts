@@ -250,6 +250,7 @@ test('匯入說明裡的和弦 → 預覽 → 存起來開始練', async ({ page
   await expect(pv.getByText('移調夾')).toBeVisible();
   await expect(pv).toContainText('來源：desc1 吉他教室 YouTube');
   await expect(pv).toContainText('只存在這台裝置');
+  await expect(pv.getByTestId('fs-chord-check')).toHaveCount(0);
   await expect(pv).toContainText('只使用你有權使用的譜');
   await expectNoMidi(page);
   if (SHOTS) {
@@ -281,6 +282,33 @@ test('匯入：存起來先編輯', async ({ page }) => {
   await page.getByTestId('fs-import-preview').getByRole('button', { name: '存起來，先編輯' }).click();
   await expect(page).toHaveURL(/\/chords\/edit\?id=/);
   await expect(page.locator('textarea').first()).toHaveValue(/\{c: 來源：desc1 吉他教室 YouTube\}/);
+});
+
+test('匯入預覽：和弦可能不對時說有幾個，可以直接到編輯頁檢查', async ({ page }) => {
+  const line = (chords: string) => chords.split(' ').map((c) => `[${c}]啦啦`).join('');
+  const text = [line('C G Am F'), line('C G Am F'), line('C G Am F'), line('C G A F'), line('C Xyz F C')].join('\n');
+  await mockApi(page, { chords: (route) => route.fulfill({ json: { ...CHORDS, text } }) });
+  await page.goto('/chords/find?q=%E6%99%B4%E5%A4%A9');
+  await cards(page).nth(1).click();
+  await page.getByRole('button', { name: '匯入練習' }).click();
+  const note = page.getByTestId('fs-chord-check');
+  await expect(note).toContainText('有 2 個和弦可能不對');
+  if (SHOTS) {
+    for (const theme of ['light', 'dark'])
+      for (const instrument of ['guitar', 'ukulele'])
+        for (const [width, height] of [[1280, 800], [820, 1180], [375, 812], [844, 390]]) {
+          await page.setViewportSize({ width, height });
+          await page.evaluate(([t, i]) => {
+            document.documentElement.dataset.theme = t;
+            document.querySelector<HTMLElement>('.app')!.dataset.instrument = i;
+          }, [theme, instrument]);
+          await page.waitForTimeout(250);
+          await page.screenshot({ path: `${SHOTS}/4-import-${instrument}-${theme}-${width}.png` });
+        }
+  }
+  await page.getByTestId('fs-import-preview').getByRole('button', { name: '存起來，先編輯' }).click();
+  await expect(page).toHaveURL(/\/chords\/edit\?id=/);
+  await expect(page.getByTestId('sheet-check-checks')).toContainText('「A」可能是「Am」');
 });
 
 test('匯入：說明裡其實沒有和弦（NO_CHORDS）、配額用完', async ({ page }) => {

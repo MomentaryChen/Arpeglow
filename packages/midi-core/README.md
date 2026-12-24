@@ -36,6 +36,10 @@ Imported per module, e.g. `import { Practice } from '@arpeglow/midi-core/practic
 | `pluckDsp` | Karplus–Strong guitar / ukulele synthesis, pure computation |
 | `audioTypes` | The structural Web Audio types `stringVoice` and `strummer` use (the browser's `AudioContext` and react-native-audio-api both fit) |
 | `sheetText` | Chord sheet text helpers: transpose, summary, preview lines, titles, file names |
+| `chordTokens` | Where each chord sits in the sheet's source text, and text edits that change only those characters |
+| `chordKey` | Key estimate from a list of chords (borrowed chords, minor keys; says nothing when unclear) |
+| `sheetCheck` | Automatic chord sheet check: findings with place, explanation and optional fix |
+| `chordCorrection` | AI correction of a chord sheet: lyric-free prompt, reply validation, applying edits |
 | `chordSheetStore` | "My chord sheets": record shape, `SheetStore` over an injected `SheetBackend`, in-memory and JSON-file backends |
 
 Browser-only counterparts stay in `web/src/transcribe/`: `midiAccess.ts` (Web MIDI access, the shared `midiHub()`), `songStore.ts` (IndexedDB store, the shared `songLibrary()`); in `web/src/chords/`, `sheetStore.ts` (IndexedDB chord sheet backend, the shared `sheetStore()`) and `playEngine.ts` (the play-along's `AudioContext` and timers). The mobile app keeps its own `playEngine.ts` and gives `JsonSheetBackend` a file from expo-file-system.

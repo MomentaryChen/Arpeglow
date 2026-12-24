@@ -1,0 +1,60 @@
+/* 編輯頁預覽下面的「檢查」與 AI 校正。只用 scoreTokens.css 的 --sc-*：
+   紅（練這裡）、藍（下一個）、綠（彈對）都有別的意思，這裡只用墨色、線和樂器色 */
+.sheet-check { margin-top: 12px; border: 1px solid var(--sc-rule); border-left: 4px solid var(--sc-inst); background: var(--sc-paper); color: var(--sc-ink); font-size: 14px; line-height: 1.65; }
+.sheet-check > summary { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 4px 12px; cursor: pointer; list-style: none; }
+.sheet-check > summary::-webkit-details-marker { display: none; }
+.sheet-check > summary strong { font-size: 15px; }
+.chk-arrow { display: inline-flex; margin-left: auto; }
+.sheet-check[open] > summary .chk-arrow { transform: rotate(180deg); }
+.chk-body { padding: 0 14px 14px; }
+:where(.sheet-check) p { margin: 0; }
+.chk-body > * + * { margin-top: 12px; }
+
+.chk-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--sc-rule); }
+.chk-list li { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; padding: 8px 0; border-bottom: 1px solid var(--sc-ghost); }
+.chk-text { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+.chk-title { display: flex; align-items: center; flex-wrap: wrap; gap: 0 10px; }
+.chk-title strong { font-size: 15px; }
+.chk-place { min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--sc-ink); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.chk-hints { border-top: 0; color: var(--sc-ink2); }
+.chk-hints .chk-title { color: var(--sc-ink); }
+.chk-hints .chk-title strong { font-size: 14px; }
+.chk-note { color: var(--sc-ink2); }
+.chk-undo { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 6px 12px; background: var(--sc-hl); }
+
+.chk-ai { padding-top: 12px; border-top: 1px solid var(--sc-rule); }
+.chk-ai > * + *, .chk-form > * + *, .chk-review > * + * { margin-top: 10px; }
+.chk-ai h3 { margin: 0; font-size: 16px; }
+.chk-ai a { color: var(--sc-ink); }
+.chk-sent summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.chk-sent pre { max-height: 220px; margin: 0; padding: 10px 12px; overflow: auto; background: var(--sc-sheet2); color: var(--sc-ink); font-size: 13px; line-height: 1.5; }
+.chk-modes { display: flex; border: 1px solid var(--sc-rule); }
+.chk-modes label { position: relative; display: flex; flex: 1; align-items: center; justify-content: center; min-height: 46px; padding: 4px 10px; font-weight: 600; line-height: 1.3; text-align: center; cursor: pointer; }
+.chk-modes label + label { border-left: 1px solid var(--sc-rule); }
+.chk-modes label:has(input:checked) { background: var(--sc-inst); color: var(--sc-onhead); }
+.chk-modes label:has(input:focus-visible) { outline: 3px solid var(--sc-blue); outline-offset: 2px; z-index: 1; }
+.chk-modes input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+
+.chk-field { display: grid; gap: 4px; font-weight: 600; }
+.chk-field textarea {
+  box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--sc-rule); border-radius: 0;
+  background: var(--sc-paper); color: var(--sc-ink); font: 400 14px/1.5 ui-monospace, Menlo, Consolas, monospace; resize: vertical;
+}
+.chk-tick { display: flex; flex: 1; align-items: flex-start; gap: 10px; min-height: 44px; box-sizing: border-box; padding: 6px 0; cursor: pointer; }
+.chk-tick > input { flex: none; width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--sc-inst); }
+.chk-change strong { font-size: 16px; }
+.chk-reason { display: block; overflow-wrap: anywhere; color: var(--sc-ink2); }
+/* 服務、模型、key 的欄位和轉譜頁共用（AiServiceFields），勾選框的樣子在轉譜頁的樣式裡，這裡補上 */
+.chk-ai .check { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 4px 10px; min-height: 44px; font-size: 14px; cursor: pointer; }
+.chk-ai .check input { flex: none; width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--sc-inst); }
+.chk-ai .small { font-size: 14px; }
+.chk-ai .muted { color: var(--sc-ink2); }
+.chk-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.chk-review { padding-top: 12px; border-top: 1px solid var(--sc-rule); }
+.chk-many, .chk-error { padding: 10px 12px; border: 1px solid var(--sc-rule); background: var(--sc-hl); }
+
+/* 桌面：預覽讓出位置，檢查的標題不用捲就看得到；太高時不能黏在上面，不然下半部捲不到 */
+@media (min-width: 861px) {
+  .preview-pane:has(> .sheet-check) { position: static; }
+  .preview-pane:has(> .sheet-check) .sheet-preview { max-height: 380px; }
+}

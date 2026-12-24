@@ -14,6 +14,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `/midi` lists the demo and My songs, opens a MIDI file and links to the full library. The back button still goes one step back after switching.
   - `/chords/play` lists your chord sheets and the demo songs. Before, changing songs meant going back to `/chords`.
   - A search box appears when there are more than eight songs.
+- **Chord sheets are checked while you edit them** (`/chords/edit`, guitar and ukulele). 「檢查」 (check) under the preview runs in the browser, without AI or network.
+  - It points out chords that are probably missing or have an extra "m" (one or two `E` in a song in G that uses `Em7` everywhere else), chords the site cannot read, and a repeat written as a comment (`x2`) that would be played once. Most have a one-tap fix that can be undone.
+  - Missing key, tempo and section labels are gentle hints. Borrowed chords, secondary dominants and key changes are left alone; when unsure it says nothing.
+  - The import preview on `/chords/find` says how many chords look wrong before you save.
+- **Correct a chord sheet with your own AI**, from the same panel, with an API key or by copying the prompt. Each suggestion shows the line, before and after, and a reason; nothing changes until you apply the ticked ones, and it can be undone.
+  - **Lyrics are never sent**, nor the title, artist or comments: only chords, bars, common section names, key, capo, tempo and instrument. The panel shows the exact data.
+  - The AI cannot hear the song. How good its suggestions are has not been measured.
 - **Try a transcription without a file of your own.** 「用範例試試」 (try an example) on `/transcribe` downloads a short clip for the current instrument and transcribes it: Ode to Joy on piano (17 s) or guitar (9 s), Twinkle Twinkle on ukulele (9 s). The clips are 110–205 kB, are downloaded only when the button is pressed, and are rendered from the site's own sounds by `web/scripts/example-audio.ts`.
 - **Correct a transcription with your own AI (advanced).** 「AI 校正」 (AI correction) on `/transcribe` suggests notes to delete and weakly heard notes to add. You see every suggestion, listen before and after, tick the ones you want and can undo.
   - **With an API key** for Claude, ChatGPT (OpenAI), Gemini, Grok, OpenRouter, Alibaba Cloud Bailian (GLM and Qwen, for mainland China) or DeepSeek, the browser calls the AI service directly. The key never reaches our server and is forgotten on reload unless 「記住這把 key」 (remember this key) is ticked. Keys from Zhipu itself do not work, because Zhipu does not allow calls from web pages; the page says so.
@@ -46,6 +53,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The key shown in the chord sheet editor is no longer the first chord.** Without a `{key}` it is estimated from all chords (「可能是 G 調」, probably G; both keys when G and E minor fit equally) or said to be unclear; a sheet starting on Em7 used to say 「Em7 調」.
 - **Player controls use the instrument colour.** The play button, seek bar and volume slider on `/transcribe` and in the full score were green, the colour that means a correct note while practising.
 - **Audio to MIDI (`/transcribe`) is three steps instead of one long page.** The browser's Back button goes back one step.
   - **「選音檔」 (choose audio)** has the file, the example and the YouTube recording. Going back to it keeps the last result until you choose another file.
