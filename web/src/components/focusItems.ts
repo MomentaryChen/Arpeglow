@@ -4,6 +4,7 @@
  */
 import { useEffect, useState } from 'react';
 import { demoChordSong } from '@arpeglow/midi-core/demoChordSongs';
+import { DEMO_SONG_KEY, DEMO_TITLE } from '@arpeglow/midi-core/demoSongKey';
 import type { PracticeInstrument } from '@arpeglow/midi-core/practiceDays';
 import {
   changeLevel,
@@ -158,11 +159,7 @@ async function findSongs(keys: ReadonlySet<string>, tab: boolean, synced: boolea
       if (keys.has(key) && !out.has(key)) out.set(key, { title: plain(f.name), href: `/tab?file=${encodeURIComponent(f.id)}` });
     }
   }
-  if (out.size < keys.size) {
-    const [{ Midi }, { DEMO_NAME, demoMidiBytes }] = await Promise.all([import('@tonejs/midi'), import('@arpeglow/midi-core/demoSong')]);
-    const key = hashBytes(demoMidiBytes(Midi));
-    if (keys.has(key) && !out.has(key)) out.set(key, { title: plain(DEMO_NAME), href: `${page}?demo=1` });
-  }
+  if (keys.has(DEMO_SONG_KEY) && !out.has(DEMO_SONG_KEY)) out.set(DEMO_SONG_KEY, { title: DEMO_TITLE, href: `${page}?demo=1` });
   return out;
 }
 

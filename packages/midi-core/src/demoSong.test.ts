@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { describe, test } from 'node:test';
 import type { Midi as MidiType } from '@tonejs/midi';
 import { DEMO_NAME, demoMidiBytes, demoNotes, demoSong } from './demoSong.ts';
+import { DEMO_SONG_KEY, DEMO_TITLE } from './demoSongKey.ts';
 import { displayFifths } from './noteNames.ts';
 import { hashBytes } from './songKey.ts';
 
@@ -37,4 +38,9 @@ describe('demoSong', () => {
   test('檔案內容不變：雜湊是練習紀錄的 key，變了舊紀錄就對不上', () => {
     assert.equal(hashBytes(demoMidiBytes(Midi)), 'e94b828fdefccd3ca5a69ab3fdbc113f');
   });
+});
+
+test('demoSongKey.ts holds the real key and name of the demo', () => {
+  assert.equal(DEMO_SONG_KEY, hashBytes(demoMidiBytes(Midi)));
+  assert.equal(DEMO_TITLE, DEMO_NAME);
 });
