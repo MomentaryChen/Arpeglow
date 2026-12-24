@@ -96,7 +96,7 @@ export function SheetCheckPanel({ text, check, instrument, undo, onChange, onLoc
             </ul>
           </section>
         )}
-        <p className="chk-note">自動檢查只看和弦和寫法，聽不到歌曲。沒有列出來的也可能是錯的，請邊彈邊聽。</p>
+        <p className="chk-note">自動檢查只看和弦、字數和寫法，聽不到歌曲。沒有列出來的也可能是錯的，請邊彈邊聽。</p>
         {ai ? (
           <Suspense fallback={<p role="status">載入中…</p>}>
             <ChordAiPanel text={text} instrument={instrument} onApply={(next, label) => onChange(next, label, true)} />

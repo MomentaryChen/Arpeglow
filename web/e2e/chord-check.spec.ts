@@ -268,3 +268,38 @@ test.describe('截圖（只在設定 CHECK_SHOTS 時）', () => {
           await shot('3-ai');
         });
 });
+
+test('拍數建議：字少的一對和弦一鍵改成各 2 拍、還原；AI 也能建議拍數，不送歌詞', async ({ page }) => {
+  await openEditor(page);
+  const w = (n: number) => '啦'.repeat(n);
+  const chorus = `{key: G}\n[G]${w(6)}[Em7]${w(7)}[C]${w(3)}[D]${w(3)}[G]${w(5)}\n[B]${w(6)}[Em]${w(6)}[C]${w(7)}[Dsus4]${w(4)}[D]${w(4)}`;
+  const marked = chorus.replace(/\[(C|D)\](啦{3})(?=\[)/g, '[$1:2]$2').replace('[Dsus4]', '[Dsus4:2]').replace(/\[D\](啦{4})$/, '[D:2]$1');
+  await box(page).fill(chorus);
+  await expect(checks(page)).toHaveCount(1);
+  await expect(checks(page)).toContainText('從 10 小節變成 8 小節');
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/beats-hint.png`, fullPage: true });
+  await page.getByRole('button', { name: '改成各 2 拍' }).click();
+  await expect(box(page)).toHaveValue(marked);
+  await expect(page.getByTestId('sheet-check-checks')).toHaveCount(0);
+  await page.getByRole('button', { name: '還原' }).click();
+  await expect(box(page)).toHaveValue(chorus);
+
+  await page.getByRole('button', { name: '用自己的 AI 再檢查一次' }).click();
+  await page.getByRole('radio', { name: '複製 prompt 到自己的 AI' }).check();
+  await page.getByText('看會送出的和弦資料').click();
+  const payload = page.getByTestId('chord-ai-payload');
+  await expect(payload).toContainText('2:C (3)');
+  await expect(payload).not.toContainText('啦');
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = async (t: string) => void ((window as unknown as { copied: string }).copied = t);
+  });
+  await page.getByRole('button', { name: '複製 prompt', exact: true }).click();
+  const prompt = await page.evaluate(() => (window as unknown as { copied: string }).copied);
+  const id = /"sheet":"([0-9a-f]{8})"/.exec(prompt)![1];
+  const edits = [{ index: 2, from: 'C', to: 'C', beats: 2, reason: '字少' }, { index: 3, from: 'D', to: 'D', beats: 2, reason: '字少' }];
+  await page.getByRole('textbox', { name: '把 AI 的整則回覆貼回來' }).fill(JSON.stringify({ version: 1, sheet: id, edits }));
+  await page.getByRole('button', { name: '讀取回覆' }).click();
+  await expect(review(page).getByRole('listitem').first()).toContainText('C → 2 拍');
+  await page.getByRole('button', { name: '套用勾選的 2 項' }).click();
+  await expect(box(page)).toHaveValue(chorus.replace(/\[(C|D)\](啦{3})(?=\[)/g, '[$1:2]$2'));
+});

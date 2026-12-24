@@ -8,9 +8,10 @@ import { parseChord, spellChord, normalizeChord, mod12, pitchClassName, type Cho
 import { chordTones, estimateKey, majorScale, thirdOf, type KeyGuess } from './chordKey';
 import { tokenizeSheet, type TextEdit, type TokenizedSheet } from './chordTokens';
 import { sheetBlocks } from './chordSheet';
+import { halfBarHints } from './chordBeats';
 import { DEFAULT_TEMPO } from './playAlong';
 
-export type FindingKind = 'quality' | 'invalid' | 'repeat' | 'key' | 'tempo' | 'sections';
+export type FindingKind = 'quality' | 'invalid' | 'repeat' | 'beats' | 'key' | 'tempo' | 'sections';
 
 export interface Finding {
   /** 同一份譜裡不重複，當 React key 用 */
@@ -35,7 +36,7 @@ export function checkSheet(text: string): SheetCheck {
   const t = tokenizeSheet(text);
   const guess = estimateKey(t.tokens.filter((x) => !x.invalid).map((x) => x.chord));
   const chords = [...invalidChords(t), ...suspiciousQuality(t, guess)];
-  const checks = [...chords, ...repeats(text, t)].sort((a, b) => a.place!.start - b.place!.start);
+  const checks = [...chords, ...repeats(text, t), ...halfBars(t)].sort((a, b) => a.place!.start - b.place!.start);
   return {
     findings: [...checks, ...missingInfo(text, t, guess)],
     chordWarnings: chords.length,
@@ -215,6 +216,20 @@ function repeats(text: string, { sheet, ranges }: TokenizedSheet): Finding[] {
       },
     ];
   });
+}
+
+// ───────────────────────── 半小節的和弦 ─────────────────────────
+
+function halfBars(t: TokenizedSheet): Finding[] {
+  return halfBarHints(t).map(({ tokens, beats, barsBefore, barsAfter }) => ({
+    id: `beats:${tokens[0].index}`,
+    kind: 'beats',
+    level: 'check',
+    place: at(tokens[0]),
+    title: `「${tokens.map((x) => x.chord).join('、')}」可能各只有 ${beats} 拍`,
+    detail: `這幾個和弦唱的字比同一段其他和弦少，可能是兩個合成一小節。改了之後這一段從 ${barsBefore} 小節變成 ${barsAfter} 小節。這是用字數猜的，請跟著歌曲數拍子確認。`,
+    fix: { label: `改成各 ${beats} 拍`, edits: tokens.map((x) => ({ start: x.end, end: x.end, text: `:${beats}` })) },
+  }));
 }
 
 // ───────────────────────── 缺少的資訊 ─────────────────────────
