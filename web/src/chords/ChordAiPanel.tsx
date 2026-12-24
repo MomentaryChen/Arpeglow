@@ -15,7 +15,7 @@ import type { SheetInstrument } from '@arpeglow/midi-core/chordSheetStore';
 import { AI_ERROR_TEXT, AiError, askAi } from '../transcribe/aiProviders';
 import AiServiceFields, { useAiService } from '../transcribe/AiServiceFields';
 
-/** 想改的和弦超過這個比例，就先不勾選 */
+/** 想換掉的和弦（不算只改拍數的）超過這個比例，就先不勾選 */
 const MANY = 0.2;
 
 const REPLY_ERROR_TEXT: Record<ChordReplyError, string> = {
@@ -52,7 +52,7 @@ export default function ChordAiPanel({ text, instrument, onApply }: { text: stri
   return (
     <section className="chk-ai" aria-label="AI 校正">
       <h3>AI 校正</h3>
-      <p>用你自己的 AI 再看一次和弦。AI 聽不到這首歌，只能從和弦的前後關係猜，也會猜錯，所以套用之前請自己彈彈看、聽聽看。</p>
+      <p>用你自己的 AI 再看一次和弦與拍數。AI 聽不到這首歌，只能從和弦的前後關係和字數猜，也會猜錯，所以套用之前請自己彈彈看、聽聽看。</p>
       {!input ? (
         <p role="status">還沒有看得懂的和弦，先寫幾個和弦再來。</p>
       ) : input.tokens.length > MAX_CHORDS ? (
@@ -60,7 +60,7 @@ export default function ChordAiPanel({ text, instrument, onApply }: { text: stri
       ) : (
         <>
           <p>
-            <strong>不會送出歌詞</strong>，也不送歌名、演出者和註解。只送和弦、小節、段落、調、移調夾、速度和樂器。
+            <strong>不會送出歌詞</strong>，也不送歌名、演出者和註解。只送和弦、每個和弦唱幾個字（只有數字）、拍數、小節、段落、調、移調夾、速度、拍號和樂器。
           </p>
           <details className="chk-sent">
             <summary>看會送出的和弦資料</summary>
@@ -115,7 +115,8 @@ function Review({ input, result, picks, setPicks, onApply, onDiscard }: ReviewPr
   useEffect(() => {
     ref.current?.scrollIntoView({ block: 'center' });
   }, [result]);
-  const many = edits.length > 3 && edits.length > input.tokens.length * MANY;
+  const swaps = edits.filter((e) => e.to !== e.from).length;
+  const many = swaps > 3 && swaps > input.tokens.length * MANY;
   const isOn = (e: ChordEdit) => picks.get(e.index) ?? !many;
   const chosen = edits.filter(isOn);
   return (
@@ -134,7 +135,8 @@ function Review({ input, result, picks, setPicks, onApply, onDiscard }: ReviewPr
                   <input type="checkbox" checked={isOn(e)} onChange={(ev) => setPicks(new Map([...picks, [e.index, ev.target.checked]]))} />
                   <span>
                     <span className="chk-change">
-                      第 {input.tokens[e.index].lineNo} 行 <strong>{e.from}</strong> → <strong>{e.to}</strong>
+                      第 {input.tokens[e.index].lineNo} 行 <strong>{e.from}</strong> →{' '}
+                      <strong>{[e.to !== e.from && e.to, e.beats !== undefined && `${e.beats} 拍`].filter(Boolean).join('・')}</strong>
                     </span>
                     {e.reason && <span className="chk-reason">{e.reason}</span>}
                   </span>

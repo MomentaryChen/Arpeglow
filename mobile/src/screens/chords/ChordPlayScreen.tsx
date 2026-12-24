@@ -28,6 +28,8 @@ import {
   parseSettings,
   prepareSheet,
   rebeatBlock,
+  rebeatChord,
+  type Rebeat,
   SETTINGS_KEY,
   sheetCapo,
   soundingKey,
@@ -302,8 +304,16 @@ export function ChordPlayScreen({ source, initialListen, onBack }: { source: Pla
   const changeBlockBeats = (n: number) => {
     if (source.kind !== 'sheet' || beatsLine < 0) return;
     // 拍數變了，後面的和弦都會移位：回到這一行的開頭（rebeatBlock 算好新的原文跟要跳的拍）
-    const r = rebeatBlock(text, beatsLine, n);
-    if (!r) return;
+    applyRebeat(rebeatBlock(text, beatsLine, n));
+  };
+  // 這一行的每個和弦各幾拍：同一行裡長短不一樣（副歌常見）時，一個一個改
+  const lineChords = curBlockBeats === null ? [] : events.filter((e) => e.line === beatsLine);
+  const cycleChordBeats = (segment: number, beats: number) => {
+    const all = blockBeatChoices(beatsPerBar, beats);
+    if (source.kind === 'sheet') applyRebeat(rebeatChord(text, beatsLine, segment, all[(all.indexOf(beats) + 1) % all.length]));
+  };
+  const applyRebeat = (r: Rebeat | null) => {
+    if (!r || source.kind !== 'sheet') return;
     if (engine.playing || playing) pause();
     if (loop) setLoop(null);
     setText(r.text);
@@ -406,6 +416,20 @@ export function ChordPlayScreen({ source, initialListen, onBack }: { source: Pla
             {beatsError ??
               (curBlockBeats === null ? '這一段是用小節線寫的，拍數照小節線' : '改的是現在這一段（用空行或段落標題分段），點譜上的和弦可以換段')}
           </Text>
+          {lineChords.length > 0 && (
+            <View style={styles.row}>
+              <Text style={styles.fieldLabel}>這一行各別的和弦</Text>
+              {lineChords.map((e, i) => (
+                <Button
+                  key={e.segment}
+                  label={`${e.chord} ${e.beats} 拍`}
+                  onPress={() => cycleChordBeats(e.segment, e.beats)}
+                  style={styles.choice}
+                  accessibilityLabel={`第 ${i + 1} 個和弦 ${e.chord}，${e.beats} 拍，按一下換拍數`}
+                />
+              ))}
+            </View>
+          )}
         </View>
       )}
     </View>

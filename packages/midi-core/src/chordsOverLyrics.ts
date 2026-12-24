@@ -39,7 +39,7 @@
  * 給「不需要整份轉換」的譜（已經是行內和弦、或只有小節行）在匯入時用。
  */
 import { isChordName } from './chords';
-import { parseChordSheet } from './chordSheet';
+import { parseChordSheet, splitChordBeats } from './chordSheet';
 
 // ───────────────────────── 欄寬 ─────────────────────────
 
@@ -434,7 +434,7 @@ function isCleanBarLine(line: string): boolean {
 function hasInlineChords(text: string): boolean {
   const re = /\[([^\]\n]+)\]/g;
   let m: RegExpExecArray | null;
-  while ((m = re.exec(text))) if (isChordName(m[1])) return true;
+  while ((m = re.exec(text))) if (isChordName(splitChordBeats(m[1]).chord)) return true;
   return false;
 }
 

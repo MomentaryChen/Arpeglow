@@ -2,7 +2,7 @@
  * 和弦譜原文的小工具（純邏輯，不碰 DOM）：在原文上移調、整理摘要、逐行解析給預覽用、檔名與時間格式。
  */
 import { keyNamePrefersFlats, parseChord, transposeChord } from './chords';
-import { parseChordSheet, parseWithSources, sheetChords, type SheetLine, type SheetMeta } from './chordSheet';
+import { parseChordSheet, parseWithSources, sheetChords, splitChordBeats, type SheetLine, type SheetMeta } from './chordSheet';
 
 const splitLines = (text: string) => text.replace(/\r\n?/g, '\n').split('\n');
 
@@ -75,8 +75,9 @@ export function transposeText(text: string, semitones: number): string {
       }
       if (line.kind === 'lyrics') {
         return raw.replace(/\[([^\]]*)\]/g, (all, inner: string) => {
-          const moved = move(inner.trim());
-          return moved ? `[${moved}]` : all;
+          const { chord, beats } = splitChordBeats(inner);
+          const moved = move(chord);
+          return moved ? `[${moved}${beats !== undefined ? `:${beats}` : ''}]` : all;
         });
       }
       if (line.kind === 'bars') {

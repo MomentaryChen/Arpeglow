@@ -35,7 +35,7 @@ export const SheetView = memo(function SheetView({ sheet, events, activeLine, ac
         className={`cp-chord${s.invalid ? ' is-invalid' : ''}${line === activeLine && k === activeSegment ? ' is-now' : ''}${looped ? ' is-loop' : ''}`}
         data-ev={i}
       >
-        <span className="cp-chord-name">{s.chord ?? ' '}</span>
+        <span className="cp-chord-name">{s.chord ?? ' '}{s.beats !== undefined && <small className="cp-chord-beats">{s.beats} 拍</small>}</span>
         {v && <VerdictMark verdict={v} />}
       </span>
     );

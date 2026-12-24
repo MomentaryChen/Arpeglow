@@ -18,6 +18,7 @@ import {
   MIN_TEMPO,
   prepareSheet,
   rebeatBlock,
+  rebeatChord,
   sheetCapo,
   soundingKey,
   strumArrows,
@@ -26,6 +27,7 @@ import {
   transposeText,
   type Loop,
   type Phase,
+  type Rebeat,
 } from '@arpeglow/midi-core/playAlong';
 import { PlayEngine } from './playEngine';
 import type { StrumSong } from '@arpeglow/midi-core/strummer';
@@ -612,8 +614,15 @@ function Player({ source, initialListen, onSwitch }: { source: PlayableSource; i
   const changeBlockBeats = (n: number) => {
     if (source.kind !== 'sheet' || beatsLine < 0) return;
     // 拍數變了，後面的和弦都會移位：回到這一行的開頭（rebeatBlock 算好新的原文跟要跳的拍）
-    const r = rebeatBlock(text, beatsLine, n);
-    if (!r) return;
+    applyRebeat(rebeatBlock(text, beatsLine, n));
+  };
+  // 這一行的每個和弦各幾拍：同一行裡長短不一樣（副歌常見）時，一個一個改
+  const lineChords = curBlockBeats === null ? [] : events.filter((e) => e.line === beatsLine);
+  const changeChordBeats = (segment: number, n: number) => {
+    if (source.kind === 'sheet') applyRebeat(rebeatChord(text, beatsLine, segment, n));
+  };
+  const applyRebeat = (r: Rebeat | null) => {
+    if (!r || source.kind !== 'sheet') return;
     const next = r.text;
     if (engine.playing || playing) pause();
     if (loop) setLoop(null);
@@ -819,6 +828,31 @@ function Player({ source, initialListen, onSwitch }: { source: PlayableSource; i
                 : '改的是現在這一段（用空行或段落標題分段），點譜上的一行可以換段')}
           </small>
         </label>
+      )}
+      {source.kind === 'sheet' && lineChords.length > 0 && (
+        <div className="cp-field" role="group" aria-labelledby="cp-line-beats-label" data-testid="cp-line-beats">
+          <span className="cp-field-label" id="cp-line-beats-label">這一行各別的和弦</span>
+          <div className="cp-line-beats">
+            {lineChords.map((e, i) => (
+              <label key={e.segment}>
+                <span>{e.chord}</span>
+                <select
+                  className="cp-select"
+                  aria-label={`第 ${i + 1} 個和弦 ${e.chord} 幾拍`}
+                  value={e.beats}
+                  onChange={(ev) => changeChordBeats(e.segment, Number(ev.target.value))}
+                >
+                  {blockBeatChoices(beatsPerBar, e.beats).map((n) => (
+                    <option key={n} value={n}>
+                      {n} 拍
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+          </div>
+          <small>同一行有的和弦比較短時改這裡，例如兩個和弦合成一小節就各選 {beatsPerBar / 2} 拍</small>
+        </div>
       )}
       <div className="cp-field">
         <span className="cp-field-label" id="cp-inst-label">和弦圖</span>

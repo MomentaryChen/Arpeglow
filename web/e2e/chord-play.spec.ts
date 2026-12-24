@@ -448,3 +448,32 @@ test('示範曲沒有「這一段每個和弦」（不能存）', async ({ page 
   await openSettings(page);
   await expect(page.getByTestId('cp-block-beats')).toHaveCount(0);
 });
+
+test('這一行各別的和弦：副歌的 C、D 各 2 拍，其他不變，存回我的和弦譜', async ({ page }) => {
+  await seedSheet(page, {
+    id: 'e2e-own-beats',
+    title: '混合拍數',
+    text: '[G]第一句[Em7]開頭\n第二[C]句 有兩[D]個 短的[G]和弦\n[Em]第三句',
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  });
+  await page.goto('/chords/play?id=e2e-own-beats');
+  const second = page.locator('[data-line]', { hasText: '有兩' });
+  const third = page.locator('[data-line]', { hasText: '第三句' });
+  await second.click();
+  await openSettings(page);
+  await page.getByLabel('第 1 個和弦 C 幾拍').selectOption('2');
+  await page.getByLabel('第 2 個和弦 D 幾拍').selectOption('2');
+  await expect(page.getByLabel('第 3 個和弦 G 幾拍')).toHaveValue('4');
+  await expect(page.getByTestId('cp-block-beats')).toHaveValue('4');
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/own-beats.png` });
+  await closeDialog(page);
+  await expect(player(page)).toHaveAttribute('data-beat', '8');
+  await expect(page.locator('.cp-chord-beats')).toHaveText(['2 拍', '2 拍']);
+  await third.click();
+  await expect(player(page)).toHaveAttribute('data-beat', '16');
+  await page.reload();
+  await expect(page.locator('.cp-chord-beats')).toHaveText(['2 拍', '2 拍']);
+  await third.click();
+  await expect(player(page)).toHaveAttribute('data-beat', '16');
+});

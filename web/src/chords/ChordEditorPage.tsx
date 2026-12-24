@@ -351,6 +351,10 @@ export function ChordEditorPage({ profile }: { profile: InstrumentProfile }) {
                 <code>{'{beats: 2}'}</code>、副歌前寫 <code>{'{beats: 4}'}</code>。小節行照小節線，不受影響。
               </dd>
               <dt>
+                <code>但偏[C:2]偏 雨漸[D:2]漸</code>
+              </dt>
+              <dd>只改這一個和弦的拍數，寫在和弦後面、用冒號隔開。同一行的和弦長短不一樣時用。</dd>
+              <dt>
                 <code>主歌:</code> <code>副歌：</code> <code>[Chorus]</code> <code>{'{verse}'}</code>
               </dt>
               <dd>段落標籤，單獨一行。</dd>

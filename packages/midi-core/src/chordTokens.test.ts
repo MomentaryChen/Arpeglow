@@ -28,3 +28,11 @@ describe('tokenizeSheet', () => {
     assert.equal(applyTextEdits(text, edits), '| C | Gmaj7 |\r\n[C]啦[Gmaj7][Am]啦\r\n\r\n[Chorus]\r\n[F]啦  \r\n');
   });
 });
+
+test('[C:2]：位置只含和弦名稱，換和弦不會動到拍數', () => {
+  const text = '一[ C:2 ]二[G]三';
+  const [c, g] = tokenizeSheet(text).tokens;
+  assert.equal(text.slice(c.start, c.end), 'C');
+  assert.deepEqual([c.segment, g.segment], [1, 2]);
+  assert.equal(applyTextEdits(text, [{ start: c.start, end: c.end, text: 'Am' }]), '一[ Am:2 ]二[G]三');
+});

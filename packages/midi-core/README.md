@@ -38,6 +38,7 @@ Imported per module, e.g. `import { Practice } from '@arpeglow/midi-core/practic
 | `sheetText` | Chord sheet text helpers: transpose, summary, preview lines, titles, file names |
 | `chordTokens` | Where each chord sits in the sheet's source text, and text edits that change only those characters |
 | `chordKey` | Key estimate from a list of chords (borrowed chords, minor keys; says nothing when unclear) |
+| `chordBeats` | Syllables sung per chord, and which chords probably last half a bar |
 | `sheetCheck` | Automatic chord sheet check: findings with place, explanation and optional fix |
 | `chordCorrection` | AI correction of a chord sheet: lyric-free prompt, reply validation, applying edits |
 | `chordSheetStore` | "My chord sheets": record shape, `SheetStore` over an injected `SheetBackend`, in-memory and JSON-file backends |

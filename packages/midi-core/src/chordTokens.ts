@@ -10,13 +10,15 @@ export interface ChordToken {
   /** 譜上的寫法（去掉前後空白） */
   chord: string;
   invalid: boolean;
-  /** 在原文的 [start, end)，不含方括號與前後空白 */
+  /** 在原文的 [start, end)，不含方括號、前後空白與和弦自己的拍數（`[C:2]` 的 `:2`） */
   start: number;
   end: number;
   /** 原文第幾行（從 1 開始） */
   lineNo: number;
   /** sheet.lines 的索引 */
   line: number;
+  /** 該行 segments 的索引 */
+  segment: number;
   /** 小節行的小節編號（行內，從 0 開始）；歌詞行是 null */
   bar: number | null;
 }
@@ -55,16 +57,14 @@ export function tokenizeSheet(text: string): TokenizedSheet {
     const raw = text.slice(from, to);
     const spots =
       line.kind === 'bars'
-        ? [...raw.matchAll(/[^\s|]+/g)].map((m) => [m.index, m.index + m[0].length])
-        : [...raw.matchAll(/\[([^\]]*)\]/g)].map((m) => {
-            const start = m.index + 1 + (m[1].length - m[1].trimStart().length);
-            return [start, start + m[1].trim().length];
-          });
+        ? [...raw.matchAll(/[^\s|]+/g)].map((m) => m.index)
+        : [...raw.matchAll(/\[([^\]]*)\]/g)].map((m) => m.index + 1 + (m[1].length - m[1].trimStart().length));
     let k = 0;
-    for (const s of line.segments) {
+    for (const [segment, s] of line.segments.entries()) {
       if (s.chord === undefined) continue;
-      const [a, b] = spots[k++];
-      tokens.push({ index: tokens.length, chord: s.chord, invalid: !!s.invalid, start: from + a, end: from + b, lineNo: sheet.sources[i] + 1, line: i, bar: s.bar ?? null });
+      const a = spots[k++];
+      const b = a + s.chord.length;
+      tokens.push({ index: tokens.length, chord: s.chord, invalid: !!s.invalid, start: from + a, end: from + b, lineNo: sheet.sources[i] + 1, line: i, segment, bar: s.bar ?? null });
     }
   });
   return { sheet, tokens, ranges };
