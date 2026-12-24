@@ -1,4 +1,4 @@
-import { demoNotes } from '@arpeglow/midi-core/demoSong';
+import { demoNotes } from '@arpeglow/midi-core/demoNotes';
 import { pianoFingering } from '@arpeglow/midi-core/pianoFingering';
 import { Bar, Glyph, Lines, Sheet } from './engrave';
 import { BASS, CLEF_W, scoreHeight, scoreWidth, SONG_BARS, SYSTEM_H, TREBLE } from './scoreLayout';

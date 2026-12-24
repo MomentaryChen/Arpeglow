@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { getAudioContext } from './audio';
 import type { Note } from './engine';
 import { LiveKeys, PianoTools, useMidiDevices } from './MidiDevicePanel';
@@ -32,7 +32,7 @@ import { assumedTiming, beatToSec, type Timing } from '@arpeglow/midi-core/timin
 import { loopAroundMiss, loopRange, PLAYBACK_RATES, stepNoteEnd, transposeNotes, type PlaybackRate } from '@arpeglow/midi-core/playback'; // pragma: allowlist secret
 import { Waterfall, waterfallAutoSimple } from './Waterfall';
 import { TakeCompare } from './TakeCompare';
-import { LessonRun } from '../course/LessonRun';
+import { LessonContext } from '../course/LessonContext';
 import { pedalSpans, type PedalEvent } from '@arpeglow/midi-core/recording';
 import type { PianoControls, Stepper } from './pianoControls';
 import { PianoIcon } from './PianoIcons';
@@ -45,15 +45,11 @@ import { EscHint, useEscape } from '../escape';
 import './pianoFlow.css';
 import { pianoFingering } from '@arpeglow/midi-core/pianoFingering'; // pragma: allowlist secret
 import { loadPianoFingering, savePianoFingering } from './pianoFingers';
+import { fmtTime } from './fmtTime';
 import { FALL_BASE_PX, FALL_SPEEDS, STAGE_ZOOMS, clampStageZoom, loadFallSpeed, saveFallSpeed, loadFallEffects, saveFallEffects, loadNoteNames, saveNoteNames, type NoteNames, loadPracticeView, savePracticeView, PRACTICE_VIEWS, type PracticeView, loadCountIn, loadListenHand, loadMetronome, loadRate, loadStageZoom, loadTranspose, loadVolume, saveCountIn, saveListenHand, saveMetronome, saveRate, saveStageZoom, saveTranspose, saveVolume, type ListenHand } from './transportPrefs';
 
 /** 節奏模式的預備拍提早這麼多秒交給練習的時鐘：預備拍後第一下嘀嗒要在它響之前排好 */
 const COUNT_IN_HANDOFF_SEC = 0.3;
-
-export function fmtTime(sec: number) {
-  const s = Math.floor(sec);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-}
 
 interface Props {
   /** 依開始時間排序 */
@@ -224,6 +220,7 @@ function loadViews(fallback: View[] = DEFAULT_VIEWS): Set<View> {
  * 換一首曲子請用 key 讓元件重新掛載；notes 在播放中改變（例如調轉譜參數）會從目前位置接著播。
  */
 export function MidiPreview({ notes, duration, original = null, timing, title, bpm: bpmProp, onBpm, bpmEstimated = false, practiceKey, instrument = 'piano', sourceInstrument = null, fixedMethod = false, fingeringFor = null, pedal, startScreen, stringStage }: Props) {
+  const LessonRun = useContext(LessonContext)?.Run;
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(0);
   const [mixSynth, setMixSynth] = useState(true);
@@ -1712,7 +1709,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
             )}
             {finished && practice.practice && (
               <div className="pf-result">
-                <LessonRun practice={practice} />
+                {LessonRun && <LessonRun practice={practice} />}
                 <PracticeResult
                   state={practice}
                   spotHint="（點一下就只循環那裡，直接重練）"
@@ -1992,7 +1989,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         />
       )}
       {/* 自動加速循環時不出成績卡（循環包含最後一組時每一輪都會練完，不要每一輪都記一筆） */}
-      {practice.practice?.finished && !practiceLoop.engaged && <LessonRun practice={practice} />}
+      {practice.practice?.finished && !practiceLoop.engaged && LessonRun && <LessonRun practice={practice} />}
       {practice.practice?.finished && !practiceLoop.engaged && (
         <PracticeResult
           state={practice}

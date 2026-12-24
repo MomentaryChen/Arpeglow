@@ -9,11 +9,11 @@ import { applySustain } from '@arpeglow/midi-core/recording';
 import { DEMO_NAME, demoMidiBytes } from '@arpeglow/midi-core/demoSong'; // pragma: allowlist secret
 import { practiceInstrumentForSource, sourceInstrumentOf, type SongMeta } from '@arpeglow/midi-core/songLibrary'; // pragma: allowlist secret
 import type { InstrumentId } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
-import { lessonById, lessonNumber, type Lesson } from '@arpeglow/midi-core/course';
-import { lessonSong } from '@arpeglow/midi-core/courseNotation';
-import { LessonContext } from '../course/LessonRun';
+import type { Lesson } from '@arpeglow/midi-core/course';
+import { LessonContext } from '../course/LessonContext';
 import type { Note } from '../transcribe/engine';
-import { fmtTime, MidiPreview, type StringStage } from '../transcribe/MidiPreview';
+import { fmtTime } from '../transcribe/fmtTime';
+import { MidiPreview, type StringStage } from '../transcribe/MidiPreview';
 import { MySongs, SongBackupActions, useSongList } from '../transcribe/MySongs';
 import { SongPicker, useSongPicker, type PickerSection } from '../components/SongPicker';
 import { Icon } from '../components/Icon';
@@ -40,6 +40,8 @@ import './tab.css';
 /** 這一頁正在練的曲子從哪裡來：TAB／MIDI 檔（最近開過的檔案）、內建示範曲、我的曲子、入門課程 */
 type LoadedKind = TabFileKind | 'demo' | 'song' | 'lesson';
 
+type TabCourse = typeof import('../course/tabLesson');
+
 interface Loaded {
   /** 檔案：內容的雜湊（最近開過的清單與練習紀錄用）；我的曲子：曲庫的 key；示範曲：'demo'；入門課程：那一課的 id */
   id: string;
@@ -54,6 +56,8 @@ interface Loaded {
   /** MIDI 檔的音 */
   midi: { notes: Note[]; duration: number; timing: Timing } | null;
   track: number;
+  /** 入門課程：這一課與下載好的課程內容 */
+  lesson?: { lesson: Lesson; course: TabCourse };
 }
 
 const KIND_LABEL: Record<StringKind, string> = { guitar: '吉他', ukulele: '烏克麗麗' };
@@ -196,7 +200,7 @@ export default function TabPracticePage() {
     if (song) {
       if (libraryAvailable) void openSong(song, true);
       else setLibNotice('這個瀏覽器無法使用我的曲子。');
-    } else if (loadLesson(lessonById(q.get('lesson')))) return;
+    } else if (q.has('lesson')) void openLesson(q.get('lesson') ?? '');
     else if (q.has('demo')) loadDemo();
     // 只在曲庫第一次就緒時跑；openSong / loadDemo 用當下那次渲染
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -228,18 +232,34 @@ export default function TabPracticePage() {
     }
   }
 
+  /** 網址的 ?lesson=<id>：課程內容要用才下載。不認得的課照平常停在選曲 */
+  async function openLesson(id: string) {
+    const mine = ++seq.current;
+    setBusy(true);
+    try {
+      const course = await import('../course/tabLesson');
+      if (mine === seq.current) loadLesson(course.lessonById(id), course);
+    } catch (e) {
+      console.warn('[tab] lesson failed', e);
+      if (mine === seq.current) setError('這一課下載不了。請檢查網路，再重新整理頁面。');
+    } finally {
+      if (mine === seq.current) setBusy(false);
+    }
+  }
+
   /** 入門課程的旋律課：跟示範曲一樣不寫進最近開過的檔案 */
-  function loadLesson(lesson: Lesson | undefined): boolean {
+  function loadLesson(lesson: Lesson | undefined, course: TabCourse): boolean {
     if (lesson?.kind !== 'tab') return false;
     ++seq.current;
     setError(null);
     setLibNotice(null);
     setBusy(false);
-    const { bytes, parsed } = lessonSong(lesson, Midi);
+    const { bytes, parsed } = course.lessonSong(lesson, Midi);
     setLoaded({
       id: lesson.id,
       name: lesson.title,
       kind: 'lesson',
+      lesson: { lesson, course },
       practiceKey: hashBytes(bytes),
       sourceInstrument: null,
       tab: null,
@@ -478,7 +498,8 @@ export default function TabPracticePage() {
   const timing = loaded?.midi?.timing ?? loaded?.tab?.timing;
   const bars = useMemo(() => laneBars(notes, duration, timing), [notes, duration, timing]);
   const title = loaded ? loaded.tab?.title || baseName(loaded.name) : '';
-  const lesson = loaded?.kind === 'lesson' ? lessonById(loaded.id) : undefined;
+  const course = loaded?.lesson?.course;
+  const lesson = loaded?.lesson?.lesson;
   /** TAB 檔照檔案的譜練（不選練法）；MIDI 來源（示範曲、我的曲子、MIDI 檔）由程式編成這把琴的版本，可以選旋律、和弦或照原譜 */
   const fixedMethod = loaded?.kind === 'tab';
   const practiceKey = loaded?.kind === 'tab' ? hashBytes(new TextEncoder().encode(`${loaded.id}:${loaded.track}`)) : loaded?.practiceKey;
@@ -648,7 +669,7 @@ export default function TabPracticePage() {
                     {loaded.tab?.artist ? ` · ${loaded.tab.artist}` : ''}
                     {track && track.capo > 0 ? ` · 移調夾第 ${track.capo} 格（品數從琴頭算）` : ''}
                     {loaded.kind === 'song' ? ' · 我的曲子' : ''}
-                    {lesson && ` · 入門課程第 ${lessonNumber(lesson)} 課：${lesson.teaches}`}
+                    {course && lesson && ` · 入門課程第 ${course.lessonNumber(lesson)} 課：${lesson.teaches}`}
                   </div>
                 </div>
                 <div className="midi-info-actions">
@@ -681,7 +702,7 @@ export default function TabPracticePage() {
                 <StringTuningOverride.Provider value={fileStrings}>
                 <LaneBars.Provider value={bars}>
                 {/* 用別的樂器彈這一課：可以彈，但不記進課程 */}
-                <LessonContext.Provider value={lesson?.instrument === instrument ? { lesson, open: loadLesson } : null}>
+                <LessonContext.Provider value={course && lesson?.instrument === instrument ? { lesson, open: (next) => loadLesson(next, course), Run: course.LessonRun } : null}>
                 <div className="tab-stage" ref={stageRef}>
                   <MidiPreview
                     key={`${loaded.kind}:${loaded.id}:${loaded.track}:${instrument}:${useFile}:${instrument === 'ukulele' ? strings : ''}`}

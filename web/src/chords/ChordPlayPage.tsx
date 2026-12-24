@@ -34,7 +34,6 @@ import type { StrumSong } from '@arpeglow/midi-core/strummer';
 import { useStringOpen } from '../ukuleleStrings';
 import { recordOpen } from '../history/record';
 import { judgeChordRun, type LessonOutcome } from '@arpeglow/midi-core/courseProgress';
-import { LessonResult } from '../course/LessonRun';
 import { resolveSource, sourceFromSearch, type PlayableSource, type ResolveResult } from './playSource';
 import { sheetStore } from './sheetStore';
 import { ListenSettings, ListenTally } from './ListenPanel';
@@ -79,11 +78,15 @@ function listenFromSearch(search: string): boolean {
   return new URLSearchParams(search).get('listen') === '1';
 }
 
+/** 入門課程練完的結果；打開課程才下載 */
+type LessonResultView = typeof import('../course/LessonRun').LessonResult | undefined;
+
 /** /chords/play：和弦跟彈 */
 export default function ChordPlayPage() {
   const search = useSearch();
   const ref = useMemo(() => sourceFromSearch(search), [search]);
   const [result, setResult] = useState<ResolveResult | null>(null);
+  const lessonView = useRef<LessonResultView>(undefined);
   /** 剛從「換一首」選單換過來：焦點放到新曲子的曲名 */
   const switched = useRef(false);
   const onSwitch = useCallback(() => {
@@ -98,7 +101,13 @@ export default function ChordPlayPage() {
   useEffect(() => {
     let live = true;
     setResult(null);
-    resolveSource(ref).then((r) => {
+    resolveSource(ref).then(async (r) => {
+      // 入門課程：成績那一塊先載好，彈完才不用等（也不會因為斷線顯示不出來）
+      if (r.status === 'ok' && r.source.lesson) {
+        const view = await import('../course/LessonRun').catch(() => null);
+        if (view) lessonView.current = view.LessonResult;
+        else r = { status: 'offline' };
+      }
       if (!live) return;
       setResult(r);
       // 「最近看過」：示範曲或我的和弦譜
@@ -120,7 +129,7 @@ export default function ChordPlayPage() {
 
   if (!result) return <div className="cp-root"><div className="cp-desk" aria-hidden="true" /><div className="empty">載入和弦譜…</div></div>;
   if (result.status === 'ok')
-    return <Player key={`${result.source.kind}:${result.source.id}`} source={result.source} initialListen={listenFromSearch(search)} onSwitch={onSwitch} />;
+    return <Player key={`${result.source.kind}:${result.source.id}`} source={result.source} LessonResult={lessonView.current} initialListen={listenFromSearch(search)} onSwitch={onSwitch} />;
   return <PlayMessage result={result} />;
 }
 
@@ -128,6 +137,8 @@ function PlayMessage({ result }: { result: Exclude<ResolveResult, { status: 'ok'
   const [title, body] =
     result.status === 'unknownDemo'
       ? ['找不到這首示範曲', `網址裡的示範曲「${result.id}」不存在，可能是連結打錯了。`]
+      : result.status === 'offline'
+        ? ['這一課下載不了', '請檢查網路，再重新整理頁面。']
       : result.status === 'missing'
         ? ['找不到這份和弦譜', '這台裝置上沒有這份和弦譜。和弦譜只存在當初貼上它的瀏覽器裡，可能已經刪掉，或是在別的裝置上。']
         : result.status === 'unavailable'
@@ -159,7 +170,7 @@ interface Display {
   countIn: number | null;
 }
 
-function Player({ source, initialListen, onSwitch }: { source: PlayableSource; initialListen: boolean; /** 從「換一首」選單換到別首 */ onSwitch: () => void }) {
+function Player({ source, LessonResult, initialListen, onSwitch }: { source: PlayableSource; LessonResult: LessonResultView; initialListen: boolean; /** 從「換一首」選單換到別首 */ onSwitch: () => void }) {
   const { profile } = useInstrument();
   // 譜的原文：「這一段每個和弦幾拍」會改它（存回我的和弦譜）
   const [text, setText] = useState(source.text);
@@ -990,7 +1001,7 @@ function Player({ source, initialListen, onSwitch }: { source: PlayableSource; i
       {source.lesson && <p className="cp-hint">{source.lesson.teaches}</p>}
     </header>
   );
-  const lessonResult = finished && source.lesson && lessonOutcome && <LessonResult lesson={source.lesson} outcome={lessonOutcome} />;
+  const lessonResult = finished && source.lesson && lessonOutcome && LessonResult && <LessonResult lesson={source.lesson} outcome={lessonOutcome} />;
   const actions = (
     <>
       <button type="button" className="cp-go" onClick={again} data-testid="cp-again">

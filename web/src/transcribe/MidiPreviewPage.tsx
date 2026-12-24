@@ -10,7 +10,8 @@ import { InputLight, PianoInputChooser } from './PianoInputSetup';
 import { loadPianoInput, savePianoInput, webMidiAvailable, type PianoInput } from './pianoInput';
 import { PianoKeyboard } from './PianoKeyboard';
 import { parseMidiBytes, readMidiFile, type ParsedMidi } from '@arpeglow/midi-core/midiFile';
-import { fmtTime, MidiPreview } from './MidiPreview';
+import { fmtTime } from './fmtTime';
+import { MidiPreview } from './MidiPreview';
 import { MidiRecorder } from './MidiRecorder';
 import { useSongList } from './MySongs';
 import { PianoDialog } from './PianoDialog';
@@ -29,7 +30,8 @@ import { assumedTiming } from '@arpeglow/midi-core/timing';
 import { DEMO_NAME, demoMidiBytes } from '@arpeglow/midi-core/demoSong'; // pragma: allowlist secret
 import { lessonById, lessonNumber, type Lesson } from '@arpeglow/midi-core/course';
 import { lessonSong } from '@arpeglow/midi-core/courseNotation';
-import { LessonContext } from '../course/LessonRun';
+import { LessonContext } from '../course/LessonContext';
+import { LessonRun } from '../course/LessonRun';
 import { Icon } from '../components/Icon';
 import { SongPicker, useSongPicker, type PickerSection } from '../components/SongPicker';
 import { useCloudSynced } from '../sync/status';
@@ -479,7 +481,7 @@ export default function MidiPreviewPage() {
       {step === 'song' && !picker.open && libNotice && <p className="my-songs-notice small">{libNotice}</p>}
 
       {step !== null && midi && (
-        <LessonContext.Provider value={midi.lesson ? { lesson: midi.lesson, open: loadLesson } : null}>
+        <LessonContext.Provider value={midi.lesson ? { lesson: midi.lesson, open: loadLesson, Run: LessonRun } : null}>
         <MidiPreview
           key={midi.id}
           notes={midi.notes}

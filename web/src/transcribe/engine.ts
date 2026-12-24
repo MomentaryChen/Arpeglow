@@ -1,11 +1,7 @@
 // 這裡刻意不 import tfjs / basic-pitch：模型在 Web Worker（transcribe.worker.ts）裡跑，
 // 主執行緒退回方案才動態 import ./inference，TranscribePage 的 chunk 因此不含 tfjs
 import type { Activations } from './postprocess';
-import { Midi } from '@tonejs/midi';
-import { encodeMidi, planMidi, type MidiExportOptions } from '@arpeglow/midi-core/midiExport';
-import type { Note } from '@arpeglow/midi-core/note';
 
-export type { MidiExportOptions } from '@arpeglow/midi-core/midiExport';
 // Note 定義在 @arpeglow/midi-core（與未來的 App 共用）；這裡轉出，既有的 import 不用改
 export type { Note } from '@arpeglow/midi-core/note';
 
@@ -494,9 +490,4 @@ function abortPromise(signal: AbortSignal): Promise<never> {
     if (signal.aborted) reject(abortError());
     else signal.addEventListener('abort', () => reject(abortError()), { once: true });
   });
-}
-
-/** 產生鋼琴 MIDI 檔：寫入速度、分左右手兩軌、可選擇量化（規則見 midiExport.ts） */
-export function toMidiFile(notes: Note[], name: string, opts: MidiExportOptions = { bpm: 120 }): Blob {
-  return new Blob([encodeMidi(planMidi(notes, opts), name, Midi)], { type: 'audio/midi' });
 }

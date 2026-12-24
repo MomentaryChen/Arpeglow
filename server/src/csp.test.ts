@@ -32,6 +32,14 @@ test('可以連到 AI 校正的每一個服務，也沒有多放行別的網站'
   assert.deepEqual(connect.sort(), ["'self'", 'https://raw.githubusercontent.com', ...new Set(hosts)].sort());
 });
 
+test('可以裝到主畫面：service worker 與 manifest 只放行自己的', () => {
+  for (const csp of [productionCsp(''), developmentCsp()]) {
+    const directives = csp.split('; ');
+    assert.ok(directives.includes("worker-src 'self'"));
+    assert.ok(directives.includes("manifest-src 'self'"));
+  }
+});
+
 test('開發伺服器只有 script 放寬', () => {
   const rest = (csp: string) => csp.split('; ').filter((d) => !d.startsWith('script-src '));
   assert.deepEqual(rest(developmentCsp()), rest(productionCsp('')));

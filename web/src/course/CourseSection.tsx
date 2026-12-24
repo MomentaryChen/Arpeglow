@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { courseFor, lessonNumber, type CourseInstrument, type Lesson, type NotesLesson } from '@arpeglow/midi-core/course';
+import { courseFor, lessonNumber, type ChordLesson, type CourseInstrument, type Lesson, type NotesLesson } from '@arpeglow/midi-core/course';
 import { nextLesson, type CourseProgress } from '@arpeglow/midi-core/courseProgress';
-import { strumPattern, strumArrows } from '@arpeglow/midi-core/playAlong';
-import { parseChordSheet } from '@arpeglow/midi-core/chordSheet';
 import { Icon } from '../components/Icon';
 import { Link } from '../router';
 import { lessonHref, readProgress } from './lessonLinks';
@@ -12,6 +10,8 @@ interface Props {
   instrument: CourseInstrument;
   /** 在同一頁直接打開（鋼琴曲庫）；沒給就照連結過去 */
   onOpen?: (l: Lesson) => void;
+  /** 和弦課的刷法怎麼寫（ChordCourseSection 給） */
+  strum?: (l: ChordLesson) => string;
 }
 
 const LEAD: Record<CourseInstrument, string> = {
@@ -28,7 +28,7 @@ export const COURSE_ANCHOR = 'course';
  * 依樂器排版：鋼琴照手（右手／左手／兩手）排成一張目錄；吉他和弦、TAB 兩欄一樣重，各有自己的下一課；
  * 烏克麗麗是歌單，和弦寫大，TAB 旋律放在後面。
  */
-export function CourseSection({ instrument, onOpen }: Props) {
+export function CourseSection({ instrument, onOpen, strum }: Props) {
   const [done] = useState(readProgress);
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -38,7 +38,7 @@ export function CourseSection({ instrument, onOpen }: Props) {
   const count = lessons.filter((l) => done[l.id]).length;
   const chords = lessons.filter((l) => l.kind === 'chords');
   const melodies = lessons.filter((l) => l.kind === 'tab');
-  const list = (items: readonly Lesson[], next: Lesson | undefined, label: string) => <LessonList items={items} done={done} next={next} label={label} onOpen={onOpen} />;
+  const list = (items: readonly Lesson[], next: Lesson | undefined, label: string) => <LessonList items={items} done={done} next={next} label={label} onOpen={onOpen} strum={strum} />;
   const next = nextLesson(lessons, done);
   return (
     <section className="course" id={COURSE_ANCHOR} ref={ref} data-course={instrument} aria-labelledby="course-title" data-testid="course">
@@ -92,17 +92,16 @@ export function CourseSection({ instrument, onOpen }: Props) {
 const handOf = (l: NotesLesson) => (l.right && l.left ? '兩手' : l.right ? '右手' : '左手');
 
 /** 標題旁邊看得出難度的東西：鋼琴寫哪隻手，和弦課寫和弦 */
-function Tag({ lesson }: { lesson: Lesson }) {
+function Tag({ lesson, strum }: { lesson: Lesson; strum: Props['strum'] }) {
   if (lesson.kind !== 'chords') return lesson.kind === 'piano' ? <span className="course-tag">{handOf(lesson)}</span> : null;
-  const { num, den } = parseChordSheet(lesson.sheet).meta.time ?? { num: 4, den: 4 };
   return (
     <span className="course-tag">
-      {lesson.chords.join(' ')} <small>{strumArrows(strumPattern(lesson.strum, num, den))}</small>
+      {lesson.chords.join(' ')} {strum && <small>{strum(lesson)}</small>}
     </span>
   );
 }
 
-function LessonList({ items, done, next, label, onOpen }: { items: readonly Lesson[]; done: CourseProgress; next: Lesson | undefined; label: string; onOpen?: (l: Lesson) => void }) {
+function LessonList({ items, done, next, label, onOpen, strum }: { items: readonly Lesson[]; done: CourseProgress; next: Lesson | undefined; label: string; onOpen?: (l: Lesson) => void; strum: Props['strum'] }) {
   const click = (l: Lesson) => (e: MouseEvent) => {
     if (!onOpen || e.metaKey || e.ctrlKey || e.shiftKey) return;
     e.preventDefault();
@@ -118,7 +117,7 @@ function LessonList({ items, done, next, label, onOpen }: { items: readonly Less
               <span className="course-no">{state === 'done' ? <Icon name="check" size={18} /> : lessonNumber(l)}</span>
               <span className="course-body">
                 <strong>{l.title}</strong>
-                <Tag lesson={l} />
+                <Tag lesson={l} strum={strum} />
                 <span className="course-teaches">{l.teaches}</span>
               </span>
               {state && <span className="course-state">{state === 'done' ? '完成' : '接著練'}</span>}

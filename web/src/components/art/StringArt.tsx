@@ -1,6 +1,6 @@
 import { chordTimeline, parseChordSheet, type ChordSheet } from '@arpeglow/midi-core/chordSheet';
 import { demoChordSong } from '@arpeglow/midi-core/demoChordSongs';
-import { demoNotes } from '@arpeglow/midi-core/demoSong';
+import { demoNotes } from '@arpeglow/midi-core/demoNotes';
 import { arrangeForPractice, fingerSequence } from '@arpeglow/midi-core/instrument';
 import { Bar, Glyph, Lines, Sheet } from './engrave';
 

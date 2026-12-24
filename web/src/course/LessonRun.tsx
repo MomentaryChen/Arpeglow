@@ -1,21 +1,13 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { lessonAfter, lessonNumber, type Lesson } from '@arpeglow/midi-core/course';
 import { judgeNotesRun, LESSON_PASS, type LessonOutcome } from '@arpeglow/midi-core/courseProgress';
 import { RhythmPractice } from '@arpeglow/midi-core/rhythm';
 import { Icon } from '../components/Icon';
 import { Link } from '../router';
 import type { PracticeState } from '../transcribe/PracticePanel';
+import { LessonContext, type CurrentLesson } from './LessonContext';
 import { lessonHref, recordLesson } from './lessonLinks';
 import './course.css';
-
-export interface CurrentLesson {
-  lesson: Lesson;
-  /** 在同一頁直接打開另一課；回傳 false 就照一般連結過去 */
-  open?: (next: Lesson) => boolean;
-}
-
-/** /midi、/tab 正在練的那一課；不是課程的曲子是 null */
-export const LessonContext = createContext<CurrentLesson | null>(null);
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const SCORE_NAME = { wait: '正確率', rhythm: '準時率', chords: '換和弦準時' } as const;
@@ -93,5 +85,5 @@ export function LessonRun({ practice }: { practice: PracticeState }) {
     const s = p.stats(performance.now());
     outcome = judgeNotesRun({ mode: 'wait', startStep: s.startStep, steps: s.steps, totalSteps: s.totalSteps, score: s.accuracy, trial, allHands });
   }
-  return <LessonResult key={practice.sessionId} {...current} outcome={outcome} />;
+  return <LessonResult key={practice.sessionId} lesson={lesson} open={current.open} outcome={outcome} />;
 }

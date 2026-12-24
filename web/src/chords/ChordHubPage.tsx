@@ -12,7 +12,7 @@ import { onSyncApplied } from '../sync/status';
 import { formatRelative } from '../format';
 import { findUrl } from '../searchEntry';
 import { Icon } from '../components/Icon';
-import { CourseSection } from '../course/CourseSection';
+import { ChordCourseSection } from '../course/ChordCourseSection';
 import './chordLibrary.css';
 
 // 紙上的示範譜是裝飾：另外打包，不擋住這一頁
@@ -136,7 +136,7 @@ export function ChordHubPage({ profile }: { profile: InstrumentProfile }) {
         </div>
       )}
 
-      {kind && <CourseSection key={kind} instrument={kind} />}
+      {kind && <ChordCourseSection key={kind} instrument={kind} />}
 
       {/* 還沒有譜：到找譜用歌名找（有最近練過的曲子就帶它的歌名，例如想找另一個版本或 TAB） */}
       <p className="hub-find-hint" data-testid="hub-find-hint">

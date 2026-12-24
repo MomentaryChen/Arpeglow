@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Midi } from '@tonejs/midi';
 import { Accidental, Beam, Dot, Formatter, Renderer, Stave, StaveConnector, StaveNote, StaveTie, Voice } from 'vexflow/bravura';
 import type { Note } from './engine';
-import { fmtTime } from './MidiPreview';
+import { fmtTime } from './fmtTime';
 import { buildScore, DURATIONS, Q_PER_BEAT, vexKey, type Measure, type ScoreEvent } from '@arpeglow/midi-core/score'; // pragma: allowlist secret
 import { beatToSec, keySpec, secToBeat, type Timing } from '@arpeglow/midi-core/timing';
 import type { InstrumentId } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret

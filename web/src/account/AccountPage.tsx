@@ -53,7 +53,9 @@ export default function AccountPage() {
     return (
       <section className="legal acct-page">
         <h1>帳號</h1>
-        <p className="muted">這個網站目前沒有開放登入。不登入一樣可以使用所有功能。</p>
+        <p className="muted">
+          {navigator.onLine ? '這個網站目前沒有開放登入。不登入一樣可以使用所有功能。' : '目前離線，連上網路後才能登入或查看帳號。'}
+        </p>
       </section>
     );
   }
