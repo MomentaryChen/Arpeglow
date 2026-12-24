@@ -175,7 +175,7 @@ export function PianoIntro({ name }: { name: string }) {
             </div>
             <div>
               <dt>Record your own playing</dt>
-              <dd>Press “Connect and record” in the library. You can practise a recording like any other song, or download it as a .mid file.</dd>
+              <dd>Press “Connect a piano or record” in the library. You can practise a recording like any other song, or download it as a .mid file.</dd>
             </div>
             <div>
               <dt>Practice history</dt>
@@ -240,7 +240,7 @@ export function PianoIntro({ name }: { name: string }) {
                 [
                   'Choose a file, or record YouTube',
                   <>
-                    Go to <Link to="/transcribe">Audio to MIDI</Link> and add an mp3, wav, m4a, ogg or flac file of up to 10 minutes. No file? Press “Try the example”. You can
+                    Go to <Link to="/transcribe">Audio to MIDI</Link> and add an mp3, wav, m4a, ogg or flac file of up to 10 minutes. No file? Press “Try an example”. You can
                     also open the transcription page from a video in the search results and record while it plays (Beta).
                   </>,
                 ],
@@ -250,7 +250,7 @@ export function PianoIntro({ name }: { name: string }) {
                 ],
                 [
                   'Compare it with the original',
-                  <>Listen to “Transcription” and “Original” together. Press “Edit” to change notes, the transcription settings or the tempo.</>,
+                  <>Listen to “Transcription” and “Original” together. Press “Fix” to change notes, the transcription settings or the tempo.</>,
                 ],
                 [
                   'Save and practise, or download',
@@ -275,9 +275,9 @@ export function PianoIntro({ name }: { name: string }) {
           <details>
             <summary>The result is not good. What can I adjust?</summary>
             <p>
-              Open “Transcription settings” under “Edit”. Raise “Note onset threshold” if there are too many stray notes, or lower it if notes are missing. “Shortest note”
-              filters out tiny fragments, and “Remove likely overtones” cuts down extra notes an octave up. Changes are applied at once, without running the model again. “Snap to
-              beat (quantise)” under “Tempo” is off by default; if the tempo is wrong, turning it on makes things worse.
+              Open “Settings” under “Fix”. Raise “Note onset threshold” if there are too many stray notes, or lower it if notes are missing. “Shortest note”
+              filters out tiny fragments, and “Remove likely overtones” cuts down extra notes an octave up. Changes are applied at once, without running the model again. “Align to
+              the beat (quantise)” under “Tempo” is off by default; if the tempo is wrong, turning it on makes things worse.
             </p>
           </details>
           <p className="in-aside">

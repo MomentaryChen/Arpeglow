@@ -84,7 +84,7 @@ export default function About({ config }: { config: SiteConfig }) {
           <strong>only represents the creator’s own statement</strong>, which this site cannot confirm.
         </li>
         <li>
-          “Marked CC BY on YouTube”: the licence setting of the video on YouTube. It is the licence of the video itself and does not necessarily cover the MIDI file in
+          “YouTube marks CC BY”: the licence setting of the video on YouTube. It is the licence of the video itself and does not necessarily cover the MIDI file in
           the description.
         </li>
         <li>

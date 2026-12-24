@@ -35,15 +35,15 @@ export default function Privacy({ config }: { config: SiteConfig }) {
           and discarded after use; it is not saved to a file and not uploaded to the server. When you connect a MIDI piano in “MIDI player”, the key and pedal data
           (including performances you record) is processed only in your browser and is not uploaded to the server. When you use the microphone (microphone input for
           play-along practice, the tuner), the sound is analysed live for pitch in your browser only; it is not recorded to a file and not uploaded to the server. The
-          piano practice page (/midi) turns the microphone on only when you press “Turn on microphone and test”, or press “Learn (wait mode)” after selecting the
+          piano practice page (/midi) turns the microphone on only when you press “Turn on microphone and test it”, or press “Learn (wait mode)” after selecting the
           microphone. It does not turn itself on when the page opens, and it is turned off when you leave the page. The “Get ready” card in the practice mode of chord
-          play-along explains the purpose first, and the microphone is turned on only after you press “Turn on microphone” (or, later, “Start listening” in the status
+          play-along explains the purpose first, and the microphone is turned on only after you press “Turn on microphone” (or, later, “Listen” in the status
           bar). Opening the page does not turn it on, and listen mode and the pages for finding sheets and editing chord sheets do not use the microphone. The sound is
           analysed live on your device only: when you pluck an open string to test on the card, the volume and the pitch of that string are analysed, to show whether it
           can be heard and whether it is in tune; while you play along, the timing of your strums is analysed, to show whether your chord changes are “On time”, “Early”
           or “Late”. Nothing is recorded, saved to a file or uploaded to the server, and the microphone is turned off when you switch to listening, switch to another tab
           or leave the page. The “Get ready” card in “TAB fingerstyle” (/tab) likewise explains the purpose first, and the microphone is turned on only after you press
-          “Turn on microphone” (or, later, “Start listening” in the status bar). When you pluck an open string to test on the card, the volume and pitch are analysed (to
+          “Turn on microphone” (or, later, “Listen” in the status bar). When you pluck an open string to test on the card, the volume and pitch are analysed (to
           show whether it can be heard and whether it is in tune); while you play along, the pitch of what you play is analysed, to judge whether you played the right
           note. If the microphone cannot be turned on, or if you chose “Watch only”, you can still play the song and follow along; you are just not judged. Nothing is
           recorded, saved to a file or uploaded to the server, and the microphone is turned off when you leave the page.
@@ -77,7 +77,7 @@ export default function Privacy({ config }: { config: SiteConfig }) {
           rhythm-mode results (piano, guitar and ukulele), wait-mode results for guitar and ukulele, piano section mastery, “My songs” (MIDI files, and the note data of
           performances you recorded), TAB fingerstyle files, and the “Recently viewed” browsing history (see section 3). Play-along scores are moved to the account as
           described in the item above. For data that was already on this device before you signed in (or before these results began to sync), you are first asked whether
-          to merge it into the account, and it is uploaded only after you agree. This site stores only MIDI, note data and text, and{' '}
+          to add it to the account, and it is uploaded only after you agree. This site stores only MIDI, note data and text, and{' '}
           <strong>does not store any sound or recordings</strong>. Synced content is your private space: only you, signed in to the same account, can read it. This site
           provides no sharing links, does not make it public, and does not share it between accounts (even identical files are kept separately in each account). The
           settings of this device (such as latency calibration, MIDI devices, the theme, the various switches, and the hand, Learn or Test, and speed last chosen for
@@ -99,7 +99,7 @@ export default function Privacy({ config }: { config: SiteConfig }) {
         Where the text below says that data is “only on your device” or “not uploaded”, that is the case while you are not signed in. Once you sign in, the chord sheets,
         chord practice history, “My songs”, TAB fingerstyle files and “Recently viewed” among it sync to your account (see section 2); the other settings and records
         are still only on this device. The first time you sign in on a device that already has such data, this site first shows you the number of items and asks: they
-        are uploaded only if you choose “Merge into this account”; if you choose “Keep on this device only”, the data that was already on this device stays on it and is
+        are uploaded only if you choose “Add to this account”; if you choose “Keep on this device only”, the data that was already on this device stays on it and is
         not uploaded (the data in the account still syncs to this device). When you sign out, you can choose to keep or clear the data on this device.
       </p>
       <ul>
@@ -124,8 +124,8 @@ export default function Privacy({ config }: { config: SiteConfig }) {
           “Dynamics feedback” after practice (<code>yt2midi.dynamicsFeedback</code>), the switch for playing with the computer keyboard (
           <code>yt2midi.computerKeys</code>), whether the microphone and a MIDI piano sound through the built-in piano (<code>yt2midi.micMonitor</code>,{' '}
           <code>yt2midi.midiMonitor</code>), the input and output devices and output mode chosen when connecting a MIDI piano (<code>yt2midi.midiInput</code>,{' '}
-          <code>yt2midi.midiOutput</code>, <code>yt2midi.midiOutMode</code>), the “Touch tone” and “Reverb” of the built-in piano (<code>yt2midi.pianoTouchTone</code>,{' '}
-          <code>yt2midi.pianoReverb</code>), the “Instrument in the video” chosen in Audio to MIDI (<code>yt2midi.transcribeSource</code>, stored only in piano mode), and,
+          <code>yt2midi.midiOutput</code>, <code>yt2midi.midiOutMode</code>), the “Touch-sensitive tone” and “Reverb” of the built-in piano (<code>yt2midi.pianoTouchTone</code>,{' '}
+          <code>yt2midi.pianoReverb</code>), the “Instrument in the recording” chosen in Audio to MIDI (<code>yt2midi.transcribeSource</code>, stored only in piano mode), and,
           for guitar and ukulele, the tuner’s tuning (<code>yt2midi.tuning</code>), string 4 for ukulele practice (high G or low G, <code>yt2midi.ukuleleStrings</code>:
           this remembers the last ukulele tuning you chose; it is stored when you choose a ukulele tuning in the tuner, or choose string 4 in “Get ready” in chord
           play-along or “TAB fingerstyle”; choosing guitar or chromatic in the tuner does not change it), the TAB switches “Show fingers”, “Show light trail” and “Show
@@ -193,7 +193,7 @@ export default function Privacy({ config }: { config: SiteConfig }) {
           practice history to list the songs you practised recently on the screen; it does not store them separately or upload them. Positions you changed with “Edit
           fingering” (the song’s identifier, the instrument and tuning, the method and transposition, the time and pitch of the note, which string and fret it was moved
           to, and the time of the last change) are stored in localStorage under <code>yt2midi.tabPlaces</code>, for up to 60 songs and 6,000 notes in total; beyond that,
-          those not changed for the longest time are deleted first. They are only on this device and do not sync even when you are signed in; pressing “Restore all”
+          those not changed for the longest time are deleted first. They are only on this device and do not sync even when you are signed in; pressing “Reset all”
           deletes that set. Which lessons of the starter course you have completed (the lesson’s code, the time it was first completed, the best score and the practice
           mode) is stored in localStorage under <code>yt2midi.courseProgress</code>, in the same way for all three instruments; it is only on this device and does not sync
           even when you are signed in. When rhythm mode listens to you through the microphone, the sound is only analysed live on this device; it is not recorded to a

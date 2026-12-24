@@ -55,7 +55,7 @@ export default function Terms({ config }: { config: SiteConfig }) {
         </li>
         <li>
           The safety check before you follow a link can only reduce the risk. It does not guarantee that the destination site or its files are safe, and a result of
-          “Nothing unusual found” does not mean that the content is safe.
+          “found nothing unusual” does not mean that the content is safe.
         </li>
         <li>
           Before downloading, using, adapting or distributing any file, you should confirm the licence with the original author or the rights holder yourself.

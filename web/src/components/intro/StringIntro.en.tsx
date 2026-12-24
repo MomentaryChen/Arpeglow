@@ -141,7 +141,7 @@ function GuitarIntro({ name, common }: { name: string; common: ReactNode }) {
                 [
                   'Practise what is circled in red',
                   <>
-                    Press “Practise only {SAMPLE_WEAK.from}→{SAMPLE_WEAK.to}” to work on that one change, or choose “Practise again” or “Practise slower”.
+                    Press “Loop {SAMPLE_WEAK.from}→{SAMPLE_WEAK.to}” to work on that one change, or choose “Practise again” or “Practise slower”.
                   </>,
                 ],
               ]}
@@ -159,7 +159,7 @@ function GuitarIntro({ name, common }: { name: string; common: ReactNode }) {
               <div>
                 <h3>Chord diagrams, capo and easy chords</h3>
                 <p>
-                  Struggling with F? Turn on “Easy chords” for a shape that is easier to hold. If the whole song is too high or too low, transpose it; the capo menu marks the fret
+                  Struggling with F? Turn on “Simplify chords” for a shape that is easier to hold. If the whole song is too high or too low, transpose it; the capo menu marks the fret
                   that makes it easiest to play.
                 </p>
               </div>
@@ -236,7 +236,7 @@ function UkuleleIntro({ name, common }: { name: string; common: ReactNode }) {
               [
                 'Sing the circled line slowly',
                 <>
-                  With the microphone on, the lyrics show afterwards where a change came late. Choose “Practise slower”, or press “Practise only {SAMPLE_WEAK.from}→{SAMPLE_WEAK.to}”.
+                  With the microphone on, the lyrics show afterwards where a change came late. Choose “Practise slower”, or press “Loop {SAMPLE_WEAK.from}→{SAMPLE_WEAK.to}”.
                 </>,
               ],
             ]}
@@ -253,7 +253,7 @@ function UkuleleIntro({ name, common }: { name: string; common: ReactNode }) {
             <div>
               <h3>Chord diagrams, capo and easy chords</h3>
               <p>
-                Every chord comes with its shape on the four strings. If the song is too high or too low to sing, transpose it. For chords that are hard to hold, turn on “Easy
+                Every chord comes with its shape on the four strings. If the song is too high or too low to sing, transpose it. For chords that are hard to hold, turn on “Simplify
                 chords”. The capo menu marks the fret that makes the song easiest to play.
               </p>
             </div>
@@ -344,7 +344,7 @@ function CommonNotes({ label }: { label: string }) {
         <h3>Turn a recording into a sheet</h3>
         <p>
           Upload audio you have the right to use, or record the sound of a YouTube video. AI turns it into a sheet in your browser, which you can save and practise with TAB
-          fingerstyle. No file? Press “Try the example” to hear one.
+          fingerstyle. No file? Press “Try an example” to hear one.
         </p>
         <Link to="/transcribe">Go to transcription →</Link>
       </div>
@@ -532,7 +532,7 @@ function ChordFaq({ label, ukulele }: { label: string; ukulele: boolean }) {
             ]
           : [
               'I cannot hold barre chords like F. What can I do?',
-              <>Turn on “Easy chords” in “Settings” when playing along. Or put a capo where suggested and play in the same key with simpler chords.</>,
+              <>Turn on “Simplify chords” in “Settings” when playing along. Or put a capo where suggested and play in the same key with simpler chords.</>,
             ],
         [
           'Does it work on a phone?',
