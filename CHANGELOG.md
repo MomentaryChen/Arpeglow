@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **See how loud and how evenly you played, after a piano run** (`/midi`, wait and rhythm mode, with a connected MIDI piano). A 「力度」 (dynamics) section in the result shows the overall level, how even each hand was, which hand was louder, and the bars that stood out. Tapping a bar loops it, and 「看對照」 (compare) draws the velocity of every note under the notes.
+  - **Songs whose MIDI file has real dynamics are compared with the file.** Many files are flat (every note the same, or one value per hand) and transcriptions only estimate loudness; those are not compared, and the result says so; it then describes only your own playing (evenness, hand balance, bars unlike the rest).
+  - **Only for keys that report touch.** Runs that use the on-screen or computer keyboard or the microphone show nothing. A piano that sends the same velocity for every key is told so instead of being called even. Very short runs show nothing.
+  - Information only: accuracy, rhythm verdicts, section mastery and saved scores are unchanged, and nothing is stored or sent. 「力度回饋」 (dynamics feedback) in the view tab of the settings turns it off (`yt2midi.dynamicsFeedback`).
+  - The thresholds were chosen by reasoning and synthetic data. They have not been measured on a real piano.
 - **Install Arpeglow and use it offline.** The site has a web app manifest and icons, so it can be installed from the browser or added to the home screen. Practice, the tuner and audio to MIDI work without a connection once each page has been opened and used online.
   - Pages always ask the server first, so a new deploy still shows up on the next load. Other files are stored when they are first used; nothing large is downloaded ahead. `/api/` and other sites are never cached.
   - After a deploy, the files a browser had already stored are replaced by their new versions, and the old cache is deleted.

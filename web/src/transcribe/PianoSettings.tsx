@@ -134,6 +134,7 @@ function ViewRows({ view }: { view: PianoControls['view'] }) {
         </span>
       </Row>
       <Check label="指法" hint="標建議的手指：1 拇指到 5 小指，由程式推算" value={view.fingers} />
+      <Check label="力度回饋" hint="練完後看彈得多大聲、平不平均。要用接上的琴彈，不影響成績" value={view.dynamics} />
       <Step label="瀑布落下速度" hint="越快看得越細，越慢看得越遠。不改播放快慢" value={view.fallSpeed} down="走慢一點，看得更遠" up="走快一點，看得更細" />
       <Check
         label="簡潔特效"
