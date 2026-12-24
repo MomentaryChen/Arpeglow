@@ -9,6 +9,7 @@ import { initAccount } from './account/session';
 import { initSync } from './sync';
 import { startPracticeClaim } from './practiceClaim';
 import { oldSearchRedirect } from './searchEntry';
+import { registerServiceWorker } from './pwa/register';
 
 // 以前分享的搜尋連結 /?q=歌名 → /find?q=歌名
 const moved = oldSearchRedirect(location);
@@ -33,3 +34,5 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 );
+
+registerServiceWorker();

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { fmtTime } from './MidiPreview';
+import { fmtTime } from './fmtTime';
 import type { SongMeta, SongSource } from '@arpeglow/midi-core/songLibrary'; // pragma: allowlist secret
 import {
   SONG_BACKUP_FILENAME,

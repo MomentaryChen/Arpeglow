@@ -111,6 +111,8 @@ pnpm --filter ./web test:e2e:all       # 兩者都跑
 
 CI 在每個 PR 與 push 跑平常的測試（`e2e` job，分兩個 shard、各 4 個 worker），失敗時上傳報告。發版前的測試在 `.github/workflows/e2e-release.yml`（`E2E release suite` 檢查），在到 `main` 的 PR 上跑，也可以手動觸發（`workflow_dispatch`）。發版前要確認它在發版 PR 上通過。
 
+只改 Markdown、`docs/`、`.claude/` 或 `.cursor/` 的 PR 與 push 不會跑 `ci.yml`。Dependabot（`.github/dependabot.yml`）每週開分組的套件更新 PR 到 `develop`。TensorFlow.js 4.x 和由 Expo SDK 決定的版本（React、React Native 與它的原生模組）不在內，要手動更新。GitHub 只讀 `main` 上的這個檔案。
+
 ## 正式部署（Docker Compose）
 
 部署檔放在 `infra/`：
@@ -149,6 +151,25 @@ pnpm start          # 由 Fastify 同時提供 API 與前端靜態檔
 後端 build 先用 `tsc --noEmit` 做型別檢查，再用 esbuild（`server/build.mjs`）打包 `server/src/index.ts` 與 `server/src/cli.ts`，後端用到的 `@arpeglow/midi-core`（和弦名稱解析）會打包進 `server/dist`；`fastify`、`pg` 等執行時套件維持外部相依。
 `pnpm build` 也會在前端檔案旁產生 `.br` / `.gz`（`web/scripts/compress.mjs`），Fastify 依 `Accept-Encoding` 直接送壓縮檔。
 `/assets/` 下帶 hash 的檔案快取一年（`immutable`），`/models/`、`/samples/` 快取 7 天，`index.html` 為 `no-cache`，部署後重新整理就會拿到新版。
+
+## 安裝與離線使用（`web/sw/sw.ts`）
+
+可以從瀏覽器安裝（Chrome、Edge：網址列的安裝按鈕；iPhone、iPad：分享 → 加入主畫面）。不管有沒有安裝，練習、調音器與音檔轉 MIDI 只要連網時打開並用過一次，之後離線也能用。
+
+快取由 service worker 處理。只有正式 build 才有，`pnpm dev` 與平常的 e2e 都碰不到。
+
+| 請求 | 做法 |
+|---|---|
+| 頁面 | 先連網路，所以部署後下次載入就是新版；連不上伺服器時才用存下的 `index.html` |
+| `/assets/`（帶 hash 的檔案） | 先用快取，第一次用到時存下。不預先下載大檔案：只有打開那些頁面的人才會下載 alphaTab 與轉譜 worker |
+| `/models/`、`/samples/` | 先用快取，第一次用到時存下。快取名稱是這些檔案的 hash，沒改到它們的部署不會重新下載 |
+| `/api/` 與其他網站 | 不快取，service worker 完全不處理 |
+
+- **需要網路**：搜尋、登入與同步、YouTube 播放器、AI 校正，以及沒打開過的頁面（會顯示簡短說明）。
+- **部署新版後**，新的 service worker 會把這個瀏覽器存過的檔案換成新版，再刪掉舊快取。這是盡力而為：檔案改名的話，要再連網打開一次。
+- **瀏覽器可能刪掉存下的資料。**沒有加入主畫面的網站，Safari 在大約七天沒打開後會清除；空間不足時任何瀏覽器都可能清除。之後要再連網打開一次。存在瀏覽器裡的曲子與紀錄也一樣，重要的請匯出或同步。
+- `web/public/icons/` 的圖示由 `node scripts/pwa-icons.mjs`（在 `web/` 底下）從 `favicon.svg` 產生。
+- `pnpm build && pnpm --filter ./web test:e2e:pwa` 對真的後端與 build 測試以上行為，不需要資料庫。
 
 ## 音檔轉 MIDI（`/transcribe`，原型）
 

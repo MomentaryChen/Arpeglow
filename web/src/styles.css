@@ -417,7 +417,7 @@ button.ghost { min-height: 44px; padding: 4px 12px; border: 1px solid var(--bord
 .empty { color: var(--muted); padding: 40px 8px; text-align: center; line-height: 1.7; }
 .empty-state { text-align: center; padding: 48px 16px; color: var(--muted); line-height: 1.6; }
 .empty-state .big { margin-bottom: 6px; color: var(--accent-text); }
-.page-desk > .empty { color: var(--sc-ink); }
+.page-desk > .empty, .page-desk > .empty-state { color: var(--sc-ink); }
 .empty-state strong { display: block; color: var(--text); font-size: 16px; margin-bottom: 4px; }
 .empty-state .btn { margin-top: 14px; }
 
