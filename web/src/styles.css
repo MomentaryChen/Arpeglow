@@ -218,6 +218,7 @@ button.ghost { min-height: 44px; padding: 4px 12px; border: 1px solid var(--bord
 .icon-btn:hover { background: var(--sc-desk2); color: var(--sc-ink); }
 .link-btn { background: none; border: 0; padding: 0; color: var(--muted); font-size: 13px; text-decoration: underline; flex: none; }
 .link-btn:hover { color: var(--danger-text); }
+@media (max-width: 640px) { .fineprint + div > .link-btn { min-height: 44px; } }
 
 /* ---------- 頂部導覽列：放在桌面上，字一律用墨色（--muted 在淺色桌面上對比不夠） ---------- */
 .topbar { position: sticky; top: 0; z-index: 4; padding-top: env(safe-area-inset-top); background: var(--sc-desk); color: var(--sc-ink); }
@@ -234,7 +235,7 @@ button.ghost { min-height: 44px; padding: 4px 12px; border: 1px solid var(--bord
 .topbar-end { display: flex; align-items: center; gap: 4px; margin-left: auto; min-width: 0; }
 .topbar-search + .topbar-end { margin-left: 0; }
 /* 帳號按鈕（account.css）跟旁邊的圖示按鈕一致 */
-.topbar .acct-btn { height: 44px; border: 0; background: transparent; color: var(--sc-ink); }
+.topbar .acct-btn { height: 44px; border: 0; border-radius: 0; background: transparent; color: var(--sc-ink); }
 .topbar .acct-btn:hover, .topbar .acct-btn[aria-expanded='true'] { background: var(--sc-desk2); }
 
 /* 帳號選單、最近看過（account.css、history.css）：直角，跟其他紙一致 */
@@ -424,7 +425,7 @@ button.ghost { min-height: 44px; padding: 4px 12px; border: 1px solid var(--bord
 .results-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 .results-head h1 { margin: 0; font-size: 22px; line-height: 1.35; word-break: break-word; }
 .results-meta { margin-top: 4px; color: var(--muted); font-size: 13px; }
-.results-meta b { color: var(--midi-text); }
+.results-meta b { color: var(--accent-text); }
 .sort { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
 .sort select { min-height: 44px; padding: 0 8px; border: 1px solid var(--border-strong); background: var(--panel); color: var(--text); font: inherit; font-size: 14px; }
 
@@ -448,7 +449,7 @@ button.ghost { min-height: 44px; padding: 4px 12px; border: 1px solid var(--bord
 }
 .card:hover { border-color: var(--border-strong); box-shadow: var(--shadow); }
 .card.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.card.has-midi::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--midi); }
+.card.has-midi::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent); }
 .thumb { position: relative; flex: none; width: 168px; aspect-ratio: 16 / 9; overflow: hidden; background: #000; }
 .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .duration { position: absolute; right: 4px; bottom: 4px; padding: 1px 5px; background: rgba(0, 0, 0, 0.8); color: #fff; font-size: 12px; }
@@ -1440,7 +1441,7 @@ body:has(.preview.stage-full) { overflow: hidden; }
 .song-history-table th, .practice-log-table th { font-weight: 600; color: var(--muted); font-size: 12px; }
 .song-history-table tr.now td { background: var(--accent-soft); }
 .trend { margin: 0; min-width: 0; }
-.trend-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px 20px; }
+.trend-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 12px 20px; }
 .trend-plot { position: relative; }
 .trend-plot svg { display: block; width: 100%; height: auto; overflow: visible; }
 .trend-grid { stroke: var(--border); stroke-width: 1; }
@@ -1454,6 +1455,7 @@ body:has(.preview.stage-full) { overflow: hidden; }
 .trend-tip { position: absolute; transform: translate(-12px, calc(-100% - 12px)); pointer-events: none; white-space: nowrap; padding: 6px 10px; background: var(--panel); border: 1px solid var(--border-strong); box-shadow: var(--shadow-lg); color: var(--text); line-height: 1.5; z-index: 2; }
 .practice-log { max-width: 920px; min-width: 0; margin: 12px auto; display: flex; flex-direction: column; gap: 14px; }
 .practice-log h1 { margin: 0; font-size: 26px; }
+.practice-log > .btn { align-self: flex-start; }
 .practice-log p { margin: 0; line-height: 1.7; }
 .practice-log-players { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); }
@@ -1470,6 +1472,11 @@ body:has(.preview.stage-full) { overflow: hidden; }
 @media (max-width: 640px) {
   .song-history-table th:nth-child(3), .song-history-table td:nth-child(3), .song-history-table th:nth-child(6), .song-history-table td:nth-child(6) { display: none; }
   .practice-log-table th:nth-child(3), .practice-log-table td:nth-child(3) { display: none; }
+  .practice-log-table th, .practice-log-table td { padding: 4px; }
+  .practice-log-table tr.practice-log-detail > td { padding: 12px 4px; }
+  /* 手機上好按：曲名、小按鈕都有 44px 高 */
+  .song-toggle { min-height: 44px; }
+  .practice-log .btn.small, .search-switch .btn.small { min-height: 44px; }
   .string-log-table th:nth-child(6), .string-log-table td:nth-child(6) { display: none; }
 }
 
