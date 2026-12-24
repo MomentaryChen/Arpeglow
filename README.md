@@ -93,6 +93,7 @@ Open http://localhost:5173 during development. Vite proxies `/api` to the backen
 | `pnpm test` | Run all tests (shared package, backend and frontend); needs no YouTube API key or database |
 | `pnpm lint` | Run ESLint over `web`, `server`, `mobile` and the shared packages (`eslint.config.js`). Correctness rules only, no formatting; errors fail CI, `react-hooks/exhaustive-deps` is a warning |
 | `pnpm --filter ./packages/midi-core test` / `pnpm --filter ./server test` / `pnpm --filter ./web test` | Run the shared package, backend or frontend tests only |
+| `pnpm --filter ./web size` | After a build: list every chunk and fail when the entry (90 kB) or a main page downloads more gzipped JavaScript than its budget. The budgets are in `web/scripts/check-bundle-size.mjs`; CI runs this |
 
 ### End-to-end UI tests (Playwright)
 
@@ -110,6 +111,8 @@ The specs cover the piano, chords, TAB, tuner, transcription and YouTube recordi
 Tests tagged `@slow` (they run the real Basic Pitch model, or wait on real time for more than about 8 s) are left out of the everyday suite and run in the release suite. The ones that run the model are also tagged `@model` and run one at a time, because two of them at once can starve each other until both time out. Running a file directly (`pnpm exec playwright test e2e/<file>` in `web/`) runs all of its tests.
 
 CI runs the everyday suite on every pull request and push (the `e2e` job, two shards with 4 workers each) and uploads the report when it fails. The release suite runs in `.github/workflows/e2e-release.yml` (the `E2E release suite` check) on pull requests to `main` and on demand (`workflow_dispatch`). Before a release, make sure it passes on the release PR.
+
+A pull request or push that only changes Markdown, `docs/`, `.claude/` or `.cursor/` does not run `ci.yml`. Dependabot (`.github/dependabot.yml`) opens grouped update pull requests to `develop` every week. It leaves out TensorFlow.js 4.x and the versions the Expo SDK decides (React, React Native and its native modules), so update those by hand. GitHub reads that file from `main` only.
 
 ## Production deployment (Docker Compose)
 
@@ -150,6 +153,25 @@ The backend build type-checks with `tsc --noEmit` and bundles `server/src/index.
 `pnpm build` also writes `.br` / `.gz` copies next to the frontend files (`web/scripts/compress.mjs`), and Fastify sends them based on `Accept-Encoding`.
 Hashed files under `/assets/` are cached for a year (`immutable`), `/models/` and `/samples/` for 7 days, and `index.html` uses `no-cache`, so a new deploy shows up on the next page load.
 
+## Install and offline use (`web/sw/sw.ts`)
+
+The site can be installed from the browser (Chrome and Edge: the install button in the address bar; iPhone and iPad: Share → Add to Home Screen). Installed or not, practice, the tuner and audio to MIDI work offline once each page has been opened, and used, online.
+
+A service worker does the caching. It exists only in production builds, so `pnpm dev` and the everyday e2e suite never see it.
+
+| Request | What happens |
+|---|---|
+| Pages | Network first, so a deploy shows up on the next load. The stored `index.html` is used only when the server cannot be reached |
+| `/assets/` (hashed files) | Cache first, stored when first used. Nothing large is downloaded ahead: alphaTab and the transcription worker are fetched only by people who open those pages |
+| `/models/`, `/samples/` | Cache first, stored when first used. The cache name is a hash of these files, so a deploy that does not change them downloads nothing again |
+| `/api/` and other sites | Never cached and never touched by the service worker |
+
+- **Needs a connection**: search, sign-in and sync, the YouTube player, AI correction, and any page not opened before. Such a page shows a short notice instead.
+- **After a deploy** the new service worker fetches the new versions of the files that browser had already stored, then deletes the old cache. This is best effort: if a file's name changes, open the page online once more.
+- **Browsers may delete stored data.** Safari removes it after about seven days without a visit to a site that is not on the home screen, and any browser may when space runs out. The page then has to be opened online again. Songs and records kept in the browser are under the same limits; export or sync what matters.
+- Icons in `web/public/icons/` are drawn from `favicon.svg` by `node scripts/pwa-icons.mjs` (in `web/`).
+- `pnpm build && pnpm --filter ./web test:e2e:pwa` tests all this against the real server and build; no database is needed.
+
 ## Audio to MIDI (`/transcribe`, prototype)
 
 Users upload their own audio (or record a YouTube video's sound, see [Recording a YouTube video](#recording-a-youtube-video)) and it is transcribed to MIDI by AI **in the browser**. The audio file is never uploaded and the backend is not involved, so the site's "no downloading, no re-hosting" stance is unchanged. The resulting MIDI stays on the device too, unless the user saves it to 「我的曲子」 (my songs) and signs in, in which case it syncs privately to their account (see [Sign-in and privacy](#sign-in-and-privacy)).
@@ -168,7 +190,7 @@ There is no practice on this page: saving opens the song at `/midi?song=<key>` o
 | Threading | Model loading and inference run in a Web Worker (`transcribe.worker.ts`, WebGL via `OffscreenCanvas`), so the progress bar and Cancel button stay responsive. Audio decoding stays on the main thread (Web Audio isn't available in workers) and the resampled audio is transferred, not copied. If the worker can only get the CPU backend but the page can use WebGL, it falls back to the main thread; the backend actually used is shown with the result |
 | Model files | `web/public/models/basic-pitch/` (about 900 KB, copied from the `@spotify/basic-pitch` package; update them when upgrading the package) |
 | Code | `web/src/transcribe/`: `engine.ts` (decode, resample to 22050 Hz, worker client, notes), `inference.ts` (tfjs model loading and inference), `activations.ts` (model output buffer), `postprocess.ts` (notes, harmonic filter), `transcribe.worker.ts`, `player.ts` (playback), `TranscribePage.tsx` (state) with one component per step: `ChooseStep.tsx`, `ResultSheet.tsx`, `FixPanel.tsx`. `packages/midi-core/src/`: `tempo.ts` (tempo detection), `midiExport.ts` (MIDI file) |
-| Loading | The page is code-split with `React.lazy` (about 6 KB gzipped). TensorFlow.js is downloaded only when transcription starts, inside the worker (about 150 KB brotli). `@tensorflow/tfjs` is aliased to `tfjs-lite.ts` (core + converter + WebGL/CPU backends, without layers/data) in `vite.config.ts` |
+| Loading | The page is code-split with `React.lazy` ; before a transcription starts it needs about 32 kB gzipped on top of the entry. The player and the MIDI writer (`resultTools.ts`) are downloaded together with the model when a transcription starts, and the AI correction when 「修正」 is opened. TensorFlow.js is downloaded only when transcription starts, inside the worker (about 155 kB brotli). The main-thread fallback has its own copy (`inference-*.js`), because Vite builds workers as a separate bundle; it is downloaded only when the fallback is used. `@tensorflow/tfjs` is aliased to `tfjs-lite.ts` (core + converter + WebGL/CPU backends, without layers/data) in `vite.config.ts` |
 | Limits | Audio up to 10 minutes; pitch bends (contours) are not kept, to save memory |
 
 Changing the transcription parameters (onset threshold, frame threshold, minimum note length, whether to infer notes without onsets) only reruns post-processing, not the model.
@@ -609,6 +631,7 @@ Details:
 The backend sends a Content-Security-Policy with every frontend file. Pages run only the site's own scripts and the YouTube player API, and load from or connect to only the hosts on the list.
 
 - **Using a new external host in the frontend** means adding it to `csp.ts`. The Vite dev server sends the same list, so a missing host already fails in development and in the e2e tests. Only scripts are looser there, because Vite injects inline ones.
+- **The service worker and the web manifest** are limited to the site's own files (`worker-src`, `manifest-src`).
 - **Inline scripts** in `web/index.html` are allowed by hash, computed from the built file when the server starts. Do not add `unsafe-inline` to `script-src`.
 - **A reverse proxy** in front of the site must not replace the header. Other sites cannot show this one in a frame (`frame-ancestors 'none'`).
 - **Limits**: inline styles are allowed. The policy cannot stop a browser extension, or a compromised dependency that ships inside the site's own bundle.

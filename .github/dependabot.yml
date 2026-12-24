@@ -1,0 +1,73 @@
+# 每週的相依套件更新，PR 開到 develop。
+# GitHub 只讀預設分支（main）上的這個檔案，所以改動要等下一次發版合併進 main 才生效。
+# 下面的 ignore 都有寫 update-types，只擋版本更新；安全性更新照常會開 PR。
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+      time: '09:00'
+      timezone: Asia/Taipei
+    commit-message:
+      prefix: ci
+      include: scope
+    # workflow 只寫主版號（@v4），所以更新幾乎都是主版，全部放同一個 PR
+    groups:
+      github-actions:
+        patterns: ['*']
+
+  # pnpm 也是用 npm 這個 ecosystem；根目錄的 pnpm-workspace.yaml 與 pnpm-lock.yaml 涵蓋所有 workspace
+  - package-ecosystem: npm
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+      time: '09:00'
+      timezone: Asia/Taipei
+    commit-message:
+      prefix: chore
+      include: scope
+    open-pull-requests-limit: 5
+    # 套件歸到第一個符合的群組；不在任何群組的主版更新各自開 PR
+    groups:
+      tfjs:
+        patterns:
+          - '@tensorflow/*'
+          - '@spotify/basic-pitch'
+      # 只剩同一版 SDK 內的修訂版（見下面的 ignore）；合併前在 mobile/ 跑 pnpm exec expo install --check
+      expo:
+        patterns:
+          - expo
+          - 'expo-*'
+      minor-and-patch:
+        patterns: ['*']
+        update-types: [minor, patch]
+    ignore:
+      # @spotify/basic-pitch 依賴 @tensorflow/tfjs ^3，不升 4.x（原因見 README「TensorFlow.js stays on 3.x」）
+      - dependency-name: '@tensorflow/*'
+        update-types: ['version-update:semver-major']
+      # Expo SDK 決定下面這些的版本，升 SDK 時用 expo install --fix 一起升，不單獨更新
+      - dependency-name: expo
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
+      - dependency-name: 'expo-*'
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
+      - dependency-name: 'react-native*'
+        update-types: ['version-update:semver-major', 'version-update:semver-minor', 'version-update:semver-patch']
+      - dependency-name: '@shopify/react-native-skia'
+        update-types: ['version-update:semver-major', 'version-update:semver-minor', 'version-update:semver-patch']
+      # web 與 mobile 共用一份 lockfile，ignore 不能只對 mobile；所以 web 的 react / react-dom 也要手動更新
+      - dependency-name: react
+        update-types: ['version-update:semver-major', 'version-update:semver-minor', 'version-update:semver-patch']
+      - dependency-name: react-dom
+        update-types: ['version-update:semver-major', 'version-update:semver-minor', 'version-update:semver-patch']
+      - dependency-name: '@types/react*'
+        update-types: ['version-update:semver-major']
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+      # 跟著 CI 與 image 的 Node 22
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
