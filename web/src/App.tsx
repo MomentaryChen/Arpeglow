@@ -50,11 +50,11 @@ function lazyPage<T extends ComponentType<any>>(page: () => Promise<{ default: T
 const TranscribePage = lazyPage(() => import('./transcribe/TranscribePage'));
 const MidiPreviewPage = lazyPage(() => import('./transcribe/MidiPreviewPage'));
 const PracticeLogPage = lazyPage(() => import('./components/PracticeLogPage').then((m) => ({ default: m.PracticeLogPage })));
-const IntroPage = lazyPage(() => import('./components/Intro').then((m) => ({ default: m.IntroPage })));
-// 關於、條款、隱私權在同一個檔案，三頁共用一個 chunk
-const AboutPage = lazyPage(() => import('./components/Legal').then((m) => ({ default: m.AboutPage })));
-const TermsPage = lazyPage(() => import('./components/Legal').then((m) => ({ default: m.TermsPage })));
-const PrivacyPage = lazyPage(() => import('./components/Legal').then((m) => ({ default: m.PrivacyPage })));
+const IntroPage = lazyPage(() => import('./components/Intro').then((m) => ({ default: m.IntroPage })), 'components/intro');
+// 關於、條款、隱私權：每種語言的內文各自打包（components/legal/）
+const AboutPage = lazyPage(() => import('./components/Legal').then((m) => ({ default: m.AboutPage })), 'components/legal');
+const TermsPage = lazyPage(() => import('./components/Legal').then((m) => ({ default: m.TermsPage })), 'components/legal');
+const PrivacyPage = lazyPage(() => import('./components/Legal').then((m) => ({ default: m.PrivacyPage })), 'components/legal');
 // 找曲子（鋼琴用歌名找 MIDI）：搜尋、結果、推薦影片與影片面板都在這一頁
 const FindSongsPage = lazyPage(() => import('./components/FindSongsPage').then((m) => ({ default: m.FindSongsPage })));
 // 和弦模式（吉他 / 烏克麗麗）的頁面：鋼琴模式的使用者不會下載

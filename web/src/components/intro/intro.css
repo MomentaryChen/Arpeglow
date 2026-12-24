@@ -200,3 +200,12 @@
   .in-result .cp-chord { font-size: 18px; }
   .in-result .cp-seg { margin-right: 20px; }
 }
+
+/* ───── 直排與短字是照中文設計的；其他語言的字比較長 ───── */
+/* 烏克麗麗的標題橫排：直排的拉丁字母要側著頭看 */
+.in-songbook:not(:lang(zh)) { grid-template-columns: minmax(0, 1fr); }
+.in-songbook:not(:lang(zh)) h1 { writing-mode: horizontal-tb; padding: 14px 28px 10px; border-right: 0; border-bottom: 1px solid var(--sc-rule); letter-spacing: 0; }
+/* 判定的字在相鄰的兩拍之間要放得下 */
+.art .in-v:not(:lang(zh)) text { font-size: 1.1px; }
+@media (min-width: 761px) { .in-songbook:not(:lang(zh)) .in-stage { height: clamp(260px, calc(100svh - 350px), 640px); } }
+@media (max-width: 760px) { .in-songbook:not(:lang(zh)) h1 { padding: 14px 16px 10px; } }

@@ -1,7 +1,10 @@
 import type { ReactNode } from 'react';
+import { musicMessages } from '@arpeglow/midi-core/music/messages';
+import { useMessages } from '../../i18n';
 import { SONG, yOf, type ArtNote } from '../art/PianoScore';
 import { BASS, TREBLE } from '../art/scoreLayout';
 import { Bar, Glyph, Lines, Sheet } from '../art/engrave';
+import { introMessages } from './messages';
 
 /**
  * 介紹頁的鋼琴示意圖：示範曲〈歡樂頌〉，樣子照整頁練習（transcribe/MidiPreview 的五線譜）。
@@ -34,6 +37,7 @@ const B = T + 11;
 
 /** 第一眼：放大的大譜表停在第一組音，要彈的三個音亮圈、寫音名 */
 export function PianoStage({ size }: { size: 'phone' | 'tablet' | 'wide' }) {
+  const t = useMessages(introMessages);
   const narrow = size === 'phone';
   const w = { phone: 27, tablet: 42, wide: 64 }[size];
   const h = B + 6.4;
@@ -49,10 +53,10 @@ export function PianoStage({ size }: { size: 'phone' | 'tablet' | 'wide' }) {
       w={w}
       h={h}
       className="in-piano-art"
-      label={`鋼琴的練習畫面，示範曲〈歡樂頌〉：放大的大譜表停在第一組音，右手 ${now.filter((n) => !n.left).map((n) => nameOf(n.pitch)).join('、')}、左手 ${now
-        .filter((n) => n.left)
-        .map((n) => nameOf(n.pitch))
-        .join('、')} 亮著圈，等你彈`}
+      label={t.pianoStage(
+        now.filter((n) => !n.left).map((n) => nameOf(n.pitch)),
+        now.filter((n) => n.left).map((n) => nameOf(n.pitch)),
+      )}
     >
       <Lines x={0.2} y={T} w={w - 0.2} />
       <Lines x={0.2} y={B} w={w - 0.2} />
@@ -148,12 +152,13 @@ function Strip({ from, bars, label, under, marks, tone }: { from: number; bars: 
 
 /** 學（等待）：彈對的變綠，停在下一個等你 */
 export function LearnStrip() {
+  const t = useMessages(introMessages);
   const at = 6;
   return (
     <Strip
       from={0}
       bars={2}
-      label="學（等待）的示意：前面彈對的音變成綠色，譜停在下一個音等你彈"
+      label={t.learnStrip}
       tone={(n) => (n.beat < at ? 'is-hit' : undefined)}
       under={(X, y) => <line className="in-head" x1={X(at) + 0.6} x2={X(at) + 0.6} y1={y - 3} y2={y + 6.4} />}
       marks={(n, x, y) => n.beat === at && <circle className="in-ring" cx={x + 0.6} cy={y} r={1.2} />}
@@ -162,16 +167,18 @@ export function LearnStrip() {
 }
 
 const SHAPE = { ok: 'M3 11l5 5L17 4', early: 'M2 10L17 2V18Z', late: 'M18 10L3 2V18Z' } as const;
-const WORD = { ok: '準', early: '早', late: '晚' } as const;
+const WORD = { ok: 'onTime', early: 'early', late: 'late' } as const;
 const JUDGED: (keyof typeof WORD)[] = ['ok', 'ok', 'early', 'ok', 'ok', 'late'];
 
 /** 考（節奏）：不停下來，每一個音標準、早、晚（示意的判定，不是真的成績） */
 export function TestStrip() {
+  const t = useMessages(introMessages);
+  const words = useMessages(musicMessages).judgement;
   return (
     <Strip
       from={0}
       bars={2}
-      label="考（節奏）的示意：譜不停下來，彈過的音下面標著準、早、晚"
+      label={t.testStrip}
       under={(X, y) => <line className="in-head" x1={X(5.6) + 0.6} x2={X(5.6) + 0.6} y1={y - 3} y2={y + 4.6} />}
       marks={(n, x) => {
         const v = JUDGED[n.beat];
@@ -180,7 +187,7 @@ export function TestStrip() {
           <g className={`in-v is-${v}`}>
             <path d={SHAPE[v]} transform={`translate(${x - 0.85} 9.75) scale(0.062)`} />
             <text x={x + 0.6} y={11}>
-              {WORD[v]}
+              {words[WORD[v]]}
             </text>
           </g>
         );
@@ -191,13 +198,14 @@ export function TestStrip() {
 
 /** 在譜上拖出來的循環：樂器色淡底、兩頭的把手 */
 export function LoopStrip({ narrow }: { narrow: boolean }) {
+  const t = useMessages(introMessages);
   const a = 1;
   const bars = narrow ? 1 : 2;
   return (
     <Strip
       from={0}
       bars={narrow ? 2 : 4}
-      label={`循環的示意：在譜上拖過第 2${bars > 1 ? '、3' : ''} 小節，那一段鋪上底色，兩頭有把手`}
+      label={t.loopStrip(bars > 1)}
       under={(X, y) => {
         const x1 = X(a * BEATS) - 0.9;
         const x2 = X((a + bars) * BEATS) - 0.9;
