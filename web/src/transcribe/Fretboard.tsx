@@ -4,13 +4,16 @@
  */
 import { Fragment, useEffect, useRef, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { placeOnFretboard, stringInstrument } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
-import { fingerName } from '@arpeglow/midi-core/fingerNumbers'; // pragma: allowlist secret
+import { instrumentName } from '@arpeglow/midi-core/music/messages';
 import { noteLabel } from '@arpeglow/midi-core/noteNames'; // pragma: allowlist secret
 import type { SpotLike } from './instrumentNotes';
 import { useStringOpen } from '../ukuleleStrings';
 import { pressScreenKey, releaseScreenKey } from './screenPiano';
+import { getMessages, useMessages } from '../i18n';
 import { useTheme } from '../theme';
 import { stageVars } from '../instrumentPalette';
+import { tabLaneMessages } from './tabLane.messages';
+import { fingerName } from './tabLaneGame';
 
 /** 音名（升降取常見寫法：C♯ E♭ F♯ A♭ B♭），例如 E2、B♭3 */
 export function pitchName(pitch: number): string {
@@ -19,8 +22,7 @@ export function pitchName(pitch: number): string {
 
 /** `E2弦 空弦`、`B3弦 1品`。名字是空弦音高，不是這一格按下去的音 */
 export function fretSpotLabel(openPitch: number, fret: number): string {
-  const name = pitchName(openPitch);
-  return fret === 0 ? `${name}弦 空弦` : `${name}弦 ${fret}品`;
+  return getMessages(tabLaneMessages).cell(pitchName(openPitch), fret);
 }
 
 interface Props {
@@ -49,6 +51,7 @@ export function Fretboard({ instrument, pitches = NONE, next = NONE, spots: give
   const tuning = useStringOpen(instrument);
   const inst = stringInstrument(instrument, tuning);
   const theme = useTheme();
+  const t = useMessages(tabLaneMessages);
   const spots: SpotLike[] = given ?? (inst ? placeOnFretboard(pitches, instrument, tuning) : []);
   const spotAt = new Map(spots.map((s) => [`${s.string}:${s.fret}`, s]));
   const nexts: SpotLike[] = nextSpots ?? (inst && next.length ? placeOnFretboard(next, instrument, tuning) : []);
@@ -105,7 +108,7 @@ export function Fretboard({ instrument, pitches = NONE, next = NONE, spots: give
 
   if (!inst) return null;
   const lowG = instrument === 'ukulele' && inst.open[0] < inst.open[1];
-  const label = instrument === 'guitar' ? '吉他指板' : lowG ? '烏克麗麗指板（低音 G）' : '烏克麗麗指板';
+  const label = t.fretboard(instrumentName(instrument), lowG);
   const frets = inst.frets;
 
   return (
@@ -114,7 +117,7 @@ export function Fretboard({ instrument, pitches = NONE, next = NONE, spots: give
       {fingered && (
         // 一直留著這一列（全部空弦時是空的），換組時指板不會上下跳
         <div className={`fretboard-position${shift ? ' shift' : ''}`} role="status">
-          {position !== undefined && <span>{shift ? `移到第 ${position} 把位` : `第 ${position} 把位`}</span>}
+          {position !== undefined && <span>{shift ? t.positionShift(position) : t.position(position)}</span>}
         </div>
       )}
       <div className="fretboard-scroll">
@@ -125,7 +128,7 @@ export function Fretboard({ instrument, pitches = NONE, next = NONE, spots: give
           <span className="fretboard-corner" />
           {Array.from({ length: frets + 1 }, (_, fret) => (
             <span key={fret} className={`fretboard-fretnum${INLAYS.includes(fret) ? ' inlay' : ''}`}>
-              {fret === 0 ? '空' : fret}
+              {fret === 0 ? t.open : fret}
             </span>
           ))}
           {inst.open
@@ -133,7 +136,7 @@ export function Fretboard({ instrument, pitches = NONE, next = NONE, spots: give
             .reverse()
             .map(({ open, stringIndex }) => (
             <Fragment key={stringIndex}>
-              <span className="fretboard-string" title={lowG && stringIndex === 0 ? '低音 G：4 弦比 3 弦低' : undefined}>
+              <span className="fretboard-string" title={lowG && stringIndex === 0 ? t.lowG : undefined}>
                 {pitchName(open)}
               </span>
               {Array.from({ length: frets + 1 }, (_, fret) => {
@@ -158,7 +161,7 @@ export function Fretboard({ instrument, pitches = NONE, next = NONE, spots: give
                     type="button"
                     className={cls}
                     aria-label={fretSpotLabel(open, fret)}
-                    title={showFinger ? `${fretSpotLabel(open, fret)}，${fingerName(finger)}（${(here ?? nextHere)?.fromFile ? '檔案寫的' : '程式推算'}）` : undefined}
+                    title={showFinger ? t.cellFinger(pitchName(open), fret, fingerName(finger), !!(here ?? nextHere)?.fromFile) : undefined}
                     onPointerDown={(e) => pointerDown(e, pitch)}
                     onPointerUp={pointerEnd}
                     onPointerLeave={pointerEnd}
@@ -182,12 +185,12 @@ export function Fretboard({ instrument, pitches = NONE, next = NONE, spots: give
         </div>
       </div>
       <div className="fretboard-legend small" aria-hidden="true">
-        <span><i className="fl-mark target" /> 現在要彈</span>
-        <span><i className="fl-mark next" /> 下一個（先把手移過去）</span>
-        <span><i className="fl-mark hit" /> 彈對了</span>
-        <span><i className="fl-mark wrong" /> 按錯</span>
-        {fingered && <span>圓點裡的數字＝手指：1 食指、2 中指、3 無名指、4 小指（{fileFingers ? '照檔案寫的手指，檔案沒寫的由程式推算' : '指法由程式推算'}）</span>}
-        <span className="muted">最上面是最細的弦，跟六線譜一樣。格子可以直接點</span>
+        <span><i className="fl-mark target" /> {t.legendNow}</span>
+        <span><i className="fl-mark next" /> {t.legendNext}</span>
+        <span><i className="fl-mark hit" /> {t.legendHit}</span>
+        <span><i className="fl-mark wrong" /> {t.legendWrong}</span>
+        {fingered && <span>{t.legendFingers(fileFingers)}</span>}
+        <span className="muted">{t.legendHelp}</span>
       </div>
     </div>
   );

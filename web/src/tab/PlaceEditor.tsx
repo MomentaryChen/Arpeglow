@@ -8,7 +8,9 @@ import { stringInstrument } from '@arpeglow/midi-core/instrument'; // pragma: al
 import type { Note } from '../transcribe/engine';
 import { pitchName } from '../transcribe/Fretboard';
 import { Icon } from '../components/Icon';
+import { useMessages } from '../i18n';
 import { LaneBars } from './laneBars';
+import { findingText, placeEditorMessages } from './placeEditor.messages';
 import type { Finding } from './playCheck';
 import type { StringKind } from './tabFingering';
 import type { PlaceOption } from './tabPlaces';
@@ -31,6 +33,7 @@ interface Props {
 }
 
 export function PlaceEditor(props: Props) {
+  const t = useMessages(placeEditorMessages);
   const { view, setView } = props;
   const ref = useRef<HTMLDialogElement>(null);
   const isOpen = view !== null;
@@ -45,7 +48,7 @@ export function PlaceEditor(props: Props) {
     <dialog
       ref={ref}
       className="tab-places"
-      aria-label={view?.view === 'list' ? '檢查結果' : '改指法'}
+      aria-label={view?.view === 'list' ? t.findingsTitle : t.title}
       data-testid="tab-places-dialog"
       onClose={(e) => e.target === ref.current && isOpen && setView(null)}
       onClick={(e) => e.target === ref.current && setView(null)}
@@ -68,11 +71,12 @@ export function PlaceEditor(props: Props) {
 }
 
 function Head({ title, onClose, before }: { title: string; onClose: () => void; before?: ReactNode }) {
+  const t = useMessages(placeEditorMessages);
   return (
     <header className="tp-head">
       {before}
       <h2>{title}</h2>
-      <button type="button" className="tp-icon" onClick={onClose} aria-label="關閉">
+      <button type="button" className="tp-icon" onClick={onClose} aria-label={t.close}>
         <Icon name="close" />
       </button>
     </header>
@@ -82,34 +86,35 @@ function Head({ title, onClose, before }: { title: string; onClose: () => void; 
 /** 秒數 → 「第 3 小節」；不知道小節在哪就寫時間 */
 function useWhere(fmtTime: (sec: number) => string) {
   const bars = useContext(LaneBars);
+  const t = useMessages(placeEditorMessages);
   return (sec: number) => {
-    const bar = bars ? bars.filter((t) => t <= sec + 1e-3).length : 0;
-    return bar ? `第 ${bar} 小節` : fmtTime(sec);
+    const bar = bars ? bars.filter((at) => at <= sec + 1e-3).length : 0;
+    return bar ? t.bar(bar) : fmtTime(sec);
   };
 }
 
 function FindingList({ state, setView, fmtTime }: Props) {
+  const t = useMessages(placeEditorMessages);
   const where = useWhere(fmtTime);
   const total = state.findings.length;
   return (
     <>
-      <Head title="檢查結果" onClose={() => setView(null)} />
+      <Head title={t.findingsTitle} onClose={() => setView(null)} />
       <div className="tp-body">
-        <p className="tp-lead">{total ? `有 ${total} 處可能不好按。點小節就到那裡，可以換位置。` : '沒有發現不好按的地方。'}</p>
+        <p className="tp-lead">{t.lead(total)}</p>
         {state.grouped.map((g) => (
           <section key={g.kind} className="tp-kind">
             <h3>
               <Icon name="warn" size={18} />
-              {g.title}（{g.count} 處）
+              {t.kinds[g.kind].title(g.count)}
             </h3>
-            <p className="tp-note">{g.advice}</p>
+            <p className="tp-note">{t.kinds[g.kind].advice}</p>
             <ul>
               {g.items.map((item) => (
-                <FindingRow key={item.text} text={item.text}>
+                <FindingRow key={item.key} text={findingText(item.at[0], t)}>
                   {byPlace(item.at, (f) => where(f.start)).map(([label, [f, ...more]]) => (
                     <button key={f.group} type="button" className="tp-btn" onClick={() => setView({ view: 'edit', group: f.group, note: f.note, back: true })}>
-                      {label}
-                      {more.length > 0 && `（${more.length + 1} 處）`}
+                      {t.findingAt(label, more.length + 1)}
                     </button>
                   ))}
                 </FindingRow>
@@ -119,9 +124,9 @@ function FindingList({ state, setView, fmtTime }: Props) {
         ))}
         {state.count > 0 && (
           <div className="tp-foot">
-            <p>你改過 {state.count} 個音的位置。</p>
+            <p>{t.edited(state.count)}</p>
             <button type="button" className="tp-btn" onClick={state.resetAll}>
-              全部還原
+              {t.resetAll(0)}
             </button>
           </div>
         )}
@@ -140,13 +145,14 @@ function byPlace(at: Finding[], label: (f: Finding) => string): [string, Finding
 /** 同一個說明出現很多次時先列幾處，其他的收起來 */
 const SHOWN = 6;
 function FindingRow({ text, children }: { text: string; children: ReactNode[] }) {
+  const t = useMessages(placeEditorMessages);
   return (
     <li>
       <span>{text}</span>
       <div className="tp-places">{children.slice(0, SHOWN)}</div>
       {children.length > SHOWN && (
         <details>
-          <summary>還有 {children.length - SHOWN} 處</summary>
+          <summary>{t.more(children.length - SHOWN)}</summary>
           <div className="tp-places">{children.slice(SHOWN)}</div>
         </details>
       )}
@@ -155,6 +161,7 @@ function FindingRow({ text, children }: { text: string; children: ReactNode[] })
 }
 
 function Editor({ state, view, setView, instrument, open, capo, fmtTime, onPlayFrom, onBack }: Props & { view: Extract<PlaceView, { view: 'edit' }>; onBack: () => void }) {
+  const t = useMessages(placeEditorMessages);
   const where = useWhere(fmtTime);
   const inst = stringInstrument(instrument, open)!;
   const strings = inst.open.length;
@@ -163,7 +170,9 @@ function Editor({ state, view, setView, instrument, open, capo, fmtTime, onPlayF
   const options = state.options(note);
   const now = options.find((o) => o.current);
   const spotOf = (n: Note) => state.fingering?.spots.get(n);
-  const say = (p: { string: number; fret: number }) => `${strings - p.string} 弦${p.fret === 0 ? '空弦' : ` ${p.fret} 格`}`;
+  /** 弦的編號 → 第幾弦（1 = 最細） */
+  const no = (p: { string: number; fret: number }) => ({ string: strings - p.string, fret: p.fret });
+  const say = (p: { string: number; fret: number }) => t.place(strings - p.string, p.fret);
   const edited = !!state.fingering?.edited?.has(note);
   const problems = state.findings.filter((f) => f.group === view.group);
   const go = (i: number) => {
@@ -171,7 +180,17 @@ function Editor({ state, view, setView, instrument, open, capo, fmtTime, onPlayF
     // 換組時選最高的音（旋律）
     if (next) setView({ ...view, group: i, note: next.reduce((a, b) => (b.pitch > a.pitch ? b : a)) });
   };
-  const status = state.result === 'full' ? '這首改過的音已經到上限，這次沒有改。先還原幾個再改。' : state.result === 'memory' ? '這個瀏覽器不能儲存，重新整理後會回到原本的位置。' : '改過的位置只存在這台裝置，不會同步到其他裝置。';
+  /** 一個選擇的說明 */
+  const facts = (o: PlaceOption) =>
+    t.facts(
+      [
+        o.current && t.current,
+        o.original && !o.current && t.original,
+        o.problem && t.problems[o.problem],
+        o.swap && t.swap(pitchName(o.swap.note.pitch), no(o.swap.from), no(o.swap.to)),
+        !o.problem && !o.current && (o.fret === 0 ? t.noPress : o.fret === capo ? t.atCapo : o.move === null ? t.handStays : t.handMoves(o.move)),
+      ].filter((s) => typeof s === 'string'),
+    );
 
   return (
     <>
@@ -180,7 +199,7 @@ function Editor({ state, view, setView, instrument, open, capo, fmtTime, onPlayF
         onClose={() => setView(null)}
         before={
           view.back && (
-            <button type="button" className="tp-icon" onClick={onBack} aria-label="回檢查結果">
+            <button type="button" className="tp-icon" onClick={onBack} aria-label={t.backToFindings}>
               <Icon name="back" />
             </button>
           )
@@ -189,33 +208,31 @@ function Editor({ state, view, setView, instrument, open, capo, fmtTime, onPlayF
       <div className="tp-body">
         <div className="tp-step">
           <button type="button" className="tp-btn" disabled={view.group === 0} onClick={() => go(view.group - 1)}>
-            前一個
+            {t.previous}
           </button>
-          <span>
-            第 {view.group + 1} / {state.groups.length} 個
-          </span>
+          <span>{t.step(view.group + 1, state.groups.length)}</span>
           <button type="button" className="tp-btn" disabled={view.group >= state.groups.length - 1} onClick={() => go(view.group + 1)}>
-            後一個
+            {t.next}
           </button>
         </div>
 
         {problems.map((f) => (
-          <p key={`${f.kind}${f.note.pitch}`} className="tp-problem" role="note">
+          <p key={`${f.issue.kind}${f.note.pitch}`} className="tp-problem" role="note">
             <Icon name="warn" size={18} />
-            {f.text}
+            {findingText(f, t)}
           </p>
         ))}
 
         {group.length > 1 && (
-          <div className="tp-notes" role="group" aria-label="同時彈的音，選一個來改">
+          <div className="tp-notes" role="group" aria-label={t.chooseNote}>
             {[...group]
               .sort((a, b) => b.pitch - a.pitch)
               .map((n) => {
                 const spot = spotOf(n);
                 return (
                   <button key={n.pitch} type="button" className="tp-btn" aria-pressed={n === note} onClick={() => setView({ ...view, note: n })}>
-                    <b>{pitchName(n.pitch)}</b> {spot ? say(spot) : '沒有位置'}
-                    {state.fingering?.edited?.has(n) && <em>已改</em>}
+                    <b>{pitchName(n.pitch)}</b> {spot ? say(spot) : t.noPlace}
+                    {state.fingering?.edited?.has(n) && <em>{t.changed}</em>}
                   </button>
                 );
               })}
@@ -223,11 +240,11 @@ function Editor({ state, view, setView, instrument, open, capo, fmtTime, onPlayF
         )}
 
         <h3 className="tp-now" data-testid="tab-place-now">
-          <b>{pitchName(note.pitch)}</b> {now ? `現在彈 ${say(now)}` : '現在沒有位置'}
+          <b>{pitchName(note.pitch)}</b> {now ? t.now(strings - now.string, now.fret) : t.nowNoPlace}
           {edited && (
             <em>
               <i className="tp-diamond" aria-hidden="true" />
-              已改
+              {t.changed}
             </em>
           )}
         </h3>
@@ -235,39 +252,29 @@ function Editor({ state, view, setView, instrument, open, capo, fmtTime, onPlayF
         <Board strings={strings} frets={Math.max(inst.frets, now?.fret ?? 0)} options={options} others={group.flatMap((n) => (n !== note && spotOf(n)) || [])} onPick={(o) => state.choose(note, o)} openNames={inst.open.map(pitchName)} />
 
         <fieldset className="tp-options">
-          <legend>同一個音可以彈在</legend>
+          <legend>{t.options}</legend>
           {options.map((o) => (
             <label key={o.string} data-testid="tab-place-option">
               <input type="radio" name="tab-place" checked={o.current} onChange={() => state.choose(note, o)} />
               <span>
                 <b>{say(o)}</b>
-                <small>
-                  {[
-                    o.current ? '現在的位置' : null,
-                    o.original && !o.current ? '原本的位置' : null,
-                    o.problem,
-                    o.swap ? `${pitchName(o.swap.note.pitch)} 會一起從 ${say(o.swap.from)}換到 ${say(o.swap.to)}` : null,
-                    !o.problem && !o.current ? (o.fret === 0 ? '不用按' : o.fret === capo ? '移調夾的位置，不用按' : o.move === null ? '手不用移' : `手移到第 ${o.move} 格附近`) : null,
-                  ]
-                    .filter(Boolean)
-                    .join('，')}
-                </small>
+                <small>{facts(o)}</small>
               </span>
               {o.problem && <Icon name="warn" size={18} />}
             </label>
           ))}
         </fieldset>
-        {options.length < 2 && <p className="tp-note">這個音在這裡沒有別的位置可以換。</p>}
+        {options.length < 2 && <p className="tp-note">{t.onlyPlace}</p>}
 
         <div className="tp-actions">
           <button type="button" className="tp-btn" onClick={state.undo} disabled={!state.canUndo}>
-            復原
+            {t.undo}
           </button>
           <button type="button" className="tp-btn" onClick={() => state.reset(view.group, note)} disabled={!edited}>
-            還原這個音
+            {t.reset}
           </button>
           <button type="button" className="tp-btn" onClick={state.resetAll} disabled={!state.count}>
-            全部還原{state.count > 0 && `（${state.count}）`}
+            {t.resetAll(state.count)}
           </button>
           {onPlayFrom && (
             <button
@@ -278,13 +285,12 @@ function Editor({ state, view, setView, instrument, open, capo, fmtTime, onPlayF
                 onPlayFrom(group[0].start);
               }}
             >
-              移到這裡練
+              {t.playFrom}
             </button>
           )}
         </div>
         <p className="tp-note" role="status">
-          {status}
-          {state.others > 0 && `另外在其他練法或移調改過 ${state.others} 個，切回去就會出現。`}
+          {t.status(state.result, state.others)}
         </p>
       </div>
     </>
@@ -293,6 +299,7 @@ function Editor({ state, view, setView, instrument, open, capo, fmtTime, onPlayF
 
 /** 指板圖：每根弦最多一個位置，所以整條弦都是同一個按鈕。下面的清單才是主要的選法，這裡對讀螢幕的軟體隱藏 */
 function Board({ strings, frets, options, others, onPick, openNames }: { strings: number; frets: number; options: PlaceOption[]; others: { string: number; fret: number }[]; onPick: (o: PlaceOption) => void; openNames: string[] }) {
+  const t = useMessages(placeEditorMessages);
   const at = (fret: number) => ({ '--at': (fret + 0.5) / (frets + 1) }) as CSSProperties;
   return (
     <div className="tp-board" style={{ '--frets': frets + 1 } as CSSProperties} aria-hidden="true">
@@ -320,21 +327,21 @@ function Board({ strings, frets, options, others, onPick, openNames }: { strings
       <div className="tp-fretnums">
         {[0, 3, 5, 7, 9, 12, 15].filter((f) => f <= frets).map((f) => (
           <span key={f} style={at(f)}>
-            {f === 0 ? '空' : f}
+            {f === 0 ? t.open : f}
           </span>
         ))}
       </div>
       <p className="tp-legend">
-        <i className="tp-dot is-now" /> 現在
-        <i className="tp-dot" /> 可以換
+        <i className="tp-dot is-now" /> {t.legendNow}
+        <i className="tp-dot" /> {t.legendOption}
         {options.some((o) => o.problem && !o.current) && (
           <>
-            <i className="tp-dot is-hard" /> 不好按
+            <i className="tp-dot is-hard" /> {t.legendHard}
           </>
         )}
         {others.length > 0 && (
           <>
-            <i className="tp-dot is-other" /> 同時的音
+            <i className="tp-dot is-other" /> {t.legendOther}
           </>
         )}
       </p>

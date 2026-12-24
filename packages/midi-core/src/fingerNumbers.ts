@@ -270,8 +270,3 @@ export function fingerNumbers(groups: readonly (readonly Fretting[])[], instrume
   }
   return out;
 }
-
-/** 手指的中文名稱：0 空弦 */
-export function fingerName(finger: number): string {
-  return ['空弦', '食指', '中指', '無名指', '小指'][finger] ?? '';
-}

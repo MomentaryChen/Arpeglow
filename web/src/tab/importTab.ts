@@ -17,6 +17,7 @@ type AtNote = AlphaTab.model.Note;
 
 export interface TabTrack {
   index: number;
+  /** 檔案寫的名稱；沒寫是空字串（畫面顯示第幾軌） */
   name: string;
   /** 弦樂器的定弦（open 依 index 0 = 最粗的那根）；沒有定弦（一般五線譜、鋼琴）是 null */
   tuning: (TuningInfo & { open: number[] }) | null;
@@ -49,6 +50,38 @@ export const TAB_ACCEPT = '.gp,.gp3,.gp4,.gp5,.gpx,.musicxml,.xml,.mxl';
 /** 檔案太大就不讀（TAB 檔通常只有幾十 KB） */
 export const MAX_TAB_BYTES = 10 * 1024 * 1024;
 
+/** 開檔案、開曲子失敗的原因；文字在 messages.ts 的 errorText */
+export type TabErrorCode =
+  | 'tooLarge'
+  | 'unreadable'
+  | 'noTrack'
+  | 'fileMissing'
+  | 'fileGone'
+  | 'fileInCloud'
+  | 'demoFailed'
+  | 'lessonFailed'
+  | 'songsUnavailable'
+  | 'songMissing'
+  | 'songGone'
+  | 'songOpenFailed'
+  | 'pinFailed'
+  | 'deleteFailed';
+
+export class TabError extends Error {
+  /** tooLarge 的上限（MB） */
+  readonly maxMb?: number;
+  /** songOpenFailed 的原因 */
+  readonly reason?: Error;
+  constructor(
+    readonly code: TabErrorCode,
+    more: { maxMb?: number; reason?: Error } = {},
+  ) {
+    super(code);
+    this.maxMb = more.maxMb;
+    this.reason = more.reason;
+  }
+}
+
 let loading: Promise<AT> | null = null;
 /** 第一次開 TAB 檔才下載 alphaTab */
 export function loadAlphaTab(): Promise<AT> {
@@ -59,9 +92,9 @@ export function loadAlphaTab(): Promise<AT> {
   return loading;
 }
 
-/** 讀檔：看不懂的格式丟出中文的錯誤訊息 */
+/** 讀檔：看不懂的格式丟 TabError */
 export async function importTab(bytes: Uint8Array): Promise<TabFile> {
-  if (bytes.byteLength > MAX_TAB_BYTES) throw new Error(`檔案太大（上限 ${MAX_TAB_BYTES / 1024 / 1024} MB）。`);
+  if (bytes.byteLength > MAX_TAB_BYTES) throw new TabError('tooLarge', { maxMb: MAX_TAB_BYTES / 1024 / 1024 });
   const at = await loadAlphaTab();
   return parseTab(at, bytes);
 }
@@ -76,7 +109,7 @@ export function parseTab(at: AT, bytes: Uint8Array): TabFile {
     score = at.importer.ScoreLoader.loadScoreFromBytes(bytes, settings);
   } catch (e) {
     console.warn('[tab] import failed', e);
-    throw new Error('看不懂這個檔案。支援 Guitar Pro（.gp3–.gp5、.gpx、.gp）與 MusicXML（.musicxml、.xml、.mxl）。');
+    throw new TabError('unreadable');
   }
   return scoreToTab(at, score, settings, isMusicXml(bytes));
 }
@@ -218,7 +251,7 @@ export function scoreToTab(at: AT, score: Score, settings: AlphaTab.Settings, mu
     const info = stringed ? classifyTuning(open) : null;
     tracks.push({
       index: track.index,
-      name: track.name || `第 ${track.index + 1} 軌`,
+      name: track.name,
       tuning: info ? { ...info, open } : null,
       capo,
       notes,
@@ -261,21 +294,28 @@ export function defaultTrack(tracks: TabTrack[], instrument: StringKind): number
   return best ? tracks.indexOf(best) : -1;
 }
 
+export type FingeringProblem =
+  | { kind: 'noFrets'; params?: undefined }
+  /** strings 根弦、不是吉他或烏克麗麗 */
+  | { kind: 'otherStrings'; params: { strings: number; tuning: string } }
+  | { kind: 'otherInstrument'; params: { track: StringKind; instrument: StringKind } }
+  | { kind: 'tuning'; params: { tuning: string; instrument: StringKind } }
+  /** 按到第 fret 品，指板只有 frets 品；capo：有移調夾 */
+  | { kind: 'tooHigh'; params: { fret: number; frets: number; instrument: StringKind; capo: boolean } };
+
 /**
- * 這一軌能不能用檔案的指法練，不能的話為什麼（給畫面顯示）。
+ * 這一軌能不能用檔案的指法練，不能的話為什麼（文字在 messages.ts 的 fingeringProblemText）。
  * 指板與 TAB 捲軸只有標準定弦（烏克麗麗高音 G、低音 G 都算），定弦不同或樂器不同時改用程式推算的指法。
  */
-export function fileFingeringProblem(track: TabTrack, instrument: StringKind): string | null {
-  const label = instrument === 'guitar' ? '吉他' : '烏克麗麗';
-  if (!track.hasFrets || !track.tuning) return '這一軌沒有寫弦與品。';
+export function fileFingeringProblem(track: TabTrack, instrument: StringKind): FingeringProblem | null {
+  if (!track.hasFrets || !track.tuning) return { kind: 'noFrets' };
   const { kind, standard } = track.tuning;
-  if (kind === null) return `這一軌是 ${track.tuning.open.length} 弦的樂器（${track.tuning.label}），不是吉他或烏克麗麗。`;
-  if (kind !== instrument) return `這一軌是${kind === 'guitar' ? '吉他' : '烏克麗麗'}譜，你目前選的是${label}。`;
-  if (!standard)
-    return `這一軌用的定弦是 ${track.tuning.label}，網站的指板只有${label}的標準定弦（${instrument === 'guitar' ? 'E A D G B E' : 'G C E A，高音 G 或低音 G'}）。`;
+  if (kind === null) return { kind: 'otherStrings', params: { strings: track.tuning.open.length, tuning: track.tuning.label } };
+  if (kind !== instrument) return { kind: 'otherInstrument', params: { track: kind, instrument } };
+  if (!standard) return { kind: 'tuning', params: { tuning: track.tuning.label, instrument } };
   const frets = instrument === 'guitar' ? GUITAR.frets : UKULELE.frets;
   const high = Math.max(...track.notes.map((n) => n.fret ?? 0));
-  if (high > frets) return `這一軌有音按在第 ${high} 品${track.capo ? '（從琴頭算，含移調夾）' : ''}，網站的${label}指板只畫到第 ${frets} 品。`;
+  if (high > frets) return { kind: 'tooHigh', params: { fret: high, frets, instrument, capo: track.capo > 0 } };
   return null;
 }
 
