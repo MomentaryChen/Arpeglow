@@ -87,7 +87,8 @@ function PianoPracticeLog() {
     // players.list 變了（新增、改名、刪除）就重新讀
   }, [players.consented, players.list]);
 
-  const songs = useMemo(() => (data?.songs ?? []).filter((s) => s.playerId === players.current), [data, players.current]);
+  const current = players.current;
+  const songs = useMemo(() => (data?.songs ?? []).filter((s) => s.playerId === current), [data, current]);
 
   if (players.consented === null) return <div className="empty">載入中…</div>;
   if (players.consented === false) {
@@ -108,7 +109,6 @@ function PianoPracticeLog() {
     );
   }
 
-  const current = players.current;
 
   return (
     <section className="practice-log">

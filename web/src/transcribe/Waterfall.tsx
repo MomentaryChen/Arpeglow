@@ -10,7 +10,7 @@ import { FrameBudget, LABEL_SIZES, firstSounding, fxLevel, pickLabelSize, quanti
 import { clearGlowSprites, drawDot, drawFadeUp, drawGlow, drawRadialUp, LabelAtlas, type LabelSlot } from './waterfallSprites';
 import { drawPedalLane } from './pedalLane';
 import type { PedalSpan } from '@arpeglow/midi-core/recording';
-import { FingerAtlas, pickFingerSize, type FingerColors } from './waterfallFingers';
+import { FingerAtlas, pickFingerSize } from './waterfallFingers';
 
 /** 一種狀態的顏色：base 音符本體、hi 高光、rgb 光暈、spark 火花（後兩個是 "r,g,b"，方便配不同透明度）；fill 是 rgb(...)，先組好不用每格拼字串 */
 interface Tone {

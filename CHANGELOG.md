@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **「進步曲線」 (progress curve)** draws the on-time rate or accuracy of the last 30 runs of one song.
   - Chord changes and TAB sections are remembered from this version on; earlier runs only have a score for the whole song.
   - Practice time, the goal and these weak spots stay on this device and do not sync, even when signed in (`yt2midi.practiceDays`, `yt2midi.practiceGoal`, `yt2midi.weakSpots`).
+- **`pnpm lint` checks the code with ESLint**, and CI runs it after the build. One `eslint.config.js` at the root covers `web`, `server`, `mobile` and the shared packages with correctness rules only (no formatting). Calling a React hook conditionally is an error; `react-hooks/exhaustive-deps` is a warning, because adding dependencies changes when audio and animation effects run.
 
 ## [4.0.0] - 2026-12-24
 

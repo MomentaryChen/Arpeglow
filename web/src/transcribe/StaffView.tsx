@@ -593,7 +593,7 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
   const [hover, setHover] = useState<number | null>(null);
   const theme = useTheme();
   // theme 換了 --sc-* 也跟著換，所以要重讀
-  const c = useMemo(scorePalette, [theme]); // eslint-disable-line react-hooks/exhaustive-deps
+  const c = useMemo(scorePalette, [theme]);
 
   const measures = useMemo(() => buildScore(notes, timing), [notes, timing]);
   const realEnds = useMemo(() => sustainEnds(notes, timing), [notes, timing]);
