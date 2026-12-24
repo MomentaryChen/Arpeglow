@@ -15,7 +15,7 @@ test('檔案依位置決定；其他同源檔案、/api、外部網站、非 GET
   assert.equal(get('/assets/index-12345678.js'), 'asset');
   assert.equal(get('/models/basic-pitch/model.json'), 'media');
   assert.equal(get('/samples/piano/A0.mp3?v=2'), 'media');
-  for (const p of ['/api/search?q=x', '/api/config', '/sw.js', '/manifest.webmanifest', '/favicon.svg']) assert.equal(get(p), 'bypass', p);
+  for (const p of ['/api/search?q=x', '/api/config', '/sw.js', '/manifest.webmanifest', '/.vite/manifest.json', '/favicon.svg']) assert.equal(get(p), 'bypass', p);
   for (const u of ['https://www.youtube.com/iframe_api', 'https://api.openai.com/assets/x.js', 'http://example.test/assets/x.js'])
     assert.equal(routeOf({ url: u, method: 'GET', mode: 'navigate' }, ORIGIN), 'bypass', u);
   assert.equal(get('/assets/x-12345678.js', { method: 'POST' }), 'bypass');

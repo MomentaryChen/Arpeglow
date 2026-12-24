@@ -7,7 +7,7 @@ import { getAudioContext } from './audio';
 import type { Note } from './engine';
 import { Fretboard } from './Fretboard';
 import { fingerSong, fretSpotsFor, nextGroupSpots, soundingGroup } from './instrumentNotes';
-import { fmtTime } from './MidiPreview';
+import { fmtTime } from './fmtTime';
 import { useNoteEdit } from './noteEditContext';
 import { loadPiano } from './piano';
 import { PianoIcon } from './PianoIcons';

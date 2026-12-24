@@ -22,14 +22,15 @@ import { Icon } from './components/Icon';
 import { InstrumentSwitch } from './components/InstrumentSwitch';
 import { InstrumentPicker } from './components/InstrumentPicker';
 import { ModeGate } from './components/ModeGate';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { rethrowPageLoad } from './chunkError';
 import { pianoSearchUrl, searchNavLabel } from './searchEntry';
 import { AccountMenu } from './account/AccountMenu';
-import { LoadBoundary } from './pwa/LoadBoundary';
 
 /** lazy() 再加上 preload()：滑鼠移到連結上就先開始下載，點下去時多半已經載好 */
 type PreloadPage<T extends ComponentType<any>> = LazyExoticComponent<T> & { preload: () => void };
 function lazyPage<T extends ComponentType<any>>(load: () => Promise<{ default: T }>): PreloadPage<T> {
-  const Page = lazy(load) as PreloadPage<T>;
+  const Page = lazy(() => load().catch(rethrowPageLoad)) as PreloadPage<T>;
   Page.preload = () => void load().catch(() => {});
   return Page;
 }
@@ -64,12 +65,7 @@ const preloadOn = (page: { preload: () => void }) => ({ onPointerEnter: page.pre
 
 /** 等待另外打包的頁面下載時顯示的文字（與既有的「載入轉譜工具…」一致） */
 function Loading({ label, children }: { label: string; children: ReactNode }) {
-  // key：換頁時清掉上一頁的下載失敗
-  return (
-    <LoadBoundary key={usePath()}>
-      <Suspense fallback={<div className="empty">{label}</div>}>{children}</Suspense>
-    </LoadBoundary>
-  );
+  return <Suspense fallback={<div className="empty">{label}</div>}>{children}</Suspense>;
 }
 
 /** 只屬於鋼琴（MIDI）模式的頁面；換到別的練習模式時離開這些頁面（/transcribe、/practice 兩個模式都能用，不在這裡） */
@@ -311,18 +307,20 @@ function PublicApp() {
         {/* 直接打開別的練習模式的頁面（分享的連結）：照常顯示，上方提示可以切換樂器 */}
         <ModeGate path={path} notesPaths={NOTES_ONLY_PATHS} chordsPaths={CHORDS_ONLY_PATHS} onSwitch={chooseInstrument} onHome={goHome} />
 
-        {standalone ??
-          (chordMode ? (
-            <Loading label="載入中…">
-              <ChordHome profile={profile} recent={<RecentlyViewed chords />} />
-            </Loading>
-          ) : (
-            <Hero
-              // 設定載入前還不知道是否已同意：先不顯示說明，避免老使用者看到新手介紹又縮回去
-              notes={config !== null && !consented}
-              top={!chosen && <InstrumentPicker onSelect={chooseInstrument} />}
-            />
-          ))}
+        <ErrorBoundary path={path} scope={profile.id}>
+          {standalone ??
+            (chordMode ? (
+              <Loading label="載入中…">
+                <ChordHome profile={profile} recent={<RecentlyViewed chords />} />
+              </Loading>
+            ) : (
+              <Hero
+                // 設定載入前還不知道是否已同意：先不顯示說明，避免老使用者看到新手介紹又縮回去
+                notes={config !== null && !consented}
+                top={!chosen && <InstrumentPicker onSelect={chooseInstrument} />}
+              />
+            ))}
+        </ErrorBoundary>
       </main>
 
       <footer className="footer">
@@ -373,16 +371,21 @@ function PublicApp() {
 }
 
 // 管理後台：另外打包（React.lazy），一般訪客不會下載；不顯示同意視窗、不送使用紀錄
-const AdminApp = lazy(() => import('./admin/AdminApp'));
+const AdminApp = lazyPage(() => import('./admin/AdminApp'));
 
 export default function App() {
   const path = usePath();
-  if (path === '/admin' || path.startsWith('/admin/')) {
-    return (
-      <Suspense fallback={null}>
-        <AdminApp />
-      </Suspense>
-    );
-  }
-  return <PublicApp />;
+  const admin = path === '/admin' || path.startsWith('/admin/');
+  // 最外層：管理後台，以及頁首、頁尾自己出錯時；一般頁面的錯誤由 PublicApp 裡的那層接住
+  return (
+    <ErrorBoundary path={path}>
+      {admin ? (
+        <Suspense fallback={null}>
+          <AdminApp />
+        </Suspense>
+      ) : (
+        <PublicApp />
+      )}
+    </ErrorBoundary>
+  );
 }
