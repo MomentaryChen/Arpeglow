@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - On by default. 「觸鍵音色」 (touch tone) in the sound tab of the practice settings brings the old sound back (`yt2midi.pianoTouchTone`).
 - **Reverb for the built-in piano**: 「殘響」 (reverb) in the same tab, off (default), small room or hall (`yt2midi.pianoReverb`). It is computed in the browser and mixed in beside the direct sound, so keys do not respond later. The metronome, the original recording, a connected piano's own sound and the guitar and ukulele voices have no reverb.
   - The sound was checked by measurement, not by ear.
+- **`pnpm lint` checks the code with ESLint**, and CI runs it after the build. One `eslint.config.js` at the root covers `web`, `server`, `mobile` and the shared packages with correctness rules only (no formatting). Calling a React hook conditionally is an error; `react-hooks/exhaustive-deps` is a warning, because adding dependencies changes when audio and animation effects run.
 
 ## [4.0.0] - 2026-12-24
 

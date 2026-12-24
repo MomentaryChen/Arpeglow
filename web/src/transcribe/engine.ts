@@ -1,7 +1,6 @@
 // 這裡刻意不 import tfjs / basic-pitch：模型在 Web Worker（transcribe.worker.ts）裡跑，
 // 主執行緒退回方案才動態 import ./inference，TranscribePage 的 chunk 因此不含 tfjs
 import type { Activations } from './postprocess';
-import type { NoteParams } from './sourcePresets';
 import { Midi } from '@tonejs/midi';
 import { encodeMidi, planMidi, type MidiExportOptions } from '@arpeglow/midi-core/midiExport';
 import type { Note } from '@arpeglow/midi-core/note';
