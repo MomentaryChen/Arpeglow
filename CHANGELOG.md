@@ -52,6 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - CI does not run for changes to documentation only.
+- **Android releases are kept apart from site releases.** A `mobile-v0.x` tag is published as a pre-release, and no mobile release becomes the repository's "Latest". Its notes list the commits to `mobile/` and `packages/` since the previous mobile tag. The release APK no longer asks for the overlay and old storage permissions.
 - **Pages download less JavaScript.** Sizes are gzipped and include the entry.
   - `/transcribe` needs 118 kB instead of 260 kB before a transcription starts. It used to load the whole practice screen for one time-formatting function. The player and the MIDI writer now load together with the model, and the AI correction when 「修正」 (fix) is opened.
   - The home pages need 14–15 kB less, and so do `/chords` and `/intro`: drawing the demo song no longer loads the MIDI parser.

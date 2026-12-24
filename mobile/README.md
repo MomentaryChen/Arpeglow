@@ -128,6 +128,10 @@ The app version is not the site version. Both `package.json` `version` and `app.
 
 Pushing a `mobile-vX.Y.Z` tag runs `.github/workflows/android-release.yml`: it checks the tag against those two fields, prebuilds, signs an arm64 APK, and attaches `mobile-X.Y.Z-arm64.apk` to the GitHub Release for that tag. A site tag `vX.Y.Z` does not build an APK. The workflow has to be in the tagged commit.
 
+A `0.x` version is published as a pre-release, `1.0.0` and later as a normal release. A mobile release never becomes the repository's "Latest" release; that stays with the site.
+
+The release APK asks for the internet, the microphone and vibration. `android.blockedPermissions` in `app.json` removes three that come from the Expo template and expo-file-system and that the app does not use: the overlay permission (`SYSTEM_ALERT_WINDOW`) and the old storage permissions. Files are opened with the system picker and chord sheets are stored in the app's own folder, so neither needs storage access.
+
 The keystore is not in the repo. Add it under **Settings → Secrets and variables → Actions**, using one name from each row (the first match wins):
 
 | | |
