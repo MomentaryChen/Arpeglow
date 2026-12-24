@@ -64,9 +64,9 @@ const en: Catalog<typeof zh> = {
   inputNow: 'Playing with',
   inputs: {
     mic: { name: 'Microphone', hint: 'Listens to check your notes. You can learn, but not take the test' },
-    trial: { name: 'Screen keyboard (trial)', hint: 'You can learn and take the test, but it is not scored' },
+    trial: { name: 'Screen keyboard', hint: 'Trial: you can learn and take the test, but it is not scored' },
     piano: { name: 'Connected piano', hint: 'You can learn and take the test, and it is scored' },
-    none: { name: 'No piano connected', hint: 'Connect a piano, or use the microphone or the screen keyboard' },
+    none: { name: 'Not connected', hint: 'Connect a piano, or use the microphone or the screen keyboard' },
   },
   changeInput: 'Change input',
   connection: 'Piano connection',

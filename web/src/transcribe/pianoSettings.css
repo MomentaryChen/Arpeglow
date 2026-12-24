@@ -136,6 +136,9 @@
   .pf-settings .pf-rows { padding: 4px 16px 20px; }
   .pf-settings .pf-row:has(> .pf-seg) { flex-wrap: wrap; }
   .pf-settings .pf-row:has(> .pf-seg) > .pf-row-text { flex: 1 1 100%; }
+  /* 現在用：英文的輸入名稱比較長，說明剩不到 80px 時按鈕換到下一行（中文放得下，不變） */
+  .pf-settings .pf-row:has(> .pf-row-end) { flex-wrap: wrap; }
+  .pf-settings .pf-row:has(> .pf-row-end) > .pf-row-text { flex: 1 1 80px; }
   /* 延遲的說明很長：放到按鈕下面自己一行 */
   .pf-page .pf-settings .rhythm-latency .small:not(.calibration-status) { order: 1; flex: 1 1 100%; text-align: left; }
   .pf-page .pf-settings .calibration-status { order: 2; }
