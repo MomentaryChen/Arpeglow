@@ -10,6 +10,8 @@ import { QUALITIES, keyPrefersFlats, mod12, parseChord, pitchClassName, type Cho
 export interface KeyGuess {
   /** 調，例如 'G'、'Em'；分不出是哪一個就是 null */
   key: string | null;
+  /** 可能的調：確定時一個；分不出關係大小調時兩個（G、Em）；不知道是空的 */
+  candidates: readonly string[];
   /** 音階（12 個音高類別各自在不在裡面，小調用自然小音階）；不確定就是 null */
   scale: ReadonlySet<number> | null;
   /** 音階的大調主音；scale 是 null 時也是 null */
@@ -77,7 +79,7 @@ function score(chords: readonly Chord[], tonic: number, minor: boolean): number 
   );
 }
 
-const NONE: KeyGuess = { key: null, scale: null, majorTonic: null };
+const NONE: KeyGuess = { key: null, candidates: [], scale: null, majorTonic: null };
 /** 第一名要贏第二名多少才算確定 */
 const MARGIN = 0.06;
 
@@ -95,8 +97,12 @@ export function estimateKey(names: readonly string[]): KeyGuess {
   const rival = ranked.find((r) => r.major !== best.major)!;
   const relative = ranked.find((r) => r.major === best.major && r !== best)!;
   if (best.score < 0.6 || best.score - rival.score < MARGIN) return NONE;
+  const name = (k: { tonic: number; minor: boolean }) => pitchClassName(k.tonic, keyPrefersFlats(k.tonic, k.minor)) + (k.minor ? 'm' : '');
+  const sure = best.score - relative.score >= MARGIN;
   return {
-    key: best.score - relative.score < MARGIN ? null : pitchClassName(best.tonic, keyPrefersFlats(best.tonic, best.minor)) + (best.minor ? 'm' : ''),
+    key: sure ? name(best) : null,
+    // 兩個都列時大調在前，順序不隨分數跳動
+    candidates: sure ? [name(best)] : [best, relative].sort((a, b) => Number(a.minor) - Number(b.minor)).map(name),
     scale: majorScale(best.major),
     majorTonic: best.major,
   };

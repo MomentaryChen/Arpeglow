@@ -53,7 +53,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **The key shown in the chord sheet editor is no longer the first chord.** Without a `{key}` it is estimated from all chords (「可能是 G 調」, probably G) or said to be unclear; a sheet starting on Em7 used to say 「Em7 調」.
+- **The key shown in the chord sheet editor is no longer the first chord.** Without a `{key}` it is estimated from all chords (「可能是 G 調」, probably G; both keys when G and E minor fit equally) or said to be unclear; a sheet starting on Em7 used to say 「Em7 調」.
 - **Player controls use the instrument colour.** The play button, seek bar and volume slider on `/transcribe` and in the full score were green, the colour that means a correct note while practising.
 - **Audio to MIDI (`/transcribe`) is three steps instead of one long page.** The browser's Back button goes back one step.
   - **「選音檔」 (choose audio)** has the file, the example and the YouTube recording. Going back to it keeps the last result until you choose another file.

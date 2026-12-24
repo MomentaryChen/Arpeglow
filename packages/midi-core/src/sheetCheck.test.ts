@@ -50,6 +50,7 @@ const DELIBERATE: [string, string][] = [
   ['低音寫明三度 E/G#', 'C G Am Em F C Em F G Em Am\nAm E/G# G D7 F G C'],
   ['最後一次副歌升全音', 'G D Em C G D Em C G Am D G Em Am C D\nG D Em C Am D G\nA E F#m D A E F#m D Bm E A'],
   ['升全音，只有三個大和弦', 'G Am C D Em G Am C D G Em Am D G Em C\nA D A E D A E A D E A'],
+  ['少的那個在調內', 'C A Dm G C A Dm G C A Dm G C A Dm G C\nC Am F G C'],
   ['iv 接 V', 'C F G C F G Am F C F G C\nC Am Fm G C G C'],
   ['小調的大五級接別的和弦', 'Am Em F G Am Em Dm Am Am Em F G Am\nAm Dm E C Am Dm G Am'],
   ['大小調緊接著換', 'C Am F G C Am F G C Am F G\nC G A Am F G C'],
@@ -138,8 +139,11 @@ describe('缺少的資訊', () => {
     assert.deepEqual(kinds(DEMO_CHORD_SONGS[0].sheet), []);
     for (const t of ['', '啦啦啦', '{title: x}']) assert.deepEqual(kinds(t), []);
   });
-  test('分不出大小調就不提調；短的譜不提段落', () => {
-    assert.deepEqual(kinds(bars('Am F C G Am F C G')), ['tempo']);
+  test('分不出大小調就兩個都說，不給一鍵修改；短的譜不提段落', () => {
+    const [f, ...rest] = checkSheet(bars('Am F C G Am F C G')).findings;
+    assert.equal(f.title, '沒有寫調，看起來是 C 或 Am 調');
+    assert.equal(f.fix, undefined);
+    assert.deepEqual(rest.map((x) => x.kind), ['tempo']);
     assert.deepEqual(kinds(`{tempo: 90}\n{key: C}\n${bars('C G Am F C G Am F C G Am F C G Am F')}`), ['sections']);
   });
 });

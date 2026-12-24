@@ -228,14 +228,15 @@ function missingInfo(text: string, { sheet, tokens }: TokenizedSheet, guess: Key
   if (!valid.length) return out;
   const { meta } = sheet;
   const eol = /\r\n/.test(text) ? '\r\n' : '\n';
-  if (!meta.key && guess.key) {
+  const { key, candidates } = guess;
+  if (!meta.key && candidates.length) {
     out.push({
       id: 'key',
       kind: 'key',
       level: 'hint',
-      title: `沒有寫調，看起來是 ${guess.key} 調`,
-      detail: `從和弦推算的${meta.capo ? '，照譜上的和弦算，不含移調夾' : ''}。寫上去，清單和移調就會照這個調顯示。`,
-      fix: { label: `加上 {key: ${guess.key}}`, edits: [{ start: 0, end: 0, text: `{key: ${guess.key}}${eol}` }] },
+      title: `沒有寫調，看起來是 ${candidates.join(' 或 ')} 調`,
+      detail: `從和弦推算的${meta.capo ? '，照譜上的和弦算，不含移調夾' : ''}。${key ? '寫上去，清單和移調就會照這個調顯示。' : `兩個調用的音一樣，聽整首停在哪個和弦比較穩，再加一行，例如 {key: ${candidates[0]}}。`}`,
+      ...(key && { fix: { label: `加上 {key: ${key}}`, edits: [{ start: 0, end: 0, text: `{key: ${key}}${eol}` }] } }),
     });
   }
   if (meta.tempo === undefined) {

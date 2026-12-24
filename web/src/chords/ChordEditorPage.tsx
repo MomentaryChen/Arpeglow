@@ -218,7 +218,7 @@ export function ChordEditorPage({ profile }: { profile: InstrumentProfile }) {
 
   const sheet = parseChordSheet(text);
   const canTranspose = !!sheet.meta.key || sheetChords(sheet).length > 0;
-  const keyLabel = sheet.meta.key ? `${sheet.meta.key} 調` : check.guess.key ? `可能是 ${check.guess.key} 調` : canTranspose ? '調不確定' : '—';
+  const keyLabel = sheet.meta.key ? `${sheet.meta.key} 調` : check.guess.candidates.length ? `可能是 ${check.guess.candidates.join(' 或 ')} 調` : canTranspose ? '調不確定' : '—';
 
   return (
     <div className="chord-lib chord-editor">

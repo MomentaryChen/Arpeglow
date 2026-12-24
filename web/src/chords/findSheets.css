@@ -86,4 +86,14 @@
   .fs-preview-scroll { max-height: 46vh; }
 }
 
+/* 手機橫放：預覽讓出高度，存檔按鈕不用捲就看得到 */
+@media (max-height: 500px) {
+  .modal.fs-import-modal { padding: 12px 18px; }
+  .fs-import-modal h2 { margin-bottom: 4px; }
+  .fs-import-modal > p { margin-block: 4px; }
+  .fs-preview-scroll { min-height: 60px; margin: 6px 0; padding: 4px; }
+  .fs-chord-check, .fs-save-note { padding: 4px 10px; }
+  .fs-import-actions { margin-top: 8px; }
+}
+
 /* 和弦模式導覽列在手機上的間距改在 styles.css（每一頁都套得到，這份樣式要到和弦頁才載入） */

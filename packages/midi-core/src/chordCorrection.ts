@@ -73,7 +73,7 @@ export function chordCorrectionInput(text: string, instrument?: 'guitar' | 'ukul
   if (!valid.length) return null;
   const { meta } = sheet;
   const written = meta.key && parseChord(meta.key) ? meta.key : null;
-  const guess = written ? null : estimateKey(valid.map((t) => t.chord)).key;
+  const guess = written ? '' : estimateKey(valid.map((t) => t.chord)).candidates.join(' or ');
   const about = [
     instrument && `Instrument: ${instrument}`,
     written ? `Key written on the sheet: ${written}` : guess ? `Key: not written; estimated from the chords: ${guess}` : 'Key: not written',
