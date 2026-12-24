@@ -14,6 +14,7 @@ import { useMidiDevices } from './MidiDevicePanel';
 import { setMidiMonitor, useMidiMonitor } from './midiMonitor';
 import { micMockEnabled, startMic, stopMic, useMicPitch } from './micPitch';
 import { pianoInputLabel, webMidiAvailable, type PianoInput } from './pianoInput';
+import { Icon } from '../components/Icon';
 
 /** 狀態燈：目前的輸入與它通不通；點了打開輸入選擇 */
 export function InputLight({ choice, open, onToggle }: { choice: PianoInput | null; open: boolean; onToggle: () => void }) {
@@ -175,7 +176,7 @@ export function PianoInputChooser({ current, onChoose, onCancel }: { current: Pi
         >
           {hub.status === 'requesting' ? '等待瀏覽器授權…' : hub.status === 'denied' ? '再試一次' : '連接鋼琴 / 電子琴'}
         </button>
-        {hub.error && <div className="error small">⚠️ {hub.error}</div>}
+        {hub.error && <div className="error small"><Icon name="warn" size={18} /> {hub.error}</div>}
       </>
     );
   }
@@ -205,12 +206,12 @@ export function PianoInputChooser({ current, onChoose, onCancel }: { current: Pi
       <div className="input-options">
         {webMidi && (
           <div className={`input-option${current === 'midi' ? ' current' : ''}`}>
-            <h3>🎹 接上的鋼琴／電子琴</h3>
+            <h3><Icon name="piano" /> 接上的鋼琴／電子琴</h3>
             {midiBody}
           </div>
         )}
         <div className={`input-option${current === 'mic' ? ' current' : ''}`}>
-          <h3>🎤 麥克風</h3>
+          <h3><Icon name="mic" /> 麥克風</h3>
           <p className="muted small">
             對著琴開麥克風，一次聽一個音：和弦要一個一個彈，只能「學（等待）」，不能考節奏。按下按鈕瀏覽器才會詢問權限；聲音只在這台裝置上即時分析，不錄音、不上傳。
           </p>
@@ -228,10 +229,10 @@ export function PianoInputChooser({ current, onChoose, onCancel }: { current: Pi
               {mic.status === 'requesting' ? '等待瀏覽器授權…' : mic.status === 'denied' ? '再試一次' : '開啟麥克風並試音'}
             </button>
           )}
-          {mic.error && <div className="error small">⚠️ {mic.error}</div>}
+          {mic.error && <div className="error small"><Icon name="warn" size={18} /> {mic.error}</div>}
         </div>
         <div className={`input-option${current === 'screen' ? ' current' : ''}`}>
-          <h3>⌨️ 螢幕鍵盤／電腦鍵盤</h3>
+          <h3><Icon name="keyboard" /> 螢幕鍵盤／電腦鍵盤</h3>
           <p className="muted small">用滑鼠點下方的鍵盤，或用電腦鍵盤（A S D F…）。可以練，但這是<strong>試玩</strong>：不記分數、段落熟練度與練習紀錄。</p>
           <button type="button" className="btn" onClick={() => choose('screen')}>
             用螢幕鍵盤試玩

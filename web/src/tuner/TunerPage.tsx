@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   centsFrom,
-  DEFAULT_TUNING_ID,
   IN_TUNE_CENTS,
   nearestNote,
   nearestString,
@@ -16,20 +15,13 @@ import {
 import { pitchName } from '../transcribe/computerKeys';
 import { playReference, stopReference, type ReferenceVoice } from './referenceTone';
 import { startTuner, stopTuner, tunerMockEnabled, useTunerMic } from './tunerMic';
-import { readStoredTuning, saveTuningId } from '../ukuleleStrings';
+import { useInstrument } from '../instrumentMode';
+import { saveTuningId, tuningIdFor } from '../ukuleleStrings';
 import './tuner.css';
 import { Icon } from '../components/Icon';
 
 /** 低於這個音量算「沒有聲音」；介於它和偵測門檻之間算「太小聲」 */
 const SOUND_RMS = 0.002;
-
-function loadTuning(): Tuning {
-  try {
-    return tuningById(readStoredTuning()) ?? tuningById(DEFAULT_TUNING_ID)!;
-  } catch {
-    return tuningById(DEFAULT_TUNING_ID)!;
-  }
-}
 
 /** 參考音用哪種音色：吉他、烏克麗麗用合成撥弦，半音階用簡單的音 */
 function referenceVoice(id: TuningId): ReferenceVoice {
@@ -56,7 +48,9 @@ function centsText(cents: number, verdict: TuneVerdict): string {
 
 export default function TunerPage() {
   const s = useTunerMic();
-  const [tuning, setTuning] = useState<Tuning>(loadTuning);
+  const { profile } = useInstrument();
+  const [tuning, setTuning] = useState<Tuning>(() => tuningById(tuningIdFor(profile.id))!);
+  const shownFor = useRef(profile.id);
   /** 鎖定的弦；null 是自動（聽到哪根就是哪根） */
   const [locked, setLocked] = useState<number | null>(null);
   /** 正在播的參考音（MIDI 音高）；null 是沒有在播 */
@@ -89,13 +83,24 @@ export default function TunerPage() {
     };
   }, []);
 
-  function pickTuning(t: Tuning) {
+  function showTuning(t: Tuning) {
     stopReference();
     setRefPitch(null);
     setTuning(t);
     setLocked(null);
+  }
+
+  function pickTuning(t: Tuning) {
+    showTuning(t);
     saveTuning(t.id);
   }
+
+  // 在這一頁換樂器（右上角的切換）：跟著換成那把琴的弦
+  useEffect(() => {
+    if (shownFor.current === profile.id) return;
+    shownFor.current = profile.id;
+    showTuning(tuningById(tuningIdFor(profile.id))!);
+  }, [profile.id]);
 
   const strings = tuning.strings;
   const hasStrings = strings.length > 0;
@@ -199,7 +204,7 @@ export default function TunerPage() {
           {/* 準了才在音名旁打勾；偏高偏低不放 ♯ ♭，免得看成升降記號 */}
           {verdict === 'in' && (
             <span className="tuner-mark" aria-hidden>
-              ✓
+              <Icon name="check" size="0.7em" />
             </span>
           )}
         </div>

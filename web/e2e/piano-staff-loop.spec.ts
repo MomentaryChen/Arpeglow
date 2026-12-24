@@ -331,7 +331,7 @@ test.describe('其他頁的譜不變', () => {
     await expectPlainStaff(page);
   });
 
-  test('轉譜頁（真的跑模型）', { tag: '@slow' }, async ({ page }) => {
+  test('轉譜頁（真的跑模型）', { tag: ['@slow', '@model'] }, async ({ page }) => {
     test.slow();
     await mockPianoApi(page);
     await startAsPiano(page);

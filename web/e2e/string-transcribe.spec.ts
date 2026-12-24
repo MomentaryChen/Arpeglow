@@ -158,7 +158,7 @@ test('吉他模式貼上 YouTube 網址（已同意）：認不出來時提示�
   await form.getByRole('button', { name: '開啟影片' }).click();
   await expect(page).toHaveURL(new RegExp(`/transcribe\\?yt=${VIDEO_ID}$`));
   await expect(page.locator('.yt-capture-title')).toContainText('YouTube 影片');
-  await expect(page.getByRole('button', { name: '🎙 開始錄音' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '開始錄音', exact: true })).toBeVisible();
   // 卡片開了就不再顯示貼網址的欄位；還是吉他、沒有模式提示
   await expect(form).toHaveCount(0);
   await expect(gate(page)).toHaveCount(0);
@@ -200,7 +200,7 @@ test('吉他模式貼上 YouTube 網址（還沒同意）：先顯示同意步�
   await consentStep(page).getByRole('button', { name: '我同意，開啟影片' }).click();
   await expect(consentStep(page)).toHaveCount(0);
   await expect(page.locator('.yt-capture-title')).toContainText('YouTube 影片');
-  await expect(page.getByRole('button', { name: '🎙 開始錄音' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '開始錄音', exact: true })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('yt2midi.consent'))).toBe('1');
   await expect.poll(() => yt.length).toBeGreaterThan(0);
 
@@ -235,7 +235,7 @@ test('吉他模式從 /transcribe?yt= 連結打開（分享的連結，已同意
 /*
  * 真的跑模型：軟體 WebGL 很吃 CPU，彼此依序執行。
  */
-test.describe('真的跑模型', { tag: '@slow' }, () => {
+test.describe('真的跑模型', { tag: ['@slow', '@model'] }, () => {
   test.describe.configure({ mode: 'serial' });
 
   for (const inst of INSTRUMENTS) {
@@ -261,7 +261,7 @@ test.describe('真的跑模型', { tag: '@slow' }, () => {
         .toBeLessThanOrEqual(0);
       await page.setViewportSize({ width: 1280, height: 720 });
 
-      await page.getByRole('button', { name: '🎸 存到我的曲子，用 TAB 練' }).click();
+      await page.getByRole('button', { name: '存到我的曲子，用 TAB 練' }).click();
       await expect(page).toHaveURL(/\/tab\?song=[^&]+$/);
       await expect(page.locator('.app')).toHaveAttribute('data-instrument', inst.id);
       // /tab 是另一個 lazy chunk，跟另一個跑模型的測試同時跑時要等久一點

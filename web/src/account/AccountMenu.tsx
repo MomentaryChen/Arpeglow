@@ -5,6 +5,7 @@ import { useAccount, type SigninResult } from './session';
 import { signinMessage } from './messages';
 import { useUnreadNotices } from './noticeBadge';
 import './account.css';
+import { Icon } from '../components/Icon';
 
 /**
  * 頂部導覽列的帳號入口（docs/account-sync-design.md §5.7.1，G1）。
@@ -129,7 +130,7 @@ function SigninToast({ result }: { result: SigninResult }) {
     <div className={`acct-toast${result.ok ? '' : ' error'}`} role={result.ok ? 'status' : 'alert'}>
       <span>{signinMessage(result)}</span>
       <button type="button" className="acct-toast-close" aria-label="關閉提示" onClick={() => setShown(null)}>
-        ✕
+        <Icon name="close" size={16} />
       </button>
     </div>
   );

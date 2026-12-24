@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { midiHub } from './midiAccess';
 import { fmtTime } from './MidiPreview';
 import { Recorder, type Recording } from '@arpeglow/midi-core/recording';
+import { Icon } from '../components/Icon';
 
 interface Props {
   /** 錄完（至少一個音）時呼叫 */
@@ -72,7 +73,7 @@ export function MidiRecorder({ onDone, onRecordingChange, replaces }: Props) {
         <>
           {/* key 不同 = 換成另一顆按鈕，焦點不會留在上面，按空白鍵 / Enter 不會意外停止錄音 */}
           <button key="stop" className="btn rec-btn on" onClick={stop}>
-            ■ 停止錄音
+            <Icon name="stop" size={16} /> 停止錄音
           </button>
           <span className="rec-status" role="status" aria-live="polite">
             <span className="rec-dot" aria-hidden />
@@ -96,7 +97,7 @@ export function MidiRecorder({ onDone, onRecordingChange, replaces }: Props) {
       ) : (
         <>
           <button key="start" className="btn rec-btn" onClick={start}>
-            ● 錄下我的彈奏
+            <Icon name="record" size={16} /> 錄下我的彈奏
           </button>
           <span className="muted small">
             力度與延音踏板都會錄下來，錄完可以在這裡播放、看譜，並下載 .mid{replaces && '；會取代目前載入的曲子'}。

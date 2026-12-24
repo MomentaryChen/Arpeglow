@@ -6,6 +6,7 @@ import { groupRhythmScores, loadRhythmScores, onTimeRate, scoresFor, type Rhythm
 import { groupWaitScores, isFullRun, loadWaitScores, type WaitGroup, type WaitScore } from '../transcribe/waitScores';
 import { useSessions } from '../chords/PracticeHistory';
 import { instrumentSummary } from '../chords/practiceRecords';
+import { Icon } from './Icon';
 
 /**
  * /practice 在吉他、烏克麗麗模式：只看這把琴自己的紀錄，不跟鋼琴（或另一把琴）的數字混在一起。
@@ -78,7 +79,7 @@ export function StringPracticeLog({ instrument }: { instrument: 'guitar' | 'ukul
                   <tr className={isOpen ? 'open' : undefined} data-testid="string-log-row">
                     <td>
                       <button className="song-toggle" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : key)}>
-                        {isOpen ? '▾' : '▸'} {g.title ?? '（沒有曲名）'}
+                        <Icon name={isOpen ? 'down' : 'right'} size={16} /> {g.title ?? '（沒有曲名）'}
                       </button>
                     </td>
                     <td>{methodLabel(instrument, g.method)}</td>
@@ -157,7 +158,7 @@ export function StringPracticeLog({ instrument }: { instrument: 'guitar' | 'ukul
                   <tr className={isOpen ? 'open' : undefined} data-testid="string-wait-row">
                     <td>
                       <button className="song-toggle" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : key)}>
-                        {isOpen ? '▾' : '▸'} {g.title ?? '（沒有曲名）'}
+                        <Icon name={isOpen ? 'down' : 'right'} size={16} /> {g.title ?? '（沒有曲名）'}
                       </button>
                     </td>
                     <td>{methodLabel(instrument, g.method)}</td>

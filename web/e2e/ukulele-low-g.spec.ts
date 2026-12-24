@@ -144,8 +144,10 @@ test.describe('烏克麗麗低音 G', () => {
     expect(await page.evaluate(() => localStorage.getItem('yt2midi.ukuleleStrings'))).toBe('high-g');
     expect(await page.evaluate(() => localStorage.getItem('yt2midi.tuning'))).toBe('guitar-standard');
     await page.goto('/tuner');
-    await expect(page.getByRole('radio', { name: /吉他/ })).toHaveAttribute('aria-checked', 'true');
-    await expect(page.getByRole('radio', { name: /烏克麗麗・標準/ })).toHaveAttribute('aria-checked', 'false');
+    // 烏克麗麗模式打開調音器：先選烏克麗麗的弦；存著的吉他定弦不會被蓋掉
+    await expect(page.getByRole('radio', { name: /烏克麗麗・標準/ })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByRole('radio', { name: /吉他/ })).toHaveAttribute('aria-checked', 'false');
+    expect(await page.evaluate(() => localStorage.getItem('yt2midi.tuning'))).toBe('guitar-standard');
   });
 
   test('TAB 檔寫了低音 G：照檔案，切換停用並說明原因', async ({ page }) => {

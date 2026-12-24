@@ -1,5 +1,6 @@
 import { pitchName } from './computerKeys';
 import { micMockEnabled, setMicMonitor, startMic, stopMic, useMicPitch } from './micPitch';
+import { Icon } from '../components/Icon';
 
 function centsText(cents: number): string {
   if (cents === 0) return '準';
@@ -15,7 +16,7 @@ export function MicPitchPanel() {
 
   return (
     <div className="mic-pitch">
-      <h3 className="mic-pitch-title">🎤 用聲音或樂器彈</h3>
+      <h3 className="mic-pitch-title"><Icon name="mic" size={18} /> 用聲音或樂器彈</h3>
       <p className="muted small">
         哼唱、口哨，或吹奏直笛、長笛這類一次一個音的樂器。音高穩定後才算按鍵，會亮鍵，也算進錄音和跟彈。和弦要一個一個彈；同一個音要再彈一次，中間停一下。音域大約 C2–C7。
       </p>
@@ -45,7 +46,7 @@ export function MicPitchPanel() {
           )}
         </div>
       )}
-      {s.error && <div className="error">⚠️ {s.error}</div>}
+      {s.error && <div className="error"><Icon name="warn" size={18} /> {s.error}</div>}
       <label className="midi-monitor small">
         <input type="checkbox" checked={s.monitor} onChange={(e) => setMicMonitor(e.target.checked)} />
         用鋼琴音色發聲（請戴耳機，否則麥克風會聽到鋼琴，再算成你彈的音）
