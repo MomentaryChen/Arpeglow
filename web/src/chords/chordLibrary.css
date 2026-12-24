@@ -18,42 +18,10 @@
   background: var(--accent-soft); color: var(--accent-text); font-weight: 700; font-size: 14px;
 }
 
-/* ---------- 入口 ---------- */
-.chord-demo {
-  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
-  margin-bottom: 28px; padding: 18px 20px;
-  background: var(--sc-paper); box-shadow: var(--shadow-sheet);
-}
-.chord-demo h2 { margin: 4px 0; font-size: 22px; }
-.chord-demo p { margin: 0; color: var(--muted); }
-.chord-demo-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-
-.chord-mine-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
-.chord-mine-head h2 { margin: 0; font-size: 20px; }
-
-.chord-undo {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px;
-  padding: 8px 8px 8px 14px; border: 1px solid var(--border); background: var(--surface-2);
-}
-
 .chord-empty { text-align: center; padding: 28px 16px; color: var(--muted); line-height: 1.7; }
 .chord-empty strong { display: block; color: var(--text); font-size: 17px; margin: 4px 0; }
 .chord-empty p { max-width: 520px; margin: 0 auto 16px; }
 .chord-empty code, .sheet-help code { padding: 1px 6px; background: var(--surface-2); color: var(--text); font-size: 0.92em; }
-
-.sheet-list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
-/* 目錄的一行：用線分開，不做成卡片 */
-.sheet-item { display: flex; align-items: center; gap: 12px; padding: 12px 4px; border-top: 1px solid var(--border); }
-.sheet-item:hover { background: var(--surface-2); }
-.sheet-main { flex: 1; min-width: 0; display: grid; gap: 2px; padding: 4px; color: var(--text); text-decoration: none; }
-/* 譜的標題：16px 粗體、一般文字色。只限「我的和弦譜」清單（.sheet-item 底下）——.sheet-title 這個 class 影片詳細面板
-   （.sheet-bar）也在用，寫成單獨的 .sheet-title 會蓋掉那邊的標題；加上 .sheet-item 也讓權重高過 styles.css 的同名規則，
-   不受兩個檔案載入先後影響 */
-.sheet-item .sheet-title { font-family: var(--font-score); font-size: 16px; font-weight: 700; color: var(--text); }
-.sheet-info { font-size: 13px; color: var(--accent-text); }
-.sheet-chords { font-size: 14px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sheet-time { font-size: 12px; color: var(--muted); }
-.sheet-actions { display: flex; gap: 8px; flex: none; }
 
 /* ---------- 編輯 ---------- */
 .editor-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
@@ -134,12 +102,7 @@
 
 @media (max-width: 600px) {
   .chord-lib-head h1 { font-size: 24px; }
-  .chord-demo-actions { flex: 1 1 100%; }
-  .chord-demo .btn.lg { flex: 1 1 0; }
   .chord-empty .btn.lg { flex: 1 1 100%; width: 100%; }
-  .chord-mine-head .btn.lg { flex: 1 1 100%; }
-  .sheet-item { flex-direction: column; align-items: stretch; }
-  .sheet-actions .btn { flex: 1; }
   .cl-field textarea { min-height: 220px; font-size: 14px; }
   .editor-bar { position: static; flex-direction: column; align-items: stretch; }
   .editor-bar .editor-actions .btn { flex: 1 1 0; padding: 0 10px; }
@@ -152,71 +115,48 @@
 .practice-records { margin-top: 16px; font-size: 14px; color: var(--muted); }
 .practice-records p { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; }
 
-/* ---------- 練習入口（/chords）：桌面上的紙，依樂器排版 ---------- */
-.practice-hub { max-width: 1240px; }
-.practice-hub .chord-lib-head { color: var(--sc-ink); }
-.practice-hub .chord-lib-head h1 { margin: 4px 0 2px; font-size: 32px; }
-.practice-hub .chord-lib-lead { margin-bottom: 16px; color: var(--sc-ink); font-size: 15px; }
-.practice-path { padding: 24px 32px 28px; }
-.practice-path h2 { font-size: 26px; }
-.practice-path p { line-height: 1.65; }
-.practice-path-art { min-width: 0; pointer-events: none; }
-/* 吉他：攤開的一本，左右兩頁一樣大、中間是書溝；窄螢幕上下排 */
-.practice-paths { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 24px; }
-.practice-paths .chord-demo { margin-bottom: 0; }
-.practice-paths .chord-demo:first-child { border-right: 1px solid var(--sc-rule); }
-.practice-path-pair { flex-direction: column; align-items: stretch; justify-content: flex-start; flex-wrap: nowrap; }
-.practice-path-pair .practice-path-art { flex: 1 0 auto; min-height: 150px; }
-.practice-path-pair .chord-demo-actions .btn.lg { flex: 1 1 0; }
-.practice-path-demo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 14px; }
-.practice-path-demo .chord-chips { margin: 0; }
-.practice-path-demo .chord-chips li { min-width: 0; padding: 0 4px; background: none; color: var(--text); font-size: 16px; }
-.practice-path-demo-title { font-family: var(--font-score); font-size: 18px; font-weight: 700; }
-.practice-path-demo .practice-line { flex: 1 1 100%; }
-.practice-path-more { display: flex; flex-wrap: wrap; gap: 0 16px; margin: 0; font-size: 14px; }
-.practice-path-more a { display: inline-flex; align-items: center; min-height: 44px; }
-/* 烏克麗麗：和弦跟彈是歌本的一整頁，TAB 指彈是下面夾著的一張小紙 */
-.practice-path-main { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px 32px; margin-bottom: 0; padding: 28px 40px; }
-.practice-path-main .practice-path-art { grid-column: 1 / -1; order: 1; padding-top: 6px; }
-.practice-path-main .chord-demo-actions { align-self: start; }
-.practice-path-main .practice-path-more { order: 2; grid-column: 1 / -1; }
-.practice-tab-mini {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap;
-  margin: 0 40px 24px; padding: 12px 24px; background: var(--sc-sheet2); box-shadow: var(--shadow-sheet);
-}
-.practice-tab-mini h2 { margin: 0; font-size: 18px; }
-.practice-tab-mini p { margin: 0; font-size: 14px; color: var(--muted); }
-.practice-tab-mini-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-
-/* 下面的紙：最近練習、我的和弦譜 */
-.practice-hub .practice-recent, .practice-hub .chord-mine { margin-bottom: 24px; padding: 24px 32px; background: var(--sc-paper); box-shadow: var(--shadow-sheet); }
-.practice-recent h2 { margin: 0 0 8px; font-size: 22px; }
-.practice-recent ul { margin: 0; padding: 0; list-style: none; }
-.practice-recent-item {
-  display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 4px; border-top: 1px solid var(--border);
-  color: var(--text); text-decoration: none;
-}
-.practice-recent-item:hover { background: var(--surface-2); color: var(--text); }
-.practice-recent-kind { flex: none; min-width: 40px; font-size: 13px; font-weight: 700; color: var(--accent-text); }
-.practice-recent-item[data-kind='tab'] .practice-recent-kind { color: var(--muted); }
-.practice-recent-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-score); font-size: 17px; font-weight: 700; }
-.practice-recent-time { flex: none; font-size: 13px; color: var(--muted); }
+/* ---------- 練習頁（/chords） ---------- */
+/* 兩列譜（components/songShelf/）從左到右佔滿，下面的在 .desk 裡 */
+.practice-hub.chord-lib { max-width: none; color: var(--sc-ink); }
+.hub-sr { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.hub-reading { margin: 0; font-size: 17px; line-height: 44px; }
+.hub-below { padding-top: 20px; }
+.hub-below .course { margin: 24px 0; }
 /* 直接寫在桌面上的字用墨色 */
-.hub-find-hint { margin: 0 0 20px; font-size: 15px; color: var(--sc-ink); }
-.hub-foot { padding-bottom: 8px; color: var(--sc-ink); font-size: 14px; }
+.hub-find-hint { margin: 0 0 12px; font-size: 15px; }
+.hub-foot { padding-bottom: 8px; font-size: 14px; }
 .hub-foot .practice-records { margin-top: 0; color: inherit; }
 .hub-find-hint a, .hub-foot a { color: var(--sc-ink); }
+.hub-first-sheet { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; margin-bottom: 8px; font-size: 15px; line-height: 1.7; }
+.hub-first-sheet p { flex: 1 1 420px; margin: 0; }
+.hub-first-sheet strong { display: block; font-size: 17px; }
+.hub-first-sheet code { padding: 1px 6px; background: var(--sc-paper); }
 
+/* 示範曲與小練習：吉他的和弦跟彈與 TAB 指彈一樣大；烏克麗麗以彈唱為主，和弦跟彈一整排 */
+.hub-paths { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); background: var(--sc-paper); box-shadow: var(--shadow-sheet); }
+.hub-path { grid-column: span 2; display: flex; flex-direction: column; gap: 8px; padding: 20px 24px; }
+.hub-path:last-child:nth-child(3) { grid-column: span 1; }
+.hub-path + .hub-path { border-left: 1px solid var(--sc-ghost); }
+.hub-path h2 { margin: 0; font-size: 21px; }
+.hub-path p { margin: 0; line-height: 1.65; color: var(--sc-ink2); }
+.hub-path-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 6px; }
+.practice-hub[data-instrument='ukulele'] .hub-paths { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.practice-hub[data-instrument='ukulele'] .hub-path { grid-column: auto; }
+.practice-hub[data-instrument='ukulele'] .hub-path:first-child { grid-column: 1 / -1; padding: 28px 32px; border-bottom: 1px solid var(--sc-ghost); }
+.practice-hub[data-instrument='ukulele'] .hub-path:first-child h2 { font-size: 28px; }
+.practice-hub[data-instrument='ukulele'] .hub-path:first-child p { font-size: 17px; }
+.practice-hub[data-instrument='ukulele'] .hub-path:not(:first-child) { background: var(--sc-sheet2); }
+.practice-hub[data-instrument='ukulele'] .hub-path:nth-child(2) { border-left: 0; }
+
+@media (max-width: 1000px) {
+  .practice-hub:not([data-instrument='ukulele']) .hub-paths { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .practice-hub:not([data-instrument='ukulele']) .hub-path { grid-column: auto; }
+  .practice-hub:not([data-instrument='ukulele']) .hub-path:nth-child(3) { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--sc-ghost); }
+}
 @media (max-width: 760px) {
-  .practice-hub .chord-lib-head h1 { margin-top: 12px; font-size: 28px; }
-  .practice-paths { grid-template-columns: minmax(0, 1fr); }
-  .practice-paths .chord-demo:first-child { border-right: 0; border-bottom: 1px solid var(--sc-rule); }
-  .practice-path, .practice-path-main { padding: 18px 16px; }
-  .practice-path-main { grid-template-columns: minmax(0, 1fr); }
-  .practice-path-main .chord-demo-actions { order: 1; }
-  .practice-path-pair .practice-path-art { min-height: 110px; }
-  .practice-tab-mini { margin: 0 12px 16px; padding: 12px 16px; }
-  .practice-tab-mini-actions { flex: 1 1 100%; }
-  .practice-tab-mini-actions .btn { flex: 1 1 0; }
-  .practice-hub .practice-recent, .practice-hub .chord-mine { margin-bottom: 16px; padding: 18px 16px; }
+  .hub-below > :is(.hub-find-hint, .hub-first-sheet, .hub-foot) { padding-inline: 8px; }
+  .practice-hub .hub-paths { grid-template-columns: minmax(0, 1fr) !important; }
+  .practice-hub .hub-path { grid-column: auto !important; padding: 16px !important; }
+  .practice-hub .hub-path + .hub-path { border-left: 0; border-top: 1px solid var(--sc-ghost); }
+  .hub-path-actions .btn { flex: 1 1 0; }
 }

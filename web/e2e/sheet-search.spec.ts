@@ -271,7 +271,7 @@ test('匯入說明裡的和弦 → 預覽 → 存起來開始練', async ({ page
 
   // 我的和弦譜裡有這一份
   await page.goto('/chords');
-  await expect(page.getByText('晴天 簡單版 吉他教學')).toBeVisible();
+  await expect(page.getByTestId('sheet-item').getByTitle('開啟 晴天 簡單版 吉他教學')).toBeVisible();
 });
 
 test('匯入：存起來先編輯', async ({ page }) => {
