@@ -123,6 +123,11 @@ export function ChordHome({ profile, recent }: { profile: InstrumentProfile; rec
             <p>{ukulele ? '從 C、G7 兩個和弦開始，一課唱會一首歌。' : '從 Em、D 兩個和弦開始，刷和弦和 TAB 旋律各有一條路。'}</p>
             <Link to="/chords#course">從第一課開始 →</Link>
           </div>
+          <div>
+            <h2>小練習</h2>
+            <p>不用選曲子，每個約兩分鐘：練刷弦的拍子，或在指板上找音。</p>
+            <Link to="/drills">去小練習 →</Link>
+          </div>
           {ukulele && (
             <div>
               <h2>和弦與刷法</h2>

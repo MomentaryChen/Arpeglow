@@ -36,6 +36,7 @@ import { Icon } from '../components/Icon';
 import { SongPicker, useSongPicker, type PickerSection } from '../components/SongPicker';
 import { useCloudSynced } from '../sync/status';
 import { recordOpen } from '../history/record';
+import { spotFromSearch } from '../practiceSpot';
 
 interface Loaded extends ParsedMidi {
   name: string;
@@ -118,6 +119,11 @@ export default function MidiPreviewPage() {
   const pickFile = useRef<HTMLInputElement>(null);
   /** 以前在這頁選過吉他或烏克麗麗：提示一次練習搬到吉他模式了 */
   const [moved, setMoved] = useState(movedInstrument);
+  /** 從「今天練什麼」連過來：要練哪一段（practiceSpot.ts），只給網址指的那一首 */
+  const [spot, setSpot] = useState(() => {
+    const at = spotFromSearch(location.search);
+    return at && { at, song: new URLSearchParams(location.search).get('song') };
+  });
 
   /** 搬家提示：換到那把琴的模式並到 TAB 指彈，或只是知道了。兩種都刪掉舊的設定，之後不再提示 */
   function handleMoved(go: boolean) {
@@ -152,6 +158,13 @@ export default function MidiPreviewPage() {
       setStep(s);
     });
   }, []);
+
+  // 回到曲庫：建議的那一段用過了，再開同一首就練整首
+  const leftLibrary = useRef(false);
+  useEffect(() => {
+    if (step !== null) leftLibrary.current = true;
+    else if (leftLibrary.current) setSpot(null);
+  }, [step]);
 
   // 麥克風只在練習時開著：離開練習就關
   const inPractice = step === 'practice';
@@ -342,6 +355,8 @@ export default function MidiPreviewPage() {
         let ok = false;
         if (want) ok = await openSong(want, true, true);
         const missing = !!want && !ok;
+        // ?demo=1（今天練什麼）：示範曲
+        if (!want && new URLSearchParams(location.search).has('demo')) return loadDemo(true);
         if (!ok && recent && !userChose.current) ok = await openSong(recent.key, true);
         if (userChose.current) return;
         if (!ok) loadDemo();
@@ -492,6 +507,7 @@ export default function MidiPreviewPage() {
           title={title}
           practiceKey={midi.practiceKey}
           pedal={midi.pedal}
+          spot={spot && (spot.song ? midi.songKey === spot.song : midi.name === DEMO_NAME && !midi.songKey) ? spot.at : null}
           velocityGuessed={midi.velocityGuessed}
           startScreen={{
             trial: input === 'screen',

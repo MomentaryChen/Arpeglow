@@ -12,6 +12,12 @@ const KEY = 'yt2midi.courseProgress';
 const lesson = (page: Page, id: string) => page.locator(`[data-lesson="${id}"]`);
 const result = (page: Page) => page.getByTestId('lesson-result');
 const progress = (page: Page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '{}') as Record<string, { score: number; mode: string }>, KEY);
+/** 「今天練了多久」記到的輪數（practiceDays.ts） */
+const runsToday = (page: Page, instrument: string) =>
+  page.evaluate(
+    (i) => Object.values(JSON.parse(localStorage.getItem('yt2midi.practiceDays') ?? '{}') as Record<string, Record<string, { runs: number }>>).reduce((n, d) => n + (d[i]?.runs ?? 0), 0),
+    instrument,
+  );
 const noSidewaysScroll = async (page: Page) => expect(await page.evaluate(() => (scrollTo(500, scrollY), scrollX))).toBe(0);
 
 async function asStrings(page: Page, instrument: 'guitar' | 'ukulele', seed: Record<string, string> = {}) {
@@ -50,6 +56,8 @@ test('鋼琴：曲庫開第一課，用接上的琴彈完，標成完成，成�
   await expect(result(page)).toContainText('入門課程第 1 課完成');
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/piano-result.png` });
   expect((await progress(page))['piano-hot-cross-buns']).toMatchObject({ score: 1, mode: 'wait' });
+  // 上課的時間也算進今天的練習
+  await expect.poll(() => runsToday(page, 'piano')).toBe(1);
 
   await result(page).getByRole('link', { name: /^下一課：瑪莉有隻小綿羊/ }).click();
   await expect(songTitle(page)).toContainText('瑪莉有隻小綿羊');
@@ -98,6 +106,7 @@ for (const [instrument, id, next] of [
     await expect(result(page)).toHaveAttribute('data-passed', 'true');
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/${instrument}-tab-result.png` });
     expect(Object.keys(await progress(page))).toEqual([id]);
+    await expect.poll(() => runsToday(page, instrument)).toBe(1);
     await result(page).getByRole('link', { name: /^下一課/ }).click();
     await expect(page.locator('.midi-info .count')).toContainText(next);
     await page.goto('/chords');
@@ -134,6 +143,7 @@ test('烏克麗麗：和弦課開麥克風彈完，標成完成；沒開麥克�
   await expect(result(page)).toHaveAttribute('data-passed', 'true', { timeout: 20_000 });
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/ukulele-result.png` });
   expect((await progress(page))['ukulele-mary'].mode).toBe('chords');
+  await expect.poll(() => runsToday(page, 'ukulele')).toBe(2);
   await expect(result(page).getByRole('link')).toHaveAttribute('href', '/chords/play?lesson=ukulele-jingle-bells');
   await page.goto('/chords');
   await expect(lesson(page, 'ukulele-mary')).toHaveAttribute('data-state', 'done');

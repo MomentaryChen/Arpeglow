@@ -1,6 +1,6 @@
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
 import { lessonAfter, lessonNumber, type Lesson } from '@arpeglow/midi-core/course';
-import { judgeNotesRun, LESSON_PASS, type LessonOutcome } from '@arpeglow/midi-core/courseProgress';
+import { judgeChordRun, judgeNotesRun, LESSON_PASS, type LessonOutcome } from '@arpeglow/midi-core/courseProgress';
 import { RhythmPractice } from '@arpeglow/midi-core/rhythm';
 import { Icon } from '../components/Icon';
 import { Link } from '../router';
@@ -67,6 +67,12 @@ export function LessonResult({ lesson, outcome, open }: CurrentLesson & { outcom
         ))}
     </div>
   );
+}
+
+/** 和弦跟彈（/chords/play）：從一輪的判定算出這一課的結果 */
+export function ChordLessonResult({ lesson, run }: { lesson: Lesson; run: Parameters<typeof judgeChordRun>[0] }) {
+  const outcome = useMemo(() => judgeChordRun(run), [run]);
+  return <LessonResult lesson={lesson} outcome={outcome} />;
 }
 
 /** 練完的成績上面多一塊：這一輪算不算完成這一課。不是課程的曲子不顯示 */
