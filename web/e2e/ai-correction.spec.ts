@@ -6,6 +6,7 @@
  */
 import { expect, test, mockPianoApi, startAsPiano } from './piano-helpers';
 import { chooseAudio, fakeModel, noteCount as count, openFix } from './transcribe-helpers';
+import { PROVIDERS } from '../src/transcribe/aiProviders';
 import type { Page } from '@playwright/test';
 
 const SHOTS = process.env.AI_SHOTS;
@@ -83,6 +84,55 @@ test('API key：直接呼叫 AI，試聽、取消一項、套用、還原；key 
 
   expect(leaked).toEqual([]);
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(KEY);
+});
+
+test('每個服務都能用：key 只送到選的那一家，選了什麼會記住', async ({ page, consoleGuard }) => {
+  consoleGuard.allow(/Failed to load resource/);
+  const others = PROVIDERS.filter((p) => p.id !== 'anthropic');
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+  const sent: { url: string; auth: string; model: string }[] = [];
+  const seen: string[] = [];
+  page.on('request', (q) => {
+    if ((q.url() + (q.postData() ?? '') + JSON.stringify(q.headers())).includes('secret-')) seen.push(q.url());
+  });
+  let bad = false;
+  // 先轉譜再設 route：後設的優先，mockPianoApi 的 **/api/** 也會對到 openrouter.ai/api
+  await transcribe(page);
+  for (const p of PROVIDERS) {
+    await page.route(`${new URL(p.endpoint).origin}/**`, (r) => {
+      if (bad) return r.fulfill({ status: 400, headers: cors, json: [{ error: { code: 400, message: 'Please pass a valid API key', status: 'INVALID_ARGUMENT' } }] });
+      const body = r.request().postDataJSON();
+      sent.push({ url: r.request().url(), auth: r.request().headers().authorization, model: body.model });
+      return r.fulfill({ headers: cors, json: { choices: [{ finish_reason: 'stop', message: { reasoning_content: '{"x":1}', content: answer(body.messages[0].content) } }] } });
+    });
+  }
+  const form = page.getByRole('form', { name: '用 API key 校正' });
+  const service = form.getByRole('combobox', { name: 'AI 服務' });
+  await expect(service).toHaveValue('anthropic');
+  await expect(form).not.toContainText('自己的 key 在這裡不能用');
+  for (const p of others) {
+    await service.selectOption(p.id);
+    await expect(form.getByRole('combobox', { name: '模型' })).toHaveValue(p.defaultModel);
+    await expect(form.getByRole('link', { name: `到 ${p.label} 建立` })).toHaveAttribute('href', p.keyUrl);
+    await expect(form.locator('input[type=password]')).toHaveValue('');
+    await form.locator('input[type=password]').fill(`secret-${p.id}`);
+    await form.getByRole('button', { name: '開始校正' }).click();
+    await expect(review(page)).toContainText('AI 建議刪 1 個、補 1 個音');
+    await review(page).getByRole('button', { name: '全部不要' }).click();
+  }
+  expect(sent).toEqual(others.map((p) => ({ url: p.endpoint, auth: `Bearer secret-${p.id}`, model: p.defaultModel })));
+  expect(seen).toEqual(others.map((p) => p.endpoint));
+
+  // GLM：說明智譜自己的 key 不能用、可以改用複製 prompt
+  await service.selectOption({ label: '阿里雲百煉（智譜 GLM、通義千問）' });
+  await expect(form).toContainText('智譜（Zhipu）自己的 key 在這裡不能用');
+  // 有的服務用 400 回報 key 錯
+  await service.selectOption('gemini');
+  bad = true;
+  await form.getByRole('button', { name: '開始校正' }).click();
+  await expect(form.getByRole('alert')).toContainText('API key 不能用');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('yt2midi.aiCorrection')!).provider)).toBe('gemini');
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('secret-');
 });
 
 test('API key 不能用時說明原因，可以再試；勾「記住」才存在這個瀏覽器', async ({ page, consoleGuard }) => {

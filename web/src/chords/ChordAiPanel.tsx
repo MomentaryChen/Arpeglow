@@ -13,7 +13,7 @@ import {
 } from '@arpeglow/midi-core/chordCorrection';
 import type { SheetInstrument } from '@arpeglow/midi-core/chordSheetStore';
 import { AI_ERROR_TEXT, AiError, askAi } from '../transcribe/aiProviders';
-import { ChordAiKeyFields, useAiKey } from './ChordAiKeyFields';
+import AiServiceFields, { useAiService } from '../transcribe/AiServiceFields';
 
 /** 想改的和弦超過這個比例，就先不勾選 */
 const MANY = 0.2;
@@ -76,7 +76,13 @@ export default function ChordAiPanel({ text, instrument, onApply }: { text: stri
               複製 prompt 到自己的 AI
             </label>
           </div>
-          {mode === 'key' ? <KeyMode input={input} onResult={onResult} /> : <PasteMode input={input} onResult={onResult} />}
+          {mode === 'key' ? (
+            <div className="ai-fix">
+              <KeyMode input={input} onResult={onResult} />
+            </div>
+          ) : (
+            <PasteMode input={input} onResult={onResult} />
+          )}
           {result?.id === input.id && (
             <Review
               input={input}
@@ -156,7 +162,8 @@ interface ModeProps {
 }
 
 function KeyMode({ input, onResult }: ModeProps) {
-  const ai = useAiKey();
+  const service = useAiService();
+  const { provider } = service;
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const ctrlRef = useRef<AbortController | null>(null);
@@ -174,11 +181,11 @@ function KeyMode({ input, onResult }: ModeProps) {
   async function run() {
     const ctrl = new AbortController();
     ctrlRef.current = ctrl;
-    const service = ai.commit();
+    const saved = service.save();
     setError(null);
     setRunning(true);
     try {
-      const ask = (prompt: string) => askAi({ ...service, prompt, schema: CHORD_REPLY_SCHEMA, signal: ctrl.signal });
+      const ask = (prompt: string) => askAi({ ...saved, prompt, schema: CHORD_REPLY_SCHEMA, signal: ctrl.signal });
       const prompt = buildChordPrompt(input);
       let r = parseChordReply(await ask(prompt), input);
       // 沒照格式回：請它重回一次，只試一次
@@ -196,16 +203,16 @@ function KeyMode({ input, onResult }: ModeProps) {
 
   return (
     <form
-      className="chk-form"
+      className="ai-fix-key"
       aria-label="用 API key 校正和弦"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!running && ai.ready) void run();
+        if (!running && service.ready) void run();
       }}
     >
-      <ChordAiKeyFields ai={ai} disabled={running} />
-      <p>
-        按下開始後，上面的和弦資料會從你的瀏覽器直接傳給 {ai.provider.label}，費用算在你的帳戶。key 不會傳給本站，建議用設了額度上限的 key。
+      <AiServiceFields service={service} disabled={running} onSwitch={() => setError(null)} />
+      <p className="ai-fix-wide">
+        按下開始後，上面的和弦資料會從你的瀏覽器直接傳給 {provider.label}（由{provider.place}的 {provider.company} 營運），費用算在你的帳戶。key 不會傳給本站，建議用設了額度上限的 key。
       </p>
       <div className="chk-actions">
         {running ? (
@@ -224,7 +231,7 @@ function KeyMode({ input, onResult }: ModeProps) {
             </button>
           </>
         ) : (
-          <button type="submit" className="btn primary" disabled={!ai.ready}>
+          <button type="submit" className="btn primary" disabled={!service.ready}>
             開始校正
           </button>
         )}

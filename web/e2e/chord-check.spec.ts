@@ -5,9 +5,13 @@
  */
 import { expect, test } from './piano-helpers';
 import type { Page } from '@playwright/test';
+import { PROVIDERS } from '../src/transcribe/aiProviders';
 
 const SHOTS = process.env.CHECK_SHOTS;
 const KEY = 'sk-e2e-secret';
+/** 預設的服務（照 schema 回）；另一種是 OpenAI 相容介面，只回一段文字，全靠回覆的檢查把關 */
+const DEFAULT = PROVIDERS[0];
+const COMPATIBLE = PROVIDERS.find((p) => p.limitField)!;
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
 
 /** 副歌的 E 其實是 Em；前奏的 x2 是註解；沒有調、速度；只有一個段落標籤。歌詞、註解、歌名、方括號裡都放了不能送出去的字 */
@@ -33,7 +37,7 @@ const checks = (page: Page) => page.getByTestId('sheet-check-checks').getByRole(
 const review = (page: Page) => page.getByRole('region', { name: 'AI 建議的修改' });
 
 async function openEditor(page: Page, instrument: 'guitar' | 'ukulele' = 'guitar', theme: 'light' | 'dark' = 'light') {
-  await page.route('**/api/**', (r) => r.fulfill({ status: 204, body: '' }));
+  await page.route('http://localhost:*/api/**', (r) => r.fulfill({ status: 204, body: '' }));
   await page.addInitScript(
     ([i, t]) => {
       localStorage.setItem('yt2midi.instrument', i);
@@ -106,14 +110,14 @@ test('調看不出來時照實說，還是可以移調；沒有問題的譜不�
 
 test('AI 校正（API key）：不送歌詞；看過、取消一項、套用、還原', async ({ page }) => {
   let body: { messages: { content: string }[]; output_config: { format: { schema: unknown } } } | undefined;
-  await page.route('https://api.anthropic.com/**', async (r) => {
+  await page.route(DEFAULT.endpoint, async (r) => {
     if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 200, headers: CORS });
     body = r.request().postDataJSON();
     return r.fulfill({ json: { stop_reason: 'end_turn', content: [{ type: 'text', text: answer(promptOf(body!)) }] }, headers: CORS });
   });
   const leaked: string[] = [];
   page.on('request', (q) => {
-    if (!q.url().startsWith('https://api.anthropic.com/') && (q.url() + (q.postData() ?? '') + JSON.stringify(q.headers())).includes(KEY)) leaked.push(q.url());
+    if (q.url() !== DEFAULT.endpoint && (q.url() + (q.postData() ?? '') + JSON.stringify(q.headers())).includes(KEY)) leaked.push(q.url());
   });
   await openEditor(page);
   await page.getByRole('button', { name: '用自己的 AI 再檢查一次' }).click();
@@ -147,10 +151,29 @@ test('AI 校正（API key）：不送歌詞；看過、取消一項、套用、�
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(KEY);
 });
 
+test('OpenAI 相容的服務：回覆夾在說明文字裡也讀得到，不送歌詞', async ({ page }) => {
+  let prompt = '';
+  await page.route(COMPATIBLE.endpoint, async (r) => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 200, headers: CORS });
+    prompt = promptOf(r.request().postDataJSON());
+    const content = `我看完了：\n\`\`\`json\n${answer(prompt)}\n\`\`\`\n請參考。`;
+    return r.fulfill({ json: { choices: [{ finish_reason: 'stop', message: { content } }] }, headers: CORS });
+  });
+  await openEditor(page);
+  await page.getByRole('button', { name: '用自己的 AI 再檢查一次' }).click();
+  const form = page.getByRole('form', { name: '用 API key 校正和弦' });
+  await form.getByRole('combobox', { name: 'AI 服務' }).selectOption(COMPATIBLE.id);
+  await expect(form).toContainText(`直接傳給 ${COMPATIBLE.label}`);
+  await form.locator('input[type=password]').fill(KEY);
+  await form.getByRole('button', { name: '開始校正' }).click();
+  await expect(review(page)).toContainText('AI 建議改 2 個和弦');
+  for (const s of SECRETS) expect(prompt).not.toContain(s);
+});
+
 test('AI 沒照格式回：自動請它重回一次；還是不行就說明，譜不變', async ({ page }) => {
   const prompts: string[] = [];
   let good = true;
-  await page.route('https://api.anthropic.com/**', async (r) => {
+  await page.route(DEFAULT.endpoint, async (r) => {
     if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 200, headers: CORS });
     prompts.push(promptOf(r.request().postDataJSON()));
     const text = good && prompts.length === 2 ? answer(prompts[1]) : '我覺得都很好';
@@ -228,7 +251,7 @@ test.describe('截圖（只在設定 CHECK_SHOTS 時）', () => {
         test(`${instrument} ${theme} ${w}`, async ({ page }) => {
           const shot = (name: string) => page.screenshot({ path: `${SHOTS}/${name}-${instrument}-${theme}-${w}.png`, fullPage: true });
           await page.setViewportSize({ width: w, height: h });
-          await page.route('https://api.anthropic.com/**', async (r) => {
+          await page.route(DEFAULT.endpoint, async (r) => {
             if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 200, headers: CORS });
             return r.fulfill({ json: { stop_reason: 'end_turn', content: [{ type: 'text', text: answer(promptOf(r.request().postDataJSON())) }] }, headers: CORS });
           });

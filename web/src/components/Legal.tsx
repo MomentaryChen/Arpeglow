@@ -4,6 +4,7 @@ import { HistorySettings } from '../history/HistorySettings';
 import { Link } from '../router';
 import { GitHubIcon } from './GitHubIcon';
 import { Icon } from './Icon';
+import { PROVIDERS } from '../transcribe/aiProviders';
 import type { SiteConfig } from '../types';
 
 /**
@@ -12,6 +13,9 @@ import type { SiteConfig } from '../types';
  */
 
 const YT_TERMS = 'https://www.youtube.com/t/terms';
+/** 「AI 校正」能選的服務，依營運地列出 */
+const aiServicesIn = (place: string) => PROVIDERS.filter((p) => p.place === place).map((p) => (p.label === p.company ? p.label : `${p.label}（${p.company}）`)).join('、');
+
 const GOOGLE_PRIVACY = 'http://www.google.com/policies/privacy';
 
 function Missing({ what }: { what: string }) {
@@ -363,8 +367,14 @@ export function PrivacyPage({ config }: { config: SiteConfig }) {
         </li>
         <li>
           <strong>AI 校正</strong>：在「音檔轉 MIDI」用 AI 校正時選的服務與模型存在 localStorage 的 <code>yt2midi.aiCorrection</code>。
-          你填的 API key 預設只留在這個分頁的記憶體，重新整理或關掉就消失；只有勾選「記住這把 key」才會存在這個瀏覽器的 localStorage（<code>yt2midi.aiKey.anthropic</code>、
-          <code>yt2midi.aiKey.openrouter</code>），取消勾選就會刪除。key 不會傳到本站伺服器，也不會同步到你的帳號。
+          你填的 API key 預設只留在這個分頁的記憶體，重新整理或關掉就消失；只有勾選「記住這把 key」才會存在這個瀏覽器的 localStorage（每個服務各一項：
+          {PROVIDERS.map((p, i) => (
+            <span key={p.id}>
+              {i > 0 && '、'}
+              <code>yt2midi.aiKey.{p.id}</code>
+            </span>
+          ))}
+          ），取消勾選就會刪除。key 不會傳到本站伺服器，也不會同步到你的帳號。
           和弦譜編輯頁的 AI 校正用的是同一份設定與 key。
         </li>
         <li>
@@ -429,8 +439,9 @@ export function PrivacyPage({ config }: { config: SiteConfig }) {
         本站不會把你的資料提供給登入服務。
       </p>
       <p>
-        <strong>AI 校正</strong>：你在轉譜頁選擇用 API key 校正並按下「開始校正」時，你的瀏覽器會把轉出的音符（音高、時間、長度、辨識強度）、樂器與速度，連同你的 API key，直接傳給你選的 AI 服務（Claude 或 OpenRouter；
-        OpenRouter 會再轉給你選的模型的供應商），不經過本站伺服器。不會傳送錄音、檔名或曲名。這些資料由該服務依它的隱私權政策處理。
+        <strong>AI 校正</strong>：你在轉譜頁選擇用 API key 校正並按下「開始校正」時，你的瀏覽器會把轉出的音符（音高、時間、長度、辨識強度）、樂器與速度，連同你的 API key，直接傳給你選的那一個 AI 服務，不經過本站伺服器。
+        不會傳送錄音、檔名或曲名。可以選的服務中，由美國公司營運的有 {aiServicesIn('美國')}；由中國大陸公司營運的有 {aiServicesIn('中國大陸')}。
+        資料會傳到該公司，可能在你所在地以外的地方處理，並依它的隱私權政策保存與使用；有些服務會用免費額度送出的資料改進產品。OpenRouter 與阿里雲百煉也提供其他公司的模型，OpenRouter 會再轉給你選的模型的供應商。
       </p>
       <p>
         <strong>和弦譜的 AI 校正</strong>：你在和弦譜編輯頁按下「開始校正」時，用同樣的方式傳給你選的 AI 服務的是：和弦與它們的順序、小節、段落名稱（只限前奏、主歌、副歌這類常見的名稱）、調、移調夾、速度與樂器，連同你的

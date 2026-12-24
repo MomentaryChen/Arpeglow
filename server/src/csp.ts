@@ -23,7 +23,12 @@ const DIRECTIVES: Record<string, readonly string[]> = {
     'https://raw.githubusercontent.com',
     // AI 校正：使用者用自己的 API key 直接呼叫（web/src/transcribe/aiProviders.ts）
     'https://api.anthropic.com',
+    'https://api.openai.com',
+    'https://generativelanguage.googleapis.com',
+    'https://api.grok.com',
     'https://openrouter.ai',
+    'https://dashscope.aliyuncs.com',
+    'https://api.deepseek.com',
   ],
   'worker-src': ["'self'"],
   'frame-src': ['https://www.youtube.com', 'https://www.youtube-nocookie.com'],

@@ -36,16 +36,19 @@
 .chk-modes input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 
 .chk-field { display: grid; gap: 4px; font-weight: 600; }
-.chk-field input, .chk-field select, .chk-field textarea {
+.chk-field textarea {
   box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--sc-rule); border-radius: 0;
-  background: var(--sc-paper); color: var(--sc-ink); font: inherit; font-size: 16px; font-weight: 400;
+  background: var(--sc-paper); color: var(--sc-ink); font: 400 14px/1.5 ui-monospace, Menlo, Consolas, monospace; resize: vertical;
 }
-.chk-field textarea { resize: vertical; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px; }
 .chk-tick { display: flex; flex: 1; align-items: flex-start; gap: 10px; min-height: 44px; box-sizing: border-box; padding: 6px 0; cursor: pointer; }
 .chk-tick > input { flex: none; width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--sc-inst); }
-.chk-tick small { display: block; color: var(--sc-ink2); font-size: 13px; }
 .chk-change strong { font-size: 16px; }
 .chk-reason { display: block; overflow-wrap: anywhere; color: var(--sc-ink2); }
+/* 服務、模型、key 的欄位和轉譜頁共用（AiServiceFields），勾選框的樣子在轉譜頁的樣式裡，這裡補上 */
+.chk-ai .check { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 4px 10px; min-height: 44px; font-size: 14px; cursor: pointer; }
+.chk-ai .check input { flex: none; width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--sc-inst); }
+.chk-ai .small { font-size: 14px; }
+.chk-ai .muted { color: var(--sc-ink2); }
 .chk-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
 .chk-review { padding-top: 12px; border-top: 1px solid var(--sc-rule); }
 .chk-many, .chk-error { padding: 10px 12px; border: 1px solid var(--sc-rule); background: var(--sc-hl); }
