@@ -115,7 +115,7 @@ export function useStaffLoop({ scrollRef, geometry, loop, onLoop, onDragStart, o
     d.raf = requestAnimationFrame(tick);
   }
 
-  /** 拖的時候按 Esc：不選。在 capture 階段攔下來，練習頁才不會也跟著暫停 */
+  /** 拖的時候按 Esc：不選。在 capture 階段攔下來，練習頁才不會也跟著結束練習 */
   const onEscape = useRef((e: globalThis.KeyboardEvent) => {
     if (e.key !== 'Escape') return;
     e.preventDefault();

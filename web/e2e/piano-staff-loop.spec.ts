@@ -193,7 +193,7 @@ for (const kind of ['touch', 'mouse'] as const) {
 test.describe('鍵盤與取消', () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test('方向鍵一次移一小節，最少留一小節；Esc 放棄拖到一半的，不會暫停練習', async ({ page }) => {
+  test('方向鍵一次移一小節，最少留一小節；Esc 放棄拖到一半的，不會結束或暫停練習', async ({ page }) => {
     await openPractice(page);
     const y = await staffY(page);
     await drag(page, mouseFinger(page), await inBar(page, 1), await inBar(page, 2, 30), y);
@@ -232,6 +232,7 @@ test.describe('鍵盤與取消', () => {
     await page.mouse.up();
     await expect(title(page)).not.toContainText('循環');
     expect(await page.locator('.pf-where').innerText()).toBe(where); // 放開那一下也不當成點譜面
+    await expect(page.getByTestId('practice-stage')).toBeVisible();
     await expect(page.getByRole('region', { name: '暫停' })).toHaveCount(0);
   });
 

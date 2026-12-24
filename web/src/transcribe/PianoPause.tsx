@@ -1,3 +1,4 @@
+import { EscHint } from '../escape';
 import { PianoIcon } from './PianoIcons';
 import './pianoSettings.css';
 import type { PianoControls } from './pianoControls';
@@ -71,9 +72,10 @@ export function PianoPause({
           <PianoIcon name="settings" />
           設定
         </button>
-        <button type="button" className="pf-btn pf-pause-leave" onClick={onSong}>
+        <button type="button" className="pf-btn pf-pause-leave" onClick={onSong} title="結束練習，回歌曲頁（Esc）" aria-keyshortcuts="Escape">
           <PianoIcon name="back" />
           回歌曲頁
+          <EscHint />
         </button>
         <button type="button" className="pf-btn pf-pause-leave" onClick={onLibrary}>
           <PianoIcon name="list" />

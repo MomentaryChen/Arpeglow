@@ -3,6 +3,7 @@ import { blockBeats, parseChordSheet, type ChordSheet } from '@arpeglow/midi-cor
 import { chordShape, type ShapeInstrument } from '@arpeglow/midi-core/chordShapes';
 import { Link } from '../router';
 import { setInstrument, useInstrument } from '../instrumentMode';
+import { EscHint, useEscape } from '../escape';
 import {
   blockBeatChoices,
   blockBeatsHint,
@@ -563,18 +564,12 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
   const rootRef = useRef<HTMLDivElement>(null);
   const [full, setFull] = useFullView(rootRef);
   useStageLock(stageOpen);
-  const leaveRef = useRef(leave);
-  leaveRef.current = leave;
+  useEscape(stageOpen, leave);
   useEffect(() => {
     if (!stageOpen) return;
     // 焦點跟著進練習畫面（剛按的「開始」已經不在了）
     rootRef.current?.querySelector<HTMLElement>('.cp-stage')?.focus({ preventScroll: true });
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.defaultPrevented && !document.fullscreenElement && !document.querySelector('dialog[open]')) leaveRef.current();
-    };
-    addEventListener('keydown', onKey);
     return () => {
-      removeEventListener('keydown', onKey);
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     };
   }, [stageOpen]);
@@ -1012,9 +1007,10 @@ function Player({ source, initialListen }: { source: PlayableSource; initialList
             {status}
           </p>
           <div className="cp-bar is-play" data-testid="cp-bar">
-            <button type="button" className="cp-bar-btn cp-leave" onClick={leave} aria-label="離開" data-testid="cp-leave">
+            <button type="button" className="cp-bar-btn cp-leave" onClick={leave} aria-label="離開" title="離開練習（Esc）" aria-keyshortcuts="Escape" data-testid="cp-leave">
               <Icon name="close" />
               <span className="cp-wide">離開</span>
+              <EscHint />
             </button>
             <button type="button" className="cp-go is-round" onClick={toggle} aria-label={playing ? '暫停' : '播放'} data-testid="cp-play">
               <Icon name={playing ? 'pause' : 'play'} />
