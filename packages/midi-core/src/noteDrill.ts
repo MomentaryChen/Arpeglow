@@ -18,19 +18,18 @@ export interface NoteItem extends QuizItem {
 export type NoteLevelId = 'treble' | 'bass' | 'both' | 'ledger' | 'accidentals';
 
 export interface NoteLevel {
+  /** 等級的名稱與說明在介面的文字目錄，用 id 查 */
   id: NoteLevelId;
-  label: string;
-  detail: string;
   /** 畫哪些譜表 */
   staves: readonly DrillStaff[];
 }
 
 export const NOTE_LEVELS: readonly NoteLevel[] = [
-  { id: 'treble', label: '高音譜，中央 C 附近', detail: 'C4 到 C5 的白鍵', staves: ['treble'] },
-  { id: 'bass', label: '低音譜', detail: 'C3 到 C4 的白鍵', staves: ['bass'] },
-  { id: 'both', label: '高音譜＋低音譜', detail: '兩行譜裡的所有白鍵', staves: ['treble', 'bass'] },
-  { id: 'ledger', label: '加線', detail: '譜表上面、下面加線的音', staves: ['treble', 'bass'] },
-  { id: 'accidentals', label: '升降記號', detail: '黑鍵與容易看錯的白鍵', staves: ['treble', 'bass'] },
+  { id: 'treble', staves: ['treble'] },
+  { id: 'bass', staves: ['bass'] },
+  { id: 'both', staves: ['treble', 'bass'] },
+  { id: 'ledger', staves: ['treble', 'bass'] },
+  { id: 'accidentals', staves: ['treble', 'bass'] },
 ];
 
 const isBlack = (p: number) => [1, 3, 6, 8, 10].includes(((p % 12) + 12) % 12);

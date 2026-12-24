@@ -4,13 +4,16 @@ import { QuizSession, type QuizSummary } from '@arpeglow/midi-core/drillQuiz';
 import { drillKey } from '@arpeglow/midi-core/drillRecords';
 import { noteItemName, noteItems, NOTE_LEVELS, octaveToReach, type NoteItem } from '@arpeglow/midi-core/noteDrill';
 import { noteLabel } from '@arpeglow/midi-core/noteNames'; // pragma: allowlist secret
+import { rich, useMessages } from '../i18n';
 import { getAudioContext } from '../transcribe/audio';
 import { shiftOctave, useComputerKeys } from '../transcribe/computerKeys';
 import { midiHub } from '../transcribe/midiAccess';
 import { keyRect, PianoKeyboard } from '../transcribe/PianoKeyboard';
 import { loadNoteNames } from '../transcribe/transportPrefs';
-import { DrillDone, DrillFrame, quickDrill, secText, type BestInfo, type DrillNav } from './drillFrame';
+import { DrillDone, DrillFrame, quickDrill, type BestInfo, type DrillNav } from './drillFrame';
 import { currentRecords, saveResult } from './drillStore';
+import { drillsMessages } from './messages';
+import { noteDrillMessages } from './noteDrill.messages';
 import NoteStaff from './NoteStaff';
 import { PianoConnect, useDeviceSound, useSounding } from './PianoConnect';
 
@@ -24,7 +27,9 @@ interface Feedback {
   pressed?: number;
 }
 
-export default function NoteDrill({ levelId, title, nav }: { levelId: string; title: string; nav: DrillNav }) {
+export default function NoteDrill({ levelId, title, levelLabel, nav }: { levelId: string; title: string; levelLabel: string; nav: DrillNav }) {
+  const t = useMessages(noteDrillMessages);
+  const c = useMessages(drillsMessages);
   const level = NOTE_LEVELS.find((l) => l.id === levelId) ?? NOTE_LEVELS[0];
   const style = loadNoteNames() === 'solfege' ? 'solfege' : 'letter';
   const items = useMemo(() => noteItems(level.id), [level.id]);
@@ -111,39 +116,39 @@ export default function NoteDrill({ levelId, title, nav }: { levelId: string; ti
     if (item) shiftOctave(octaveToReach(item.pitch, octaveRef.current) - octaveRef.current);
   }, [item]);
 
-  const progress = running ? `第 ${number} / ${session.length} 題` : undefined;
+  const progress = running ? c.progress(number, session.length) : undefined;
 
   if (done) {
     const { summary, best, screen } = done;
     const byId = new Map(items.map((i) => [i.id, i]));
     const missed = summary.missed.map((m) => byId.get(m.id)!);
     return (
-      <DrillFrame drill="notes" title={title} level={level.label}>
+      <DrillFrame drill="notes" title={title} level={levelLabel}>
         <DrillDone
           score={summary.score}
           best={best}
           stats={[
-            { label: '答對', value: `${summary.correct} / ${summary.total}` },
-            { label: '平均', value: summary.avgMs === null ? '—' : secText(summary.avgMs) },
+            { label: c.correct, value: `${summary.correct} / ${summary.total}` },
+            { label: c.average, value: summary.avgMs === null ? '—' : c.seconds(summary.avgMs) },
           ]}
           advice={
             missed.length
-              ? '下次再練這一級時，這些音會多出現幾次。'
+              ? t.adviceMissed
               : (summary.avgMs ?? 0) > 3000
-                ? '全對！再練一次，試著看到就按，不用從中央 C 數。'
-                : '全對，而且很快。'
+                ? t.adviceSlow
+                : t.adviceFast
           }
-          note={screen ? '這一輪用了螢幕鍵盤或電腦鍵盤，算試玩：最佳成績跟接上的琴分開記。' : undefined}
+          note={screen ? t.screenNote : undefined}
           onAgain={start}
           next={nav.next}
         >
           {missed.length > 0 && (
             <div className="drill-missed">
-              <h2>看錯的音</h2>
+              <h2>{t.missed}</h2>
               <ul>
                 {missed.map((i) => (
                   <li key={i.id}>
-                    <span>{i.staff === 'treble' ? '高音譜' : '低音譜'}</span>
+                    <span>{t.staff[i.staff]}</span>
                     <strong>{noteItemName(i, style)}</strong>
                   </li>
                 ))}
@@ -157,32 +162,26 @@ export default function NoteDrill({ levelId, title, nav }: { levelId: string; ti
 
   const name = item ? noteItemName(item, style) : '';
   return (
-    <DrillFrame drill="notes" title={title} level={level.label} progress={progress}>
+    <DrillFrame drill="notes" title={title} level={levelLabel} progress={progress}>
       {!item ? (
         <div className="drill-ready">
-          <p>
-            譜上一次出現一個音，在琴上按出同一個音，共 20 題。按錯時會告訴你答案，照著按一次再往下。
-          </p>
-          <PianoConnect fallback="沒有琴也能用螢幕鍵盤或電腦鍵盤試玩，成績分開記。" />
+          <p>{t.intro}</p>
+          <PianoConnect fallback={t.noPiano} />
           <button type="button" className="btn primary lg" onClick={start} data-testid="drill-start">
-            開始
+            {c.start}
           </button>
         </div>
       ) : (
         <>
           <NoteStaff item={item} staves={level.staves} state={!feedback ? 'ask' : feedback.kind === 'wrong' ? 'wrong' : 'ok'} />
           <p className="drill-say" role="status" data-kind={feedback?.kind ?? 'ask'} data-testid="drill-say">
-            {!feedback ? (
-              '這是哪個音？'
-            ) : feedback.kind === 'wrong' ? (
-              <>
-                你按的是 {noteLabel(feedback.pressed!, { style, spelling: 'common' })}，譜上是 <strong>{name}</strong>。按一次 {name} 繼續
-              </>
-            ) : (
-              <>
-                對，<strong>{name}</strong>
-              </>
-            )}
+            {!feedback
+              ? t.ask
+              : rich(
+                  feedback.kind === 'wrong'
+                    ? t.wrong(noteLabel(feedback.pressed!, { style, spelling: 'common' }), name, (text) => <strong>{text}</strong>)
+                    : t.right(name, (text) => <strong>{text}</strong>),
+                )}
           </p>
           <DrillKeys item={item} items={items} live={sounding} feedback={feedback} />
         </>

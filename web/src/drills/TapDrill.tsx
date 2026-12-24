@@ -5,7 +5,8 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { seededRng } from '@arpeglow/midi-core/drillQuiz';
 import { drillKey } from '@arpeglow/midi-core/drillRecords';
-import type { RhythmStats, RhythmStepResult, TimingVerdict } from '@arpeglow/midi-core/rhythm';
+import { instrumentName } from '@arpeglow/midi-core/music/messages';
+import type { RhythmStats, RhythmStepResult } from '@arpeglow/midi-core/rhythm';
 import {
   BEATS_PER_BAR,
   Q_PER_BAR,
@@ -15,7 +16,6 @@ import {
   TAP_ROUNDS,
   tapAdvice,
   tapPatterns,
-  type TapAdvice,
   type TapFigure,
   type TapInstrument,
   type TapPattern,
@@ -23,41 +23,46 @@ import {
 } from '@arpeglow/midi-core/tapDrill';
 import { strokePath } from '../chords/marks';
 import { Icon } from '../components/Icon';
+import { useMessages, withMessages } from '../i18n';
 import { getAudioContext } from '../transcribe/audio';
 import { midiHub } from '../transcribe/midiAccess';
 import { useWakeLock } from '../transcribe/useWakeLock';
 import { useStringOpen } from '../ukuleleStrings';
 import { DrillDone, DrillFrame, quickDrill, type BestInfo, type DrillNav } from './drillFrame';
 import { saveResult } from './drillStore';
+import { drillsMessages } from './messages';
 import { PianoConnect } from './PianoConnect';
+import { tapDrillMessages } from './tapDrill.messages';
 import { looksLikeLatency, playDemo, TapRun } from './tapRun';
 
-const BarStaff = lazy(() => import('./BarStaff'));
+const BarStaff = lazy(withMessages(() => import('./BarStaff')));
 
 const SPEEDS = [
-  { id: 'slow', label: '慢', rate: 0.75 },
-  { id: '', label: '標準', rate: 1 },
-  { id: 'fast', label: '快', rate: 1.25 },
+  { id: 'slow', rate: 0.75 },
+  { id: '', rate: 1 },
+  { id: 'fast', rate: 1.25 },
 ] as const;
-
-/** 判定用字：一個字，十六分音符擠在一起時也放得下 */
-const WORD: Record<TimingVerdict, string> = { onTime: '準', early: '早', late: '晚', missed: '漏' };
-
-const ADVICE: Record<TapAdvice, string> = {
-  good: '很穩！',
-  missed: '有幾下沒拍到。先按「先聽一次」，或選慢速，跟著數「1 2 3 4」。',
-  extra: '多拍了幾下。空的地方手也要照樣數拍子，只是不拍下去。',
-  early: '大多拍早了。等聽到嘀嗒再拍，不要搶。',
-  late: '大多拍晚了。心裡先數出下一拍，手跟著嘀嗒一起落下。',
-  uneven: '有時早、有時晚。選慢速再練一次，先求穩再加快。',
-};
 
 /** 一題結束後，空白鍵要停這麼久才會變成「下一題」 */
 const STILL_MS = 1200;
 
 type Phase = 'ready' | 'demo' | 'run' | 'review';
 
-export default function TapDrill({ instrument, levelId, title, nav }: { instrument: TapInstrument; levelId: string; title: string; nav: DrillNav }) {
+export default function TapDrill({
+  instrument,
+  levelId,
+  title,
+  levelLabel,
+  nav,
+}: {
+  instrument: TapInstrument;
+  levelId: string;
+  title: string;
+  levelLabel: string;
+  nav: DrillNav;
+}) {
+  const t = useMessages(tapDrillMessages);
+  const c = useMessages(drillsMessages);
   const levels = TAP_LEVELS[instrument];
   const level = levels.find((l) => l.id === levelId) ?? levels[0];
   const open = useStringOpen(instrument);
@@ -231,24 +236,24 @@ export default function TapDrill({ instrument, levelId, title, nav }: { instrume
   if (done) {
     const { summary: s, best, latency } = done;
     return (
-      <DrillFrame drill="tap" title={title} level={level.label}>
+      <DrillFrame drill="tap" title={title} level={levelLabel}>
         <DrillDone
           score={s.score}
           best={best}
           stats={[
-            { label: '準', value: `${s.onTime} / ${s.total}` },
-            { label: '早', value: String(s.early) },
-            { label: '晚', value: String(s.late) },
-            { label: '漏掉', value: String(s.missed) },
-            { label: '多拍', value: String(s.extra) },
-            ...(s.meanOffsetMs !== null ? [{ label: '平均', value: s.meanOffsetMs === 0 ? '剛好' : `${s.meanOffsetMs > 0 ? '晚' : '早'} ${Math.abs(s.meanOffsetMs)} 毫秒` }] : []),
+            { label: t.onTime, value: `${s.onTime} / ${s.total}` },
+            { label: t.early, value: String(s.early) },
+            { label: t.late, value: String(s.late) },
+            { label: t.missed, value: String(s.missed) },
+            { label: t.extra, value: String(s.extra) },
+            ...(s.meanOffsetMs !== null ? [{ label: t.average, value: t.offset(s.meanOffsetMs) }] : []),
           ]}
           advice={
             latency
-              ? '你每一下都晚差不多的時間，可能是藍牙耳機或喇叭的延遲。改用有線耳機或電腦喇叭再試一次。'
+              ? t.latency
               : tapAdvice(s) === 'good' && instrument !== 'piano'
-                ? `很穩！拿起${instrument === 'guitar' ? '吉他' : '烏克麗麗'}，按一個和弦，用同樣的刷法刷刷看。`
-                : ADVICE[tapAdvice(s)]
+                ? t.steadyStrings(instrumentName(instrument))
+                : t.advice[tapAdvice(s)]
           }
           onAgain={again}
           next={nav.next}
@@ -258,7 +263,6 @@ export default function TapDrill({ instrument, levelId, title, nav }: { instrume
   }
 
   const running = phase === 'run';
-  const verb = instrument === 'piano' ? '拍' : '刷';
   const started = stats.length > 0 || running;
   const last = round + 1 >= patterns.length;
   const barBeat = beat === null ? null : ((beat % BEATS_PER_BAR) + BEATS_PER_BAR) % BEATS_PER_BAR;
@@ -266,22 +270,17 @@ export default function TapDrill({ instrument, levelId, title, nav }: { instrume
   const summary = phase === 'review' ? summarizeTaps(stats.slice(-1)) : null;
 
   return (
-    <DrillFrame drill="tap" title={title} level={level.label} progress={`第 ${round + 1} / ${patterns.length} 題`}>
+    <DrillFrame drill="tap" title={title} level={levelLabel} progress={c.progress(round + 1, patterns.length)}>
       {!started && (
         <div className="drill-ready">
-          <p>
-            {instrument === 'piano'
-              ? '先聽四下預備拍，再照著譜拍，每一題拍兩遍。'
-              : '手像刷弦一樣一直上下擺，看到深色的箭頭才「刷」下去。先聽四下預備拍，每一題刷四遍。'}
-            用空白鍵或下面的按鈕{instrument === 'piano' && '，接上的琴按任何一個鍵也可以'}。
-          </p>
-          {instrument === 'piano' && <PianoConnect fallback="沒有琴就用空白鍵。" />}
-          <div className="tap-speed" role="radiogroup" aria-label="速度">
+          <p>{instrument === 'piano' ? t.readyPiano : t.readyStrings}</p>
+          {instrument === 'piano' && <PianoConnect fallback={t.noPiano} />}
+          <div className="tap-speed" role="radiogroup" aria-label={t.speed}>
             {SPEEDS.map((s) => (
               <label key={s.id}>
                 <input type="radio" name="tap-speed" checked={speed === s.id} disabled={phase === 'demo'} onChange={() => setSpeed(s.id)} />
                 <span>
-                  {s.label} <small>♩ = {Math.round(level.bpm * s.rate)}</small>
+                  {t.speeds[s.id || 'normal']} <small>♩ = {Math.round(level.bpm * s.rate)}</small>
                 </span>
               </label>
             ))}
@@ -300,22 +299,15 @@ export default function TapDrill({ instrument, levelId, title, nav }: { instrume
       <PatternView pattern={pattern} repeats={repeats} results={results} pass={pass} />
 
       <p className="drill-say" role="status" data-kind={phase} data-testid="drill-say">
-        {phase === 'demo' ? (
-          '先聽一次…'
-        ) : running ? (
-          pass === 0 ? (
-            '預備…'
-          ) : (
-            `第 ${pass} / ${repeats} 遍`
-          )
-        ) : summary ? (
-          <>
-            準 {summary.onTime}、早 {summary.early}、晚 {summary.late}、漏掉 {summary.missed}
-            {extra > 0 && `、多拍 ${extra}`}
-          </>
-        ) : (
-          '準備好就按開始'
-        )}
+        {phase === 'demo'
+          ? t.listening
+          : running
+            ? pass === 0
+              ? t.countIn
+              : t.pass(pass, repeats)
+            : summary
+              ? t.counts(summary.onTime, summary.early, summary.late, summary.missed, extra)
+              : t.readyWhenYouAre}
       </p>
 
       {running ? (
@@ -330,19 +322,19 @@ export default function TapDrill({ instrument, levelId, title, nav }: { instrume
             tap(e.timeStamp);
           }}
         >
-          {verb}
-          <small>空白鍵也可以</small>
+          {instrument === 'piano' ? t.pad.tap : t.pad.strum}
+          <small>{t.padSpace}</small>
         </button>
       ) : (
         <div className="drill-actions">
           {phase === 'review' ? (
             <button type="button" className="btn primary lg" onClick={advance} data-testid="tap-next">
-              {last ? '看結果' : '下一題'}
+              {last ? t.results : t.next}
             </button>
           ) : (
             <>
               <button type="button" className="btn primary lg" onClick={() => void begin()} data-testid="drill-start">
-                <Icon name="play" /> 開始
+                <Icon name="play" /> {c.start}
               </button>
               <button
                 type="button"
@@ -353,7 +345,7 @@ export default function TapDrill({ instrument, levelId, title, nav }: { instrume
                   setPhase('ready');
                 }}
               >
-                <Icon name={phase === 'demo' ? 'stop' : 'headphones'} /> {phase === 'demo' ? '停止' : '先聽一次'}
+                <Icon name={phase === 'demo' ? 'stop' : 'headphones'} /> {phase === 'demo' ? t.stop : t.listen}
               </button>
             </>
           )}
@@ -365,6 +357,7 @@ export default function TapDrill({ instrument, levelId, title, nav }: { instrume
 
 /** 節奏型與下面的判定：每一遍一排，字對齊它的音符或箭頭 */
 function PatternView({ pattern, repeats, results, pass }: { pattern: TapPattern; repeats: number; results: ReadonlyMap<number, RhythmStepResult>; pass: number }) {
+  const t = useMessages(tapDrillMessages);
   const bars = useMemo(
     () =>
       Array.from({ length: pattern.bars }, (_, b) => {
@@ -379,8 +372,8 @@ function PatternView({ pattern, repeats, results, pass }: { pattern: TapPattern;
   );
   const strings = pattern.strokes.length > 0;
   const label = strings
-    ? `一小節的刷法：${pattern.strokes.map((s) => (s === 'D' ? '下' : s === 'U' ? '上' : s === 'X' ? '切音' : '空')).join('、')}`
-    : `兩小節的節奏：${pattern.figures.map((f) => `${f.dur / 4} 拍${f.rest ? '休止' : ''}`).join('、')}`;
+    ? t.strumPattern(pattern.strokes)
+    : t.notePattern(pattern.figures.map((f) => ({ beats: f.dur / 4, rest: f.rest })));
   return (
     <div className={`tap-pattern${strings ? ' strum' : ''}`} role="img" aria-label={label} data-testid="tap-pattern">
       {bars.map((bar, b) => (
@@ -410,6 +403,7 @@ function PatternBar({
   pattern: TapPattern;
   rows: { on: boolean; results: (RhythmStepResult | undefined)[] }[];
 }) {
+  const t = useMessages(tapDrillMessages);
   const strings = pattern.strokes.length > 0;
   const [placed, setPlaced] = useState<number[]>([]);
   const xs = strings ? hits.map((i) => (pattern.hits[i].q + 2 / pattern.perBeat) / Q_PER_BAR) : placed;
@@ -427,7 +421,7 @@ function PatternBar({
           {row.results.map((res, k) =>
             res && xs[k] !== undefined ? (
               <span key={k} data-v={res.verdict} style={{ left: `${xs[k] * 100}%` }}>
-                {WORD[res.verdict]}
+                {t.marks[res.verdict]}
               </span>
             ) : null,
           )}

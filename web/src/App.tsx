@@ -65,9 +65,9 @@ const FindSheetsPage = lazyPage(() => import('./chords/FindSheetsPage').then((m)
 const ChordPlayPage = lazyPage(() => import('./chords/ChordPlayPage'));
 const TunerPage = lazyPage(() => import('./tuner/TunerPage'), 'tuner');
 const TabPracticePage = lazyPage(() => import('./tab/TabPracticePage'));
-const DrillsPage = lazyPage(() => import('./drills/DrillsPage'));
+const DrillsPage = lazyPage(() => import('./drills/DrillsPage'), 'drills');
 // 帳號頁（選用登入）：只有登入的人會打開
-const AccountPage = lazyPage(() => import('./account/AccountPage'));
+const AccountPage = lazyPage(() => import('./account/AccountPage'), 'account');
 // 吉他、烏克麗麗首頁的「最近看過」：讀 IndexedDB，另外打包
 const RecentlyViewed = lazy(withMessages(() => import('./history/RecentlyViewed')));
 
