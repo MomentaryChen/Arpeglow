@@ -7,6 +7,7 @@
    --sc-next / --sc-blue                 「下一個」的淡藍底／藍鉛筆（下一個、書籤）
    --sc-red                              紅鉛筆：只表示「練這裡」
    --sc-v-*                              判定：準、早、晚、漏掉（一定要配文字，不直接疊在樂器色上）
+   --sc-left                             瀑布上左手的音符（右手用樂器色）
    --sc-inst / onhead                    樂器色／寫在它上面的字
    --sc-desk/desk2                       紙外面的桌面／滑過
    --sc-sheet2/fold/hl                   後面那張紙／折角／目前小節的淡底
@@ -22,6 +23,7 @@
   --sc-next: #1c3363;
   --sc-red: #ff8f9b;
   --sc-blue: #93b4ff;
+  --sc-left: #38a0f5;
   --sc-v-ok: #74d69a;
   --sc-v-early: #5fd0e0;
   --sc-v-late: #f2b75c;
@@ -37,6 +39,7 @@
   --sc-next: #d6e3fb;
   --sc-red: #bf2237;
   --sc-blue: #2353c0;
+  --sc-left: #0a74cc;
   --sc-v-ok: #1d7440;
   --sc-v-early: #0b7285;
   --sc-v-late: #8f5600;

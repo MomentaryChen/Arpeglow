@@ -19,8 +19,6 @@ interface Tone {
   rgb: string;
   spark: string;
   fill: string;
-  /** 有的話描一圈邊（譜紙配色的左手：空心的音符，不靠顏色也分得出左右手） */
-  edge?: string;
 }
 
 function tone(base: string, hi: string, rgb: string, spark: string): Tone {
@@ -30,7 +28,7 @@ function tone(base: string, hi: string, rgb: string, spark: string): Tone {
 type Palette = ReturnType<typeof scorePalette>;
 
 /**
- * 譜紙配色：從元素的 --sc-* 讀（scoreTokens.css）。右手是樂器色的實心音符，左手是描邊的灰墨音符；
+ * 譜紙配色：從元素的 --sc-* 讀（scoreTokens.css）。右手是樂器色、左手是藍色，都是實心音符；
  * 綠、紅只留給彈對、彈錯，正在按的鍵用墨色，不用「早」「晚」的顏色
  */
 function scorePalette(el: Element, dark: boolean) {
@@ -48,7 +46,7 @@ function scorePalette(el: Element, dark: boolean) {
     outline: v('ink'),
     hotA: dark ? 0.3 : 0.2,
     right: flat('inst'),
-    left: { ...tone(v('ghost'), v('ghost'), rgb('ink2'), rgb('ink2')), edge: v('ink2') },
+    left: flat('left'),
     on: flat('v-ok'),
     wrong: flat('v-miss'),
     live: flat('ink2'),
@@ -481,13 +479,6 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
         g.beginPath();
         g.roundRect(x, y, w, h, rad);
         g.fill();
-        if (tone.edge) {
-          g.strokeStyle = tone.edge;
-          g.lineWidth = 1.5;
-          g.beginPath();
-          g.roundRect(x + 0.75, y + 0.75, Math.max(1, w - 1.5), Math.max(1, h - 1.5), rad);
-          g.stroke();
-        }
         // 左側高光，看起來是圓的、會反光
         if (h > 7 && w > 4) {
           g.globalAlpha = alpha * (kind === 'plain' ? 0.38 : 0.62);
@@ -502,7 +493,7 @@ export function Waterfall({ notes, position, pxPerSec, live = NO_LIVE, practice 
         g.fillStyle = tone.hi;
         g.beginPath();
         g.roundRect(x, y + h - cap, w, cap, [0, 0, rad, rad]);
-        if (!tone.edge) g.fill();
+        g.fill();
         if (kind === 'lit') {
           // 貼著琴鍵的那一段燒得發白
           const top = Math.max(y, H - 46);

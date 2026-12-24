@@ -293,6 +293,36 @@ test.describe('桌機 1440×900', () => {
     await expect.poll(() => page.locator('.focus-staff-zoom').evaluate((el) => Number(getComputedStyle(el).zoom))).toBeGreaterThan(2);
   });
 
+  for (const theme of ['dark', 'light'] as const) {
+    test(`瀑布的左右手都有顏色：左手藍色，只練右手時左手變淡（${theme}）`, async ({ page }) => {
+      await page.addInitScript(() => localStorage.setItem('yt2midi.focusWaterfall', '1'));
+      await openFocus(page, theme);
+      const fall = page.locator('.pf-stage .fall canvas');
+      await expect(fall).toBeVisible();
+      /** 瀑布上接近某個色票（沒變淡）的像素數 */
+      const solid = (token: string) =>
+        fall.evaluate((el, name) => {
+          const cv = el as HTMLCanvasElement;
+          const hex = getComputedStyle(cv).getPropertyValue(name).trim();
+          const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+          const { data } = cv.getContext('2d')!.getImageData(0, 0, cv.width, cv.height);
+          let n = 0;
+          for (let i = 0; i < data.length; i += 4) if (Math.hypot(data[i] - r, data[i + 1] - g, data[i + 2] - b) < 50) n++;
+          return n;
+        }, token);
+      await expect.poll(() => solid('--sc-left')).toBeGreaterThan(300);
+      await expect.poll(() => solid('--sc-inst')).toBeGreaterThan(300);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/hands-${theme}-both.png` });
+
+      await pausePractice(page);
+      await pauseMenu(page).getByLabel('右手').check({ force: true });
+      await resumePractice(page);
+      await expect.poll(() => solid('--sc-left')).toBeLessThan(50);
+      await expect.poll(() => solid('--sc-inst')).toBeGreaterThan(300);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/hands-${theme}-right.png` });
+    });
+  }
+
   test('以前開過練習瀑布的人：進來是兩個都要', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('yt2midi.focusWaterfall', '1'));
     await openFocus(page);
