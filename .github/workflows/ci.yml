@@ -163,15 +163,5 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v4
       # 只確認映像檔建得起來，不推送
-      - uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: infra/Dockerfile
-          tags: yt2midi:ci
-          push: false
-          # mode=min 只存最終 image 的 layer。mode=max 會連 500 MB 的 node_modules layer 一起存，
-          # 還原它（約 36 秒）比重新安裝（約 13 秒）還慢，也會把 pnpm 與 Playwright 的快取擠出 10 GB 上限
-          cache-from: type=gha
-          cache-to: type=gha,mode=min
+      - run: docker build -f infra/Dockerfile -t yt2midi:ci .
