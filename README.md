@@ -91,6 +91,7 @@ Open http://localhost:5173 during development. Vite proxies `/api` to the backen
 | `pnpm db:up` / `pnpm db:down` | Start or stop the local development PostgreSQL |
 | `pnpm db:psql` | Open psql on the database |
 | `pnpm test` | Run all tests (shared package, backend and frontend); needs no YouTube API key or database |
+| `pnpm lint` | Run ESLint over `web`, `server`, `mobile` and the shared packages (`eslint.config.js`). Correctness rules only, no formatting; errors fail CI, `react-hooks/exhaustive-deps` is a warning |
 | `pnpm --filter ./packages/midi-core test` / `pnpm --filter ./server test` / `pnpm --filter ./web test` | Run the shared package, backend or frontend tests only |
 
 ### End-to-end UI tests (Playwright)

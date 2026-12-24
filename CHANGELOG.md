@@ -9,10 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **See how loud and how evenly you played, after a piano run** (`/midi`, wait and rhythm mode, with a connected MIDI piano). A 「力度」 (dynamics) section in the result shows the overall level, how even each hand was, which hand was louder, and the bars that stood out. Tapping a bar loops it, and 「看對照」 (compare) draws the velocity of every note under the notes.
-  - **Songs whose MIDI file has real dynamics are compared with the file.** Many files are flat (every note the same, or one value per hand) and transcriptions only estimate loudness; for those it reports evenness and hand balance only, and says so.
+  - **Songs whose MIDI file has real dynamics are compared with the file.** Many files are flat (every note the same, or one value per hand) and transcriptions only estimate loudness; those are not compared, and the result says so; it then describes only your own playing (evenness, hand balance, bars unlike the rest).
   - **Only for keys that report touch.** Runs that use the on-screen or computer keyboard or the microphone show nothing. A piano that sends the same velocity for every key is told so instead of being called even. Very short runs show nothing.
   - Information only: accuracy, rhythm verdicts, section mastery and saved scores are unchanged, and nothing is stored or sent. 「力度回饋」 (dynamics feedback) in the view tab of the settings turns it off (`yt2midi.dynamicsFeedback`).
   - The thresholds were chosen by reasoning and synthetic data. They have not been measured on a real piano.
+- **`pnpm lint` checks the code with ESLint**, and CI runs it after the build. One `eslint.config.js` at the root covers `web`, `server`, `mobile` and the shared packages with correctness rules only (no formatting). Calling a React hook conditionally is an error; `react-hooks/exhaustive-deps` is a warning, because adding dependencies changes when audio and animation effects run.
 
 ## [4.0.0] - 2026-12-24
 
