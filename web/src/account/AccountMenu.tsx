@@ -1,10 +1,8 @@
 import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useAccount, type SigninResult } from './session';
-import { signinMessage } from './messages';
+import { useAccount } from './session';
 import { useUnreadNotices } from './noticeBadge';
 import './account.css';
-import { Icon } from '../components/Icon';
 
 /**
  * 頂部導覽列的帳號入口（docs/account-sync-design.md §5.7.1，G1）。
@@ -12,7 +10,7 @@ import { Icon } from '../components/Icon';
  * - 沒登入：「登入」按鈕，點開說明登入是選用的，列出可用的登入方式
  * - 已登入：「帳號」選單（帳號與資料、登出）；有未讀的站內通知（下架等）時按鈕上有紅點、選單多一項
  * - 登入導回來時（state.signin）顯示一次提示
- * 首頁入口 JS 有大小預算，登出對話框另外打包，按下「登出」才下載。
+ * 首頁入口 JS 有大小預算，登出對話框與登入結果的提示另外打包，用到才下載。
  * 對話框與提示用 portal 放到 body：.topbar 有 backdrop-filter，裡面的 position: fixed 會以導覽列為準而不是整個畫面。
  */
 
@@ -20,6 +18,8 @@ const SignOutDialog = lazy(() => import('./SignOutDialog'));
 // 選單內容（登入方式的標誌等）點開才下載；頭像（依帳號 id 產生的圖案）登入後才下載，之前先顯示人形圖示
 const AccountPopover = lazy(() => import('./AccountPopover'));
 const AccountAvatar = lazy(() => import('./avatar'));
+// 提示與各種登入錯誤的說明：從登入流程導回來時才下載
+const SigninToast = lazy(() => import('./SigninToast'));
 
 const PERSON = (
   <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -110,27 +110,13 @@ export function AccountMenu() {
           </Suspense>,
           document.body,
         )}
-      {account.signin && createPortal(<SigninToast result={account.signin} />, document.body)}
-    </div>
-  );
-}
-
-/** 登入導回來的結果：成功幾秒後自動消失，錯誤要自己關 */
-function SigninToast({ result }: { result: SigninResult }) {
-  const [shown, setShown] = useState<SigninResult | null>(result);
-  useEffect(() => {
-    setShown(result);
-    if (!result.ok) return;
-    const t = setTimeout(() => setShown(null), 5000);
-    return () => clearTimeout(t);
-  }, [result]);
-  if (shown !== result) return null;
-  return (
-    <div className={`acct-toast${result.ok ? '' : ' error'}`} role={result.ok ? 'status' : 'alert'}>
-      <span>{signinMessage(result)}</span>
-      <button type="button" className="acct-toast-close" aria-label="關閉提示" onClick={() => setShown(null)}>
-        <Icon name="close" size={16} />
-      </button>
+      {account.signin &&
+        createPortal(
+          <Suspense fallback={null}>
+            <SigninToast result={account.signin} />
+          </Suspense>,
+          document.body,
+        )}
     </div>
   );
 }

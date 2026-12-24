@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { midiHub } from './midiAccess';
-import { fmtTime } from './MidiPreview';
+import { fmtTime } from './fmtTime';
 import { Recorder, type Recording } from '@arpeglow/midi-core/recording';
 import { Icon } from '../components/Icon';
 

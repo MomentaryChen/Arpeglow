@@ -16,7 +16,7 @@ import { AI_ERROR_TEXT, AiError, askAi } from './aiProviders';
 import AiServiceFields, { useAiService } from './AiServiceFields';
 import { findCandidates, onsetStrength } from './correctionCandidates';
 import type { Note, NoteParams, RawOutput } from './engine';
-import { fmtTime } from './MidiPreview';
+import { fmtTime } from './fmtTime';
 import type { SourceInstrument } from './sourcePresets';
 import './aiCorrection.css';
 

@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { chordShape } from '@arpeglow/midi-core/chordShapes';
 import { chordTimeline, parseChordSheet, type ChordSheet } from '@arpeglow/midi-core/chordSheet';
 import { demoChordSong } from '@arpeglow/midi-core/demoChordSongs';
-import { demoNotes } from '@arpeglow/midi-core/demoSong';
+import { demoNotes } from '@arpeglow/midi-core/demoNotes';
 import { arrangeForPractice } from '@arpeglow/midi-core/instrument';
 import { countInBeats, strumPattern } from '@arpeglow/midi-core/playAlong';
 import { BigStage } from '../../chords/BigStage';
