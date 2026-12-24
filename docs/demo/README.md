@@ -6,7 +6,7 @@ The three short clips on `/intro` live in this folder and are not built into the
 |---|---|
 | `practice.mp4` | Practice: open the Ode to Joy demo from the library on `/midi`, listen on the song page, play six notes in 「學（等待）」 (learn, wait mode) on the full-screen staff, then pause |
 | `search.mp4` | Search: type a title, filter to 「有 MIDI 連結」 (has a MIDI link), open a video with its MIDI and download links |
-| `transcribe.mp4` | Audio to MIDI: drop an audio file, transcribe, play the result with the original audio |
+| `transcribe.mp4` | Audio to MIDI: drop an audio file on 「選音檔」 (choose audio), get 「結果」 (result), play it with the original audio |
 
 Each `.jpg` with the same name is the poster frame shown before playback. To update a clip, overwrite these files and merge into `develop`; the site does not need a redeploy. GitHub raw serves mp4 as `application/octet-stream`, so the page downloads the whole file and plays it as `video/mp4`.
 
