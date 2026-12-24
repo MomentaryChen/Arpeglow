@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- CI does not run for changes to documentation only, and the Docker image check reuses its last result when nothing in the image changed (22 s instead of about 70 s).
+- CI does not run for changes to documentation only, and the Docker image check reuses its last result when nothing in the image changed (about 20 s instead of 70 s; about 25 s slower when something did).
 
 ## [4.0.0] - 2026-12-24
 
