@@ -188,7 +188,7 @@ test('我的曲子：A 開一個 MIDI 檔 → B 拿到同樣的 MIDI 內容', as
   await open(B.page, '/midi', 'piano');
   await settled(B.page);
   await expect.poll(async () => (await localSongs(B.page)).find((s) => s.key === song.item_id)?.bytes ?? null).toBe(SONG.toString('base64'));
-  await expect(B.page.getByRole('region', { name: '我的曲子' })).toContainText(`song-${RUN}`);
+  await expect(B.page.getByRole('region', { name: /^全部/ })).toContainText(`song-${RUN}`);
 });
 
 test('TAB 檔：A 開檔 → B 列出（雲端），打開時才下載內容', async () => {
@@ -343,7 +343,8 @@ test('功能關閉（沒有 provider）：除了 /api/config 不發任何 /api/s
       await route.fulfill({ response: res, json: { ...body, account: { providers: [] } } });
     });
     await C.page.goto('/chords');
-    await expect(C.page.getByRole('heading', { name: '我的和弦譜' })).toBeVisible();
+    await expect(C.page.getByRole('heading', { level: 1, name: '練習' })).toBeVisible();
+    await expect(C.page.getByTestId('continue-song')).toBeVisible();
     await expect(C.page.getByRole('button', { name: '登入', exact: true })).toHaveCount(0);
     await saveSheet(C.page, { title: `關閉 ${RUN}`, text: '[C]不會上傳' });
     await addPractice(C.page, `關閉 ${RUN}`);
