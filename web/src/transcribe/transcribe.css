@@ -76,7 +76,7 @@
 .yt-capture-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin: 14px 0 6px; }
 .yt-capture-rec { font-weight: 600; color: var(--sc-red); font-variant-numeric: tabular-nums; }
 .yt-capture > p.muted { margin: 6px 0 0; font-size: 14px; line-height: 1.7; }
-.yt-capture .link-btn { font-size: inherit; color: var(--sc-blue); }
+.yt-capture .link-btn { display: inline-flex; align-items: center; min-height: 44px; font-size: inherit; color: var(--sc-blue); }
 .yt-mic-dialog { max-width: 520px; }
 /* 影片在左、錄音鈕在右：不用捲動就按得到「開始錄音」 */
 @media (min-width: 700px) {

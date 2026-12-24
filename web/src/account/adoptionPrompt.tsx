@@ -10,7 +10,7 @@ import './account.css';
  * 所以不管在哪一頁、帳號選單有沒有掛上都問得到。登出了就當作「稍後再說」，同步那邊不會一直等。
  * 選了之後先存好回答（save）才關掉：使用者看到對話框關了就換頁，回答也不會遺失。
  */
-export function promptAdoption(counts: Partial<Record<Collection, number>>, save?: (c: AdoptionChoice) => Promise<void>): Promise<AdoptionChoice> {
+export function promptAdoption(counts: Partial<Record<Collection, number>>, save?: (c: AdoptionChoice) => Promise<void>, added = false): Promise<AdoptionChoice> {
   return new Promise((resolve) => {
     const host = document.createElement('div');
     document.body.appendChild(host);
@@ -32,7 +32,7 @@ export function promptAdoption(counts: Partial<Record<Collection, number>>, save
       if (busy || settled) return;
       if (c === 'later' || !save) return close(c);
       busy = true;
-      root.render(<AdoptionDialog counts={counts} onChoose={choose} busy />);
+      root.render(<AdoptionDialog counts={counts} onChoose={choose} added={added} busy />);
       save(c).then(
         () => close(c),
         (err) => {
@@ -42,6 +42,6 @@ export function promptAdoption(counts: Partial<Record<Collection, number>>, save
         },
       );
     };
-    root.render(<AdoptionDialog counts={counts} onChoose={choose} />);
+    root.render(<AdoptionDialog counts={counts} onChoose={choose} added={added} />);
   });
 }

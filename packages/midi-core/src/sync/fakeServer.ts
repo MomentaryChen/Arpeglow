@@ -1,5 +1,6 @@
 import { SyncHttpError } from './engine';
-import type { ChangesPage, Collection, CollectionData, LocalCollection, LocalItem, PutResult, RemoteItem, StateSnapshot, SyncApi, SyncState } from './types';
+import { mergeMastery } from './mastery';
+import type { ChangesPage, Collection, CollectionData, LocalCollection, LocalItem, PutResult, RemoteItem, SectionMasteryData, StateSnapshot, SyncApi, SyncState } from './types';
 
 /**
  * 測試用：照 docs/account-sync-design.md §7.2、§7.3 寫的記憶體版同步伺服器、SyncApi、本機 collection 與狀態。
@@ -198,13 +199,18 @@ export class MemoryCollection<C extends Collection = Collection> implements Loca
   async apply(item: RemoteItem<C>, blob?: Uint8Array) {
     const old = this.items.get(item.id);
     if (!old && this.eagerBlob && !blob) return; // 曲子：沒有內容不建立
-    this.items.set(item.id, { data: clone(item.data!), blob: blob ?? old?.blob });
+    const data = old && this.collection === 'sectionMastery' ? this.merge(old.data, item.data!) : item.data!;
+    this.items.set(item.id, { data: clone(data), blob: blob ?? old?.blob });
   }
   async removeLocal(id: string) {
     this.items.delete(id);
   }
   async readBlob(id: string) {
     return this.items.get(id)?.blob;
+  }
+  /** 段落熟練度（mutability: merge）：真的合併規則 */
+  merge(a: CollectionData[C], b: CollectionData[C]): CollectionData[C] {
+    return mergeMastery(a as SectionMasteryData, b as SectionMasteryData) as CollectionData[C];
   }
   async putLocal(id: string, data: CollectionData[C]) {
     this.items.set(id, { data: clone(data) });
