@@ -440,6 +440,12 @@ export class SyncEngine {
     return new Set(Object.keys(s.localOnly?.[c] ?? {}));
   }
 
+  /** 雲端上有的項目 id。本機有上限的 collection 要騰位子時只能丟這些：其他的丟了就真的沒了（還沒上傳、還沒問過） */
+  async syncedIds(c: Collection): Promise<Set<string>> {
+    const s = await this.snapshot();
+    return new Set(Object.keys(s.known[c] ?? {}));
+  }
+
   /** 伺服器上的 blob（打開只在雲端的 TAB 檔時） */
   getBlob(c: Collection, id: string): Promise<Uint8Array> {
     return this.call(() => this.api.getBlob(c, id));

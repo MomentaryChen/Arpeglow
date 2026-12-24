@@ -143,11 +143,16 @@ export function saveRhythmScore(score: RhythmScore, s: StorageLike | null = stor
 
 // ---------- 同步用（sync/adapters.ts）：直接寫，不排進同步佇列 ----------
 
-/** 存一筆雲端來的（同一個 id 換掉）。依練的時間排，超過上限時留每一把琴最新的；形狀不對的略過 */
-export function putSyncedRhythmScore(raw: unknown, s: StorageLike | null = storage()) {
+/**
+ * 存一筆雲端來的（同一個 id 換掉）。依練的時間排，每一把琴留最新的；
+ * 比較舊的只丟雲端已經有的（inCloud）。形狀不對的略過
+ */
+export function putSyncedRhythmScore(raw: unknown, inCloud: ReadonlySet<string>, s: StorageLike | null = storage()) {
   if (!isRhythmScore(raw)) return;
   const all = [...loadRhythmScores(s).filter((r) => r.id !== raw.id), raw].sort((a, b) => a.at - b.at);
-  s?.setItem(RHYTHM_SCORES_KEY, JSON.stringify(capPerInstrument(all, MAX_RHYTHM_SCORES, scoreInstrument)));
+  const newest = new Set(capPerInstrument(all, MAX_RHYTHM_SCORES, scoreInstrument));
+  const kept = all.filter((r) => newest.has(r) || (r.id !== raw.id && !inCloud.has(r.id)));
+  s?.setItem(RHYTHM_SCORES_KEY, JSON.stringify(kept));
 }
 
 export function removeSyncedRhythmScore(id: string, s: StorageLike | null = storage()) {

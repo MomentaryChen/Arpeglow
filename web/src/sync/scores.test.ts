@@ -27,10 +27,12 @@ const wait = (id: string, at: number): WaitScore => ({
 
 function device(server: FakeSyncServer) {
   const s = mem();
-  const engine = new SyncEngine({
+  const state = new MemorySyncState();
+  const synced = (c: Collection) => engine.syncedIds(c);
+  const engine: SyncEngine = new SyncEngine({
     api: fakeApi(server),
-    state: new MemorySyncState(),
-    collections: [rhythmScoreAdapter(s), waitScoreAdapter(s), masteryAdapter(s)] as LocalCollection[],
+    state,
+    collections: [rhythmScoreAdapter(s, synced), waitScoreAdapter(s, synced), masteryAdapter(s, synced)] as LocalCollection[],
     accountId: 'acc',
     sleep: async () => {},
   });
@@ -49,7 +51,7 @@ function device(server: FakeSyncServer) {
     await Promise.all(writes);
     return writes.length;
   };
-  return { s, engine, use };
+  return { s, state, engine, use };
 }
 
 afterEach(() => setSyncSink(null));
@@ -110,6 +112,34 @@ describe('成績同步', () => {
     assert.equal(loadRhythmScores(b.s).some((r) => r.id === 'p5'), false);
   });
 
+  for (const first of [true, false]) {
+    test(`本機滿 100 筆還沒上傳，雲端拉下比較新的：不會把還沒上傳的擠掉，選併進後全部都在雲端（${first ? '第一次同步' : '更新後才問'}）`, async () => {
+      const server = new FakeSyncServer();
+      const a = device(server);
+      if (!first) {
+        await a.engine.sync();
+        const st = a.state.saved!;
+        delete st.introduced;
+        delete st.cursors;
+      }
+      for (let i = 0; i < MAX_RHYTHM_SCORES; i++) saveRhythmScore(rhythm(`old${i}`, i), a.s);
+      for (let i = 0; i < 30; i++) server.put('rhythmScore', `far${i}`, 0, (({ id: _id, ...d }) => d)(rhythm(`far${i}`, 1000 + i)));
+      if (!first) {
+        assert.deepEqual(await a.engine.introduce(), { rhythmScore: 100 });
+        await a.engine.sync({ full: true });
+        assert.equal(loadRhythmScores(a.s).length, 130);
+        await a.engine.answerIntroduced('merge');
+      }
+      await a.engine.sync({ full: true });
+      assert.equal(server.live('rhythmScore').length, 130);
+      // 都上傳了：下一次拉到新的就回到 100 筆
+      server.put('rhythmScore', 'later', 0, (({ id: _id, ...d }) => d)(rhythm('later', 5000)));
+      await a.engine.sync();
+      assert.equal(loadRhythmScores(a.s).length, MAX_RHYTHM_SCORES);
+      assert.equal(server.count('remove'), 0);
+    });
+  }
+
   test('別的分頁同時寫的不會被蓋掉（每次都重讀）；id 不合格的舊紀錄留在本機、不送', async () => {
     const server = new FakeSyncServer();
     const a = device(server);
@@ -150,7 +180,8 @@ describe('成績同步', () => {
 
   test('熟練度：超過 60 首時本機留最近練的；時鐘比較慢的這台接著練，時間還是比讀到的那份新', async () => {
     const s = mem();
-    const adapter = masteryAdapter(s);
+    const all = new Set(Array.from({ length: MAX_MASTERY_SONGS + 1 }, (_, i) => masteryItemId(masteryKey(`k${i}`, 'both', 'wait'))));
+    const adapter = masteryAdapter(s, async () => all);
     for (let i = 0; i <= MAX_MASTERY_SONGS; i++) {
       const key = masteryKey(`k${i}`, 'both', 'wait');
       await adapter.apply({

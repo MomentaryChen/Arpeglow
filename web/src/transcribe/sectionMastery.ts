@@ -99,10 +99,10 @@ export function saveMastery(key: string, sig: string, list: (number[] | null)[],
   }
 }
 
-/** 寫回去；超過上限時最久沒練的先刪 */
-function writeStore(store: Store, s: StorageLike | null) {
+/** 寫回去；超過上限時最久沒練的先刪（canDrop 說不行的留著） */
+function writeStore(store: Store, s: StorageLike | null, canDrop: (key: string) => boolean = () => true) {
   const keys = Object.keys(store).sort((a, b) => store[b].at - store[a].at);
-  for (const k of keys.slice(MAX_MASTERY_SONGS)) delete store[k];
+  for (const k of keys.slice(MAX_MASTERY_SONGS)) if (canDrop(k)) delete store[k];
   s?.setItem(SECTION_MASTERY_KEY, JSON.stringify(store));
 }
 
@@ -115,15 +115,15 @@ export function listMastery(s: StorageLike | null = storage()): SectionMasteryDa
   return Object.entries(loadStore(s)).map(([key, e]) => ({ key, sig: e.sig, at: e.at, s: e.s }));
 }
 
-/** 存一筆雲端來的：跟現在這台的合併（不直接蓋掉）；id 對不上、形狀不對的略過 */
-export function putSyncedMastery(id: string, raw: unknown, s: StorageLike | null = storage()) {
+/** 存一筆雲端來的：跟現在這台的合併（不直接蓋掉）；超過上限時只丟雲端已經有的（inCloud）。id 對不上、形狀不對的略過 */
+export function putSyncedMastery(id: string, raw: unknown, inCloud: ReadonlySet<string>, s: StorageLike | null = storage()) {
   const key = (raw as SectionMasteryData | null)?.key;
   if (!validEntry(raw) || typeof key !== 'string' || masteryItemId(key) !== id) return;
   const store = loadStore(s);
   const mine = store[key];
   const next = mine ? mergeMastery({ key, ...mine }, { key, sig: raw.sig, at: raw.at, s: raw.s }) : raw;
   store[key] = { sig: next.sig, at: next.at, s: next.s };
-  writeStore(store, s);
+  writeStore(store, s, (k) => k === key || inCloud.has(masteryItemId(k)));
 }
 
 export function removeSyncedMastery(id: string, s: StorageLike | null = storage()) {

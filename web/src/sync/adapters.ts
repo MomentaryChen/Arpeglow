@@ -7,6 +7,7 @@ import { isValidItemId } from '@arpeglow/midi-core/sync/types';
 import type {
   ChordPracticeData,
   ChordSheetData,
+  Collection,
   HistoryData,
   LocalCollection,
   LocalItem,
@@ -202,6 +203,8 @@ export async function dropCloudOnlyTabs(b: TabFileBackend): Promise<void> {
 // ---------- 練習成績（localStorage）：節奏、等待、段落熟練度 ----------
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
+/** 雲端上有的 id（引擎的 syncedIds）：拉下來的超過本機上限時，還沒上傳的不能被擠掉（§7.4） */
+type InCloud = (c: Collection) => Promise<Set<string>>;
 
 /**
  * 每次都重讀 localStorage、改完馬上寫回（中間沒有 await）：同時開著的分頁寫的才不會被蓋掉。
@@ -219,8 +222,9 @@ function write(fn: () => void) {
 function scoreAdapter<C extends 'rhythmScore' | 'waitScore'>(
   collection: C,
   load: () => Array<{ id: string }>,
-  put: (raw: unknown) => void,
+  put: (raw: unknown, inCloud: Set<string>) => void,
   remove: (id: string) => void,
+  inCloud: InCloud,
 ): LocalCollection<C> {
   const items = () =>
     load()
@@ -231,25 +235,29 @@ function scoreAdapter<C extends 'rhythmScore' | 'waitScore'>(
     list: async () => items(),
     get: async (id) => items().find((r) => r.id === id),
     async apply(r) {
-      if (isObj(r.data)) write(() => put({ ...(r.data as object), id: r.id }));
+      const cloud = await inCloud(collection);
+      if (isObj(r.data)) write(() => put({ ...(r.data as object), id: r.id }, cloud));
     },
     removeLocal: async (id) => write(() => remove(id)),
   };
 }
 
-export const rhythmScoreAdapter = (s: StorageLike): LocalCollection<'rhythmScore'> =>
-  scoreAdapter('rhythmScore', () => loadRhythmScores(s), (raw) => putSyncedRhythmScore(raw, s), (id) => removeSyncedRhythmScore(id, s));
+export const rhythmScoreAdapter = (s: StorageLike, inCloud: InCloud): LocalCollection<'rhythmScore'> =>
+  scoreAdapter('rhythmScore', () => loadRhythmScores(s), (raw, cloud) => putSyncedRhythmScore(raw, cloud, s), (id) => removeSyncedRhythmScore(id, s), inCloud);
 
-export const waitScoreAdapter = (s: StorageLike): LocalCollection<'waitScore'> =>
-  scoreAdapter('waitScore', () => loadWaitScores(s), (raw) => putSyncedWaitScore(raw, s), (id) => removeSyncedWaitScore(id, s));
+export const waitScoreAdapter = (s: StorageLike, inCloud: InCloud): LocalCollection<'waitScore'> =>
+  scoreAdapter('waitScore', () => loadWaitScores(s), (raw, cloud) => putSyncedWaitScore(raw, cloud, s), (id) => removeSyncedWaitScore(id, s), inCloud);
 
-export function masteryAdapter(s: StorageLike): LocalCollection<'sectionMastery'> {
+export function masteryAdapter(s: StorageLike, inCloud: InCloud): LocalCollection<'sectionMastery'> {
   const items = () => listMastery(s).map((data): LocalItem<'sectionMastery'> => ({ id: masteryItemId(data.key), data, hasBlob: false }));
   return {
     collection: 'sectionMastery',
     list: async () => items(),
     get: async (id) => items().find((r) => r.id === id),
-    apply: async (r) => write(() => putSyncedMastery(r.id, r.data, s)),
+    async apply(r) {
+      const cloud = await inCloud('sectionMastery');
+      write(() => putSyncedMastery(r.id, r.data, cloud, s));
+    },
     removeLocal: async (id) => write(() => removeSyncedMastery(id, s)),
     merge: mergeMastery,
   };

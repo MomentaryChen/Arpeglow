@@ -51,7 +51,7 @@ export default function AdoptionDialog({
           <button type="button" className="acct-choice" onClick={() => onChoose('localOnly')} disabled={busy}>
             <strong>只留在這台裝置</strong>
             <span className="muted small">
-              上面這些資料留在這台、不會上傳；帳號裡的資料一樣會同步到這台，之後新增的也會同步。想改成併進帳號：登出時選「保留」，再登入一次。
+              上面這些資料留在這台、不會上傳；帳號裡的資料一樣會同步到這台，之後新增的也會同步{(counts.sectionMastery ?? 0) > 0 ? '（已經有段落熟練度的曲子，熟練度之後也只記在這台）' : ''}。想改成併進帳號：登出時選「保留」，再登入一次。
             </span>
           </button>
         </div>

@@ -56,7 +56,10 @@ async function collections(): Promise<LocalCollection[]> {
   if (tabs.persistent) out.push(tabAdapter(tabs.backend) as LocalCollection);
   if (history.persistent) out.push(historyAdapter(history.backend, isHistoryEnabled, async () => (engine ? engine.localOnlyIds('history') : new Set())) as LocalCollection);
   const scores = scoreStorage();
-  if (scores) out.push(rhythmScoreAdapter(scores) as LocalCollection, waitScoreAdapter(scores) as LocalCollection, masteryAdapter(scores) as LocalCollection);
+  if (scores) {
+    const inCloud = async (c: Collection) => (engine ? engine.syncedIds(c) : new Set<string>());
+    out.push(rhythmScoreAdapter(scores, inCloud) as LocalCollection, waitScoreAdapter(scores, inCloud) as LocalCollection, masteryAdapter(scores, inCloud) as LocalCollection);
+  }
   return out;
 }
 

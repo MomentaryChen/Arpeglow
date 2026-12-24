@@ -552,7 +552,9 @@ These use the existing in-memory `RateLimiter`:
   scores for that section are kept.
 - **Score caps.** A device keeps the newest 100 scores per instrument and 60 mastery entries; the
   account keeps more. Dropping an old one locally never sends a DELETE. A pulled item over the local
-  cap is not stored but its version is recorded, so it is not pulled again.
+  cap is not stored but its version is recorded, so it is not pulled again. Pulling only makes room by
+  dropping items the account already has (`SyncEngine.syncedIds`), so a local score that is still
+  waiting to upload, or for the user's answer, is not pushed out by newer ones from another device.
 - **Deletes come only from the user's own action.** Local eviction (`MAX_TAB_FILES = 20` in
   `tabFiles.ts`, or a full device) **never** sends a DELETE. An evicted item keeps its meta locally,
   marked 「雲端」 (in the cloud), and its blob is downloaded again when opened.
