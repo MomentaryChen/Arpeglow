@@ -88,6 +88,9 @@ export function Hero({
           <Link to="/practice" className="btn">
             練習紀錄
           </Link>
+          <Link to="/drills" className="btn">
+            小練習
+          </Link>
           <p className="desk-bar-note">
             <span className="note-text">自己的曲子也能練：</span>
             <Link to="/transcribe">把音檔轉成 MIDI</Link>
