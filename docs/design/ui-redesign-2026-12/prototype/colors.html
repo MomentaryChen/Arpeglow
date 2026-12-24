@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arpeglow 三種樂器的顏色，淺色與深色</title>
+<link rel="icon" href="brandmark.svg">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@500;700&family=Noto+Sans+TC:wght@400;700&family=Noto+Serif+TC:wght@700&display=swap" rel="stylesheet">
+<style>
+/* the real pages, live, scaled down. ?theme= and ?view= apply to one frame only and are not saved */
+*{box-sizing:border-box;margin:0}
+body{font:400 16px/1.6 "Libre Franklin","Noto Sans TC",sans-serif;color:#14203a;background:#eceef2}
+header{padding:28px 32px 20px;max-width:60em}
+h1{font:700 30px/1.3 "Noto Serif TC",serif}
+.band{padding:24px 32px 32px}
+.band.dark{background:#0b0f18;color:#e8edf6}
+h2{font:700 20px/1.3 "Noto Serif TC",serif;margin-bottom:12px}
+.g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.f{position:relative;overflow:hidden;aspect-ratio:1440/900;background:#8883}
+.f iframe{position:absolute;left:0;top:0;width:1440px;height:900px;border:0;transform-origin:0 0;pointer-events:none}
+a{color:inherit;display:inline-block;line-height:44px;text-underline-offset:4px}
+@media(max-width:760px){.g{grid-template-columns:1fr}header,.band{padding-left:16px;padding-right:16px}}
+</style>
+</head>
+<body>
+<header><h1>三種樂器，各有淺色和深色</h1><p>桌面、控制列、主要按鈕、右上角選到的樂器和播放線會換顏色。紙、音符、鉛筆、判定，還有藍色的「接下來」三種樂器都一樣。</p></header>
+<main id="m"></main>
+<script>
+const I = { piano: ['鋼琴', '17.4'], guitar: ['吉他', '20.5'], ukulele: ['烏克麗麗', '26.3'] };
+document.querySelector('#m').innerHTML = [['light', '淺色'], ['dark', '深色']].map(([t, n]) => `<section class="band ${t}"><h2>${n}</h2><div class="g">${['play', 'home'].map((s) => Object.entries(I).map(([i, [name, at]]) => { const u = `index.html?theme=${t}&view=big#${i}/${s}${s === 'play' ? '@' + at : ''}`, l = `${name}${s === 'play' ? '練習' : '首頁'}`; return `<div><div class="f"><iframe src="${u}" title="${l}，${n}" tabindex="-1"></iframe></div><a href="${u}">打開${l}</a></div>`; }).join('')).join('')}</div></section>`).join('');
+const fit = () => document.querySelectorAll('.f').forEach((f) => { f.firstElementChild.style.transform = `scale(${f.clientWidth / 1440})`; }); fit(); addEventListener('resize', fit);
+</script>
+</body>
+</html>

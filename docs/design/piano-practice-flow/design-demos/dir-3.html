@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>方向三：坐下就彈</title>
+<meta name="claude:search" content="Clickable tablet prototype of a piano practice flow that opens straight on the practice stage. A path of right hand, left hand, both hands and test runs in one sitting; songs and settings rise from the bottom. Traditional Chinese.">
+<link rel="stylesheet" href="core.css">
+<style>
+#app { position: fixed; inset: 0; display: grid; grid-template-rows: 84px minmax(0, 1fr); background: #fff; }
+.top { display: flex; align-items: center; gap: 14px; padding: 0 16px; background: var(--panel); border-bottom: 1px solid var(--border); z-index: 2; }
+.name { min-height: 56px; display: flex; align-items: center; gap: 12px; text-align: left; padding: 0 12px 0 6px; border-radius: 14px; } .name .c { width: 64px; height: 44px; border-radius: 8px; overflow: hidden; flex: none; } .name b { font-size: 18px; white-space: nowrap; display: block; line-height: 1.25; } .name small { white-space: nowrap; }
+.path { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.path button { min-height: 60px; display: grid; align-content: center; gap: 7px; padding: 0 4px; text-align: left; font-weight: 650; color: var(--muted); font-size: 15px; } .path .l { display: flex; align-items: center; gap: 6px; white-space: nowrap; } .path .g { height: 8px; border-radius: 4px; background: var(--border); overflow: hidden; } .path .g i { display: block; height: 100%; background: var(--midi); transition: width .16s; } .path .now { color: var(--text); } .path .ok { color: var(--midi-text); }
+.work { position: relative; } #stage { height: 100%; }
+.call { position: absolute; inset: 0 0 76px; display: grid; place-items: center; align-content: center; gap: 18px; background: rgba(15, 18, 30, .16); z-index: 2; padding: 20px; } .call .cd { background: var(--panel); border-radius: 28px; box-shadow: var(--shadow-lg); padding: 34px 44px 26px; display: grid; justify-items: center; gap: 18px; text-align: center; max-width: 100%; }
+.call h1 { font-size: 40px; line-height: 1.15; } .call p { font-size: 18px; color: var(--muted); max-width: 26em; text-wrap: balance; } .call .big { min-height: 84px; padding: 0 44px; border-radius: 42px; background: var(--midi); color: #fff; font-size: 26px; font-weight: 750; display: inline-flex; gap: 12px; align-items: center; }
+.call .r { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; } .call .staff { width: min(720px, 76vw); height: 220px; border: 1px solid var(--border); border-radius: 14px; }
+.shade { position: fixed; inset: 0; background: var(--overlay); display: none; z-index: 7; } .sheet { position: fixed; left: 0; right: 0; bottom: 0; background: var(--panel); border-radius: 26px 26px 0 0; padding: 12px 28px 28px; transform: translateY(105%); visibility: hidden; transition: transform .24s ease, visibility .24s; z-index: 8; max-height: 88vh; overflow-y: auto; box-shadow: var(--shadow-lg); }
+body[data-sheet=songs] #songs, body[data-sheet=set] #set { transform: none; visibility: visible; } body:not([data-sheet='']) .shade { display: block; }
+.grab { width: 48px; height: 5px; border-radius: 3px; background: var(--border-strong); margin: 0 auto 12px; } .sh { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; } .sh h2 { font-size: 23px; flex: 1; }
+.rail { display: flex; gap: 16px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x proximity; } .rail button { flex: 0 0 236px; text-align: left; display: grid; gap: 8px; scroll-snap-align: start; } .rail .c { height: 140px; border-radius: 14px; overflow: hidden; } .rail b { display: block; }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } .tile { background: var(--bg); border-radius: 18px; padding: 16px 18px; display: grid; gap: 12px; align-content: space-between; min-height: 124px; } .tile > b { font-size: 16px; } .tile .stepper { background: var(--panel); justify-self: start; } .tile .seg { justify-self: start; background: var(--border); }
+.tog { text-align: left; min-height: 124px; border-radius: 18px; background: var(--bg); padding: 16px 18px; display: grid; align-content: space-between; font-weight: 650; } .tog[aria-pressed=true] { background: var(--accent); color: #fff; } .tog small { color: inherit; opacity: .9; font-weight: 400; }
+details { margin-top: 14px; border-top: 1px solid var(--border); } summary { min-height: 56px; display: flex; align-items: center; font-weight: 650; cursor: pointer; list-style: none; color: var(--accent-text); } details h3 { font-size: 15px; color: var(--muted); margin-top: 10px; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 40px; }
+@media (orientation: portrait) { #app { grid-template-rows: 150px minmax(0, 1fr); } .top { flex-wrap: wrap; align-content: center; gap: 4px 12px; } .name { flex: 1; order: 0; } .path { order: 3; flex: 1 1 100%; } .call { inset: 0 0 84px; } .cols { grid-template-columns: 1fr; } }
+@media (max-height: 500px) { #app { grid-template-rows: 56px minmax(0, 1fr); } .name .c, .name small { display: none; } .path button { min-height: 48px; font-size: 13px; gap: 4px; } .path .g { height: 5px; } .round { width: 44px; height: 44px; } .call { inset: 0 0 40px; gap: 8px; padding: 6px; } .call h1 { font-size: 22px; } .call p { font-size: 14px; } .call .cd { padding: 10px 24px; gap: 7px; } .call .big { min-height: 52px; font-size: 18px; } .call .staff { height: 90px; } .tile, .tog { min-height: 88px; padding: 10px 12px; } .rail .c { height: 80px; } }
+</style>
+</head>
+<body data-sheet="">
+<div id="app">
+  <div class="top"><button class="round go" data-do="toggle" id="pp"></button><button class="name" data-do="sheet:songs" id="nm" aria-haspopup="dialog"></button><div class="path" id="path"></div><button class="round" data-do="sheet:set" aria-label="設定" id="gr"></button></div>
+  <div class="work"><div id="stage"></div><div class="call" id="call"></div></div>
+</div>
+<div class="shade" data-do="sheet:"></div>
+<div class="sheet" id="songs" role="dialog" aria-label="換一首"></div><div class="sheet" id="set" role="dialog" aria-label="設定"></div>
+<script src="glyphs.js"></script><script src="core.js"></script>
+<script>
+{
+  let dev = 'android', at = 0, phase = 'ready', more = false, resStaff;
+  const PATH = [['right', 'learn', '右手'], ['left', 'learn', '左手'], ['both', 'learn', '雙手'], ['both', 'test', '考']];
+  const stage = new Stage($('#stage'), SONGS[0]);
+  const ok = (i) => i < 3 || DEVICES[dev].test, last = () => (DEVICES[dev].test ? 3 : 2);
+  const run = new Run((r) => { stage.show(r); bar(); });
+  run.onEnd = () => { phase = at >= last() ? 'done' : 'step'; to(phase); };
+  function to(s) { if (!go(s, s.includes('-'))) show(); }
+  function set(i) { at = i; run.reset({ hand: PATH[i][0], mode: PATH[i][1] }); }
+  function show() {
+    const [p, sh] = (location.hash.slice(1) || 'ready').split('-');
+    if (p === 'ready' && phase !== 'ready') set(0);
+    phase = p; document.body.dataset.sheet = sh ?? '';
+    if (p === 'play' && !sh) run.go(); else run.stop();
+    if (sh === 'songs') songs(); if (sh === 'set') sets();
+    call(); bar();
+  }
+  function bar() {
+    html($('#pp'), icon(run.running ? 'pause' : 'play')); $('#pp').setAttribute('aria-label', run.running ? '暫停' : '開始');
+    html($('#nm'), `<span class="c">${cover(run.song)}</span><span><b>${run.song.title}</b><small>換一首</small></span>`);
+    html($('#path'), PATH.map((s, i) => { const d = phase === 'done' ? i <= last() : i < at || (i === at && phase === 'step'); return `<button data-do="step:${i}" class="${d ? 'ok' : i === at ? 'now' : ''}" ${ok(i) ? '' : 'disabled'} aria-current="${i === at}"><span class="l">${!ok(i) ? icon('lock', 17) : d ? icon('check', 18) : ''}${s[2]}${ok(i) ? '' : '<small>要接琴</small>'}</span><span class="g"><i style="width:${d ? 100 : 0}%"></i></span></button>`; }).join(''));
+    if (phase !== 'step' && phase !== 'done') $$('.path .g i')[at].style.width = run.frac * 100 + '%';
+  }
+  function call() {
+    const c = $('#call'); c.hidden = phase === 'play'; if (c.hidden) return;
+    const d = DEVICES[dev], n = PATH[at + 1];
+    if (phase === 'step') { c.innerHTML = `<div class="cd"><h1>${PATH[at][2]}過關了</h1><p>第 4 小節停得比較久，雙手的時候會再遇到它。</p><button class="big" data-do="next">${icon('play', 30)}接著練${n[2]}</button><div class="r"><button class="btn" data-do="again">${PATH[at][2]}再一次</button></div></div>`; return; }
+    if (phase === 'done') { c.innerHTML = `<div class="cd"><h1>${run.song.title}，今天練完一輪</h1><p>${d.test ? '右手、左手、雙手、考，都過了。' : '右手、左手、雙手都過了。想考節奏要接 MIDI 琴。'}第 4、5 小節明天先練。</p><div id="ds"></div><div class="r"><button class="btn primary" data-do="weak">現在就練第 4、5 小節</button><button class="btn" data-do="sheet:songs">換一首</button></div><p class="proto">原型示意資料</p></div>`; resStaff = new Staff($('#ds'), run.song, { fit: true, bars: 8 }); resStaff.set({ weak: [3, 4] }); return; }
+    c.innerHTML = `<div class="cd"><h1>${run.song.title}</h1><p>${run.song.last ? '上次右手練到第 4 小節。' : '第一次練這首。'}先右手，再左手，然後兩手一起，中間不用回選單。</p><button class="big" data-do="toggle">${icon('play', 32)}開始彈</button><span class="status">${icon(d.input)}${d.status}</span><p class="proto">原型示意資料。<button data-do="dev" style="text-decoration:underline;min-height:44px">現在看的是 ${d.label}，切換</button></p></div>`;
+  }
+  function songs() { $('#songs').innerHTML = `<div class="grab"></div><div class="sh"><h2>換一首</h2><button class="btn">${icon('search')}找曲子</button><button class="btn">${icon('file')}開 MIDI 檔</button><button class="round" data-do="sheet:" aria-label="關閉">${icon('close')}</button></div><div class="rail">${SONGS.map((s) => `<button data-do="pick:${s.id}"><span class="c">${cover(s)}</span><span><b>${s.title}</b><small>${s.score == null ? '還沒練過' : `熟練 ${s.score}%，${s.last}`}</small></span>${strip(s)}</button>`).join('')}</div>`; }
+  function sets() {
+    const T = (k, l, s) => { const [g, i] = k.split('.'), v = PREFS[k] ?? SETTINGS[g].rows[i][3]; return `<button class="tog" data-do="pref:${k}:toggle" aria-pressed="${!!v}">${l}<small>${v ? '開' : '關'}</small></button>`; };
+    $('#set').innerHTML = `<div class="grab"></div><div class="sh"><h2>設定</h2><button class="round" data-do="sheet:" aria-label="關閉">${icon('close')}</button></div><div class="tiles"><div class="tile"><b>速度</b><span class="stepper"><button data-do="rate:-1" aria-label="放慢">−</button><b>${pct(run.rate)}</b><button data-do="rate:1" aria-label="加快">+</button></span></div><div class="tile"><b>音名</b><span class="seg">${['不顯示', 'C D E', 'Do Re Mi'].map((o, j) => `<button data-do="pref:show.1:${j}" aria-pressed="${(PREFS['show.1'] ?? 1) === j}" style="padding:0 10px">${o}</button>`).join('')}</span></div><button class="tog" data-do="loop" aria-pressed="${!!run.loop}">循環第 ${run.bar} 小節<small>${run.loop ? '開' : '關'}</small></button>${T('sound.0', '節拍器')}${T('sound.1', '開始前數四拍')}${T('show.2', '指法 1–5')}</div><details ${more ? 'open' : ''}><summary data-do="more">其他設定</summary><div class="cols">${Object.entries(SETTINGS).map(([k, g]) => `<div><h3>${g.label}</h3>${settingRows(k, dev)}</div>`).join('')}</div></details>`;
+  }
+  actions({
+    toggle: () => { if (phase === 'play') { run.toggle(); return; } if (phase === 'step') { set(at + 1); } to('play'); },
+    next: () => { set(at + 1); to('play'); }, again: () => { set(at); to('play'); }, step: (i) => { run.loop = null; set(Number(i)); to('play'); },
+    weak: () => { at = 2; run.reset({ hand: 'both', mode: 'learn', loop: [3, 4] }); to('play'); },
+    sheet: (s) => to(s ? `${phase}-${s}` : phase), more: (_, el, e) => { more = !more; },
+    pick: (id) => { const s = songOf(id); run.reset({ song: s, loop: null }); stage.setSong(s); set(0); to('ready'); },
+    rate: (d) => { const i = RATES.indexOf(run.rate) + Number(d); if (RATES[i]) run.rate = RATES[i]; sets(); }, loop: () => { run.loop = run.loop ? null : [run.bar - 1, run.bar - 1]; run.on(run); sets(); },
+    pref: (a) => { const y = $('#set').scrollTop; setPref(a); sets(); $('#set').scrollTop = y; }, dev: () => { dev = dev === 'ipad' ? 'android' : 'ipad'; show(); },
+  });
+  $('#gr').innerHTML = icon('gear');
+  addEventListener('hashchange', show); addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.dataset.sheet) to(phase); });
+  window.proto = { run, to, set, setDev: (d) => { dev = d; show(); } };
+  set(0); show();
+}
+</script>
+</body>
+</html>
