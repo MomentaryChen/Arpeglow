@@ -78,6 +78,9 @@ jobs:
       # 無視窗執行；Playwright 自己開 Vite 開發伺服器，/api 在測試裡擋掉，不需要後端或資料庫
       # pnpm 11 會把 script 後面的參數直接傳給 playwright；不要加 `--`，否則 `--` 會原樣傳進去
       - run: pnpm --filter ./web test:e2e --shard=${{ matrix.shard }}/2
+      # 離線與安裝：service worker 只有正式 build 才有，所以要先 build，再用真的後端送（不需要資料庫）
+      - if: matrix.shard == 1
+        run: pnpm build && pnpm --filter ./web test:e2e:pwa
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

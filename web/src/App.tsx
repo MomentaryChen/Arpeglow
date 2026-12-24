@@ -24,6 +24,7 @@ import { InstrumentPicker } from './components/InstrumentPicker';
 import { ModeGate } from './components/ModeGate';
 import { pianoSearchUrl, searchNavLabel } from './searchEntry';
 import { AccountMenu } from './account/AccountMenu';
+import { LoadBoundary } from './pwa/LoadBoundary';
 
 /** lazy() 再加上 preload()：滑鼠移到連結上就先開始下載，點下去時多半已經載好 */
 type PreloadPage<T extends ComponentType<any>> = LazyExoticComponent<T> & { preload: () => void };
@@ -63,7 +64,12 @@ const preloadOn = (page: { preload: () => void }) => ({ onPointerEnter: page.pre
 
 /** 等待另外打包的頁面下載時顯示的文字（與既有的「載入轉譜工具…」一致） */
 function Loading({ label, children }: { label: string; children: ReactNode }) {
-  return <Suspense fallback={<div className="empty">{label}</div>}>{children}</Suspense>;
+  // key：換頁時清掉上一頁的下載失敗
+  return (
+    <LoadBoundary key={usePath()}>
+      <Suspense fallback={<div className="empty">{label}</div>}>{children}</Suspense>
+    </LoadBoundary>
+  );
 }
 
 /** 只屬於鋼琴（MIDI）模式的頁面；換到別的練習模式時離開這些頁面（/transcribe、/practice 兩個模式都能用，不在這裡） */

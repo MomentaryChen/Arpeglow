@@ -149,6 +149,25 @@ pnpm start          # 由 Fastify 同時提供 API 與前端靜態檔
 `pnpm build` 也會在前端檔案旁產生 `.br` / `.gz`（`web/scripts/compress.mjs`），Fastify 依 `Accept-Encoding` 直接送壓縮檔。
 `/assets/` 下帶 hash 的檔案快取一年（`immutable`），`/models/`、`/samples/` 快取 7 天，`index.html` 為 `no-cache`，部署後重新整理就會拿到新版。
 
+## 安裝與離線使用（`web/sw/sw.ts`）
+
+可以從瀏覽器安裝（Chrome、Edge：網址列的安裝按鈕；iPhone、iPad：分享 → 加入主畫面）。不管有沒有安裝，練習、調音器與音檔轉 MIDI 只要連網時打開並用過一次，之後離線也能用。
+
+快取由 service worker 處理。只有正式 build 才有，`pnpm dev` 與平常的 e2e 都碰不到。
+
+| 請求 | 做法 |
+|---|---|
+| 頁面 | 先連網路，所以部署後下次載入就是新版；連不上伺服器時才用存下的 `index.html` |
+| `/assets/`（帶 hash 的檔案） | 先用快取，第一次用到時存下。不預先下載大檔案：只有打開那些頁面的人才會下載 alphaTab 與轉譜 worker |
+| `/models/`、`/samples/` | 先用快取，第一次用到時存下。快取名稱是這些檔案的 hash，沒改到它們的部署不會重新下載 |
+| `/api/` 與其他網站 | 不快取，service worker 完全不處理 |
+
+- **需要網路**：搜尋、登入與同步、YouTube 播放器、AI 校正，以及沒打開過的頁面（會顯示簡短說明）。
+- **部署新版後**，新的 service worker 會把這個瀏覽器存過的檔案換成新版，再刪掉舊快取。這是盡力而為：檔案改名的話，要再連網打開一次。
+- **瀏覽器可能刪掉存下的資料。**沒有加入主畫面的網站，Safari 在大約七天沒打開後會清除；空間不足時任何瀏覽器都可能清除。之後要再連網打開一次。存在瀏覽器裡的曲子與紀錄也一樣，重要的請匯出或同步。
+- `web/public/icons/` 的圖示由 `node scripts/pwa-icons.mjs`（在 `web/` 底下）從 `favicon.svg` 產生。
+- `pnpm build && pnpm --filter ./web test:e2e:pwa` 對真的後端與 build 測試以上行為，不需要資料庫。
+
 ## 音檔轉 MIDI（`/transcribe`，原型）
 
 使用者上傳自己的音檔（或錄下 YouTube 影片的聲音，見[錄下 YouTube 影片的聲音](#錄下-youtube-影片的聲音)），在**瀏覽器內**用 AI 轉成 MIDI。音檔不會上傳到伺服器，後端完全不參與，所以網站「不下載、不轉存」的定位不變。轉出的 MIDI 也只在這台裝置；只有使用者把它存到「我的曲子」並且登入時，才會以私人方式同步到自己的帳號（見[登入與隱私](#登入與隱私)）。

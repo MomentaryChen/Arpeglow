@@ -3,9 +3,10 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import pkg from './package.json' with { type: 'json' };
 import { developmentCsp } from '../server/src/csp';
+import { serviceWorker } from './vite-plugin-sw';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), serviceWorker()],
   // 版本號在 build 時寫進前端（顯示在「關於」頁）
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   resolve: {

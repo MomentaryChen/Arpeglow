@@ -6,6 +6,7 @@ import { signinMessage } from './messages';
 import { useUnreadNotices } from './noticeBadge';
 import './account.css';
 import { Icon } from '../components/Icon';
+import { LoadBoundary } from '../pwa/LoadBoundary';
 
 /**
  * 頂部導覽列的帳號入口（docs/account-sync-design.md §5.7.1，G1）。
@@ -91,24 +92,28 @@ export function AccountMenu() {
             }
           }}
         >
-          <Suspense fallback={null}>
-            <AccountPopover
-              account={account}
-              unread={unread}
-              onClose={() => setOpen(false)}
-              onSignOut={() => {
-                setOpen(false);
-                setSigningOut(true);
-              }}
-            />
-          </Suspense>
+          <LoadBoundary className="acct-pop-hint">
+            <Suspense fallback={null}>
+              <AccountPopover
+                account={account}
+                unread={unread}
+                onClose={() => setOpen(false)}
+                onSignOut={() => {
+                  setOpen(false);
+                  setSigningOut(true);
+                }}
+              />
+            </Suspense>
+          </LoadBoundary>
         </div>
       )}
       {signingOut &&
         createPortal(
-          <Suspense fallback={null}>
-            <SignOutDialog onClose={() => setSigningOut(false)} />
-          </Suspense>,
+          <LoadBoundary className="acct-toast error">
+            <Suspense fallback={null}>
+              <SignOutDialog onClose={() => setSigningOut(false)} />
+            </Suspense>
+          </LoadBoundary>,
           document.body,
         )}
       {account.signin && createPortal(<SigninToast result={account.signin} />, document.body)}

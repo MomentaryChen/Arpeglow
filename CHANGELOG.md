@@ -6,6 +6,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Install Arpeglow and use it offline.** The site has a web app manifest and icons, so it can be installed from the browser or added to the home screen. Practice, the tuner and audio to MIDI work without a connection once each page has been opened and used online.
+  - Pages always ask the server first, so a new deploy still shows up on the next load. Other files are stored when they are first used; nothing large is downloaded ahead. `/api/` and other sites are never cached.
+  - After a deploy, the files a browser had already stored are replaced by their new versions, and the old cache is deleted.
+  - Search, sign-in, sync, the YouTube player and AI correction still need a connection. Safari may delete the stored files after about a week without a visit unless the site is on the home screen.
+  - `pnpm --filter ./web test:e2e:pwa` tests this against the production build and server, and runs in CI.
+
+### Fixed
+
+- A page whose code cannot be downloaded (offline, or an old tab after a deploy) shows a notice with a reload button. Before, the whole screen went blank.
+- Offline, the account page and the sign-in menu say that you are offline, instead of that sign-in is not available or leading to a browser error page.
+
 ## [4.0.0] - 2026-12-24
 
 ### Added
