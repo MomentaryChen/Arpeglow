@@ -1,9 +1,14 @@
 /**
  * 段落熟練度：每一首曲子（照曲子的識別碼）、每隻手、每個模式，每一段最近幾次的成績。
- * 只存在這台裝置的瀏覽器（localStorage），不上傳。等待模式記正確率、節奏模式記準時率，分開放。
+ * 存在瀏覽器（localStorage）。沒登入時只在這台裝置上；登入後也會私人同步到帳號（collection sectionMastery，
+ * docs/account-sync-design.md §7）。等待模式記正確率、節奏模式記準時率，分開放。
  * 段落的切法（@arpeglow/midi-core/sections）變了（簽名對不上）就當沒練過。
  */
 import type { SectionPassScore } from '@arpeglow/midi-core/practiceLoop';
+import { hashBytes } from '@arpeglow/midi-core/songKey';
+import { mergeMastery } from '@arpeglow/midi-core/sync/mastery';
+import type { SectionMasteryData } from '@arpeglow/midi-core/sync/types';
+import { noteLocalWrite } from '../sync/hooks';
 
 export const SECTION_MASTERY_KEY = 'yt2midi.sectionMastery';
 /** 每一段留最近幾次 */
@@ -43,7 +48,7 @@ function validEntry(v: unknown): v is Entry {
   const e = v as Entry;
   return (
     typeof e.sig === 'string' &&
-    typeof e.at === 'number' &&
+    Number.isFinite(e.at) &&
     Array.isArray(e.s) &&
     e.s.every((x) => x === null || (Array.isArray(x) && x.every((y) => typeof y === 'number' && y >= 0 && y <= 1)))
   );
@@ -83,14 +88,48 @@ export function addMastery(prev: (number[] | null)[], scores: readonly SectionPa
 /** 存起來（記不下就算了） */
 export function saveMastery(key: string, sig: string, list: (number[] | null)[], s: StorageLike | null = storage(), now = Date.now()) {
   const store = loadStore(s);
-  store[key] = { sig, at: now, s: list };
-  const keys = Object.keys(store).sort((a, b) => store[b].at - store[a].at);
-  for (const k of keys.slice(MAX_MASTERY_SONGS)) delete store[k];
+  // 一定比上一次大：別台的時鐘可能比較快，合併時（mergeMastery）比時間，這一次的才不會輸給它讀到的那份
+  store[key] = { sig, at: Math.max(now, (store[key]?.at ?? 0) + 1), s: list };
   try {
-    s?.setItem(SECTION_MASTERY_KEY, JSON.stringify(store));
+    if (!s) return;
+    writeStore(store, s);
+    noteLocalWrite('sectionMastery', masteryItemId(key), 'put');
   } catch {
     /* 存不下就算了 */
   }
+}
+
+/** 寫回去；超過上限時最久沒練的先刪（canDrop 說不行的留著） */
+function writeStore(store: Store, s: StorageLike | null, canDrop: (key: string) => boolean = () => true) {
+  const keys = Object.keys(store).sort((a, b) => store[b].at - store[a].at);
+  for (const k of keys.slice(MAX_MASTERY_SONGS)) if (canDrop(k)) delete store[k];
+  s?.setItem(SECTION_MASTERY_KEY, JSON.stringify(store));
+}
+
+// ---------- 同步用（sync/adapters.ts）：直接寫，不排進同步佇列 ----------
+
+/** 同步項目的 id：key 裡的「|」不能放進 id，用雜湊 */
+export const masteryItemId = (key: string) => hashBytes(new TextEncoder().encode(key));
+
+export function listMastery(s: StorageLike | null = storage()): SectionMasteryData[] {
+  return Object.entries(loadStore(s)).map(([key, e]) => ({ key, sig: e.sig, at: e.at, s: e.s }));
+}
+
+/** 存一筆雲端來的：跟現在這台的合併（不直接蓋掉）；超過上限時只丟雲端已經有的（inCloud）。id 對不上、形狀不對的略過 */
+export function putSyncedMastery(id: string, raw: unknown, inCloud: ReadonlySet<string>, s: StorageLike | null = storage()) {
+  const key = (raw as SectionMasteryData | null)?.key;
+  if (!validEntry(raw) || typeof key !== 'string' || masteryItemId(key) !== id) return;
+  const store = loadStore(s);
+  const mine = store[key];
+  const next = mine ? mergeMastery({ key, ...mine }, { key, sig: raw.sig, at: raw.at, s: raw.s }) : raw;
+  store[key] = { sig: next.sig, at: next.at, s: next.s };
+  writeStore(store, s, (k) => k === key || inCloud.has(masteryItemId(k)));
+}
+
+export function removeSyncedMastery(id: string, s: StorageLike | null = storage()) {
+  const store = loadStore(s);
+  for (const k of Object.keys(store)) if (masteryItemId(k) === id) delete store[k];
+  writeStore(store, s);
 }
 
 /** 熱度條上顯示的熟練度：最近幾次的平均；沒練過是 null */

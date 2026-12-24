@@ -1,11 +1,12 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { COLLECTION_RULES, COLLECTIONS, emptyState, isCollection, isValidItemId } from './types';
+import { COLLECTION_RULES, COLLECTIONS, emptyState, isAddedCollection, isCollection, isValidItemId } from './types';
 import { MAX_SONGS } from '../songLibrary';
 
 describe('sync collections', () => {
-  test('封閉清單：只有 §7.1 的五個', () => {
-    assert.deepEqual([...COLLECTIONS], ['chordSheet', 'chordPractice', 'song', 'tabFile', 'history']);
+  test('封閉清單：只有 §7.1 的八個；第一版的五個凍結', () => {
+    assert.deepEqual([...COLLECTIONS], ['chordSheet', 'chordPractice', 'song', 'tabFile', 'history', 'rhythmScore', 'waitScore', 'sectionMastery']);
+    assert.deepEqual(COLLECTIONS.filter((c) => !isAddedCollection(c)), ['chordSheet', 'chordPractice', 'song', 'tabFile', 'history']);
     assert.equal(isCollection('song'), true);
     for (const v of ['songs', 'Song', '', undefined, 1, 'toString', '__proto__']) assert.equal(isCollection(v), false, String(v));
   });
@@ -19,7 +20,7 @@ describe('sync collections', () => {
     for (const c of COLLECTIONS) {
       const r = COLLECTION_RULES[c];
       assert.equal(r.hasBlob, r.maxBlobBytes > 0, c);
-      assert.equal(r.overflow === 'pruneOldest', r.mutability === 'createDelete', c);
+      assert.equal(r.overflow === 'pruneOldest', r.mutability === 'createDelete' || r.mutability === 'merge', c);
     }
   });
   test('item id：網址安全、長度上限', () => {

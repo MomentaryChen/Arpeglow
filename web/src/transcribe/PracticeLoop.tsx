@@ -3,7 +3,7 @@
  * - 自動加速：開著時，跟彈循環 A–B 的每一輪都判；連續 N 輪沒錯就快 5%，到原速為止，彈錯一輪慢回 5%（不低於開始的速度）。
  *   速度只改快慢，音高不變；不會存成播放列的速度（關掉、結束練習就回到原本選的速度）。
  * - 段落熟練度：曲子切成幾段，每一段最近幾次的正確率（等待）或準時率（節奏）畫成進度條下面的一條熱度條，點一段就循環那一段。
- *   只存在這台裝置的瀏覽器（sectionMastery.ts）。
+ *   存在瀏覽器，登入時也私人同步到帳號（sectionMastery.ts）。
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Note } from './engine';
@@ -23,6 +23,7 @@ import {
 import { addMastery, loadMastery, masteryColor, masteryKey, masteryLevel, saveMastery, type MasteryMode } from './sectionMastery';
 import type { PassEndHandler, PracticeState } from './PracticePanel';
 import { Icon } from '../components/Icon';
+import { onSyncApplied } from '../sync/status';
 
 /** 自動加速的開關（隱私權政策會列出） */
 export const COACH_KEY = 'yt2midi.loopCoach';
@@ -80,6 +81,15 @@ export function usePracticeLoop({ notes, duration, timing, songKey, practice, lo
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [piano, practice.hand, mode, songKey, sig, cache],
   );
+  // 別台練的同步過來了：丟掉暫存、重讀瀏覽器裡的（沒有識別碼的曲子只有暫存，不同步）
+  useEffect(() => {
+    if (!songKey) return;
+    return onSyncApplied((c) => {
+      if (c !== 'sectionMastery') return;
+      cacheRef.current = {};
+      setCache(cacheRef.current);
+    });
+  }, [songKey]);
   function record(hand: string, m: MasteryMode, scores: SectionPassScore[]) {
     const next = addMastery(read(hand, m), scores);
     const k = storeKey(hand, m);

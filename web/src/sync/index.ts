@@ -22,8 +22,8 @@ export function setAdoptionGate(fn: AdoptionGate | null) {
 }
 
 /** 給同步用的 gate（export 給測試） */
-export const askAdoption: AdoptionGate = (counts, save) =>
-  gate ? gate(counts, save) : import('../account/adoptionPrompt').then((m) => m.promptAdoption(counts, save));
+export const askAdoption: AdoptionGate = (counts, save, added) =>
+  gate ? gate(counts, save, added) : import('../account/adoptionPrompt').then((m) => m.promptAdoption(counts, save, added));
 
 /** 這台裝置上會被同步的資料筆數（對話框顯示用） */
 export const localSyncCounts = () => loadRuntime().then((m) => m.localCounts());
@@ -71,5 +71,6 @@ export function initSync() {
   registerDeviceCleaner('chordPractice', () => import('./cleaners').then((m) => m.clearPractice()));
   registerDeviceCleaner('songs', () => import('./cleaners').then((m) => m.clearSongs()));
   registerDeviceCleaner('tabFiles', () => import('./cleaners').then((m) => m.clearTabFiles()));
+  registerDeviceCleaner('scores', () => import('./cleaners').then((m) => m.clearScores()));
   registerDeviceCleaner('history', () => import('./cleaners').then((m) => m.clearHistory()));
 }
