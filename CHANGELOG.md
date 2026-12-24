@@ -23,7 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `/transcribe` needs 118 kB instead of 260 kB before a transcription starts. It used to load the whole practice screen for one time-formatting function. The player and the MIDI writer now load together with the model, and the AI correction when 「修正」 (fix) is opened.
   - The home pages need 14–15 kB less, and so do `/chords` and `/intro`: drawing the demo song no longer loads the MIDI parser.
   - The staff on `/midi` needs 19 kB less: only the VexFlow classes the site uses are bundled (`web/src/transcribe/vexflow-lite.js`). The drawing code and fonts are the same.
-- **The bundle size check covers each main page, not only the entry.** `pnpm --filter ./web size` follows the imports in Vite's manifest and fails when a page goes over its budget. The entry budget is now 90 kB instead of 96 kB.
+- **The bundle size check covers each main page, not only the entry.** `pnpm --filter ./web size` follows the imports in Vite's manifest and fails when a page goes over its budget. The entry budget is now 90 kB instead of 96 kB. Pages that were within about 2 kB of their budget (both home pages, `/find`, `/tuner` and `/transcribe`) have about 5% of room, so a small addition does not fail CI.
 
 ### Fixed
 
