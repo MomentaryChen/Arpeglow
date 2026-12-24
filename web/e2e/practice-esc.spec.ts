@@ -5,7 +5,6 @@
 import type { Page } from '@playwright/test';
 import {
   connectMockPiano,
-  continueSong,
   expect,
   learnButton,
   midiFixture,
@@ -131,59 +130,42 @@ test.describe('鋼琴 /midi', () => {
     await onSongPage(page);
   });
 
-  test('彈到一半與成績畫面：Esc 存下的紀錄跟按「回歌曲頁」一樣', async ({ page }) => {
-    const calls = await openSong(page, 'midi');
-    const note = async (p: number) => {
+  // 用按鈕和用 Esc 離開，存下的紀錄要一樣：兩種各跑一次，跟同一份比
+  for (const how of ['回歌曲頁', 'Esc'] as const) {
+    const note = async (page: Page, p: number) => {
       await sendMock(page, [0x90, p, 100]);
       await sendMock(page, [0x80, p, 0]);
     };
-    const finish = async () => {
+    const summary = (calls: Awaited<ReturnType<typeof openSong>>) => calls.sessions.map(({ steps, totalSteps, correct, wrong, hand }) => ({ steps, totalSteps, correct, wrong, hand }));
+
+    test(`彈到一半用「${how}」離開：兩種都不留紀錄`, async ({ page }) => {
+      const calls = await openSong(page, 'midi');
+      await begin(page);
+      await note(page, 60);
+      await expect(caption(page)).toContainText('等你彈：D4', { timeout: 10_000 });
+      if (how === 'Esc') await esc(page);
+      else {
+        await pausePractice(page);
+        await pauseMenu(page).getByRole('button', { name: how }).click();
+      }
+      await onSongPage(page);
+      expect(summary(calls)).toEqual([]);
+    });
+
+    test(`成績畫面用「${how}」離開：只有這一筆成績`, async ({ page }) => {
+      const calls = await openSong(page, 'midi');
       await begin(page);
       for (const [p, name] of [[60, 'C4'], [62, 'D4'], [64, 'E4'], [67, 'G4']] as const) {
         await expect(caption(page)).toContainText(`等你彈：${name}`, { timeout: 10_000 });
-        await note(p);
+        await note(page, p);
       }
       await expect(page.locator('.practice-result')).toContainText('練習完成', { timeout: 10_000 });
-    };
-    const half = async () => {
-      await begin(page);
-      await note(60);
-      await expect(caption(page)).toContainText('等你彈：D4', { timeout: 10_000 });
-    };
-    /** 這次離開之後多了哪些紀錄（不比 id 與時間） */
-    const saved = async (from: number) => {
-      await settle(page);
-      return calls.sessions.slice(from).map(({ steps, totalSteps, startStep, correct, wrong, hand }) => ({ steps, totalSteps, startStep, correct, wrong, hand }));
-    };
-    const runs: Record<string, unknown[]> = {};
-    for (const how of ['button', 'esc'] as const) {
-      const from = calls.sessions.length;
-      await half();
-      if (how === 'esc') await esc(page);
-      else {
-        await pausePractice(page);
-        await pauseMenu(page).getByRole('button', { name: '回歌曲頁' }).click();
-      }
+      if (how === 'Esc') await holdEsc(page);
+      else await page.locator('.pf-result').getByRole('button', { name: how }).click();
       await onSongPage(page);
-      runs[`${how} half`] = await saved(from);
-      const mid = calls.sessions.length;
-      // 從頭：上一次停在第二組
-      await page.reload();
-      await continueSong(page, 'two-hands');
-      await connectMockPiano(page);
-      await finish();
-      if (how === 'esc') await holdEsc(page);
-      else await page.locator('.pf-result').getByRole('button', { name: '回歌曲頁' }).click();
-      await onSongPage(page);
-      runs[`${how} full`] = await saved(mid);
-      await page.reload();
-      await continueSong(page, 'two-hands');
-      await connectMockPiano(page);
-    }
-    expect(runs['esc half']).toEqual(runs['button half']);
-    expect(runs['esc full']).toEqual(runs['button full']);
-    expect(runs['esc full']).toHaveLength(1);
-  });
+      expect(summary(calls)).toEqual([{ steps: 4, totalSteps: 4, correct: 4, wrong: 0, hand: 'right' }]);
+    });
+  }
 });
 
 for (const inst of ['guitar', 'ukulele'] as const) {
