@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-24
+
 ### Added
 
 - **Set the beats of a single chord in a chord sheet.** `[C:2]` in a lyric line gives that chord 2 beats, whatever `{beats}` says, so a line can mix one-bar and half-bar chords. Play-along settings (web and Android) list the chords of the current line with their beats; changes are saved to the sheet. Transposing and chord fixes keep the beats.
