@@ -46,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Player controls use the instrument colour.** The play button, seek bar and volume slider on `/transcribe` and in the full score were green, the colour that means a correct note while practising.
 - **Audio to MIDI (`/transcribe`) is three steps instead of one long page.** The browser's Back button goes back one step.
   - **「選音檔」 (choose audio)** has the file, the example and the YouTube recording. Going back to it keeps the last result until you choose another file.
   - **「結果」 (result)** is for listening: the staff (or the views you chose on the song page) on piano, TAB and the fretboard on guitar and ukulele. The save button is visible without scrolling on every screen size.

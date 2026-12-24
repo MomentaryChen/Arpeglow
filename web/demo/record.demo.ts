@@ -103,7 +103,8 @@ test('search', async ({ browser }) => {
   await page.goto('/find');
   const box = page.getByRole('searchbox').first();
   await box.waitFor();
-  // 推薦影片載完再開始
+  // 推薦影片載完再開始（搜尋框下面不要拍到「載入中」）
+  await page.locator('img[src*="ytimg.com"]').first().waitFor({ timeout: 30_000 });
   await imagesLoaded(page);
   await page.waitForTimeout(800);
   const start = now();
@@ -115,7 +116,10 @@ test('search', async ({ browser }) => {
   await imagesLoaded(page);
   await page.waitForTimeout(1200);
   await page.getByRole('tablist', { name: '篩選' }).getByRole('tab', { name: /^有 MIDI 連結/ }).click();
-  await page.waitForTimeout(1200);
+  await page.waitForTimeout(700);
+  // 捲到結果清單，看得到幾張標了「MIDI 連結」的卡片
+  await scrollTo(page, page.getByRole('tablist', { name: '篩選' }));
+  await page.waitForTimeout(1500);
   await page.locator('.results > ul.list .card').first().click();
   await page.getByRole('dialog').first().waitFor();
   await page.waitForTimeout(2500);
@@ -224,12 +228,16 @@ test('practice', async ({ browser }) => {
   // 歌曲頁：預設就是五線譜，先聽幾秒
   await page.getByTestId('song-title').waitFor();
   await page.locator('.pf-song .staff-svg svg').first().waitFor();
-  await page.waitForTimeout(700);
+  await page.waitForTimeout(900);
+  // 捲到試聽的譜和鍵盤再播放
+  await scrollTo(page, page.getByRole('region', { name: '試聽' }));
   await page.getByRole('button', { name: '播放', exact: true }).first().click();
-  await page.waitForTimeout(3200);
+  await page.waitForTimeout(3000);
   await page.getByRole('button', { name: '暫停', exact: true }).first().click();
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
+  await page.waitForTimeout(500);
   await page.getByLabel('右手').first().check({ force: true });
-  await page.waitForTimeout(700);
+  await page.waitForTimeout(500);
   // 學（等待）：譜放大到整個畫面，用螢幕鍵盤試玩（PIANO 的 pianoInput 已經選好，不會先問）
   await page.getByRole('button', { name: /^學（等待）/ }).click();
   const caption = page.locator('.practice-caption');

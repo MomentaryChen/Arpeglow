@@ -118,7 +118,7 @@ export function PianoIntro({ name }: { name: string }) {
             接琴要用電腦上的 Chrome 或 Firefox。Safari，以及 iPhone、iPad 上的所有瀏覽器都不能接 MIDI
             琴，在那裡請用麥克風，或用螢幕鍵盤試玩。第一次按「學」或「考」時會問你用什麼彈，之後點「輸入」燈可以換；麥克風按了按鈕才會開。
           </p>
-          <DemoClip file="practice" label="示範曲歡樂頌的瀑布往下掉，鍵盤跟著亮，再打開五線譜" />
+          <DemoClip file="practice" label="從曲庫打開示範曲歡樂頌，先聽一段，再用「學（等待）」跟著放大的五線譜一個音一個音彈" />
           <p className="in-aside">
             彈吉他或烏克麗麗？在最上面換樂器，「TAB 指彈」會把 MIDI 檔、「我的曲子」編成那把琴彈得到的版本，練習紀錄也分開記。
           </p>
