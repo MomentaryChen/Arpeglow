@@ -7,6 +7,7 @@
  * - 模型檔卡住不回：看到「載入模型…」和錄音檔名就代表錄完有交給轉譜。
  */
 import { expect, test, mockPianoApi, startAsPiano } from './piano-helpers';
+import { openFix } from './transcribe-helpers';
 import type { Page } from '@playwright/test';
 
 const MODEL = '**/models/basic-pitch/**';
@@ -105,7 +106,7 @@ test('錄下影片聲音：顯示曲名與播放器，錄完交給轉譜，檔�
   await expect(iframe).toHaveAttribute('allow', /autoplay/);
   await expect(card).toContainText('同時分享分頁音訊');
   // 上傳音檔仍在下面
-  await expect(page.locator('.tx-card .dropzone')).toContainText('點此選擇檔案');
+  await expect(page.locator('.tx-file .dropzone')).toContainText('點此選擇檔案');
   await page.waitForFunction(() => (window as unknown as { __ytPlayers?: unknown[] }).__ytPlayers?.length === 1);
 
   await card.getByRole('button', { name: '開始錄音', exact: true }).click();
@@ -126,9 +127,9 @@ test('錄下影片聲音：顯示曲名與播放器，錄完交給轉譜，檔�
   expect(
     await page.evaluate(() => (window as unknown as { __shareTracks: MediaStreamTrack[] }).__shareTracks.map((t) => t.readyState)),
   ).toEqual(['ended', 'ended']);
-  await expect(page.locator('.tx-card .dropzone')).toContainText(`${TITLE}.webm`);
+  await expect(page.locator('.tx-file .dropzone')).toContainText(`${TITLE}.webm`);
   await expect(page.locator('.progress-row')).toContainText('載入模型…');
-  await expect(page.getByRole('list', { name: '步驟' }).locator('[aria-current="step"]')).toContainText('AI 轉譜');
+  await expect(page.getByRole('list', { name: '步驟' }).locator('[aria-current="step"]')).toContainText('選音檔');
   // 轉譜中不能再開始錄
   await expect(card.getByRole('button', { name: '開始錄音', exact: true })).toBeDisabled();
 });
@@ -145,7 +146,7 @@ test('影片播完自動停止並開始轉譜', async ({ page }) => {
     p.events.onStateChange({ data: 0 });
   });
   await expect(page.locator('.progress-row')).toContainText('載入模型…');
-  await expect(page.locator('.tx-card .dropzone')).toContainText(`${TITLE}.webm`);
+  await expect(page.locator('.tx-file .dropzone')).toContainText(`${TITLE}.webm`);
 });
 
 test('使用者按瀏覽器的「停止分享」也會停止錄音；IFrame API 載不到時提醒自己按播放', async ({ page }) => {
@@ -174,7 +175,7 @@ test('錄到 10 分鐘上限：自動停止、提示只轉了前面一段', asyn
   // 錄音器用的是真的時間：先讓它真的錄到一點聲音，再把頁面的計時器快轉到上限
   await page.waitForTimeout(1_500);
   await page.clock.fastForward('09:58');
-  await expect(card.locator('.warn')).toContainText('錄音已達 10 分鐘上限，只轉前 9:57 的部分');
+  await expect(page.locator('.tx-file .warn')).toContainText('錄音已達 10 分鐘上限，只轉前 9:57 的部分');
   await expect(page.locator('.progress-row')).toContainText('載入模型…');
 });
 
@@ -272,7 +273,7 @@ test('錄不到分頁聲音的瀏覽器：跳提示後改用麥克風錄音，�
   await expect(card.getByRole('status')).toHaveCount(0);
   // 錄完關掉麥克風
   expect(await page.evaluate(() => (window as unknown as { __micTracks: MediaStreamTrack[] }).__micTracks.map((t) => t.readyState))).toEqual(['ended']);
-  await expect(page.locator('.tx-card .dropzone')).toContainText(`${TITLE}.webm`);
+  await expect(page.locator('.tx-file .dropzone')).toContainText(`${TITLE}.webm`);
   await expect(page.locator('.progress-row')).toContainText('載入模型…');
 });
 
@@ -388,8 +389,8 @@ test.describe('真的跑模型', { tag: ['@slow', '@model'] }, () => {
     await expect.poll(done).toBeGreaterThanOrEqual(first + 2);
     await card.getByRole('button', { name: '停止並轉譜' }).click();
     // 錄完只剩最後一兩個窗口，不用整段重跑（假的聲音是合成的音，轉出幾個音不一定，這裡只看有沒有出結果）
-    await expect(page.locator('.result-bar .count')).toContainText(/轉出 \d+ 個音符|沒有偵測到音符/, { timeout: 20_000 });
-    await expect(page.locator('.result-bar')).toContainText('轉譜耗時');
+    await expect(page.locator('.tx-count:visible')).toContainText(/^\d+ 個音符$|沒有偵測到音符/, { timeout: 20_000 });
+    await expect(page.getByTestId('tx-result')).toContainText('轉譜耗時');
   }
 
   test('邊錄邊轉：錄音中就開始轉譜，停止後很快出結果', async ({ page }) => {
@@ -401,11 +402,11 @@ test.describe('真的跑模型', { tag: ['@slow', '@model'] }, () => {
     await card.getByRole('button', { name: '開始錄音', exact: true }).click();
     await expect(card.getByRole('status')).toContainText('錄音中');
     await expectLiveTranscription(page, card);
-    await expect(page.locator('.tx-card .dropzone')).toContainText(`${TITLE}.webm`);
+    await expect(page.getByTestId('tx-title')).toHaveText(TITLE);
     // 「原音」試聽用的錄音檔照樣解碼
     await expect(page.getByRole('checkbox', { name: '原音' })).toBeVisible();
-    // 錄影片聲音用錄音的門檻預設（sourcePresets.ts 的 CAPTURE_THRESHOLDS），進階設定的滑桿顯示同樣的值
-    await page.locator('details.params summary', { hasText: '進階設定' }).click();
+    // 錄影片聲音用錄音的門檻預設（sourcePresets.ts 的 CAPTURE_THRESHOLDS），「轉譜設定」的滑桿顯示同樣的值
+    await openFix(page, '轉譜設定');
     await expect(page.locator('.slider', { hasText: '音符起始門檻' }).locator('.slider-value')).toHaveText('0.65');
     await expect(page.locator('.slider', { hasText: '音符持續門檻' }).locator('.slider-value')).toHaveText('0.30');
     await expect(page.locator('.slider', { hasText: '最短音長' }).locator('.slider-value')).toHaveText('60 ms');
@@ -436,6 +437,6 @@ test.describe('真的跑模型', { tag: ['@slow', '@model'] }, () => {
     await expect(card.getByRole('status')).toContainText('0:02', { timeout: 10_000 });
     await expect(card.getByRole('status')).not.toContainText('轉譜');
     await card.getByRole('button', { name: '停止並轉譜' }).click();
-    await expect(page.locator('.result-bar .count')).toContainText(/轉出 \d+ 個音符|沒有偵測到音符/, { timeout: 60_000 });
+    await expect(page.locator('.tx-count:visible')).toContainText(/^\d+ 個音符$|沒有偵測到音符/, { timeout: 60_000 });
   });
 });

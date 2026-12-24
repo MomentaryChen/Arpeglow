@@ -153,12 +153,20 @@ Hashed files under `/assets/` are cached for a year (`immutable`), `/models/` an
 
 Users upload their own audio (or record a YouTube video's sound, see [Recording a YouTube video](#recording-a-youtube-video)) and it is transcribed to MIDI by AI **in the browser**. The audio file is never uploaded and the backend is not involved, so the site's "no downloading, no re-hosting" stance is unchanged. The resulting MIDI stays on the device too, unless the user saves it to 「我的曲子」 (my songs) and signs in, in which case it syncs privately to their account (see [Sign-in and privacy](#sign-in-and-privacy)).
 
+The page has three steps. They are views of one page, not routes, because the model output, the decoded audio and the edits live only in memory; the step is kept in the history state (`transcribeFlow.ts`, on the same `stepFlow.ts` as `/midi`), so the browser's Back button goes back one step and `?yt=` stays in the address. A reload starts at step 1.
+
+1. **「選音檔」 (choose audio)**: the file, the example, the instrument in the video, and recording a YouTube video. Progress and Cancel stay here. Going back here keeps the last result until another file is chosen; 「回到結果」 (back to the result) opens it again.
+2. **「結果」 (result)**: name, note count and tempo, a listen-only player (`ListenPlayer.tsx`) that plays the transcription, the original or both, and three actions: 「存到我的曲子並練習」 (save to my songs and practise), 「下載 MIDI」 (download) and 「修正」 (fix). Piano shows the views chosen on the song page (「試聽時顯示」, staff by default); guitar and ukulele show TAB and the fretboard.
+3. **「修正」 (fix)**: everything that changes the notes, in tabs: 「改音符」 (edit notes, piano only), 「轉譜設定」 (transcription settings), 「速度」 (tempo and quantizing) and 「AI 校正」 (AI correction). The player stays next to the tabs, so every change can be heard and seen.
+
+There is no practice on this page: saving opens the song at `/midi?song=<key>` on piano and `/tab?song=<key>` on guitar and ukulele. What is heard is what is exported, including quantizing; the transpose set for practice is ignored here, because practice applies it again. If the browser cannot store songs or the library is full, the page says so and the download still works.
+
 | Item | Details |
 |---|---|
 | Model | [Spotify Basic Pitch](https://github.com/spotify/basic-pitch-ts) (Apache-2.0), run with TensorFlow.js, on the GPU when WebGL is available |
-| Threading | Model loading and inference run in a Web Worker (`transcribe.worker.ts`, WebGL via `OffscreenCanvas`), so the progress bar and Cancel button stay responsive. Audio decoding stays on the main thread (Web Audio isn't available in workers) and the resampled audio is transferred, not copied. If the worker can only get the CPU backend but the page can use WebGL, it falls back to the main thread; the backend actually used is shown on the page |
+| Threading | Model loading and inference run in a Web Worker (`transcribe.worker.ts`, WebGL via `OffscreenCanvas`), so the progress bar and Cancel button stay responsive. Audio decoding stays on the main thread (Web Audio isn't available in workers) and the resampled audio is transferred, not copied. If the worker can only get the CPU backend but the page can use WebGL, it falls back to the main thread; the backend actually used is shown with the result |
 | Model files | `web/public/models/basic-pitch/` (about 900 KB, copied from the `@spotify/basic-pitch` package; update them when upgrading the package) |
-| Code | `web/src/transcribe/`: `engine.ts` (decode, resample to 22050 Hz, worker client, notes), `inference.ts` (tfjs model loading and inference), `activations.ts` (model output buffer), `postprocess.ts` (notes, harmonic filter), `transcribe.worker.ts`, `player.ts` (preview playback), `PianoRoll.tsx`. `packages/midi-core/src/`: `tempo.ts` (tempo detection), `midiExport.ts` (MIDI file) |
+| Code | `web/src/transcribe/`: `engine.ts` (decode, resample to 22050 Hz, worker client, notes), `inference.ts` (tfjs model loading and inference), `activations.ts` (model output buffer), `postprocess.ts` (notes, harmonic filter), `transcribe.worker.ts`, `player.ts` (playback), `TranscribePage.tsx` (state) with one component per step: `ChooseStep.tsx`, `ResultSheet.tsx`, `FixPanel.tsx`. `packages/midi-core/src/`: `tempo.ts` (tempo detection), `midiExport.ts` (MIDI file) |
 | Loading | The page is code-split with `React.lazy` (about 6 KB gzipped). TensorFlow.js is downloaded only when transcription starts, inside the worker (about 150 KB brotli). `@tensorflow/tfjs` is aliased to `tfjs-lite.ts` (core + converter + WebGL/CPU backends, without layers/data) in `vite.config.ts` |
 | Limits | Audio up to 10 minutes; pitch bends (contours) are not kept, to save memory |
 
@@ -181,7 +189,7 @@ Before this, 42 seconds of audio left 268 tensors (42 MB) behind.
 The beat phase is the weighted average of the onsets within a beat, then moved onto the nearest 16th-note grid line (`alignToSixteenths`, the same step the staff uses for its first bar), so dotted or uneven rhythms do not put the grid between two 16th lines. Music that does not sit on 16ths (mostly triplets) keeps the average.
 Reliability is checked in 10-second windows, each aligned to its own beat phase. If, after subtracting what random timing would give, less than 60% of the onsets land on the 16th-note grid, the estimate is discarded and the score falls back to 120 BPM.
 This happens with rubato, free time, or drift above about 3%. Slow drift is accepted, and the score uses the average tempo.
-The score shows the detected tempo by default and you can still change it. The MIDI download always uses the same tempo the score shows.
+The result shows the detected tempo and you can change it in 「速度」. The MIDI download always uses the same tempo the score shows.
 Known limits:
 - One tempo for the whole piece.
 - The MIDI file has no downbeat or meter detection (always 4/4); only the score view guesses them (last item).
@@ -193,7 +201,7 @@ Known limits:
 "Align to beat" quantizes onsets and ends to 16ths with the same rule the score uses (`quantizeNote` in `score.ts`), on a grid starting at the detected beat phase.
 It is off by default: with a wrong tempo, an unquantized file still sounds right but a quantized one doesn't. When the tempo drifts, a warning appears next to the option.
 
-**Harmonic filter** (advanced settings, off by default): drops a note that starts within 2 frames (about 23 ms) of another note 12 or 19 semitones below it and has less than 0.6× its amplitude.
+**Harmonic filter** (「轉譜設定」, off by default): drops a note that starts within 2 frames (about 23 ms) of another note 12 or 19 semitones below it and has less than 0.6× its amplitude.
 
 **Instrument in the video** (piano / guitar / other): only switches the post-processing preset, no model re-run; the last choice is remembered. Piano and "other (vocals, mix)" use exactly the defaults above.
 Guitar turns the harmonic filter on with a stricter 0.5× amplitude ratio (conservative, because guitar chords already contain many real octaves and twelfths). These values are **not measured on real guitar recordings** yet and need tuning.
@@ -202,8 +210,7 @@ A guitar transcription saved to My songs is marked as a guitar source: opened fr
 **Guitar and ukulele mode.** `/transcribe` belongs to both modes, so guitar and ukulele users never see the mode notice there. Its entry is 「從音檔或 YouTube 轉譜」 on `/tab` (no extra header item). In these modes the page:
 
 - starts on the guitar preset every time, and neither reads nor writes `yt2midi.transcribeSource`, so the piano-mode choice is untouched (`stringTranscribe.ts`). Ukulele uses the guitar preset too: it is also a plucked, decaying sound with strong octave and twelfth partials, and there is no ukulele recording to tune a separate preset against.
-- previews the result on the instrument's fretboard and TAB lane instead of the piano stage, without the note editor (the lane shows the arranged notes, whose order doesn't match the transcription).
-- saves with 「🎸 存到我的曲子，用 TAB 練」, which opens the song at `/tab?song=<key>`.
+- shows the result on a TAB lane and the instrument's fretboard instead of the staff and the keyboard, without the note editor (the lane shows the arranged notes, whose order doesn't match the transcription).
 - has a field for pasting a YouTube link (`parseYouTubeInput` in `ytLink.ts`), which opens `/transcribe?yt=<id>`, because guitar mode has no MIDI search to start from.
 
 **Recorded video sound** (`/transcribe?yt=…`, Beta) uses lower thresholds than an uploaded file: onset 0.65 and a 60 ms minimum note length (frame threshold 0.3 as before), on top of the instrument preset. They were chosen by note F1 against known scores rendered with pedal, reverb, level changes and an opus round trip: macro onset F1 0.811 → 0.840 on the YouTube-like clips, unchanged (0.902) on dry clips. Uploaded files keep the defaults above. The evaluation script, the table and its limits are in `web/scripts/note-eval/README.md`.
@@ -228,7 +235,7 @@ Even so, it leaves two major versions in `node_modules`, and the TensorFlow.js c
 
 ### AI correction (advanced)
 
-「AI 校正」 (AI correction) on `/transcribe` asks the user's own AI which notes to delete or add. The backend is not involved.
+「AI 校正」 (AI correction), a tab of the fix step on `/transcribe`, asks the user's own AI which notes to delete or add. The backend is not involved.
 
 - **What is sent**: a table of the current notes plus **candidates**, notes that missed the threshold but were heard (`web/src/transcribe/correctionCandidates.ts`), each with its onset strength and energy. No audio, file name or title. Long songs are split into parts of at most 400 rows.
 - **What comes back**: a JSON list of edits, `delete` or `add` (from the candidates only). `packages/midi-core/src/noteCorrection.ts` builds the prompt and checks the reply: a reply for another song or an older version of the notes, or a truncated one, is rejected whole; single bad edits are skipped. When the AI wants to delete more than 20% of the notes, the deletes start unticked.
@@ -266,7 +273,7 @@ The choice is `captureMode` in `ytLink.ts`: `tab` for desktop Chromium brands fr
 - The recorded audio (tab audio, or the microphone, which may also pick up room sound) lives only in browser memory while the page is open. Transcribing while recording keeps less than one model window plus 10 s at the start and end, and hands windows to the worker. The microphone is opened only after the user confirms the dialog and is closed when recording stops. It is never saved to a file, never put in IndexedDB, and never uploaded.
 - The site's server never downloads anything from YouTube; the sound comes from the official embedded player playing in the user's own tab.
 - Only the resulting notes / MIDI persist, and only if the user downloads the MIDI or saves it to 「我的曲子」 (my songs); signed in, that syncs privately to their account. There is no shared server-side library of notes keyed by video.
-- For piano practice scores, the song key of such a song is a hash of the video ID instead of a hash of the file content. Anyone who knows the video ID can compute the same key, and the song name sent with a score is the video title (or a name containing the video ID when there is no title).
+- Practice scores use the hash of the saved MIDI file as the song key, like any other song, and the song name sent with a score is the video title (or a name containing the video ID when there is no title). Scores from before practice moved off this page used a hash of the video ID, which anyone who knows the video ID can compute.
 
 **Code**: `web/src/transcribe/ytLink.ts` (link format, `isVideoId`, file names, browser support check) and the capture component in `web/src/transcribe/`.
 

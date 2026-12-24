@@ -27,7 +27,7 @@ export function remembersSource(profile: string): boolean {
   return stringKindOf(profile) === null;
 }
 
-/** 存到我的曲子之後，吉他、烏克麗麗直接到 TAB 指彈打開這一首 */
-export function tabSongHref(key: string): string {
-  return `/tab?${new URLSearchParams({ song: key }).toString()}`;
+/** 存到我的曲子之後直接打開這一首：鋼琴到練習，吉他、烏克麗麗到 TAB 指彈 */
+export function songHref(kind: StringKind | null, key: string): string {
+  return `${kind ? '/tab' : '/midi'}?${new URLSearchParams({ song: key }).toString()}`;
 }

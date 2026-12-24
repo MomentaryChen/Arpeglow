@@ -46,6 +46,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Audio to MIDI (`/transcribe`) is three steps instead of one long page.** The browser's Back button goes back one step.
+  - **「選音檔」 (choose audio)** has the file, the example and the YouTube recording. Going back to it keeps the last result until you choose another file.
+  - **「結果」 (result)** is for listening: the staff (or the views you chose on the song page) on piano, TAB and the fretboard on guitar and ukulele. The save button is visible without scrolling on every screen size.
+  - **「修正」 (fix)** holds everything that changes the notes, in tabs next to the player: editing notes (piano), transcription settings, tempo and quantizing, and AI correction.
+  - **Practice moved off this page.** 「存到我的曲子並練習」 (save to my songs and practise) opens the song on `/midi` for piano, as it already did on `/tab` for guitar and ukulele. Scores made on the old page stay in the practice records under their own entry; they are not joined to the saved song.
+  - The page says why a song cannot be saved (storage blocked, or 200 songs saved) and still offers the download.
 - **Esc ends practice** on `/midi`, `/tab` and `/chords/play`, during the count-in, while playing or paused, and on the piano and TAB results. It does the same as the button on the screen: 「回歌曲頁」 (back to the song), 「結束練習」 (end practice) or 「離開」 (leave).
   - On the piano it used to open and close the pause menu; pausing stays on the pause button. On `/tab` it did nothing.
   - Anything open on top closes first, one layer per press: a dialog, the full score, the get-ready card, 「更多設定」 (more settings), a nickname being edited, or a loop being dragged. Holding the key does not close two layers.
@@ -94,6 +100,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A transcription is saved and downloaded at the pitch you hear.** A transpose set on another page was written into the MIDI file from `/transcribe` and then applied again when practising the saved song. The page now ignores it.
+- **「對齊節拍（量化）」 (align to beat) can be heard on `/transcribe`.** It used to change only the exported file.
 - **The practice records page says what is true when you are signed in.** It told every piano user that records belong to this browser's anonymous ID and disappear in another browser; signed in, they belong to the account and are kept until deleted. Its hints now name the button 「學（等待）」 (learn, wait mode).
 - **Line icons replace the remaining emoji** on `/chords/find` and in the notices of `/transcribe` and `/about`; the legend box on `/chords/find` has square corners like the rest of the site.
 - **Starting practice at the end of a song begins from the top.** After finishing a song, Start could open practice with nothing left to play.

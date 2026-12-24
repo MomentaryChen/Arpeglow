@@ -53,6 +53,8 @@ interface PartResult {
 }
 
 interface Props {
+  /** 「AI 校正」這一頁現在打開著 */
+  open: boolean;
   raw: RawOutput;
   params: NoteParams;
   /** 這次轉譜的結果，與目前（可能手動改過）的音符 */
@@ -66,21 +68,15 @@ interface Props {
   onApply: (notes: Note[]) => void;
 }
 
-/** 轉譜頁的進階功能「AI 校正」：用使用者自己的 AI 找出多餘與漏掉的音，看過、試聽過才套用 */
-export default function AiCorrection(props: Props) {
-  /** 打開過就一直掛著：收合時不丟掉已經拿到的結果，也不中斷進行中的請求 */
-  const [opened, setOpened] = useState(false);
-  return (
-    <details className="params ai-fix" onToggle={(e) => e.currentTarget.open && setOpened(true)}>
-      <summary>
-        AI 校正 <span className="muted small">— 進階：用你自己的 AI 找出多餘和漏掉的音</span>
-      </summary>
-      {opened && <Panel {...props} />}
-    </details>
-  );
+/** 修正畫面的「AI 校正」：用使用者自己的 AI 找出多餘與漏掉的音，看過、試聽過才套用 */
+export default function AiCorrection({ open, ...props }: Props) {
+  /** 打開過就一直掛著：換到別頁時不丟掉已經拿到的結果，也不中斷進行中的請求 */
+  const [opened, setOpened] = useState(open);
+  if (open && !opened) setOpened(true);
+  return <div className="ai-fix">{opened && <Panel {...props} />}</div>;
 }
 
-function Panel({ raw, params, transcribed, notes, bpm, source, onPreview, onApply }: Props) {
+function Panel({ raw, params, transcribed, notes, bpm, source, onPreview, onApply }: Omit<Props, 'open'>) {
   const input = useMemo<CorrectionInput>(() => {
     // 使用者自己刪掉的音不再當候選音提出來
     const known = notes === transcribed ? notes : [...notes, ...transcribed];
@@ -134,7 +130,7 @@ function Panel({ raw, params, transcribed, notes, bpm, source, onPreview, onAppl
   return (
     <>
       <p className="ai-fix-intro">
-        AI 聽不到錄音，是看音符和辨識強度來判斷，只能刪掉音，或補上「有聽到一點但太弱」的音。它會猜錯，請試聽後再套用。
+        用你自己的 AI 找出多餘和漏掉的音。AI 聽不到錄音，是看音符和辨識強度來判斷，只能刪掉音，或補上「有聽到一點但太弱」的音。它會猜錯，請試聽後再套用。
       </p>
       {undo && undo.after === notes && (
         <div className="ai-fix-applied" role="status">
@@ -198,7 +194,7 @@ function Panel({ raw, params, transcribed, notes, bpm, source, onPreview, onAppl
                   全部不要
                 </button>
               </div>
-              <p className="muted small">按下面播放器的播放來試聽。還沒套用前，下載和存檔都是校正前的音。</p>
+              <p className="muted small">按播放器的播放來試聽。還沒套用前，下載和存檔都是校正前的音。</p>
               <EditList title="刪掉" list={edits.filter((e) => e.op === 'delete')} input={input} isOn={isOn} setOn={setOn} />
               <EditList title="補上" list={edits.filter((e) => e.op === 'add')} input={input} isOn={isOn} setOn={setOn} />
             </>

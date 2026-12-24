@@ -102,8 +102,8 @@ for (const inst of INSTRUMENTS) {
     await expect(sourceGroup(page).getByRole('radio', { name: inst.guitarLabel })).toBeChecked();
     // 鋼琴的說明與連結不出現：已經有檔案的人去 TAB 指彈
     await expect(page.locator('.tx-head')).not.toContainText('鋼琴');
-    await expect(page.locator('.tx-head .cross').getByRole('link', { name: 'TAB 指彈' })).toHaveAttribute('href', '/tab');
-    await expect(page.locator('.tx-head').getByRole('link', { name: '練習', exact: true })).toHaveCount(0);
+    await expect(page.locator('.tx-legal .cross').getByRole('link', { name: 'TAB 指彈' })).toHaveAttribute('href', '/tab');
+    await expect(page.locator('.tx-page').getByRole('link', { name: '練習', exact: true })).toHaveCount(0);
 
     // 換成「其他」不寫進鋼琴模式記住的選擇；重新整理後又從吉他開始
     await sourceGroup(page).getByRole('radio', { name: /其他/ }).check();
@@ -244,24 +244,24 @@ test.describe('真的跑模型', { tag: ['@slow', '@model'] }, () => {
       await setup(page, inst.id);
       await page.goto('/transcribe');
       const chooser = page.waitForEvent('filechooser');
-      await page.locator('.tx-card .dropzone').click();
+      await page.locator('.tx-file .dropzone').click();
       await (await chooser).setFiles({ name: 'pluck.wav', mimeType: 'audio/wav', buffer: pluckedWav() });
-      await expect(page.locator('.result-bar .count')).toContainText(/轉出 \d+ 個音符/, { timeout: 90_000 });
-      // 試聽用這把琴的 TAB 跑道，沒有鋼琴的編輯列與「分左右手兩軌」
+      await expect(page.locator('.tx-count:visible')).toHaveText(/^\d+ 個音符$/, { timeout: 90_000 });
+      // 試聽用這把琴的 TAB 跑道，沒有鋼琴的譜、鍵盤與「分左右手兩軌」
       await expect(page.locator('.tab-lane')).toHaveAttribute('data-strings', String(inst.strings));
-      await expect(page.locator('.note-edit-bar')).toHaveCount(0);
-      await expect(page.locator('.result-bar')).not.toContainText('分左右手兩軌');
+      await expect(page.locator('.staff-view, .kbd, .roll-edit')).toHaveCount(0);
+      await expect(page.getByTestId('tx-result')).not.toContainText('分左右手兩軌');
       // 轉完就不再顯示貼網址的欄位
       await expect(page.getByRole('form', { name: '從 YouTube 影片轉譜' })).toHaveCount(0);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/transcribe-${inst.id}-result.png`, fullPage: true });
-      // 手機寬度：結果列（較長的存檔按鈕）不會撐出橫向捲動
+      // 手機寬度：結果不會撐出橫向捲動
       await page.setViewportSize({ width: 360, height: 800 });
       await expect
         .poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth))
         .toBeLessThanOrEqual(0);
       await page.setViewportSize({ width: 1280, height: 720 });
 
-      await page.getByRole('button', { name: '存到我的曲子，用 TAB 練' }).click();
+      await page.getByRole('button', { name: '存到我的曲子並練習' }).click();
       await expect(page).toHaveURL(/\/tab\?song=[^&]+$/);
       await expect(page.locator('.app')).toHaveAttribute('data-instrument', inst.id);
       // /tab 是另一個 lazy chunk，跟另一個跑模型的測試同時跑時要等久一點
