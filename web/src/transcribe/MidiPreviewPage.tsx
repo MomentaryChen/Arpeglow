@@ -40,6 +40,8 @@ interface Loaded extends ParsedMidi {
   id: number;
   /** 自己錄的彈奏（可以下載 .mid） */
   recording?: { rec: Recording; bpm: number };
+  /** 轉譜結果：音符的力度是估的 */
+  velocityGuessed?: boolean;
   /** 在「我的曲子」裡的 key（存好之後才有） */
   songKey?: string;
   /**
@@ -289,7 +291,7 @@ export default function MidiPreviewPage() {
       const base = data.recording ? fromRecording(data.recording.rec, data.recording.bpm, meta.name) : { ...parseMidiBytes(data.bytes), name: meta.name, practiceKey: hashBytes(data.bytes) };
       if (boot && userChose.current) return false;
       // 鋼琴練習頁一律用鋼琴練（吉他轉譜的曲子在吉他模式的 TAB 指彈頁開）
-      setMidi({ ...base, id: ++seq.current, songKey: key });
+      setMidi({ ...base, velocityGuessed: meta.source === 'transcription', id: ++seq.current, songKey: key });
       setLibNotice(null);
       notifySongsChanged();
       if (!boot || want) recordOpen('song', key, meta.name);
@@ -484,6 +486,7 @@ export default function MidiPreviewPage() {
           practiceKey={midi.practiceKey}
           pedal={midi.pedal}
           spot={spot && (spot.song ? midi.songKey === spot.song : midi.name === DEMO_NAME && !midi.songKey) ? spot.at : null}
+          velocityGuessed={midi.velocityGuessed}
           startScreen={{
             trial: input === 'screen',
             mic: input === 'mic',

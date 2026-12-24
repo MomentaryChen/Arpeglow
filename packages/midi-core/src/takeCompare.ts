@@ -33,6 +33,8 @@ export interface Take {
   session: string;
   notes: readonly TakeNote[];
   pedal: readonly PedalEvent[];
+  /** 這一輪每個音都是接上的琴送來的，力度是真的。有螢幕鍵盤、電腦鍵盤或麥克風的音就是 false（力度回饋不看，見 dynamics.ts） */
+  touch: boolean;
 }
 
 /** 最多記這麼多個音；再多就不記（記憶體與畫圖都有上限） */
@@ -49,6 +51,7 @@ export class TakeRecorder {
   private sessionId = '';
   private list: TakeNote[] = [];
   private pedalList: PedalEvent[] = [];
+  private touch = true;
   /** 還按著的鍵 → list 的索引、按下的真實時間（ms）與當時的速度 */
   private open = new Map<number, { i: number; ms: number; rate: number }>();
 
@@ -57,12 +60,14 @@ export class TakeRecorder {
     this.sessionId = session;
     this.list = [];
     this.pedalList = [];
+    this.touch = true;
     this.open.clear();
   }
 
-  /** 按下一個鍵。songSec：歌曲時間（已減掉延遲）；nowMs：真實時間，算不出放開的歌曲時間時用來估長度 */
-  press(session: string, pitch: number, songSec: number, velocity: number, kind: PressResult, nowMs: number, rate = 1) {
+  /** 按下一個鍵。songSec：歌曲時間（已減掉延遲）；nowMs：真實時間，算不出放開的歌曲時間時用來估長度；touch：力度是琴送來的 */
+  press(session: string, pitch: number, songSec: number, velocity: number, kind: PressResult, nowMs: number, rate = 1, touch = true) {
     this.ensure(session);
+    if (!touch) this.touch = false;
     if (this.list.length >= MAX_TAKE_NOTES || !Number.isFinite(songSec)) return;
     this.closeOpen(pitch, songSec);
     this.open.set(pitch, { i: this.list.length, ms: nowMs, rate });
@@ -103,8 +108,8 @@ export class TakeRecorder {
 
   /** 這一輪到目前為止的彈奏（複本）；session 不同就是空的 */
   take(session: string): Take {
-    if (session !== this.sessionId) return { session, notes: [], pedal: [] };
-    return { session, notes: this.list.slice(), pedal: this.pedalList.slice() };
+    if (session !== this.sessionId) return { session, notes: [], pedal: [], touch: true };
+    return { session, notes: this.list.slice(), pedal: this.pedalList.slice(), touch: this.touch };
   }
 }
 
@@ -179,6 +184,42 @@ function nearestClaimable(steps: readonly Step[], claimable: Map<number, Set<num
   return best;
 }
 
+/** 這一輪練到的組：[first, last) */
+function playedRange(practice: Practice): { first: number; last: number } {
+  // 等待模式：彈過的組
+  if (!(practice instanceof RhythmPractice)) return { first: practice.startStep, last: practice.idx };
+  // 節奏模式：判完的組（練完時全部都判完了）
+  const first = practice.rhythmStats().startStep;
+  let last = first;
+  for (let i = first; i < practice.steps.length; i++) if (practice.result(i)) last = i + 1;
+  return { first, last };
+}
+
+/**
+ * 這一輪每個按鍵配到第幾組（steps 的索引）；錯音、不判、配不到是 -1。跟 take.notes 同一個順序。
+ * - 節奏模式：時間最近、playedIn 裡有這個音高、還沒被別的按鍵配走的那一組。
+ *   每組彈到的音先算一次；只往前後找 MATCH_SEC 秒以內（配對範圍再寬也遠小於這個），長曲子也不會慢。
+ * - 等待模式：一組彈齊（kind 是 step）才換下一組，照順序數就是。
+ */
+export function takeSteps(practice: Practice, take: Take): number[] {
+  const { first, last } = playedRange(practice);
+  const rhythm = practice instanceof RhythmPractice;
+  let at = first;
+  const claimable = new Map<number, Set<number>>();
+  if (rhythm) for (let i = first; i < last; i++) claimable.set(i, new Set(practice.playedIn(i)));
+  return take.notes.map((n) => {
+    if (n.kind === 'wrong' || n.kind === 'ignored') return -1;
+    if (!rhythm) {
+      const i = at < last ? at : -1;
+      if (n.kind === 'step') at++;
+      return i;
+    }
+    const best = nearestClaimable(practice.steps, claimable, first, last, n.pitch, n.start);
+    if (best >= 0) claimable.get(best)!.delete(n.pitch);
+    return best;
+  });
+}
+
 /**
  * 練完之後，把這一輪彈的音跟原曲對在一起。
  * @param practice 剛練完的那一個（不要在 seek 之後才呼叫，結果會被清掉）
@@ -187,13 +228,7 @@ function nearestClaimable(steps: readonly Step[], claimable: Map<number, Set<num
 export function compareTake(practice: Practice, notes: readonly Note[], take: Take): Comparison {
   const rhythm = practice instanceof RhythmPractice ? practice : null;
   const steps = practice.steps;
-  const first = rhythm ? rhythm.rhythmStats().startStep : practice.stats(0).startStep;
-  // 節奏模式：判完的組（練完時全部都判完了）；等待模式：彈過的組
-  let last = practice.idx;
-  if (rhythm) {
-    last = first;
-    for (let i = first; i < steps.length; i++) if (rhythm.result(i)) last = i + 1;
-  }
+  const { first, last } = playedRange(practice);
 
   const expected: CompareNote[] = [];
   const expectedCounts = zero();
@@ -216,22 +251,15 @@ export function compareTake(practice: Practice, notes: readonly Note[], take: Ta
     }
   }
 
-  // 你彈的音配回組：時間最近、playedIn 裡有這個音高、還沒被別的按鍵配走的那一組。
-  // 每組彈到的音先算一次；只往前後找 MATCH_SEC 秒以內（配對範圍再寬也遠小於這個），長曲子也不會慢
-  const claimable = new Map<number, Set<number>>();
-  if (rhythm) for (let i = first; i < last; i++) claimable.set(i, new Set(rhythm.playedIn(i)));
+  const stepOf = takeSteps(practice, take);
   const played: CompareNote[] = [];
   const playedCounts = zero();
-  for (const n of take.notes) {
+  for (const [k, n] of take.notes.entries()) {
     let verdict: CompareVerdict;
     if (n.kind === 'wrong') verdict = 'extra';
     else if (n.kind === 'ignored') verdict = 'other';
     else if (!rhythm) verdict = 'hit';
-    else {
-      const best = nearestClaimable(steps, claimable, first, last, n.pitch, n.start);
-      if (best >= 0) claimable.get(best)!.delete(n.pitch);
-      verdict = best >= 0 ? (rhythm.result(best)?.verdict ?? 'other') : 'other';
-    }
+    else verdict = stepOf[k] >= 0 ? (rhythm.result(stepOf[k])?.verdict ?? 'other') : 'other';
     played.push({ pitch: n.pitch, start: n.start, duration: n.duration, verdict });
     playedCounts[verdict]++;
   }

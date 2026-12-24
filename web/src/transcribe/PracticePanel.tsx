@@ -384,7 +384,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
   /** 已經回報過結束的那一輪（sessionRef 的 id） */
   const passReported = useRef('');
   /** 節奏模式最近按的鍵（ctx 是減掉延遲後的 AudioContext 秒）：循環回到 A 時帶進新的一輪 */
-  const recentPresses = useRef<{ pitch: number; ctx: number; velocity: number }[]>([]);
+  const recentPresses = useRef<{ pitch: number; ctx: number; velocity: number; touch: boolean }[]>([]);
   const players = usePlayers(on);
   /** 這一輪有沒有用螢幕或電腦鍵盤按過音（鋼琴：這一輪就不算分）。換一輪（sessionRef 換了）就清掉 */
   const screenUsedRef = useRef(false);
@@ -456,7 +456,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
       const t = c.songAt + (x.ctx - c.ctxAt) * c.rate;
       const kind = p.play(x.pitch, t, false).kind;
       // 帶進新的一輪的鍵也記進這一輪的對照（sessionRef 已經是新的一輪）
-      if (kind !== 'ignored') takeRec.press(sessionRef.current, x.pitch, t, x.velocity, kind, performance.now());
+      if (kind !== 'ignored') takeRec.press(sessionRef.current, x.pitch, t, x.velocity, kind, performance.now(), 1, x.touch);
     }
   }
 
@@ -1024,9 +1024,9 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
           const t = stampToSong(stamp);
           if (t === null) return;
           const ctxT = stampToCtx(getAudioContext(), stamp) - latencyRef.current / 1000;
-          recentPresses.current = [...recentPresses.current.filter((x) => ctxT - x.ctx <= CARRY_WINDOW_SEC), { pitch: e.pitch, ctx: ctxT, velocity: e.velocity }];
+          recentPresses.current = [...recentPresses.current.filter((x) => ctxT - x.ctx <= CARRY_WINDOW_SEC), { pitch: e.pitch, ctx: ctxT, velocity: e.velocity, touch: source === 'device' }];
           const kind = p.play(e.pitch, t).kind;
-          takeRec.press(sessionRef.current, e.pitch, t, e.velocity, kind, performance.now());
+          takeRec.press(sessionRef.current, e.pitch, t, e.velocity, kind, performance.now(), 1, source === 'device');
           if (kind !== 'ignored') bump();
         } else if (e.type === 'noteoff') {
           takeRec.release(sessionRef.current, e.pitch, stampToSong(stamp), performance.now());
@@ -1041,7 +1041,7 @@ export function usePractice({ notes, duration, position, setPosition, stopPlayba
         const step = p.current;
         const r = p.press(e.pitch, performance.now());
         // 等待模式沒有早晚：記在按下時的播放位置，長度用真實按住的時間 × 速度
-        takeRec.press(sessionRef.current, e.pitch, waitClock.at, e.velocity, r, performance.now(), Math.max(0.25, rateRef.current));
+        takeRec.press(sessionRef.current, e.pitch, waitClock.at, e.velocity, r, performance.now(), Math.max(0.25, rateRef.current), source === 'device');
         if (r === 'ignored') return;
         // 比播放線早彈完這一組：算是到了這一組，畫面在時鐘裡追上。暫停中彈完最後一組不會再走時鐘，直接到
         if (r === 'step' && step) {

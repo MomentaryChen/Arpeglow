@@ -12,13 +12,16 @@ import {
   type TuningId,
   type TuneVerdict,
 } from '@arpeglow/midi-core/tunings';
-import { pitchName } from '../transcribe/computerKeys';
+import { noteLabel } from '@arpeglow/midi-core/noteNames';
 import { playReference, stopReference, type ReferenceVoice } from './referenceTone';
 import { startTuner, stopTuner, tunerMockEnabled, useTunerMic } from './tunerMic';
 import { useInstrument } from '../instrumentMode';
 import { saveTuningId, tuningIdFor } from '../ukuleleStrings';
 import './tuner.css';
 import { Icon } from '../components/Icon';
+
+/** 跟 computerKeys.ts 的一樣；不從那裡 import，調音器才不會連內建鋼琴的播放器一起下載 */
+const pitchName = (p: number) => noteLabel(p, { ascii: true });
 
 /** 低於這個音量算「沒有聲音」；介於它和偵測門檻之間算「太小聲」 */
 const SOUND_RMS = 0.002;
