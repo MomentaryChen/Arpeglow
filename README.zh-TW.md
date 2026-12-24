@@ -443,6 +443,7 @@ rubato、無固定節拍、漂移超過約 3% 時都會這樣；慢慢漂移的�
 |---|---|
 | 連接 | 按「連接鋼琴 / 電子琴」才向瀏覽器要求 MIDI 權限，不會一進頁面就跳出詢問。列出輸入與輸出裝置，支援熱插拔。選的裝置記在 `localStorage`（`yt2midi.midiInput`、`yt2midi.midiOutput`），再次插上時自動接回。只有一個輸入裝置、之前也沒選過時，自動選它 |
 | 即時顯示 | 琴上按著（或被延音踏板 CC64 延住）的鍵，在鍵盤上亮成琥珀色，瀑布底部也會亮起。預設也會用內建鋼琴音色發聲，沒有喇叭的控制器也聽得到；數位鋼琴本身會發聲時可以關掉 |
+| 鋼琴音色 | 內建鋼琴會跟著觸鍵變：比力度 90 輕的音更暗也更小聲，更重的更亮。設定「聲音」頁的「觸鍵音色」（預設開，`yt2midi.pianoTouchTone`）可以關掉。「殘響」（`yt2midi.pianoReverb`）可以加上小房間或大廳，預設關。兩個都用在實體琴即時發聲、播放和節奏模式的伴奏，音還在響時也能改 |
 | 用滑鼠彈 | 不接琴也能彈：用滑鼠或觸控按住螢幕上的琴鍵發聲，放開停止，按著滑過去可以刮奏。和實體琴一樣會亮鍵，也算進錄音與跟彈練習（滑鼠沒有力度，固定用 90）；但鋼琴跟彈用到它的那一輪是試玩，不計分。瀏覽器不支援 Web MIDI 時也能用 |
 | 用電腦鍵盤彈 | 中間一排 A S D F G H J K L ; ' 是白鍵、上一排 W E T Y U O P 是黑鍵，A 是目前八度的 C，一共 1.5 個八度（預設 C4–F5）。對應的字母直接標在螢幕的琴鍵上；Z / X 或鍵盤下方的按鈕降 / 升八度。依實體按鍵位置判斷，注音輸入法開著也能彈；在輸入框打字或按著 Ctrl / ⌘ / Alt 時不會觸發。可以在鍵盤下方關掉（記在 `localStorage` 的 `yt2midi.computerKeys`）。只有觸控的裝置不顯示標示 |
 | 用麥克風彈 | 沒有 MIDI 琴時，按「開啟麥克風」，哼唱、口哨，或吹奏直笛、長笛、單音弦樂。音高要穩定約 70 ms 才當成按鍵，然後走和實體琴同一條路：亮鍵、內建鋼琴、錄音、跟彈。一次只認一個音（音域約 C2–C7），和弦要一個一個彈；同一個音要再彈一次，中間要安靜約 70 ms。已經按住的音要偏離約 70 音分才會跳到隔壁鍵，顫音不會被算成錯音。預設用鋼琴音色發聲，請戴耳機，否則麥克風會聽到鋼琴再算成你彈的；可以關掉（記在 `localStorage` 的 `yt2midi.micMonitor`）。Safari、iPhone／iPad 也能用。需要允許麥克風，而且要在 HTTPS 或 localhost |
@@ -452,7 +453,7 @@ rubato、無固定節拍、漂移超過約 3% 時都會這樣；慢慢漂移的�
 | 練習紀錄 | 同意隱私權政策後，每次用等待模式練完的分數會存到伺服器（不需要登入），練完的結果下方列出這首曲子的最佳成績、正確率趨勢與最近幾次；節奏模式的成績與段落熟練度存在這個瀏覽器，登入時私人同步到帳號。鋼琴用螢幕鍵盤或電腦鍵盤彈的是試玩：結果只顯示，分數、節奏成績與段落熟練度都不存。一台電腦可以有多個練習人，暱稱選填；「練習紀錄」頁（`/practice`）看所有曲子（吉他或烏克麗麗模式改看那把琴自己的紀錄，見 [TAB 練習](#tab-練習tab)）。最後一次練習後保留 365 天，可在隱私權政策頁刪除。登入後，這個瀏覽器的練習人會歸到帳號（`POST /api/account/claim`），保留到刪除帳號為止 |
 | 錄音 | 「錄下我的彈奏」會錄下音符、力度與延音踏板。錄完在預覽裡播放、看瀑布與樂譜，「下載 .mid」下載檔案：和轉譜下載一樣分左右手兩軌，兩軌都寫 CC64，速度用 `tempo.ts` 偵測（不可信時用 120；速度只決定檔案的拍子格線，音符時間不變） |
 
-程式：`packages/midi-core/src/` 裡的 `midiDevice.ts`（訊息解析、按鍵與踏板狀態、裝置管理）、`pitchInput.ts`（麥克風單音：YIN 估頻與 note on / off）、`midiOut.ts`（輸出排程與全部放開）、`practice.ts`、`recording.ts`、`takeCompare.ts`（你彈的跟原曲對在一起）、`dynamics.ts`（力度回饋）、`songLibrary.ts`（我的曲子）；`web/src/transcribe/` 裡的 `midiAccess.ts`（Web MIDI 存取）、`songStore.ts`（IndexedDB 儲存）、`screenPiano.ts`（螢幕鍵盤）、`computerKeys.ts`（電腦鍵盤彈奏）、`micPitch.ts`（麥克風）、`MicPitchPanel.tsx`、`MidiDevicePanel.tsx`、`PracticePanel.tsx`、`MidiRecorder.tsx`、`PianoLibrary.tsx`、`PianoSongPage.tsx`、`PianoSettings.tsx`、`PianoPause.tsx`、`StaffLoopOverlay.tsx`（`/midi` 的各個畫面）、`MySongs.tsx`（`/tab` 的曲子清單）。純邏輯都有單元測試，用假的 `MIDIAccess` 和合成正弦波。
+程式：`packages/midi-core/src/` 裡的 `midiDevice.ts`（訊息解析、按鍵與踏板狀態、裝置管理）、`pitchInput.ts`（麥克風單音：YIN 估頻與 note on / off）、`midiOut.ts`（輸出排程與全部放開）、`practice.ts`、`recording.ts`、`pianoTone.ts`（力度曲線、濾波器、殘響的脈衝響應）、`takeCompare.ts`（你彈的跟原曲對在一起）、`dynamics.ts`（力度回饋）、`songLibrary.ts`（我的曲子）；`web/src/transcribe/` 裡的 `midiAccess.ts`（Web MIDI 存取）、`songStore.ts`（IndexedDB 儲存）、`player.ts`（發聲與播放）、`pianoSound.ts`（音色設定）、`pianoRoom.ts`（共用的殘響）、`screenPiano.ts`（螢幕鍵盤）、`computerKeys.ts`（電腦鍵盤彈奏）、`micPitch.ts`（麥克風）、`MicPitchPanel.tsx`、`MidiDevicePanel.tsx`、`PracticePanel.tsx`、`MidiRecorder.tsx`、`PianoLibrary.tsx`、`PianoSongPage.tsx`、`PianoSettings.tsx`、`PianoPause.tsx`、`StaffLoopOverlay.tsx`（`/midi` 的各個畫面）、`MySongs.tsx`（`/tab` 的曲子清單）。純邏輯都有單元測試，用假的 `MIDIAccess` 和合成正弦波。
 `pnpm dev` 時打開 `/midi?midimock` 可以用假的裝置：在 console 用 `window.midiMock.send([0x90, 60, 100])` 送 note on（`[0xb0, 64, 127]` 踩踏板），`window.midiMock.sent` 記錄送到輸出的訊息，`unplug()` / `plug()` 模擬拔插。`/midi?micmock` 則用 `window.micMock.tone(440)` 餵一個音高（不開麥克風），走和麥克風相同的穩定判斷。正式 build 不包含這兩個。
 
 **限制**
@@ -460,6 +461,7 @@ rubato、無固定節拍、漂移超過約 3% 時都會這樣；慢慢漂移的�
 - 麥克風一次只認一個音。鋼琴和弦、吉他掃弦不可靠，泛音會被當成另一個音。沒有用真的麥克風做自動化測試；音高判斷用合成波形，接上琴鍵與跟彈的路徑在開發模式用 `?micmock`。
 - 需要在 **HTTPS（或 localhost）** 下使用；瀏覽器只在安全環境開放 Web MIDI。
 - 第一次使用時，瀏覽器會詢問是否允許存取 MIDI 裝置。**Firefox**（108 以後）會請你替這個網站安裝一個**網站權限附加元件（site permission add-on）**，裝了才會開放 Web MIDI；依 MDN 的說明，有接上 MIDI 裝置時才會跳出這個詢問，所以請先接好琴再按「連接」。如果按了拒絕，請到瀏覽器的網站設定允許 MIDI，再重新整理。
+- 內建鋼琴每個音只有一層取樣。觸鍵的音色差別是用濾波器做的：重彈是同一個錄音變亮，不是另外錄的重彈聲；最高音區幾乎沒有差別。殘響不影響接上的琴自己的聲音、節拍器，也不影響吉他與烏克麗麗的音色。聲音是用算出來的波形量測確認的，沒有人用耳朵聽過。
 - 內建播放器不會播放匯入檔案的延音踏板；錄音的預覽改成把踏板延住的部分算進音長（下載的檔案保留 CC64）。
 - 踏板只錄踩下／放開兩種狀態（中間的半踏板值不保留）。輸出只用 MIDI 第 1 聲道。
 - 輸出的時間靠計時器；分頁在背景時瀏覽器會放慢計時器，送到琴的播放可能斷斷續續。

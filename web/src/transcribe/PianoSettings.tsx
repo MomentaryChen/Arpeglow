@@ -7,6 +7,7 @@ import './pianoSettings.css';
 import type { PianoControls, Stepper, Toggle } from './pianoControls';
 import { CoachToggle } from './PracticeLoop';
 import { HandPicker, RhythmSettings } from './PracticePanel';
+import { onPianoSound, pianoSound, REVERBS, setPianoSound } from './pianoSound';
 import { PlayerPicker } from './PracticeScores';
 
 export type SettingsTab = 'sound' | 'view' | 'method' | 'input';
@@ -76,6 +77,7 @@ function Step({ label, hint, value, down, up }: { label: string; hint?: string; 
 
 function SoundRows({ sound }: { sound: PianoControls['sound'] }) {
   const outId = useId();
+  const { touch, reverb } = useSyncExternalStore(onPianoSound, pianoSound);
   return (
     <>
       <Row label="音量">
@@ -103,6 +105,17 @@ function SoundRows({ sound }: { sound: PianoControls['sound'] }) {
           </select>
         </div>
       )}
+      <h3 className="pf-set-head">內建鋼琴的音色</h3>
+      <Check label="觸鍵音色" hint="輕彈比較暗、重彈比較亮。關掉就只有大小聲的差別" value={{ on: touch, set: (on) => setPianoSound({ touch: on }) }} />
+      <Row label="殘響" hint="像在房間或大廳裡彈。接上的琴自己發出的聲音不會變" group>
+        <span className="pf-seg">
+          {REVERBS.map(([value, text]) => (
+            <button key={value} type="button" aria-pressed={reverb === value} onClick={() => setPianoSound({ reverb: value })}>
+              {text}
+            </button>
+          ))}
+        </span>
+      </Row>
       {sound.note && (
         <p className="pf-set-note" role="status">
           {sound.note}
