@@ -93,6 +93,7 @@ Open http://localhost:5173 during development. Vite proxies `/api` to the backen
 | `pnpm test` | Run all tests (shared package, backend and frontend); needs no YouTube API key or database |
 | `pnpm lint` | Run ESLint over `web`, `server`, `mobile` and the shared packages (`eslint.config.js`). Correctness rules only, no formatting; errors fail CI, `react-hooks/exhaustive-deps` is a warning |
 | `pnpm --filter ./packages/midi-core test` / `pnpm --filter ./server test` / `pnpm --filter ./web test` | Run the shared package, backend or frontend tests only |
+| `pnpm --filter ./web size` | After a build: list every chunk and fail when the entry (90 kB) or a main page downloads more gzipped JavaScript than its budget. The budgets are in `web/scripts/check-bundle-size.mjs`; CI runs this |
 
 ### End-to-end UI tests (Playwright)
 
@@ -170,7 +171,7 @@ There is no practice on this page: saving opens the song at `/midi?song=<key>` o
 | Threading | Model loading and inference run in a Web Worker (`transcribe.worker.ts`, WebGL via `OffscreenCanvas`), so the progress bar and Cancel button stay responsive. Audio decoding stays on the main thread (Web Audio isn't available in workers) and the resampled audio is transferred, not copied. If the worker can only get the CPU backend but the page can use WebGL, it falls back to the main thread; the backend actually used is shown with the result |
 | Model files | `web/public/models/basic-pitch/` (about 900 KB, copied from the `@spotify/basic-pitch` package; update them when upgrading the package) |
 | Code | `web/src/transcribe/`: `engine.ts` (decode, resample to 22050 Hz, worker client, notes), `inference.ts` (tfjs model loading and inference), `activations.ts` (model output buffer), `postprocess.ts` (notes, harmonic filter), `transcribe.worker.ts`, `player.ts` (playback), `TranscribePage.tsx` (state) with one component per step: `ChooseStep.tsx`, `ResultSheet.tsx`, `FixPanel.tsx`. `packages/midi-core/src/`: `tempo.ts` (tempo detection), `midiExport.ts` (MIDI file) |
-| Loading | The page is code-split with `React.lazy` (about 6 KB gzipped). TensorFlow.js is downloaded only when transcription starts, inside the worker (about 150 KB brotli). `@tensorflow/tfjs` is aliased to `tfjs-lite.ts` (core + converter + WebGL/CPU backends, without layers/data) in `vite.config.ts` |
+| Loading | The page is code-split with `React.lazy` ; before a transcription starts it needs about 32 kB gzipped on top of the entry. The player and the MIDI writer (`resultTools.ts`) are downloaded together with the model when a transcription starts, and the AI correction when 「修正」 is opened. TensorFlow.js is downloaded only when transcription starts, inside the worker (about 155 kB brotli). The main-thread fallback has its own copy (`inference-*.js`), because Vite builds workers as a separate bundle; it is downloaded only when the fallback is used. `@tensorflow/tfjs` is aliased to `tfjs-lite.ts` (core + converter + WebGL/CPU backends, without layers/data) in `vite.config.ts` |
 | Limits | Audio up to 10 minutes; pitch bends (contours) are not kept, to save memory |
 
 Changing the transcription parameters (onset threshold, frame threshold, minimum note length, whether to infer notes without onsets) only reruns post-processing, not the model.

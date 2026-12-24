@@ -9,7 +9,7 @@ import {
   parseSongBackup,
   songBackupToJson,
 } from '@arpeglow/midi-core/songBackup'; // pragma: allowlist secret
-import { fmtTime } from './MidiPreview';
+import { fmtTime } from './fmtTime';
 import { PianoIcon } from './PianoIcons';
 import { notifySongsChanged, songLibrary } from './songStore';
 
