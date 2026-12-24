@@ -268,6 +268,9 @@ html.cp-stage-open { overflow: hidden; scrollbar-gutter: auto; }
 .cp-field { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; }
 .cp-field-label { font-size: 16px; font-weight: 600; }
 .cp-field > small { flex-basis: 100%; font-size: 14px; color: var(--sc-ink2); }
+.cp-line-beats { display: flex; flex-wrap: wrap; gap: 8px 12px; flex-basis: 100%; }
+.cp-line-beats label { display: grid; gap: 2px; font-weight: 600; }
+.cp-chord-beats { margin-left: 3px; font-size: 0.7em; font-weight: 400; }
 .cp-select { min-height: 44px; max-width: 100%; padding: 0 10px; border: 1.5px solid var(--sc-ink); border-radius: 0; background: var(--sc-paper); color: var(--sc-ink); font: inherit; font-size: 16px; }
 .cp-toggle { min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 4px 0; border: 0; background: none; color: var(--sc-ink); font: inherit; font-size: 16px; text-align: left; }
 .cp-toggle:disabled { opacity: 0.6; cursor: default; }

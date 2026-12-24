@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Set the beats of a single chord in a chord sheet.** `[C:2]` in a lyric line gives that chord 2 beats, whatever `{beats}` says, so a line can mix one-bar and half-bar chords. Play-along settings (web and Android) list the chords of the current line with their beats; changes are saved to the sheet. Transposing and chord fixes keep the beats.
 - **「換一首」 (change song) opens a menu of the music you can play right now**, on `/tab`, `/midi` and `/chords/play`. It slides in from the right on tablets and computers and up from the bottom on phones, over the page, so practice stays where it was when you close it (Esc, the backdrop or the close button).
   - It is reachable before you start, while practice is paused and from the result. Opening it pauses what is playing; picking a song loads it ready to start, without sound or the microphone.
   - `/tab` lists the demo, recently opened files and My songs, and opens files. The section that used to sit under the practice stage is gone; pinning, deleting, backups, the find and transcribe links and the notes about files are in the menu. A file can be dropped anywhere on the page.

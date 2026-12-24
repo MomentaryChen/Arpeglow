@@ -79,7 +79,10 @@ function ChordMark({ s }: { s: Segment }) {
       <span className="sr-only">（看不懂的和弦）</span>
     </span>
   ) : (
-    <span className="pv-chord">{s.chord}</span>
+    <span className="pv-chord">
+      {s.chord}
+      {s.beats !== undefined && <small> {s.beats} 拍</small>}
+    </span>
   );
 }
 
