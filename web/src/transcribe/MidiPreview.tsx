@@ -504,15 +504,13 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
       playerRef.current?.dispose();
       playerRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => player().setMix(synthOn || (backingLocal && mixSynth), mixOrig), [synthOn, mixOrig, backingLocal, mixSynth]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => player().setMix(synthOn || (backingLocal && mixSynth), mixOrig), [synthOn, mixOrig, backingLocal, mixSynth]);
 
   // 播放到實體琴：換裝置、拔掉或關掉時，Player 會先讓舊裝置全部停下
   useEffect(() => {
     player().setMidiOut(toPiano && !backingLocal ? (midiHub().getOutput() as MidiSink | null) : null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [toPiano, hub.outputId, backingLocal]);
 
   // 關分頁、重新整理、離開網站：讓琴上還按著的音放開（站內換頁時元件卸載，dispose 會處理）
@@ -546,7 +544,6 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     };
     id = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playing]);
 
   useEffect(() => {
@@ -596,7 +593,6 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     return () => {
       if (p.following) p.stop();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [practice.running, practice.pulseAnchor, backingNotes, duration, playRate]);
   const running = playing || practice.running;
   const onRunningRef = useRef(stringStage?.onRunning);

@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "concurrently -n server,web -c blue,green \"pnpm --filter ./server dev\" \"pnpm --filter ./web dev\"",
     "build": "pnpm --filter ./packages/midi-core build && pnpm --filter ./packages/expo-midi build && pnpm --filter ./server build && pnpm --filter ./web build",
+    "lint": "eslint .",
     "test": "pnpm --filter ./packages/midi-core test && pnpm --filter ./packages/expo-midi test && pnpm --filter ./server test && pnpm --filter ./web test && pnpm --filter ./mobile test",
     "start": "pnpm --filter ./server start",
     "db:up": "docker compose -f infra/docker-compose.dev.yml up -d",
@@ -14,7 +15,12 @@
     "typecheck:mobile": "pnpm --filter ./mobile typecheck"
   },
   "devDependencies": {
-    "concurrently": "^9.1.0"
+    "@eslint/js": "^9.39.5",
+    "concurrently": "^9.1.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.1",
+    "typescript-eslint": "^8.77.0"
   },
   "version": "4.0.0"
 }

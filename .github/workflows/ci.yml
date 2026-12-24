@@ -40,6 +40,7 @@ jobs:
       # mobile 的型別檢查在 mobile.yml
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      - run: pnpm lint
       # 首頁入口 JS 的大小（gzip）超過預算就失敗，並列出所有 chunk 的大小；預算在 web/scripts/check-bundle-size.mjs
       - run: pnpm --filter ./web size
       # 測試不需要 YOUTUBE_API_KEY 或資料庫（YouTube API 由測試內的本機假伺服器代替）

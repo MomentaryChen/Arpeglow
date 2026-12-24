@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`pnpm lint` checks the code with ESLint**, and CI runs it after the build. One `eslint.config.js` at the root covers `web`, `server`, `mobile` and the shared packages with correctness rules only (no formatting). Calling a React hook conditionally is an error; `react-hooks/exhaustive-deps` is a warning, because adding dependencies changes when audio and animation effects run.
 - Dependabot opens grouped weekly update pull requests to `develop` for GitHub Actions and the pnpm workspace. TensorFlow.js 4.x and the packages tied to the Expo SDK are left out. It starts once `.github/dependabot.yml` is on `main`.
 
 ### Changed
