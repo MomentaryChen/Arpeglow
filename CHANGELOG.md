@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - A lesson is done after one judged run from start to finish: 80% accuracy in wait mode, 70% on time in rhythm mode, or 60% of chord changes on time with the microphone. Any speed counts. Piano runs with the on-screen or computer keyboard are trials and do not count.
   - Progress stays on this device (`yt2midi.courseProgress`) and is not synced.
   - All tunes are in the public domain and arranged for this site; sources are in the README and on the page. Nobody has played the arrangements on a real instrument yet.
+- **`pnpm lint` checks the code with ESLint**, and CI runs it after the build. One `eslint.config.js` at the root covers `web`, `server`, `mobile` and the shared packages with correctness rules only (no formatting). Calling a React hook conditionally is an error; `react-hooks/exhaustive-deps` is a warning, because adding dependencies changes when audio and animation effects run.
 
 ## [4.0.0] - 2026-12-24
 

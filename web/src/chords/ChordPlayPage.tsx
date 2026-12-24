@@ -445,8 +445,6 @@ function Player({ source, initialListen, onSwitch }: { source: PlayableSource; i
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [events]);
 
-  const restingBeat = display.countIn !== null ? null : display.beat;
-
   /** listen：用哪個模式播（剛切換模式時 state 還沒更新，由呼叫的人直接給） */
   const countInFor = (listen: boolean) => (!listen && settings.countIn ? countInBeats(beatsPerBar) : 0);
   const play = async (listen = listening, over: { loop?: Loop } = {}) => {
