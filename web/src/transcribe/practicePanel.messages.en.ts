@@ -3,14 +3,16 @@ import type zh from './practicePanel.messages.zh-TW';
 
 const LEVELS = { loose: 'Relaxed', standard: 'Standard', strict: 'Strict' };
 const VERDICTS = { onTime: 'On time', early: 'Early', late: 'Late', missed: 'Missed' };
+// The label “Hand” is next to these; “Right hand” does not fit in three segments at 360 px
 const METHODS = {
-  both: { label: 'Both hands', hint: 'Play both hands' },
-  right: { label: 'Right hand', hint: 'Play only the higher part' },
-  left: { label: 'Left hand', hint: 'Play only the lower part' },
+  both: { label: 'Both', hint: 'Play both hands' },
+  right: { label: 'Right', hint: 'Play only the higher part' },
+  left: { label: 'Left', hint: 'Play only the lower part' },
   melody: { label: 'Melody', hint: 'Play only the highest note at each moment' },
   chords: { label: 'Chords', hint: 'Reduced to notes you can hold in one position on this instrument' },
   original: { label: 'As written', hint: 'Plays the file as it is and moves only out-of-range notes by an octave. Choose this if the sheet was written for this instrument' },
 };
+const PARTS = { both: 'both hands', right: 'right hand', left: 'left hand', melody: 'melody', chords: 'chords', original: 'as written' };
 const HEADPHONES = 'The microphone also hears your speakers and takes that for your playing, so use headphones with the backing';
 const TRIAL =
   'You used the screen or computer keyboard in this run, so the result is only shown here. It is not saved to your scores, section mastery or practice history. Connect a piano or use the microphone to have it recorded.';
@@ -129,19 +131,20 @@ const en: Catalog<typeof zh> = {
     strings ? '.' : ' (listed separately from wait mode accuracy).',
   ],
   rhythmBest: (instrument, method, level, rate) =>
-    `Your best on-time rate for this song before now was ${rate} (${instrument ? `${instrument.toLowerCase()}, ` : ''}${METHODS[method].label.toLowerCase()}, ${LEVELS[level].toLowerCase()} timing).`,
+    `Your best on-time rate for this song before now was ${rate} (${instrument ? `${instrument.toLowerCase()}, ` : ''}${PARTS[method]}, ${LEVELS[level].toLowerCase()} timing).`,
 
   // Shown alone and inside sentences, so a number rather than “original speed”
   originalSpeed: '×1',
   coach: 'Auto speed-up',
   coachHint: (passes) =>
     `Judges every pass while you play along with an A–B loop: ${passes} clean passes in a row make it 5% faster, up to the original speed, and a pass with a mistake makes it 5% slower (never below where you started). Only the speed changes, not the pitch`,
-  coachIdle: 'Auto speed-up starts once you set an A–B loop (or tap a section under the progress bar)',
+  // Shares a narrow column with the pause button on phones: keep it short
+  coachIdle: 'Auto speed-up: set an A–B loop',
   coachRule: { wait: 'Clean = no wrong notes in the pass', rhythm: 'Clean = everything on time (slightly early or late is fine), nothing missed and no wrong notes' },
   coachRate: (rate) => `Auto speed-up ${rate}`,
   coachFrom: (rate) => ` (from ${rate})`,
   coachMastered: (rate, streak) => `You have this section: ${streak} clean ${streak === 1 ? 'pass' : 'passes in a row'} at ${rate}`,
-  coachStreak: (n, passes) => `${n} / ${passes} clean passes`,
+  coachStreak: (n, passes) => `${n} / ${passes} clean`,
   coachUp: (rate) => `Up to ${rate}`,
   coachDown: (rate) => `Mistake, down to ${rate}`,
   coachStay: 'Mistake, try once more',
