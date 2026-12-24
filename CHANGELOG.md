@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`pnpm lint` checks the code with ESLint**, and CI runs it after the build. One `eslint.config.js` at the root covers `web`, `server`, `mobile` and the shared packages with correctness rules only (no formatting). Calling a React hook conditionally is an error; `react-hooks/exhaustive-deps` is a warning, because adding dependencies changes when audio and animation effects run.
 
+### Fixed
+
+- **No more blank page when a page fails to load, for example in a tab left open across a deploy.** The header and footer stay, and the page shows 「網站有新版本，請重新載入」 (a new version is available, please reload) with a reload button; other crashes get a similar message. Going to another page recovers. The tab reloads by itself at most once per session, and only when it has shown nothing but pages that keep no data in memory; after practice, transcription or chord sheet pages it only shows the button.
+
 ## [4.0.0] - 2026-12-24
 
 ### Added
