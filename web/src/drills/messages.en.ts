@@ -88,7 +88,7 @@ const en: Catalog<typeof zh> = {
   footnote: 'Scores are kept only in this browser on this device. Mini drills never turn on the microphone.',
 
   back: '← Mini drills',
-  progress: (n, total) => `Question ${n} of ${total}`,
+  progress: (n, total) => `${n} of ${total}`,
   start: 'Start',
   seconds,
 

@@ -30,7 +30,7 @@
 
 .acct-toast {
   position: fixed; z-index: 20; left: 50%; bottom: 24px; transform: translateX(-50%);
-  display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 32px); padding: 10px 10px 10px 16px;
+  display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100vw - 32px); padding: 10px 10px 10px 16px;
   background: var(--panel); color: var(--text); border: 1px solid var(--border); box-shadow: var(--shadow-lg);
   font-size: 14px; animation: fade-in 0.15s ease-out;
 }

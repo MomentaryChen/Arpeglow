@@ -1,8 +1,10 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CONFLICT_SUFFIX, SyncEngine, SyncHttpError, sameContent, type SyncEngineOptions } from './engine';
+import { SyncEngine, SyncHttpError, sameContent, type SyncEngineOptions } from './engine';
 import { FakeSyncServer, MemoryCollection, MemorySyncState, fakeApi } from './fakeServer';
 import type { ChordPracticeData, ChordSheetData, SongSyncData, TabFileData } from './types';
+
+const CONFLICT_SUFFIX = '（衝突副本）';
 
 const sheet = (title: string, text = 'C G Am F', t = 1): ChordSheetData => ({ title, text, createdAt: t, updatedAt: t });
 const practice = (title: string, startedAt = 1): ChordPracticeData => ({ title, instrument: 'guitar', startedAt, durationSec: 30 });
@@ -26,6 +28,7 @@ function device(server: FakeSyncServer, opts: Partial<SyncEngineOptions> = {}, a
       collections: [sheets, practices, songs, tabs],
       accountId,
       makeId: () => `copy-${++n}`,
+      conflictTitle: (title) => `${title}${CONFLICT_SUFFIX}`,
       sleep: async (ms) => void slept.push(ms),
       ...opts,
       ...extra,

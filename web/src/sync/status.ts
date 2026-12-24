@@ -60,18 +60,6 @@ export function emitSyncApplied(c: Collection) {
   }
 }
 
-/** 中文的狀態文字（「同步中 37 / 412」）；沒在運作時回 null */
-export function syncStatusText(s: SyncUiStatus): string | null {
-  if (!s.active) return null;
-  if (s.phase === 'syncing' || s.phase === 'waiting') return s.progress && s.progress.total > 0 ? `同步中 ${s.progress.done} / ${s.progress.total}` : '同步中';
-  if (s.phase === 'error') return s.error === 'NETWORK' ? '同步暫停（連不上伺服器）' : '同步失敗，稍後會再試';
-  if (s.parked > 0 && s.error === 'TAKEN_DOWN') return `有 ${s.parked} 筆沒辦法同步（已依權利人通知從雲端移除，請看帳號頁的通知）`;
-  // 伺服器還不認得這種資料（網頁比伺服器新，剛好在更新）：下次載入頁面會再送
-  if (s.parked > 0 && s.error === 'NOT_FOUND') return `有 ${s.parked} 筆還沒同步，稍後重新整理會再試`;
-  if (s.parked > 0) return `有 ${s.parked} 筆沒辦法同步（空間不足或檔案太大）`;
-  return '已同步';
-}
-
 /**
  * 有登入（資料會私人同步到帳號）：說明文字依這個切換。沒登入時照舊是「只在這台裝置上，不會上傳」。
  * 看的是登入狀態（同步只在登入時運作），功能關閉時一律 false。

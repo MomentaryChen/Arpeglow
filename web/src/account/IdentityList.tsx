@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
-import { formatDate, providerName, unlinkErrorMessage } from './messages';
+import { useMessages } from '../i18n';
+import { accountDate, unlinkErrorMessage } from './accountText';
+import { accountMessages } from './messages';
 import { ProviderIcon } from './providerIcon';
+import { signinMessages } from './signin.messages';
+import { providerName } from './signinText';
 import { Icon } from '../components/Icon';
 
 /**
@@ -16,7 +20,8 @@ export interface Identity {
   createdAt: string;
 }
 
-type Toast = { ok: boolean; text: string };
+/** 取消連結的結果；換語言時才組成文字 */
+type Toast = { ok: true; provider: string } | { ok: false; status: number; code?: string };
 
 /** 連結的網址（同站路徑；伺服器會再檢查 returnTo） */
 export const linkUrl = (provider: string, returnTo = '/account') =>
@@ -33,6 +38,8 @@ export default function IdentityList({
   /** 取消連結成功後重新讀取帳號資料 */
   onChanged: () => void;
 }) {
+  const t = useMessages(accountMessages);
+  const { closeNotice } = useMessages(signinMessages);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const linked = new Set(identities.map((i) => i.provider));
@@ -41,8 +48,8 @@ export default function IdentityList({
 
   useEffect(() => {
     if (!toast?.ok) return;
-    const t = setTimeout(() => setToast(null), 5000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setToast(null), 5000);
+    return () => clearTimeout(timer);
   }, [toast]);
 
   return (
@@ -55,17 +62,17 @@ export default function IdentityList({
                 <ProviderIcon id={i.provider} />
                 {providerName(i.provider)}
               </strong>
-              {formatDate(i.createdAt) && <span className="muted small">　{formatDate(i.createdAt)} 連結</span>}
+              {accountDate(i.createdAt) && <span className="muted small">　{t.linkedOn(accountDate(i.createdAt))}</span>}
             </span>
             <button
               type="button"
               className="btn small"
               disabled={onlyOne}
-              aria-label={`取消連結 ${providerName(i.provider)}`}
+              aria-label={t.unlinkLabel(providerName(i.provider))}
               aria-describedby={onlyOne ? 'acct-last-identity' : undefined}
               onClick={() => setConfirming(i.provider)}
             >
-              取消連結
+              {t.unlink}
             </button>
           </li>
         ))}
@@ -76,38 +83,38 @@ export default function IdentityList({
                 <ProviderIcon id={p} />
                 {providerName(p)}
               </strong>
-              <span className="muted small">　尚未連結</span>
+              <span className="muted small">　{t.notLinked}</span>
             </span>
-            <a className="btn small" href={linkUrl(p)} aria-label={`連結 ${providerName(p)}`}>
-              連結
+            <a className="btn small" href={linkUrl(p)} aria-label={t.linkLabel(providerName(p))}>
+              {t.link}
             </a>
           </li>
         ))}
       </ul>
       {onlyOne && (
         <p id="acct-last-identity" className="muted small">
-          這是目前唯一的登入方式，不能取消連結；先連結另一種登入方式才能取消。
+          {t.onlyMethod}
         </p>
       )}
       {notLinked.length > 0 && (
-        <p className="muted small">連結其他登入方式後，用任何一個登入都會進到同一個帳號。已經用來建立其他帳號的登入方式不能連結（不會合併帳號）。</p>
+        <p className="muted small">{t.linkHelp}</p>
       )}
 
       {confirming && (
         <UnlinkDialog
           provider={confirming}
           onClose={() => setConfirming(null)}
-          onDone={(t) => {
+          onDone={(result) => {
             setConfirming(null);
-            setToast(t);
-            if (t.ok) onChanged();
+            setToast(result);
+            if (result.ok) onChanged();
           }}
         />
       )}
       {toast && (
         <div className={`acct-toast acct-toast-page${toast.ok ? '' : ' error'}`} role={toast.ok ? 'status' : 'alert'}>
-          <span>{toast.text}</span>
-          <button type="button" className="acct-toast-close" aria-label="關閉提示" onClick={() => setToast(null)}>
+          <span>{toast.ok ? t.unlinked(providerName(toast.provider)) : unlinkErrorMessage(toast.status, toast.code)}</span>
+          <button type="button" className="acct-toast-close" aria-label={closeNotice} onClick={() => setToast(null)}>
             <Icon name="close" size={16} />
           </button>
         </div>
@@ -117,6 +124,7 @@ export default function IdentityList({
 }
 
 function UnlinkDialog({ provider, onClose, onDone }: { provider: string; onClose: () => void; onDone: (t: Toast) => void }) {
+  const t = useMessages(accountMessages);
   const [busy, setBusy] = useState(false);
   const name = providerName(provider);
 
@@ -138,8 +146,8 @@ function UnlinkDialog({ provider, onClose, onDone }: { provider: string; onClose
       status = 0;
     }
     setBusy(false);
-    if (status === 204 || status === 200) onDone({ ok: true, text: `已取消連結 ${name}。` });
-    else onDone({ ok: false, text: unlinkErrorMessage(status, code) });
+    if (status === 204 || status === 200) onDone({ ok: true, provider });
+    else onDone({ ok: false, status, code });
   }
 
   return (
@@ -152,15 +160,15 @@ function UnlinkDialog({ provider, onClose, onDone }: { provider: string; onClose
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.key === 'Escape' && !busy && onClose()}
       >
-        <h2 id="acct-unlink-title">取消連結 {name}</h2>
-        <p>取消後就不能再用這個 {name} 帳號登入這個帳號，雲端上的資料不受影響。已經登入的裝置會保持登入。</p>
-        <p className="muted small">之後再用這個 {name} 帳號登入，會建立一個新的空帳號。</p>
+        <h2 id="acct-unlink-title">{t.unlinkLabel(name)}</h2>
+        <p>{t.unlinkText(name)}</p>
+        <p className="muted small">{t.unlinkNote(name)}</p>
         <div className="actions">
           <button type="button" onClick={onClose} disabled={busy} autoFocus>
-            取消
+            {t.cancel}
           </button>
           <button type="button" className="acct-danger-solid" onClick={onConfirm} disabled={busy}>
-            {busy ? '處理中…' : '取消連結'}
+            {busy ? t.working : t.unlink}
           </button>
         </div>
       </div>

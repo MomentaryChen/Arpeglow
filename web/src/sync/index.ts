@@ -1,4 +1,5 @@
 import { ACCOUNT_KEY, onAccountChange, registerDeviceCleaner, type AccountState } from '../account/session';
+import { withMessages } from '../i18n';
 import type { AdoptionChoice, AdoptionGate } from './runtime';
 
 export type { AdoptionChoice, AdoptionGate };
@@ -9,7 +10,9 @@ export type { AdoptionChoice, AdoptionGate };
  * main.tsx 在 initAccount() 之前呼叫 initSync()，才接得到第一次的登入狀態。
  */
 
-const loadRuntime = () => import('./runtime');
+// 目錄也要到了才算載入：衝突副本的標題會存進使用者的譜，對話框不能先閃一下中文
+const loadRuntime = withMessages(() => import('./runtime'));
+const loadPrompt = withMessages(() => import('../account/adoptionPrompt'));
 
 let gate: AdoptionGate | null = null;
 
@@ -23,7 +26,7 @@ export function setAdoptionGate(fn: AdoptionGate | null) {
 
 /** 給同步用的 gate（export 給測試） */
 export const askAdoption: AdoptionGate = (counts, save, added) =>
-  gate ? gate(counts, save, added) : import('../account/adoptionPrompt').then((m) => m.promptAdoption(counts, save, added));
+  gate ? gate(counts, save, added) : loadPrompt().then((m) => m.promptAdoption(counts, save, added));
 
 /** 這台裝置上會被同步的資料筆數（對話框顯示用） */
 export const localSyncCounts = () => loadRuntime().then((m) => m.localCounts());

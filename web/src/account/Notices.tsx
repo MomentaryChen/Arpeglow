@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { formatDate, noticeRefText, noticeTitle } from './messages';
+import { useMessages } from '../i18n';
+import { accountDate, noticeRefText, noticeTitle } from './accountText';
+import { accountMessages } from './messages';
 import { setUnreadNotices } from './noticeBadge';
 
 /**
@@ -20,6 +22,7 @@ export interface Notice {
 type Load = { state: 'loading' } | { state: 'error' } | { state: 'ok'; items: Notice[] };
 
 export function AccountNotices({ accountId }: { accountId: string }) {
+  const t = useMessages(accountMessages);
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [copied, setCopied] = useState(false);
 
@@ -59,16 +62,16 @@ export function AccountNotices({ accountId }: { accountId: string }) {
 
   return (
     <>
-      <h2 id="notices">通知</h2>
-      {load.state === 'loading' && <p className="muted">載入中…</p>}
-      {load.state === 'error' && <p className="error">通知載入失敗，請稍後重新整理。</p>}
-      {load.state === 'ok' && load.items.length === 0 && <p className="muted">沒有通知。</p>}
+      <h2 id="notices">{t.notices}</h2>
+      {load.state === 'loading' && <p className="muted">{t.loading}</p>}
+      {load.state === 'error' && <p className="error">{t.noticesFailed}</p>}
+      {load.state === 'ok' && load.items.length === 0 && <p className="muted">{t.noNotices}</p>}
       {load.state === 'ok' && load.items.length > 0 && (
         <ul className="acct-notices" data-testid="acct-notices">
           {load.items.map((n) => (
             <li key={n.id} className={n.readAt ? 'read' : 'unread'}>
               <strong>{noticeTitle(n.kind)}</strong>
-              <span className="muted small">　{formatDate(n.createdAt)}</span>
+              <span className="muted small">　{accountDate(n.createdAt)}</span>
               {n.refs.length > 0 && (
                 <ul>
                   {n.refs.map((r) => (
@@ -76,15 +79,15 @@ export function AccountNotices({ accountId }: { accountId: string }) {
                   ))}
                 </ul>
               )}
-              <p className="acct-notice-body">原因：{n.body}</p>
+              <p className="acct-notice-body">{t.noticeReason(n.body)}</p>
               {n.kind === 'takedown' && (
                 <p className="muted small">
-                  這些項目已從雲端刪除，其他裝置同步後也會刪掉；這台裝置上如果還有，也不會再上傳。如果你認為這是誤會，可以附上帳號代號，透過「關於」頁的聯絡信箱提出說明。
+                  {t.takedownHelp}
                 </p>
               )}
               {!n.readAt && (
                 <button type="button" className="btn small" onClick={() => void markRead(n)}>
-                  我知道了
+                  {t.noticeRead}
                 </button>
               )}
             </li>
@@ -92,16 +95,16 @@ export function AccountNotices({ accountId }: { accountId: string }) {
         </ul>
       )}
 
-      <h2>帳號代號</h2>
+      <h2>{t.accountId}</h2>
       <p>
         <code className="acct-id" data-testid="acct-id">
           {accountId}
         </code>{' '}
         <button type="button" className="btn small" onClick={() => void copyId()}>
-          {copied ? '已複製' : '複製'}
+          {copied ? t.copied : t.copy}
         </button>
       </p>
-      <p className="muted small">聯絡我們處理帳號問題時（例如對移除提出異議）請附上這組代號。代號不含任何個人資料，別人拿到也無法登入你的帳號。</p>
+      <p className="muted small">{t.accountIdHelp}</p>
     </>
   );
 }

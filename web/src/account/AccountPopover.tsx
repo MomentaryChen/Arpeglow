@@ -1,6 +1,8 @@
+import { useMessages } from '../i18n';
 import { Link } from '../router';
 import { signIn, type AccountState } from './session';
-import { providerName, signInLabel } from './messages';
+import { signinMessages } from './signin.messages';
+import { providerName, signInLabel } from './signinText';
 import { AccountAvatar } from './avatar';
 import { ProviderIcon } from './providerIcon';
 
@@ -16,12 +18,13 @@ export default function AccountPopover({
   onClose: () => void;
   onSignOut: () => void;
 }) {
+  const t = useMessages(signinMessages);
   // 登入要離開這一頁：離線時按下去只會看到瀏覽器的錯誤頁，裝到主畫面後還沒有上一頁可按
-  if (account.status !== 'signedIn' && !navigator.onLine) return <p className="acct-pop-hint">目前離線，連上網路後才能登入。</p>;
+  if (account.status !== 'signedIn' && !navigator.onLine) return <p className="acct-pop-hint">{t.offline}</p>;
   if (account.status !== 'signedIn')
     return (
       <>
-        <p className="acct-pop-hint">登入是選用的，只用來在不同裝置之間同步你的資料。不登入一樣可以使用所有功能。</p>
+        <p className="acct-pop-hint">{t.optional}</p>
         {account.providers.map((p) => (
           <button key={p} type="button" className="acct-item acct-provider" onClick={() => signIn(p)}>
             <ProviderIcon id={p} />
@@ -43,21 +46,21 @@ export default function AccountPopover({
                     {providerName(p)}
                   </span>
                 ))
-              : '已登入'}
+              : t.signedInNow}
           </div>
-          <p className="acct-pop-hint">資料會在你的裝置之間同步。</p>
+          <p className="acct-pop-hint">{t.syncs}</p>
         </div>
       </div>
       {unread > 0 && (
         <Link to="/account" className="acct-item" onClick={onClose}>
-          有 {unread} 則未讀通知
+          {t.unread(unread)}
         </Link>
       )}
       <Link to="/account" className="acct-item" onClick={onClose}>
-        帳號與資料
+        {t.accountAndData}
       </Link>
       <button type="button" className="acct-item" onClick={onSignOut}>
-        登出…
+        {t.signOut}
       </button>
     </>
   );
