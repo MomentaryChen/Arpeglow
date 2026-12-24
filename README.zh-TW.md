@@ -47,7 +47,7 @@ pnpm workspaces：
 | `packages/midi-core/` | `@arpeglow/midi-core`：不依賴 DOM 的 MIDI 與練習邏輯（跟彈練習、節奏判定、樂譜、時間與速度、錄音、MIDI 匯出／解析／輸出排程、曲子雜湊、MIDI 訊息解析與裝置管理、「我的曲子」邏輯、和弦譜與和弦按法、定弦、弦樂器編曲、TAB 遊戲的計分與光軌排版）。純 TypeScript、不用任何瀏覽器 API，型別檢查時不載入 DOM 函式庫，所以網頁版和開發中的手機 App 可以共用。詳見[它的 README](packages/midi-core/README.md) |
 | `server/` | Fastify 後端：YouTube 搜尋、快取、使用紀錄、練習紀錄、管理 API、migration |
 | `infra/` | 部署與本機 PostgreSQL 用的 Dockerfile 與 Docker Compose 檔 |
-| `docs/` | 設計文件（`docs/admin-design.md`、`docs/account-sync-design.md`、`docs/mobile-version.md`、`docs/oauth-setup.md`）、備份與還原手冊（`docs/runbooks/`）、研究筆記（`docs/research/`）與介紹頁的示範短片（`docs/demo/`） |
+| `docs/` | 設計文件（`docs/admin-design.md`、`docs/account-sync-design.md`、`docs/mobile-version.md`、`docs/oauth-setup.md`）、備份與還原手冊（`docs/runbooks/`）、研究筆記（`docs/research/`）、設計文件與原型存檔（`docs/design/`）與介紹頁的示範短片（`docs/demo/`） |
 
 ## 為什麼後端選 Node.js
 
