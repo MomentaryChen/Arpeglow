@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Dependabot opens grouped weekly update pull requests to `develop` for GitHub Actions and the pnpm workspace. TensorFlow.js 4.x and the packages tied to the Expo SDK are left out. It starts once `.github/dependabot.yml` is on `main`.
+
+### Changed
+
+- CI does not run for changes to documentation only, and the Docker image check reuses its last result when nothing in the image changed (22 s instead of about 70 s).
+
 ## [4.0.0] - 2026-12-24
 
 ### Added
