@@ -2,22 +2,23 @@
  * 每天練了多久、每日目標、練習時的弱點：存在這台裝置的 localStorage（隱私權政策會列出這三個 key）。
  * 這一版只留在這台裝置，登入也不會同步。計算在 @arpeglow/midi-core/practiceDays、practiceFocus。
  *
+ * 練習頁透過 practiceLog.ts 用到這裡（開始練才載入），練習紀錄頁直接用。
+ *
  * 什麼算練習時間：
  * - 鋼琴與 TAB 跟彈：正在跟彈、沒有暫停的時間；超過 30 秒沒彈的部分不算（等待模式會一直等）。
  *   螢幕鍵盤的試玩不計分，但有在練，時間照算。試聽、TAB 的「只看不判定」只是播放，不算。
  * - 和弦跟彈：「練習」播放中的時間（有沒有開麥克風都算），「試聽」不算。
  */
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import {
-  ActiveTimer,
   addPractice,
   parseGoals,
   parsePracticeDays,
   regoalToday,
   type PracticeInstrument,
 } from '@arpeglow/midi-core/practiceDays';
-import { parseWeakSpots, type WeakSpots } from '@arpeglow/midi-core/practiceFocus';
-import { midiHub } from './transcribe/midiAccess';
+import { changeSpots, chordSpotKey, parseWeakSpots, tabSpotKey, withChordRun, withTabRun, type StringInstrument, type WeakSpots } from '@arpeglow/midi-core/practiceFocus';
+import { hashBytes } from '@arpeglow/midi-core/songKey';
 
 export const PRACTICE_DAYS_KEY = 'yt2midi.practiceDays';
 export const PRACTICE_GOAL_KEY = 'yt2midi.practiceGoal';
@@ -68,42 +69,22 @@ export function saveGoal(instrument: PracticeInstrument, minutes: number) {
   if (next !== days) write(PRACTICE_DAYS_KEY, next);
 }
 
-export function updateWeakSpots(change: (w: WeakSpots) => WeakSpots) {
+function updateWeakSpots(change: (w: WeakSpots) => WeakSpots) {
   const old = parseWeakSpots(read(WEAK_SPOTS_KEY));
   const next = change(old);
   if (next !== old) write(WEAK_SPOTS_KEY, next);
 }
 
-const activity = new Set<() => void>();
-/** 聽到使用者在彈，但不是走 midiHub 的（節奏模式的起音偵測聽到刷和弦） */
-export function notePracticeActivity() {
-  for (const fn of activity) fn();
+/** 和弦跟彈一輪的弱點。chords：每個和弦事件的名稱，results：這一輪的判定；source：sheet:<id> 或 demo:<id> */
+export function saveChordSpots(instrument: StringInstrument, source: string, chords: readonly string[], results: Parameters<typeof changeSpots>[1]) {
+  const sig = hashBytes(new TextEncoder().encode(chords.join('\n')));
+  updateWeakSpots((w) => withChordRun(w, chordSpotKey(instrument, source), sig, changeSpots(chords, results), Date.now()));
 }
 
-/** 跟彈的碼表：active 時開始，暫停、結束、離開頁面時把練到的時間記進今天 */
-export function usePracticeTimer(active: boolean, instrument: PracticeInstrument) {
-  const timer = useRef<ActiveTimer>(null);
-  timer.current ??= new ActiveTimer();
-  useEffect(() => {
-    if (!active) return;
-    const t = timer.current!;
-    const touch = () => t.touch(performance.now());
-    const save = (stop: boolean) => {
-      const sec = t.take(performance.now(), stop);
-      if (sec >= 1) recordPractice(instrument, { sec });
-    };
-    t.start(performance.now());
-    const off = midiHub().onInput((e) => {
-      if (e.type === 'noteon') touch();
-    });
-    activity.add(touch);
-    const onHide = () => save(false);
-    addEventListener('pagehide', onHide);
-    return () => {
-      off();
-      activity.delete(touch);
-      removeEventListener('pagehide', onHide);
-      save(true);
-    };
-  }, [active, instrument]);
+/** TAB 一輪裡每一段的成績 */
+export function saveTabSpots(
+  instrument: StringInstrument,
+  run: { songKey: string; method: string; mode: 'wait' | 'rhythm'; sig: string; count: number; scores: Parameters<typeof withTabRun>[4] },
+) {
+  updateWeakSpots((w) => withTabRun(w, tabSpotKey(instrument, run.songKey, run.method, run.mode), run.sig, run.count, run.scores, Date.now()));
 }

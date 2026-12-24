@@ -2,7 +2,7 @@
  * 每天練了多久（純計算，不碰瀏覽器儲存；儲存在 web/src/practiceDays.ts）：
  * - 每一天、每一把琴：真的在練的秒數、練完幾輪、那天的目標（分鐘）
  * - 每日目標的進度、連續達標幾天、最近 7 天的摘要
- * - ActiveTimer：等你彈的時候人走開了，不要一直算進去
+ * - 碼表在 activeTimer.ts
  *
  * 一天照這台裝置的時區切（Date 的本地時間）。跨過午夜的一段照午夜分到兩天。
  */
@@ -175,34 +175,4 @@ export function summarizePractice(days: PracticeDays, inst: PracticeInstrument, 
     weekDays: week.filter((d) => d.sec > 0 || d.runs > 0).length,
     weekMet: week.filter((d) => d.met).length,
   };
-}
-
-/** 兩次彈奏之間最多算這麼多毫秒：等待模式會一直等，人走開的時間不算練習 */
-export const IDLE_MS = 30_000;
-
-/** 練習的碼表：開始、每彈一下（touch）、停下來各打一個點，兩點之間最多算 IDLE_MS */
-export class ActiveTimer {
-  private last: number | null = null;
-  private ms = 0;
-
-  constructor(private readonly idleMs = IDLE_MS) {}
-
-  start(now: number) {
-    if (this.last === null) this.last = now;
-  }
-
-  touch(now: number) {
-    if (this.last === null) return;
-    this.ms += Math.min(this.idleMs, Math.max(0, now - this.last));
-    this.last = now;
-  }
-
-  /** 拿走到現在為止累積的秒數。stop = false：先記下來，碼表繼續走 */
-  take(now: number, stop = true): number {
-    this.touch(now);
-    if (stop) this.last = null;
-    const sec = this.ms / 1000;
-    this.ms = 0;
-    return sec;
-  }
 }

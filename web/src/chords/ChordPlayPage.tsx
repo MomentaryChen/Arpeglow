@@ -33,9 +33,7 @@ import { PlayEngine } from './playEngine';
 import type { StrumSong } from '@arpeglow/midi-core/strummer';
 import { useStringOpen } from '../ukuleleStrings';
 import { recordOpen } from '../history/record';
-import { hashBytes } from '@arpeglow/midi-core/songKey';
-import { changeSpots, chordSpotKey, withChordRun } from '@arpeglow/midi-core/practiceFocus';
-import { recordPractice, updateWeakSpots } from '../practiceDays';
+import { loadPracticeLog, logPractice } from '../practiceLog';
 import { changeFromSearch } from '../practiceSpot';
 import { resolveSource, sourceFromSearch, type PlayableSource, type ResolveResult } from './playSource';
 import { sheetStore } from './sheetStore';
@@ -348,19 +346,18 @@ function Player({ source, initialListen, initialChange, onSwitch }: { source: Pl
     if (s && s.since !== null) {
       const ms = performance.now() - s.since;
       s.playedMs += ms;
-      recordPractice(instrument, { sec: ms / 1000 });
+      logPractice((l) => l.recordPractice(instrument, { sec: ms / 1000 }));
       s.since = null;
     }
   };
   recordPracticeRef.current = () => {
-    if (session.current) recordPractice(instrument, { runs: 1 });
+    if (session.current) logPractice((l) => l.recordPractice(instrument, { runs: 1 }));
   };
   /** 這一輪的弱點，給「今天練什麼」用（只在這台裝置）。和弦名稱用重新打開這首時會看到的那一份（還沒移調） */
   const saveWeakSpots = (run: RunReview) => {
     const chords = prepareSheet(base, { transpose: 0, capo: sheetCapo(base), simplify: settings.simplify }).timeline.events.map((e) => e.chord);
-    const key = chordSpotKey(instrument, sourceKey(source.kind === 'sheet' ? { sheetId: source.id } : { demoId: source.id }));
-    const sig = hashBytes(new TextEncoder().encode(chords.join('\n')));
-    updateWeakSpots((w) => withChordRun(w, key, sig, changeSpots(chords, run.results), Date.now()));
+    const key = sourceKey(source.kind === 'sheet' ? { sheetId: source.id } : { demoId: source.id });
+    logPractice((l) => l.saveChordSpots(instrument, key, chords, run.results));
   };
   const sessionEnd = () => {
     sessionPause();
@@ -473,6 +470,7 @@ function Player({ source, initialListen, initialChange, onSwitch }: { source: Pl
     if (!listen) {
       session.current ??= { startedAt: Date.now(), playedMs: 0, since: null };
       session.current.since = performance.now();
+      void loadPracticeLog();
     }
     beginRun(start, countIn);
     bus.current!.emit({ beat: start, countIn: countIn || null, moving: true });

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
+import { ActiveTimer } from './activeTimer.ts';
 import {
-  ActiveTimer,
   addPractice,
   dayKey,
   DEFAULT_GOAL_MIN,

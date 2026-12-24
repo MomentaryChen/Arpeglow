@@ -40,7 +40,7 @@ import {
 } from '../chords/listenTiming';
 import { bestRate, saveRhythmScore, scoreFrom, type RhythmScore, type StringPart } from './rhythmScores';
 import { saveWaitScore, waitScoreFrom } from './waitScores';
-import { notePracticeActivity } from '../practiceDays';
+import { notePracticeActivity } from '../practiceTimer';
 import { TakeRecorder } from '@arpeglow/midi-core/takeCompare';
 import { notesForHand } from './listenHand';
 import {
