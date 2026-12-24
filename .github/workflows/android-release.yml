@@ -43,7 +43,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
       - name: Install mobile workspace
         run: pnpm install --frozen-lockfile
       - name: Stamp version and prebuild
