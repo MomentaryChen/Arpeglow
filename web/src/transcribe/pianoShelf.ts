@@ -19,7 +19,9 @@ import { readProgress } from '../course/lessonLinks';
 import type { PracticeSpot } from '../practiceSpot';
 import { useSyncRevision } from '../sync/status';
 import { fmtTime } from './fmtTime';
-import { libraryText as T } from './pianoLibraryText';
+import { formatNumber } from '../format';
+import { useMessages } from '../i18n';
+import { pianoLibraryMessages } from './pianoLibrary.messages';
 import { groupRhythmScores, loadRhythmScores, onTimeRate, scoresFor } from './rhythmScores';
 import { listMastery, masteryLevel } from './sectionMastery';
 
@@ -64,8 +66,9 @@ function spotOf(traces: readonly Trace[]) {
   return { carry, spot };
 }
 
+const handsOf = (l: NotesLesson) => (l.right && l.left ? 'both' : l.right ? 'right' : 'left');
 /** 一隻手的課：練那隻手就是整首 */
-const wholeHand = (l: NotesLesson, part: Way['part']) => part === 'both' || (part === 'right' ? !l.left : !l.right);
+const wholeHand = (l: NotesLesson, part: Way['part']) => part === 'both' || part === handsOf(l);
 
 const DEMO_ID = 'demo';
 const demoCard = (traces: readonly Trace[], open: () => void): ShelfCard => ({
@@ -93,6 +96,7 @@ type LessonCard = ShelfCard & { teaches?: string };
 
 /** cards：null = 還在讀。示範曲練過才放進來。started：練過課或有自己的曲子（沒有就顯示空的曲庫） */
 export function usePianoShelf(songs: readonly SongMeta[], songsReady: boolean, { onDemo, onOpen, onLesson }: Open) {
+  const T = useMessages(pianoLibraryMessages);
   const rev = useSyncRevision(SYNCED);
   const { pins, toggle } = useShelfPins();
   const [read, setRead] = useState<{ records: Map<string, SongRecord>; keys: ReadonlyMap<string, string>; songs: readonly SongMeta[] } | null>(null);
@@ -130,7 +134,7 @@ export function usePianoShelf(songs: readonly SongMeta[], songsReady: boolean, {
         source: s.source,
         last: latest(traces, s.openedAt),
         pinnedAt: s.pinned ? (s.pinnedAt ?? 0) : null,
-        facts: [fmtTime(s.duration), T.notes(s.noteCount)],
+        facts: [fmtTime(s.duration), T.notes(formatNumber(s.noteCount), s.noteCount === 1)],
         best: r?.best,
         carry,
         onOpen: (c) => onOpen(s.key, c ? spot : undefined),
@@ -151,7 +155,7 @@ export function usePianoShelf(songs: readonly SongMeta[], songsReady: boolean, {
         source: 'lesson',
         last: latest(traces, d?.at ?? null),
         pinnedAt: pins[l.id] ?? null,
-        facts: [T.hands(l as NotesLesson)],
+        facts: [T.hands[handsOf(l as NotesLesson)]],
         best: d ? Math.max(Math.round(d.score * 100), r?.best ?? 0) : r?.best,
         carry,
         onOpen: (c) => onLesson(l, c ? spot : undefined),
@@ -160,6 +164,6 @@ export function usePianoShelf(songs: readonly SongMeta[], songsReady: boolean, {
     const r = read.records.get(DEMO_SONG_KEY);
     const played = r ? [{ ...demoCard(r.traces, onDemo), best: r.best, pinnedAt: pins[DEMO_ID] ?? null }] : [];
     return [...mine, ...course, ...played];
-  }, [read, lessons, done, pins, onDemo, onOpen, onLesson]);
+  }, [T, read, lessons, done, pins, onDemo, onOpen, onLesson]);
   return { cards, demo: demoCard([], onDemo), nextId, togglePin: toggle, started: songs.length > 0 || !!cards?.some((c) => c.last !== null) };
 }

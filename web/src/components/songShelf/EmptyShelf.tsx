@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { OpenCard, SongTitle, type ShelfCard, type ShelfInstrument } from './cardParts';
-import { shelfText as T } from './shelfText';
+import { useMessages } from '../../i18n';
+import { songShelfMessages } from './messages';
 import './songShelf.css';
 
 /** 還沒有曲子：不擺兩條空的，直接給示範曲和第一課 */
@@ -14,6 +15,7 @@ export function EmptyShelf({ instrument, demo, demoText, lesson, lessonText, act
   actions: ReactNode;
   children?: ReactNode;
 }) {
+  const T = useMessages(songShelfMessages);
   return (
     <section className="shelf shelf-empty" data-inst={instrument} aria-labelledby="shelf-empty-title">
       <div className="shelf-head">

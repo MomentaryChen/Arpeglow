@@ -9,6 +9,8 @@
  * 只有純邏輯，不碰 DOM、不 import 和弦相關的程式（首頁的入口 JS 也會載入這個檔案）。
  */
 import type { SheetInstrumentParam, SheetKind } from './types';
+import { getMessages } from './i18n';
+import { shellMessages } from './shell/messages';
 
 export type SearchInstrument = 'piano' | SheetInstrumentParam;
 
@@ -22,7 +24,8 @@ export const SEARCH_INSTRUMENT_LABEL: Record<SearchInstrument, string> = {
 
 /** 導覽列上搜尋的名字：鋼琴找的是曲子（MIDI），吉他、烏克麗麗找的是譜 */
 export function searchNavLabel(id: SearchInstrument): string {
-  return id === 'piano' ? '找曲子' : '找譜';
+  const t = getMessages(shellMessages);
+  return id === 'piano' ? t.findSongs : t.findSheets;
 }
 
 /** 網站的樂器（profile id）→ 搜尋用哪個樂器；不認得的當鋼琴 */

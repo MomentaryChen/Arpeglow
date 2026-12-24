@@ -1,0 +1,71 @@
+export default {
+  title: '調音器',
+  pageTitle: '調音器 — Arpeglow',
+  lead: '選樂器和定弦，開啟麥克風後撥一根弦：會自動認出是哪一根，指針在中間的綠色區就準了。聲音只在你的瀏覽器裡分析，不會上傳。',
+  tuningGroup: '樂器與定弦',
+  /** key 是 midi-core tunings.ts 的 TuningId */
+  tunings: {
+    'guitar-standard': { name: '吉他・標準', detail: 'E A D G B E' },
+    'ukulele-standard': { name: '烏克麗麗・標準', detail: '高音 G：G C E A' },
+    'ukulele-low-g': { name: '烏克麗麗・低音 G', detail: 'G C E A（4 弦低八度）' },
+    chromatic: { name: '半音階', detail: '任何音' },
+  },
+
+  micOn: '開啟麥克風',
+  micOff: '關閉麥克風',
+  micWaiting: '等待瀏覽器授權…',
+  micRetry: '再試一次',
+  micAsk: '按「開啟麥克風」後，瀏覽器會詢問是否允許使用麥克風。',
+  /** key 是 tunerMic.ts 的 TunerMicError */
+  micErrors: {
+    denied: '沒有麥克風權限。請在瀏覽器的網站設定允許麥克風，再按一次。',
+    insecure: '開啟麥克風需要 HTTPS（或在本機 localhost）。',
+    notFound: '找不到麥克風。',
+    failed: '無法開啟麥克風。',
+    unsupported: '這個瀏覽器沒有麥克風輸入。',
+  },
+
+  meter: '音準',
+  low: '低',
+  high: '高',
+  inTune: '準',
+  flatBy: (cents: number) => `偏低 ${cents} 音分`,
+  sharpBy: (cents: number) => `偏高 ${cents} 音分`,
+  spokenIn: (note: string) => `${note}，準`,
+  spokenLow: (note: string) => `${note}，偏低`,
+  spokenHigh: (note: string) => `${note}，偏高`,
+  noSound: '沒有聲音',
+  refPlaying: '參考音播放中',
+  listening: '在聽…',
+  micIsOff: '麥克風未開啟',
+
+  hintPaused: '播放參考音時暫停聆聽，播完再撥你的弦',
+  hintStringIn: '這根弦準了，換下一根',
+  hintNoteIn: '音準了',
+  hintTighten: '把弦轉緊一點（音會變高）',
+  hintLoosen: '把弦放鬆一點（音會變低）',
+  hintHigher: '音要再高一點',
+  hintLower: '音要再低一點',
+  hintQuiet: '聲音太小或不夠清楚：靠近麥克風一點，撥一根弦讓它響著',
+  hintPluck: '沒有聲音：撥一根弦',
+  hintPlay: '沒有聲音：彈或唱一個音',
+
+  strings: '弦',
+  auto: '自動',
+  autoDetail: '聽到哪根',
+  string: (n: number) => `${n} 弦`,
+  stringLabel: (n: number, note: string, locked: boolean) => `${n} 弦 ${note}${locked ? '（已鎖定）' : ''}`,
+  autoHelp: '自動：撥哪根弦就調哪根。點一根弦可以鎖定，差很多時也不會跳到隔壁弦。',
+  lockedHelp: (n: number) => `已鎖定 ${n} 弦，再點一次或按「自動」解除。`,
+
+  reference: '參考音',
+  listenString: (note: string, n: number) => `聽 ${note}（${n} 弦的音）`,
+  listenA4: '聽 A4（440 Hz）',
+  refNow: (note: string) => `正在播放 ${note}。這段時間調音器暫停聆聽，不會把喇叭的聲音當成你的弦。`,
+  refHelpGuitar: '點音名旁的播放鈕，聽那根弦該有的音（吉他音色），再撥自己的弦對照。播放時調音器會暫停聆聽。',
+  refHelpUkulele: '點音名旁的播放鈕，聽那根弦該有的音（烏克麗麗音色），再撥自己的弦對照。播放時調音器會暫停聆聽。',
+  refHelpChromatic: '點「A4」聽 440 Hz 的 A。播放時調音器會暫停聆聽。',
+
+  accuracy: (cents: number) =>
+    `判斷標準：與目標音相差 ±${cents} 音分以內算準（100 音分 = 半音）。以 A4 = 440 Hz 為準。安靜的地方效果最好；手機請把麥克風朝向音孔。`,
+};

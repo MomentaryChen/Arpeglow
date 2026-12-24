@@ -12,7 +12,8 @@ import { pianoSearchUrl } from '../searchEntry';
 import { SongBackupActions } from './MySongs';
 import './pianoLibrary.css';
 import { PianoIcon } from './PianoIcons';
-import { libraryText as T } from './pianoLibraryText';
+import { rich, useMessages } from '../i18n';
+import { pianoLibraryMessages } from './pianoLibrary.messages';
 import { usePianoShelf } from './pianoShelf';
 
 export interface PianoLibraryProps {
@@ -50,6 +51,7 @@ const hasFile = (e: DragEvent) => e.dataTransfer.types.includes('Files');
 
 /** 曲庫：接著練的一疊、全部的一條，以及開 MIDI 檔、接琴與錄音、找曲子。檔案拖到畫面上任何地方都能開 */
 export function PianoLibrary(p: PianoLibraryProps) {
+  const T = useMessages(pianoLibraryMessages);
   const [over, setOver] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const { cards, demo, nextId, started, togglePin } = usePianoShelf(p.songs, p.available !== null, p);
@@ -147,12 +149,7 @@ export function PianoLibrary(p: PianoLibraryProps) {
         {p.available === false && <p>{T.unavailable}</p>}
         {ready && p.available && p.songs.length === 0 && <p>{T.noSongs}</p>}
         {p.songs.length >= MAX_SONGS && <p className="strong">{T.full(MAX_SONGS)}</p>}
-        <p>
-          {p.synced ? T.synced : T.local}
-          {T.maxSize(MAX_MIDI_BYTES / 1024 / 1024)}
-          <Link to="/transcribe">{T.transcribe}</Link>
-          {T.credit}
-        </p>
+        <p>{rich(T.storage(p.synced, MAX_MIDI_BYTES / 1024 / 1024, (text) => <Link to="/transcribe">{text}</Link>))}</p>
         {p.available && (
           <details>
             <summary>{T.more}</summary>
@@ -174,6 +171,7 @@ export function PianoLibrary(p: PianoLibraryProps) {
 }
 
 function LibraryActions({ onPick, onDevices, recording }: Pick<PianoLibraryProps, 'onDevices' | 'recording'> & { onPick: () => void }) {
+  const T = useMessages(pianoLibraryMessages);
   return (
     <div className="shelf-actions">
       <button type="button" onClick={onPick}>

@@ -188,7 +188,7 @@ test('我的曲子：A 開一個 MIDI 檔 → B 拿到同樣的 MIDI 內容', as
   await open(B.page, '/midi', 'piano');
   await settled(B.page);
   await expect.poll(async () => (await localSongs(B.page)).find((s) => s.key === song.item_id)?.bytes ?? null).toBe(SONG.toString('base64'));
-  await expect(B.page.getByRole('region', { name: '我的曲子' })).toContainText(`song-${RUN}`);
+  await expect(B.page.getByRole('region', { name: /^全部/ })).toContainText(`song-${RUN}`);
 });
 
 test('TAB 檔：A 開檔 → B 列出（雲端），打開時才下載內容', async () => {

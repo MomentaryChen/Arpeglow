@@ -1,15 +1,14 @@
-/** 鋼琴曲庫（/midi 第一個畫面）的字。共用的在 components/songShelf/shelfText.ts */
-import type { NotesLesson } from '@arpeglow/midi-core/course';
-
-export const libraryText = {
+export default {
   title: '練習',
   openMidi: '開 MIDI 檔',
   devices: '接琴與錄音',
   recording: '錄音中',
   find: '找曲子',
   drop: '放開就開啟這個 MIDI 檔',
-  notes: (n: number) => `${n.toLocaleString()} 個音符`,
-  hands: (l: Pick<NotesLesson, 'right' | 'left'>) => (l.right && l.left ? '兩手' : l.right ? '右手' : '左手'),
+  /** n 已經照語言加好千分位；one：只有一個 */
+  notes: (n: string, _one: boolean) => `${n} 個音符`,
+  /** 課程的一首用哪隻手 */
+  hands: { both: '兩手', right: '右手', left: '左手' },
   removeSong: (name: string) => `刪除 ${name}`,
   notSaved: '還沒存進我的曲子',
 
@@ -21,9 +20,11 @@ export const libraryText = {
 
   more: '更多',
   backup: '備份檔存在你的裝置上，不會上傳。換瀏覽器或清除資料之前先匯出，之後再匯入就找得回來。',
-  synced: '曲子在你的瀏覽器裡讀取，私人同步到你的帳號，只有你看得到。',
-  local: '曲子只在這個瀏覽器裡讀取與儲存，不會上傳；清除瀏覽器資料或換瀏覽器就看不到。',
-  maxSize: (mb: number) => `MIDI 檔最大 ${mb} MB。想把錄音轉成 MIDI，用`,
-  transcribe: '音檔轉 MIDI',
-  credit: '。鋼琴音色：Salamander Grand Piano（Alexander Holm，CC BY 3.0）。',
+  /** 曲子存在哪裡、檔案大小、鋼琴音色的來源 */
+  storage: <T,>(synced: boolean, maxMb: number, link: (text: string) => T) => [
+    synced ? '曲子在你的瀏覽器裡讀取，私人同步到你的帳號，只有你看得到。' : '曲子只在這個瀏覽器裡讀取與儲存，不會上傳；清除瀏覽器資料或換瀏覽器就看不到。',
+    `MIDI 檔最大 ${maxMb} MB。想把錄音轉成 MIDI，用`,
+    link('音檔轉 MIDI'),
+    '。鋼琴音色：Salamander Grand Piano（Alexander Holm，CC BY 3.0）。',
+  ],
 };

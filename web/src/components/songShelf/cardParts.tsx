@@ -1,7 +1,9 @@
 import type { CSSProperties, MouseEvent, ReactNode } from 'react';
 import { daysAgo, splitTitle, titleEm, type CarryOn, type Familiarity, type ShelfItem } from '@arpeglow/midi-core/songShelf';
 import { Link } from '../../router';
-import { shelfText as T } from './shelfText';
+import { useMessages } from '../../i18n';
+import { formatDay } from '../../format';
+import { songShelfMessages, type SongShelfText } from './messages';
 
 export type ShelfInstrument = 'piano' | 'guitar' | 'ukulele';
 
@@ -44,43 +46,55 @@ const SHAPE: Record<Familiarity, ReactNode> = {
 };
 
 /** 熟悉度：字加形狀（空心、半滿、全滿），不只靠顏色 */
-export const Status = ({ status }: { status: Familiarity }) => (
+export function Status({ status }: { status: Familiarity }) {
+  const T = useMessages(songShelfMessages);
+  return (
   <span className="shelf-status">
     <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
       {SHAPE[status]}
     </svg>
     {T.group[status]}
   </span>
-);
+  );
+}
 
 /** 曲名：課名在上、曲名最大、英文或版本在下。字級照字寬估計，用 CSS 算，不量畫面 */
 export function SongTitle({ card, max, min }: { card: Pick<ShelfCard, 'title' | 'lesson'>; max: number; min: number }) {
+  const T = useMessages(songShelfMessages);
   const { main, tail } = splitTitle(card.title);
   const em = titleEm(main);
   return (
     <span className="shelf-title" style={{ '--em': em.line, '--word': em.word, '--max': `${max}px`, '--min': `${min}px`, ...(em.line <= 3.5 && { '--two': '0px' }) } as CSSProperties}>
       {card.lesson !== undefined && <span className="shelf-title-lead">{T.lesson(card.lesson)}</span>}
       <strong>{main}</strong>
+      {/* 朗讀與複製時兩段才不會黏在一起 */}
+      {tail && !tail.startsWith('（') && ' '}
       {tail && <span className={`shelf-title-tail${tail.startsWith('（') ? ' par' : ''}`}>{tail}</span>}
     </span>
   );
 }
 
-export const agoText = (c: ShelfCard) => (c.last === null ? (c.idle ?? '') : T.ago(daysAgo(c.last, Date.now()), c.last));
-export const kindText = (c: ShelfCard) => T.group[c.kind ?? c.source];
+/** 最後練習或開啟：今天、昨天、幾天前，太久就寫日期 */
+export function agoText(T: SongShelfText, c: ShelfCard): string {
+  if (c.last === null) return c.idle ?? '';
+  const days = daysAgo(c.last, Date.now());
+  return days === 0 ? T.today : days === 1 ? T.yesterday : days <= 30 ? T.daysAgo(days) : formatDay(c.last);
+}
+export const kindText = (T: SongShelfText, c: ShelfCard) => T.group[c.kind ?? c.source];
 
 /** 從哪裡接著練。here：紅鉛筆的「練這裡」（弱點），其他是藍鉛筆 */
-export function whereText(c: ShelfCard, inst: ShelfInstrument, isNext: boolean): { text: string; here: boolean } {
+export function whereText(T: SongShelfText, c: ShelfCard, inst: ShelfInstrument, isNext: boolean): { text: string; here: boolean } {
   if (c.carry?.kind === 'change') return { text: T.weakChange(c.carry.change.from, c.carry.change.to), here: true };
   if (c.carry?.kind === 'weak') return { text: T.weakSection(c.carry.section + 1), here: true };
   if (c.carry) return { text: T.fromSection(c.carry.section + 1, c.kind !== 'chords' ? 'play' : inst === 'ukulele' ? 'sing' : 'strum'), here: false };
   if (isNext) return { text: T.nextLesson, here: false };
   return { text: c.status === 'new' ? T.fromStart : T.wholeAgain, here: false };
 }
-export const goText = (c: ShelfCard, isNext: boolean) => (isNext && c.status === 'new' ? T.go.lesson : T.go[c.status]);
+export const goText = (T: SongShelfText, c: ShelfCard, isNext: boolean) => (isNext && c.status === 'new' ? T.go.lesson : T.go[c.status]);
 
 /** 整張譜都能點：有網址的是連結（可以開新分頁），鋼琴在同一頁打開的是按鈕 */
 export function OpenCard({ card, carry = false, label, tabIndex, testId, children }: { card: ShelfCard; carry?: boolean; label: string; tabIndex: number; testId?: string; children: ReactNode }) {
+  const T = useMessages(songShelfMessages);
   const common = { className: 'shelf-open', 'data-ctl': 'open', 'aria-label': label, tabIndex, 'data-testid': testId, title: carry ? undefined : T.openTitle(card.name ?? card.title) };
   const { onOpen } = card;
   const href = (carry && card.carryHref) || card.href;

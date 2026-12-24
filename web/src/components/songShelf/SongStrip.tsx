@@ -3,7 +3,8 @@ import type { ShelfGroup } from '@arpeglow/midi-core/songShelf';
 import { Link } from '../../router';
 import { agoText, kindText, OpenCard, RowButton, ShelfIcon, SongTitle, Status, type ShelfCard, type ShelfInstrument } from './cardParts';
 import { keyTarget, smooth, useRowDrag } from './rowScroll';
-import { shelfText as T } from './shelfText';
+import { useMessages } from '../../i18n';
+import { songShelfMessages } from './messages';
 
 export interface StripActions {
   onPin: (c: ShelfCard) => void;
@@ -30,6 +31,7 @@ const all = (box: Element, sel: string) => [...box.querySelectorAll<HTMLElement>
  * 鍵盤：整條是一個停點（目前這張的打開、釘選、其他動作），左右鍵、Home、End 換一張。
  */
 export function SongStrip({ groups, instrument, by, onGroup, jumpRef, onPin, onRemove }: Props) {
+  const T = useMessages(songShelfMessages);
   const boxRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const cards = groups.flatMap((g) => g.items);
@@ -250,20 +252,21 @@ export function SongStrip({ groups, instrument, by, onGroup, jumpRef, onPin, onR
 }
 
 function Card({ card: c, instrument, by, tabIndex, menu, onMenu, onPin, onRemove }: StripActions & { card: ShelfCard; instrument: ShelfInstrument; by: string; tabIndex: number; menu: boolean; onMenu: () => void }) {
+  const T = useMessages(songShelfMessages);
   const name = c.name ?? c.title;
   const pinned = c.pinnedAt !== null;
-  const ago = agoText(c);
+  const ago = agoText(T, c);
   // 隔板已經寫了和弦或 TAB：卡片上改寫來源
-  const kind = c.kind && by === 'kind' ? T.group[c.source] : kindText(c);
+  const kind = c.kind && by === 'kind' ? T.group[c.source] : kindText(T, c);
   const facts = c.kind && by === 'status' ? [...c.facts, T.group[c.source]] : c.facts;
   const remove = c.removeLabel && (
-    <button type="button" className="shelf-tool" data-ctl="remove" tabIndex={tabIndex} aria-label={c.removeLabel} title={T.removeShort} onClick={() => onRemove(c)}>
-      {c.tools ? T.removeShort : <ShelfIcon name="remove" />}
+    <button type="button" className="shelf-tool" data-ctl="remove" tabIndex={tabIndex} aria-label={c.removeLabel} title={T.remove} onClick={() => onRemove(c)}>
+      {c.tools ? T.remove : <ShelfIcon name="remove" />}
     </button>
   );
   return (
     <li className="shelf-card" data-id={c.id} data-kind={c.kind} data-testid={c.testId}>
-      <OpenCard card={c} tabIndex={tabIndex} label={T.cardLabel(c.title, [kindText(c), T.group[c.status], ago, pinned ? T.pinned : ''])}>
+      <OpenCard card={c} tabIndex={tabIndex} label={T.cardLabel(c.title, [kindText(T, c), T.group[c.status], ago, pinned ? T.pinned : ''].filter(Boolean))}>
         <span className="shelf-card-kind">{kind}</span>
         <SongTitle card={c} max={(instrument === 'ukulele' && c.kind === 'tab') || (c.lesson !== undefined && c.say && !c.say.chords) ? 48 : 62} min={22} />
         {c.say && <span className={`shelf-say${c.say.chords ? ' chords' : ''}`}>{c.say.text}</span>}

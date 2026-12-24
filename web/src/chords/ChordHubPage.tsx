@@ -9,8 +9,9 @@ import { SongShelf } from '../components/songShelf/SongShelf';
 import { sheetStore } from './sheetStore';
 import { PracticeLine, PracticeRecordsFooter, useSessions } from './PracticeHistory';
 import { summarize as summarizeSessions, type SourceSummary } from './practiceRecords';
-import { hubText as T } from './chordHubText';
-import { useStringShelf } from './stringShelf';
+import { rich, useMessages } from '../i18n';
+import { chordHubMessages } from './chordHub.messages';
+import { demoSheet, useStringShelf } from './stringShelf';
 import { tabFileStore, type TabFileMeta } from '../tab/tabFiles';
 import { useSongList } from '../transcribe/MySongs';
 import { notifySongsChanged, songLibrary } from '../transcribe/songStore';
@@ -40,11 +41,12 @@ const TAB_DEMO_HREF = '/tab?demo=1';
  * 下面是照順序的入門課程、兩種練法的示範曲、小練習與練習紀錄。
  */
 export function ChordHubPage({ profile }: { profile: InstrumentProfile }) {
+  const T = useMessages(chordHubMessages);
   const kind = profile.id === 'ukulele' ? 'ukulele' : profile.id === 'guitar' ? 'guitar' : null;
   const layout = kind ?? 'guitar';
   const [store, setStore] = useState<SheetStore | null>(null);
   const [sheets, setSheets] = useState<ChordSheetRecord[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<'list' | 'remove' | 'pin' | null>(null);
   const [deleted, setDeleted] = useState<ChordSheetRecord | null>(null);
   const undoTimer = useRef<number | undefined>(undefined);
   const { sessions } = useSessions();
@@ -59,7 +61,7 @@ export function ChordHubPage({ profile }: { profile: InstrumentProfile }) {
       setSheets(await s.list());
     } catch (e) {
       console.warn('[chord-sheets] list failed', e);
-      setError(T.listFailed);
+      setError('list');
       setSheets([]);
     }
   }
@@ -117,7 +119,7 @@ export function ChordHubPage({ profile }: { profile: InstrumentProfile }) {
       }
     } catch (e) {
       console.warn('[practice] delete failed', e);
-      setError(T.deleteFailed);
+      setError('remove');
     }
   }
 
@@ -129,7 +131,7 @@ export function ChordHubPage({ profile }: { profile: InstrumentProfile }) {
       notifySongsChanged();
     } catch (e) {
       console.warn('[songs] pin failed', e);
-      setError(T.pinFailed);
+      setError('pin');
     }
   }
 
@@ -153,7 +155,6 @@ export function ChordHubPage({ profile }: { profile: InstrumentProfile }) {
     </nav>
   );
   const lesson = cards?.find((c) => c.id === nextId);
-  const [before, code, after] = T.whatIsASheet;
 
   return (
     <div className="chord-lib practice-hub" data-instrument={kind ?? 'other'}>
@@ -165,7 +166,7 @@ export function ChordHubPage({ profile }: { profile: InstrumentProfile }) {
               {T.notPersistent}
             </p>
           )}
-          {error && <p className="chord-note warn">{error}</p>}
+          {error && <p className="chord-note warn">{T.errors[error]}</p>}
         </div>
       )}
 
@@ -207,9 +208,7 @@ export function ChordHubPage({ profile }: { profile: InstrumentProfile }) {
           <div className="hub-first-sheet">
             <p>
               <strong>{T.noSheets}</strong>
-              {before}
-              <code>{code}</code>
-              {after}
+              {rich(T.whatIsASheet((sheet) => <code>{sheet}</code>))}
             </p>
             <Link to="/chords/edit" className="btn">
               {T.addSheet}
@@ -219,13 +218,12 @@ export function ChordHubPage({ profile }: { profile: InstrumentProfile }) {
 
         {/* 還沒有譜：到找譜用歌名找（有最近練過的曲子就帶它的歌名，例如想找另一個版本或 TAB） */}
         <p className="hub-find-hint" data-testid="hub-find-hint">
-          {T.findHint}
-          <Link to={findUrl('')}>{T.findByName}</Link>
-          {recentTitle && (
-            <>
-              {T.findFor(recentTitle)[0]}
-              <Link to={findUrl(recentTitle)}>{T.findFor(recentTitle)[1]}</Link>
-            </>
+          {rich(
+            T.findHint(
+              recentTitle,
+              (text) => <Link to={findUrl('')}>{text}</Link>,
+              (text) => <Link to={findUrl(recentTitle)}>{text}</Link>,
+            ),
           )}
         </p>
 
@@ -240,9 +238,7 @@ export function ChordHubPage({ profile }: { profile: InstrumentProfile }) {
         <div className="hub-foot">
           <PracticeRecordsFooter />
           {/* 吉他、烏克麗麗的練習紀錄（TAB 節奏成績＋和弦跟彈摘要）在 /practice，導覽列的「紀錄」 */}
-          <p className="chord-hub-records-link">
-            <Link to="/practice">{T.records}</Link> {T.recordsText}
-          </p>
+          <p className="chord-hub-records-link">{rich(T.records((text) => <Link to="/practice">{text}</Link>))}</p>
         </div>
       </div>
     </div>
@@ -257,14 +253,14 @@ function splitId(id: string): [string, string] {
 
 const demoCard = (instrument: 'guitar' | 'ukulele'): ShelfCard => ({
   id: 'demo:twinkle',
-  title: T.demo,
+  title: demoSheet(instrument).title,
   status: 'new',
   source: 'demo',
   kind: 'chords',
   last: null,
   pinnedAt: null,
   facts: [],
-  say: instrument === 'ukulele' ? { text: T.demoLyric } : undefined,
+  say: demoSheet(instrument).say,
   carry: null,
   href: DEMO_HREF,
 });
@@ -289,17 +285,18 @@ function useTabFiles(): { files: TabFileMeta[] | null; reload: () => Promise<voi
 
 /** 和弦跟彈：吉他跟 TAB 一樣大；烏克麗麗是主要的一張（排版在 chordLibrary.css） */
 function ChordPath({ instrument, demoSummary }: { instrument: 'guitar' | 'ukulele'; demoSummary: SourceSummary | undefined }) {
+  const T = useMessages(chordHubMessages);
   return (
     <section className="hub-path chord-demo" aria-labelledby="chord-play-title" data-testid="practice-path-chords">
-      <h2 id="chord-play-title">{T.chords.title}</h2>
-      <p>{T.chords.text[instrument]}</p>
+      <h2 id="chord-play-title">{T.chordsTitle}</h2>
+      <p>{T.chordsText[instrument]}</p>
       <PracticeLine summary={demoSummary} />
       <div className="hub-path-actions">
         <Link to={DEMO_HREF} className="btn">
-          {T.chords.demo}
+          {T.chordsDemo}
         </Link>
-        <Link to={listenHref(DEMO_HREF)} className="btn" aria-label={T.chords.listenDemo}>
-          <Icon name="headphones" /> {T.chords.listen}
+        <Link to={listenHref(DEMO_HREF)} className="btn" aria-label={T.listenDemo(demoSheet(instrument).title)}>
+          <Icon name="headphones" /> {T.listen}
         </Link>
       </div>
     </section>
@@ -307,16 +304,17 @@ function ChordPath({ instrument, demoSummary }: { instrument: 'guitar' | 'ukulel
 }
 
 function TabPath({ instrument }: { instrument: 'guitar' | 'ukulele' }) {
+  const T = useMessages(chordHubMessages);
   return (
     <section className="hub-path" aria-labelledby="tab-path-title" data-testid="practice-path-tab">
-      <h2 id="tab-path-title">{T.tab.title}</h2>
-      <p>{T.tab.text[instrument]}</p>
+      <h2 id="tab-path-title">{T.tabTitle}</h2>
+      <p>{T.tabText[instrument]}</p>
       <div className="hub-path-actions">
         <Link to={TAB_DEMO_HREF} className="btn">
-          {T.tab.demo}
+          {T.tabDemo}
         </Link>
         <Link to="/tab" className="btn">
-          {T.tab.open}
+          {T.tabOpen}
         </Link>
       </div>
     </section>
@@ -325,13 +323,14 @@ function TabPath({ instrument }: { instrument: 'guitar' | 'ukulele' }) {
 
 /** 小練習（/drills）：不用先選歌，兩分鐘練刷法或指板 */
 function DrillsCard({ instrument }: { instrument: 'guitar' | 'ukulele' }) {
+  const T = useMessages(chordHubMessages);
   return (
     <section className="hub-path" aria-labelledby="drills-title" data-testid="practice-path-drills">
-      <h2 id="drills-title">{T.drills.title}</h2>
-      <p>{T.drills.text[instrument]}</p>
+      <h2 id="drills-title">{T.drillsTitle}</h2>
+      <p>{T.drillsText[instrument]}</p>
       <div className="hub-path-actions">
         <Link to="/drills" className="btn">
-          {T.drills.go}
+          {T.drillsGo}
         </Link>
       </div>
     </section>

@@ -17,7 +17,7 @@ export default defineConfig({
   retries: CI ? 2 : 0,
   workers: 1,
   reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report/pwa' }]],
-  use: { baseURL: BASE_URL, headless: true, trace: 'on-first-retry' },
+  use: { baseURL: BASE_URL, headless: true, locale: 'zh-TW', trace: 'on-first-retry' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
     command: 'node dist/index.js',

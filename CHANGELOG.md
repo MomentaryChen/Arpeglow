@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **English interface, first part (not switched on yet).** The header, footer, instrument switcher and tuner are translated; the other pages follow in later changes. Until then everyone sees the site in Traditional Chinese, whatever the browser's language, and only `?lang=en` in an address shows English, until the tab is closed.
+  - `LOCALE_ROLLOUT` in `web/src/i18n/rollout.ts` switches it on: a first visit then follows the browser's language, and a language menu in the footer changes it without reloading the page and stores the choice (`yt2midi.locale`).
+  - Dates and numbers follow the interface language, in the parts that already share `web/src/format.ts`. English dates spell the month (7 Dec 2026).
+  - Chinese visitors download no English text. The entry grows by 1.1 kB (gzipped), within its unchanged 90 kB budget. Pages within about 2 kB of their budget get about 5% of room: `/midi` 264 → 275 kB, `/midi` with the staff 414 → 432, `/chords/play` 165 → 172, and in `/drills` note reading 253 → 264 and piano rhythm tapping 273 → 285. The notice about pages of another instrument, the fallback instrument menu and the 「換一首」 (change song) list of chord play-along are now downloaded separately.
+  - Text is kept in typed message catalogs, and adding a language only adds files. The conventions, the check for untranslated text and the terms are in `docs/i18n.md` and `docs/i18n-glossary.md`. `pnpm lint` counts the text that still has to move.
 - **Starter courses: 「入門課程」, a graded path of built-in songs for each instrument.** Ten piano lessons (right hand, left hand, then both), eight for guitar (five strumming, three TAB melodies) and seven for ukulele (five sing-and-strum, two TAB melodies). They are listed in order in the piano library (`/midi`) and on the guitar and ukulele practice page (`/chords`), with the finished lessons and the next one marked. No lesson is locked.
   - Lessons open in the normal practice pages (`/midi?lesson=<id>`, `/tab?lesson=<id>`, `/chords/play?lesson=<id>`), so wait and rhythm modes, looping, fingering and practice scores work as with any song.
   - A lesson is done after one judged run from start to finish: 80% accuracy in wait mode, 70% on time in rhythm mode, or 60% of chord changes on time with the microphone. Any speed counts. Piano runs with the on-screen or computer keyboard are trials and do not count.
@@ -54,7 +59,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Chord sheets, TAB files and lessons can be pinned too. These pins stay on this device (`yt2midi.shelfPins`).
   - `/midi` no longer opens the most recent song in the background when the library is shown, so just looking at the library no longer changes when a song was last opened.
   - On `/chords`, 「試聽」 (listen), 「編輯」 (edit) and 「刪除」 (delete) of a chord sheet are behind the 「⋯」 button on its card, and the demo, TAB and drill cards moved below the songs.
-  - `/midi` downloads about 12 kB more (gzipped); its size budgets go from 264 to 273 kB, and from 414 to 423 kB with the staff.
+  - `/midi` downloads about 12 kB more (gzipped).
   - Swiping was tested with simulated touch in Chromium only, not on a real phone or tablet or in Safari.
 - CI does not run for changes to documentation only.
 - **Pages download less JavaScript.** Sizes are gzipped and include the entry.

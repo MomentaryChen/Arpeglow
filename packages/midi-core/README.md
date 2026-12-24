@@ -17,6 +17,8 @@ Imported per module, e.g. `import { Practice } from '@arpeglow/midi-core/practic
 | Module | Contents |
 | --- | --- |
 | `note` | The `Note` type |
+| `i18n`, `i18nPseudo` | Interface languages: locale list, typed message catalogs, loading and switching; the generated test locale. See [docs/i18n.md](../../docs/i18n.md) |
+| `music/messages` | Words shared by the web and mobile interfaces: instruments, judgements, modes, notes, beats |
 | `timing` | Tempo, meter and key (`Timing`), seconds ↔ beats |
 | `score` | Quantising and hand splitting for the staff and full score |
 | `tempo` | Tempo and beat-phase detection from note onsets |

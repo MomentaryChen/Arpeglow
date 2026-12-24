@@ -1,7 +1,8 @@
 import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { agoText, goText, kindText, OpenCard, RowButton, SongTitle, Status, whereText, type ShelfCard, type ShelfInstrument } from './cardParts';
 import { keyTarget, smooth, useRowDrag } from './rowScroll';
-import { shelfText as T } from './shelfText';
+import { useMessages } from '../../i18n';
+import { songShelfMessages } from './messages';
 
 const PHONE = '(max-width: 600px)';
 /** 最上面那張佔多寬；吉他的第二張（另一種）要露得多，所以窄一點 */
@@ -15,6 +16,7 @@ const FRONT = { piano: 0.56, guitar: 0.47, ukulele: 0.6 };
  * 這樣觸控、觸控板、snap 都是瀏覽器原生的。
  */
 export function SongPile({ cards, instrument, nextId }: { cards: ShelfCard[]; instrument: ShelfInstrument; nextId?: string }) {
+  const T = useMessages(songShelfMessages);
   const boxRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLUListElement>(null);
   const n = cards.length;
@@ -121,8 +123,8 @@ export function SongPile({ cards, instrument, nextId }: { cards: ShelfCard[]; in
           <ul className="shelf-stage" ref={stageRef}>
             {cards.map((c, i) => {
               const isNext = c.id === nextId;
-              const where = whereText(c, instrument, isNext);
-              const ago = agoText(c);
+              const where = whereText(T, c, instrument, isNext);
+              const ago = agoText(T, c);
               return (
                 <li key={c.id} className="shelf-sheet" data-id={c.id}>
                   <OpenCard
@@ -130,12 +132,12 @@ export function SongPile({ cards, instrument, nextId }: { cards: ShelfCard[]; in
                     carry
                     tabIndex={i === front ? 0 : -1}
                     testId={i === front ? 'continue-song' : undefined}
-                    label={T.cardLabel(c.title, [goText(c, isNext), where.text, kindText(c), T.group[c.status], ago])}
+                    label={T.cardLabel(c.title, [goText(T, c, isNext), where.text, kindText(T, c), T.group[c.status], ago].filter(Boolean))}
                   >
                     <span className="shelf-back" />
                     <span className="shelf-face">
                       <span className="shelf-meta">
-                        <b>{kindText(c)}</b>
+                        <b>{kindText(T, c)}</b>
                         <Status status={c.status} />
                         {c.best !== undefined && <span className="shelf-best">{T.best(c.best)}</span>}
                         <span>{ago}</span>
@@ -146,11 +148,11 @@ export function SongPile({ cards, instrument, nextId }: { cards: ShelfCard[]; in
                       </span>
                       <span className="shelf-foot">
                         <span className={`shelf-where${where.here ? ' here' : ''}`}>{where.text}</span>
-                        <span className="shelf-go">{goText(c, isNext)}</span>
+                        <span className="shelf-go">{goText(T, c, isNext)}</span>
                       </span>
                     </span>
                     <span className="shelf-queue">
-                      <span className="shelf-queue-kind">{kindText(c)}</span>
+                      <span className="shelf-queue-kind">{kindText(T, c)}</span>
                       <SongTitle card={c} max={instrument === 'guitar' ? 60 : 44} min={20} />
                       <span className="shelf-queue-foot">
                         <b className={where.here ? 'here' : undefined}>{where.text}</b>

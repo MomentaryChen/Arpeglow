@@ -13,17 +13,21 @@ import { DEFAULT_TEMPO } from './playAlong';
 
 export type FindingKind = 'quality' | 'invalid' | 'repeat' | 'beats' | 'key' | 'tempo' | 'sections';
 
-export interface Finding {
+interface FindingBase {
   /** 同一份譜裡不重複，當 React key 用 */
   id: string;
-  kind: FindingKind;
   level: 'check' | 'hint';
   /** 在原文的哪裡；整份譜的事就沒有 */
   place?: { lineNo: number; start: number; end: number };
-  title: string;
-  detail: string;
   fix?: { label: string; edits: TextEdit[] };
 }
+
+/**
+ * 只給代碼和參數，畫面上的文字由介面依語言決定（docs/i18n.md「Codes and parameters」）。
+ * 目前只有 tempo 改好；其他種類還帶著中文的 title / detail，之後一種一種搬
+ */
+export type Finding = FindingBase &
+  ({ kind: 'tempo'; params: { bpm: number } } | { kind: Exclude<FindingKind, 'tempo'>; title: string; detail: string });
 
 export interface SheetCheck {
   findings: Finding[];
@@ -259,8 +263,7 @@ function missingInfo(text: string, { sheet, tokens }: TokenizedSheet, guess: Key
       id: 'tempo',
       kind: 'tempo',
       level: 'hint',
-      title: '沒有寫速度',
-      detail: `跟彈會先用每分鐘 ${DEFAULT_TEMPO} 拍，練習時可以調。知道的話加一行，例如 {tempo: 72}。`,
+      params: { bpm: DEFAULT_TEMPO },
     });
   }
   if (valid.length >= LONG_SHEET) {

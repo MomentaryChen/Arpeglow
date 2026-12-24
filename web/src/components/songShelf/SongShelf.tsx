@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { carryQueue, groupShelf, type ShelfBy } from '@arpeglow/midi-core/songShelf';
 import { type ShelfCard, type ShelfInstrument } from './cardParts';
 import { smooth } from './rowScroll';
-import { shelfText as T } from './shelfText';
+import { useMessages } from '../../i18n';
+import { songShelfMessages } from './messages';
 import { SongPile } from './SongPile';
 import { SongStrip, type StripActions } from './SongStrip';
 import './songShelf.css';
@@ -31,6 +32,7 @@ interface Props extends StripActions {
 
 /** 選歌：「接著練」一疊譜，和「全部」一條譜。三種樂器共用，內容由各頁給 */
 export function SongShelf({ instrument, cards, nextId, firstId, filterable, actions, onPin, onRemove }: Props) {
+  const T = useMessages(songShelfMessages);
   const [by, setBy] = useState<ShelfBy>(PLAN[instrument][0]);
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState(-1);

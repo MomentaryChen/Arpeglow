@@ -347,7 +347,7 @@ export function PrivacyPage({ config }: { config: SiteConfig }) {
         </li>
         <li>
           <strong>樂器與顯示、播放設定</strong>：你彈的樂器（鋼琴、吉他、烏克麗麗，<code>yt2midi.instrument</code>）只在你選擇樂器或在「你彈什麼？」按下「先不用」時記下；同意本政策之後，進站的使用紀錄會一併記下當時選的樂器，搜尋的使用紀錄記下那次搜尋用的樂器（見第 2 條）。「換樂器再找」不會改變你選的樂器，也不會另外存任何設定。
-          顯示主題（深色／淺色，<code>yt2midi.theme</code>）只在你按下主題切換按鈕時記下。其他設定也只為了記住你的偏好：
+          顯示主題（深色／淺色，<code>yt2midi.theme</code>）只在你按下主題切換按鈕時記下；介面語言（<code>yt2midi.locale</code>）只在你從頁尾選語言，或打開帶有 <code>?lang=</code> 的連結時記下。其他設定也只為了記住你的偏好：
           顯示方式（瀑布、五線譜、卷簾，<code>yt2midi.previewViews</code>）、速度、移調、音量、節拍器、預備拍、試聽聽哪隻手、譜面與鍵盤的縮放與瀑布速度（
           <code>yt2midi.playbackRate</code>、<code>yt2midi.transpose</code>、<code>yt2midi.volume</code>、<code>yt2midi.metronome</code>、
           <code>yt2midi.countIn</code>、<code>yt2midi.listenHand</code>、<code>yt2midi.stageZoom</code>、<code>yt2midi.fallSpeed</code>）、

@@ -16,8 +16,9 @@ import { LESSON_SONG_KEYS } from '@arpeglow/midi-core/courseSongKeys';
 import { demoChordSong } from '@arpeglow/midi-core/demoChordSongs';
 import { DEMO_SONG_KEY, DEMO_TITLE } from '@arpeglow/midi-core/demoSongKey';
 import { chordSpotKey, parseWeakSpots, weakestSpot, type WeakSpots } from '@arpeglow/midi-core/practiceFocus';
-import { formatEdited, summarize } from '@arpeglow/midi-core/sheetText';
+import { summarize } from '@arpeglow/midi-core/sheetText';
 import { hashBytes } from '@arpeglow/midi-core/songKey';
+import { instrumentName } from '@arpeglow/midi-core/music/messages';
 import type { SongMeta } from '@arpeglow/midi-core/songLibrary';
 import { carryOn, familiarity, type PracticeTrace } from '@arpeglow/midi-core/songShelf';
 import type { ShelfCard } from '../components/songShelf/cardParts';
@@ -30,7 +31,9 @@ import type { TabFileMeta } from '../tab/tabFiles';
 import { fmtTime } from '../transcribe/fmtTime';
 import { groupRhythmScores, loadRhythmScores, onTimeRate, scoresFor } from '../transcribe/rhythmScores';
 import { groupWaitScores, isFullRun, loadWaitScores } from '../transcribe/waitScores';
-import { hubText as T } from './chordHubText';
+import { formatDay } from '../format';
+import { useMessages } from '../i18n';
+import { chordHubMessages } from './chordHub.messages';
 import { sourceKey, type PracticeSession } from './practiceRecords';
 
 type Kind = 'guitar' | 'ukulele';
@@ -104,9 +107,26 @@ function firstLyric(text: string): string {
 }
 
 /** 譜上的一行：烏克麗麗是歌本，寫第一句歌詞；吉他（和沒有歌詞的譜）寫用到的和弦 */
-function sayOf(kind: Kind, text: string, chords: readonly string[]): ShelfCard['say'] {
+function sayOf(kind: Kind, text: string, chords: readonly string[], none: string): ShelfCard['say'] {
   const lyric = kind === 'ukulele' ? firstLyric(text) : '';
-  return lyric ? { text: lyric } : { text: chords.length ? chords.join(' ') : T.noChords, chords: true };
+  return lyric ? { text: lyric } : { text: chords.length ? chords.join(' ') : none, chords: true };
+}
+
+/** 多久以前編輯的（跟 formatEdited 一樣的分法），文字在 chordHub.messages */
+function editedAgo(ts: number): ['now' | 'minute' | 'hour' | 'yesterday' | 'day' | 'date', number, string] {
+  const sec = Math.max(0, Math.round((Date.now() - ts) / 1000));
+  if (sec < 60) return ['now', 0, ''];
+  if (sec < 3600) return ['minute', Math.floor(sec / 60), ''];
+  if (sec < 86400) return ['hour', Math.floor(sec / 3600), ''];
+  if (sec < 2 * 86400) return ['yesterday', 1, ''];
+  if (sec < 7 * 86400) return ['day', Math.floor(sec / 86400), ''];
+  return ['date', 0, formatDay(ts)];
+}
+
+/** 示範的和弦譜（小星星），空的練習頁用 */
+export function demoSheet(kind: Kind) {
+  const demo = demoChordSong('twinkle')!;
+  return { title: demo.title, say: kind === 'ukulele' ? { text: firstLyric(demo.sheet) } : undefined };
 }
 
 const plain = (name: string) => name.replace(/\.(mid|midi|gp\d?|gpx|musicxml|xml|mxl)$/i, '');
@@ -130,6 +150,7 @@ export interface ShelfInput {
 
 /** cards：null = 還在讀。started：有自己的譜、或練過什麼（沒有就顯示空的練習頁） */
 export function useStringShelf({ kind: site, sheets, tabFiles, songs, songsReady, sessions, pins }: ShelfInput) {
+  const T = useMessages(chordHubMessages);
   const kind = site ?? 'guitar';
   const raw = useStored(WEAK_SPOTS_KEY);
   const synced = useCloudSynced();
@@ -180,7 +201,7 @@ export function useStringShelf({ kind: site, sheets, tabFiles, songs, songsReady
       const { meta, chords: names } = summarize(s.text);
       const title = s.title || T.untitled;
       const href = `/chords/play?id=${enc(s.id)}`;
-      const facts = [meta.key && T.key(meta.key), meta.capo && T.capo(meta.capo), meta.tempo && T.bpm(meta.tempo), s.instrument && s.instrument !== site && T.madeFor[s.instrument]];
+      const facts = [meta.key && T.key(meta.key), meta.capo && T.capo(meta.capo), meta.tempo && T.bpm(meta.tempo), s.instrument && s.instrument !== site && T.madeFor(instrumentName(s.instrument))];
       return {
         id,
         title,
@@ -188,12 +209,12 @@ export function useStringShelf({ kind: site, sheets, tabFiles, songs, songsReady
         kind: 'chords',
         pinnedAt: pinnedAt(id),
         facts: facts.filter((x): x is string => !!x),
-        say: sayOf(kind, s.text, names),
-        idle: T.edited(formatEdited(s.updatedAt)),
+        say: sayOf(kind, s.text, names, T.noChords),
+        idle: T.edited(...editedAgo(s.updatedAt)),
         ...chordCard(chords.get(id), href),
         tools: [
-          { text: T.tools.listen, label: T.listenTo(title), href: `${href}&listen=1` },
-          { text: T.tools.edit, label: T.editSheet(title), href: `/chords/edit?id=${enc(s.id)}` },
+          { text: T.listen, label: T.listenTo(title), href: `${href}&listen=1` },
+          { text: T.edit, label: T.editSheet(title), href: `/chords/edit?id=${enc(s.id)}` },
         ],
         removeLabel: T.removeSheet(title),
         testId: 'sheet-item',
@@ -243,7 +264,7 @@ export function useStringShelf({ kind: site, sheets, tabFiles, songs, songsReady
         pinnedAt: pinnedAt(`lesson:${l.id}`),
       };
       if (chord) {
-        out.push({ ...base, kind: 'chords', facts: [], say: sayOf(kind, l.sheet, l.chords), ...chordCard(r, lessonHref(l)) });
+        out.push({ ...base, kind: 'chords', facts: [], say: sayOf(kind, l.sheet, l.chords, T.noChords), ...chordCard(r, lessonHref(l)) });
       } else {
         // /tab 的課不認得 ?section=：只打開整首
         out.push({ ...base, kind: 'tab', facts: [], last: lastOf(r), ...tabCard(r, lessonHref(l)), carry: null, carryHref: undefined });
@@ -253,12 +274,12 @@ export function useStringShelf({ kind: site, sheets, tabFiles, songs, songsReady
     for (const [key, r] of chords) {
       const demo = key.startsWith('demo:') && !lessonIds.has(key) ? demoChordSong(key.slice(5)) : undefined;
       if (!demo) continue;
-      out.push({ id: key, title: demo.title, source: 'demo', kind: 'chords', pinnedAt: pinnedAt(key), facts: [], say: sayOf(kind, demo.sheet, summarize(demo.sheet).chords), ...chordCard(r, `/chords/play?demo=${enc(demo.id)}`) });
+      out.push({ id: key, title: demo.title, source: 'demo', kind: 'chords', pinnedAt: pinnedAt(key), facts: [], say: sayOf(kind, demo.sheet, summarize(demo.sheet).chords, T.noChords), ...chordCard(r, `/chords/play?demo=${enc(demo.id)}`) });
     }
     const tabDemo = tabs.records.get(DEMO_SONG_KEY);
     if (tabDemo) out.push({ id: 'demo:tab', title: DEMO_TITLE, source: 'demo', kind: 'tab', last: lastOf(tabDemo), pinnedAt: pinnedAt('demo:tab'), facts: [], ...tabCard(tabDemo, '/tab?demo=1') });
     return out;
-  }, [sheets, tabFiles, sessions, tabs, kind, site, weak, pins, synced, lessons, done]);
+  }, [T, sheets, tabFiles, sessions, tabs, kind, site, weak, pins, synced, lessons, done]);
 
   return { cards, nextId: nextId && `lesson:${nextId}`, started: !!cards?.some((c) => c.last !== null || c.source !== 'lesson') };
 }

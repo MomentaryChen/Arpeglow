@@ -48,7 +48,7 @@ pnpm workspaces:
 | `packages/midi-core/` | `@arpeglow/midi-core`: the DOM-free MIDI and practice logic (practice, rhythm judging, score, timing, tempo, recording, MIDI export / parsing / output scheduling, song keys, MIDI message parsing and device hub, "my songs" logic, chord sheets and shapes, tunings, string arrangement, the TAB game score and light-trail layout). Pure TypeScript with no browser APIs, type-checked without the DOM library, so it can be shared by the web app and the mobile app in development. See [its README](packages/midi-core/README.md) |
 | `server/` | The Fastify backend: YouTube search, caching, usage tracking, practice scores, admin API, migrations |
 | `infra/` | Dockerfile and Docker Compose files for deployment and local PostgreSQL |
-| `docs/` | Design notes (`docs/admin-design.md`, `docs/account-sync-design.md`, `docs/mobile-version.md`, `docs/oauth-setup.md`), backup and restore runbooks (`docs/runbooks/`), research notes (`docs/research/`), the design archive (`docs/design/`) and the introduction page's demo clips (`docs/demo/`) |
+| `docs/` | Design notes (`docs/admin-design.md`, `docs/account-sync-design.md`, `docs/mobile-version.md`, `docs/oauth-setup.md`), the interface language guide and glossary (`docs/i18n.md`, `docs/i18n-glossary.md`), backup and restore runbooks (`docs/runbooks/`), research notes (`docs/research/`), the design archive (`docs/design/`) and the introduction page's demo clips (`docs/demo/`) |
 
 ## Why Node.js for the backend
 
@@ -92,9 +92,16 @@ Open http://localhost:5173 during development. Vite proxies `/api` to the backen
 | `pnpm db:up` / `pnpm db:down` | Start or stop the local development PostgreSQL |
 | `pnpm db:psql` | Open psql on the database |
 | `pnpm test` | Run all tests (shared package, backend and frontend); needs no YouTube API key or database |
-| `pnpm lint` | Run ESLint over `web`, `server`, `mobile` and the shared packages (`eslint.config.js`). Correctness rules only, no formatting; errors fail CI, `react-hooks/exhaustive-deps` is a warning |
+| `pnpm lint` | Run ESLint over `web`, `server`, `mobile` and the shared packages (`eslint.config.js`). Correctness rules only, no formatting; errors fail CI, `react-hooks/exhaustive-deps` is a warning. Interface text that is not in a message catalog yet is counted per area |
+| `pnpm lint:i18n <path>` | List the lines whose text still has to move to a message catalog ([docs/i18n.md](docs/i18n.md)) |
 | `pnpm --filter ./packages/midi-core test` / `pnpm --filter ./server test` / `pnpm --filter ./web test` | Run the shared package, backend or frontend tests only |
 | `pnpm --filter ./web size` | After a build: list every chunk and fail when the entry (90 kB) or a main page downloads more gzipped JavaScript than its budget. The budgets are in `web/scripts/check-bundle-size.mjs`; CI runs this |
+
+### Interface languages
+
+The interface is being translated from Traditional Chinese to English. So far the header, footer and tuner are in both languages. Until every page is, visitors always get Chinese; add `?lang=en` to an address to preview English in that tab (`?lang=zh-TW` goes back). `LOCALE_ROLLOUT` in `web/src/i18n/rollout.ts` turns on following the browser's language and the language menu in the footer.
+
+Text lives in typed message catalogs next to the code (`messages.zh-TW.ts`, `messages.en.ts`); a missing translation is a type error. Only the chosen language is downloaded. [docs/i18n.md](docs/i18n.md) explains how to write text, find what is not translated and add a language, and [docs/i18n-glossary.md](docs/i18n-glossary.md) lists the terms.
 
 ### End-to-end UI tests (Playwright)
 

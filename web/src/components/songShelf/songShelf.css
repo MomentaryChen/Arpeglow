@@ -183,7 +183,7 @@
 }
 @media (max-width: 600px) {
   .shelf { --gut: 16px; --divw: 44px; --cardh: 250px; --pileh: 252px; font-size: 16px; }
-  .shelf[data-inst='ukulele'] { --pileh: 270px; }
+  .shelf:is([data-inst='guitar'], [data-inst='ukulele']) { --pileh: 270px; }
   .shelf h2 { font-size: 22px; line-height: 40px; }
   .shelf-head { padding-top: 2px; }
   /* 單手拿著：頁面動作放在拇指搆得到的下緣。頁尾多留一條，不會被蓋住 */
