@@ -3,6 +3,9 @@ import { midiHub } from './midiAccess';
 import { fmtTime } from './fmtTime';
 import { Recorder, type Recording } from '@arpeglow/midi-core/recording';
 import { Icon } from '../components/Icon';
+import { musicMessages } from '@arpeglow/midi-core/music/messages';
+import { useMessages } from '../i18n';
+import { midiRecorderMessages } from './midiRecorder.messages';
 
 interface Props {
   /** 錄完（至少一個音）時呼叫 */
@@ -15,6 +18,8 @@ interface Props {
 
 /** 錄下實體琴的彈奏：開始 / 停止，錄完交給呼叫端預覽與下載 */
 export function MidiRecorder({ onDone, onRecordingChange, replaces }: Props) {
+  const t = useMessages(midiRecorderMessages);
+  const music = useMessages(musicMessages);
   const [recording, setRecording] = useState(false);
   /** 從第一個音開始的錄音長度（檔案實際的長度） */
   const [elapsed, setElapsed] = useState(0);
@@ -73,38 +78,38 @@ export function MidiRecorder({ onDone, onRecordingChange, replaces }: Props) {
         <>
           {/* key 不同 = 換成另一顆按鈕，焦點不會留在上面，按空白鍵 / Enter 不會意外停止錄音 */}
           <button key="stop" className="btn rec-btn on" onClick={stop}>
-            <Icon name="stop" size={16} /> 停止錄音
+            <Icon name="stop" size={16} /> {t.stop}
           </button>
           <span className="rec-status" role="status" aria-live="polite">
             <span className="rec-dot" aria-hidden />
             {waiting ? (
               <>
-                <strong>準備錄音</strong>
-                <span className="rec-wait">開始彈吧，從第一個音開始計時</span>
+                <strong>{t.ready}</strong>
+                <span className="rec-wait">{t.readyHint}</span>
               </>
             ) : (
               <>
-                <strong>錄音中</strong>
+                <strong>{t.recording}</strong>
                 <span className="rec-clock">{fmtTime(elapsed)}</span>
                 <span key={pulse} className="rec-count">
-                  {count} 個音
+                  {music.notes(count)}
                 </span>
               </>
             )}
           </span>
-          <span className="muted small rec-hint">聽不到自己彈的音？確認上方「用電腦的鋼琴音色發聲」有勾選。</span>
+          <span className="muted small rec-hint">{t.silentHint}</span>
         </>
       ) : (
         <>
           <button key="start" className="btn rec-btn" onClick={start}>
-            <Icon name="record" size={16} /> 錄下我的彈奏
+            <Icon name="record" size={16} /> {t.start}
           </button>
           <span className="muted small">
-            力度與延音踏板都會錄下來，錄完可以在這裡播放、看譜，並下載 .mid{replaces && '；會取代目前載入的曲子'}。
+            {t.hint(replaces)}
           </span>
         </>
       )}
-      {empty && <span className="muted small">沒有錄到任何音。</span>}
+      {empty && <span className="muted small">{t.empty}</span>}
     </div>
   );
 }

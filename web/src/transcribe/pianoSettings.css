@@ -24,11 +24,11 @@
 .pf-settings .pf-row-end { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px 16px; }
 .pf-settings .pf-input-now { font-size: 17px; }
 
-/* 開關：滑塊加「開／關」字，不只靠顏色。整列都能點 */
+/* 開關：滑塊加「開／關」字（PianoSettings.tsx 給的 --pf-on、--pf-off），不只靠顏色。整列都能點 */
 .pf-page .pf-settings input[type='checkbox'] { appearance: none; position: relative; z-index: 1; flex: none; width: 68px; height: 44px; margin: 0; background: none; cursor: pointer; }
-.pf-page .pf-settings input[type='checkbox']::before { content: '關'; position: absolute; inset: 6px 0; box-sizing: border-box; padding: 0 9px; border: 2px solid var(--sc-rule); background: var(--sc-paper); color: var(--sc-ink); font-size: 14px; font-weight: 700; line-height: 28px; text-align: right; }
+.pf-page .pf-settings input[type='checkbox']::before { content: var(--pf-off); position: absolute; inset: 6px 0; box-sizing: border-box; padding: 0 9px; border: 2px solid var(--sc-rule); background: var(--sc-paper); color: var(--sc-ink); font-size: 14px; font-weight: 700; line-height: 28px; text-align: right; }
 .pf-page .pf-settings input[type='checkbox']::after { content: ''; position: absolute; top: 11px; left: 5px; width: 26px; height: 22px; background: var(--sc-ink2); transition: transform 0.12s; }
-.pf-page .pf-settings input[type='checkbox']:checked::before { content: '開'; border-color: var(--sc-inst); background: var(--sc-inst); color: var(--sc-onhead); text-align: left; }
+.pf-page .pf-settings input[type='checkbox']:checked::before { content: var(--pf-on); border-color: var(--sc-inst); background: var(--sc-inst); color: var(--sc-onhead); text-align: left; }
 .pf-page .pf-settings input[type='checkbox']:checked::after { transform: translateX(32px); background: var(--sc-onhead); }
 .pf-settings .pf-row-check label { cursor: pointer; }
 .pf-settings .pf-row-check label::after { content: ''; position: absolute; inset: 0; }
@@ -136,6 +136,9 @@
   .pf-settings .pf-rows { padding: 4px 16px 20px; }
   .pf-settings .pf-row:has(> .pf-seg) { flex-wrap: wrap; }
   .pf-settings .pf-row:has(> .pf-seg) > .pf-row-text { flex: 1 1 100%; }
+  /* 現在用：英文的輸入名稱比較長，說明剩不到 80px 時按鈕換到下一行（中文放得下，不變） */
+  .pf-settings .pf-row:has(> .pf-row-end) { flex-wrap: wrap; }
+  .pf-settings .pf-row:has(> .pf-row-end) > .pf-row-text { flex: 1 1 80px; }
   /* 延遲的說明很長：放到按鈕下面自己一行 */
   .pf-page .pf-settings .rhythm-latency .small:not(.calibration-status) { order: 1; flex: 1 1 100%; text-align: left; }
   .pf-page .pf-settings .calibration-status { order: 2; }

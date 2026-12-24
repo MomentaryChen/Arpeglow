@@ -9,8 +9,11 @@ import { connectMidi, midiHub } from './midiAccess';
 import { InputLight, PianoInputChooser } from './PianoInputSetup';
 import { loadPianoInput, savePianoInput, webMidiAvailable, type PianoInput } from './pianoInput';
 import { PianoKeyboard } from './PianoKeyboard';
-import { parseMidiBytes, readMidiFile, type ParsedMidi } from '@arpeglow/midi-core/midiFile';
+import { MidiFileError, midiFileErrorText, parseMidiBytes, readMidiFile, type ParsedMidi } from '@arpeglow/midi-core/midiFile';
 import { fmtTime } from './fmtTime';
+import { formatNumber } from '../format';
+import { getMessages, rich, useMessages } from '../i18n';
+import { midiPreviewPageMessages } from './midiPreviewPage.messages';
 import { MidiPreview } from './MidiPreview';
 import { MidiRecorder } from './MidiRecorder';
 import { useSongList } from './MySongs';
@@ -22,11 +25,13 @@ import './pianoFlow.css';
 import { transposeNotes } from '@arpeglow/midi-core/playback'; // pragma: allowlist secret
 import { loadTranspose } from './transportPrefs';
 import { applySustain, encodeRecording, type Recording } from '@arpeglow/midi-core/recording';
+import { instrumentName } from '@arpeglow/midi-core/music/messages';
 import { hashBytes, notesSongKey } from '@arpeglow/midi-core/songKey';
 import { MAX_SONGS, type SaveInput, type SongMeta } from '@arpeglow/midi-core/songLibrary';
 import { notifySongsChanged, songLibrary } from './songStore';
 import { detectTempo } from '@arpeglow/midi-core/tempo';
 import { assumedTiming } from '@arpeglow/midi-core/timing';
+import { demoTitle } from '@arpeglow/midi-core/demoSong.messages'; // pragma: allowlist secret
 import { DEMO_NAME, demoMidiBytes } from '@arpeglow/midi-core/demoSong'; // pragma: allowlist secret
 import { lessonById, lessonNumber, type Lesson } from '@arpeglow/midi-core/course';
 import { lessonSong } from '@arpeglow/midi-core/courseNotation';
@@ -60,7 +65,7 @@ interface Loaded extends ParsedMidi {
 /** 錄音的檔名：Arpeglow-錄音-20261207-1530 */
 function recordingName(d = new Date()): string {
   const p = (n: number) => String(n).padStart(2, '0');
-  return `Arpeglow-錄音-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
+  return getMessages(midiPreviewPageMessages).recordingName(`${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`);
 }
 
 /**
@@ -82,8 +87,12 @@ function fromRecording(rec: Recording, bpm: number, name: string): Omit<Loaded, 
 }
 
 const SONG_ICON = { file: 'file', recording: 'mic', transcription: 'headphones' } as const;
-const SONG_KIND = { file: 'MIDI 檔', recording: '我的錄音', transcription: '轉譜結果' } as const;
 const plainName = (name: string) => name.replace(/\.midi?$/i, '');
+
+/** 曲庫的訊息：存代碼，顯示時才換成文字（換語言會跟著變） */
+type Notice = 'libraryFull' | 'notSaved' | 'songGone' | 'songMissing' | 'pinFailed' | 'deleteFailed' | { openFailed: unknown };
+/** 檔案的問題用目前的語言說明；其他錯誤照原本的訊息 */
+const reasonText = (e: unknown) => (e instanceof MidiFileError ? midiFileErrorText(e.code) : (e as Error).message);
 
 const NO_NOTES: ParsedMidi['notes'] = [];
 
@@ -94,14 +103,16 @@ const NO_NOTES: ParsedMidi['notes'] = [];
  * 檔案只在瀏覽器裡，不會上傳
  */
 export default function MidiPreviewPage() {
+  const t = useMessages(midiPreviewPageMessages);
   const synced = useCloudSynced();
   const [midi, setMidi] = useState<Loaded | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  /** 開檔失敗的原因，或示範曲載入失敗 */
+  const [failure, setFailure] = useState<'demo' | { cause: unknown } | null>(null);
   const [step, setStep] = useState<PianoStep | null>(null);
   const [recording, setRecording] = useState(false);
   const seq = useRef(0);
   const { songs, available: libraryAvailable } = useSongList();
-  const [libNotice, setLibNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
   /** 用什麼彈（記在這台裝置）；null = 還沒選，第一次按學或考時先問 */
   const [input, setInput] = useState<PianoInput | null>(loadPianoInput);
   const [chooserOpen, setChooserOpen] = useState(false);
@@ -226,22 +237,22 @@ export default function MidiPreviewPage() {
       if (!lib) return;
       const r = await lib.save(input);
       if (r.status === 'full') {
-        setLibNotice(`我的曲子已經存滿 ${MAX_SONGS} 首，這首沒有存進去；刪掉一些舊的再開一次就會存。`);
+        setNotice('libraryFull');
         return;
       }
-      setLibNotice(null);
+      setNotice(null);
       setMidi((m) => (m && m.id === id ? { ...m, songKey: r.meta.key } : m));
       notifySongsChanged();
       recordOpen('song', r.meta.key, r.meta.name);
     } catch (e) {
       console.warn('[songs] save failed', e);
-      setLibNotice('這首沒有存進我的曲子（瀏覽器的儲存空間可能不足）。');
+      setNotice('notSaved');
     }
   }
 
   async function open(f: File) {
     claim();
-    setError(null);
+    setFailure(null);
     try {
       const { parsed, bytes } = await readMidiFile(f);
       const id = ++seq.current;
@@ -249,7 +260,7 @@ export default function MidiPreviewPage() {
       showSong();
       void remember(id, { name: f.name, source: 'file', bytes, noteCount: parsed.notes.length, duration: parsed.duration });
     } catch (e) {
-      setError((e as Error).message);
+      setFailure({ cause: e });
     }
   }
 
@@ -258,7 +269,7 @@ export default function MidiPreviewPage() {
     // 速度只影響 MIDI 檔裡的拍子格線（樂譜軟體的小節線），偵測不到可信的速度就用 120
     const t = detectTempo(rec.notes);
     const bpm = t?.reliable ? Math.round(t.bpm) : 120;
-    setError(null);
+    setFailure(null);
     const name = `${recordingName()}.mid`;
     const id = ++seq.current;
     const loaded = { ...fromRecording(rec, bpm, name), id };
@@ -275,7 +286,7 @@ export default function MidiPreviewPage() {
    */
   async function openSong(key: string, boot = false): Promise<boolean> {
     if (!boot) claim();
-    if (!boot) setError(null);
+    if (!boot) setFailure(null);
     try {
       const lib = await songLibrary();
       if (boot && userChose.current) return false;
@@ -284,7 +295,7 @@ export default function MidiPreviewPage() {
       if (!got) {
         if (boot) console.warn('[practice] recent song missing');
         else {
-          setLibNotice('找不到這首曲子，可能已經在別的分頁刪除了。');
+          setNotice('songGone');
           notifySongsChanged();
         }
         return false;
@@ -294,14 +305,14 @@ export default function MidiPreviewPage() {
       if (boot && userChose.current) return false;
       // 鋼琴練習頁一律用鋼琴練（吉他轉譜的曲子在吉他模式的 TAB 指彈頁開）
       setMidi({ ...base, velocityGuessed: meta.source === 'transcription', id: ++seq.current, songKey: key });
-      setLibNotice(null);
+      setNotice(null);
       notifySongsChanged();
       recordOpen('song', key, meta.name);
       showSong();
       return true;
     } catch (e) {
       console.warn('[songs] open failed', e);
-      if (!boot) setLibNotice(`無法開啟這首曲子：${(e as Error).message}`);
+      if (!boot) setNotice({ openFailed: e });
       return false;
     }
   }
@@ -312,13 +323,13 @@ export default function MidiPreviewPage() {
     try {
       const bytes = demoMidiBytes(Midi);
       const parsed = parseMidiBytes(bytes);
-      setError(null);
+      setFailure(null);
       setMidi({ ...parsed, name: DEMO_NAME, id: ++seq.current, practiceKey: hashBytes(bytes) });
-      setLibNotice(null);
+      setNotice(null);
       showSong();
     } catch (e) {
       console.warn('[practice] demo failed', e);
-      setError('示範曲載入失敗，請改開自己的 MIDI 檔。');
+      setFailure('demo');
     }
   }
 
@@ -327,8 +338,8 @@ export default function MidiPreviewPage() {
     if (lesson?.kind !== 'piano') return false;
     claim();
     const { bytes, parsed } = lessonSong(lesson, Midi);
-    setError(null);
-    setLibNotice(null);
+    setFailure(null);
+    setNotice(null);
     setMidi({ ...parsed, name: lesson.title, id: ++seq.current, practiceKey: hashBytes(bytes), lesson });
     showSong();
     return true;
@@ -349,7 +360,7 @@ export default function MidiPreviewPage() {
     }
     void (async () => {
       if ((libraryAvailable && (await openSong(want, true))) || userChose.current) return;
-      setLibNotice('找不到這首曲子：可能已經刪除，或還沒同步到這台裝置。');
+      setNotice('songMissing');
     })();
     // 只在曲庫第一次就緒時跑；openSong / loadDemo 用當下那次渲染
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -365,12 +376,12 @@ export default function MidiPreviewPage() {
       notifySongsChanged();
     } catch (e) {
       console.warn('[songs] pin failed', e);
-      setLibNotice('釘選失敗，請重新整理頁面再試一次。');
+      setNotice('pinFailed');
     }
   }
 
   async function deleteSong(song: SongMeta) {
-    if (!window.confirm(`從我的曲子刪除「${song.name}」？`)) return;
+    if (!window.confirm(t.confirmDelete(song.name))) return;
     try {
       const lib = await songLibrary();
       await lib?.remove(song.key);
@@ -379,7 +390,7 @@ export default function MidiPreviewPage() {
       notifySongsChanged();
     } catch (e) {
       console.warn('[songs] delete failed', e);
-      setLibNotice('刪除失敗，請重新整理頁面再試一次。');
+      setNotice('deleteFailed');
     }
   }
 
@@ -401,59 +412,63 @@ export default function MidiPreviewPage() {
 
   /** 打開「換一首」。歌曲頁正在試聽就先停（播放器在 MidiPreview 裡，按它自己的暫停鍵）；練習的暫停選單與成績本來就停著 */
   function openPicker(e: MouseEvent<HTMLElement>) {
-    document.querySelector<HTMLElement>('[data-testid="song-page"] .pf-song-player button[aria-label="暫停"]')?.click();
+    document.querySelector<HTMLElement>('[data-testid="song-page"] .pf-song-player button[data-playing]')?.click();
     picker.show(e);
   }
 
   function closePicker() {
-    setError(null);
-    setLibNotice(null);
+    setFailure(null);
+    setNotice(null);
     picker.close();
   }
 
+  const isDemo = midi?.name === DEMO_NAME && !midi.songKey;
   /** 「換一首」選單的清單 */
   const sections: PickerSection[] = [
     {
       id: 'demo',
-      title: '示範曲',
-      items: [{ id: 'demo', title: plainName(DEMO_NAME), detail: '內建，右手旋律加左手伴奏', icon: 'score', current: midi?.name === DEMO_NAME && !midi.songKey, onPick: () => loadDemo() }],
+      title: t.demoSongs,
+      items: [{ id: 'demo', title: plainName(demoTitle()), detail: t.demoDetail, icon: 'score', current: isDemo, onPick: () => loadDemo() }],
     },
     {
       id: 'songs',
-      title: '我的曲子',
+      title: t.mySongs,
       items: songs.map((s) => ({
         id: s.key,
         title: plainName(s.name),
-        detail: `${SONG_KIND[s.source]}・${fmtTime(s.duration)}・${s.noteCount.toLocaleString()} 個音符`,
+        detail: `${t.sources[s.source]}・${fmtTime(s.duration)}・${t.notes(s.noteCount, formatNumber(s.noteCount))}`,
         icon: SONG_ICON[s.source],
         current: midi?.songKey === s.key,
         onPick: () => openSong(s.key),
       })),
-      empty: libraryAvailable ? '開過的 MIDI 檔和錄音會留在這裡，下次點一下就能練。' : undefined,
+      empty: libraryAvailable ? t.mySongsEmpty : undefined,
     },
   ];
 
-  const title = midi ? plainName(midi.name) : '';
-  const info = midi?.lesson
-    ? `入門課程第 ${lessonNumber(midi.lesson)} 課：${midi.lesson.teaches}`
-    : midi
-    ? `${midi.notes.length.toLocaleString()} 個音符，${fmtTime(midi.duration)}${midi.recording ? `，你的錄音，速度 ${midi.recording.bpm} BPM` : `，${midi.tracks} 軌${midi.drumNotes > 0 ? `，略過鼓組 ${midi.drumNotes.toLocaleString()} 個音` : ''}`}`
-    : '';
+  const title = midi ? plainName(isDemo ? demoTitle() : midi.name) : '';
+  function infoText(m: Loaded): string {
+    if (m.lesson) return t.lessonInfo(lessonNumber(m.lesson), m.lesson.teaches);
+    const n = m.notes.length;
+    const time = fmtTime(m.duration);
+    if (m.recording) return t.recordingInfo(n, formatNumber(n), time, m.recording.bpm);
+    return t.songInfo(n, formatNumber(n), time, m.tracks, m.drumNotes, formatNumber(m.drumNotes));
+  }
+  const info = midi ? infoText(midi) : '';
+  const errorText = failure && (failure === 'demo' ? t.demoFailed : reasonText(failure.cause));
+  const noticeText =
+    notice && (typeof notice === 'object' ? t.openFailed(reasonText(notice.openFailed)) : notice === 'libraryFull' ? t.libraryFull(MAX_SONGS) : t[notice]);
 
   return (
     <div className="transcribe pf-page on-desk">
       {moved && (
-        <section className="tx-card practice-moved" role="region" aria-label="練習搬家了">
-          <p>
-            <strong>{moved === 'guitar' ? '吉他' : '烏克麗麗'}的練習搬到{moved === 'guitar' ? '吉他' : '烏克麗麗'}模式了。</strong>
-            這一頁只練鋼琴；{moved === 'guitar' ? '吉他' : '烏克麗麗'}的跟彈（指板、TAB 捲軸、示範曲和我的曲子）在「TAB 指彈」。
-          </p>
+        <section className="tx-card practice-moved" role="region" aria-label={t.movedLabel}>
+          <p>{rich(t.moved[moved === 'guitar' ? 'guitar' : 'ukulele']((text) => <strong>{text}</strong>))}</p>
           <div className="practice-moved-actions">
             <button type="button" className="btn primary" onClick={() => handleMoved(true)}>
-              換到{moved === 'guitar' ? '吉他' : '烏克麗麗'}模式，去 TAB 指彈
+              {t.movedGo(instrumentName(moved))}
             </button>
             <button type="button" className="btn" onClick={() => handleMoved(false)}>
-              知道了
+              {t.movedOk}
             </button>
           </div>
         </section>
@@ -466,8 +481,8 @@ export default function MidiPreviewPage() {
           songs={songs}
           available={libraryAvailable}
           synced={synced}
-          error={error}
-          notice={libNotice}
+          error={errorText}
+          notice={noticeText}
           onContinue={showSong}
           onDemo={() => loadDemo()}
           onOpen={(k, at) => {
@@ -487,7 +502,7 @@ export default function MidiPreviewPage() {
       )}
 
       {/* 歌曲頁上也要看得到存檔失敗之類的訊息 */}
-      {step === 'song' && !picker.open && libNotice && <p className="my-songs-notice small">{libNotice}</p>}
+      {step === 'song' && !picker.open && noticeText && <p className="my-songs-notice small">{noticeText}</p>}
 
       {step !== null && midi && (
         <LessonContext.Provider value={midi.lesson ? { lesson: midi.lesson, open: loadLesson, Run: LessonRun } : null}>
@@ -499,7 +514,7 @@ export default function MidiPreviewPage() {
           title={title}
           practiceKey={midi.practiceKey}
           pedal={midi.pedal}
-          spot={spot && (spot.song ? (midi.songKey ?? midi.lesson?.id) === spot.song : midi.name === DEMO_NAME && !midi.songKey) ? spot.at : null}
+          spot={spot && (spot.song ? (midi.songKey ?? midi.lesson?.id) === spot.song : isDemo) ? spot.at : null}
           velocityGuessed={midi.velocityGuessed}
           startScreen={{
             trial: input === 'screen',
@@ -515,12 +530,12 @@ export default function MidiPreviewPage() {
               <>
                 <button type="button" className="pf-btn" onClick={openPicker} aria-haspopup="dialog" data-testid="change-song">
                   <PianoIcon name="list" />
-                  換一首
+                  {t.changeSong}
                 </button>
                 {midi.recording && (
                   <button type="button" className="pf-btn" onClick={downloadRecording}>
                     <PianoIcon name="download" />
-                    下載 .mid
+                    {t.downloadRecording}
                   </button>
                 )}
               </>
@@ -541,7 +556,7 @@ export default function MidiPreviewPage() {
           <>
             <button type="button" className="sp-btn is-main" onClick={() => pickFile.current?.click()}>
               <Icon name="file" />
-              開 MIDI 檔
+              {t.openFile}
             </button>
             <button
               type="button"
@@ -552,7 +567,7 @@ export default function MidiPreviewPage() {
               }}
             >
               <Icon name="score" />
-              回曲庫
+              {t.toLibrary}
             </button>
             <input
               ref={pickFile}
@@ -568,15 +583,15 @@ export default function MidiPreviewPage() {
             />
           </>
         }
-        message={(error || libNotice) && <p>{error ?? libNotice}</p>}
+        message={(errorText || noticeText) && <p>{errorText ?? noticeText}</p>}
       />
 
-      <PianoDialog open={chooserOpen} onClose={cancelChooser} title="你要用什麼彈" className="pf-chooser">
+      <PianoDialog open={chooserOpen} onClose={cancelChooser} title={t.chooseInput} className="pf-chooser">
         <PianoInputChooser current={input} onChoose={chooseInput} onCancel={cancelChooser} />
       </PianoDialog>
 
       {/* 一直掛著、只切換顯示：接琴的發聲與進行中的錄音不會被拆掉 */}
-      <PianoDialog open={devicesOpen} onClose={() => setDevicesOpen(false)} title="接琴與錄音" className="pf-devices" keepMounted>
+      <PianoDialog open={devicesOpen} onClose={() => setDevicesOpen(false)} title={t.devices} className="pf-devices" keepMounted>
         <MidiDevicePanel embedded />
         <div className="midi-play-rec">
           <MidiRecorder
@@ -589,7 +604,7 @@ export default function MidiPreviewPage() {
           />
           {devicesOpen && (
             <>
-              <p className="muted small">在琴上彈、開麥克風哼一個音、用電腦鍵盤，或用滑鼠按住下面的琴鍵（可以按著滑過去），鍵盤會跟著亮。</p>
+              <p className="muted small">{t.devicesHint}</p>
               <LiveKeys>{(live) => <PianoKeyboard notes={NO_NOTES} position={0} live={live} />}</LiveKeys>
             </>
           )}

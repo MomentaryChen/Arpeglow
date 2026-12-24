@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { RHYTHM_LEVELS } from '@arpeglow/midi-core/rhythm';
 import { COACH_PASSES } from '@arpeglow/midi-core/practiceLoop';
 import { PianoTools } from './MidiDevicePanel';
@@ -9,14 +9,11 @@ import { CoachToggle } from './PracticeLoop';
 import { HandPicker, RhythmSettings } from './PracticePanel';
 import { onPianoSound, pianoSound, REVERBS, setPianoSound } from './pianoSound';
 import { PlayerPicker } from './PracticeScores';
+import { useMessages } from '../i18n';
+import { pianoSettingsMessages } from './pianoSettings.messages';
 
 export type SettingsTab = 'sound' | 'view' | 'method' | 'input';
-const TABS: { id: SettingsTab; label: string }[] = [
-  { id: 'sound', label: '聲音' },
-  { id: 'view', label: '畫面' },
-  { id: 'method', label: '練法' },
-  { id: 'input', label: '琴與麥克風' },
-];
+const TABS: SettingsTab[] = ['sound', 'view', 'method', 'input'];
 
 /** 分頁橫排的寬度（手機）。跟 pianoSettings.css 的斷點一樣 */
 const NARROW = '(max-width: 600px)';
@@ -76,25 +73,26 @@ function Step({ label, hint, value, down, up }: { label: string; hint?: string; 
 }
 
 function SoundRows({ sound }: { sound: PianoControls['sound'] }) {
+  const t = useMessages(pianoSettingsMessages);
   const outId = useId();
   const { touch, reverb } = useSyncExternalStore(onPianoSound, pianoSound);
   return (
     <>
-      <Row label="音量">
+      <Row label={t.volume}>
         <span className="pf-range">
-          <input type="range" min={0} max={1} step={0.05} value={sound.volume} aria-label="音量" onChange={(e) => sound.setVolume(Number(e.target.value))} />
+          <input type="range" min={0} max={1} step={0.05} value={sound.volume} aria-label={t.volume} onChange={(e) => sound.setVolume(Number(e.target.value))} />
           <b aria-hidden="true">{Math.round(sound.volume * 100)}%</b>
         </span>
       </Row>
-      <Check label="節拍器" hint="練習和試聽時，每一拍響一下" value={sound.metronome} />
-      <Check label="預備拍" hint="開始前先響一個小節" value={sound.countIn} />
+      <Check label={t.metronome} hint={t.metronomeHint} value={sound.metronome} />
+      <Check label={t.countIn} hint={t.countInHint} value={sound.countIn} />
       {sound.out && (
         <div className="pf-row">
           <div className="pf-row-text">
             <label className="pf-row-name" htmlFor={outId}>
-              播放音色
+              {t.output}
             </label>
-            <p className="pf-row-hint">播放的聲音從這台裝置出，還是從接上的琴出</p>
+            <p className="pf-row-hint">{t.outputHint}</p>
           </div>
           <select id={outId} value={sound.out.value} onChange={(e) => sound.out!.choose(e.target.value)}>
             {sound.out.options.map((o) => (
@@ -105,13 +103,13 @@ function SoundRows({ sound }: { sound: PianoControls['sound'] }) {
           </select>
         </div>
       )}
-      <h3 className="pf-set-head">內建鋼琴的音色</h3>
-      <Check label="觸鍵音色" hint="輕彈比較暗、重彈比較亮。關掉就只有大小聲的差別" value={{ on: touch, set: (on) => setPianoSound({ touch: on }) }} />
-      <Row label="殘響" hint="像在房間或大廳裡彈。接上的琴自己發出的聲音不會變" group>
+      <h3 className="pf-set-head">{t.builtInPiano}</h3>
+      <Check label={t.touch} hint={t.touchHint} value={{ on: touch, set: (on) => setPianoSound({ touch: on }) }} />
+      <Row label={t.reverb} hint={t.reverbHint} group>
         <span className="pf-seg">
-          {REVERBS.map(([value, text]) => (
+          {REVERBS.map((value) => (
             <button key={value} type="button" aria-pressed={reverb === value} onClick={() => setPianoSound({ reverb: value })}>
-              {text}
+              {t.reverbs[value]}
             </button>
           ))}
         </span>
@@ -126,9 +124,10 @@ function SoundRows({ sound }: { sound: PianoControls['sound'] }) {
 }
 
 function ViewRows({ view }: { view: PianoControls['view'] }) {
+  const t = useMessages(pianoSettingsMessages);
   return (
     <>
-      <Row label="練習時顯示" hint="練習的整頁畫面看什麼，下次照舊" group>
+      <Row label={t.practiceView} hint={t.practiceViewHint} group>
         <span className="pf-seg">
           {view.practiceView.options.map(([value, text]) => (
             <button key={value} type="button" aria-pressed={view.practiceView.value === value} onClick={() => view.practiceView.choose(value)}>
@@ -137,7 +136,7 @@ function ViewRows({ view }: { view: PianoControls['view'] }) {
           ))}
         </span>
       </Row>
-      <Row label="音名" hint="標在琴鍵和瀑布的音符上。移調後標實際要按的鍵" group>
+      <Row label={t.noteNames} hint={t.noteNamesHint} group>
         <span className="pf-seg">
           {view.noteNames.options.map(([value, text, label]) => (
             <button key={value} type="button" aria-pressed={view.noteNames.value === value} aria-label={label} onClick={() => view.noteNames.choose(value)}>
@@ -146,16 +145,16 @@ function ViewRows({ view }: { view: PianoControls['view'] }) {
           ))}
         </span>
       </Row>
-      <Check label="指法" hint="標建議的手指：1 拇指到 5 小指，由程式推算" value={view.fingers} />
-      <Check label="力度回饋" hint="練完後看彈得多大聲、平不平均。要用接上的琴彈，不影響成績" value={view.dynamics} />
-      <Step label="瀑布落下速度" hint="越快看得越細，越慢看得越遠。不改播放快慢" value={view.fallSpeed} down="走慢一點，看得更遠" up="走快一點，看得更細" />
+      <Check label={t.fingers} hint={t.fingersHint} value={view.fingers} />
+      <Check label={t.dynamics} hint={t.dynamicsHint} value={view.dynamics} />
+      <Step label={t.fallSpeed} hint={t.fallSpeedHint} value={view.fallSpeed} down={t.fallSlower} up={t.fallFaster} />
       <Check
-        label="簡潔特效"
-        hint={view.simpleFx.auto ? '（自動）這台裝置畫瀑布太吃力，已自動打開。關掉可換回完整特效' : '瀑布不放火花和柔光，比較順、比較省電'}
+        label={t.simpleFx}
+        hint={view.simpleFx.auto ? t.simpleFxAuto : t.simpleFxHint}
         value={view.simpleFx}
       />
-      <h3 className="pf-set-head">歌曲頁試聽</h3>
-      <Row label="試聽時顯示" hint="可以選好幾個" group>
+      <h3 className="pf-set-head">{t.songPage}</h3>
+      <Row label={t.songViews} hint={t.songViewsHint} group>
         <span className="pf-seg">
           {view.songViews.map((v) => (
             <button key={v.id} type="button" aria-pressed={v.on} onClick={v.toggle}>
@@ -164,12 +163,13 @@ function ViewRows({ view }: { view: PianoControls['view'] }) {
           ))}
         </span>
       </Row>
-      <Step label="試聽畫面大小" value={view.zoom} down="縮小" up="放大" />
+      <Step label={t.zoom} value={view.zoom} down={t.zoomOut} up={t.zoomIn} />
     </>
   );
 }
 
 function MethodRows({ controls: c, toInput }: { controls: PianoControls; toInput: () => void }) {
+  const t = useMessages(pianoSettingsMessages);
   const { practice } = c;
   const { players, calibration } = practice;
   const examRef = useRef<HTMLDivElement>(null);
@@ -200,32 +200,32 @@ function MethodRows({ controls: c, toInput }: { controls: PianoControls; toInput
       <form className="pf-row pf-row-own" onSubmit={(e) => e.preventDefault()}>
         <HandPicker state={practice} />
       </form>
-      <Step label="播放速度" hint="只改快慢，音高不變" value={c.rate} down="放慢" up="加快" />
+      <Step label={t.rate} hint={t.rateHint} value={c.rate} down={t.slower} up={t.faster} />
       <div className="pf-row pf-row-own">
         <CoachToggle loop={c.coach} />
-        <p className="pf-row-hint">循環練習時，連續 {COACH_PASSES} 輪沒錯就快 5%，彈錯一輪慢回 5%</p>
+        <p className="pf-row-hint">{t.coachHint(COACH_PASSES)}</p>
       </div>
-      <Step label="移調" hint="整首升降，五線譜的調號一起換" value={c.method.transpose} down="降一個半音" up="升一個半音" />
+      <Step label={t.transpose} hint={t.transposeHint} value={c.method.transpose} down={t.semitoneDown} up={t.semitoneUp} />
       {players.consented && players.current && (
         <div className="pf-row pf-row-own">
           <PlayerPicker players={players} />
-          <p className="pf-row-hint">好幾個人用這台時，分數分開記</p>
+          <p className="pf-row-hint">{t.playerHint}</p>
         </div>
       )}
-      <h3 className="pf-set-head">考（節奏）</h3>
+      <h3 className="pf-set-head">{t.test}</h3>
       {c.input.mic ? (
         <div className="pf-set-note">
-          <p>現在用麥克風聽，不能考：麥克風抓不準早晚。接上琴就能考，判定、伴奏和延遲也會出現在這裡。</p>
+          <p>{t.testNeedsPiano}</p>
           <button type="button" className="pf-btn" onClick={toInput}>
-            去換輸入
+            {t.toInput}
           </button>
         </div>
       ) : (
         <div className="pf-exam" ref={examRef}>
           <RhythmSettings state={practice} />
-          <p className="pf-row-hint">和拍子差 {RHYTHM_LEVELS[practice.level].toleranceMs} 毫秒以內算準</p>
-          <p className="pf-row-hint">只從這台裝置出聲，不送到接上的琴</p>
-          <p className="pf-row-hint">按鍵的時間先扣掉延遲，再跟拍子比。換了喇叭或耳機要重新校準</p>
+          <p className="pf-row-hint">{t.toleranceHint(RHYTHM_LEVELS[practice.level].toleranceMs)}</p>
+          <p className="pf-row-hint">{t.backingHint}</p>
+          <p className="pf-row-hint">{t.latencyHint}</p>
         </div>
       )}
     </>
@@ -233,32 +233,27 @@ function MethodRows({ controls: c, toInput }: { controls: PianoControls; toInput
 }
 
 function InputRows({ input }: { input: PianoControls['input'] }) {
-  const [now, hint] = input.mic
-    ? ['麥克風', '用聽的判斷彈對沒有。可以學，不能考']
-    : input.trial
-      ? ['螢幕鍵盤試玩', '可以學也可以考，不計分']
-      : input.connected
-        ? ['接上的琴', '可以學也可以考，會計分']
-        : ['還沒接上琴', '接上琴，或改用麥克風、螢幕鍵盤'];
+  const t = useMessages(pianoSettingsMessages);
+  const now = t.inputs[input.mic ? 'mic' : input.trial ? 'trial' : input.connected ? 'piano' : 'none'];
   return (
     <>
-      <Row label="現在用" hint={hint} group>
+      <Row label={t.inputNow} hint={now.hint} group>
         <span className="pf-row-end">
-          <strong className="pf-input-now">{now}</strong>
+          <strong className="pf-input-now">{now.name}</strong>
           <button type="button" className="pf-btn" onClick={input.change}>
-            換輸入
+            {t.changeInput}
           </button>
         </span>
       </Row>
-      <Row label="琴的連線" hint="選要用哪一台琴、測試按鍵，或把彈的錄下來">
+      <Row label={t.connection} hint={t.connectionHint}>
         <button type="button" className="pf-btn" onClick={input.openDevices}>
-          接琴與錄音
+          {t.devices}
         </button>
       </Row>
       {input.connected && (
         <div className="pf-row pf-row-own pf-row-tools">
           <PianoTools canMonitor />
-          <p className="pf-row-hint">用這台裝置的鋼琴音色替琴發聲。琴自己會出聲就關掉，才不會每個音聽到兩次</p>
+          <p className="pf-row-hint">{t.monitorHint}</p>
         </div>
       )}
     </>
@@ -267,6 +262,7 @@ function InputRows({ input }: { input: PianoControls['input'] }) {
 
 /** 練習設定：聲音、畫面、練法、琴與麥克風四頁。從歌曲頁和暫停選單打開。平板分頁在左、手機在上，只有右邊的內容會捲 */
 export function PianoSettings({ open, onClose, controls: c }: { open: boolean; onClose: () => void; controls: PianoControls }) {
+  const t = useMessages(pianoSettingsMessages);
   const [tab, setTab] = useState<SettingsTab>('sound');
   const id = useId();
   const tabsRef = useRef<HTMLDivElement>(null);
@@ -274,11 +270,11 @@ export function PianoSettings({ open, onClose, controls: c }: { open: boolean; o
 
   /** 換頁並把焦點放到那個分頁上 */
   function go(i: number) {
-    setTab(TABS[i].id);
+    setTab(TABS[i]);
     tabsRef.current?.querySelectorAll<HTMLElement>('[role=tab]')[i]?.focus();
   }
   function onTabKey(e: KeyboardEvent) {
-    const i = TABS.findIndex((t) => t.id === tab);
+    const i = TABS.indexOf(tab);
     const n = TABS.length;
     const to = { ArrowDown: (i + 1) % n, ArrowRight: (i + 1) % n, ArrowUp: (i + n - 1) % n, ArrowLeft: (i + n - 1) % n, Home: 0, End: n - 1 }[e.key];
     if (to === undefined) return;
@@ -287,27 +283,29 @@ export function PianoSettings({ open, onClose, controls: c }: { open: boolean; o
   }
 
   return (
-    <PianoDialog open={open} onClose={onClose} title="練習設定" className="pf-settings">
+    <PianoDialog open={open} onClose={onClose} title={t.title} className="pf-settings">
       <div
         className="pf-set-body"
+        // 開關上的字寫在 CSS 的 content 裡（pianoSettings.css），文字從這裡給
+        style={{ '--pf-on': JSON.stringify(t.on), '--pf-off': JSON.stringify(t.off) } as CSSProperties}
         // 改暱稱時按 Esc 只取消改名，不關掉整個彈窗
         onKeyDown={(e) => {
           if (e.key === 'Escape' && (e.target as HTMLElement).closest('.player-picker input')) e.preventDefault();
         }}
       >
-        <div className="pf-tabs" role="tablist" aria-label="設定分類" aria-orientation={narrow ? 'horizontal' : 'vertical'} ref={tabsRef} onKeyDown={onTabKey}>
-          {TABS.map((t) => (
+        <div className="pf-tabs" role="tablist" aria-label={t.tabList} aria-orientation={narrow ? 'horizontal' : 'vertical'} ref={tabsRef} onKeyDown={onTabKey}>
+          {TABS.map((value) => (
             <button
-              key={t.id}
+              key={value}
               type="button"
               role="tab"
-              id={`${id}-${t.id}`}
-              aria-selected={tab === t.id}
+              id={`${id}-${value}`}
+              aria-selected={tab === value}
               aria-controls={`${id}-panel`}
-              tabIndex={tab === t.id ? 0 : -1}
-              onClick={() => setTab(t.id)}
+              tabIndex={tab === value ? 0 : -1}
+              onClick={() => setTab(value)}
             >
-              {t.label}
+              {t.tabs[value]}
             </button>
           ))}
         </div>

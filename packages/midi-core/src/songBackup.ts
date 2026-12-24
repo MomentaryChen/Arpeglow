@@ -7,21 +7,27 @@
  * { "format": "arpeglow-songs", "version": 1, "exportedAt": "<ISO>", "songs": [ ... ] } // pragma: allowlist secret
  * 每首包含曲庫裡已有的內容欄位；bytes 以 base64 存放。key 與 size 由內容決定，不另外寫進檔案。
  */
+import { getMessages } from './i18n';
+import { songBackupMessages } from './songBackup.messages';
 import { isSourceInstrument, type SongData, type SongLibrary, type SongSource, type SourceInstrument } from './songLibrary';
 
 export const SONG_BACKUP_FORMAT = 'arpeglow-songs'; // pragma: allowlist secret
 export const SONG_BACKUP_VERSION = 1;
-/** 下載時的檔名 */
-export const SONG_BACKUP_FILENAME = 'Arpeglow-我的曲子.json'; // pragma: allowlist secret
+/** 下載時的檔名（目前的語言） */
+export const songBackupFilename = (): string => getMessages(songBackupMessages).filename;
 
-export const SONG_BACKUP_JSON_ERROR = '無法讀取備份檔：這不是有效的 JSON。';
-export const SONG_BACKUP_FORMAT_ERROR = '這不是 Arpeglow 的曲子備份檔（格式須為 arpeglow-songs 第 1 版）。'; // pragma: allowlist secret
-export const SONG_BACKUP_SONG_ERROR = '備份檔裡的曲子資料不完整，無法匯入。';
+export type SongBackupProblem = 'json' | 'format' | 'song';
 
+/** 備份檔不能用的原因（目前的語言）。畫面上存 code，顯示時才呼叫 */
+export const songBackupErrorText = (code: SongBackupProblem): string => getMessages(songBackupMessages).errors[code];
+
+/** message 是發生當下那個語言的說明 */
 export class SongBackupError extends Error {
-  constructor(message: string) {
-    super(message);
+  readonly code: SongBackupProblem;
+  constructor(code: SongBackupProblem) {
+    super(songBackupErrorText(code));
     this.name = 'SongBackupError';
+    this.code = code;
   }
 }
 
@@ -95,7 +101,7 @@ export function base64ToBytes(text: string): Uint8Array {
   try {
     return decodeBase64(text);
   } catch (e) {
-    if (e instanceof BadBase64) throw new SongBackupError(SONG_BACKUP_SONG_ERROR);
+    if (e instanceof BadBase64) throw new SongBackupError('song');
     throw e;
   }
 }
@@ -152,20 +158,20 @@ function copyRecording(recording: NonNullable<SongData['recording']>): NonNullab
 
 function readRecording(v: unknown): NonNullable<SongData['recording']> | undefined {
   if (v === undefined) return undefined;
-  if (!isRecord(v) || !isFiniteNumber(v.bpm) || !isRecord(v.rec)) throw new SongBackupError(SONG_BACKUP_SONG_ERROR);
+  if (!isRecord(v) || !isFiniteNumber(v.bpm) || !isRecord(v.rec)) throw new SongBackupError('song');
   const rec = v.rec;
   if (!isFiniteNumber(rec.duration) || !Array.isArray(rec.notes) || !Array.isArray(rec.pedal)) {
-    throw new SongBackupError(SONG_BACKUP_SONG_ERROR);
+    throw new SongBackupError('song');
   }
   const notes = rec.notes.map((n) => {
     if (!isRecord(n) || !isFiniteNumber(n.pitch) || !isFiniteNumber(n.start) || !isFiniteNumber(n.duration) || !isFiniteNumber(n.velocity)) {
-      throw new SongBackupError(SONG_BACKUP_SONG_ERROR);
+      throw new SongBackupError('song');
     }
     return { pitch: n.pitch, start: n.start, duration: n.duration, velocity: n.velocity };
   });
   const pedal = rec.pedal.map((p) => {
     if (!isRecord(p) || !isFiniteNumber(p.time) || typeof p.down !== 'boolean' || !isFiniteNumber(p.value)) {
-      throw new SongBackupError(SONG_BACKUP_SONG_ERROR);
+      throw new SongBackupError('song');
     }
     return { time: p.time, down: p.down, value: p.value };
   });
@@ -174,9 +180,9 @@ function readRecording(v: unknown): NonNullable<SongData['recording']> | undefin
 
 function readSong(v: unknown): SongBackupSong {
   if (!isRecord(v) || typeof v.name !== 'string' || !isSource(v.source) || typeof v.bytes !== 'string') {
-    throw new SongBackupError(SONG_BACKUP_SONG_ERROR);
+    throw new SongBackupError('song');
   }
-  if (!isFiniteNumber(v.noteCount) || !isFiniteNumber(v.duration)) throw new SongBackupError(SONG_BACKUP_SONG_ERROR);
+  if (!isFiniteNumber(v.noteCount) || !isFiniteNumber(v.duration)) throw new SongBackupError('song');
   const bytes = base64ToBytes(v.bytes);
   const song: SongBackupSong = {
     name: v.name,
@@ -221,19 +227,19 @@ export function songBackupToJson(backup: SongBackup): string {
   return `${JSON.stringify(backup, null, 2)}\n`;
 }
 
-/** 解析備份文字。格式不符或曲子資料不完整時丟出 SongBackupError（繁體中文） */
+/** 解析備份文字。格式不符或曲子資料不完整時丟出 SongBackupError */
 export function parseSongBackup(text: string): SongBackup {
   let raw: unknown;
   try {
     raw = JSON.parse(text);
   } catch {
-    throw new SongBackupError(SONG_BACKUP_JSON_ERROR);
+    throw new SongBackupError('json');
   }
   if (!isRecord(raw) || raw.format !== SONG_BACKUP_FORMAT || raw.version !== SONG_BACKUP_VERSION || !Array.isArray(raw.songs)) {
-    throw new SongBackupError(SONG_BACKUP_FORMAT_ERROR);
+    throw new SongBackupError('format');
   }
   if (typeof raw.exportedAt !== 'string' || !Number.isFinite(Date.parse(raw.exportedAt))) {
-    throw new SongBackupError(SONG_BACKUP_FORMAT_ERROR);
+    throw new SongBackupError('format');
   }
   return {
     format: SONG_BACKUP_FORMAT,
@@ -281,5 +287,5 @@ export async function importSongBackup(lib: SongLibrary, backup: SongBackup): Pr
 
 /** 匯入結果的一行說明：匯入、略過重複、已滿略過 */
 export function formatSongImportResult(result: SongImportResult): string {
-  return `已匯入 ${result.imported} 首，略過重複 ${result.skippedDuplicate} 首，已滿略過 ${result.skippedFull} 首。`;
+  return getMessages(songBackupMessages).imported(result.imported, result.skippedDuplicate, result.skippedFull);
 }

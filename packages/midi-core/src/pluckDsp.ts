@@ -142,7 +142,7 @@ function bandpass(x: Float32Array, sampleRate: number, f0: number, q: number): F
  */
 export function renderPluck(opts: PluckOptions): Float32Array {
   const { hz, sampleRate } = opts;
-  if (!(hz > 20 && hz < sampleRate / 4)) throw new RangeError(`renderPluck: hz ${hz} 超出範圍`);
+  if (!(hz > 20 && hz < sampleRate / 4)) throw new RangeError(`renderPluck: hz ${hz} is out of range`);
   const timbre = opts.timbre ?? defaultTimbre(opts.instrument);
   const layer = opts.layer ?? 'hard';
   const p = TIMBRES[timbre];
