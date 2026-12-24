@@ -218,3 +218,9 @@
 @media (max-width: 600px), (max-height: 500px) {
   .tx-page .tx-stage .fretboard { display: none; }
 }
+/* 手機橫放：同意的按鈕放在說明右邊，不用捲動就看得到 */
+@media (max-height: 500px) and (min-width: 601px) {
+  .tx-page .yt-consent { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; }
+  .yt-consent > * { grid-column: 1; }
+  .yt-consent > .yt-consent-actions { grid-column: 2; grid-row: 1 / span 5; flex-direction: column-reverse; justify-content: flex-end; align-self: start; margin-top: 0; }
+}
