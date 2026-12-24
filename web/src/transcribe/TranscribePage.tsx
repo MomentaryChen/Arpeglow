@@ -37,7 +37,7 @@ import { practiceInstrumentForSource, SOURCE_INSTRUMENTS } from '@arpeglow/midi-
 import { captureGate, parseYouTubeInput, parseYtTranscribe, ytTranscribeHref, type YtTranscribeTarget } from './ytLink';
 import { Icon } from '../components/Icon';
 import { ConsentTerms, useConsent } from '../components/ConsentTerms';
-import { initialSource, remembersSource, stringKindOf, tabSongHref } from './stringTranscribe';
+import { initialSource, remembersSource, stringKindOf, tabSongHref, type StringKind } from './stringTranscribe';
 import { ytPracticeKey } from './ytCapture';
 import AiCorrection from './AiCorrection';
 import YouTubeCapture from './YouTubeCapture';
@@ -96,7 +96,16 @@ function useSearch(): string {
 }
 
 /** start 的選項：錄下的 YouTube 聲音 */
+/** 「用範例試試」的音檔（scripts/example-audio.ts 合成），一種樂器一段；按了才下載 */
+const EXAMPLES: Record<'piano' | StringKind, { title: string; seconds: number; source: SourceInstrument }> = {
+  piano: { title: '歡樂頌', seconds: 17, source: 'piano' },
+  guitar: { title: '歡樂頌', seconds: 9, source: 'guitar' },
+  ukulele: { title: '小星星', seconds: 9, source: 'guitar' },
+};
+
 interface StartOptions {
+  /** 換成這個來源樂器（範例用）；沒給就用畫面上選的 */
+  source?: SourceInstrument;
   /** 聲音從哪來：錄影片聲音（capture）用錄音的門檻預設，沒給就是上傳的檔案 */
   origin?: AudioOrigin;
   /** 練習紀錄用的曲子識別碼（用影片 ID 算，不用錄音內容算） */
@@ -116,6 +125,7 @@ export default function TranscribePage() {
   /** 網站目前的樂器：吉他、烏克麗麗模式也能轉譜（不用先換到鋼琴），轉完到 TAB 指彈練 */
   const { profile } = useInstrument();
   const stringKind = stringKindOf(profile.id);
+  const exampleKind = stringKind ?? 'piano';
   const instName = stringKind ? STRING_NAMES[stringKind] : '';
   /** 從搜尋結果「錄下影片聲音轉 MIDI」過來的影片 */
   const ytTarget = useMemo(() => parseYtTranscribe(search), [search]);
@@ -235,8 +245,10 @@ export default function TranscribePage() {
     // 聲音來源換了（上傳檔案 ↔ 錄影片聲音）才換成該來源的預設；同一種來源再轉一次，保留使用者調過的設定。
     // params 與 appliedParams 一起換，第一次算出的音符就用新預設（不等滑桿的 250 ms 延遲）
     const nextOrigin = opts.origin ?? 'file';
-    if (nextOrigin !== origin) {
-      const p = paramsForSource(source, nextOrigin);
+    const nextSource = opts.source ?? source;
+    if (nextOrigin !== origin || nextSource !== source) {
+      const p = paramsForSource(nextSource, nextOrigin);
+      setSource(nextSource);
       setOrigin(nextOrigin);
       setParams(p);
       setAppliedParams(p);
@@ -291,6 +303,26 @@ export default function TranscribePage() {
     } finally {
       // 用完（或取消、出錯）就釋放邊錄邊轉留在 worker 裡的東西
       live?.discard();
+    }
+  }
+
+  /** 下載這個樂器的範例音檔，跟自己選檔一樣開始轉。樂器設定只換這一次，不記住 */
+  async function startExample() {
+    const { title, source: exampleSource } = EXAMPLES[exampleKind];
+    abortRef.current?.abort();
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    setStage({ kind: 'working', label: '下載範例…', progress: null });
+    try {
+      const res = await fetch(`${import.meta.env.BASE_URL}samples/examples/${exampleKind}.mp3`, { signal: ctrl.signal });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const body = await res.blob();
+      if (ctrl.signal.aborted) return;
+      await start(new File([body], `${title}（範例）.mp3`, { type: 'audio/mpeg' }), { source: exampleSource });
+    } catch (e) {
+      if (ctrl.signal.aborted) return;
+      console.warn('[transcribe] example failed', e);
+      setStage({ kind: 'error', message: '範例下載失敗，請檢查網路後再試一次。' });
     }
   }
 
@@ -521,6 +553,17 @@ export default function TranscribePage() {
             </div>
           )}
         </div>
+
+        {!file && !busy && (
+          <div className="tx-example">
+            <button type="button" className="btn" onClick={() => void startExample()}>
+              <Icon name="play" /> 用範例試試
+            </button>
+            <span className="muted small">
+              {EXAMPLES[exampleKind].seconds} 秒的〈{EXAMPLES[exampleKind].title}〉，由本站的{profile.label}音色合成
+            </span>
+          </div>
+        )}
 
         <div className="tx-source">
           <span className="tool-label">影片裡的樂器</span>

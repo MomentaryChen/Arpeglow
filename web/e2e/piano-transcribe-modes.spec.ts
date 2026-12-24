@@ -48,6 +48,50 @@ test('轉譜頁：著作權提醒、檔案不上傳；選了音檔就開始轉�
   await expect(steps.locator('[aria-current="step"]')).toContainText('選擇音檔');
 });
 
+test('用範例試試：下載這個樂器的範例就開始轉；選了檔案後按鈕收起來', async ({ page }) => {
+  await page.context().route(MODEL, () => {});
+  await openTranscribe(page);
+  const card = page.locator('.tx-card').filter({ has: page.locator('.dropzone') });
+  await expect(card).toContainText('17 秒的〈歡樂頌〉，由本站的鋼琴音色合成');
+  const mp3 = page.waitForResponse('**/samples/examples/piano.mp3');
+  await card.getByRole('button', { name: '用範例試試' }).click();
+  expect((await mp3).status()).toBe(200);
+  await expect(card.locator('.dropzone')).toContainText('歡樂頌（範例）.mp3');
+  await expect(page.locator('.progress-row')).toContainText('載入模型…');
+  await expect(card.getByRole('button', { name: '用範例試試' })).toHaveCount(0);
+
+  await page.locator('.progress-row').getByRole('button', { name: '取消' }).click();
+  await expect(card.getByRole('button', { name: '用範例試試' })).toBeVisible();
+});
+
+test('用範例試試：下載失敗會說明，可以再按一次', async ({ page, consoleGuard }) => {
+  consoleGuard.allow(/Failed to load resource.*samples\/examples\/piano\.mp3/);
+  consoleGuard.allow(/\[transcribe\] example failed/);
+  await page.route('**/samples/examples/**', (route) => route.fulfill({ status: 404, body: 'not found' }));
+  await openTranscribe(page);
+  const button = page.getByRole('button', { name: '用範例試試' });
+  await button.click();
+  await expect(page.locator('.tx-card .error')).toContainText('範例下載失敗，請檢查網路後再試一次');
+  await expect(button).toBeVisible();
+});
+
+for (const [id, text, file] of [
+  ['guitar', '9 秒的〈歡樂頌〉，由本站的吉他音色合成', 'guitar.mp3'],
+  ['ukulele', '9 秒的〈小星星〉，由本站的烏克麗麗音色合成', 'ukulele.mp3'],
+] as const) {
+  test(`用範例試試：${id} 用自己的範例`, async ({ page }) => {
+    await page.context().route(MODEL, () => {});
+    await mockPianoApi(page);
+    await page.addInitScript((inst) => localStorage.setItem('yt2midi.instrument', inst), id);
+    await page.goto('/transcribe');
+    await expect(page.locator('.tx-example')).toContainText(text);
+    const mp3 = page.waitForResponse(`**/samples/examples/${file}`);
+    await page.getByRole('button', { name: '用範例試試' }).click();
+    expect((await mp3).status()).toBe(200);
+    await expect(page.locator('.progress-row')).toBeVisible();
+  });
+}
+
 test('轉譜模型載入失敗：顯示錯誤，可以再選一次', async ({ page, consoleGuard }) => {
   // 故意讓模型 404：瀏覽器印的 Failed to load resource、inference.ts 印的 tfjs 錯誤（worker 與主執行緒各一次）
   // 和頁面自己的 console.error(e) 都是預期的

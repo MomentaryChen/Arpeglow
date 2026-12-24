@@ -1,0 +1,10 @@
+Example clips for the transcription page, produced by web/scripts/example-audio.ts.
+
+Melodies: "Ode to Joy" (Beethoven) and "Twinkle Twinkle Little Star" (traditional), both public domain.
+
+piano.mp3: rendered from the Salamander Grand Piano V3 samples by Alexander Holm,
+Creative Commons Attribution 3.0 (http://creativecommons.org/licenses/by/3.0/).
+Changes: single notes were mixed into a melody with a left hand and encoded as 96 kbps mono mp3.
+See ../piano/LICENSE.txt for the source of the samples.
+
+guitar.mp3, ukulele.mp3: synthesized by this project (packages/midi-core/src/pluckDsp.ts), no samples used.
