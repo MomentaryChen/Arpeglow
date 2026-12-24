@@ -79,6 +79,7 @@ export default {
   slower: '慢一點',
   faster: '快一點',
   settings: '設定',
+  /** 這三個是主要按鈕，手機上跟速度、設定排在同一排，要短 */
   startListening: '開始試聽',
   startPractising: '開始練習',
   resumePractising: '繼續練習',

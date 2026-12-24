@@ -354,6 +354,8 @@ html.cp-stage-open { overflow: hidden; scrollbar-gutter: auto; }
   /* 位子不夠：只留「換成另一種」那一顆，速度在設定裡 */
   .cp-bar.is-play .cp-view button[aria-pressed='true'], .cp-bar.is-play .cp-tempo { display: none; }
   .cp-bar.is-play .cp-view button { border: 0; }
+  /* 英文的麥克風狀態比較長：位置那一條縮短，控制列才還是兩排 */
+  .cp-bar.is-play .cp-pos:lang(en) { flex-basis: 90px; }
   .cp-dialog { margin: auto auto 12px; }
   .cp-dialog-in { padding: 12px 16px 20px; }
 }

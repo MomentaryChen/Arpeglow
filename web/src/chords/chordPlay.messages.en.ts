@@ -70,9 +70,10 @@ const en: Catalog<typeof zh> = {
   slower: 'Slower',
   faster: 'Faster',
   settings: 'Settings',
-  startListening: 'Start listening',
-  startPractising: 'Start practising',
-  resumePractising: 'Resume practising',
+  // 手機的控制列只放得下約 9 個字母
+  startListening: 'Start',
+  startPractising: 'Start',
+  resumePractising: 'Resume',
   barNo: (bar) => `Bar ${bar}`,
   loopBars: (from, to) => `Looping ${barRange(from, to)}`,
   cancelLoop: (from, to) => `Stop looping ${barRange(from, to)}`,

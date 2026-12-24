@@ -1,9 +1,10 @@
 /** 「整頁譜」：整份譜在框裡自己捲（頁面不捲），旁邊（直的螢幕在上面）是現在與下一個和弦 */
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { chordShape } from '@arpeglow/midi-core/chordShapes';
+import { musicMessages } from '@arpeglow/midi-core/music/messages';
 import { useMessages } from '../i18n';
 import { bigStageMessages } from './bigStage.messages';
-import { Beats, useBeatMarks, useSize, type StageProps } from './BigStage';
+import { Beats, useBeatMarks, useMeasure, useSize, type StageProps } from './BigStage';
 import { reducedMotion, useFrame } from './frameBus';
 import { TimingBadge } from './ListenPanel';
 import { Neck, neckHeight } from './Neck';
@@ -13,6 +14,7 @@ import { chordRun, eventRun, runProgress } from './stageFit';
 export function FullStage(props: StageProps & { title: string; onLine: (line: number) => void }) {
   const { bus, instrument, sheet, events, index, beat, countIn, countInTotal, beatsPerBar, pattern, loop, easy, verdict, title, onLine } = props;
   const t = useMessages(bigStageMessages);
+  const words = useMessages(musicMessages).judgement;
   const root = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const prog = useRef<HTMLDivElement>(null);
@@ -32,6 +34,11 @@ export function FullStage(props: StageProps & { title: string; onLine: (line: nu
   // 寬的時候「下一個」的圖用剩下的高度（扣掉現在的和弦、拍子與上面的字），不會被拍子蓋住
   const rest = H - neckHeight(nw, strings) - (H < 480 ? 0 : 325);
   const nw2 = Math.round(top ? nw * 0.8 : Math.max(44, Math.min(nw * 0.62, (rest * 100) / neckHeight(100, strings))));
+
+  // 判定的字縮到放得進「現在」那一格（有的語言比較長）；2.8 是形狀、毫秒數與留白的寬度（em）
+  const measure = useMeasure(root);
+  const cell = top ? W / 2 : H < 480 ? Math.max(280, W * 0.36) / 2 : Math.max(240, W * 0.25);
+  const verdictMax = verdict ? cell / (measure(words[verdict.verdict]) + 2.8) : 0;
 
   useBeatMarks(bus, root, { beatsPerBar, pattern, countInTotal });
   useFrame(bus, (f) => {
@@ -59,7 +66,7 @@ export function FullStage(props: StageProps & { title: string; onLine: (line: nu
           </div>
           {shape && cur && W > 0 && <Neck shape={shape} name={cur.chord} w={nw} h={neckHeight(nw, strings)} />}
           {verdict && countIn === null && (
-            <div className="cp-plate">
+            <div className="cp-plate" style={{ fontSize: `min(calc(var(--cp-v) * 0.75), ${verdictMax}px)` }}>
               <TimingBadge last={verdict} />
             </div>
           )}

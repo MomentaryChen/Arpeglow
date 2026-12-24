@@ -8,6 +8,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObj
 import { chordShape, type ShapeInstrument } from '@arpeglow/midi-core/chordShapes';
 import type { ChordEvent, ChordSheet } from '@arpeglow/midi-core/chordSheet';
 import { strumStepAt, type Loop, type StrumPattern } from '@arpeglow/midi-core/playAlong';
+import { musicMessages } from '@arpeglow/midi-core/music/messages';
 import { strumName } from '@arpeglow/midi-core/playAlong.messages';
 import { useMessages } from '../i18n';
 import { bigStageMessages } from './bigStage.messages';
@@ -183,6 +184,7 @@ export interface StageProps {
 export function BigStage(props: StageProps) {
   const { bus, instrument, sheet, events, index, beat, countIn, countInTotal, beatsPerBar, pattern, loop, easy, verdict } = props;
   const t = useMessages(bigStageMessages);
+  const words = useMessages(musicMessages).judgement;
   const root = useRef<HTMLDivElement>(null);
   const wash = useRef<HTMLDivElement>(null);
   const now = useRef<SVGGElement>(null);
@@ -302,6 +304,9 @@ export function BigStage(props: StageProps) {
     );
   }
 
+  // 判定的字有多寬（em）：每種語言的字長不同；形狀約 1.1，有毫秒數時再加 1
+  const verdictEm = verdict ? sans(words[verdict.verdict]) + (verdict.deltaMs === null ? 1.1 : 2.1) : 1;
+
   return (
     <div className="cp-big" ref={root} data-testid="cp-big" data-instrument={instrument} role="group" aria-label={t.nowAndNext}>
       <div className={`cp-wash${guitar ? '' : ' is-up'}`} ref={wash} data-testid="cp-wash">
@@ -317,7 +322,7 @@ export function BigStage(props: StageProps) {
         </svg>
       )}
       {verdict && !counting && plate && (
-        <div className="cp-plate" style={{ left: plate.x, top: plate.y, width: plate.w, height: plate.h, fontSize: Math.min(plate.h * 0.62, plate.w / 3.1) }}>
+        <div className="cp-plate" style={{ left: plate.x, top: plate.y, width: plate.w, height: plate.h, justifyContent: 'end', fontSize: Math.min(plate.h * 0.62, plate.w / verdictEm) }}>
           <TimingBadge last={verdict} />
         </div>
       )}
