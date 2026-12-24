@@ -3,7 +3,7 @@ import { ACCOUNT_KEY } from '../account/session';
 
 /**
  * 本機儲存與雲端同步之間的接點（docs/account-sync-design.md §7.5）。
- * 四個本機儲存（和弦譜、和弦練習紀錄、我的曲子、TAB 檔）只 import 這個小檔：使用者改了資料就呼叫 noteLocalWrite。
+ * 本機儲存（和弦譜、和弦練習紀錄、我的曲子、TAB 檔、瀏覽紀錄、跟彈的成績）只 import 這個小檔：使用者改了資料就呼叫 noteLocalWrite。
  * 同步引擎在登入後才載入（runtime.ts，lazy），載入後用 setSyncSink 接上；沒登入或功能關閉時這裡什麼都不做，
  * 也不發任何請求。
  */

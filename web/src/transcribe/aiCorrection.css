@@ -1,15 +1,14 @@
-/* 轉譜頁「AI 校正」。顏色一律用 styles.css 的變數 */
+/* 修正畫面的「AI 校正」。顏色用 scoreTokens.css 的 --sc-*；按鈕、開關的樣子在 transcribe.css */
 .ai-fix-intro { margin: 10px 0; font-size: 14px; line-height: 1.7; max-width: 760px; }
-.ai-fix-mode { flex-wrap: wrap; margin: 6px 0 12px; }
+.ai-fix-mode { margin: 6px 0 12px; }
 .ai-fix-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 8px 0; }
-.ai-fix .btn { min-height: 44px; }
 .ai-fix input:not([type='checkbox'], [type='radio']), .ai-fix select, .ai-fix textarea {
   box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px 10px; font: inherit; font-size: 16px;
-  color: var(--text); background: var(--panel); border: 1px solid var(--border-strong);
+  color: var(--sc-ink); background: var(--sc-paper); border: 1px solid var(--sc-rule); border-radius: 0;
 }
 .ai-fix textarea { resize: vertical; font-family: ui-monospace, monospace; font-size: 13px; }
 
-.ai-fix-key { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; max-width: 760px; }
+.ai-fix-key { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px 14px; }
 .ai-fix-key > label:not(.check) { display: grid; gap: 4px; font-size: 14px; font-weight: 600; }
 .ai-fix-key .check, .ai-fix-key p, .ai-fix-key .error { margin: 0; }
 .ai-fix-key p, .ai-fix-paste p { line-height: 1.7; }
@@ -20,17 +19,12 @@
 .ai-fix-paste li { margin-bottom: 12px; font-size: 14px; }
 .ai-fix-paste label { display: grid; gap: 4px; }
 
-.ai-fix-applied { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 10px 0; padding: 8px 12px; background: var(--ok-bg); color: var(--ok-text); font-size: 14px; }
-.ai-fix-review { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.ai-fix-applied { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 10px 0; padding: 8px 12px; background: var(--sc-hl); color: var(--sc-ink); font-size: 14px; }
+.ai-fix-review { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--sc-rule); }
 .ai-fix-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
 .ai-fix-list { min-width: 0; margin: 10px 0 0; padding: 0; border: 0; }
 .ai-fix-list legend { display: flex; align-items: center; gap: 10px; padding: 0; font-size: 14px; font-weight: 600; }
-.ai-fix-list ul { list-style: none; max-height: 260px; margin: 6px 0 0; padding: 0; overflow-y: auto; border: 1px solid var(--border); }
-.ai-fix-list li + li { border-top: 1px solid var(--border); }
-.ai-fix-list li label { display: flex; align-items: baseline; gap: 10px; padding: 8px 10px; font-size: 14px; cursor: pointer; }
+.ai-fix-list ul { list-style: none; max-height: 260px; margin: 6px 0 0; padding: 0; overflow-y: auto; border: 1px solid var(--sc-rule); }
+.ai-fix-list li + li { border-top: 1px solid var(--sc-ghost); }
+.ai-fix-list li label { display: flex; align-items: center; min-height: 44px; box-sizing: border-box; gap: 10px; padding: 8px 10px; font-size: 14px; cursor: pointer; }
 .ai-fix-time { min-width: 44px; font-variant-numeric: tabular-nums; }
-.ai-fix-preview { margin: 12px 0 0; padding: 8px 12px; background: var(--accent-soft); color: var(--accent-text); font-size: 14px; font-weight: 600; }
-
-@media (max-width: 640px) {
-  .ai-fix-key { grid-template-columns: minmax(0, 1fr); }
-}

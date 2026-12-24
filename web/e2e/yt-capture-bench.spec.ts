@@ -70,7 +70,7 @@ test.describe('錄音轉譜計時', () => {
     await card.getByRole('button', { name: '停止並轉譜' }).click();
     await expect(page.getByText(/轉譜耗時/)).toBeVisible({ timeout: 600_000 });
     const sec = (Date.now() - t) / 1000;
-    const result = await page.locator('.result-bar .count').textContent();
+    const result = await page.locator('.tx-count:visible').textContent();
     console.log(
       [
         `renderer: ${renderer}`,

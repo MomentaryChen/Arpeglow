@@ -194,22 +194,19 @@ test('transcribe', async ({ browser }) => {
   await zone.dispatchEvent('drop', { dataTransfer: dt });
   await page.waitForTimeout(2200);
   const progressEnd = now();
-  await page.locator('.result-bar .count').waitFor({ timeout: 120_000 });
-  // 先看「轉出 n 個音符」與下載按鈕
-  await scrollTo(page, page.locator('.result-bar'), 'instant');
+  // 轉完自動換到「結果」：先看幾個音符與「存到我的曲子並練習」
+  await page.getByTestId('tx-result').waitFor({ timeout: 120_000 });
+  await page.locator('.tx-listen .staff-svg svg').first().waitFor();
   await page.waitForTimeout(300);
   const result = now();
   await page.waitForTimeout(1300);
   // 轉譜結果與原音疊在一起聽
-  const original = page.getByRole('checkbox', { name: '原音' }).first();
-  await scrollTo(page, page.getByRole('button', { name: '播放' }).first());
+  const original = page.getByRole('checkbox', { name: '原音' });
+  await scrollTo(page, page.locator('.tx-listen'));
   await page.waitForTimeout(700);
   if (!(await original.isChecked())) await original.check({ noWaitAfter: true });
   await page.waitForTimeout(600);
-  await page.getByRole('button', { name: '播放' }).first().click();
-  await page.waitForTimeout(700);
-  // 捲到瀑布與鍵盤
-  await scrollTo(page, page.locator('.waterfall, canvas').first());
+  await page.getByRole('button', { name: '播放', exact: true }).click();
   await page.waitForTimeout(2600);
   const posterAt = now();
   await page.waitForTimeout(2400);

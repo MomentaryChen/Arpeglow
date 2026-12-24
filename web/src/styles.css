@@ -218,6 +218,7 @@ button.ghost { min-height: 44px; padding: 4px 12px; border: 1px solid var(--bord
 .icon-btn:hover { background: var(--sc-desk2); color: var(--sc-ink); }
 .link-btn { background: none; border: 0; padding: 0; color: var(--muted); font-size: 13px; text-decoration: underline; flex: none; }
 .link-btn:hover { color: var(--danger-text); }
+@media (max-width: 640px) { .fineprint + div > .link-btn { min-height: 44px; } }
 
 /* ---------- 頂部導覽列：放在桌面上，字一律用墨色（--muted 在淺色桌面上對比不夠） ---------- */
 .topbar { position: sticky; top: 0; z-index: 4; padding-top: env(safe-area-inset-top); background: var(--sc-desk); color: var(--sc-ink); }
@@ -234,7 +235,7 @@ button.ghost { min-height: 44px; padding: 4px 12px; border: 1px solid var(--bord
 .topbar-end { display: flex; align-items: center; gap: 4px; margin-left: auto; min-width: 0; }
 .topbar-search + .topbar-end { margin-left: 0; }
 /* 帳號按鈕（account.css）跟旁邊的圖示按鈕一致 */
-.topbar .acct-btn { height: 44px; border: 0; background: transparent; color: var(--sc-ink); }
+.topbar .acct-btn { height: 44px; border: 0; border-radius: 0; background: transparent; color: var(--sc-ink); }
 .topbar .acct-btn:hover, .topbar .acct-btn[aria-expanded='true'] { background: var(--sc-desk2); }
 
 /* 帳號選單、最近看過（account.css、history.css）：直角，跟其他紙一致 */
@@ -424,7 +425,7 @@ button.ghost { min-height: 44px; padding: 4px 12px; border: 1px solid var(--bord
 .results-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 .results-head h1 { margin: 0; font-size: 22px; line-height: 1.35; word-break: break-word; }
 .results-meta { margin-top: 4px; color: var(--muted); font-size: 13px; }
-.results-meta b { color: var(--midi-text); }
+.results-meta b { color: var(--accent-text); }
 .sort { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
 .sort select { min-height: 44px; padding: 0 8px; border: 1px solid var(--border-strong); background: var(--panel); color: var(--text); font: inherit; font-size: 14px; }
 
@@ -448,7 +449,7 @@ button.ghost { min-height: 44px; padding: 4px 12px; border: 1px solid var(--bord
 }
 .card:hover { border-color: var(--border-strong); box-shadow: var(--shadow); }
 .card.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.card.has-midi::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--midi); }
+.card.has-midi::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent); }
 .thumb { position: relative; flex: none; width: 168px; aspect-ratio: 16 / 9; overflow: hidden; background: #000; }
 .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .duration { position: absolute; right: 4px; bottom: 4px; padding: 1px 5px; background: rgba(0, 0, 0, 0.8); color: #fff; font-size: 12px; }
@@ -658,16 +659,6 @@ button.ghost { min-height: 44px; padding: 4px 12px; border: 1px solid var(--bord
 .tx-head h1 { margin: 0 0 8px; font-size: 26px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .tx-head p { margin: 0; color: var(--muted); line-height: 1.7; max-width: 760px; }
 .badge-beta { font-size: 12px; font-weight: 700; padding: 2px 9px; background: var(--accent-soft); color: var(--accent-text); }
-.privacy-pill { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; padding: 4px 12px; background: var(--ok-bg); color: var(--ok-text); font-size: 13px; font-weight: 600; }
-
-.stepper { list-style: none; display: flex; gap: 8px; margin: 22px 0 14px; padding: 0; }
-.stepper li { flex: 1; display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--surface-2); color: var(--muted); font-size: 14px; font-weight: 600; }
-.stepper .num { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; flex: none; border: 2px solid var(--border-strong); font-size: 12px; }
-.stepper li.active { background: var(--accent-soft); color: var(--accent-text); }
-.stepper li.active .num { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
-.stepper li.done { color: var(--text); }
-.stepper li.done .num { border-color: var(--midi); background: var(--midi); color: #fff; }
-
 .tx-card { padding: 18px; border: 1px solid var(--border); background: var(--panel); margin-bottom: 14px; box-shadow: var(--shadow); }
 .dropzone {
   padding: 34px 16px; border: 2px dashed var(--border-strong); background: var(--bg);
@@ -680,43 +671,6 @@ button.ghost { min-height: 44px; padding: 4px 12px; border: 1px solid var(--bord
 .dropzone .main u { color: var(--accent-text); }
 .dropzone.has-file { padding: 18px 16px; }
 
-/* 轉譜頁「錄下 YouTube 影片的聲音」：播放器照原樣嵌入，只限制外框寬度 */
-.yt-capture-title { margin: 0 0 12px; font-size: 17px; line-height: 1.4; overflow-wrap: anywhere; }
-.yt-capture .player { max-width: 640px; }
-.yt-capture-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin: 14px 0 6px; }
-.yt-capture-rec { font-weight: 600; color: var(--danger-text); font-variant-numeric: tabular-nums; }
-.yt-capture > p.muted { margin: 6px 0 0; line-height: 1.7; }
-.yt-capture .link-btn { font-size: inherit; color: var(--link); }
-.yt-capture .link-btn:hover { color: var(--link-hover); }
-.yt-mic-dialog { max-width: 520px; }
-/* 吉他、烏克麗麗模式的轉譜頁：貼上 YouTube 影片網址（沒有找 MIDI 的搜尋可以連過來） */
-.yt-link-form { display: flex; flex-direction: column; gap: 8px; }
-.yt-link-row { display: flex; gap: 8px; min-width: 0; }
-.yt-link-row input {
-  flex: 1; min-width: 0; padding: 9px 12px; font: inherit; font-size: 15px; color: var(--text);
-  background: var(--bg); border: 1px solid var(--border-strong);
-}
-.yt-link-row input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.yt-link-row input[aria-invalid='true'] { border-color: var(--danger-text); }
-/* 還沒同意就開了 /transcribe?yt=：先同意才嵌入影片 */
-.yt-consent h2 { margin: 0 0 8px; font-size: 20px; }
-.yt-consent p { line-height: 1.7; overflow-wrap: anywhere; }
-.yt-consent ul { padding-left: 20px; line-height: 1.8; }
-.yt-consent-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 8px; }
-
-/* 轉譜頁「影片裡的樂器」：一行放不下時整組換行，選項本身也可以換行（手機寬度） */
-.tx-example { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-top: 12px; }
-.tx-example .btn { min-height: 44px; }
-.tx-source { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 12px; }
-.tx-source .toggle-group { flex-wrap: wrap; }
-.progress-row { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 14px; }
-.progress { flex: 1; height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; position: relative; }
-.progress > div { height: 100%; background: var(--accent); transition: width 0.2s; }
-.progress > div.indeterminate { width: 30%; position: absolute; animation: indeterminate 1.2s ease-in-out infinite; }
-@keyframes indeterminate { from { left: -30%; } to { left: 100%; } }
-
-.result-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
-.result-bar .count { font-size: 18px; font-weight: 700; }
 .player-bar { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; margin-bottom: 12px; font-size: 14px; }
 .player-main { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; flex: 1 1 100%; }
 .seek-wrap { position: relative; flex: 1 1 180px; min-width: 140px; height: 28px; display: flex; align-items: center; }
@@ -753,16 +707,10 @@ button.ghost { min-height: 44px; padding: 4px 12px; border: 1px solid var(--bord
 .roll { border: 1px solid var(--border); overflow: hidden; background: var(--panel); }
 .roll-tools { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--border); }
 .roll-actions { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
-.roll-edit { display: inline-flex; align-items: center; gap: 4px; }
-.roll-edit button { height: 26px; padding: 0 8px; border: 1px solid var(--border); background: transparent; color: var(--text); font-size: 12px; }
-.roll-edit button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.roll-edit button:disabled { opacity: 0.4; cursor: default; }
 .roll-zoom button { width: 30px; height: 26px; margin-left: 4px; border: 1px solid var(--border); background: transparent; color: var(--text); }
 .roll-scroll { overflow-x: auto; overflow-y: hidden; cursor: crosshair; }
 .roll-scroll.is-editing { cursor: pointer; touch-action: none; }
 .roll-scroll.is-dragging { cursor: ns-resize; }
-.note-edit-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
-.note-edit-bar .btn { min-height: 32px; padding: 0 12px; font-size: 13px; }
 .roll-scroll canvas { position: sticky; left: 0; display: block; }
 /* 流動五線譜：整條譜是一張很寬的 SVG，譜號區和播放線疊在上面不動 */
 .staff-view { position: relative; background: var(--staff-bg, transparent); }
@@ -841,14 +789,6 @@ button.ghost { min-height: 44px; padding: 4px 12px; border: 1px solid var(--bord
 .midi-info-actions .rec-dot { margin-left: 6px; }
 /* 換曲面板跟在曲名下面、播放器上面。有曲子時用曲名旁的按鈕開關，summary 只留給讀屏 */
 .tx-head + .tx-card { margin-top: 22px; }
-.tx-head .cross { margin-top: 10px; font-size: 14px; color: var(--muted); }
-.params { margin-top: 14px; padding: 10px 14px; border: 1px solid var(--border); background: var(--bg); }
-.params summary { cursor: pointer; font-size: 14px; font-weight: 600; }
-.params summary .muted { font-weight: 400; }
-.slider { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(140px, 2fr) 60px; align-items: center; gap: 12px; margin: 10px 0; font-size: 14px; }
-.slider input { width: 100%; accent-color: var(--accent); }
-.slider-value { text-align: right; font-variant-numeric: tabular-nums; }
-.params .check { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 0 12px; font-size: 14px; cursor: pointer; }
 .credits { margin-top: 20px; line-height: 1.7; }
 
 /* =========================================================
@@ -920,7 +860,6 @@ button.ghost { min-height: 44px; padding: 4px 12px; border: 1px solid var(--bord
   .radio { min-height: 36px; }
   .actions button, .gate .go { min-height: 46px; flex: 1; }
 
-  .stepper li { padding: 8px; font-size: 13px; }
   .tx-card { padding: 14px; }
   .legal { margin: 8px 0; }
   .footer nav a { padding: 4px 0; }
@@ -984,13 +923,6 @@ button.ghost { min-height: 44px; padding: 4px 12px; border: 1px solid var(--bord
   .desk-bar-note { margin: 0; font-size: 14px; }
   .desk-bar-note .note-text { display: none; }
 }
-@media (max-width: 600px) {
-  .stepper .step-label { display: none; }
-  .stepper li.active .step-label { display: inline; }
-  .slider { grid-template-columns: 1fr 56px; }
-  .slider-label { grid-column: 1 / -1; }
-}
-
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
@@ -1365,6 +1297,9 @@ body:has(.preview.stage-full) { overflow: hidden; }
 .practice-hint { font-weight: 600; color: var(--accent-text); }
 .practice-hint-slot { visibility: hidden; font-weight: 600; }
 .practice-actions { display: inline-flex; gap: 8px; margin-left: auto; }
+/* 結束練習的按鈕上的「Esc」（escape.tsx）：有滑鼠、放得下時才顯示，手機、平板不顯示 */
+.esc-hint { display: none; margin-left: 8px; padding: 2px 6px; border: 1px solid currentColor; border-radius: 4px; font-family: inherit; font-size: 12px; line-height: 1.2; opacity: 0.75; }
+@media (hover: hover) and (pointer: fine) and (min-width: 1000px) and (min-height: 521px) { .esc-hint { display: inline-block; } }
 .practice-result { margin-bottom: 10px; padding: 14px 16px; border: 1px solid var(--ok-border); background: var(--ok-bg); }
 .practice-result-title { font-weight: 700; margin-bottom: 8px; color: var(--ok-text); }
 .practice-result dl { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0 0 12px; }
@@ -1437,7 +1372,7 @@ body:has(.preview.stage-full) { overflow: hidden; }
 .song-history-table th, .practice-log-table th { font-weight: 600; color: var(--muted); font-size: 12px; }
 .song-history-table tr.now td { background: var(--accent-soft); }
 .trend { margin: 0; min-width: 0; }
-.trend-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px 20px; }
+.trend-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 12px 20px; }
 .trend-plot { position: relative; }
 .trend-plot svg { display: block; width: 100%; height: auto; overflow: visible; }
 .trend-grid { stroke: var(--border); stroke-width: 1; }
@@ -1451,6 +1386,7 @@ body:has(.preview.stage-full) { overflow: hidden; }
 .trend-tip { position: absolute; transform: translate(-12px, calc(-100% - 12px)); pointer-events: none; white-space: nowrap; padding: 6px 10px; background: var(--panel); border: 1px solid var(--border-strong); box-shadow: var(--shadow-lg); color: var(--text); line-height: 1.5; z-index: 2; }
 .practice-log { max-width: 920px; min-width: 0; margin: 12px auto; display: flex; flex-direction: column; gap: 14px; }
 .practice-log h1 { margin: 0; font-size: 26px; }
+.practice-log > .btn { align-self: flex-start; }
 .practice-log p { margin: 0; line-height: 1.7; }
 .practice-log-players { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); }
@@ -1467,6 +1403,11 @@ body:has(.preview.stage-full) { overflow: hidden; }
 @media (max-width: 640px) {
   .song-history-table th:nth-child(3), .song-history-table td:nth-child(3), .song-history-table th:nth-child(6), .song-history-table td:nth-child(6) { display: none; }
   .practice-log-table th:nth-child(3), .practice-log-table td:nth-child(3) { display: none; }
+  .practice-log-table th, .practice-log-table td { padding: 4px; }
+  .practice-log-table tr.practice-log-detail > td { padding: 12px 4px; }
+  /* 手機上好按：曲名、小按鈕都有 44px 高 */
+  .song-toggle { min-height: 44px; }
+  .practice-log .btn.small, .search-switch .btn.small { min-height: 44px; }
   .string-log-table th:nth-child(6), .string-log-table td:nth-child(6) { display: none; }
 }
 

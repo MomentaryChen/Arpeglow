@@ -442,6 +442,32 @@ describe('同步路由（PostgreSQL）', { skip: DB_URL ? false : '沒有 TEST_D
     assert.deepEqual(p2.items.map((i) => [i.id, i.deleted]), [['h-old', true]]);
   });
 
+  test('練習成績與段落熟練度：收得下、依 data.at 刪最舊的（不是依寫入順序）；熟練度可以改，舊版本 409；匯出看得到', async () => {
+    const u = await newAccount();
+    for (const [c, max] of [['rhythmScore', 5000], ['waitScore', 5000], ['sectionMastery', 1000]] as const) {
+      // 先寫入的時間反而比較新：at = 上限 … 1
+      const base = c === 'rhythmScore' ? 0 : c === 'waitScore' ? 10_000 : 20_000;
+      await sql(
+        `INSERT INTO sync_items (account_id, collection, item_id, version, data, size)
+         SELECT $1, $2, 'b-' || g, $3 + g, jsonb_build_object('at', $4 + 1 - g), 10 FROM generate_series(1, $4) g`,
+        [u.accountId, c, base, max],
+      );
+      await sql(`UPDATE accounts SET sync_seq = $2, sync_bytes = sync_bytes + $3 WHERE id = $1`, [u.accountId, base + max, max * 10]);
+      const v = version(await put(u, c, 'new', 0, { at: 99_999 }));
+      assert.deepEqual((await changes(u, v - 1)).items.map((i) => [i.collection, i.id, i.deleted]), [
+        [c, 'new', false],
+        [c, `b-${max}`, true],
+      ]);
+      // 只能新增的重送 baseVersion 0 不算衝突；熟練度要帶對的版本才能改
+      assert.equal((await put(u, c, 'new', 0, { at: 100_000 })).statusCode, c === 'sectionMastery' ? 409 : 200);
+    }
+    const cur = (await changes(u, 21_000)).items.find((i) => i.id === 'new')!;
+    version(await put(u, 'sectionMastery', 'new', cur.version, { at: 100_000 }));
+    const r = await app.inject({ method: 'GET', url: '/api/account/export', headers: { cookie: u.cookie } });
+    const items = r.body.trimEnd().split('\n').map((l) => JSON.parse(l)).filter((l) => l.type === 'syncItem' && l.id === 'new');
+    assert.deepEqual(items.map((i) => [i.collection, i.data.at]), [['rhythmScore', 99_999], ['sectionMastery', 100_000], ['waitScore', 99_999]]);
+  });
+
   test('resync：tombstone 清掉後舊的 cursor 要重拉；since = 0 不會 resync；cursor 比伺服器新也 resync', async () => {
     const u = await newAccount();
     const v1 = version(await put(u, 'chordSheet', 's-r1', 0, sheet('A')));

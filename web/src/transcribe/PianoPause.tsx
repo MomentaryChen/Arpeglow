@@ -1,7 +1,9 @@
+import { EscHint } from '../escape';
 import { PianoIcon } from './PianoIcons';
 import './pianoSettings.css';
 import type { PianoControls } from './pianoControls';
 import { HandPicker } from './PracticePanel';
+import type { MouseEvent } from 'react';
 
 /** 暫停選單：練習畫面最下面的一條，譜還看得到、還能拖出循環（矮螢幕收起鍵盤讓位）。由重要到不重要排，設定從這裡進去 */
 export function PianoPause({
@@ -15,7 +17,7 @@ export function PianoPause({
   onClearLoop,
   onSettings,
   onSong,
-  onLibrary,
+  onChangeSong,
 }: {
   controls: PianoControls;
   /** 停在哪裡，例如「第 3 / 16 小節」 */
@@ -31,7 +33,8 @@ export function PianoPause({
   onClearLoop: () => void;
   onSettings: () => void;
   onSong: () => void;
-  onLibrary: () => void;
+  /** 打開「換一首」選單 */
+  onChangeSong: (e: MouseEvent<HTMLElement>) => void;
 }) {
   return (
     <section className="pf-pause" aria-label="暫停">
@@ -71,11 +74,12 @@ export function PianoPause({
           <PianoIcon name="settings" />
           設定
         </button>
-        <button type="button" className="pf-btn pf-pause-leave" onClick={onSong}>
+        <button type="button" className="pf-btn pf-pause-leave" onClick={onSong} title="結束練習，回歌曲頁（Esc）" aria-keyshortcuts="Escape">
           <PianoIcon name="back" />
           回歌曲頁
+          <EscHint />
         </button>
-        <button type="button" className="pf-btn pf-pause-leave" onClick={onLibrary}>
+        <button type="button" className="pf-btn pf-pause-leave" onClick={onChangeSong}>
           <PianoIcon name="list" />
           換一首
         </button>

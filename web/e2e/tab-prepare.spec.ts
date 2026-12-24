@@ -221,6 +221,8 @@ test('「還沒有譜？找譜」帶著曲名連到找譜', async ({ page }) => 
   await expect(page.getByTestId('tab-find-link')).toHaveAttribute('href', '/chords/find');
   await page.getByRole('button', { name: '先玩示範曲' }).click();
   await expect(page.locator('.song-stage .count')).toHaveText(/歡樂頌/);
+  // 開了曲子之後在「換一首」選單裡
+  await page.getByTestId('change-song').click();
   const href = await page.getByTestId('tab-find-link').getAttribute('href');
   expect(href).toMatch(/^\/chords\/find\?q=/);
   expect(new URLSearchParams(href!.split('?')[1]).get('q')).toMatch(/歡樂頌/);

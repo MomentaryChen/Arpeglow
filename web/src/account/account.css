@@ -2,7 +2,7 @@
 .acct-menu { position: relative; flex: none; }
 .acct-btn {
   position: relative; display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px;
-  border-radius: 10px; border: 1px solid var(--border); background: var(--panel); color: var(--text);
+  border: 1px solid var(--border); background: var(--panel); color: var(--text);
   font-size: 14px; font-weight: 600; white-space: nowrap;
 }
 /* 和旁邊的按鈕一樣高；放在最右邊，不用 ::before 放大點擊範圍（會超出畫面邊緣讓手機橫向捲動） */
@@ -12,11 +12,11 @@
 .acct-pop {
   position: absolute; z-index: 6; top: calc(100% + 8px); right: 0; width: 260px; max-width: calc(100vw - 28px);
   display: flex; flex-direction: column; gap: 2px; padding: 8px;
-  background: var(--panel); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-lg);
+  background: var(--panel); border: 1px solid var(--border); box-shadow: var(--shadow-lg);
 }
 .acct-pop-hint { margin: 2px 8px 6px; color: var(--muted); font-size: 12px; line-height: 1.6; }
 .acct-item {
-  display: flex; align-items: center; min-height: 44px; padding: 0 10px; border: 0; border-radius: 8px;
+  display: flex; align-items: center; min-height: 44px; padding: 0 10px; border: 0;
   background: transparent; color: var(--text); font-size: 15px; text-align: left; text-decoration: none;
 }
 .acct-item:hover, .acct-item:focus-visible { background: var(--surface-2); }
@@ -31,18 +31,18 @@
 .acct-toast {
   position: fixed; z-index: 20; left: 50%; bottom: 24px; transform: translateX(-50%);
   display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 32px); padding: 10px 10px 10px 16px;
-  background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-lg);
+  background: var(--panel); color: var(--text); border: 1px solid var(--border); box-shadow: var(--shadow-lg);
   font-size: 14px; animation: fade-in 0.15s ease-out;
 }
 .acct-toast.acct-toast-page { bottom: 84px; } /* 帳號頁自己的提示：放在導覽列提示（登入／連結結果）上面，不互相蓋住 */
 .acct-toast.error { color: var(--danger-text); border-color: var(--danger-border); background: var(--danger-bg); }
-.acct-toast-close { border: 0; background: transparent; color: inherit; min-width: 32px; min-height: 32px; border-radius: 8px; }
+.acct-toast-close { border: 0; background: transparent; color: inherit; min-width: 32px; min-height: 32px; }
 .acct-toast-close:hover { background: var(--surface-2); }
 
 .acct-dialog .acct-choices { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
 .acct-choice {
   display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; text-align: left;
-  border: 1px solid var(--border); border-radius: 12px; background: var(--bg); color: var(--text); line-height: 1.5;
+  border: 1px solid var(--border); background: var(--bg); color: var(--text); line-height: 1.5;
 }
 .acct-choice:hover:not(:disabled) { border-color: var(--accent); background: var(--surface-2); }
 .acct-choice.danger:hover:not(:disabled) { border-color: var(--danger-border); }
@@ -60,7 +60,7 @@
 /* 未讀的站內通知（下架等，§10.1） */
 .acct-dot { position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--danger-solid); }
 .acct-notices { list-style: none; padding-left: 0; }
-.acct-notices > li { margin: 8px 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; }
+.acct-notices > li { margin: 8px 0; padding: 10px 12px; border: 1px solid var(--border); }
 .acct-notices > li.unread { border-color: var(--danger-border); background: var(--danger-bg); }
 .acct-notice-body { margin: 6px 0; white-space: pre-wrap; }
 .acct-id { user-select: all; word-break: break-all; }

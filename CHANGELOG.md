@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **「換一首」 (change song) opens a menu of the music you can play right now**, on `/tab`, `/midi` and `/chords/play`. It slides in from the right on tablets and computers and up from the bottom on phones, over the page, so practice stays where it was when you close it (Esc, the backdrop or the close button).
+  - It is reachable before you start, while practice is paused and from the result. Opening it pauses what is playing; picking a song loads it ready to start, without sound or the microphone.
+  - `/tab` lists the demo, recently opened files and My songs, and opens files. The section that used to sit under the practice stage is gone; pinning, deleting, backups, the find and transcribe links and the notes about files are in the menu. A file can be dropped anywhere on the page.
+  - `/midi` lists the demo and My songs, opens a MIDI file and links to the full library. The back button still goes one step back after switching.
+  - `/chords/play` lists your chord sheets and the demo songs. Before, changing songs meant going back to `/chords`.
+  - A search box appears when there are more than eight songs.
 - **Try a transcription without a file of your own.** 「用範例試試」 (try an example) on `/transcribe` downloads a short clip for the current instrument and transcribes it: Ode to Joy on piano (17 s) or guitar (9 s), Twinkle Twinkle on ukulele (9 s). The clips are 110–205 kB, are downloaded only when the button is pressed, and are rendered from the site's own sounds by `web/scripts/example-audio.ts`.
 - **Correct a transcription with your own AI (advanced).** 「AI 校正」 (AI correction) on `/transcribe` suggests notes to delete and weakly heard notes to add. You see every suggestion, listen before and after, tick the ones you want and can undo.
   - **With an API key** (Claude or OpenRouter), the browser calls the AI service directly. The key never reaches our server and is forgotten on reload unless 「記住這把 key」 (remember this key) is ticked.
@@ -30,9 +36,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Guitar and ukulele illustrations are the real practice components, stopped on one beat. Sample verdicts are labelled 「示意」 (example).
   - The text is shorter and matches the current screens. Corrected: TAB numbers are not coloured by finger, a MIDI piano needs Chrome or Firefox on a computer, and signed-in users' chord sheets, songs and chord practice records sync privately to their account.
 
+- **Every practice record follows your account.** Signed in, rhythm-mode scores (piano, guitar, ukulele), guitar and ukulele wait-mode scores, and the piano's section mastery sync privately between devices, as piano wait-mode scores already did.
+  - **Scores made before this version are not uploaded until you say so.** A device that already syncs asks 「要把這台裝置上的資料併進帳號嗎？」 (merge this device's data into the account?) for those scores only. Until you answer they stay on the device; new scores and everything else keep syncing.
+  - Section mastery practised on two devices is merged per section: the entry practised last wins, and sections it lacks are filled from the other.
+  - Each device still keeps the latest 100 scores per instrument; the account keeps up to 5,000 of each kind.
+  - 「登出並清除這台裝置上的資料」 (sign out and clear this device) now also removes these scores.
+  - Signed out, nothing changes: they stay in the browser and no sync request is sent.
+- **Piano rhythm-mode scores are listed on the practice records page** (`/practice`), under 「考」（節奏模式） (test, rhythm mode). They were saved but shown only on the result card.
+
 ### Changed
 
 - **Player controls use the instrument colour.** The play button, seek bar and volume slider on `/transcribe` and in the full score were green, the colour that means a correct note while practising.
+- **Audio to MIDI (`/transcribe`) is three steps instead of one long page.** The browser's Back button goes back one step.
+  - **「選音檔」 (choose audio)** has the file, the example and the YouTube recording. Going back to it keeps the last result until you choose another file.
+  - **「結果」 (result)** is for listening: the staff (or the views you chose on the song page) on piano, TAB and the fretboard on guitar and ukulele. The save button is visible without scrolling on every screen size.
+  - **「修正」 (fix)** holds everything that changes the notes, in tabs next to the player: editing notes (piano), transcription settings, tempo and quantizing, and AI correction.
+  - **Practice moved off this page.** 「存到我的曲子並練習」 (save to my songs and practise) opens the song on `/midi` for piano, as it already did on `/tab` for guitar and ukulele. Scores made on the old page stay in the practice records under their own entry; they are not joined to the saved song.
+  - The page says why a song cannot be saved (storage blocked, or 200 songs saved) and still offers the download.
+- **Esc ends practice** on `/midi`, `/tab` and `/chords/play`, during the count-in, while playing or paused, and on the piano and TAB results. It does the same as the button on the screen: 「回歌曲頁」 (back to the song), 「結束練習」 (end practice) or 「離開」 (leave).
+  - On the piano it used to open and close the pause menu; pausing stays on the pause button. On `/tab` it did nothing.
+  - Anything open on top closes first, one layer per press: a dialog, the full score, the get-ready card, 「更多設定」 (more settings), a nickname being edited, or a loop being dragged. Holding the key does not close two layers.
+  - In browser full screen, Esc leaves full screen first and practice goes on; press it again to end.
+  - With a mouse on a wide window, the buttons show a small 「Esc」.
+- **Screens the redesign had missed.** The consent, filter and import cards on `/chords/find` and the account menu, notices and dialogs have the same square, flat look as the rest of the site. The MIDI marker in piano search results uses the instrument colour. On phones, the opened practice log no longer scrolls sideways, and song names, small buttons and the report link are at least 44 px high.
 - **The tuner opens on the strings of your instrument.** In ukulele mode it starts on the ukulele with the high G / low G you last chose, also when the stored tuning is the guitar's, and the other way round. Opening it changes nothing that is stored, chromatic mode is kept, and switching instrument on the tuner page switches the strings. In piano mode it still opens on the last tuning used.
 - **The score on the piano home page uses the height of the window.** Tall windows, such as a tablet held upright, show three larger systems of the same demo song instead of an empty area under the bar; 「開始練習」 (start practising) stays in the first screen.
 - **Transcription, my songs, the input chooser, the full score and the practice records use line icons instead of emoji.** Button names no longer contain the symbols, and the best score in a list is announced as 「最佳成績」 (best score).
@@ -75,6 +101,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A transcription is saved and downloaded at the pitch you hear.** A transpose set on another page was written into the MIDI file from `/transcribe` and then applied again when practising the saved song. The page now ignores it.
+- **「對齊節拍（量化）」 (align to beat) can be heard on `/transcribe`.** It used to change only the exported file.
+- **The practice records page says what is true when you are signed in.** It told every piano user that records belong to this browser's anonymous ID and disappear in another browser; signed in, they belong to the account and are kept until deleted. Its hints now name the button 「學（等待）」 (learn, wait mode).
 - **Line icons replace the remaining emoji** on `/chords/find` and in the notices of `/transcribe` and `/about`; the legend box on `/chords/find` has square corners like the rest of the site.
 - **Starting practice at the end of a song begins from the top.** After finishing a song, Start could open practice with nothing left to play.
 - **Unplugging a piano while keys are held lets them go.** A wrong key held at that moment stayed red, and a recorded note ran on until the recording stopped.

@@ -69,20 +69,8 @@ export function useSongList() {
   return { songs, available };
 }
 
-interface Props {
-  songs: SongMeta[];
-  /** 目前載入的曲子 */
-  currentKey: string | null;
-  onOpen: (key: string) => void;
-  onDelete: (song: SongMeta) => void;
-  onPin: (song: SongMeta) => void;
-  /** 清單是空的時候的說明；沒給用鋼琴練習頁的 */
-  emptyHint?: string;
-}
-
-/** 我的曲子：存在這個瀏覽器裡的曲子，點了直接載入（登入時也私人同步到帳號）。備份檔在裝置上下載與讀取，不會上傳 */
-export function MySongs({ songs, currentKey, onOpen, onDelete, onPin, emptyHint }: Props) {
-  const synced = useCloudSynced();
+/** 我的曲子的備份：匯出、匯入與結果。清單在別的地方時（TAB 指彈的「換一首」選單）單獨用 */
+export function SongBackupActions() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<string | null>(null);
@@ -131,11 +119,7 @@ export function MySongs({ songs, currentKey, onOpen, onDelete, onPin, emptyHint 
   }
 
   return (
-    <aside className="my-songs" aria-labelledby="my-songs-title">
-      <div className="my-songs-head">
-        <strong id="my-songs-title"><Icon name="score" size={18} /> 我的曲子</strong>
-        {songs.length > 0 && <span className="muted small">{songs.length} 首</span>}
-      </div>
+    <>
       <div className="my-songs-actions">
         <button type="button" className="btn small" onClick={() => void onExport()} disabled={busy} title="下載這個瀏覽器裡的曲子，檔案留在你的裝置上，不會上傳">
           匯出備份
@@ -161,6 +145,31 @@ export function MySongs({ songs, currentKey, onOpen, onDelete, onPin, emptyHint 
           {result}
         </p>
       )}
+    </>
+  );
+}
+
+interface Props {
+  songs: SongMeta[];
+  /** 目前載入的曲子 */
+  currentKey: string | null;
+  onOpen: (key: string) => void;
+  onDelete: (song: SongMeta) => void;
+  onPin: (song: SongMeta) => void;
+  /** 清單是空的時候的說明；沒給用鋼琴練習頁的 */
+  emptyHint?: string;
+}
+
+/** 我的曲子：存在這個瀏覽器裡的曲子，點了直接載入（登入時也私人同步到帳號）。備份檔在裝置上下載與讀取，不會上傳 */
+export function MySongs({ songs, currentKey, onOpen, onDelete, onPin, emptyHint }: Props) {
+  const synced = useCloudSynced();
+  return (
+    <aside className="my-songs" aria-labelledby="my-songs-title">
+      <div className="my-songs-head">
+        <strong id="my-songs-title"><Icon name="score" size={18} /> 我的曲子</strong>
+        {songs.length > 0 && <span className="muted small">{songs.length} 首</span>}
+      </div>
+      <SongBackupActions />
       {songs.length === 0 ? (
         <p className="muted small">{emptyHint ?? '開過的 MIDI 檔和錄音會存在這個瀏覽器裡，下次直接從這裡點開彈奏，不用再選一次檔案。'}</p>
       ) : (

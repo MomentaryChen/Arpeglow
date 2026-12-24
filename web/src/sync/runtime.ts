@@ -6,7 +6,18 @@ import { sheetBackend } from '../chords/sheetStore';
 import { historyBackend, historyStore, isHistoryEnabled, notifyHistoryChange } from '../history/historyStore';
 import { tabFileBackend } from '../tab/tabFiles';
 import { notifySongsChanged, songBackend } from '../transcribe/songStore';
-import { dropCloudOnlyTabs, historyAdapter, practiceAdapter, sheetAdapter, songAdapter, tabAdapter, tabBlobMatches } from './adapters';
+import {
+  dropCloudOnlyTabs,
+  historyAdapter,
+  masteryAdapter,
+  practiceAdapter,
+  rhythmScoreAdapter,
+  sheetAdapter,
+  songAdapter,
+  tabAdapter,
+  tabBlobMatches,
+  waitScoreAdapter,
+} from './adapters';
 import { createFetchSyncApi } from './api';
 import { clearPendingWrites, setSyncSink } from './hooks';
 import { resetSyncState, syncState } from './idbState';
@@ -25,6 +36,16 @@ let engine: SyncEngine | null = null;
 let cleanup: (() => void) | null = null;
 let debounce: ReturnType<typeof setTimeout> | undefined;
 
+/** localStorage 被關掉（瀏覽器設定）時讀取會丟例外：那些成績本來就沒存下來，不同步 */
+function scoreStorage(): Storage | null {
+  try {
+    localStorage.getItem('');
+    return localStorage;
+  } catch {
+    return null;
+  }
+}
+
 async function collections(): Promise<LocalCollection[]> {
   const out: LocalCollection[] = [];
   const [sheets, practice, songs, tabs, history] = await Promise.all([sheetBackend(), practiceBackend(), songBackend(), tabFileBackend(), historyBackend()]);
@@ -34,6 +55,11 @@ async function collections(): Promise<LocalCollection[]> {
   if (songs) out.push(songAdapter(songs) as LocalCollection);
   if (tabs.persistent) out.push(tabAdapter(tabs.backend) as LocalCollection);
   if (history.persistent) out.push(historyAdapter(history.backend, isHistoryEnabled, async () => (engine ? engine.localOnlyIds('history') : new Set())) as LocalCollection);
+  const scores = scoreStorage();
+  if (scores) {
+    const inCloud = async (c: Collection) => (engine ? engine.syncedIds(c) : new Set<string>());
+    out.push(rhythmScoreAdapter(scores, inCloud) as LocalCollection, waitScoreAdapter(scores, inCloud) as LocalCollection, masteryAdapter(scores, inCloud) as LocalCollection);
+  }
   return out;
 }
 
@@ -63,8 +89,9 @@ export type AdoptionChoice = 'merge' | 'localOnly' | 'later';
 /**
  * save：把回答存起來（只留在這台的標記＋「回答過了」）。對話框要等它做完才關，
  * 使用者關掉對話框馬上換頁時回答才不會遺失（遺失的話下一頁又會問，同步停在那裡）。沒呼叫的話 startSync 自己存。
+ * added：帳號早就同步過了，只問網頁更新後才開始同步的那幾種資料；這時其他資料照常同步，不等回答。
  */
-export type AdoptionGate = (counts: Partial<Record<Collection, number>>, save?: (c: AdoptionChoice) => Promise<void>) => Promise<AdoptionChoice>;
+export type AdoptionGate = (counts: Partial<Record<Collection, number>>, save?: (c: AdoptionChoice) => Promise<void>, added?: boolean) => Promise<AdoptionChoice>;
 
 /**
  * 開始同步這個帳號（已經在同步同一個帳號就只再同步一次）。
@@ -96,9 +123,12 @@ export async function startSync(accountId: string, gate?: AdoptionGate | null): 
     onApplied: applied,
     onError: (err) => console.warn('[sync] failed', err),
   });
+  // 早就同步過的裝置，網頁更新後多了幾種會同步的資料：原有的先標成只留在這台，要在接上本機修改（setSyncSink）之前
+  const answered = prev.accountId === accountId && (prev.adopted || !!prev.adoptionAnswered);
+  const added = answered ? await e.introduce() : {};
   let choice: AdoptionChoice = 'merge';
   // 同一個帳號、第一次同步還沒做完但已經回答過：照上次的回答繼續（只留在這台的已經標好了），不再問
-  if (gate && (prev.accountId !== accountId || (!prev.adopted && !prev.adoptionAnswered))) {
+  if (gate && !answered) {
     const counts = await localCounts(prev.accountId === accountId ? prev : null);
     let saved = false;
     const save = async (c: AdoptionChoice) => {
@@ -157,6 +187,20 @@ export async function startSync(accountId: string, gate?: AdoptionGate | null): 
   };
 
   void e.sync({ full: true });
+  if (gate && Object.keys(added).length) void askAdded(e, gate, added).catch((err) => console.warn('[sync] asking about added data failed', err));
+}
+
+/** 問網頁更新前就在這台的成績要不要併進帳號。不擋同步；登出或換帳號時對話框會關掉，當作稍後再說 */
+async function askAdded(e: SyncEngine, gate: AdoptionGate, counts: Partial<Record<Collection, number>>) {
+  let saved = false;
+  const save = async (c: AdoptionChoice) => {
+    if (c === 'later' || saved || engine !== e) return;
+    saved = true;
+    await e.answerIntroduced(c);
+  };
+  const choice = await gate(counts, save, true);
+  await save(choice);
+  if (choice === 'merge' && engine === e) await e.sync({ full: true });
 }
 
 /** 停止同步（登出、換帳號、網路問題暫時看不到登入狀態）。不動同步狀態 */

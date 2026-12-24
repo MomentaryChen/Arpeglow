@@ -1,6 +1,6 @@
 /**
  * /practice（練習紀錄）兩種模式都有，只顯示目前樂器自己的紀錄：
- * 鋼琴照舊（伺服器上的跟彈練習分數）；吉他、烏克麗麗看這把琴在這台裝置上的 TAB 節奏成績與和弦跟彈摘要，不連伺服器、沒有模式提示。
+ * 鋼琴是伺服器上的跟彈練習分數，加上這台裝置的節奏成績；吉他、烏克麗麗看這把琴在這台裝置上的 TAB 節奏成績與和弦跟彈摘要，不連伺服器、沒有模式提示。
  * 節奏成績先寫進 localStorage（鋼琴、吉他、烏克麗麗各幾筆，含沒有樂器標記的舊鋼琴成績）。一律無視窗。
  */
 import type { Page } from '@playwright/test';
@@ -46,7 +46,7 @@ function practiceRequests(page: Page) {
 const gate = (page: Page) => page.getByRole('complementary', { name: '練習模式提示' });
 const rows = (page: Page) => page.getByTestId('string-log-row');
 
-test('鋼琴模式：/practice 照舊是伺服器的跟彈練習分數，看不到吉他、烏克麗麗的成績', async ({ page }) => {
+test('鋼琴模式：/practice 是伺服器的跟彈練習分數加上這台的鋼琴節奏成績，看不到吉他、烏克麗麗的成績', async ({ page }) => {
   const calls = await mockPianoApi(page);
   calls.sessions.push({
     id: 's1',
@@ -66,7 +66,11 @@ test('鋼琴模式：/practice 照舊是伺服器的跟彈練習分數，看不�
   await seed(page, 'piano', { 'yt2midi.consent': '1', 'yt2midi.practicePlayer': 'me' });
   await page.goto('/practice');
   await expect(page.getByRole('heading', { level: 1, name: '練習紀錄' })).toBeVisible();
-  await expect(page.locator('.practice-log-table')).toContainText('鋼琴練習曲');
+  await expect(page.locator('.practice-log-table').first()).toContainText('鋼琴練習曲');
+  // 節奏成績：只有沒有樂器標記的那筆舊鋼琴成績
+  await expect(page.getByTestId('piano-rhythm-log').getByTestId('string-log-row')).toHaveCount(1);
+  await expect(rows(page).first()).toContainText('右手');
+  await expect(rows(page).first()).toContainText('100%（標準）');
   await expect(page.locator('.string-log')).toHaveCount(0);
   for (const text of ['吉他小品', '烏克麗麗之歌', '旋律', '照原譜', 'TAB 跟彈']) await expect(page.getByText(text)).toHaveCount(0);
   await expect(gate(page)).toHaveCount(0);

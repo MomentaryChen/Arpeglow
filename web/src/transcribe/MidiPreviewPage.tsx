@@ -1,5 +1,5 @@
 import { Midi } from '@tonejs/midi';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { navigate } from '../router';
 import { setInstrument } from '../instrumentMode';
 import { dismissMoved, movedInstrument } from '../practiceMove';
@@ -27,6 +27,8 @@ import { notifySongsChanged, songLibrary } from './songStore';
 import { detectTempo } from '@arpeglow/midi-core/tempo';
 import { assumedTiming } from '@arpeglow/midi-core/timing';
 import { DEMO_NAME, demoMidiBytes } from '@arpeglow/midi-core/demoSong'; // pragma: allowlist secret
+import { Icon } from '../components/Icon';
+import { SongPicker, useSongPicker, type PickerSection } from '../components/SongPicker';
 import { useCloudSynced } from '../sync/status';
 import { recordOpen } from '../history/record';
 
@@ -69,6 +71,10 @@ function fromRecording(rec: Recording, bpm: number, name: string): Omit<Loaded, 
   };
 }
 
+const SONG_ICON = { file: 'file', recording: 'mic', transcription: 'headphones' } as const;
+const SONG_KIND = { file: 'MIDI 檔', recording: '我的錄音', transcription: '轉譜結果' } as const;
+const plainName = (name: string) => name.replace(/\.midi?$/i, '');
+
 const NO_NOTES: ParsedMidi['notes'] = [];
 
 /**
@@ -98,6 +104,9 @@ export default function MidiPreviewPage() {
   const bootOnce = useRef(false);
   /** 開場載入結束才拿掉「正在準備」 */
   const [bootDone, setBootDone] = useState(false);
+  /** 「換一首」選單（SongPicker）：歌曲頁、練習的暫停與成績都能打開 */
+  const picker = useSongPicker(() => document.querySelector<HTMLElement>('[data-testid="song-title"]'));
+  const pickFile = useRef<HTMLInputElement>(null);
   /** 以前在這頁選過吉他或烏克麗麗：提示一次練習搬到吉他模式了 */
   const [moved, setMoved] = useState(movedInstrument);
 
@@ -117,10 +126,12 @@ export default function MidiPreviewPage() {
     setBootDone(true);
   }
 
-  /** 換到歌曲頁（選了一首、開了檔、錄完音） */
+  /** 換到歌曲頁（選了一首、開了檔、錄完音）。練習中換一首：退回下面那一筆歌曲頁，不要再疊一筆，返回鍵才會到曲庫 */
   function showSong() {
-    pushStep('song');
+    if (currentStep() === 'practice') backTo('song');
+    else pushStep('song');
     setStep('song');
+    picker.done();
     scrollTo(0, 0);
   }
 
@@ -277,15 +288,19 @@ export default function MidiPreviewPage() {
     }
   }
 
-  /** 內建示範曲。不呼叫 remember()：不寫進「我的曲子」 */
-  function loadDemo() {
-    if (userChose.current) return;
+  /** 內建示範曲。不呼叫 remember()：不寫進「我的曲子」。chosen：使用者自己選的（不是開場自動載入） */
+  function loadDemo(chosen = false) {
+    if (chosen) claim();
+    else if (userChose.current) return;
     try {
       const bytes = demoMidiBytes(Midi);
       const parsed = parseMidiBytes(bytes);
-      if (userChose.current) return;
       setError(null);
       setMidi({ ...parsed, name: DEMO_NAME, id: ++seq.current, practiceKey: hashBytes(bytes) });
+      if (chosen) {
+        setLibNotice(null);
+        showSong();
+      }
     } catch (e) {
       console.warn('[practice] demo failed', e);
       setError('示範曲載入失敗，請改開自己的 MIDI 檔。');
@@ -360,7 +375,43 @@ export default function MidiPreviewPage() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  const title = midi?.name.replace(/\.midi?$/i, '') ?? '';
+  const toLibrary = () => (currentStep() ? backTo(null) : setStep(null));
+
+  /** 打開「換一首」。歌曲頁正在試聽就先停（播放器在 MidiPreview 裡，按它自己的暫停鍵）；練習的暫停選單與成績本來就停著 */
+  function openPicker(e: MouseEvent<HTMLElement>) {
+    document.querySelector<HTMLElement>('[data-testid="song-page"] .pf-song-player button[aria-label="暫停"]')?.click();
+    picker.show(e);
+  }
+
+  function closePicker() {
+    setError(null);
+    setLibNotice(null);
+    picker.close();
+  }
+
+  /** 「換一首」選單的清單 */
+  const sections: PickerSection[] = [
+    {
+      id: 'demo',
+      title: '示範曲',
+      items: [{ id: 'demo', title: plainName(DEMO_NAME), detail: '內建，右手旋律加左手伴奏', icon: 'score', current: midi?.name === DEMO_NAME && !midi.songKey, onPick: () => loadDemo(true) }],
+    },
+    {
+      id: 'songs',
+      title: '我的曲子',
+      items: songs.map((s) => ({
+        id: s.key,
+        title: plainName(s.name),
+        detail: `${SONG_KIND[s.source]}・${fmtTime(s.duration)}・${s.noteCount.toLocaleString()} 個音符`,
+        icon: SONG_ICON[s.source],
+        current: midi?.songKey === s.key,
+        onPick: () => openSong(s.key),
+      })),
+      empty: libraryAvailable ? '開過的 MIDI 檔和錄音會留在這裡，下次點一下就能練。' : undefined,
+    },
+  ];
+
+  const title = midi ? plainName(midi.name) : '';
   const info = midi
     ? `${midi.notes.length.toLocaleString()} 個音符，${fmtTime(midi.duration)}${midi.recording ? `，你的錄音，速度 ${midi.recording.bpm} BPM` : `，${midi.tracks} 軌${midi.drumNotes > 0 ? `，略過鼓組 ${midi.drumNotes.toLocaleString()} 個音` : ''}`}`
     : '';
@@ -405,7 +456,7 @@ export default function MidiPreviewPage() {
       )}
 
       {/* 歌曲頁上也要看得到存檔失敗之類的訊息 */}
-      {step === 'song' && libNotice && <p className="my-songs-notice small">{libNotice}</p>}
+      {step === 'song' && !picker.open && libNotice && <p className="my-songs-notice small">{libNotice}</p>}
 
       {step !== null && midi && (
         <MidiPreview
@@ -422,20 +473,68 @@ export default function MidiPreviewPage() {
             step,
             requestStart,
             toSong: () => backTo('song'),
-            toLibrary: () => (currentStep() ? backTo(null) : setStep(null)),
+            toLibrary,
             info,
             inputLight: input !== null && <InputLight choice={input} open={chooserOpen} onToggle={() => askInput(null)} />,
-            actions: midi.recording && (
-              <button type="button" className="pf-btn" onClick={downloadRecording}>
-                <PianoIcon name="download" />
-                下載 .mid
-              </button>
+            changeSong: openPicker,
+            actions: (
+              <>
+                <button type="button" className="pf-btn" onClick={openPicker} aria-haspopup="dialog" data-testid="change-song">
+                  <PianoIcon name="list" />
+                  換一首
+                </button>
+                {midi.recording && (
+                  <button type="button" className="pf-btn" onClick={downloadRecording}>
+                    <PianoIcon name="download" />
+                    下載 .mid
+                  </button>
+                )}
+              </>
             ),
             changeInput: () => askInput(null),
             openDevices: () => setDevicesOpen(true),
           }}
         />
       )}
+
+      <SongPicker
+        open={picker.open}
+        onClose={closePicker}
+        now={midi && { title, detail: info }}
+        sections={sections}
+        actions={
+          <>
+            <button type="button" className="sp-btn is-main" onClick={() => pickFile.current?.click()}>
+              <Icon name="file" />
+              開 MIDI 檔
+            </button>
+            <button
+              type="button"
+              className="sp-btn is-main"
+              onClick={() => {
+                closePicker();
+                toLibrary();
+              }}
+            >
+              <Icon name="score" />
+              回曲庫
+            </button>
+            <input
+              ref={pickFile}
+              type="file"
+              accept=".mid,.midi,audio/midi,audio/x-midi"
+              hidden
+              data-testid="picker-midi-file"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = '';
+                if (f) void open(f);
+              }}
+            />
+          </>
+        }
+        message={(error || libNotice) && <p>{error ?? libNotice}</p>}
+      />
 
       <PianoDialog open={chooserOpen} onClose={cancelChooser} title="你要用什麼彈" className="pf-chooser">
         <PianoInputChooser current={input} onChoose={chooseInput} onCancel={cancelChooser} />

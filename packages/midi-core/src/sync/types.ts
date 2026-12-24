@@ -9,15 +9,25 @@ import type { SongData, SongMeta } from '../songLibrary';
 
 // ---------- collection（封閉清單，§7.1）----------
 
-export const COLLECTIONS = ['chordSheet', 'chordPractice', 'song', 'tabFile', 'history'] as const;
+export const COLLECTIONS = ['chordSheet', 'chordPractice', 'song', 'tabFile', 'history', 'rhythmScore', 'waitScore', 'sectionMastery'] as const;
 export type Collection = (typeof COLLECTIONS)[number];
+
+/**
+ * 同步功能第一版就有的 collection。凍結，不要再加：狀態裡沒有 introduced 的裝置，表示它只回答過、也只拉過這五種。
+ * 之後加的 collection（不在這裡的）引擎會自己處理舊裝置：原有的資料先留在這台、問過才上傳，並從頭補拉（§7.5）。
+ */
+const FIRST_COLLECTIONS: readonly Collection[] = ['chordSheet', 'chordPractice', 'song', 'tabFile', 'history'];
+export const isAddedCollection = (c: Collection): boolean => !FIRST_COLLECTIONS.includes(c);
 
 export const isCollection = (v: unknown): v is Collection => typeof v === 'string' && (COLLECTIONS as readonly string[]).includes(v);
 
-export type Mutability = 'mutable' | 'createDelete' | 'blobImmutable';
+export type Mutability = 'mutable' | 'createDelete' | 'blobImmutable' | 'merge';
 
 export interface CollectionRule {
-  /** mutable：可以改（會衝突）；createDelete：只能新增或刪除，不會衝突；blobImmutable：blob 不變，meta 後寫的贏 */
+  /**
+   * mutable：可以改（會衝突，留衝突副本）；createDelete：只能新增或刪除，不會衝突；blobImmutable：blob 不變，meta 後寫的贏；
+   * merge：可以改，兩邊都改過就合併成一份（adapter 的 merge），沒有衝突副本
+   */
   mutability: Mutability;
   /** 有沒有 blob（曲子的 MIDI、TAB 檔） */
   hasBlob: boolean;
@@ -27,7 +37,7 @@ export interface CollectionRule {
   maxBlobBytes: number;
   /** 項目數上限 */
   maxItems: number;
-  /** 超過 maxItems 時：refuse = 拒絕新增；pruneOldest = 刪掉最舊的（只用在 createDelete） */
+  /** 超過 maxItems 時：refuse = 拒絕新增；pruneOldest = 刪掉最舊的（只用在 createDelete、merge） */
   overflow: 'refuse' | 'pruneOldest';
   /** item_id 長度上限 */
   maxIdLength: number;
@@ -43,6 +53,10 @@ export const COLLECTION_RULES: Readonly<Record<Collection, CollectionRule>> = {
   song: { mutability: 'blobImmutable', hasBlob: true, maxDataBytes: 512 * KB, maxBlobBytes: 2 * MB, maxItems: 200, overflow: 'refuse', maxIdLength: 64 },
   tabFile: { mutability: 'blobImmutable', hasBlob: true, maxDataBytes: 4 * KB, maxBlobBytes: 10 * MB, maxItems: 200, overflow: 'refuse', maxIdLength: 64 },
   history: { mutability: 'createDelete', hasBlob: false, maxDataBytes: 2 * KB, maxBlobBytes: 0, maxItems: 500, overflow: 'pruneOldest', maxIdLength: 64 },
+  // 本機每一把琴只留 100 筆；雲端的上限遠大於 3 × 100：雲端清掉最舊的時會連裝置上的一起刪，不能讓練得多的琴擠掉別把琴的
+  rhythmScore: { mutability: 'createDelete', hasBlob: false, maxDataBytes: 4 * KB, maxBlobBytes: 0, maxItems: 5000, overflow: 'pruneOldest', maxIdLength: 64 },
+  waitScore: { mutability: 'createDelete', hasBlob: false, maxDataBytes: 4 * KB, maxBlobBytes: 0, maxItems: 5000, overflow: 'pruneOldest', maxIdLength: 64 },
+  sectionMastery: { mutability: 'merge', hasBlob: false, maxDataBytes: 4 * KB, maxBlobBytes: 0, maxItems: 1000, overflow: 'pruneOldest', maxIdLength: 64 },
 };
 
 /** item_id：1–maxIdLength 個可見 ASCII（不含空白、斜線、反斜線、?、#、%，也不能全是點），可以直接放進網址路徑 */
@@ -90,12 +104,43 @@ export interface HistoryData {
   openedAt: number;
 }
 
+/** 節奏模式的成績（鋼琴、吉他、烏克麗麗）：web 的 RhythmScore 去掉 id（型別在 web/src/transcribe/rhythmScores.ts） */
+export interface RhythmScoreData {
+  songKey: string;
+  /** epoch ms；「保留最新 5,000 筆」依這個排序 */
+  at: number;
+  [field: string]: unknown;
+}
+
+/** 吉他、烏克麗麗等待模式的成績：web 的 WaitScore 去掉 id（型別在 web/src/transcribe/waitScores.ts） */
+export interface WaitScoreData {
+  songKey: string;
+  instrument: 'guitar' | 'ukulele';
+  at: number;
+  [field: string]: unknown;
+}
+
+/** 段落熟練度：一首曲子 × 手 × 模式一筆。item id 是 key 的雜湊（key 有 id 不能用的字元），原本的 key 放在 data */
+export interface SectionMasteryData {
+  /** 曲子的識別碼|手|模式 */
+  key: string;
+  /** 段落簽名（切法變了就是另一份） */
+  sig: string;
+  /** 最後練的時間（epoch ms） */
+  at: number;
+  /** 每一段最近幾次的成績；沒練過是 null */
+  s: (number[] | null)[];
+}
+
 export interface CollectionData {
   chordSheet: ChordSheetData;
   chordPractice: ChordPracticeData;
   song: SongSyncData;
   tabFile: TabFileData;
   history: HistoryData;
+  rhythmScore: RhythmScoreData;
+  waitScore: WaitScoreData;
+  sectionMastery: SectionMasteryData;
 }
 
 // ---------- API（§7.2、§7.3）----------
@@ -210,6 +255,12 @@ export interface LocalCollection<C extends Collection = Collection> {
   readBlob?(id: string): Promise<Uint8Array | undefined>;
   /** 用新的 id 存一筆本機資料（衝突副本用；mutable 的 collection 要實作） */
   putLocal?(id: string, data: CollectionData[C]): Promise<void>;
+  /**
+   * 兩邊都改過時合併成一份（mutability 是 merge 的 collection 要實作）。純函式，要滿足：順序對調結果一樣、
+   * 跟自己合併不變、合併過的再合併其中一份不變；不然兩台裝置會一直互相蓋來蓋去。
+   * 這種 collection 的 apply 也要跟寫入當下本機的內容合併（不是直接蓋掉）。
+   */
+  merge?(a: CollectionData[C], b: CollectionData[C]): CollectionData[C];
   /** true：拉到有 blob 的項目時順便下載 blob（曲子）；false：只存 meta，打開時才下載（TAB 檔，§7.4） */
   readonly eagerBlob?: boolean;
 }
@@ -250,6 +301,16 @@ export interface StateSnapshot {
    * （再問的話同步會停在對話框，回答之後新增的資料也送不出去）。換帳號、登出時跟整份狀態一起作廢。
    */
   adoptionAnswered?: boolean;
+  /**
+   * 第一版之後才加的 collection（isAddedCollection）在這台裝置上問過了沒。沒有這個 key：這份狀態是舊版網頁留下的，
+   * 還沒看過這個 collection。ask：原有的資料已經標成 localOnly，還在等使用者回答；done：回答過了（或沒有東西要問）。
+   */
+  introduced?: Partial<Record<Collection, 'ask' | 'done'>>;
+  /**
+   * 第一版之後才加的 collection 各自拉到哪個 version。舊版網頁拉到不認得的 collection 會跳過、但 cursor 照樣往前，
+   * 所以不能用共用的 cursor 判斷；沒有這個 key 就是從來沒拉過，要從 0 補拉。
+   */
+  cursors?: Partial<Record<Collection, number>>;
 }
 
 export interface SyncState {
