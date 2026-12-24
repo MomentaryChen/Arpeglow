@@ -192,7 +192,7 @@ if (existsSync(webDist)) {
     if (top === 'assets') return 'public, max-age=31536000, immutable';
     // 模型與鋼琴音色檔名固定、很少更新：快取 7 天，過期後用 ETag 重新驗證
     if (top === 'models' || top === 'samples') return 'public, max-age=604800';
-    // index.html 等：每次都要重新驗證，部署後才拿得到新的 hash 檔名
+    // index.html、sw.js、manifest 等：每次都要重新驗證，部署後才拿得到新的 hash 檔名
     return 'no-cache';
   };
   const csp = productionCsp(readFileSync(path.join(webDist, 'index.html'), 'utf8'));

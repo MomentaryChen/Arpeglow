@@ -16,6 +16,8 @@ export default function AccountPopover({
   onClose: () => void;
   onSignOut: () => void;
 }) {
+  // 登入要離開這一頁：離線時按下去只會看到瀏覽器的錯誤頁，裝到主畫面後還沒有上一頁可按
+  if (account.status !== 'signedIn' && !navigator.onLine) return <p className="acct-pop-hint">目前離線，連上網路後才能登入。</p>;
   if (account.status !== 'signedIn')
     return (
       <>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { claimReload, isChunkLoadError, mayHoldState, RELOAD_KEY, rethrowPageLoad, shouldAutoReload, watchPreloadErrors } from './chunkError.ts';
+import { claimReload, failureText, isChunkLoadError, mayHoldState, RELOAD_KEY, rethrowPageLoad, shouldAutoReload, watchPreloadErrors } from './chunkError.ts';
 
 const CHROME = 'Failed to fetch dynamically imported module: https://x.test/assets/Intro-abc.js';
 
@@ -73,4 +73,12 @@ describe('shouldAutoReload', () => {
     for (const p of ['/transcribe', '/midi', '/tab', '/chords', '/chords/play', '/chords/edit', '/account', '/new-page']) assert.equal(mayHoldState(p), true, p);
     for (const p of ['/', '/intro', '/find', '/practice']) assert.equal(mayHoldState(p), false, p);
   });
+});
+
+test('failureText：離線時不說有新版本；其他錯誤的說明與連線無關', () => {
+  const chunk = new TypeError(CHROME);
+  assert.match(failureText(chunk, true).title, /新版本/);
+  assert.match(failureText(chunk, false).title, /離線/);
+  assert.doesNotMatch(failureText(chunk, false).detail, /更新/);
+  assert.deepEqual(failureText(new Error('x'), false), failureText(new Error('x'), true));
 });

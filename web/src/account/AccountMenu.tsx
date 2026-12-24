@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useAccount } from './session';
 import { useUnreadNotices } from './noticeBadge';
 import './account.css';
+import { ErrorBoundary } from '../components/ErrorBoundary';
 
 /**
  * 頂部導覽列的帳號入口（docs/account-sync-design.md §5.7.1，G1）。
@@ -90,24 +91,28 @@ export function AccountMenu() {
             }
           }}
         >
-          <Suspense fallback={null}>
-            <AccountPopover
-              account={account}
-              unread={unread}
-              onClose={() => setOpen(false)}
-              onSignOut={() => {
-                setOpen(false);
-                setSigningOut(true);
-              }}
-            />
-          </Suspense>
+          <ErrorBoundary path="acct-pop" className="acct-pop-hint">
+            <Suspense fallback={null}>
+              <AccountPopover
+                account={account}
+                unread={unread}
+                onClose={() => setOpen(false)}
+                onSignOut={() => {
+                  setOpen(false);
+                  setSigningOut(true);
+                }}
+              />
+            </Suspense>
+          </ErrorBoundary>
         </div>
       )}
       {signingOut &&
         createPortal(
-          <Suspense fallback={null}>
-            <SignOutDialog onClose={() => setSigningOut(false)} />
-          </Suspense>,
+          <ErrorBoundary path="acct-sign-out" className="acct-toast error">
+            <Suspense fallback={null}>
+              <SignOutDialog onClose={() => setSigningOut(false)} />
+            </Suspense>
+          </ErrorBoundary>,
           document.body,
         )}
       {account.signin &&

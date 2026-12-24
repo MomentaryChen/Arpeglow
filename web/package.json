@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && node scripts/compress.mjs",
+    "build": "tsc -b && tsc -p sw && vite build && node scripts/compress.mjs",
     "preview": "vite preview",
     "test": "node --import tsx --test \"src/**/*.test.ts\"",
     "test:e2e": "playwright test --grep-invert \"@slow\"",
@@ -14,6 +14,7 @@
     "test:e2e:all": "pnpm test:e2e && pnpm test:e2e:slow",
     "size": "node scripts/check-bundle-size.mjs",
     "test:e2e:account": "playwright test -c playwright.account.config.ts",
+    "test:e2e:pwa": "playwright test -c playwright.pwa.config.ts",
     "demo:record": "playwright test -c demo/playwright.config.ts && node demo/encode.mjs"
   },
   "dependencies": {

@@ -1,5 +1,5 @@
 import { Component, type ReactNode } from 'react';
-import { isChunkLoadError, mayHoldState, shouldAutoReload, watchPreloadErrors } from '../chunkError';
+import { failureText, mayHoldState, shouldAutoReload, watchPreloadErrors } from '../chunkError';
 
 watchPreloadErrors(window);
 
@@ -7,6 +7,8 @@ interface Props {
   path: string;
   /** 同一個網址會換內容時（首頁依樂器不同）一起給，改變時也清掉錯誤 */
   scope?: string;
+  /** 說明的樣式；導覽列的帳號選單沒有整頁的空間，用自己的 */
+  className?: string;
   children: ReactNode;
 }
 interface State {
@@ -44,11 +46,11 @@ export class ErrorBoundary extends Component<Props, State> {
   render() {
     const { failed } = this.state;
     if (!failed) return this.props.children;
-    const outdated = isChunkLoadError(failed.error);
+    const { title, detail } = failureText(failed.error, navigator.onLine);
     return (
-      <div className="empty-state" role="alert">
-        <strong>{outdated ? '網站有新版本，請重新載入' : '這個頁面出了點問題'}</strong>
-        {outdated ? '這一頁沒有載入成功，多半是網站剛更新。重新載入後還是不行的話，請檢查網路連線。' : '重新載入通常就會恢復。'}
+      <div className={this.props.className ?? 'empty-state'} role="alert">
+        <strong>{title}</strong>
+        {detail}
         <div>
           <button type="button" className="btn primary" onClick={() => location.reload()}>
             重新載入
