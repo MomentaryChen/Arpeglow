@@ -32,6 +32,7 @@ import { assumedTiming, beatToSec, type Timing } from '@arpeglow/midi-core/timin
 import { loopAroundMiss, loopRange, PLAYBACK_RATES, stepNoteEnd, transposeNotes, type PlaybackRate } from '@arpeglow/midi-core/playback'; // pragma: allowlist secret
 import { Waterfall, waterfallAutoSimple } from './Waterfall';
 import { TakeCompare } from './TakeCompare';
+import { LessonRun } from '../course/LessonRun';
 import { pedalSpans, type PedalEvent } from '@arpeglow/midi-core/recording';
 import type { PianoControls, Stepper } from './pianoControls';
 import { PianoIcon } from './PianoIcons';
@@ -1715,6 +1716,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
             )}
             {finished && practice.practice && (
               <div className="pf-result">
+                <LessonRun practice={practice} />
                 <PracticeResult
                   state={practice}
                   spotHint="（點一下就只循環那裡，直接重練）"
@@ -1994,6 +1996,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         />
       )}
       {/* 自動加速循環時不出成績卡（循環包含最後一組時每一輪都會練完，不要每一輪都記一筆） */}
+      {practice.practice?.finished && !practiceLoop.engaged && <LessonRun practice={practice} />}
       {practice.practice?.finished && !practiceLoop.engaged && (
         <PracticeResult
           state={practice}

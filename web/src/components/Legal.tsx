@@ -401,6 +401,7 @@ export function PrivacyPage({ config }: { config: SiteConfig }) {
           <code>yt2midi.stringWaitScores</code>。兩份成績都在「練習紀錄」（/practice）切換成那把琴時才看得到。沒有登入時不會傳送到伺服器，也不需要先同意本政策；登入時會同步到你的帳號（見第 2 條）。
           最近開過的 TAB 與 MIDI 檔（檔案內容、檔名、大小、選的音軌，以及加入與最後開啟的時間）存在 IndexedDB（資料庫 <code>arpeglow-tab-files</code>），最多 20 個，超過時最久沒開的會先刪掉。練習頁（/chords）的「最近練習」會讀取這份清單與和弦跟彈的練習紀錄，在畫面上列出最近練過的曲子，不另外儲存、也不會上傳。
           「改指法」換過的位置（曲子的識別碼、樂器與定弦、練法與移調、那個音的時間與音高、改到哪根弦第幾格，以及最後改動的時間）存在 localStorage 的 <code>yt2midi.tabPlaces</code>，最多 60 首、共 6,000 個音，超過時最久沒改的先刪；只在這台裝置，登入時也不會同步，按「全部還原」就會刪除那一份。
+          入門課程完成了哪幾課（課的代號、第一次完成的時間、最好的分數與練習模式）存在 localStorage 的 <code>yt2midi.courseProgress</code>，三種樂器都一樣；只在這台裝置，登入時也不會同步。
           節奏模式用麥克風聽你彈時，聲音只在這台裝置上即時分析，不錄成檔案、不存、不上傳。
         </li>
         <li>

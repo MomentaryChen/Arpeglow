@@ -1,11 +1,12 @@
 /**
- * 跟彈頁要彈的譜從哪裡來：內建示範曲（?demo=<id>）或使用者存在這台裝置上的和弦譜（?id=<sheetId>）。
+ * 跟彈頁要彈的譜從哪裡來：內建示範曲（?demo=<id>）、入門課程（?lesson=<id>）或使用者存在這台裝置上的和弦譜（?id=<sheetId>）。
  *
  * 使用者的譜存在 IndexedDB，由「我的和弦譜」寫入；這裡只讀。兩邊約定的格式：
  *   資料庫 arpeglow-chord-sheets、版本 1、object store `sheets`（keyPath `id`），
  *   每筆 { id, title, text, instrument?, createdAt, updatedAt }，text 是和弦譜原文。
  * 跟彈頁可能比編輯頁先打開資料庫，所以 onupgradeneeded 也建立一模一樣的 store。
  */
+import { lessonById, type ChordLesson } from '@arpeglow/midi-core/course';
 import { demoChordSong } from '@arpeglow/midi-core/demoChordSongs';
 
 export const SHEET_DB = 'arpeglow-chord-sheets';
@@ -82,7 +83,8 @@ export type PlaySourceRef = { kind: 'demo'; id: string } | { kind: 'sheet'; id: 
 
 export function sourceFromSearch(search: string): PlaySourceRef {
   const q = new URLSearchParams(search);
-  const demo = q.get('demo');
+  // 入門課程的和弦課當成示範曲（紀錄用 demo:<課的 id>），所以「最近練習」的 ?demo=<課的 id> 也開得起來
+  const demo = q.get('lesson') ?? q.get('demo');
   if (demo) return { kind: 'demo', id: demo };
   const id = q.get('id');
   if (id) return { kind: 'sheet', id };
@@ -96,6 +98,8 @@ export interface PlayableSource {
   title: string;
   text: string;
   instrument?: 'guitar' | 'ukulele';
+  /** 入門課程的一課 */
+  lesson?: ChordLesson;
 }
 
 export type ResolveResult =
@@ -108,6 +112,9 @@ export type ResolveResult =
 export async function resolveSource(ref: PlaySourceRef): Promise<ResolveResult> {
   if (ref.kind === 'none') return { status: 'none' };
   if (ref.kind === 'demo') {
+    const lesson = lessonById(ref.id);
+    if (lesson?.kind === 'chords')
+      return { status: 'ok', source: { kind: 'demo', id: lesson.id, title: lesson.title, text: lesson.sheet, instrument: lesson.instrument as 'guitar' | 'ukulele', lesson } };
     const song = demoChordSong(ref.id);
     return song
       ? { status: 'ok', source: { kind: 'demo', id: song.id, title: song.title, text: song.sheet } }

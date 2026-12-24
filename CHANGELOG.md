@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Starter courses: 「入門課程」, a graded path of built-in songs for each instrument.** Ten piano lessons (right hand, left hand, then both), eight for guitar (five strumming, three TAB melodies) and seven for ukulele (five sing-and-strum, two TAB melodies). They are listed in order in the piano library (`/midi`) and on the guitar and ukulele practice page (`/chords`), with the finished lessons and the next one marked. No lesson is locked.
+  - Lessons open in the normal practice pages (`/midi?lesson=<id>`, `/tab?lesson=<id>`, `/chords/play?lesson=<id>`), so wait and rhythm modes, looping, fingering and practice scores work as with any song.
+  - A lesson is done after one judged run from start to finish: 80% accuracy in wait mode, 70% on time in rhythm mode, or 60% of chord changes on time with the microphone. Any speed counts. Piano runs with the on-screen or computer keyboard are trials and do not count.
+  - Progress stays on this device (`yt2midi.courseProgress`) and is not synced.
+  - All tunes are in the public domain and arranged for this site; sources are in the README and on the page. Nobody has played the arrangements on a real instrument yet.
+
 ## [4.0.0] - 2026-12-24
 
 ### Added

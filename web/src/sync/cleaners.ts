@@ -1,3 +1,4 @@
+import { COURSE_PROGRESS_KEY } from '@arpeglow/midi-core/courseProgress';
 import { notifyPracticeChange, practiceBackend } from '../chords/practiceRecords';
 import { sheetBackend } from '../chords/sheetStore';
 import { historyBackend, notifyHistoryChange } from '../history/historyStore';
@@ -45,9 +46,9 @@ export async function clearTabFiles() {
   emitSyncApplied('tabFile');
 }
 
-/** 跟彈的成績與段落熟練度（localStorage） */
+/** 跟彈的成績、段落熟練度與入門課程的進度（localStorage） */
 export async function clearScores() {
-  for (const k of [RHYTHM_SCORES_KEY, WAIT_SCORES_KEY, SECTION_MASTERY_KEY]) localStorage.removeItem(k);
+  for (const k of [RHYTHM_SCORES_KEY, WAIT_SCORES_KEY, SECTION_MASTERY_KEY, COURSE_PROGRESS_KEY]) localStorage.removeItem(k);
   for (const c of ['rhythmScore', 'waitScore', 'sectionMastery'] as const) emitSyncApplied(c);
 }
 

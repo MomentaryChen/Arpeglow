@@ -27,6 +27,9 @@ import { notifySongsChanged, songLibrary } from './songStore';
 import { detectTempo } from '@arpeglow/midi-core/tempo';
 import { assumedTiming } from '@arpeglow/midi-core/timing';
 import { DEMO_NAME, demoMidiBytes } from '@arpeglow/midi-core/demoSong'; // pragma: allowlist secret
+import { lessonById, lessonNumber, type Lesson } from '@arpeglow/midi-core/course';
+import { lessonSong } from '@arpeglow/midi-core/courseNotation';
+import { LessonContext } from '../course/LessonRun';
 import { Icon } from '../components/Icon';
 import { SongPicker, useSongPicker, type PickerSection } from '../components/SongPicker';
 import { useCloudSynced } from '../sync/status';
@@ -45,6 +48,8 @@ interface Loaded extends ParsedMidi {
    * MIDI 檔用檔案內容、錄音用錄到的音算，直接開檔或從「我的曲子」開都一樣，紀錄才不會分開。
    */
   practiceKey: string;
+  /** 入門課程的一課 */
+  lesson?: Lesson;
 }
 
 /** 錄音的檔名：Arpeglow-錄音-20261207-1530 */
@@ -307,7 +312,19 @@ export default function MidiPreviewPage() {
     }
   }
 
-  // 曲庫就緒後只自動開一次：網址有 ?song=<key>（從「最近看過」連過來）就開那首；
+  /** 入門課程的一課（曲庫、成績的「下一課」、網址 ?lesson=<id>）。跟示範曲一樣不寫進「我的曲子」 */
+  function loadLesson(lesson: Lesson | undefined): boolean {
+    if (lesson?.kind !== 'piano') return false;
+    claim();
+    const { bytes, parsed } = lessonSong(lesson, Midi);
+    setError(null);
+    setLibNotice(null);
+    setMidi({ ...parsed, name: lesson.title, id: ++seq.current, practiceKey: hashBytes(bytes), lesson });
+    showSong();
+    return true;
+  }
+
+  // 曲庫就緒後只自動開一次：網址有 ?lesson=<id> 就開那一課，有 ?song=<key>（從「最近看過」連過來）就開那首；
   // 否則有存過就開最近一首（songs[0]，list 已依 openedAt 由新到舊），再不然示範曲。
   // 使用者在這之前或載入途中選了檔案、錄音或清單裡的曲子，userChose 會讓這次放棄，不蓋掉。
   useEffect(() => {
@@ -317,7 +334,7 @@ export default function MidiPreviewPage() {
     const want = libraryAvailable ? new URLSearchParams(location.search).get('song') : null;
     void (async () => {
       try {
-        if (userChose.current) return;
+        if (userChose.current || loadLesson(lessonById(new URLSearchParams(location.search).get('lesson')))) return;
         let ok = false;
         if (want) ok = await openSong(want, true, true);
         const missing = !!want && !ok;
@@ -412,7 +429,9 @@ export default function MidiPreviewPage() {
   ];
 
   const title = midi ? plainName(midi.name) : '';
-  const info = midi
+  const info = midi?.lesson
+    ? `入門課程第 ${lessonNumber(midi.lesson)} 課：${midi.lesson.teaches}`
+    : midi
     ? `${midi.notes.length.toLocaleString()} 個音符，${fmtTime(midi.duration)}${midi.recording ? `，你的錄音，速度 ${midi.recording.bpm} BPM` : `，${midi.tracks} 軌${midi.drumNotes > 0 ? `，略過鼓組 ${midi.drumNotes.toLocaleString()} 個音` : ''}`}`
     : '';
 
@@ -450,6 +469,7 @@ export default function MidiPreviewPage() {
           onPin={(s) => void pinSong(s)}
           onDelete={(s) => void deleteSong(s)}
           onFile={(f) => void open(f)}
+          onLesson={loadLesson}
           onDevices={() => setDevicesOpen(true)}
           recording={recording}
         />
@@ -459,6 +479,7 @@ export default function MidiPreviewPage() {
       {step === 'song' && !picker.open && libNotice && <p className="my-songs-notice small">{libNotice}</p>}
 
       {step !== null && midi && (
+        <LessonContext.Provider value={midi.lesson ? { lesson: midi.lesson, open: loadLesson } : null}>
         <MidiPreview
           key={midi.id}
           notes={midi.notes}
@@ -495,6 +516,7 @@ export default function MidiPreviewPage() {
             openDevices: () => setDevicesOpen(true),
           }}
         />
+        </LessonContext.Provider>
       )}
 
       <SongPicker
