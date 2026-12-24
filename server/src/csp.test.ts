@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { PROVIDERS } from '../../web/src/transcribe/aiProviders.js';
 import { developmentCsp, inlineScriptHashes, productionCsp } from './csp.js';
 
 const sha = (s: string) => `'sha256-${createHash('sha256').update(s).digest('base64')}'`;
@@ -23,6 +24,12 @@ test('正式環境的 script 不允許任意行內、eval 或整個網域', () =
   assert.match(csp, /object-src 'none'; base-uri 'none'/);
   // 標頭裡不能有換行或非 ASCII
   assert.match(csp, /^[\x20-\x7e]+$/);
+});
+
+test('可以連到 AI 校正的每一個服務，也沒有多放行別的網站', () => {
+  const connect = productionCsp('').split('; ').find((d) => d.startsWith('connect-src '))!.split(' ').slice(1);
+  const hosts = PROVIDERS.flatMap((p) => [p.endpoint, p.keyCheckUrl ?? p.endpoint]).map((u) => new URL(u).origin);
+  assert.deepEqual(connect.sort(), ["'self'", 'https://raw.githubusercontent.com', ...new Set(hosts)].sort());
 });
 
 test('開發伺服器只有 script 放寬', () => {

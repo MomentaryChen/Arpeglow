@@ -239,7 +239,7 @@ rubato、無固定節拍、漂移超過約 3% 時都會這樣；慢慢漂移的�
 
 - **送出的內容**：目前的音符，加上**候選音**（沒過門檻但有聽到的音，`web/src/transcribe/correctionCandidates.ts`），各附起音強度與能量。不含錄音、檔名、曲名。長曲分段，每段最多 400 列。
 - **收回的內容**：JSON 修改清單，只有 `delete` 與 `add`（只能從候選音選）。`packages/midi-core/src/noteCorrection.ts` 產生 prompt、檢查回覆：別首曲子、舊版音符或被截斷的回覆整份拒收，個別有問題的修改略過。AI 想刪超過 20% 的音時，刪除預設不勾選。
-- **API key**（`web/src/transcribe/aiProviders.ts`）：瀏覽器直接呼叫 Claude 或 OpenRouter。key 只在記憶體，使用者要求才存進 `localStorage`。[Content-Security-Policy](#content-security-policyserversrccspts) 會擋下外來的 script，不讓它們執行、讀到 key；頁面仍建議使用設了額度上限的 key。
+- **API key**（`web/src/transcribe/aiProviders.ts`）：瀏覽器直接呼叫使用者選的服務：Claude、ChatGPT（OpenAI）、Gemini、Grok、OpenRouter、阿里雲百煉（GLM、通義千問）或 DeepSeek，後兩家給中國大陸的使用者。服務清單是 `PROVIDERS` 裡的資料；新增時也要把網站加進 `server/src/csp.ts`，而且該服務必須開放網頁直接呼叫（CORS）。智譜自己的 API 沒有開放，所以 GLM 走百煉或 OpenRouter。key 只送到選的那一家，只在記憶體，使用者要求才存進 `localStorage`。[Content-Security-Policy](#content-security-policyserversrccspts) 會擋下外來的 script，不讓它們執行、讀到 key；頁面仍建議使用設了額度上限的 key。
 - **聊天訂閱**：複製 prompt、貼回回覆。Anthropic 不允許第三方網站提供 Claude.ai 登入，所以不能直接連接訂閱。
 - **品質**：見 `web/scripts/note-eval/README.md` 的「AI correction」。
 
