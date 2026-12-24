@@ -97,6 +97,27 @@ test('「顯示光軌」關掉：只留一條開關，重新整理後還是關�
   await expect(page.locator('.light-trail').getByRole('img')).toBeVisible();
 });
 
+test('手機上正在彈時光軌是細細一條、沒有開關；收起來就整條不佔位置，暫停時可以再打開', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await openPractice(page, '烏克麗麗');
+  await page.getByTestId(/^(prepare-start|tab-start)$/).click();
+  const trail = page.locator('.light-trail');
+  const toggle = page.getByRole('button', { name: '顯示光軌' });
+  const play = page.locator('.player-bar .play');
+  await expect(trail.getByRole('img')).toBeVisible();
+  await expect.poll(async () => (await trail.boundingBox())!.height).toBeLessThanOrEqual(40);
+  await expect(toggle).toHaveCount(0);
+  await play.click();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await play.click();
+  await expect(trail).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('yt2midi.lightTrail'))).toBe('0');
+  await play.click();
+  await toggle.click();
+  await expect(trail.getByRole('img')).toBeVisible();
+});
+
 test('鋼琴沒有光軌', async ({ page }) => {
   await asProfile(page, 'piano');
   await page.addInitScript(() => localStorage.setItem('yt2midi.previewViews', '["fall"]'));

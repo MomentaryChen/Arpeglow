@@ -28,7 +28,7 @@ import { ukuleleOpen, type UkuleleStrings } from '@arpeglow/midi-core/tunings';
 import type { PrepareInstrument } from '../prepare/prepareState';
 import { UkuleleStringsToggle } from './UkuleleStringsToggle';
 import { LaneBars, laneBars } from './laneBars';
-import { CloseIcon, FileIcon, LockIcon, SlidersIcon, WarnIcon } from './icons';
+import { CloseIcon, FileIcon, LockIcon, WarnIcon } from './icons';
 import { useStageHeight } from './useStageHeight';
 import './tab.css';
 
@@ -415,28 +415,20 @@ export default function TabPracticePage() {
   const findHref = `/chords/find${title ? `?${new URLSearchParams({ q: title.slice(0, 100) })}` : ''}`;
 
   const stringsName = (s: UkuleleStrings) => (s === 'low-g' ? '低音 G' : '高音 G');
+  // 4 弦的選擇在準備卡裡：收起來時留一個小標籤，點了打開
+  const stringsChip =
+    instrument === 'ukulele' && prep.view !== 'full' ? (
+      <button type="button" className="pc-chip" onClick={() => openPrepareCard(prep)} data-testid="tab-strings-chip">
+        4 弦：{stringsName(strings)}
+        {fileStrings ? '（照檔案）' : ''}
+      </button>
+    ) : null;
   const stage: StringStage = {
-    status: (
-      <>
-      <PrepareStatus
-        prep={prep}
-        probe={probe}
-        extra={
-          instrument === 'ukulele' && prep.view !== 'full' ? (
-            // 4 弦的選擇在準備卡裡：收起來時留一個小標籤，點了打開
-            <button type="button" className="pc-chip" onClick={() => openPrepareCard(prep)} data-testid="tab-strings-chip">
-              4 弦：{stringsName(strings)}
-              {fileStrings ? '（照檔案）' : ''}
-            </button>
-          ) : null
-        }
-      />
-        <button type="button" className="tab-tools-btn" aria-expanded={toolsOpen} onClick={() => setToolsOpen(!toolsOpen)} data-testid="tab-tools">
-          <SlidersIcon />
-          <span className="tab-tools-label">{toolsOpen ? '收起設定' : '更多設定'}</span>
-        </button>
-      </>
-    ),
+    status: <PrepareStatus prep={prep} probe={probe} extra={stringsChip} />,
+    playStatus: <PrepareStatus prep={prep} probe={probe} part="line" />,
+    pauseTools: <PrepareStatus prep={prep} probe={probe} part="tools" extra={stringsChip} />,
+    listening: reading.status === 'on',
+    settings: { open: toolsOpen, setOpen: setToolsOpen },
     prepare: ({ start, watch }) =>
       prep.view === 'full' ? (
         <PrepareCard
@@ -475,7 +467,7 @@ export default function TabPracticePage() {
   );
 
   return (
-    <div className="transcribe tab-page" data-loaded={loaded ? '' : undefined} data-tools={toolsOpen ? 'open' : 'closed'} data-score-inst={instrument ?? 'guitar'}>
+    <div className="transcribe tab-page" data-loaded={loaded ? '' : undefined} data-score-inst={instrument ?? 'guitar'}>
       <div className="tx-head">
         <h1>TAB 指彈</h1>
         {!loaded && <p>{instrument ? `${instName}照著 TAB 一個音一個音彈。` : ''}數字沿著弦滑過來，到線上時彈。</p>}
@@ -659,7 +651,7 @@ export default function TabPracticePage() {
             {error && <div className="error"><WarnIcon /> {error}</div>}
             {/* 沒有譜：自己把音檔或 YouTube 影片轉成譜（轉譜頁在吉他、烏克麗麗模式存好就回到這裡練） */}
             <p className="tab-transcribe">
-              <Link to="/transcribe" className="btn" aria-label="🎙 從音檔或 YouTube 轉譜">
+              <Link to="/transcribe" className="btn">
                 從音檔或 YouTube 轉譜
               </Link>
               <span className="muted small">沒有譜？用 AI 把錄音轉成譜，存到我的曲子後直接在這裡用{instName}練。</span>

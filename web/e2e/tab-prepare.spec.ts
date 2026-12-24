@@ -127,7 +127,8 @@ test('吉他第一次：準備卡在舞台上面，按了才開麥克風；撥 6
   await expect(card).toHaveCount(0);
   await expect(page.getByRole('group', { name: '跟彈練習' })).toBeVisible({ timeout: 10_000 });
   await expect(page.locator('.practice-hint')).toBeVisible({ timeout: 10_000 });
-  // 上次不準：狀態燈提醒去調音
+  // 上次不準：暫停時提醒去調音
+  await page.locator('.player-bar .play').click();
   await expect(page.getByTestId('prepare-tune-reminder')).toHaveText('音不準，去調音');
 });
 
@@ -148,7 +149,7 @@ test('麥克風被拒：說明原因，選「只看不判定」照樣播放；�
   await page.locator('.player-bar .play').click();
 
   // 等待模式還是能開始（點指板彈）
-  await expect(page.getByTestId('tab-start')).toHaveText('▶ 開始練習（等待）');
+  await expect(page.getByTestId('tab-start')).toHaveText('開始練習（等待）');
   // 節奏模式要用麥克風：說明，按開始改打開準備卡
   await page.getByRole('radiogroup', { name: '跟彈模式' }).getByLabel('節奏').check();
   await expect(page.getByTestId('tab-rhythm-needs-mic')).toBeVisible();

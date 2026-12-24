@@ -54,6 +54,15 @@
   /* 窄的時候手指只留在品數旁邊的小圓 */
   .tab-lane-say-finger { display: none; }
 }
+/* 正在彈（compact）：說的那一行跟成績排在同一行；窄的畫面只留說的，成績暫停時看 */
+.tab-lane[data-score-inst][data-compact] { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) auto; }
+.tab-lane[data-compact] .tab-lane-stage { grid-column: 1 / -1; }
+.tab-lane[data-compact] .tab-lane-say { align-items: center; padding: 2px 20px; }
+.tab-lane[data-score-inst][data-compact] .tab-lane-bar { padding: 0 20px 0 0; }
+@media (max-width: 640px) {
+  .tab-lane[data-compact] .tab-lane-say { grid-column: 1 / -1; padding: 4px 12px; }
+  .tab-lane[data-score-inst][data-compact] .tab-lane-bar { display: none; }
+}
 /* 很矮（手機橫放）：說的那一行跟成績排在同一行，高度都留給弦 */
 @media (max-height: 520px) and (min-width: 641px) {
   .tab-lane[data-score-inst] { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) auto; }

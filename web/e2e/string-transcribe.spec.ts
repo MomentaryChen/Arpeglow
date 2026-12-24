@@ -91,7 +91,7 @@ for (const inst of INSTRUMENTS) {
     // 鋼琴模式記住的是「鋼琴」：吉他、烏克麗麗模式不讀它
     await setup(page, inst.id, { 'yt2midi.transcribeSource': 'piano' });
     await page.goto('/tab');
-    const entry = page.getByRole('link', { name: '🎙 從音檔或 YouTube 轉譜' });
+    const entry = page.getByRole('link', { name: '從音檔或 YouTube 轉譜' });
     await expect(entry).toBeVisible();
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/transcribe-entry-tab-${inst.id}.png`, fullPage: true });
     await entry.click();
