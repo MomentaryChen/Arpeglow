@@ -10,6 +10,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`pnpm lint` checks the code with ESLint**, and CI runs it after the build. One `eslint.config.js` at the root covers `web`, `server`, `mobile` and the shared packages with correctness rules only (no formatting). Calling a React hook conditionally is an error; `react-hooks/exhaustive-deps` is a warning, because adding dependencies changes when audio and animation effects run.
 
+### Changed
+
+- **Pages download less JavaScript.** Sizes are gzipped and include the entry.
+  - `/transcribe` needs 118 kB instead of 260 kB before a transcription starts. It used to load the whole practice screen for one time-formatting function. The player and the MIDI writer now load together with the model, and the AI correction when 「修正」 (fix) is opened.
+  - The home pages need 14–15 kB less, and so do `/chords` and `/intro`: drawing the demo song no longer loads the MIDI parser.
+  - The staff on `/midi` needs 19 kB less: only the VexFlow classes the site uses are bundled (`web/src/transcribe/vexflow-lite.js`). The drawing code and fonts are the same.
+- **The bundle size check covers each main page, not only the entry.** `pnpm --filter ./web size` follows the imports in Vite's manifest and fails when a page goes over its budget. The entry budget is now 90 kB instead of 96 kB.
+
 ## [4.0.0] - 2026-12-24
 
 ### Added
