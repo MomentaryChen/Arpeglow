@@ -85,7 +85,7 @@ const en: Catalog<typeof zh> = {
   consentAgree: 'I agree, open the video',
   linkForm: 'Transcribe a YouTube video',
   linkLabel: 'Or record and transcribe the sound of a YouTube video',
-  linkPlaceholder: 'Paste a YouTube video link',
+  linkPlaceholder: 'Paste YouTube link',
   linkOpen: 'Open video',
   linkInvalid: 'That link was not recognised. Paste the address of a YouTube video, such as https://www.youtube.com/watch?v=…',
   linkHint: 'The video is embedded on this page and recorded while it plays. The sound stays in this tab’s memory. Only convert audio you have the right to use.',

@@ -31,9 +31,7 @@ export default {
   keyForm: '用 API key 校正',
   /** parts 是這次要送幾段，0 就不說 */
   privacy: (service: string, place: string, company: string, parts: number, thousandChars: number) =>
-    `按下開始後，音符資料會從你的瀏覽器直接傳給 ${service}（由${place}的 ${company} 營運，不含錄音和曲名），費用算在你的帳戶。key 不會傳給本站。建議用設了額度上限的 key。${
-      parts > 0 ? ` 這次要送 ${parts} 段，約 ${thousandChars} 千字元。` : ''
-    }`,
+    `按下開始後，音符資料會從你的瀏覽器直接傳給 ${service}（由${place}的 ${company} 營運，不含錄音和曲名），費用算在你的帳戶。key 不會傳給本站。建議用設了額度上限的 key。${parts > 0 ? ` 這次要送 ${parts} 段，約 ${thousandChars} 千字元。` : ''}`,
   running: (done: number, total: number) => `AI 校正中… ${done}／${total} 段`,
   cancel: '取消',
   start: '開始校正',
@@ -44,9 +42,7 @@ export default {
   // ── 複製 prompt ──
   /** parts 大於 1：要分段貼 */
   pasteIntro: (parts: number) =>
-    `適合 Claude、ChatGPT、Gemini、智譜清言等聊天服務。prompt 只有音符資料，沒有錄音和曲名；貼給哪個 AI，資料就會傳給它。${
-      parts > 1 ? ` 這首比較長，分成 ${parts} 段，可以在同一個對話裡一段一段貼。` : ''
-    }`,
+    `適合 Claude、ChatGPT、Gemini、智譜清言等聊天服務。prompt 只有音符資料，沒有錄音和曲名；貼給哪個 AI，資料就會傳給它。${parts > 1 ? ` 這首比較長，分成 ${parts} 段，可以在同一個對話裡一段一段貼。` : ''}`,
   pasteCopy: '複製 prompt，貼到你的 AI 送出',
   /** part 是 null：只有一段 */
   copyPrompt: (part: number | null, state: 'done' | 'copied' | null) =>

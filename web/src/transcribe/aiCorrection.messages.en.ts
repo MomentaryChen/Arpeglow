@@ -31,9 +31,7 @@ const en: Catalog<typeof zh> = {
 
   keyForm: 'Correct with an API key',
   privacy: (service, place, company, parts, thousandChars) =>
-    `When you press start, the note data goes straight from your browser to ${service} (run by ${company} in ${place}), without the recording or the song title. The cost is charged to your account. Your key is never sent to this site. A key with a spending limit is safest.${
-      parts > 0 ? ` This will send ${parts === 1 ? '1 part' : `${parts} parts`}, about ${thousandChars},000 characters.` : ''
-    }`,
+    `When you press start, the note data goes straight from your browser to ${service} (run by ${company} in ${place}), without the recording or the song title. The cost is charged to your account. Your key is never sent to this site. A key with a spending limit is safest.${parts > 0 ? ` This will send ${parts === 1 ? '1 part' : `${parts} parts`}, about ${thousandChars},000 characters.` : ''}`,
   running: (done, total) => `AI correction running… ${done} of ${total} parts`,
   cancel: 'Cancel',
   start: 'Start correction',
@@ -42,9 +40,7 @@ const en: Catalog<typeof zh> = {
   partFailed: (part) => `Part ${part}: the AI did not reply in the right format. Try again or choose another model.`,
 
   pasteIntro: (parts) =>
-    `Works with chat services such as Claude, ChatGPT, Gemini and ChatGLM. The prompt contains only note data, not the recording or the song title. The data goes to whichever AI you paste it into.${
-      parts > 1 ? ` This song is long, so it is split into ${parts} parts. You can paste them one by one in the same chat.` : ''
-    }`,
+    `Works with chat services such as Claude, ChatGPT, Gemini and ChatGLM. The prompt contains only note data, not the recording or the song title. The data goes to whichever AI you paste it into.${parts > 1 ? ` This song is long, so it is split into ${parts} parts. You can paste them one by one in the same chat.` : ''}`,
   pasteCopy: 'Copy the prompt and send it to your AI',
   copyPrompt: (part, state) => `${part === null ? 'Copy prompt' : `Copy part ${part}`}${state === 'done' ? ' (done)' : state === 'copied' ? ' (copied)' : ''}`,
   copyManually: 'The browser does not allow automatic copying. Select all the text below and copy it.',
