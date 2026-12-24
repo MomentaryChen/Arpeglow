@@ -8,12 +8,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Install Arpeglow and use it offline.** The site has a web app manifest and icons, so it can be installed from the browser or added to the home screen. Practice, the tuner and audio to MIDI work without a connection once each page has been opened and used online.
+  - Pages always ask the server first, so a new deploy still shows up on the next load. Other files are stored when they are first used; nothing large is downloaded ahead. `/api/` and other sites are never cached.
+  - After a deploy, the files a browser had already stored are replaced by their new versions, and the old cache is deleted.
+  - Search, sign-in, sync, the YouTube player and AI correction still need a connection. Safari may delete the stored files after about a week without a visit unless the site is on the home screen.
+  - `pnpm --filter ./web test:e2e:pwa` tests this against the production build and server, and runs in CI.
 - **`pnpm lint` checks the code with ESLint**, and CI runs it after the build. One `eslint.config.js` at the root covers `web`, `server`, `mobile` and the shared packages with correctness rules only (no formatting). Calling a React hook conditionally is an error; `react-hooks/exhaustive-deps` is a warning, because adding dependencies changes when audio and animation effects run.
 - **Two-minute drills that need no song** (「小練習」, `/drills`), different for each instrument. Piano opens them from the home page, guitar and ukulele from the practice page (`/chords`).
   - **Piano:** 「認音」 (note reading) shows one note at a time, from C4–C5 up to ledger lines and accidentals, answered on a MIDI piano, the on-screen keyboard or the computer keyboard. Missed notes come back more often. 「打拍子」 (rhythm tapping) has two-bar rhythms in notation, from quarter notes to 16ths.
   - **Guitar and ukulele:** strum patterns as down / up arrows, tapped to a metronome (ukulele adds the island strum and chucks), and finding notes on the neck, starting with the roots on strings 6 and 5 for guitar and the melody strings for ukulele.
   - Taps come from the space bar, a button or a MIDI key and are judged on time, early or late. The microphone is never opened, so a real guitar or ukulele is not heard.
   - Best results stay in this browser (`yt2midi.drills`); they are not synced or sent to the server. The on-screen and computer keyboards keep a separate best, as a trial.
+- Dependabot opens grouped weekly update pull requests to `develop` for GitHub Actions and the pnpm workspace. TensorFlow.js 4.x and the packages tied to the Expo SDK are left out. It starts once `.github/dependabot.yml` is on `main`.
+
+### Changed
+
+- CI does not run for changes to documentation only.
+- **Pages download less JavaScript.** Sizes are gzipped and include the entry.
+  - `/transcribe` needs 118 kB instead of 260 kB before a transcription starts. It used to load the whole practice screen for one time-formatting function. The player and the MIDI writer now load together with the model, and the AI correction when 「修正」 (fix) is opened.
+  - The home pages need 14–15 kB less, and so do `/chords` and `/intro`: drawing the demo song no longer loads the MIDI parser.
+  - The staff on `/midi` needs 19 kB less: only the VexFlow classes the site uses are bundled (`web/src/transcribe/vexflow-lite.js`). The drawing code and fonts are the same.
+- **The bundle size check covers each main page, not only the entry.** `pnpm --filter ./web size` follows the imports in Vite's manifest and fails when a page goes over its budget. The entry budget is now 90 kB instead of 96 kB.
+
+### Fixed
+
+- **No more blank page when a page fails to load, for example in a tab left open across a deploy.** The header and footer stay, and the page shows 「網站有新版本，請重新載入」 (a new version is available, please reload) with a reload button; other crashes get a similar message. Going to another page recovers. The tab reloads by itself at most once per session, and only when it has shown nothing but pages that keep no data in memory; after practice, transcription or chord sheet pages it only shows the button.
+- Offline, a page that has not been stored on the device yet says so, with a reload button. The account menu shows the same kind of message instead of blanking the whole screen.
+- Offline, the account page and the sign-in menu say that you are offline, instead of that sign-in is not available or leading to a browser error page.
 
 ## [4.0.0] - 2026-12-24
 

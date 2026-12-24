@@ -1,9 +1,18 @@
 name: CI
 
+# 只改文件（Markdown、docs/、agent 的 skills）時整個 CI 不跑：build、測試與 image 都不讀這些檔案。
+# PR 看的是整個 PR 的 diff，只要有一個檔案不在清單裡就全部照跑。
+# 如果之後把這裡的 job 設成必要檢查（required check），只改文件的 PR 會一直等不到檢查結果，要改用 job 內判斷
 on:
   push:
     branches: [main, develop]
+    paths-ignore: &docs-only
+      - '**/*.md'
+      - 'docs/**'
+      - '.claude/**'
+      - '.cursor/**'
   pull_request:
+    paths-ignore: *docs-only
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -32,7 +41,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm lint
-      # 首頁入口 JS 的大小（gzip）超過預算就失敗，並列出所有 chunk 的大小；預算在 web/scripts/check-bundle-size.mjs
+      # 首頁入口與各主要頁面的 JS（gzip）超過預算就失敗，並列出所有 chunk 的大小；預算在 web/scripts/check-bundle-size.mjs
       - run: pnpm --filter ./web size
       # 測試不需要 YOUTUBE_API_KEY 或資料庫（YouTube API 由測試內的本機假伺服器代替）
       - run: pnpm test
@@ -79,6 +88,9 @@ jobs:
       # 無視窗執行；Playwright 自己開 Vite 開發伺服器，/api 在測試裡擋掉，不需要後端或資料庫
       # pnpm 11 會把 script 後面的參數直接傳給 playwright；不要加 `--`，否則 `--` 會原樣傳進去
       - run: pnpm --filter ./web test:e2e --shard=${{ matrix.shard }}/2
+      # 離線與安裝：service worker 只有正式 build 才有，所以要先 build，再用真的後端送（不需要資料庫）
+      - if: matrix.shard == 1
+        run: pnpm build && pnpm --filter ./web test:e2e:pwa
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
