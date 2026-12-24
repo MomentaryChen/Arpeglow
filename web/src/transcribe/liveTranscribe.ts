@@ -11,6 +11,7 @@
  * 聲音只放在記憶體：只留還沒湊成窗口的一小段，窗口交給 worker 後就不再持有，不存檔也不上傳。
  * AudioContext 用全站共用的那一個（預設取樣率；Firefox 不允許把不同取樣率的聲音軌接進 AudioContext），用完不關。
  */
+/* eslint-disable arpeglow/han-text -- 這個檔案的中文都只寫進 console */
 import tapUrl from './ytCaptureTap.worklet.js?url&no-inline';
 import { getAudioContext } from './audio';
 import { ModelStream, type RawOutput } from './engine';

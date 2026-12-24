@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { MAX_DURATION_SEC } from './engine';
 import { startLiveTranscription, type LiveStatus, type LiveTranscription } from './liveTranscribe';
-import { BETA_NOTE, browserCaptureEnv, captureMode, ytFileBase, type YtTranscribeTarget } from './ytLink';
+import { transcribePageMessages } from './transcribePage.messages';
+import { browserCaptureEnv, captureMode, ytFileBase, type YtTranscribeTarget } from './ytLink';
 import {
   extensionForMime,
   fmtElapsed,
@@ -21,6 +22,7 @@ import {
   type YtPlayer,
 } from './ytIframeApi';
 import { Icon } from '../components/Icon';
+import { rich, useMessages } from '../i18n';
 
 type Phase = 'idle' | 'asking' | 'recording';
 /** 這次用什麼錄：分頁聲音，或麥克風錄喇叭 */
@@ -29,8 +31,8 @@ type Source = 'tab' | 'mic';
 /** 開始錄音後多久還沒在播放，就提醒使用者自己按播放（手機常擋掉非點擊觸發的播放） */
 const PLAY_CHECK_MS = 3000;
 
-const NO_TAB_AUDIO = '沒有錄到聲音：分享時請選「這個分頁」，並勾選「同時分享分頁音訊」後再試一次。';
-const NO_MIC_AUDIO = '沒有錄到聲音：請確認麥克風沒有被靜音或被其他程式占用，再試一次。';
+/** 錄不成的原因；failed 是其他，detail 是瀏覽器的訊息 */
+type RecordError = { code: 'noTabAudio' | 'noMicAudio' | 'micDenied' | 'micNotFound' | 'micBusy' } | { code: 'failed'; detail: string };
 
 const LIMIT_SEC = recordLimitSec(MAX_DURATION_SEC);
 
@@ -49,10 +51,11 @@ export default function YouTubeCapture({
   busy: boolean;
   /**
    * live：錄音中已經邊錄邊轉的部分（沒辦法邊錄邊轉時是 null）；交出去後由轉譜頁負責 finish 或 discard。
-   * notice：轉譜中與結果上要提醒的事（錄到上限）
+   * limitSec：錄到上限時只錄了幾秒（轉譜中與結果上要提醒），沒到上限是 null
    */
-  onCaptured: (file: File, live: LiveTranscription | null, notice: string | null) => void;
+  onCaptured: (file: File, live: LiveTranscription | null, limitSec: number | null) => void;
 }) {
+  const t = useMessages(transcribePageMessages);
   const [env] = useState(browserCaptureEnv);
   const mode = captureMode(env);
   const [source, setSource] = useState<Source>(mode === 'tab' ? 'tab' : 'mic');
@@ -60,8 +63,8 @@ export default function YouTubeCapture({
   const [micPrompt, setMicPrompt] = useState(false);
   const [phase, setPhase] = useState<Phase>('idle');
   const [elapsed, setElapsed] = useState(0);
-  const [error, setError] = useState<string | null>(null);
-  const [embedError, setEmbedError] = useState<string | null>(null);
+  const [error, setError] = useState<RecordError | null>(null);
+  const [embedError, setEmbedError] = useState<'blocked' | 'notFound' | null>(null);
   /** IFrame API 沒載到時，提醒使用者自己按播放 */
   const [manualPlay, setManualPlay] = useState(false);
   /** 邊錄邊轉的進度；null = 這次沒有邊錄邊轉 */
@@ -89,9 +92,9 @@ export default function YouTubeCapture({
             onError: (e) => {
               if (cancelled) return;
               if (YT_ERROR_EMBED_BLOCKED.includes(e.data)) {
-                setEmbedError('這部影片的擁有者不允許在其他網站播放，無法在這裡錄音。可以改用下方上傳你有權使用的音檔。');
+                setEmbedError('blocked');
               } else if (e.data === YT_ERROR_NOT_FOUND) {
-                setEmbedError('找不到這部影片（可能已刪除或設為私人）。可以改用下方上傳音檔。');
+                setEmbedError('notFound');
               }
             },
           },
@@ -141,17 +144,17 @@ export default function YouTubeCapture({
       setPhase('idle');
       const name = (e as Error).name;
       if (e instanceof NoAudioTrackError) {
-        setError(kind === 'tab' ? NO_TAB_AUDIO : NO_MIC_AUDIO);
+        setError({ code: kind === 'tab' ? 'noTabAudio' : 'noMicAudio' });
       } else if (kind === 'mic' && (name === 'NotAllowedError' || name === 'SecurityError')) {
-        setError('沒有取得麥克風權限，無法錄音。請在瀏覽器網址列旁的權限設定允許使用麥克風後再試一次，或改用下方上傳音檔。');
+        setError({ code: 'micDenied' });
       } else if (kind === 'mic' && (name === 'NotFoundError' || name === 'OverconstrainedError')) {
-        setError('找不到麥克風。請接上麥克風後再試一次，或改用下方上傳音檔。');
+        setError({ code: 'micNotFound' });
       } else if (kind === 'mic' && name === 'NotReadableError') {
-        setError('麥克風正被其他程式使用，無法錄音。請關掉其他使用麥克風的程式後再試一次。');
+        setError({ code: 'micBusy' });
       } else if (name !== 'NotAllowedError' && name !== 'AbortError') {
         // 分頁錄音的 NotAllowedError = 使用者在分享視窗按了取消，不算錯誤
         console.warn('[yt-capture] start recording failed', kind, e);
-        setError(`無法開始錄音（${(e as Error).message || name}）。可以改用下方上傳音檔。`);
+        setError({ code: 'failed', detail: (e as Error).message || name });
       }
       return;
     }
@@ -213,26 +216,23 @@ export default function YouTubeCapture({
     }
     if (!blob) {
       liveNow?.discard();
-      setError(kind === 'tab' ? NO_TAB_AUDIO : NO_MIC_AUDIO);
+      setError({ code: kind === 'tab' ? 'noTabAudio' : 'noMicAudio' });
       return;
     }
     // 轉完就換到結果畫面，這張卡片看不到了：到上限的提醒交給轉譜頁顯示
-    const notice = reason === 'limit' ? `錄音已達 ${MAX_DURATION_SEC / 60} 分鐘上限，只轉前 ${fmtElapsed(LIMIT_SEC)} 的部分。` : null;
-    onCaptured(new File([blob], `${ytFileBase(target)}.${extensionForMime(mimeType)}`, { type: mimeType }), liveNow, notice);
+    onCaptured(new File([blob], `${ytFileBase(target)}.${extensionForMime(mimeType)}`, { type: mimeType }), liveNow, reason === 'limit' ? LIMIT_SEC : null);
   }
 
   const origin = typeof location === 'undefined' ? '' : location.origin;
   const src = `https://www.youtube-nocookie.com/embed/${target.videoId}?enablejsapi=1&rel=0&origin=${encodeURIComponent(origin)}`;
-  const title = target.title || 'YouTube 影片';
+  const title = target.title || t.captureVideo;
 
   return (
-    <section className="tx-card yt-capture" aria-label="錄下 YouTube 影片的聲音">
+    <section className="tx-card yt-capture" aria-label={t.capture}>
       <h2 className="yt-capture-title">
-        <Icon name="play" size={16} /> {title} <span className="badge-beta">Beta</span>
+        <Icon name="play" size={16} /> {title} <span className="badge-beta">{t.beta}</span>
       </h2>
-      <p className="muted small yt-capture-beta">
-        {BETA_NOTE}轉完覺得漏音，可以按「修正」，在「轉譜設定」調低「音符起始門檻」，不用重新錄音。
-      </p>
+      <p className="muted small yt-capture-beta">{t.captureBeta}</p>
       <div className="player">
         <iframe
           ref={iframeRef}
@@ -242,7 +242,7 @@ export default function YouTubeCapture({
           allowFullScreen
         />
       </div>
-      {embedError && <div className="warn">{embedError}</div>}
+      {embedError && <div className="warn">{t.embedErrors[embedError]}</div>}
 
       {mode !== 'none' ? (
         <>
@@ -250,16 +250,16 @@ export default function YouTubeCapture({
             {phase === 'recording' ? (
               <>
                 <span className="yt-capture-rec" role="status">
-                  <Icon name="record" size={14} /> {source === 'mic' ? '麥克風錄音中' : '錄音中'} {fmtElapsed(elapsed)}
+                  <Icon name="record" size={14} /> {t.recording(source === 'mic', fmtElapsed(elapsed))}
                   {liveStatus && (
                     <span className="yt-capture-live">
                       {' · '}
-                      {liveStatus.ready ? `已轉譜到 ${fmtElapsed(liveStatus.transcribedSec)}` : '準備邊錄邊轉…'}
+                      {liveStatus.ready ? t.liveDone(fmtElapsed(liveStatus.transcribedSec)) : t.livePreparing}
                     </span>
                   )}
                 </span>
                 <button type="button" className="btn primary" onClick={() => recRef.current?.stop('user')}>
-                  <Icon name="stop" size={16} /> 停止並轉譜
+                  <Icon name="stop" size={16} /> {t.recordStop}
                 </button>
               </>
             ) : (
@@ -269,64 +269,57 @@ export default function YouTubeCapture({
                 onClick={() => (mode === 'tab' ? void record('tab') : setMicPrompt(true))}
                 disabled={busy || phase === 'asking' || !!embedError}
               >
-                <Icon name="mic" size={18} /> 開始錄音
+                <Icon name="mic" size={18} /> {t.recordStart}
               </button>
             )}
           </div>
           {manualPlay && phase === 'recording' && (
-            <div className="warn">影片沒有開始播放，請自己按播放器的播放鍵；播完後按「停止並轉譜」。</div>
+            <div className="warn">{t.playManually}</div>
           )}
           {mode === 'tab' ? (
             <p className="muted small">
-              按下「開始錄音」後，瀏覽器會問要分享哪個畫面：請選「這個分頁」，並勾選「同時分享分頁音訊」。影片會從頭播放，播完自動停止並開始轉譜，也可以隨時按停止；最長 {MAX_DURATION_SEC / 60} 分鐘。錄音時請不要把影片調成靜音。
+              {t.tabHint(MAX_DURATION_SEC / 60)}
               {env.hasGetUserMedia && phase !== 'recording' && (
                 <>
                   {' '}
-                  錄不到分頁聲音？
-                  <button type="button" className="link-btn" onClick={() => setMicPrompt(true)} disabled={busy || phase === 'asking' || !!embedError}>
-                    改用麥克風錄音
-                  </button>
+                  {rich(
+                    t.tabFallback((text) => (
+                      <button type="button" className="link-btn" onClick={() => setMicPrompt(true)} disabled={busy || phase === 'asking' || !!embedError}>
+                        {text}
+                      </button>
+                    )),
+                  )}
                 </>
               )}
             </p>
           ) : (
-            <p className="muted small">
-              這個瀏覽器不能直接錄分頁聲音，會改用麥克風錄下喇叭播出的影片聲音。請用喇叭播放（不要戴耳機），音量調大一點；影片會從頭播放，播完自動停止並開始轉譜，最長 {MAX_DURATION_SEC / 60} 分鐘。
-            </p>
+            <p className="muted small">{t.micHint(MAX_DURATION_SEC / 60)}</p>
           )}
         </>
       ) : (
-        <div className="warn">
-          {env.secure === false
-            ? '這個頁面不是用 https 開啟，瀏覽器不允許錄音。請改用 https 網址開啟這一頁，或改用下方上傳音檔。'
-            : '這個瀏覽器不能錄音；請改用桌機版 Chrome、Edge，或改用下方上傳音檔。'}
-        </div>
+        <div className="warn">{env.secure === false ? t.insecure : t.cannotRecord}</div>
       )}
 
-      {error && <div className="error"><Icon name="warn" size={18} /> {error}</div>}
+      {error && <div className="error"><Icon name="warn" size={18} /> {error.code === 'failed' ? t.recordFailed(error.detail) : t.recordErrors[error.code]}</div>}
       <p className="muted small">
-        <Icon name="lock" size={16} /> 錄到的聲音只留在這個分頁的記憶體裡，不會存檔也不會上傳；只有按「下載 MIDI」或「存到我的曲子並練習」時才會保存轉出的音符。
+        <Icon name="lock" size={16} /> {t.capturePrivacy}
       </p>
 
       {micPrompt && (
         <div className="modal-backdrop" onClick={() => setMicPrompt(false)}>
           <div className="modal yt-mic-dialog" role="dialog" aria-modal="true" aria-labelledby="yt-mic-title" onClick={(e) => e.stopPropagation()}>
-            <h2 id="yt-mic-title">改用麥克風錄音</h2>
-            <p>
-              {mode === 'tab'
-                ? '改用麥克風錄下喇叭播出的影片聲音。'
-                : '這個瀏覽器（Firefox、Safari 或手機）不能直接錄下分頁的聲音，所以會改用麥克風錄下喇叭播出的影片聲音。'}
-            </p>
+            <h2 id="yt-mic-title">{t.micTitle}</h2>
+            <p>{mode === 'tab' ? t.micWhyChosen : t.micWhy}</p>
             <ul>
-              <li>請用喇叭播放，不要戴耳機，否則麥克風錄不到。</li>
-              <li>音量調大一點，周圍保持安靜；說話聲、雜音也會被錄進去。</li>
-              <li>轉出的音符會比直接錄分頁聲音不準，建議轉完再檢查一下。</li>
-              <li>瀏覽器會詢問是否允許使用麥克風，請按「允許」。手機錄音時影片音量可能變小，可以把音量調大。</li>
+              <li>{t.micTipSpeaker}</li>
+              <li>{t.micTipVolume}</li>
+              <li>{t.micTipAccuracy}</li>
+              <li>{t.micTipPermission}</li>
             </ul>
-            <p className="muted small">錄到的聲音只留在這個分頁的記憶體裡，不會存檔也不會上傳；轉完就丟掉。</p>
+            <p className="muted small">{t.micPrivacy}</p>
             <div className="actions">
               <button type="button" onClick={() => setMicPrompt(false)}>
-                取消
+                {t.cancel}
               </button>
               <button
                 type="button"
@@ -337,7 +330,7 @@ export default function YouTubeCapture({
                   void record('mic');
                 }}
               >
-                <Icon name="mic" size={18} /> 用麥克風開始錄音
+                <Icon name="mic" size={18} /> {t.micStart}
               </button>
             </div>
           </div>

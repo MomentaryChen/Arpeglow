@@ -10,6 +10,7 @@ import * as tf from '@tensorflow/tfjs'; // 由 vite.config.ts alias 到 ./tfjs-l
 import { BasicPitch } from '@spotify/basic-pitch/esm/inference.js';
 import { type Activations } from './postprocess';
 import { ActivationBuffer, expectedFrames } from './activations';
+import { TranscribeError } from './transcribeError';
 import { OVERLAP_TRIM_FRAMES, WINDOW_SAMPLES } from './streamWindows';
 
 const MODEL_URL = '/models/basic-pitch/model.json';
@@ -48,7 +49,7 @@ export async function loadModel(): Promise<string> {
   } catch (err) {
     console.error(err);
     cachedModel = null; // 下次重試
-    throw new Error('模型載入失敗，請檢查網路後重試');
+    throw new TranscribeError({ code: 'model' });
   }
   return tf.getBackend();
 }
@@ -102,7 +103,7 @@ export async function runModel(
   const frames = new ActivationBuffer(nFrames);
   const onsets = new ActivationBuffer(nFrames);
   const checkAbort = () => {
-    if (isAborted()) throw new DOMException('已取消', 'AbortError');
+    if (isAborted()) throw new DOMException('cancelled', 'AbortError');
   };
   await serial(() =>
     evaluate(
@@ -140,7 +141,7 @@ type Executable = Pick<tf.GraphModel, 'execute'>;
  * 這一段產生的張量全部在讀回 JS 之後釋放。
  */
 export async function modelWindow(graph: Executable, window: Float32Array): Promise<WindowRows> {
-  if (window.length !== WINDOW_SAMPLES) throw new Error(`窗口長度應該是 ${WINDOW_SAMPLES}，收到 ${window.length}`);
+  if (window.length !== WINDOW_SAMPLES) throw new Error(`window must be ${WINDOW_SAMPLES} samples, got ${window.length}`);
   const engine = tf.engine();
   engine.startScope();
   try {

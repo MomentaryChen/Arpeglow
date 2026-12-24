@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { loadAiKey, loadAiSettings, providerOf, PROVIDERS, saveAiKey, saveAiSettings, type Provider, type ProviderId } from './aiProviders';
+import { rich, useMessages } from '../i18n';
+import { loadAiKey, loadAiSettings, providerOf, PROVIDERS, saveAiKey, saveAiSettings, type ProviderId, type Region } from './aiProviders';
+import { aiProvidersMessages } from './aiProviders.messages';
 import './aiCorrection.css';
 
 /** 使用者選的 AI 服務、模型與 key；各頁共用同一份保存的設定 */
@@ -43,10 +45,7 @@ export function useAiService() {
   };
 }
 
-const GROUPS: readonly [string, Provider['place']][] = [
-  ['國際服務', '美國'],
-  ['中國大陸可以使用', '中國大陸'],
-];
+const REGIONS: readonly Region[] = ['us', 'cn'];
 
 interface Props {
   service: ReturnType<typeof useAiService>;
@@ -56,11 +55,12 @@ interface Props {
 
 /** 選服務、模型、填 key 的欄位。放在 .ai-fix 裡的 form.ai-fix-key（aiCorrection.css） */
 export default function AiServiceFields({ service, disabled, onSwitch }: Props) {
+  const t = useMessages(aiProvidersMessages);
   const { provider } = service;
   return (
     <>
       <label>
-        AI 服務
+        {t.service}
         <select
           value={provider.id}
           disabled={disabled}
@@ -69,12 +69,11 @@ export default function AiServiceFields({ service, disabled, onSwitch }: Props) 
             onSwitch?.();
           }}
         >
-          {GROUPS.map(([name, place]) => (
-            <optgroup key={place} label={name}>
-              {PROVIDERS.filter((p) => p.place === place).map((p) => (
+          {REGIONS.map((region) => (
+            <optgroup key={region} label={t.groups[region]}>
+              {PROVIDERS.filter((p) => p.region === region).map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.label}
-                  {p.detail && `（${p.detail}）`}
+                  {t.option(p.label, p.detail ?? '')}
                 </option>
               ))}
             </optgroup>
@@ -82,7 +81,7 @@ export default function AiServiceFields({ service, disabled, onSwitch }: Props) 
         </select>
       </label>
       <label>
-        模型
+        {t.model}
         <input list={`ai-fix-models-${provider.id}`} value={service.model} disabled={disabled} spellCheck={false} onChange={(e) => service.setModel(e.target.value)} />
         <datalist id={`ai-fix-models-${provider.id}`}>
           {provider.models.map((m) => (
@@ -93,17 +92,23 @@ export default function AiServiceFields({ service, disabled, onSwitch }: Props) 
       {provider.note && <p className="small ai-fix-wide">{provider.note}</p>}
       <label className="ai-fix-wide">
         <span>
-          API key（
-          <a href={provider.keyUrl} target="_blank" rel="noreferrer">
-            到 {provider.label} 建立
-          </a>
-          ）
+          {rich(
+            t.apiKey(
+              (text) => (
+                <a href={provider.keyUrl} target="_blank" rel="noreferrer">
+                  {text}
+                </a>
+              ),
+              provider.label,
+            ),
+          )}
         </span>
         <input type="password" value={service.key} disabled={disabled} placeholder={provider.keyHint} autoComplete="off" spellCheck={false} onChange={(e) => service.setKey(e.target.value)} />
       </label>
       <label className="check ai-fix-wide">
         <input type="checkbox" checked={service.remember} disabled={disabled} onChange={(e) => service.setRemember(e.target.checked)} />
-        記住這把 key<span className="muted small">存在這個瀏覽器裡，共用的電腦請不要勾。沒勾的話，重新整理就會忘記</span>
+        {t.remember}
+        <span className="muted small">{t.rememberHint}</span>
       </label>
     </>
   );

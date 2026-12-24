@@ -1,9 +1,11 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { instrumentName } from '@arpeglow/midi-core/music/messages';
 import { detectTempo, estimatePhase, TEMPO_MIN_CONFIDENCE } from '@arpeglow/midi-core/tempo';
 import {
   decodeAudio,
   decodeOriginal,
   loadModel,
+  MAX_DURATION_SEC,
   resampleForModel,
   runModel,
   toNotes,
@@ -13,10 +15,11 @@ import {
   type RawOutput,
 } from './engine';
 import { useConsent } from '../components/ConsentTerms';
+import { useMessages, withMessages } from '../i18n';
 import { useInstrument } from '../instrumentMode';
 import { navigate } from '../router';
 import { getAudioContext } from './audio';
-import { ChooseStep, STRING_NAMES, YtConsent } from './ChooseStep';
+import { ChooseStep, YtConsent } from './ChooseStep';
 import { EditPanel, FixHead, FixTabPanel, SettingsPanel, TempoPanel, type FixTab } from './FixPanel';
 import type { LiveTranscription } from './liveTranscribe';
 import { fmtTime } from './fmtTime';
@@ -27,23 +30,29 @@ import { ResultSheet, type SaveState } from './ResultSheet';
 import { notifySongsChanged, songLibrary } from './songStore';
 import { loadSourceInstrument, paramsForSource, saveSourceInstrument, type AudioOrigin, type SourceInstrument } from './sourcePresets';
 import { initialSource, remembersSource, songHref, stringKindOf, type StringKind } from './stringTranscribe';
+import { problemOf, type TranscribeProblem } from './transcribeError';
 import { backTo, onStepChange, pushStep, resetStep, type TranscribeStep } from './transcribeFlow';
+import { problemText, transcribePageMessages } from './transcribePage.messages';
 import YouTubeCapture from './YouTubeCapture';
+import { fmtElapsed } from './ytCapture';
 import { captureGate, parseYtTranscribe } from './ytLink';
 import './pianoFlow.css';
 import './pianoLibrary.css';
 import './transcribe.css';
 
 // 按了「修正」才下載（連同各家 AI 服務的設定）
-const AiCorrection = lazy(() => import('./AiCorrection'));
+const AiCorrection = lazy(withMessages(() => import('./AiCorrection'), 'transcribe/aiCorrection'));
 
-type Stage = { kind: 'idle' } | { kind: 'working'; label: string; progress: number | null } | { kind: 'error'; message: string };
+// 有轉譜結果之後才用得到的東西：開始轉譜時才下載
+const loadTools = withMessages(() => import('./resultTools'), 'transcribe/listenPlayer');
 
-const STEPS: { step: TranscribeStep | null; label: string }[] = [
-  { step: null, label: '選音檔' },
-  { step: 'result', label: '結果' },
-  { step: 'fix', label: '修正' },
-];
+type Phase = 'model' | 'decode' | 'rest' | 'transcribe' | 'example';
+type Stage =
+  | { kind: 'idle' }
+  | { kind: 'working'; phase: Phase; progress: number | null }
+  | { kind: 'error'; problem: TranscribeProblem | { code: 'example' } };
+
+const STEPS = ['choose', 'result', 'fix'] as const;
 
 /** 網址的查詢字串（?yt=...）：同一頁換連結時也要跟著更新 */
 function useSearch(): string {
@@ -56,11 +65,11 @@ function useSearch(): string {
   return search;
 }
 
-/** 「用範例試試」的音檔（scripts/example-audio.ts 合成），一種樂器一段；按了才下載 */
-const EXAMPLES: Record<'piano' | StringKind, { title: string; seconds: number; source: SourceInstrument }> = {
-  piano: { title: '歡樂頌', seconds: 17, source: 'piano' },
-  guitar: { title: '歡樂頌', seconds: 9, source: 'guitar' },
-  ukulele: { title: '小星星', seconds: 9, source: 'guitar' },
+/** 「用範例試試」的音檔（scripts/example-audio.ts 合成），一種樂器一段；按了才下載。曲名在 t.exampleTitles */
+const EXAMPLES: Record<'piano' | StringKind, { seconds: number; source: SourceInstrument }> = {
+  piano: { seconds: 17, source: 'piano' },
+  guitar: { seconds: 9, source: 'guitar' },
+  ukulele: { seconds: 9, source: 'guitar' },
 };
 
 interface StartOptions {
@@ -72,8 +81,8 @@ interface StartOptions {
   dropAfterDecode?: boolean;
   /** 錄音中已經邊錄邊轉的部分：錄完只要補跑最後幾個窗口；用不了時改走整段轉譜 */
   live?: LiveTranscription | null;
-  /** 轉譜中與結果上要提醒的事（錄音到上限，只轉前面一段） */
-  notice?: string | null;
+  /** 錄音到了上限，只轉前面這麼多秒：轉譜中與結果上要提醒 */
+  limitSec?: number | null;
 }
 
 /**
@@ -84,11 +93,12 @@ interface StartOptions {
  * 練習不在這裡：存到我的曲子之後直接到練習頁（鋼琴 /midi，吉他、烏克麗麗 /tab）打開。
  */
 export default function TranscribePage() {
+  const t = useMessages(transcribePageMessages);
   const search = useSearch();
   /** 網站目前的樂器：吉他、烏克麗麗模式也能轉譜（不用先換到鋼琴），轉完到 TAB 指彈練 */
   const { profile } = useInstrument();
   const stringKind = stringKindOf(profile.id);
-  const example = EXAMPLES[stringKind ?? 'piano'];
+  const example = { ...EXAMPLES[stringKind ?? 'piano'], title: t.exampleTitles[stringKind ?? 'piano'] };
   /** 從搜尋結果「錄下影片聲音轉 MIDI」過來的影片 */
   const ytTarget = useMemo(() => parseYtTranscribe(search), [search]);
   /** 嵌入 YouTube 之前要先同意（跟首頁搜尋同一份）：貼上的網址、分享的連結都一樣 */
@@ -105,7 +115,9 @@ export default function TranscribePage() {
   /** 第幾次轉譜：換一份就把 AI 校正、試聽重新掛載 */
   const [resultId, setResultId] = useState(0);
   const [seconds, setSeconds] = useState(0);
-  const [notice, setNotice] = useState<string | null>(null);
+  /** 錄音到了上限，只轉前面這麼多秒 */
+  const [limitSec, setLimitSec] = useState<number | null>(null);
+  const notice = limitSec === null ? null : t.recordLimit(MAX_DURATION_SEC / 60, fmtElapsed(limitSec));
 
   /** 選音檔畫面上選的「影片裡的樂器」：給下一次轉譜用，不會動到還留著的結果 */
   const [nextSource, setNextSource] = useState<SourceInstrument>(() => initialSource(profile.id, loadSourceInstrument));
@@ -261,18 +273,18 @@ export default function TranscribePage() {
     setQuantize(false);
     setEditState(null);
     setSelection(null);
-    setNotice(opts.notice ?? null);
+    setLimitSec(opts.limitSec ?? null);
     setFixOpened(false);
     setTab('edit');
     const { live } = opts;
     try {
-      setStage({ kind: 'working', label: '載入模型…', progress: null });
-      const [{ backend }, loadedTools] = await Promise.all([loadModel(), import('./resultTools')]);
+      setStage({ kind: 'working', phase: 'model', progress: null });
+      const [{ backend }, loadedTools] = await Promise.all([loadModel(), loadTools()]);
       setBackend(backend);
       setTools(loadedTools);
       if (ctrl.signal.aborted) return;
 
-      setStage({ kind: 'working', label: '解碼音檔…', progress: null });
+      setStage({ kind: 'working', phase: 'decode', progress: null });
       // 邊錄邊轉時模型的輸入已經在錄音中準備好，只解碼給「原音」試聽，22050 Hz 的版本等需要時才做
       const decoded: DecodedAudio = live
         ? await decodeOriginal(f, getAudioContext()).then((original) => ({
@@ -285,19 +297,19 @@ export default function TranscribePage() {
       if (opts.dropAfterDecode) dropFileContent(f);
 
       const t0 = performance.now();
-      const onProgress = (label: string) => (p: number) => !ctrl.signal.aborted && setStage({ kind: 'working', label, progress: p });
+      const onProgress = (phase: Phase) => (p: number) => !ctrl.signal.aborted && setStage({ kind: 'working', phase, progress: p });
       let out: RawOutput | null = null;
       if (live) {
-        setStage({ kind: 'working', label: '轉譜剩下的部分…', progress: null });
-        out = await live.finish(decoded.original, ctrl.signal, onProgress('轉譜剩下的部分…'));
+        setStage({ kind: 'working', phase: 'rest', progress: null });
+        out = await live.finish(decoded.original, ctrl.signal, onProgress('rest'));
         if (ctrl.signal.aborted) return;
       }
       if (!out) {
         // 一般上傳，或邊錄邊轉用不了：整段一次轉
-        setStage({ kind: 'working', label: '轉譜中…', progress: 0 });
+        setStage({ kind: 'working', phase: 'transcribe', progress: 0 });
         const resampled = live ? await resampleForModel(decoded.original) : decoded.resampled;
         if (ctrl.signal.aborted) return;
-        out = await runModel(resampled, onProgress('轉譜中…'), ctrl.signal);
+        out = await runModel(resampled, onProgress('transcribe'), ctrl.signal);
       }
       if (ctrl.signal.aborted) return;
       setAudio(decoded);
@@ -310,7 +322,7 @@ export default function TranscribePage() {
       if ((e as Error).name === 'AbortError' || ctrl.signal.aborted) return;
       if (opts.dropAfterDecode) dropFileContent(f);
       console.error(e);
-      setStage({ kind: 'error', message: (e as Error).message || '轉譜失敗' });
+      setStage({ kind: 'error', problem: problemOf(e) });
     } finally {
       // 用完（或取消、出錯）就釋放邊錄邊轉留在 worker 裡的東西
       live?.discard();
@@ -322,17 +334,17 @@ export default function TranscribePage() {
     abortRef.current?.abort();
     const ctrl = new AbortController();
     abortRef.current = ctrl;
-    setStage({ kind: 'working', label: '下載範例…', progress: null });
+    setStage({ kind: 'working', phase: 'example', progress: null });
     try {
       const res = await fetch(`${import.meta.env.BASE_URL}samples/examples/${stringKind ?? 'piano'}.mp3`, { signal: ctrl.signal });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const body = await res.blob();
       if (ctrl.signal.aborted) return;
-      await start(new File([body], `${example.title}（範例）.mp3`, { type: 'audio/mpeg' }), { source: example.source });
+      await start(new File([body], `${t.exampleFile(example.title)}.mp3`, { type: 'audio/mpeg' }), { source: example.source });
     } catch (e) {
       if (ctrl.signal.aborted) return;
       console.warn('[transcribe] example failed', e);
-      setStage({ kind: 'error', message: '範例下載失敗，請檢查網路後再試一次。' });
+      setStage({ kind: 'error', problem: { code: 'example' } });
     }
   }
 
@@ -426,9 +438,11 @@ export default function TranscribePage() {
   }
 
   const count =
-    notes.length > 0 ? `${notes.length.toLocaleString()} 個音符${dirty ? '（已修改）' : ''}` : transcribed.length === 0 ? '沒有偵測到音符' : '音符都刪掉了';
-  const tempoText = notes.length > 0 ? `♩ = ${Math.round(bpm)}${userBpm !== null ? '（手動設定）' : autoBpm !== null ? '（自動偵測）' : '（預設，偵測不到）'}` : '';
-  const working = stage.kind === 'working' ? stage : null;
+    notes.length > 0 ? t.noteCount(notes.length, dirty) : transcribed.length === 0 ? t.noNotes : t.allDeleted;
+  const tempoText = notes.length > 0 ? t.tempo(Math.round(bpm), userBpm !== null ? 'manual' : autoBpm !== null ? 'detected' : 'default') : '';
+  const working = stage.kind === 'working' ? { label: t.progress[stage.phase], progress: stage.progress } : null;
+  const error = stage.kind !== 'error' ? null : stage.problem.code === 'example' ? t.exampleFailed : problemText(t, stage.problem);
+  const instrument = instrumentName(profile.id);
   const youtube =
     ytTarget && ytGate === 'consent' ? (
       <YtConsent target={ytTarget} onAgree={consent.agree} />
@@ -437,16 +451,16 @@ export default function TranscribePage() {
         key={ytTarget.videoId}
         target={ytTarget}
         busy={!!working}
-        onCaptured={(f, live, limitNotice) => void start(f, { origin: 'capture', dropAfterDecode: true, live, notice: limitNotice })}
+        onCaptured={(f, live, limitSec) => void start(f, { origin: 'capture', dropAfterDecode: true, live, limitSec })}
       />
     ) : null;
 
   return (
     <div className="transcribe pf-page on-desk tx-page" data-step={shown ?? 'choose'}>
-      <ol className="tx-steps" aria-label="步驟">
+      <ol className="tx-steps" aria-label={t.stepsLabel}>
         {STEPS.map((s, i) => (
-          <li key={s.label} aria-current={s.step === shown ? 'step' : undefined}>
-            <span aria-hidden="true">{i + 1}</span> {s.label}
+          <li key={s} aria-current={s === (shown ?? 'choose') ? 'step' : undefined}>
+            <span aria-hidden="true">{i + 1}</span> {t.steps[s]}
           </li>
         ))}
       </ol>
@@ -455,13 +469,9 @@ export default function TranscribePage() {
         <>
           <header className="tx-head">
             <h1 ref={headings.choose} tabIndex={-1}>
-              {stringKind ? '音檔轉譜' : '音檔轉 MIDI'} <span className="badge-beta">原型</span>
+              {stringKind ? t.titleStrings : t.title} <span className="badge-beta">{t.prototype}</span>
             </h1>
-            <p>
-              {stringKind
-                ? `選你有權使用的音檔，或錄下 YouTube 影片的聲音，在瀏覽器裡用 AI 轉譜，再到「TAB 指彈」用${STRING_NAMES[stringKind]}練。${STRING_NAMES[stringKind]}獨奏效果最好。`
-                : '選你有權使用的音檔，在瀏覽器裡用 AI 轉成 MIDI。鋼琴獨奏效果最好；有人聲、鼓的混音會比較雜。'}
-            </p>
+            <p>{stringKind ? t.leadStrings(instrument) : t.lead}</p>
           </header>
           <ChooseStep
             stringKind={stringKind}
@@ -470,13 +480,13 @@ export default function TranscribePage() {
             fileName={hasResult ? null : (file?.name ?? null)}
             working={working}
             notice={working ? notice : null}
-            error={stage.kind === 'error' ? stage.message : null}
+            error={error}
             backend={backend}
             source={nextSource}
             onSource={rememberSource}
             onFile={(f) => void start(f)}
             onCancel={cancel}
-            example={{ ...example, label: profile.label, start: () => void startExample() }}
+            example={{ ...example, label: instrument, start: () => void startExample() }}
           />
         </>
       )}
@@ -493,7 +503,7 @@ export default function TranscribePage() {
               tempo={tempoText}
               empty={notes.length > 0 ? null : transcribed.length === 0 ? 'none-found' : 'all-deleted'}
               notice={notice}
-              took={`轉譜耗時 ${seconds.toFixed(1)} 秒（${backend}）`}
+              took={t.took(seconds.toFixed(1), backend ?? '')}
               strings={!!stringKind}
               canSave={canSave}
               save={save}
@@ -521,7 +531,7 @@ export default function TranscribePage() {
                 notice={
                   previewing && (
                     <p className="tx-preview" role="status">
-                      現在播的是 AI 校正後的音，還沒套用
+                      {t.previewing}
                     </p>
                   )
                 }
@@ -550,7 +560,7 @@ export default function TranscribePage() {
                   />
                 </FixTabPanel>
                 <FixTabPanel id="ai" tab={tab}>
-                  <Suspense fallback={<p>載入 AI 校正…</p>}>
+                  <Suspense fallback={<p>{t.loadingAi}</p>}>
                     <AiCorrection
                       open={tab === 'ai'}
                       raw={raw}

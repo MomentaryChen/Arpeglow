@@ -99,7 +99,7 @@ test('轉譜模型載入失敗：顯示錯誤，可以再選一次', async ({ pa
   // 和頁面自己的 console.error(e) 都是預期的
   consoleGuard.allow(/Failed to load resource.* @ http:\/\/localhost:\d+\/models\/basic-pitch\//);
   consoleGuard.allow(/^console\.error: Error: Request to \/models\/basic-pitch\/model\.json failed with status code 404/);
-  consoleGuard.allow(/^console\.error: Error: 模型載入失敗/);
+  consoleGuard.allow(/^console\.error: TranscribeError: transcription: model/);
   await page.context().route(MODEL, (route) => route.fulfill({ status: 404, body: 'not found' }));
   await openTranscribe(page);
   await pickAudio(page);
