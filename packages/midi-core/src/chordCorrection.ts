@@ -114,6 +114,7 @@ Each chord is written index:chord. A line between "|" is bars ("-" keeps the pre
 Typical copying errors:
 - A lost or extra "m" (A instead of Am), a lost "#", "b" or "7", a wrong letter.
 - One pass of a repeated progression that differs from the other passes for no musical reason.
+- The same slip in every repeat, because the section was copied and pasted. Being repeated does not make a chord right: compare it with how the same root is written in the rest of the sheet, and look at the chord after it. For example F# in a song that otherwise has F#m7, going to D and not to a B chord.
 - A chord name that cannot be read (lower case, a typo).
 
 These are usually intended, leave them alone:
@@ -122,7 +123,8 @@ These are usually intended, leave them alone:
 - Simplified or enriched versions of the same chord (G and Gsus4, C and Cadd9).
 
 Rules:
-- Only make an edit when you are confident it is a mistake. A wrong edit is worse than no edit. An empty list is a good answer.
+- The player sees each suggestion with its reason, tries it by ear and decides. Suggest an edit when a copying error is clearly more likely than the chord being intended. Do not list mere possibilities; if every chord makes sense, an empty list is the right answer.
+- Check every chord outside the key one by one before you answer: either the next chord explains it, or it is a likely error.
 - Do not reharmonise, simplify or decorate. You can only replace one chord with one chord; you cannot add, remove or move chords.`;
 
 const format = (id: string) => `Reply with one JSON object in a \`\`\`json code block and nothing else:
