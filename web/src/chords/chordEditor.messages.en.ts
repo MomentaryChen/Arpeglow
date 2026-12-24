@@ -29,8 +29,8 @@ const en: Catalog<typeof zh> = {
 
   tools: 'Transpose and files',
   transpose: 'Transpose',
-  semitoneDown: 'Down a semitone',
-  semitoneUp: 'Up a semitone',
+  semitoneDown: 'Semitone −',
+  semitoneUp: 'Semitone +',
   keyOf: (key) => `Key: ${key}`,
   keyMaybe: (keys) => `Key: ${keys.join(' or ')}?`,
   keyUnknown: 'Key unclear',

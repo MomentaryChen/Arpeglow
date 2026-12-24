@@ -14,7 +14,7 @@ const en: Catalog<typeof zh> = {
   melodyAsk: 'Want to play melodies?',
   melodyTry: 'Try TAB fingerstyle →',
   findSheets: 'Find sheets',
-  findSheetsHint: 'Search chord sheets and TAB by song name',
+  findSheetsHint: 'Chords or TAB by title',
   start: 'Start practising',
   startDemo: 'Practise the demo song',
   tuneGuitar: (note, link) => [note('First time? Get all 6 strings in tune before you start: '), link('Tune up')],
