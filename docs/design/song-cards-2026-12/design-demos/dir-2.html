@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>索引：選歌</title>
+<link rel="icon" href="shared/brandmark.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700&family=STIX+Two+Text:wght@500;700&display=swap">
+<link rel="stylesheet" href="shared/tokens.css">
+<style>
+/* 兩列：上面一疊紙（接著練），下面一個資料夾（全部）。資料夾裡只有一條，隔板分組、索引標籤負責跳，不隱藏任何一首。 */
+*{box-sizing:border-box;margin:0}
+[data-theme=dark]{color-scheme:dark}
+body{--gut:64px;--divw:60px;--cardh:272px;--fs:15px;
+  min-height:100vh;display:flex;flex-direction:column;background:var(--sc-desk);color:var(--sc-ink);
+  font:400 var(--fs)/1.5 var(--font-ui);line-break:strict;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+main{flex:1;min-width:0;display:flex;flex-direction:column}main>*{min-width:0}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+ul{list-style:none;padding:0}
+svg{display:block;flex:none}
+.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:square;stroke-linejoin:miter}
+:focus-visible{outline:3px solid var(--sc-blue);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+[hidden]{display:none!important}
+h2{font:700 24px/40px var(--font-score);white-space:nowrap}
+
+/* ---- 頁首 ---- */
+.top{display:flex;align-items:center;gap:28px;padding:10px var(--gut)}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px}
+.logo img{width:34px;height:34px}
+.inst{display:flex;background:var(--sc-paper)}
+.inst button{min-height:44px;padding:0 18px;font-size:16px;font-weight:500}
+.inst button:hover{background:var(--sc-hl)}
+.inst button[aria-pressed=true]{background:var(--sc-inst);color:var(--sc-onhead);font-weight:700}
+.theme{width:44px;height:44px;display:grid;place-items:center}
+.theme:hover,.acts button:hover{background:var(--sc-desk2)}
+.acts{display:flex;gap:4px;margin-left:auto}
+.acts button{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;font-size:16px;font-weight:600}
+
+/* ---- 標題的排法：課名在上、曲名最大、版本在下 ---- */
+.ti{display:block;font-family:var(--font-score);font-weight:700;min-width:0}
+.ti>span{display:block}
+.ti .tail.par{margin-left:-.5em}
+.ti .main{line-height:1.18;text-wrap:balance;overflow-wrap:anywhere;padding-bottom:.04em}
+.ti .lead,.ti .tail{font-weight:500;line-height:1.4;color:var(--sc-ink2);text-wrap:balance}
+.st{display:inline-flex;align-items:center;gap:7px;font-weight:600;white-space:nowrap}
+.st svg{width:16px;height:16px;color:var(--sc-inst)}
+.tool{width:44px;height:44px;display:grid;place-items:center;color:var(--sc-ink2);position:relative;z-index:2}
+.tool:hover{background:var(--sc-hl);color:var(--sc-ink)}
+.tool[aria-pressed=true]{color:var(--sc-inst)}
+.tool[aria-pressed=true] path:first-child{fill:currentColor}
+
+/* ---- 接著練：同樣大的紙疊在一起，後面的露出右邊 ---- */
+.carry{position:relative;padding-top:4px}
+.carry h2{padding:0 var(--gut)}
+.pile{--h:clamp(290px,calc(100vh - 560px),460px);position:relative;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;height:calc(var(--h) + 44px)}
+.pile::-webkit-scrollbar,.strip::-webkit-scrollbar,.tabs::-webkit-scrollbar{display:none}
+.track{position:relative;height:100%}
+.snap{position:absolute;top:0;height:1px;scroll-snap-align:start}
+.stage{position:sticky;left:0;height:100%;overflow:hidden}
+.sheet{position:absolute;left:var(--gut);top:6px;width:var(--fw);height:var(--h);background:var(--sc-paper);box-shadow:var(--shadow);transform-origin:100% 50%}
+.sheet .open{position:absolute;inset:0;width:100%;text-align:left}
+.sheet .open:focus-visible{outline-offset:-7px}
+.sheet .open:hover .go{filter:brightness(1.1)}
+.sheet .tool{position:absolute;right:10px;top:10px}
+.back{position:absolute;inset:0;background:var(--sc-sheet2)}
+.sheet .open:hover .back{background:var(--sc-hl)}
+.face{position:absolute;inset:0;display:flex;flex-direction:column;padding:26px 44px 32px}
+.face .meta{display:flex;flex-wrap:wrap;gap:2px 22px;color:var(--sc-ink2);font-size:16px;padding-right:50px}
+.face .meta b{color:var(--sc-ink)}
+.face .ti{margin:auto 0}
+.face .lead,.face .tail{font-size:26px}
+.face .lyric{font:500 28px/1.4 var(--font-score);margin-top:8px;display:block}
+.foot{display:flex;align-items:flex-end;justify-content:space-between;gap:24px}
+.where{word-break:keep-all;display:grid;gap:2px;font:700 22px/1.4 var(--font-score);color:var(--sc-blue);text-wrap:balance}
+.where i{font-style:normal;color:var(--sc-red)}
+.go{display:grid;place-items:center;min-height:64px;padding:0 34px;background:var(--sc-inst);color:var(--sc-onhead);font-size:20px;font-weight:700;white-space:nowrap}
+.q{overflow:hidden;position:absolute;right:0;top:0;bottom:0;width:var(--pk);padding:60px 18px 28px 22px;display:flex;flex-direction:column;gap:10px}
+.q .lead,.q .tail{font-size:16px}
+.q .qa{margin-top:auto;display:grid;gap:2px;color:var(--sc-ink2)}
+.q .qa b{word-break:keep-all;color:var(--sc-blue);text-wrap:balance}
+.q .qk{position:absolute;left:22px;top:20px;font-weight:600;color:var(--sc-ink2)}
+
+/* ---- 全部：一個資料夾 ---- */
+.all{padding-top:10px}
+.idx{display:flex;align-items:flex-end;gap:28px;padding:0 var(--gut)}
+.idx h2{line-height:52px}
+.idx h2 small{font:500 16px/1 var(--font-ui);color:var(--sc-ink);margin-left:6px}
+.tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-top:4px}
+.tabs button{display:flex;align-items:center;gap:10px;min-height:46px;padding:0 20px;background:var(--sc-fold);font:700 18px/1 var(--font-score);white-space:nowrap;clip-path:polygon(9px 0,calc(100% - 9px) 0,100% 100%,0 100%)}
+.tabs button span{font:600 15px/1 var(--font-ui);font-variant-numeric:tabular-nums}
+.tabs button:hover{background:var(--sc-sheet2)}
+.tabs button[aria-current=true]{background:var(--sc-inst);color:var(--sc-onhead);min-height:50px;margin-top:-4px}
+.tabs button:focus-visible{outline-offset:-5px;outline-color:currentColor}
+.by{display:flex;align-items:center;margin-left:auto;gap:2px}
+.by button{min-height:44px;min-width:44px;padding:0 10px}
+.by button:hover{background:var(--sc-desk2)}
+.by button[aria-pressed=true]{font-weight:700;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}
+.folder{position:relative;background:var(--sc-sheet2);padding:18px 0 0 var(--gut);border-top:4px solid var(--sc-inst);margin-bottom:20px;box-shadow:var(--shadow)}
+.strip{display:flex;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;scroll-snap-type:x proximity;scroll-padding-left:calc(var(--divw) + 12px);padding-bottom:26px}
+.grp{display:flex;flex:none}
+.div{position:sticky;left:0;z-index:3;width:var(--divw);height:var(--cardh);flex:none;background:var(--sc-inst);color:var(--sc-onhead);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:18px 0 14px}
+.div h3{margin-right:8px;writing-mode:vertical-rl;font:700 26px/1 var(--font-score);letter-spacing:.12em}
+.div span{font:700 20px/1 var(--font-ui);font-variant-numeric:tabular-nums}
+.cards{display:flex;gap:12px;padding:0 12px}
+.card{position:relative;flex:none;width:var(--cw,264px);height:var(--cardh);background:var(--sc-paper);box-shadow:0 1px 2px rgb(var(--sh)/.3),0 10px 18px -12px rgb(var(--sh)/.45);display:flex;flex-direction:column;scroll-snap-align:start}
+.card:hover{background:var(--sc-hl)}
+.card .open{flex:1;min-height:0;display:flex;flex-direction:column;padding:12px 20px 0;text-align:left}
+.card .open::after{content:"";position:absolute;inset:0}
+.card .open:focus-visible{outline:none}
+.card .open:focus-visible::after{outline:3px solid var(--sc-blue);outline-offset:-3px}
+.card .kind{color:var(--sc-ink2);font-weight:600;line-height:24px;padding-right:36px}
+.card .ti{margin:10px 0 0}
+.card .lead,.card .tail{font-size:17px}
+.card .facts{margin-top:auto;display:flex;flex-wrap:wrap;gap:0 14px;color:var(--sc-ink2)}
+.card .say{display:block;font:500 17px/1.5 var(--font-score);margin-top:6px}
+.card .ch{font-family:var(--font-ui);font-weight:600;font-size:var(--fs)}
+.card .low{display:flex;align-items:center;gap:12px;padding:0 4px 4px 20px;min-height:48px}
+.card .low>span:nth-child(2){color:var(--sc-ink2)}
+.card .low .tool{margin-left:auto}
+.card>.tool{position:absolute;top:2px;right:4px}
+.del svg{width:19px;height:19px}
+
+.nav{position:absolute;z-index:6;width:48px;height:64px;display:grid;place-items:center;background:var(--sc-paper);box-shadow:var(--shadow)}
+.nav:hover{background:var(--sc-hl)}
+.nav.prev{left:8px}.nav.next{right:8px}
+.carry .nav{top:calc(44px + 6px + clamp(290px,calc(100vh - 560px),460px)/2 - 32px)}
+.folder .nav{top:18px;height:var(--cardh);width:56px;background:var(--sc-sheet2);box-shadow:none}
+.folder .nav:hover{background:var(--sc-fold)}
+.folder .prev{left:4px}.folder .next{right:0;height:calc(var(--cardh) + 26px);padding-bottom:26px}
+
+/* ---- 空的曲庫 ---- */
+.empty{flex:1;padding:12px var(--gut) 56px;display:flex;flex-direction:column;gap:22px}
+.empty h2{font-size:34px;line-height:1.35;white-space:normal;text-wrap:balance}
+.first{flex:1;max-height:600px;display:grid;grid-template-columns:1.55fr 1fr;gap:20px}
+.first button{background:var(--sc-paper);box-shadow:var(--shadow);min-height:380px;padding:36px 44px;text-align:left;display:flex;flex-direction:column}
+.first button+button{background:var(--sc-sheet2)}
+.first button:hover{background:var(--sc-hl)}
+.first .ti{margin:auto 0}
+.first .lead{font-size:24px}
+.first .foot p{max-width:22em}
+.first p{font-size:17px;color:var(--sc-ink2);text-wrap:pretty}
+.first .foot{margin-top:18px}
+.first .go2{white-space:nowrap;font-size:18px;font-weight:700;min-height:64px;display:grid;place-items:center;padding:0 24px;border:2px solid var(--sc-inst)}
+.own{font-size:17px}
+
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:8px;min-height:52px;max-width:calc(100vw - 24px);padding:0 20px;background:var(--sc-bar-bg);color:var(--sc-bar-fg);box-shadow:var(--shadow);font-size:16px}
+.toast button{min-height:44px;padding:0 14px;font-weight:700;text-decoration:underline;text-underline-offset:4px;white-space:nowrap}
+.toast button:focus-visible{outline-color:var(--sc-bar-fg)}
+
+@media (max-width:1100px){body{--gut:32px}.top{gap:16px}.logo span{display:none}.acts button{padding:0 10px}.nav{width:44px}.carry .nav.prev,.folder .nav.prev{left:0}.carry .nav.next{right:0}.folder .nav.prev{width:32px}.carry .nav.prev{width:32px}}
+@media (max-width:860px){.top{flex-wrap:wrap}.acts{order:5;width:100%;margin:0}.theme{margin-left:auto}.idx{flex-wrap:wrap;gap:0 20px}.tabs{order:3;width:100%}}
+@media (max-width:600px){
+  body{--gut:16px;--divw:44px;--cardh:250px;--fs:16px;padding-bottom:64px}
+  .top{padding:8px 12px 4px 16px;gap:12px;flex-wrap:nowrap}
+  .inst button{padding:0 12px}
+  /* 單手拿著：頁面動作放到拇指搆得到的下緣 */
+  .acts{position:fixed;left:0;right:0;bottom:0;z-index:10;display:grid;grid-template-columns:repeat(3,1fr);gap:0;background:var(--sc-bar-bg);color:var(--sc-bar-fg)}
+  .acts button{flex-direction:column;justify-content:center;gap:3px;min-height:64px;padding:0;line-height:1.2}
+  .acts button:hover{background:none}
+  .acts button:focus-visible{outline-color:var(--sc-bar-fg);outline-offset:-4px}
+  h2{font-size:22px;line-height:36px}
+  .pile{--h:252px;height:270px}[data-inst=ukulele] .pile{--h:270px;height:286px}.carry{padding-top:0}.all{padding-top:2px}
+  .face{padding:12px 20px 14px}.face .best{display:none}
+  .face .meta{gap:0 14px}
+  .face .lead,.face .tail{font-size:18px}.card .open{padding:8px 18px 0}.card .ti{margin-top:4px}.card .low{padding-left:18px;min-height:44px;padding-bottom:0}.card .say{margin-top:2px}
+  .face .lyric{font-size:19px;margin-top:0}
+  .foot{flex-direction:column;align-items:stretch;gap:8px}
+  .where{font-size:18px;gap:0}.where span,.where i{line-height:24px}
+  .go{min-height:50px;font-size:18px}
+  .sheet .tool{right:4px;top:4px}
+  .q{padding:0;align-items:center;justify-content:center}
+  .q .vt{writing-mode:vertical-rl;font:700 18px/44px var(--font-score);height:calc(100% - 24px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .idx h2{line-height:44px}
+  .by{gap:0}
+  .tabs button{padding:0 18px}.tabs button span{font-size:16px}
+  .folder{margin-bottom:12px;padding-top:12px}
+  .strip{padding-bottom:14px;scroll-snap-type:x mandatory}
+  .div{padding:14px 0 12px}.div h3{font-size:22px}
+  .cards{gap:10px;padding:0 10px}
+  .nav{display:none}
+  .toast{bottom:76px;width:max-content}
+  .empty{padding-bottom:24px;gap:14px}.empty h2{font-size:26px}
+  .first{flex:none;max-height:none;grid-template-columns:1fr;gap:14px}
+  .first button{min-height:236px;padding:20px}.first button+button{min-height:200px}
+}
+@media (prefers-reduced-motion:no-preference){.card{transition:background .12s}}
+</style>
+</head>
+<body data-inst="piano">
+<header class="top">
+  <div class="logo"><img src="shared/brandmark.svg" alt="Arpeglow"><span aria-hidden="true">Arpeglow</span></div>
+  <div class="inst" role="group" aria-label="樂器"></div>
+  <div class="acts" role="group" aria-label="加入曲子"></div>
+  <button class="theme" type="button"></button>
+</header>
+<main></main>
+<div class="toast" role="status" hidden></div>
+<script src="shared/data.js"></script>
+<script>
+(() => {
+const D = window.SONG_DATA, L = D.labels, P = new URLSearchParams(location.search);
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const calm = matchMedia('(prefers-reduced-motion:reduce)');
+const smooth = () => calm.matches ? 'auto' : 'smooth';
+const phone = () => innerWidth <= 600;
+const main = $('main');
+
+const svg = (d, c = 'ic') => `<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const I = {
+  pin: svg('<path d="M8 3h8v7l3 4H5l3-4z"/><path d="M12 14v7"/>'),
+  del: svg('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'),
+  prev: svg('<path d="M15 4l-8 8 8 8"/>'), next: svg('<path d="M9 4l8 8-8 8"/>'),
+  sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'),
+  moon: svg('<path d="M19 14.5A8 8 0 0 1 9.500 5a8 8 0 1 0 9.500 9.500z"/>'),
+  file: svg('<path d="M3 6h7l2 3h9v10H3z"/>'), paste: svg('<path d="M6 5h12v16H6zM9 3h6v4H9zM9 12h6M9 16h6"/>'),
+  find: svg('<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/>'),
+  plug: svg('<path d="M3 5h18v14H3zM9 5v14M15 5v14M7.500 5v8h3V5M13.500 5v8h3V5"/>'),
+};
+const actIcon = a => a.startsWith('找') ? I.find : a.startsWith('貼') ? I.paste : a.startsWith('接') ? I.plug : I.file;
+/* 熟悉度：字＋形狀（空心、半滿、全滿） */
+const SHAPE = {
+  new: '<circle cx="8" cy="8" r="6.500" fill="none" stroke="currentColor" stroke-width="2"/>',
+  learning: '<circle cx="8" cy="8" r="6.500" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 1.500a6.500 6.500 0 0 0 0 13z" fill="currentColor"/>',
+  known: '<circle cx="8" cy="8" r="7.500" fill="currentColor"/>',
+};
+const status = s => `<span class="st"><svg viewBox="0 0 16 16" aria-hidden="true">${SHAPE[s.status]}</svg>${L.status[s.status]}</span>`;
+
+/* 曲名拆成三段排版，字一個都不少：課名在上，曲名最大，括號或版本在下 */
+function parts(t) {
+  let lead = '', main = t, tail = '', m;
+  if ((m = main.match(/^(入門課程 \d+：)(.+)$/))) [, lead, main] = m;
+  if ((m = main.match(/^([^（]+)(（.+）)$/))) [, main, tail] = m;
+  else if ((m = main.match(/^([\u4e00-\u9fff]{2,}) (.+)$/))) [, main, tail] = m;
+  return { lead, main, tail: tail.replace(/(\d) (?=[月日])|(月) (?=\d)/g, '$1$2\u00a0') };
+}
+const title = (t, max, min, wrap = '') => { const p = parts(t);
+  return `<span class="ti">${p.lead ? `<span class="lead">${esc(p.lead)}</span>` : ''}<span class="main" data-max="${max}" data-min="${min}" data-wrap="${wrap}">${esc(p.main)}</span>${p.tail ? `<span class="tail${p.tail[0] === "（" ? " par" : ""}">${esc(p.tail)}</span>` : ''}</span>`; };
+/* 一行放得下就放到最大；要縮太多就改成平衡的兩行 */
+function fit(root) {
+  for (const el of $$('.main', root)) {
+    const max = +el.dataset.max, min = +el.dataset.min, w = el.parentElement.clientWidth;
+    if (!w) continue;
+    el.style.cssText = `white-space:nowrap;width:max-content;font-size:${max}px`;
+    const one = Math.floor(max * Math.min(1, w / el.offsetWidth));
+    let size = one;
+    el.style.cssText = `font-size:${one}px;white-space:nowrap`;
+    const wrapAt = +el.dataset.wrap || max * .58;
+    if (one < wrapAt && el.textContent.length > 3) {
+      for (size = Math.round(max * .72); size > Math.max(one, min); size -= 2) {
+        el.style.cssText = `font-size:${size}px`;
+        if (el.scrollWidth <= w && el.offsetHeight <= size * 2.5) break;
+      }
+      size = Math.max(size, min);
+      el.style.cssText = `font-size:${size}px` + (size <= min ? ';display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden' : '');
+    }
+  }
+}
+
+const ago = n => n == null ? '' : n === 0 ? '今天' : n === 1 ? '昨天' : `${n} 天前`;
+const kindOf = s => s.kind ? L.kind[s.kind] : L.source[s.source];
+const facts = s => s.kind === 'chords'
+  ? [`${s.key} 調`, s.capo ? `Capo ${s.capo}` : '', `${s.bpm} 拍／分`].filter(Boolean) : [s.dur];
+const names = s => [...new Set(s.chords)].join('　');
+
+/* 有課名、版本或歌詞要一起放時，曲名讓出一點高度，不壓到上面那行 */
+const heroMax = s => { const p = parts(s.title); return p.lead && p.tail ? 84 : p.lead || p.tail || (inst === 'ukulele' && s.lyric) ? 98 : 124; };
+
+let inst, songs, by, songsAll = {}, toastT;
+/* 每種樂器自己的安排 */
+const PLAN = {
+  piano:   { by: 'status', bys: ['status', 'source'], front: .56 },
+  guitar:  { by: 'kind', bys: ['kind', 'status', 'source'], front: .47 },   // 和弦與 TAB 一樣重：第二張一定是另一種，而且露得多
+  ukulele: { by: 'kind', bys: ['kind', 'status', 'source'], front: .6 },    // 歌本：歌詞第一句上紙，和弦譜的紙比 TAB 寬
+};
+const BY = { status: '熟悉度', source: '來源', kind: '種類' };
+const ORDER = { status: ['new', 'learning', 'known'], source: ['file', 'recording', 'transcription', 'lesson'], kind: ['chords', 'tab'] };
+
+function where(s) {
+  if (s.at === '下一課') return '入門課程的下一課';
+  if (!s.at) return '從頭再彈一次';
+  return `從${/^第/.test(s.at) ? s.at.replace(/ /g, '\u00a0') : s.at}接著${inst === 'ukulele' && s.kind === 'chords' ? '唱' : inst === 'guitar' && s.kind === 'chords' ? '練' : '彈'}`;
+}
+const brk = t => esc(t).replace(/(接著|再彈|下一課)/, '<wbr>$1');
+const goWord = s => s.at === '下一課' ? '開始這一課' : s.at ? '繼續練習' : '再彈一次';
+const pinBtn = s => `<button type="button" class="tool pin" aria-pressed="${!!s.pinned}" aria-label="釘選〈${esc(s.title)}〉" title="${s.pinned ? '取消釘選' : '釘選'}">${I.pin}</button>`;
+
+/* ---------- 接著練 ---------- */
+let pile = null;
+function queue() {
+  const r = songs.filter(s => s.last != null).sort((a, b) => a.last - b.last);
+  if (inst === 'guitar' && r.length > 2) { const o = r.findIndex(s => s.kind !== r[0].kind); if (o > 1) r.splice(1, 0, r.splice(o, 1)[0]); }
+  return (r.length ? r : songs).slice(0, 5);
+}
+function carryHTML(q) {
+  return `<section class="carry" aria-labelledby="h-carry"><h2 id="h-carry">接著練</h2>
+  <button type="button" class="nav prev" aria-label="接著練：上一張" hidden>${I.prev}</button>
+  <div class="pile" tabindex="-1"><div class="track"><ul class="stage">${q.map((s, i) => `
+    <li class="sheet" data-id="${s.id}" style="z-index:${20 - i}">
+      <button type="button" class="open" aria-label="〈${esc(s.title)}〉，${kindOf(s)}，${L.status[s.status]}，${ago(s.last)}，${where(s)}">
+        <span class="back"></span>
+        <span class="face"><span class="meta"><b>${kindOf(s)}</b>${status(s)}${s.best != null ? `<span class="best">最好 ${s.best}%</span>` : ''}<span>${ago(s.last)}</span></span>
+          ${title(s.title, phone() ? 64 : heroMax(s), 28).replace(/<\/span>$/, (inst === 'ukulele' && s.lyric ? `<span class="lyric">${esc(s.lyric)}</span>` : '') + '</span>')}
+          <span class="foot"><span class="where"><span>${brk(where(s))}</span>${s.weak ? `<i>練這裡：${esc(s.weak)}</i>` : ''}</span><span class="go">${goWord(s)}</span></span></span>
+        <span class="q">${phone() ? `<span class="vt">${esc(s.title)}</span>` : `<span class="qk">${kindOf(s)}</span>${title(s.title, inst === 'guitar' ? 64 : 46, 20, 24)}<span class="qa"><b>${brk(where(s))}</b><span>${ago(s.last)}</span></span>`}</span>
+      </button>${pinBtn(s)}</li>`).join('')}</ul>${q.map(() => '<i class="snap"></i>').join('')}</div></div>
+  <button type="button" class="nav next" aria-label="接著練：下一張" hidden>${I.next}</button></section>`;
+}
+function setupPile() {
+  const box = $('.pile'), stage = $('.stage'), sheets = $$('.sheet'), n = sheets.length, root = $('.carry');
+  let fw, step, avail, vw, idx = 0;
+  const K = () => avail < 420 ? (inst === 'guitar' ? 1 : 2) : 3;
+  const peek = r => phone() ? 44 : Math.min(inst === 'guitar' ? 430 : 300, avail / Math.min(Math.max(r, 1), K()));
+  /* 後面第 d 張的右邊露出多少；吉他的第二張露得最多 */
+  const off = (d, pk) => {
+    if (d <= 0) return 0;
+    if (phone()) return Math.min(d, 1) * 44 + Math.max(0, d - 1) * 9;
+    if (inst === 'guitar') { const a = K() === 1 ? avail : Math.min(400, avail * .6), b = Math.max(0, (avail - a) / 2); return Math.min(d, 1) * a + Math.min(2, Math.max(0, d - 1)) * b; }
+    return Math.min(d, K()) * pk;
+  };
+  function measure() {
+    vw = box.clientWidth; const g = parseFloat(getComputedStyle(stage.firstElementChild).left);
+    fw = phone() ? vw - g - (n > 1 ? 44 + (n > 2 ? 9 : 0) + 6 : g) : Math.round((vw - g) * PLAN[inst].front);
+    if (n === 1 && !phone()) fw = Math.min(vw - 2 * g, 980);
+    avail = vw - 2 * g - fw; step = fw + g;
+    $('.track').style.width = vw + step * (n - 1) + 'px'; stage.style.width = vw + 'px';
+    stage.style.setProperty('--fw', fw + 'px');
+    $$('.snap').forEach((s, i) => { s.style.left = i * step + 'px'; s.style.width = vw + 'px'; });
+    const pk0 = peek(n - 1);
+    sheets.forEach((s, i) => s.style.setProperty('--pk', Math.max(44, inst === 'guitar' && !phone() ? (i === 1 ? off(1) : off(2) - off(1)) : pk0) + 'px'));
+    paint(); fit(stage);
+  }
+  function paint() {
+    const p = box.scrollLeft / step; idx = Math.round(p); const pk = peek(n - 1 - p);
+    sheets.forEach((s, i) => {
+      const d = i - p, back = Math.min(1, Math.max(0, d));
+      if (d > 0) s.style.setProperty('--pk', (off(Math.max(1, d), pk) - off(Math.max(0, d - 1), pk) || 44) + 'px');
+      s.style.transform = d < 0 ? `translateX(${d * step}px)` : `translateX(${off(d, pk)}px) scaleY(${1 - Math.min(d, 4) * .025})`;
+      s.style.visibility = d <= -1 ? 'hidden' : '';
+      $('.back', s).style.opacity = back; $('.face', s).style.opacity = 1 - Math.min(1, back * 1.8);
+      $('.q', s).style.opacity = d > (phone() ? 1 : K()) + .4 ? 0 : Math.max(0, back * 2 - 1);
+      $('.pin', s).style.visibility = phone() && d > .5 ? 'hidden' : '';
+    });
+    $('.prev', root).hidden = n < 2 || p < .5; $('.next', root).hidden = n < 2 || p > n - 1.5;
+  }
+  const go = i => box.scrollTo({ left: Math.max(0, Math.min(n - 1, i)) * step, behavior: smooth() });
+  box.addEventListener('scroll', paint, { passive: true });
+  $('.prev', root).onclick = () => { go(idx - 1); }; $('.next', root).onclick = () => { go(idx + 1); };
+  const focusTo = i => { sheets[i].style.visibility = ''; $('.open', sheets[i]).focus({ preventScroll: true }); go(i); };
+  box.addEventListener('keydown', e => {
+    const i = sheets.indexOf(e.target.closest('.sheet')); if (i < 0) return;
+    const t = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: n - 1 }[e.key];
+    if (t == null) return; e.preventDefault(); if (t >= 0 && t < n) focusTo(t);
+  });
+  /* 用 Tab 走到後面那張時，把它翻到最前面 */
+  box.addEventListener('focusin', e => { if (e.target.matches(':focus-visible')) { const i = sheets.indexOf(e.target.closest('.sheet')); if (i >= 0) go(i); } });
+  pile = { measure }; measure();
+}
+
+/* ---------- 全部 ---------- */
+let strip = null;
+const groups = () => ORDER[by].map(k => ({ k, name: L[by][k], list: songs.filter(s => s[by] === k).sort((a, b) =>
+  !!b.pinned - !!a.pinned || (inst === 'ukulele' ? (a.kind === 'tab') - (b.kind === 'tab') : 0) || (a.last ?? 999) - (b.last ?? 999)) })).filter(g => g.list.length);
+function cardHTML(s) {
+  const w = inst === 'ukulele' ? (s.kind === 'tab' ? 218 : 288) : 264;
+  const extra = s.kind !== 'chords' ? '' : inst === 'ukulele' && s.lyric ? `<span class="say">${esc(s.lyric)}</span>` : `<span class="say ch">${esc(names(s))}</span>`;
+  const f = facts(s); if (s.kind && by === 'status') f.push(L.source[s.source]);
+  return `<li class="card" data-id="${s.id}" style="--cw:${w}px">
+    <button type="button" class="open" aria-label="〈${esc(s.title)}〉，${kindOf(s)}，${L.status[s.status]}${s.last != null ? '，' + ago(s.last) : ''}">
+      <span class="kind">${s.kind && by === 'kind' ? L.source[s.source] : kindOf(s)}</span>${title(s.title, phone() ? 58 : 68, 24)}${extra}
+      <span class="facts">${f.map(x => `<span>${esc(x)}</span>`).join('')}</span></button>
+    ${pinBtn(s)}
+    <div class="low">${status(s)}<span>${ago(s.last)}</span><button type="button" class="tool del" aria-label="刪除〈${esc(s.title)}〉" title="刪除">${I.del}</button></div></li>`;
+}
+function allHTML() {
+  return `<section class="all" aria-labelledby="h-all"><div class="idx"><h2 id="h-all">全部<small></small></h2>
+    <div class="tabs" role="group" aria-label="跳到"></div>
+    <div class="by" role="group" aria-label="隔板依什麼分">${PLAN[inst].bys.map(b => `<button type="button" data-by="${b}" aria-pressed="${b === by}">${BY[b]}</button>`).join('')}</div></div>
+    <div class="folder"><button type="button" class="nav prev" aria-label="全部：往前" hidden>${I.prev}</button><div class="strip" tabindex="-1"></div>
+    <button type="button" class="nav next" aria-label="全部：往後" hidden>${I.next}</button></div></section>`;
+}
+function fillStrip() {
+  const gs = groups();
+  $('#h-all small').textContent = `${songs.length} 首`;
+  $('.tabs').innerHTML = gs.map((g, i) => `<button type="button" data-g="${i}">${g.name}<span>${g.list.length}</span></button>`).join('');
+  $('.strip').innerHTML = gs.map(g => `<section class="grp" aria-label="${g.name}，${g.list.length} 首"><div class="div" aria-hidden="true"><h3>${g.name}</h3><span>${g.list.length}</span></div><ul class="cards">${g.list.map(cardHTML).join('')}</ul></section>`).join('');
+  fit($('.strip')); strip.measure();
+}
+function setupStrip() {
+  const box = $('.strip'), root = $('.folder'), tabs = $('.tabs');
+  let at = [], max = 0, cur = -1, held = null;
+  const dw = () => $('.div', box).offsetWidth + parseFloat(getComputedStyle($('.cards', box)).paddingLeft);
+  const left = el => el.getBoundingClientRect().left - box.getBoundingClientRect().left + box.scrollLeft;
+  function measure() {
+    max = box.scrollWidth - box.clientWidth; if (max < 2) max = 0;
+    const raw = $$('.grp', box).map(left), c = raw.findIndex(x => x > max);
+    /* 後面幾組太短、捲不到最左邊時，把剩下的捲動距離平均分給它們，標籤才不會跳過某一組 */
+    at = raw.map((x, i) => c < 0 || i < c ? x : raw[c - 1] + (max - raw[c - 1]) * (i - c + 1) / (raw.length - c));
+    paint();
+  }
+  function mark(i) {
+    if (i === cur && $$('[aria-current]', tabs).length === (i < 0 ? 0 : 1)) return; cur = i;
+    $$('button', tabs).forEach((b, j) => j === i ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current'));
+    const b = tabs.children[i];
+    if (b && tabs.scrollWidth > tabs.clientWidth) tabs.scrollTo({ left: b.offsetLeft - tabs.offsetLeft - (tabs.clientWidth - b.offsetWidth) / 2, behavior: smooth() });
+  }
+  function paint() {
+    const x = box.scrollLeft;
+    let i = -1; at.forEach((a, j) => { if (a <= x + 24) i = j; });
+    mark(held ?? (max || at.length === 1 ? i : -1));
+    $('.prev', root).hidden = !max || x < 4; $('.next', root).hidden = !max || x > max - 4;
+  }
+  const to = x => box.scrollTo({ left: Math.max(0, Math.min(max, x)), behavior: smooth() });
+  const cards = () => $$('.card', box);
+  function show(card) {
+    if (max) { held = $$('.grp', box).indexOf(card.closest('.grp')); mark(held); }
+    const l = left(card), r = l + card.offsetWidth, d = dw();
+    if (l - d < box.scrollLeft) to(l - d); else if (r + 72 > box.scrollLeft + box.clientWidth) to(phone() ? l - d : r + 72 - box.clientWidth);
+  }
+  tabs.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.g;
+    held = i; mark(i);
+    if (max) to(left($$('.grp', box)[i])); else $('.open', $$('.grp', box)[i]).focus({ preventScroll: true });
+  });
+  const free = () => { held = null; };
+  for (const t of ['wheel', 'pointerdown', 'touchstart', 'keydown']) box.addEventListener(t, free, { passive: true });
+  box.addEventListener('scroll', paint, { passive: true });
+  const page = dir => { free(); const d = dw(), x = box.scrollLeft, w = box.clientWidth;
+    const ls = cards().map(c => ({ l: left(c) - d, r: left(c) + c.offsetWidth }));
+    if (dir > 0) { const n = ls.find(c => c.r > x + w); to(n && n.l > x + 10 ? n.l : x + w * .8); }
+    else { const n = ls.find(c => c.l >= x - (w - d) + 1); to(n ? n.l : 0); } };
+  $('.prev', root).onclick = () => page(-1); $('.next', root).onclick = () => page(1);
+  box.addEventListener('keydown', e => {
+    const cs = cards(), i = cs.indexOf(e.target.closest('.card')); if (i < 0) return;
+    const t = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: cs.length - 1 }[e.key];
+    if (t == null) return; e.preventDefault(); if (cs[t]) { $('.open', cs[t]).focus({ preventScroll: true }); show(cs[t]); }
+  });
+  box.addEventListener('focusin', e => { const c = e.target.closest('.card'); if (c && e.target.matches(':focus-visible')) { free(); show(c); } });
+  $('.by').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return; by = b.dataset.by; free();
+    $$('.by button').forEach(x => x.setAttribute('aria-pressed', x === b)); box.scrollLeft = 0; fillStrip();
+  });
+  strip = { measure, show };
+}
+
+/* ---------- 共用 ---------- */
+function toast(text, undo) {
+  const t = $('.toast'); clearTimeout(toastT); t.hidden = false; t.textContent = '';
+  const s = document.createElement('span'); s.textContent = text; t.append(s);
+  if (undo) { const b = document.createElement('button'); b.type = 'button'; b.textContent = '復原'; b.onclick = () => { t.hidden = true; undo(); }; t.append(b); }
+  toastT = setTimeout(() => { t.hidden = true; }, undo ? 8000 : 3200);
+}
+main.addEventListener('click', e => {
+  const host = e.target.closest('[data-id]'); if (!host) return;
+  const s = songs.find(x => x.id === host.dataset.id); if (!s) return;
+  if (e.target.closest('.pin')) {
+    s.pinned = !s.pinned;
+    const x = $('.strip').scrollLeft, inStrip = !!host.closest('.strip');
+    fillStrip(); $('.strip').scrollLeft = x;
+    $$(`[data-id="${s.id}"] .pin`).forEach(b => { b.setAttribute('aria-pressed', s.pinned); b.title = s.pinned ? '取消釘選' : '釘選'; });
+    if (inStrip) { const c = $(`.card[data-id="${s.id}"]`); $('.pin', c).focus({ preventScroll: true }); strip.show(c); }
+    toast(s.pinned ? `已釘選，移到「${L[by][s[by]]}」最前面` : '已取消釘選');
+  } else if (e.target.closest('.del')) {
+    const i = songs.indexOf(s), x = $('.strip').scrollLeft, n = $$('.card').indexOf(host);
+    const back = f => { f(); render(); if ($('.strip')) $('.strip').scrollLeft = x; };
+    back(() => songs.splice(i, 1));
+    const c = $$('.card')[Math.min(n, songs.length - 1)]; if (c) $('.open', c).focus({ preventScroll: true });
+    toast(`已刪除〈${s.title}〉`, () => { back(() => songs.splice(i, 0, s)); const r = $(`.card[data-id="${s.id}"]`); $('.open', r).focus({ preventScroll: true }); strip.show(r); });
+  } else if (e.target.closest('.open')) toast(`原型：這裡會打開〈${s.title}〉`);
+});
+
+const FIRST = {
+  piano: ['歡樂頌', '一首 40 秒的曲子，不用接琴也能先看譜、聽一次。', '第一課從認識鍵盤開始，一步一個畫面。'],
+  guitar: ['小星星', '跟著和弦譜刷一次，看看練習是什麼樣子。', '第一課從握琴和第一個和弦開始。'],
+  ukulele: ['小星星', '一閃一閃亮晶晶，邊彈邊唱第一首歌。', '第一課從拿琴、調音和 C 和弦開始。'],
+};
+function emptyHTML() {
+  const f = FIRST[inst];
+  return `<section class="empty" aria-labelledby="h-empty"><h2 id="h-empty">還沒有曲子，先從這裡開始</h2><div class="first">
+    <button type="button" data-open="示範曲 ${f[0]}">${title(f[0], phone() ? 72 : 132, 30).replace('<span class="ti">', '<span class="ti"><span class="lead">示範曲</span>')}<span class="foot"><p>${f[1]}</p><span class="go">${inst === 'ukulele' ? '彈唱看看' : '彈彈看'}</span></span></button>
+    <button type="button" data-open="入門課程 1">${title('第一課', phone() ? 52 : 80, 30).replace('<span class="ti">', '<span class="ti"><span class="lead">入門課程</span>')}<span class="foot"><p>${f[2]}</p><span class="go2">開始上課</span></span></button></div>
+    <p class="own">已經有譜了？用${phone() ? '下面' : '上面'}的「${D[inst].actions.join('」「')}」加進來，曲子就會排在這一頁。</p></section>`;
+}
+function render() {
+  if (!songs.length) { pile = strip = null; main.innerHTML = `<h1 class="sr">${D[inst].name}練習</h1>` + emptyHTML(); fit(main); $$('[data-open]').forEach(b => { b.onclick = () => toast(`原型：這裡會打開${b.dataset.open}`); }); return; }
+  main.innerHTML = `<h1 class="sr">${D[inst].name}練習</h1>` + carryHTML(queue()) + allHTML();
+  setupPile(); setupStrip(); fillStrip();
+}
+function setURL() { const u = new URL(location); u.searchParams.set('inst', inst); u.searchParams.set('theme', document.documentElement.dataset.theme); try { history.replaceState(null, '', u); } catch {} }
+function setInst(i) {
+  inst = D[i] && i !== 'labels' ? i : 'piano'; document.body.dataset.inst = inst; by = PLAN[inst].by;
+  songs = songsAll[inst] ??= P.get('empty') === '1' ? [] : D[inst].songs.slice(0, +P.get('n') || undefined).map(s => ({ ...s }));
+  $$('.inst button').forEach(b => b.setAttribute('aria-pressed', b.dataset.i === inst));
+  $('.acts').innerHTML = D[inst].actions.map(a => `<button type="button">${actIcon(a)}${a}</button>`).join('');
+  $('.toast').hidden = true; render(); document.fonts?.ready.then(refit);
+}
+function setTheme(t) { document.documentElement.dataset.theme = t; const b = $('.theme'); b.innerHTML = t === 'dark' ? I.sun : I.moon; b.setAttribute('aria-label', t === 'dark' ? '改成淺色' : '改成深色'); }
+function refit() { if (pile) pile.measure(); if (strip) { fit($('.strip')); strip.measure(); } if (!songs.length) fit(main); }
+
+$('.inst').innerHTML = ['piano', 'guitar', 'ukulele'].map(i => `<button type="button" data-i="${i}">${D[i].name}</button>`).join('');
+$('.inst').onclick = e => { const b = e.target.closest('button'); if (b) { setInst(b.dataset.i); setURL(); } };
+$('.theme').onclick = () => { setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); setURL(); };
+$('.acts').onclick = e => { const b = e.target.closest('button'); if (b) toast(`原型：這裡會打開「${b.textContent}」`); };
+setTheme(P.get('theme') === 'dark' ? 'dark' : 'light'); setInst(P.get('inst') || 'piano');
+let wasPhone = phone(), rT; addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => { if (phone() !== wasPhone) { wasPhone = phone(); render(); } refit(); }, 80); });
+document.fonts?.addEventListener?.('loadingdone', refit);
+})();
+</script>
+</body>
+</html>

@@ -310,7 +310,7 @@ test('TAB 頁的 CSS 不影響鋼琴練習頁：從 /tab 切過去和直接打�
   const ready = async () => {
     // 曲庫是空的：先放示範曲。量歌曲頁，試聽的譜和鍵盤都在上面
     await expect(page.getByTestId('continue-song')).toContainText('歡樂頌', { timeout: 20_000 });
-    await page.getByRole('button', { name: /練這首/ }).click();
+    await page.getByTestId('continue-song').click();
     await expect(page.locator('.pf-song .staff-svg svg').first()).toBeVisible();
     await page.mouse.move(0, 0);
     await page.waitForTimeout(800);
