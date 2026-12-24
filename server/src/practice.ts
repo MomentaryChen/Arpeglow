@@ -89,14 +89,12 @@ export interface SummaryRow {
 /** 暱稱：去頭尾空白、壓掉控制字元、限制長度；空字串 = 沒有暱稱 */
 export function cleanNickname(v: unknown): string | null {
   if (typeof v !== 'string') return null;
-  // eslint-disable-next-line no-control-regex
   const s = v.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, MAX_NICKNAME_LEN).trim();
   return s || null;
 }
 
 export function cleanTitle(v: unknown): string | null {
   if (typeof v !== 'string') return null;
-  // eslint-disable-next-line no-control-regex
   const s = v.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, MAX_TITLE_LEN).trim();
   return s || null;
 }

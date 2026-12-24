@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Link } from '../router';
 import { useAccount, type SigninResult } from './session';
 import { signinMessage } from './messages';
 import { useUnreadNotices } from './noticeBadge';

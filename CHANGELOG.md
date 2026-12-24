@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - After a deploy, the files a browser had already stored are replaced by their new versions, and the old cache is deleted.
   - Search, sign-in, sync, the YouTube player and AI correction still need a connection. Safari may delete the stored files after about a week without a visit unless the site is on the home screen.
   - `pnpm --filter ./web test:e2e:pwa` tests this against the production build and server, and runs in CI.
+- **`pnpm lint` checks the code with ESLint**, and CI runs it after the build. One `eslint.config.js` at the root covers `web`, `server`, `mobile` and the shared packages with correctness rules only (no formatting). Calling a React hook conditionally is an error; `react-hooks/exhaustive-deps` is a warning, because adding dependencies changes when audio and animation effects run.
 
 ### Fixed
 

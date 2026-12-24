@@ -91,6 +91,7 @@ pnpm dev        # 同時啟動 server (http://localhost:8787) 與 web (http://lo
 | `pnpm db:up` / `pnpm db:down` | 啟動或停止本機開發用的 PostgreSQL |
 | `pnpm db:psql` | 進入資料庫的 psql |
 | `pnpm test` | 執行全部測試（共用套件、後端與前端），不需要 YouTube API key 或資料庫 |
+| `pnpm lint` | 用 ESLint 檢查 `web`、`server`、`mobile` 與共用套件（`eslint.config.js`）。只有正確性規則，不管排版；錯誤會讓 CI 失敗，`react-hooks/exhaustive-deps` 只是警告 |
 | `pnpm --filter ./packages/midi-core test` / `pnpm --filter ./server test` / `pnpm --filter ./web test` | 只執行共用套件、後端或前端測試 |
 
 ### 端對端 UI 測試（Playwright）
