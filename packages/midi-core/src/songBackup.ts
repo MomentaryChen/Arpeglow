@@ -9,13 +9,11 @@
  */
 import { getMessages } from './i18n';
 import { songBackupMessages } from './songBackup.messages';
-import zh from './songBackup.messages.zh-TW';
 import { isSourceInstrument, type SongData, type SongLibrary, type SongSource, type SourceInstrument } from './songLibrary';
 
 export const SONG_BACKUP_FORMAT = 'arpeglow-songs'; // pragma: allowlist secret
 export const SONG_BACKUP_VERSION = 1;
-/** 下載時的檔名（中文）。新的程式用 songBackupFilename()，照目前的語言 */
-export const SONG_BACKUP_FILENAME = zh.filename;
+/** 下載時的檔名（目前的語言） */
 export const songBackupFilename = (): string => getMessages(songBackupMessages).filename;
 
 export type SongBackupProblem = 'json' | 'format' | 'song';

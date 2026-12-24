@@ -41,7 +41,7 @@ import { Icon } from '../components/Icon';
 import { SongPicker, useSongPicker, type PickerSection } from '../components/SongPicker';
 import { useCloudSynced } from '../sync/status';
 import { recordOpen } from '../history/record';
-import { spotFromSearch } from '../practiceSpot';
+import { spotFromSearch, type PracticeSpot } from '../practiceSpot';
 
 interface Loaded extends ParsedMidi {
   name: string;
@@ -123,15 +123,13 @@ export default function MidiPreviewPage() {
   /** 使用者已經自己選了曲子（開檔、拖曳、錄音、從清單開啟）：開場載入不要蓋掉 */
   const userChose = useRef(false);
   const bootOnce = useRef(false);
-  /** 開場載入結束才拿掉「正在準備」 */
-  const [bootDone, setBootDone] = useState(false);
   /** 「換一首」選單（SongPicker）：歌曲頁、練習的暫停與成績都能打開 */
   const picker = useSongPicker(() => document.querySelector<HTMLElement>('[data-testid="song-title"]'));
   const pickFile = useRef<HTMLInputElement>(null);
   /** 以前在這頁選過吉他或烏克麗麗：提示一次練習搬到吉他模式了 */
   const [moved, setMoved] = useState(movedInstrument);
-  /** 從「今天練什麼」連過來：要練哪一段（practiceSpot.ts），只給網址指的那一首 */
-  const [spot, setSpot] = useState(() => {
+  /** 要練哪一段（practiceSpot.ts）：從「今天練什麼」連過來，或曲庫的「接著練」。只給指定的那一首（song 是我的曲子的 key 或課的 id，null 是示範曲） */
+  const [spot, setSpot] = useState<{ at: PracticeSpot; song: string | null } | null>(() => {
     const at = spotFromSearch(location.search);
     return at && { at, song: new URLSearchParams(location.search).get('song') };
   });
@@ -149,7 +147,6 @@ export default function MidiPreviewPage() {
 
   function claim() {
     userChose.current = true;
-    setBootDone(true);
   }
 
   /** 換到歌曲頁（選了一首、開了檔、錄完音）。練習中換一首：退回下面那一筆歌曲頁，不要再疊一筆，返回鍵才會到曲庫 */
@@ -284,11 +281,10 @@ export default function MidiPreviewPage() {
   }
 
   /**
-   * 從「我的曲子」開啟。
-   * boot：開場自動開最近一首。途中使用者自己選了就停手，失敗時不顯示錯誤（改載入示範曲）。
-   * 使用者自己開的（不是開場自動開的、或從「最近看過」連過來的 want）記進「最近看過」。
+   * 從「我的曲子」開啟，記進「最近看過」。
+   * boot：開場照網址（?song=）開。途中使用者自己選了就停手，失敗時不顯示錯誤。
    */
-  async function openSong(key: string, boot = false, want = false): Promise<boolean> {
+  async function openSong(key: string, boot = false): Promise<boolean> {
     if (!boot) claim();
     if (!boot) setFailure(null);
     try {
@@ -311,8 +307,8 @@ export default function MidiPreviewPage() {
       setMidi({ ...base, velocityGuessed: meta.source === 'transcription', id: ++seq.current, songKey: key });
       setNotice(null);
       notifySongsChanged();
-      if (!boot || want) recordOpen('song', key, meta.name);
-      if (!boot || want) showSong();
+      recordOpen('song', key, meta.name);
+      showSong();
       return true;
     } catch (e) {
       console.warn('[songs] open failed', e);
@@ -321,19 +317,16 @@ export default function MidiPreviewPage() {
     }
   }
 
-  /** 內建示範曲。不呼叫 remember()：不寫進「我的曲子」。chosen：使用者自己選的（不是開場自動載入） */
-  function loadDemo(chosen = false) {
-    if (chosen) claim();
-    else if (userChose.current) return;
+  /** 內建示範曲。不呼叫 remember()：不寫進「我的曲子」 */
+  function loadDemo() {
+    claim();
     try {
       const bytes = demoMidiBytes(Midi);
       const parsed = parseMidiBytes(bytes);
       setFailure(null);
       setMidi({ ...parsed, name: DEMO_NAME, id: ++seq.current, practiceKey: hashBytes(bytes) });
-      if (chosen) {
-        setNotice(null);
-        showSong();
-      }
+      setNotice(null);
+      showSong();
     } catch (e) {
       console.warn('[practice] demo failed', e);
       setFailure('demo');
@@ -352,29 +345,22 @@ export default function MidiPreviewPage() {
     return true;
   }
 
-  // 曲庫就緒後只自動開一次：網址有 ?lesson=<id> 就開那一課，有 ?song=<key>（從「最近看過」連過來）就開那首；
-  // 否則有存過就開最近一首（songs[0]，list 已依 openedAt 由新到舊），再不然示範曲。
-  // 使用者在這之前或載入途中選了檔案、錄音或清單裡的曲子，userChose 會讓這次放棄，不蓋掉。
+  // 曲庫就緒後照網址開一次：?lesson=<id> 開那一課，?song=<key>（從「最近看過」連過來）開那首，?demo=1（今天練什麼）開示範曲。
+  // 都沒有就停在曲庫。使用者在這之前或載入途中自己選了曲子，userChose 會讓這次放棄，不蓋掉。
   useEffect(() => {
     if (libraryAvailable === null || bootOnce.current) return;
     bootOnce.current = true;
-    const recent = libraryAvailable ? songs[0] : undefined;
-    const want = libraryAvailable ? new URLSearchParams(location.search).get('song') : null;
+    if (userChose.current) return;
+    const q = new URLSearchParams(location.search);
+    if (loadLesson(lessonById(q.get('lesson')))) return;
+    const want = q.get('song');
+    if (!want) {
+      if (q.has('demo')) loadDemo();
+      return;
+    }
     void (async () => {
-      try {
-        if (userChose.current || loadLesson(lessonById(new URLSearchParams(location.search).get('lesson')))) return;
-        let ok = false;
-        if (want) ok = await openSong(want, true, true);
-        const missing = !!want && !ok;
-        // ?demo=1（今天練什麼）：示範曲
-        if (!want && new URLSearchParams(location.search).has('demo')) return loadDemo(true);
-        if (!ok && recent && !userChose.current) ok = await openSong(recent.key, true);
-        if (userChose.current) return;
-        if (!ok) loadDemo();
-        if (missing) setNotice('songMissing');
-      } finally {
-        setBootDone(true);
-      }
+      if ((libraryAvailable && (await openSong(want, true))) || userChose.current) return;
+      setNotice('songMissing');
     })();
     // 只在曲庫第一次就緒時跑；openSong / loadDemo 用當下那次渲染
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -436,12 +422,13 @@ export default function MidiPreviewPage() {
     picker.close();
   }
 
+  const isDemo = midi?.name === DEMO_NAME && !midi.songKey;
   /** 「換一首」選單的清單 */
   const sections: PickerSection[] = [
     {
       id: 'demo',
       title: t.demoSongs,
-      items: [{ id: 'demo', title: plainName(demoTitle()), detail: t.demoDetail, icon: 'score', current: midi?.name === DEMO_NAME && !midi.songKey, onPick: () => loadDemo(true) }],
+      items: [{ id: 'demo', title: plainName(demoTitle()), detail: t.demoDetail, icon: 'score', current: isDemo, onPick: () => loadDemo() }],
     },
     {
       id: 'songs',
@@ -458,7 +445,6 @@ export default function MidiPreviewPage() {
     },
   ];
 
-  const isDemo = midi?.name === DEMO_NAME && !midi.songKey;
   const title = midi ? plainName(isDemo ? demoTitle() : midi.name) : '';
   function infoText(m: Loaded): string {
     if (m.lesson) return t.lessonInfo(lessonNumber(m.lesson), m.lesson.teaches);
@@ -490,20 +476,26 @@ export default function MidiPreviewPage() {
 
       {step === null && (
         <PianoLibrary
-          current={midi && { title, info }}
-          loading={!bootDone}
+          unsaved={midi && !midi.songKey && !midi.lesson && midi.name !== DEMO_NAME ? { title, info } : null}
+          lessonId={midi?.lesson?.id}
           songs={songs}
           available={libraryAvailable}
-          currentKey={midi?.songKey ?? null}
           synced={synced}
           error={errorText}
           notice={noticeText}
           onContinue={showSong}
-          onOpen={(k) => void openSong(k)}
+          onDemo={() => loadDemo()}
+          onOpen={(k, at) => {
+            setSpot(at ? { at, song: k } : null);
+            void openSong(k);
+          }}
           onPin={(s) => void pinSong(s)}
           onDelete={(s) => void deleteSong(s)}
           onFile={(f) => void open(f)}
-          onLesson={loadLesson}
+          onLesson={(l, at) => {
+            setSpot(at ? { at, song: l.id } : null);
+            loadLesson(l);
+          }}
           onDevices={() => setDevicesOpen(true)}
           recording={recording}
         />
@@ -522,7 +514,7 @@ export default function MidiPreviewPage() {
           title={title}
           practiceKey={midi.practiceKey}
           pedal={midi.pedal}
-          spot={spot && (spot.song ? midi.songKey === spot.song : isDemo) ? spot.at : null}
+          spot={spot && (spot.song ? (midi.songKey ?? midi.lesson?.id) === spot.song : isDemo) ? spot.at : null}
           velocityGuessed={midi.velocityGuessed}
           startScreen={{
             trial: input === 'screen',

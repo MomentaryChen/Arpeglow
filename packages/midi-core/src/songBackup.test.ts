@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { MemorySongStore, SongLibrary, songKey, type SaveInput } from './songLibrary.ts';
 import {
-  SONG_BACKUP_FILENAME,
   SongBackupError,
   base64ToBytes,
   bytesToBase64,
@@ -11,6 +10,7 @@ import {
   importSongBackup,
   parseSongBackup,
   songBackupErrorText,
+  songBackupFilename,
   songBackupToJson,
   type SongBackupProblem,
   type SongBackupSong,
@@ -112,7 +112,7 @@ describe('曲子備份', () => {
     const recData = await next.lib.read(recSong.key);
     assert.deepEqual([...(recData?.data.bytes ?? [])], [7, 7, 9]);
     assert.deepEqual(recData?.data.recording, { rec, bpm: 96 });
-    assert.equal(SONG_BACKUP_FILENAME, 'Arpeglow-我的曲子.json'); // pragma: allowlist secret
+    assert.equal(songBackupFilename(), 'Arpeglow-我的曲子.json'); // pragma: allowlist secret
   });
 
   test('已經有的曲子只更新名稱與時間，不會多一列', async () => {
