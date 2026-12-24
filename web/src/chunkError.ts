@@ -27,6 +27,16 @@ export function isChunkLoadError(error: unknown): boolean {
   return preloadErrors.has(error) || CHUNK_MESSAGE.test(String((error as { message?: unknown }).message ?? ''));
 }
 
+/** 畫面上的說明。離線時下載失敗是因為這一頁還沒存到這台裝置（web/sw/sw.ts），不是網站更新 */
+export function failureText(error: unknown, online: boolean): { title: string; detail: string } {
+  if (!isChunkLoadError(error)) return { title: '這個頁面出了點問題', detail: '重新載入通常就會恢復。' };
+  if (!online) return { title: '目前離線，這個頁面還不能用', detail: '連上網路打開過一次的頁面，之後離線也能用。' };
+  return {
+    title: '網站有新版本，請重新載入',
+    detail: '這一頁沒有載入成功，多半是網站剛更新。重新載入後還是不行的話，請檢查網路連線。',
+  };
+}
+
 /** 給 lazy 頁面的 import().catch()：標記後照樣丟出去 */
 export function rethrowPageLoad(error: unknown): never {
   if (isObject(error)) pageLoadErrors.add(error);
