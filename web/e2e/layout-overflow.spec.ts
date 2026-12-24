@@ -53,7 +53,7 @@ for (const width of [360, 412]) {
   });
 }
 
-test('我的和弦譜：譜名 16px 粗體，影片詳細面板的標題不受影響', async ({ page }) => {
+test('我的和弦譜：卡片上的譜名是譜的字體、粗體，影片詳細面板的標題不受影響', async ({ page }) => {
   await noBackend(page);
   await page.goto('/');
   await page.getByRole('button', { name: '吉他' }).click();
@@ -64,9 +64,9 @@ test('我的和弦譜：譜名 16px 粗體，影片詳細面板的標題不受�
   await expect(page.getByText('已儲存在這台裝置上')).toBeVisible();
   await page.locator('.chord-crumb').getByRole('link', { name: '練習', exact: true }).click();
 
-  const title = page.getByTestId('sheet-item').locator('.sheet-title');
+  const title = page.getByTestId('sheet-item').locator('.shelf-title strong');
   await expect(title).toHaveText('晚風小站');
-  await expect(title).toHaveCSS('font-size', '16px');
+  await expect(title).toHaveCSS('font-family', /Noto Serif TC|serif/);
   await expect(title).toHaveCSS('font-weight', '700');
   const textColor = await page.evaluate(() => getComputedStyle(document.body).color);
   await expect(title).toHaveCSS('color', textColor);

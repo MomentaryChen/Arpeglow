@@ -1,0 +1,155 @@
+/* Shared by the three direction demos. Colours are the product's own (web/src/scoreTokens.css, v4.0.0), unchanged.
+   Set data-theme="light|dark" on <html> and data-inst="piano|guitar|ukulele" on <body> (the instrument rules are descendants of the theme). Do not add colours of your own:
+   paper/ink/pencils/verdicts are shared meanings, --sc-inst and the desk are the instrument's. */
+:root{
+  --font-ui: system-ui, -apple-system, 'Segoe UI', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+  --font-score: 'STIX Two Text', 'Noto Serif TC', 'Source Han Serif TC', 'Songti TC', Georgia, 'Microsoft JhengHei', serif;
+  --sh: 0 0 0;
+  --shadow: 0 1px 2px rgb(var(--sh)/.3), 0 14px 30px -14px rgb(var(--sh)/.45);
+}
+[data-theme='light']{ --sh: 20 32 58; }
+/* 「譜就是頁面」的色票。元件一律用這裡的變數，不要自己寫色碼。
+   1. 共用（紙、墨、鉛筆、判定、藍色的「下一個」）：顏色有意義，三種樂器都一樣。
+   2. 樂器色（桌面、控制列、主按鈕、目前小節）：每種樂器在淺色、深色各一組。新增樂器就加兩組。
+   樂器由 .app[data-instrument] 決定；舞台的樂器和網站目前的不同時，在舞台根節點加 data-score-inst。
+
+   --sc-paper/ink/ink2/faint/ghost/rule  紙、主要墨色、次要字、更淡的字、裝飾線、譜線
+   --sc-next / --sc-blue                 「下一個」的淡藍底／藍鉛筆（下一個、書籤）
+   --sc-red                              紅鉛筆：只表示「練這裡」
+   --sc-v-*                              判定：準、早、晚、漏掉（一定要配文字，不直接疊在樂器色上）
+   --sc-left                             瀑布上左手的音符（右手用樂器色）
+   --sc-inst / onhead                    樂器色／寫在它上面的字
+   --sc-desk/desk2                       紙外面的桌面／滑過
+   --sc-sheet2/fold/hl                   後面那張紙／折角／目前小節的淡底
+   --sc-bar-bg/fg/line, --sc-go/gofg     控制列、控制列上的主按鈕 */
+:root,
+[data-theme='dark'] {
+  --sc-paper: #141e33;
+  --sc-ink: #e8edf6;
+  --sc-ink2: #aab6ca;
+  --sc-faint: #97a4bb;
+  --sc-ghost: #3a4762;
+  --sc-rule: #5f6d87;
+  --sc-next: #1c3363;
+  --sc-red: #ff8f9b;
+  --sc-blue: #93b4ff;
+  --sc-left: #38a0f5;
+  --sc-v-ok: #74d69a;
+  --sc-v-early: #5fd0e0;
+  --sc-v-late: #f2b75c;
+  --sc-v-miss: #ff8f9b;
+}
+[data-theme='light'] {
+  --sc-paper: #fbfcfe;
+  --sc-ink: #14203a;
+  --sc-ink2: #4b5870;
+  --sc-faint: #5a657b;
+  --sc-ghost: #c9d2de;
+  --sc-rule: #8d98aa;
+  --sc-next: #d6e3fb;
+  --sc-red: #bf2237;
+  --sc-blue: #2353c0;
+  --sc-left: #0a74cc;
+  --sc-v-ok: #1d7440;
+  --sc-v-early: #0b7285;
+  --sc-v-late: #8f5600;
+  --sc-v-miss: #bf2237;
+}
+
+:root,
+[data-inst='piano'],
+[data-inst-local='piano'] {
+  --sc-inst: #a99bff;
+  --sc-onhead: #10182b;
+  --sc-desk: #261f46;
+  --sc-desk2: #3c3563;
+  --sc-sheet2: #27304f;
+  --sc-fold: #171e35;
+  --sc-hl: #2a3151;
+  --sc-bar-bg: #3f3374;
+  --sc-bar-fg: #ffffff;
+  --sc-bar-line: #c1baff;
+  --sc-go: #a99bff;
+  --sc-gofg: #10182b;
+}
+
+[data-inst='guitar'],
+[data-inst-local='guitar'] {
+  --sc-inst: #e9a95c;
+  --sc-onhead: #10182b;
+  --sc-desk: #422906;
+  --sc-desk2: #5d3f1b;
+  --sc-sheet2: #2e3241;
+  --sc-fold: #1c202c;
+  --sc-hl: #34343e;
+  --sc-bar-bg: #683e00;
+  --sc-bar-fg: #ffffff;
+  --sc-bar-line: #f1c390;
+  --sc-go: #e9a95c;
+  --sc-gofg: #10182b;
+}
+
+[data-inst='ukulele'],
+[data-inst-local='ukulele'] {
+  --sc-inst: #f2a0d2;
+  --sc-onhead: #10182b;
+  --sc-desk: #2c0e22;
+  --sc-desk2: #462239;
+  --sc-sheet2: #30314b;
+  --sc-fold: #1d1f32;
+  --sc-hl: #36324b;
+  --sc-bar-bg: #4f1e3e;
+  --sc-bar-fg: #ffffff;
+  --sc-bar-line: #f8bde0;
+  --sc-go: #f2a0d2;
+  --sc-gofg: #10182b;
+}
+
+[data-theme='light'],
+[data-theme='light'] [data-inst='piano'],
+[data-theme='light'] [data-inst-local='piano'] {
+  --sc-inst: #4b36a8;
+  --sc-onhead: #ffffff;
+  --sc-desk: #bfc0e9;
+  --sc-desk2: #a9a8d9;
+  --sc-sheet2: #eeeeff;
+  --sc-fold: #dfe0ef;
+  --sc-hl: #e5e6f9;
+  --sc-bar-bg: #423295;
+  --sc-bar-fg: #ffffff;
+  --sc-bar-line: #b3b3e2;
+  --sc-go: #ffffff;
+  --sc-gofg: #423295;
+}
+
+[data-theme='light'] [data-inst='guitar'],
+[data-theme='light'] [data-inst-local='guitar'] {
+  --sc-inst: #8a4b12;
+  --sc-onhead: #ffffff;
+  --sc-desk: #e9c8b1;
+  --sc-desk2: #d5b198;
+  --sc-sheet2: #f8eee7;
+  --sc-fold: #e8dfd9;
+  --sc-hl: #f6e4d8;
+  --sc-bar-bg: #794419;
+  --sc-bar-fg: #ffffff;
+  --sc-bar-line: #d4b8a6;
+  --sc-go: #ffffff;
+  --sc-gofg: #794419;
+}
+
+[data-theme='light'] [data-inst='ukulele'],
+[data-theme='light'] [data-inst-local='ukulele'] {
+  --sc-inst: #9c2a78;
+  --sc-onhead: #ffffff;
+  --sc-desk: #d0a6be;
+  --sc-desk2: #be8daa;
+  --sc-sheet2: #fcebf4;
+  --sc-fold: #ecdce5;
+  --sc-hl: #f5e1ec;
+  --sc-bar-bg: #89286c;
+  --sc-bar-fg: #ffffff;
+  --sc-bar-line: #deafca;
+  --sc-go: #ffffff;
+  --sc-gofg: #89286c;
+}
