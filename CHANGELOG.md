@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **The built-in piano responds to touch.** A soft key now sounds darker as well as quieter, and a hard one brighter, for live keys, playback and rhythm-mode backing. It is one filter per note on the existing samples; there is nothing new to download.
+  - Velocity 90 (what the on-screen keys send) sounds exactly as before, and 80 to 100 stay within 1 dB. Softer notes are quieter than they were, about 5 dB at velocity 30, so songs with low velocities, such as some transcriptions, play a little softer.
+  - On by default. 「觸鍵音色」 (touch tone) in the sound tab of the practice settings brings the old sound back (`yt2midi.pianoTouchTone`).
+- **Reverb for the built-in piano**: 「殘響」 (reverb) in the same tab, off (default), small room or hall (`yt2midi.pianoReverb`). It is computed in the browser and mixed in beside the direct sound, so keys do not respond later. The metronome, the original recording, a connected piano's own sound and the guitar and ukulele voices have no reverb.
+  - The sound was checked by measurement, not by ear.
+
 ## [4.0.0] - 2026-12-24
 
 ### Added

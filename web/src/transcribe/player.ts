@@ -1,7 +1,10 @@
 import type { Note } from './engine';
 import { MidiOutScheduler, type MidiSink } from '@arpeglow/midi-core/midiOut';
 import { alignedFirstBeat, beatsInRange, scheduleClick, SteadyPulse, type PulseAlign } from './metronome';
+import { flatGain, toneFilter, touchGain } from '@arpeglow/midi-core/pianoTone';
 import { samplePlayback, type PianoSamples } from './piano';
+import { pianoRoomInput } from './pianoRoom';
+import { pianoSound } from './pianoSound';
 
 const LOOKAHEAD_SEC = 0.4;
 
@@ -24,6 +27,10 @@ const LIVE_MAX_SEC = 30;
 export class Player {
   private ctx: AudioContext;
   private master: GainNode;
+  /** 所有鋼琴聲（播放、試音、實體琴）：到主輸出，另外送一份去殘響。原音和節拍器不進殘響 */
+  private pianoBus: GainNode;
+  /** 送去殘響的量，跟著主音量 */
+  private roomSend: GainNode;
   private synthBus: GainNode;
   private origBus: GainNode;
   private clickBus: GainNode;
@@ -75,7 +82,11 @@ export class Player {
     this.synthBus = ctx.createGain();
     this.origBus = ctx.createGain();
     this.clickBus = ctx.createGain();
-    this.synthBus.connect(this.master);
+    this.pianoBus = ctx.createGain();
+    this.pianoBus.connect(this.master);
+    this.roomSend = ctx.createGain();
+    this.pianoBus.connect(this.roomSend).connect(pianoRoomInput(ctx));
+    this.synthBus.connect(this.pianoBus);
     this.origBus.connect(this.master);
     this.clickBus.connect(this.master);
   }
@@ -91,6 +102,7 @@ export class Player {
     if (next === this.volume) return;
     this.volume = next;
     this.master.gain.setTargetAtTime(next, this.ctx.currentTime, 0.02);
+    this.roomSend.gain.setTargetAtTime(next, this.ctx.currentTime, 0.02);
   }
 
   /**
@@ -336,7 +348,7 @@ export class Player {
     this.midiTap(pitch, velocity, held);
     if (this.midiSink && !this.synthOn) return;
     if (this.ctx.state === 'suspended') await this.ctx.resume();
-    this.voice(this.ctx.currentTime + 0.01, pitch, velocity, held, 0, this.master, false);
+    this.voice(this.ctx.currentTime + 0.01, pitch, velocity, held, 0, this.pianoBus, false);
   }
 
   /** 實體琴按下一個鍵：用內建音色發聲，直到 liveOff */
@@ -347,7 +359,7 @@ export class Player {
       return;
     }
     this.liveOff(pitch);
-    const v = this.voice(this.ctx.currentTime, pitch, velocity, LIVE_MAX_SEC, 0, this.master, false);
+    const v = this.voice(this.ctx.currentTime, pitch, velocity, LIVE_MAX_SEC, 0, this.pianoBus, false);
     if (v) this.live.set(pitch, v);
   }
 
@@ -414,6 +426,7 @@ export class Player {
   ): { g: GainNode; node: AudioScheduledSourceNode } | null {
     const g = this.ctx.createGain();
     let node: AudioScheduledSourceNode;
+    let filter: BiquadFilterNode | null = null;
     if (this.piano) {
       const p = samplePlayback(this.piano, pitch, offset);
       if (!p) return null; // 取樣已經衰減完了
@@ -421,10 +434,18 @@ export class Player {
       const src = this.ctx.createBufferSource();
       src.buffer = s.buffer;
       src.playbackRate.value = rate;
-      // 力度曲線：保留一點底，輕的音才不會整個聽不到
-      g.gain.setValueAtTime(0.2 + 0.8 * velocity, when);
+      const { touch } = pianoSound();
+      g.gain.setValueAtTime(touch ? touchGain(velocity) : flatGain(velocity), when);
       g.gain.setTargetAtTime(0, when + held, RELEASE_TAU);
-      src.connect(g);
+      const tone = touch ? toneFilter(velocity, pitch, this.ctx.sampleRate) : null;
+      if (tone) {
+        filter = this.ctx.createBiquadFilter();
+        filter.type = tone.type;
+        filter.frequency.value = tone.frequency;
+        if (tone.type === 'lowpass') filter.Q.value = tone.Q;
+        else filter.gain.value = tone.gain;
+        src.connect(filter).connect(g);
+      } else src.connect(g);
       src.start(when, at);
       node = src;
     } else {
@@ -446,6 +467,8 @@ export class Player {
     if (track) this.voices.add(node);
     node.onended = () => {
       this.voices.delete(node);
+      node.disconnect();
+      filter?.disconnect();
       g.disconnect();
     };
     return { g, node };
@@ -455,6 +478,7 @@ export class Player {
     this.stopPulse();
     this.stop();
     this.liveAllOff();
+    this.roomSend.disconnect();
     this.master.disconnect();
   }
 }
