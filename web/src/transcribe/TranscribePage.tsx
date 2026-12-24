@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { detectTempo, estimatePhase, TEMPO_MIN_CONFIDENCE } from '@arpeglow/midi-core/tempo';
 import {
   decodeAudio,
@@ -6,7 +6,6 @@ import {
   loadModel,
   resampleForModel,
   runModel,
-  toMidiFile,
   toNotes,
   type DecodedAudio,
   type Note,
@@ -16,13 +15,11 @@ import {
 import { useConsent } from '../components/ConsentTerms';
 import { useInstrument } from '../instrumentMode';
 import { navigate } from '../router';
-import AiCorrection from './AiCorrection';
 import { getAudioContext } from './audio';
 import { ChooseStep, STRING_NAMES, YtConsent } from './ChooseStep';
 import { EditPanel, FixHead, FixTabPanel, SettingsPanel, TempoPanel, type FixTab } from './FixPanel';
-import { ListenPlayer } from './ListenPlayer';
 import type { LiveTranscription } from './liveTranscribe';
-import { fmtTime } from './MidiPreview';
+import { fmtTime } from './fmtTime';
 import { applyDelete, applyNotes, applyPitch, currentNotes, editIsDirty, restoreEdit, type NoteEditState } from './noteEdit';
 import { NoteEditContext, type NoteEditActions } from './noteEditContext';
 import { playedNotes } from './playedNotes';
@@ -36,6 +33,9 @@ import { captureGate, parseYtTranscribe } from './ytLink';
 import './pianoFlow.css';
 import './pianoLibrary.css';
 import './transcribe.css';
+
+// 按了「修正」才下載（連同各家 AI 服務的設定）
+const AiCorrection = lazy(() => import('./AiCorrection'));
 
 type Stage = { kind: 'idle' } | { kind: 'working'; label: string; progress: number | null } | { kind: 'error'; message: string };
 
@@ -100,6 +100,8 @@ export default function TranscribePage() {
   const [backend, setBackend] = useState<string | null>(null);
   const [audio, setAudio] = useState<DecodedAudio | null>(null);
   const [raw, setRaw] = useState<RawOutput | null>(null);
+  /** 試聽播放器與寫檔（resultTools.ts）：開始轉譜時和模型一起下載，有結果時一定已經載好 */
+  const [tools, setTools] = useState<typeof import('./resultTools') | null>(null);
   /** 第幾次轉譜：換一份就把 AI 校正、試聽重新掛載 */
   const [resultId, setResultId] = useState(0);
   const [seconds, setSeconds] = useState(0);
@@ -265,8 +267,9 @@ export default function TranscribePage() {
     const { live } = opts;
     try {
       setStage({ kind: 'working', label: '載入模型…', progress: null });
-      const { backend } = await loadModel();
+      const [{ backend }, loadedTools] = await Promise.all([loadModel(), import('./resultTools')]);
       setBackend(backend);
+      setTools(loadedTools);
       if (ctrl.signal.aborted) return;
 
       setStage({ kind: 'working', label: '解碼音檔…', progress: null });
@@ -380,12 +383,12 @@ export default function TranscribePage() {
 
   // ── 存檔與下載：同一份檔案，跟試聽聽到的一樣（練習頁記住的移調不套用，存下來再打開時練習頁自己會套） ──
   const title = file?.name.replace(/\.[^.]+$/, '') || 'transcription';
-  const midiBlob = () => toMidiFile(notes, title, { bpm, phase: estimatePhase(notes, bpm), quantize });
+  const midiBlob = (t: NonNullable<typeof tools>) => t.toMidiFile(notes, title, { bpm, phase: estimatePhase(notes, bpm), quantize });
 
   useEffect(() => setSave('idle'), [notes, bpm, quantize, source]);
 
   async function saveToLibrary() {
-    if (notes.length === 0) return;
+    if (notes.length === 0 || !tools) return;
     setSave('saving');
     try {
       const lib = await songLibrary();
@@ -397,7 +400,7 @@ export default function TranscribePage() {
       const r = await lib.save({
         name: `${title}.mid`,
         source: 'transcription',
-        bytes: new Uint8Array(await midiBlob().arrayBuffer()),
+        bytes: new Uint8Array(await midiBlob(tools).arrayBuffer()),
         noteCount: notes.length,
         duration: audio?.duration ?? 0,
         sourceInstrument: source,
@@ -413,7 +416,8 @@ export default function TranscribePage() {
   }
 
   function download() {
-    const url = URL.createObjectURL(midiBlob());
+    if (!tools) return;
+    const url = URL.createObjectURL(midiBlob(tools));
     const a = document.createElement('a');
     a.href = url;
     a.download = `${title}.mid`;
@@ -505,8 +509,8 @@ export default function TranscribePage() {
             {fixOpened && (
               <FixHead headingRef={headings.fix} hidden={shown !== 'fix'} title={title} count={count} strings={!!stringKind} tab={tab} onTab={setTab} onDone={() => backTo('result')} />
             )}
-            {shown && (
-              <ListenPlayer
+            {shown && tools && (
+              <tools.ListenPlayer
                 notes={played}
                 duration={audio.duration}
                 original={audio.original}
@@ -546,20 +550,22 @@ export default function TranscribePage() {
                   />
                 </FixTabPanel>
                 <FixTabPanel id="ai" tab={tab}>
-                  <AiCorrection
-                    open={tab === 'ai'}
-                    raw={raw}
-                    params={appliedParams}
-                    transcribed={transcribed}
-                    notes={notes}
-                    bpm={userBpm ?? autoBpm ?? undefined}
-                    source={source}
-                    onPreview={(ns) => setAiPreview(ns && { base: notes, notes: ns })}
-                    onApply={(ns) => {
-                      setEditState((cur) => applyNotes(transcribed, cur, ns));
-                      setSelection(null);
-                    }}
-                  />
+                  <Suspense fallback={<p>載入 AI 校正…</p>}>
+                    <AiCorrection
+                      open={tab === 'ai'}
+                      raw={raw}
+                      params={appliedParams}
+                      transcribed={transcribed}
+                      notes={notes}
+                      bpm={userBpm ?? autoBpm ?? undefined}
+                      source={source}
+                      onPreview={(ns) => setAiPreview(ns && { base: notes, notes: ns })}
+                      onApply={(ns) => {
+                        setEditState((cur) => applyNotes(transcribed, cur, ns));
+                        setSelection(null);
+                      }}
+                    />
+                  </Suspense>
                 </FixTabPanel>
               </div>
             )}

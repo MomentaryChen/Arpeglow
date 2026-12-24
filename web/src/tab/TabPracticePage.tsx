@@ -10,7 +10,8 @@ import { DEMO_NAME, demoMidiBytes } from '@arpeglow/midi-core/demoSong'; // prag
 import { practiceInstrumentForSource, sourceInstrumentOf, type SongMeta } from '@arpeglow/midi-core/songLibrary'; // pragma: allowlist secret
 import type { InstrumentId } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
 import type { Note } from '../transcribe/engine';
-import { fmtTime, MidiPreview, type StringStage } from '../transcribe/MidiPreview';
+import { fmtTime } from '../transcribe/fmtTime';
+import { MidiPreview, type StringStage } from '../transcribe/MidiPreview';
 import { MySongs, SongBackupActions, useSongList } from '../transcribe/MySongs';
 import { SongPicker, useSongPicker, type PickerSection } from '../components/SongPicker';
 import { Icon } from '../components/Icon';

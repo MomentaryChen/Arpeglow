@@ -1,0 +1,60 @@
+import { Component, type ReactNode } from 'react';
+import { isChunkLoadError, mayHoldState, shouldAutoReload, watchPreloadErrors } from '../chunkError';
+
+watchPreloadErrors(window);
+
+interface Props {
+  path: string;
+  /** 同一個網址會換內容時（首頁依樂器不同）一起給，改變時也清掉錯誤 */
+  scope?: string;
+  children: ReactNode;
+}
+interface State {
+  /** 包一層：丟出來的可能是 null */
+  failed: { error: unknown } | null;
+  key: string;
+}
+
+const keyOf = (p: Props) => `${p.path} ${p.scope ?? ''}`;
+
+/** 頁面出錯或程式檔下載失敗時，顯示說明和「重新載入」，不留白畫面。換頁就恢復。 */
+export class ErrorBoundary extends Component<Props, State> {
+  state: State = { failed: null, key: keyOf(this.props) };
+  /** 這個分頁看過可能有資料只在記憶體的頁面 */
+  private stateAtRisk = false;
+
+  static getDerivedStateFromError(error: unknown): Partial<State> {
+    return { failed: { error } };
+  }
+
+  static getDerivedStateFromProps(props: Props, state: State): State | null {
+    const key = keyOf(props);
+    return key === state.key ? null : { failed: null, key };
+  }
+
+  componentDidUpdate(prev: Props) {
+    if (prev.path !== this.props.path && mayHoldState(prev.path)) this.stateAtRisk = true;
+  }
+
+  componentDidCatch(error: unknown) {
+    const { stateAtRisk } = this;
+    if (shouldAutoReload(error, { stateAtRisk, online: navigator.onLine, storage: () => sessionStorage })) location.reload();
+  }
+
+  render() {
+    const { failed } = this.state;
+    if (!failed) return this.props.children;
+    const outdated = isChunkLoadError(failed.error);
+    return (
+      <div className="empty-state" role="alert">
+        <strong>{outdated ? '網站有新版本，請重新載入' : '這個頁面出了點問題'}</strong>
+        {outdated ? '這一頁沒有載入成功，多半是網站剛更新。重新載入後還是不行的話，請檢查網路連線。' : '重新載入通常就會恢復。'}
+        <div>
+          <button type="button" className="btn primary" onClick={() => location.reload()}>
+            重新載入
+          </button>
+        </div>
+      </div>
+    );
+  }
+}
