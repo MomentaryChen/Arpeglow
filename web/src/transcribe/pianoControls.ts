@@ -42,6 +42,8 @@ export interface PianoControls {
     songViews: { id: string; label: string; on: boolean; toggle: () => void }[];
     noteNames: { value: NoteNames; options: [NoteNames, string, string][]; choose: (v: NoteNames) => void };
     fingers: Toggle;
+    /** 練完後的力度回饋 */
+    dynamics: Toggle;
     fallSpeed: Stepper;
     /** 簡潔特效；auto = 畫面太慢自動打開的 */
     simpleFx: Toggle & { auto: boolean };
