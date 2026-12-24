@@ -8,6 +8,8 @@ import { DEMO_BPM, demoNotes } from './demoNotes';
 import { encodeMidi, planMidi } from './midiExport';
 import { parseMidiBytes, type ParsedMidi } from './midiFile';
 
+/** 寫進 MIDI 檔的曲名，也用來認出示範曲：不能改、不翻譯。顯示的名稱用 demoSong.messages.ts 的 demoTitle() */
+// eslint-disable-next-line arpeglow/han-text -- 寫進檔案的位元組，改了練習紀錄的 key 就變了
 export const DEMO_NAME = '歡樂頌 Ode to Joy（示範）';
 export { demoNotes };
 

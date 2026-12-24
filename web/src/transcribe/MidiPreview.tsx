@@ -48,6 +48,9 @@ import './pianoFlow.css';
 import { pianoFingering } from '@arpeglow/midi-core/pianoFingering'; // pragma: allowlist secret
 import { loadPianoFingering, savePianoFingering } from './pianoFingers';
 import { fmtTime } from './fmtTime';
+import { instrumentName } from '@arpeglow/midi-core/music/messages';
+import { rich, useMessages, withMessages } from '../i18n';
+import { midiPreviewMessages } from './midiPreview.messages';
 import { FALL_BASE_PX, FALL_SPEEDS, STAGE_ZOOMS, clampStageZoom, loadFallSpeed, saveFallSpeed, loadFallEffects, saveFallEffects, loadNoteNames, saveNoteNames, type NoteNames, loadPracticeView, savePracticeView, PRACTICE_VIEWS, type PracticeView, loadCountIn, loadListenHand, loadMetronome, loadRate, loadStageZoom, loadTranspose, loadVolume, saveCountIn, saveListenHand, saveMetronome, saveRate, saveStageZoom, saveTranspose, saveVolume, type ListenHand } from './transportPrefs';
 
 /** 節奏模式的預備拍提早這麼多秒交給練習的時鐘：預備拍後第一下嘀嗒要在它響之前排好 */
@@ -155,41 +158,28 @@ export interface StartScreen {
 type PianoState = 'loading' | 'ready' | 'failed';
 
 /** 全譜用到 VexFlow（體積不小），按下「全譜」才載入 */
-const FullScore = lazy(() => import('./FullScore'));
+const FullScore = lazy(withMessages(() => import('./FullScore'), 'transcribe/fullScore'));
 /** 五線譜也用 VexFlow，打開這個檢視才載入 */
-const StaffView = lazy(() => import('./StaffView'));
+const StaffView = lazy(withMessages(() => import('./StaffView')));
 
 /** 可以各自開關的檢視；鍵盤一直都在 */
 type View = 'fall' | 'staff' | 'roll';
-const VIEWS: { id: View; label: string }[] = [
-  { id: 'fall', label: '瀑布' },
-  { id: 'staff', label: '五線譜' },
-  { id: 'roll', label: '卷簾' },
-];
+const VIEWS: View[] = ['fall', 'staff', 'roll'];
 const VIEW_KEY = 'yt2midi.previewViews';
 
 /** 接了 MIDI 輸出裝置時，播放用哪個音色：內建鋼琴、接上的琴，或兩個一起 */
 type OutMode = 'internal' | 'external' | 'both';
 const OUT_MODE_KEY = 'yt2midi.midiOutMode';
-const OUT_MODES: { id: OutMode; label: string }[] = [
-  { id: 'external', label: '接上的琴' },
-  { id: 'internal', label: '內建鋼琴音色' },
-  { id: 'both', label: '兩個一起' },
-];
+const OUT_MODES: OutMode[] = ['external', 'internal', 'both'];
 
 function loadOutMode(): OutMode {
   try {
     const v = localStorage.getItem(OUT_MODE_KEY);
-    if (OUT_MODES.some((m) => m.id === v)) return v as OutMode;
+    if (OUT_MODES.some((m) => m === v)) return v as OutMode;
   } catch {}
   return 'external';
 }
-/** 音名開關：[值, 按鈕上的字, 給螢幕閱讀器的名字] */
-const NOTE_NAME_OPTIONS: [NoteNames, string, string][] = [
-  ['off', '關', '不標音名'],
-  ['letter', 'C D E', '字母（C D E）'],
-  ['solfege', 'Do Re Mi', '唱名（Do Re Mi）'],
-];
+const NOTE_NAMES: NoteNames[] = ['off', 'letter', 'solfege'];
 
 /**
  * 吉他、烏克麗麗有 TAB 捲軸時，下面的大指板預設收起來（捲軸的圓球已經寫了品數和手指），
@@ -216,7 +206,7 @@ const DEFAULT_VIEWS: View[] = ['fall'];
 function loadViews(fallback: View[] = DEFAULT_VIEWS): Set<View> {
   try {
     const v = JSON.parse(localStorage.getItem(VIEW_KEY) ?? 'null');
-    if (Array.isArray(v)) return new Set(v.filter((x): x is View => VIEWS.some((d) => d.id === x)));
+    if (Array.isArray(v)) return new Set(v.filter((x): x is View => VIEWS.some((d) => d === x)));
   } catch {}
   return new Set(fallback);
 }
@@ -226,6 +216,7 @@ function loadViews(fallback: View[] = DEFAULT_VIEWS): Set<View> {
  * 換一首曲子請用 key 讓元件重新掛載；notes 在播放中改變（例如調轉譜參數）會從目前位置接著播。
  */
 export function MidiPreview({ notes, duration, original = null, timing, title, bpm: bpmProp, onBpm, bpmEstimated = false, practiceKey, instrument = 'piano', sourceInstrument = null, fixedMethod = false, fingeringFor = null, pedal, velocityGuessed = false, startScreen, stringStage, spot }: Props) {
+  const t = useMessages(midiPreviewMessages);
   const LessonRun = useContext(LessonContext)?.Run;
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(0);
@@ -913,7 +904,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   };
   const fretboardToggle = (
     <button type="button" className="fretboard-fold-toggle" aria-pressed={fretboardOn} onClick={toggleFretboard}>
-      顯示指板
+      {t.showFretboard}
     </button>
   );
   /**
@@ -942,8 +933,6 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     if (practice.fingering) return nextGroupSpots(practice.fingering, bgPosition);
     return fretSpotsFor(null, null, nextPitches(stageNotes, bgPosition), stringInstrument, practice.open);
   })();
-  const instrumentName = practice.instrument === 'guitar' ? '吉他' : practice.instrument === 'ukulele' ? '烏克麗麗' : null;
-  const methodName = instrumentInfo(practice.instrument).methods.find((m) => m.id === practice.method)?.label ?? '';
   /** 鋼琴練習頁把練習設定放在舞台上面一列；轉譜頁（要跟原音對照）與 TAB 指彈頁放在檢視列旁邊 */
   const setupOnTop = original === null && practice.instrument === 'piano';
   /** 照原譜時，跟同時的音按不下去的音數（照樣要彈，TAB 上另外標出來） */
@@ -1103,7 +1092,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           saveMetronome(e.target.checked);
         }}
       />{' '}
-      節拍器
+      {t.metronome}
     </label>
   );
 
@@ -1132,7 +1121,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
             max={duration || 0}
             step={0.05}
             value={Math.min(position, duration)}
-            aria-label="播放位置"
+            aria-label={t.position}
             style={{ ['--pct' as string]: `${duration ? (Math.min(position, duration) / duration) * 100 : 0}%` }}
             onPointerDown={beginScrub}
             onChange={(e) => scrubTo(Number(e.target.value))}
@@ -1152,7 +1141,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   );
   const volumeEl = (
         <label className="vol small">
-          音量
+          {t.volume}
           <input
             className="vol-slider"
             type="range"
@@ -1160,7 +1149,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
             max={1}
             step={0.05}
             value={volume}
-            aria-label="音量"
+            aria-label={t.volume}
             style={{ ['--pct' as string]: `${volume * 100}%` }}
             onChange={(e) => {
               const v = Number(e.target.value);
@@ -1172,11 +1161,11 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   );
   const outEl = hub.outputId !== null && (
           <label className="out-mode small">
-            播放音色
+            {t.output}
             <select className="midi-select" value={outMode} onChange={(e) => changeOutMode(e.target.value as OutMode)}>
               {OUT_MODES.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.label}
+                <option key={m} value={m}>
+                  {t.outModes[m]}
                 </option>
               ))}
             </select>
@@ -1184,30 +1173,30 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         );
   const pianoNote = (
     <>
-        {piano === 'loading' && <span className="muted small">鋼琴音色載入中，先用簡易音色…</span>}
-        {piano === 'failed' && <span className="muted small">鋼琴音色載入失敗，改用簡易音色</span>}
+        {piano === 'loading' && <span className="muted small">{t.pianoLoading}</span>}
+        {piano === 'failed' && <span className="muted small">{t.pianoFailed}</span>}
     </>
   );
   const transportTools = (
         <div className="transport-tools">
           <span className="tool-group">
-            <span className="tool-label">循環</span>
+            <span className="tool-label">{t.loop}</span>
             <span className="loop-marks">
-              <button type="button" className={markA !== null ? 'on' : ''} onClick={() => setMarkA(position)} aria-label={markA !== null ? `A ${fmtTime(markA)}` : '設 A'}>
+              <button type="button" className={markA !== null ? 'on' : ''} onClick={() => setMarkA(position)} aria-label={markA !== null ? `A ${fmtTime(markA)}` : t.setMark('A')}>
                 A{markA !== null ? ` ${fmtTime(markA)}` : ''}
               </button>
-              <button type="button" className={markB !== null ? 'on' : ''} onClick={() => setMarkB(position)} aria-label={markB !== null ? `B ${fmtTime(markB)}` : '設 B'}>
+              <button type="button" className={markB !== null ? 'on' : ''} onClick={() => setMarkB(position)} aria-label={markB !== null ? `B ${fmtTime(markB)}` : t.setMark('B')}>
                 B{markB !== null ? ` ${fmtTime(markB)}` : ''}
               </button>
               <button type="button" onClick={() => { setMarkA(null); setMarkB(null); }} disabled={markA === null && markB === null}>
-                清除
+                {t.clearLoop}
               </button>
             </span>
           </span>
           <span className="tool-group">
-            <span className="tool-label">練習</span>
+            <span className="tool-label">{t.practice}</span>
             {(!practice.on || stringStart) && metroToggle}
-            <label className="small" title="開始跟彈前先響一個小節">
+            <label className="small" title={t.countInHint}>
               <input
                 type="checkbox"
                 checked={countInOn}
@@ -1217,48 +1206,48 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
                   saveCountIn(e.target.checked);
                 }}
               />{' '}
-              預備拍
+              {t.countIn}
             </label>
             <CoachToggle loop={practiceLoop} />
-            <span className="semi-step" title="只改音高，調號維持原樣">
-              <span className="tool-label">移調</span>
-              <button type="button" onClick={() => chooseSemi(semitones - 1)} disabled={semitones <= -12} aria-label="降一個半音">
+            <span className="semi-step" title={t.transposeHint}>
+              <span className="tool-label">{t.transpose}</span>
+              <button type="button" onClick={() => chooseSemi(semitones - 1)} disabled={semitones <= -12} aria-label={t.semitoneDown}>
                 −
               </button>
               <span className="semi-value">{semitones === 0 ? '0' : semitones > 0 ? `+${semitones}` : String(semitones)}</span>
-              <button type="button" onClick={() => chooseSemi(semitones + 1)} disabled={semitones >= 12} aria-label="升一個半音">
+              <button type="button" onClick={() => chooseSemi(semitones + 1)} disabled={semitones >= 12} aria-label={t.semitoneUp}>
                 ＋
               </button>
             </span>
-            {semitones !== 0 && <span className="muted small">只改音高</span>}
+            {semitones !== 0 && <span className="muted small">{t.transposed}</span>}
           </span>
         </div>
   );
   const viewToggles = (
-        <span className="toggle-group" role="group" aria-label="顯示方式（可以多選）">
+        <span className="toggle-group" role="group" aria-label={t.viewsLabel}>
           {VIEWS.map((v) => {
             // 吉他、烏克麗麗：同一個開關換成 TAB 捲軸（瀑布對著琴鍵畫，TAB 對著弦）
-            const tab = v.id === 'fall' && stringInstrument !== null;
+            const tab = v === 'fall' && stringInstrument !== null;
             if (focus) {
               // 專注版面：五線譜一定開、卷簾不顯示；瀑布另外記（不改一般畫面的檢視開關）
-              const fixed = v.id !== 'fall';
+              const fixed = v !== 'fall';
               return (
-                <label key={v.id} title={fixed ? '專注版面固定顯示五線譜、不顯示卷簾；按「離開專注版面」可以換' : '專注版面要不要顯示瀑布，下次練習照這次的選擇'}>
+                <label key={v} title={fixed ? t.focusFixedView : t.focusFallView}>
                   <input
                     type="checkbox"
-                    checked={v.id === 'fall' ? focusFall : v.id === 'staff'}
+                    checked={v === 'fall' ? focusFall : v === 'staff'}
                     disabled={fixed}
                     onChange={() => {
                       choosePracticeView(focusFall ? 'staff' : 'both');
                     }}
                   />{' '}
-                  {v.label}
+                  {t.views[v]}
                 </label>
               );
             }
             return (
-              <label key={v.id} title={tab ? '音符沿著弦往左走，數字是第幾品' : undefined}>
-                <input type="checkbox" checked={views.has(v.id)} onChange={() => toggleView(v.id)} /> {tab ? 'TAB 捲軸' : v.label}
+              <label key={v} title={tab ? t.tabLaneHint : undefined}>
+                <input type="checkbox" checked={views.has(v)} onChange={() => toggleView(v)} /> {tab ? t.tabLane : t.views[v]}
               </label>
             );
           })}
@@ -1266,54 +1255,54 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   );
   const scoreButton = (
         <button className="btn score-btn" onClick={() => setScoreOpen(true)}>
-          <Icon name="score" size={16} /> 全譜
+          <Icon name="score" size={16} /> {t.fullScore}
         </button>
   );
   const speedStep = (
-          <span className="stage-step" role="group" aria-label="播放速度">
-            <span className="tool-label">速度</span>
-            <button type="button" onClick={() => stepRate(-1)} disabled={rateIdx <= 0} aria-label="放慢">
+          <span className="stage-step" role="group" aria-label={t.speedLabel}>
+            <span className="tool-label">{t.speed}</span>
+            <button type="button" onClick={() => stepRate(-1)} disabled={rateIdx <= 0} aria-label={t.slower}>
               －
             </button>
-            <span className={`step-value${playRate !== rate ? ' auto' : ''}`} title={playRate !== rate ? '自動加速中' : undefined}>
+            <span className={`step-value${playRate !== rate ? ' auto' : ''}`} title={playRate !== rate ? t.speedingUp : undefined}>
               {rateText(playRate)}
             </span>
-            <button type="button" onClick={() => stepRate(1)} disabled={rateIdx >= PLAYBACK_RATES.length - 1} aria-label="加快">
+            <button type="button" onClick={() => stepRate(1)} disabled={rateIdx >= PLAYBACK_RATES.length - 1} aria-label={t.faster}>
               ＋
             </button>
           </span>
   );
   const zoomStep = (
-          <span className="stage-step" role="group" aria-label="譜面大小">
-            <span className="tool-label">畫面</span>
-            <button type="button" onClick={() => stepZoom(-1)} disabled={zoomIdx <= 0} aria-label="縮小">
+          <span className="stage-step" role="group" aria-label={t.zoomLabel}>
+            <span className="tool-label">{t.zoom}</span>
+            <button type="button" onClick={() => stepZoom(-1)} disabled={zoomIdx <= 0} aria-label={t.zoomOut}>
               －
             </button>
-            <span className="step-value">{stageZoom === 1 ? '原大' : `${Math.round(stageZoom * 100)}%`}</span>
-            <button type="button" onClick={() => stepZoom(1)} disabled={zoomIdx >= STAGE_ZOOMS.length - 1} aria-label="放大">
+            <span className="step-value">{stageZoom === 1 ? t.zoomNormal : `${Math.round(stageZoom * 100)}%`}</span>
+            <button type="button" onClick={() => stepZoom(1)} disabled={zoomIdx >= STAGE_ZOOMS.length - 1} aria-label={t.zoomIn}>
               ＋
             </button>
           </span>
   );
   const fullButton = (
           <button type="button" className={full ? 'on' : ''} aria-pressed={full} onClick={() => void toggleFull()}>
-            {full ? '離開滿版' : '滿版'}
+            {full ? t.exitFullscreen : t.fullscreen}
           </button>
   );
   const fallSpeedEl = (focus ? focusFall : views.has('fall')) && (
           <span
             className="stage-controls fall-speed"
             role="group"
-            aria-label={stringInstrument ? 'TAB 捲軸移動速度' : '瀑布落下速度'}
-            title={`${stringInstrument ? 'TAB 捲軸' : '瀑布'}在畫面上走的速度：越快音符間距越開、看得越細，越慢一次看得越遠。只改畫面，不改播放快慢（播放快慢請用「速度」）`}
+            aria-label={stringInstrument ? t.laneSpeedLabel : t.fallSpeedLabel}
+            title={stringInstrument ? t.laneSpeedHint : t.fallSpeedHint}
           >
             <span className="stage-step">
-              <span className="fall-label">{stringInstrument ? '捲軸' : '瀑布'}</span>
-              <button type="button" onClick={() => stepFall(-1)} disabled={fallIdx <= 0} aria-label="走慢一點，看得更遠">
+              <span className="fall-label">{stringInstrument ? t.laneSpeed : t.fallSpeed}</span>
+              <button type="button" onClick={() => stepFall(-1)} disabled={fallIdx <= 0} aria-label={t.fallSlower}>
                 －
               </button>
               <span className="step-value">×{fallSpeed}</span>
-              <button type="button" onClick={() => stepFall(1)} disabled={fallIdx >= FALL_SPEEDS.length - 1} aria-label="走快一點，看得更細">
+              <button type="button" onClick={() => stepFall(1)} disabled={fallIdx >= FALL_SPEEDS.length - 1} aria-label={t.fallFaster}>
                 ＋
               </button>
             </span>
@@ -1322,8 +1311,8 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
                 className="fall-fx"
                 title={
                   fallSimple && fallFx === 'auto'
-                    ? '這台裝置畫瀑布太吃力，已自動改用簡潔特效（不放火花、不畫柔光）。取消勾選可換回完整特效'
-                    : '瀑布不放火花、閃光，音符不畫柔光。手機比較順、比較省電'
+                    ? t.simpleFxAutoHint
+                    : t.simpleFxHint
                 }
               >
                 <input
@@ -1335,7 +1324,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
                     saveFallEffects(next);
                   }}
                 />{' '}
-                簡潔特效{fallSimple && fallFx === 'auto' && <span className="muted">（自動）</span>}
+                {t.simpleFx}{fallSimple && fallFx === 'auto' && <span className="muted">{t.simpleFxAuto}</span>}
               </label>
             )}
           </span>
@@ -1346,7 +1335,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     <>
       <div className="player-bar">
         <div className="player-main">
-        <button className="play" onClick={togglePlay} aria-label={running ? '暫停' : '播放'}>
+        <button className="play" onClick={togglePlay} aria-label={running ? t.pause : t.play}>
           <PianoIcon name={running ? 'pause' : 'play'} />
         </button>
         {timeEl}
@@ -1354,15 +1343,15 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         {volumeEl}
         {original && (
           <>
-            <span className="toggle-group" role="group" aria-label="播放內容">
+            <span className="toggle-group" role="group" aria-label={t.content}>
               <label>
-                <input type="checkbox" checked={mixSynth} onChange={(e) => setMixSynth(e.target.checked)} /> 轉譜結果
+                <input type="checkbox" checked={mixSynth} onChange={(e) => setMixSynth(e.target.checked)} /> {t.contentResult}
               </label>
               <label>
-                <input type="checkbox" checked={mixOrig} onChange={(e) => setMixOrig(e.target.checked)} /> 原音
+                <input type="checkbox" checked={mixOrig} onChange={(e) => setMixOrig(e.target.checked)} /> {t.contentOriginal}
               </label>
             </span>
-            <span className="muted small">兩個都勾可以疊在一起比對</span>
+            <span className="muted small">{t.contentHint}</span>
           </>
         )}
         {outEl}
@@ -1383,46 +1372,46 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
             }}
             title={
               practice.counting
-                ? '取消這次預備拍'
+                ? t.cancelCountInHint
                 : practice.instrument === 'piano'
-                  ? '播放會停在下一組音，等你在琴上（或用滑鼠點下方鍵盤）彈對才繼續'
-                  : '播放會停在下一組，等你在指板上彈對才繼續。'
+                  ? t.playAlongPianoHint
+                  : t.playAlongStringHint
             }
           >
-            {practice.counting ? '取消預備拍' : '跟彈練習'}
+            {practice.counting ? t.cancelCountIn : t.playAlong}
           </button>
         )}
-        {practice.counting && <span className="muted small">預備拍…</span>}
+        {practice.counting && <span className="muted small">{t.counting}</span>}
         {scoreButton}
-        <span className="stage-controls" title="速度只改快慢，音高不變。畫面放大譜面和鍵盤">
+        <span className="stage-controls" title={t.sizeHint}>
           {speedStep}
           <span className="stage-step-gap" aria-hidden="true" />
           {zoomStep}
           {fullButton}
         </span>
-        {playRate !== 1 && original && <span className="muted small">變速不播原音</span>}
+        {playRate !== 1 && original && <span className="muted small">{t.noOriginalAtSpeed}</span>}
         {fallSpeedEl}
         {!stringInstrument && (
           <span
             className="stage-controls note-names"
             role="group"
-            aria-label="音名"
-            title="在琴鍵和瀑布的音符上標音名。移調後標的是實際要按的鍵；黑鍵的升降記號跟著曲子的調"
+            aria-label={t.noteNames}
+            title={t.noteNamesHint}
           >
-            <span className="names-label">音名</span>
-            {NOTE_NAME_OPTIONS.map(([value, text, label]) => (
+            <span className="names-label">{t.noteNames}</span>
+            {NOTE_NAMES.map((value) => (
               <button
                 key={value}
                 type="button"
                 className={noteNames === value ? 'on' : ''}
                 aria-pressed={noteNames === value}
-                aria-label={label}
+                aria-label={t.noteNameOptions[value].label}
                 onClick={() => {
                   setNoteNames(value);
                   saveNoteNames(value);
                 }}
               >
-                {text}
+                {t.noteNameOptions[value].text}
               </button>
             ))}
           </span>
@@ -1433,13 +1422,13 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
               type="button"
               className={fingerOn ? 'on' : ''}
               aria-pressed={fingerOn}
-              title="在瀑布、五線譜的音符上和「等你彈」的提示裡標手指：1 姆指、2 食指、3 中指、4 無名指、5 小指。這是程式推算的建議指法，左右手照樂譜分，移調後跟著重算"
+              title={t.fingersHint}
               onClick={() => {
                 setFingerOn(!fingerOn);
                 savePianoFingering(!fingerOn);
               }}
             >
-              指法
+              {t.fingers}
             </button>
           </span>
         )}
@@ -1473,7 +1462,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   const placesButton = stringStart && (
     <button type="button" className="tab-tools-btn" onClick={openPlaces} disabled={!canEditPlaces} aria-haspopup="dialog" data-testid="tab-places" data-findings={tabPlaces.findings.length}>
       {tabPlaces.findings.length > 0 && <Icon name="warn" size={18} />}
-      {tabPlaces.findings.length > 0 ? `${tabPlaces.findings.length} 處不好按` : '改指法'}
+      {tabPlaces.findings.length > 0 ? t.hardPlaces(tabPlaces.findings.length) : t.editPlaces}
     </button>
   );
   /** 指法從哪裡來、有幾個音按不下去（吉他、烏克麗麗） */
@@ -1482,13 +1471,13 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
       <span className="muted small fingering-source" role="status">
         {practice.fileFingering
           ? practice.fileFingers
-            ? '弦、品和手指照檔案'
-            : '弦與品照檔案，手指由程式推算'
-          : fingeringFor && semitones !== 0 ? '已移調，指法由程式推算' : '指法由程式推算'}
+            ? t.fingeringFromFile
+            : t.placesFromFile
+          : fingeringFor && semitones !== 0 ? t.fingeringTransposed : t.fingeringComputed}
       </span>
       {unplacedCount > 0 && (
         <span className="muted small" role="status">
-          有 {unplacedCount} 個音跟同時的音在{instrumentName}上一起按不下去，TAB 上用 ✕ 標出（照樣要彈，可以分開按）。
+          {t.unplaced(unplacedCount, instrumentName(practice.instrument))}
         </span>
       )}
     </>
@@ -1507,7 +1496,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     </>
   );
   const staffEl = (
-    <Suspense fallback={<div className="roll staff staff-loading muted small">載入五線譜…</div>}>
+    <Suspense fallback={<div className="roll staff staff-loading muted small">{t.staffLoading}</div>}>
       <StaffView
         notes={stageNotes}
         timing={scoreTiming}
@@ -1528,7 +1517,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   // 鍵盤條亮的鍵：這一組要彈的、已經彈對的。Practice 的內容會變、物件不變，所以每次重畫都重新取（PianoKeyboard 比對內容，沒變不重畫琴鍵）
   const focusKeys = focus ? { target: new Set(practice.practice?.current?.pitches ?? []), hit: practice.practice?.hit ?? new Set<number>() } : null;
   const steps = practice.practice?.steps.length ?? 0;
-  const handText = practice.hand === 'right' ? '右手' : practice.hand === 'left' ? '左手' : '雙手';
+  const progress = rich(t.progress((text) => <b>{text}</b>, Math.min((practice.practice?.idx ?? 0) + 1, steps), steps));
 
   // 實體琴正在按的鍵只重畫鍵盤和瀑布，不重畫整頁
   const keyboardEl = (
@@ -1563,11 +1552,11 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
       />}</LiveKeys>
   );
   const scoreEl = scoreOpen && (
-        <Suspense fallback={<div className="score-overlay"><div className="score-busy muted">載入樂譜…</div></div>}>
+        <Suspense fallback={<div className="score-overlay"><div className="score-busy muted">{t.scoreLoading}</div></div>}>
           <FullScore
             notes={stageNotes}
             timing={scoreTiming}
-            title={instrumentName ? `${title ?? '樂譜'}（${instrumentName}${methodName}）` : title}
+            title={stringInstrument ? t.scoreTitle(title ?? null, instrumentName(stringInstrument), t.methods[practice.method]) : title}
             duration={duration}
             position={position}
             playing={running}
@@ -1608,15 +1597,15 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
             saveCountIn(on);
           },
         },
-        out: hub.outputId !== null ? { value: outMode, options: OUT_MODES, choose: (id) => changeOutMode(id as OutMode) } : null,
-        note: piano === 'loading' ? '鋼琴音色載入中，先用簡易音色…' : piano === 'failed' ? '鋼琴音色載入失敗，改用簡易音色' : null,
+        out: hub.outputId !== null ? { value: outMode, options: OUT_MODES.map((id) => ({ id, label: t.outModes[id] })), choose: (id) => changeOutMode(id as OutMode) } : null,
+        note: piano === 'loading' ? t.pianoLoading : piano === 'failed' ? t.pianoFailed : null,
       },
       view: {
-        practiceView: { value: practiceView, options: PRACTICE_VIEWS, choose: choosePracticeView },
-        songViews: VIEWS.map((v) => ({ id: v.id, label: v.label, on: views.has(v.id), toggle: () => toggleView(v.id) })),
+        practiceView: { value: practiceView, options: PRACTICE_VIEWS.map((v) => [v, t.practiceViews[v]]), choose: choosePracticeView },
+        songViews: VIEWS.map((v) => ({ id: v, label: t.views[v], on: views.has(v), toggle: () => toggleView(v) })),
         noteNames: {
           value: noteNames,
-          options: NOTE_NAME_OPTIONS,
+          options: NOTE_NAMES.map((v) => [v, t.noteNameOptions[v].text, t.noteNameOptions[v].label]),
           choose: (v) => {
             setNoteNames(v);
             saveNoteNames(v);
@@ -1646,7 +1635,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
             saveFallEffects(next);
           },
         },
-        zoom: stepper(stageZoom === 1 ? '原大' : `${Math.round(stageZoom * 100)}%`, zoomIdx, STAGE_ZOOMS.length - 1, stepZoom),
+        zoom: stepper(stageZoom === 1 ? t.zoomNormal : `${Math.round(stageZoom * 100)}%`, zoomIdx, STAGE_ZOOMS.length - 1, stepZoom),
       },
       method: {
         transpose: { text: semitones > 0 ? `+${semitones}` : String(semitones), canDown: semitones > -12, canUp: semitones < 12, step: (dir) => chooseSemi(semitones + dir) },
@@ -1655,8 +1644,8 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     };
     const barAt = (sec: number) => Math.max(0, barTimes.filter((t) => t <= sec + 1e-3).length - 1);
     const bar = barAt(position);
-    const where = barTimes.length ? `第 ${bar + 1} / ${barTimes.length} 小節` : fmtTime(position);
-    const loopText = loop && barTimes.length ? (barAt(loop.a) === barAt(loop.b - 0.01) ? `第 ${barAt(loop.a) + 1} 小節` : `第 ${barAt(loop.a) + 1}–${barAt(loop.b - 0.01) + 1} 小節`) : loop ? `${fmtTime(loop.a)}–${fmtTime(loop.b)}` : null;
+    const where = barTimes.length ? t.barOf(bar + 1, barTimes.length) : fmtTime(position);
+    const loopText = loop && barTimes.length ? t.bars(barAt(loop.a) + 1, barAt(loop.b - 0.01) + 1) : loop ? `${fmtTime(loop.a)}–${fmtTime(loop.b)}` : null;
     const settings = <PianoSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} controls={pianoControls} />;
     return (
       <div
@@ -1667,23 +1656,20 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
       >
         {inPractice ? (
           <>
-            <div className="pf-top" role="group" aria-label="跟彈練習">
+            <div className="pf-top" role="group" aria-label={t.playAlong}>
               <div className="focus-progress" aria-hidden="true" data-sec={position.toFixed(2)}>
                 <i style={{ width: `${duration ? (Math.min(position, duration) / duration) * 100 : 0}%` }} />
               </div>
-              <button type="button" className="pf-square" onClick={() => (pauseOpen ? resume() : setPauseOpen(true))} disabled={!practice.on || finished} aria-label={pauseOpen ? '繼續練習' : '暫停練習'}>
+              <button type="button" className="pf-square" onClick={() => (pauseOpen ? resume() : setPauseOpen(true))} disabled={!practice.on || finished} aria-label={pauseOpen ? t.resumePractice : t.pausePractice}>
                 <PianoIcon name={pauseOpen ? 'play' : 'pause'} />
               </button>
               <div className="pf-title">
-                <strong>{title || '跟彈練習'}</strong>
-                <span>
-                  {practice.mode === 'rhythm' ? '考（節奏）' : '學（等待）'}，{handText}，{rateText(playRate)}
-                  {loopText && `，循環${loopText}`}
-                </span>
+                <strong>{title || t.playAlong}</strong>
+                <span>{t.runSummary(practice.mode === 'rhythm', practice.hand, rateText(playRate), loopText)}</span>
               </div>
               {practice.trial && (
-                <span className="trial-badge" aria-label="試玩，不計分">
-                  試玩
+                <span className="trial-badge" aria-label={t.trialLabel}>
+                  {t.trial}
                 </span>
               )}
               <CoachStatus loop={practiceLoop} />
@@ -1691,9 +1677,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
               {startScreen.inputLight}
               <span className="pf-where">
                 {where}
-                <small>
-                  <b>{Math.min((practice.practice?.idx ?? 0) + 1, steps)}</b> / {steps} 組
-                </small>
+                <small>{progress}</small>
               </span>
             </div>
             <div className="stage-views">
@@ -1706,7 +1690,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
               )}
               {practice.counting ? (
                 <div className="practice-caption" role="status">
-                  預備拍…
+                  {t.counting}
                 </div>
               ) : (
                 <PracticeCaption state={practice} fingers={pianoFingers} noteName={practiceNoteName} />
@@ -1736,7 +1720,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
                 {LessonRun && <LessonRun practice={practice} />}
                 <PracticeResult
                   state={practice}
-                  spotHint="（點一下就只循環那裡，直接重練）"
+                  spotHint={t.spotHint}
                   stats={practice.practice.stats(performance.now())}
                   songKey={practiceKey}
                   songTitle={title}
@@ -1770,13 +1754,13 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
                   }
                 />
                 <div className="pf-result-foot">
-                  <button type="button" className="pf-btn" onClick={startScreen.toSong} title="回歌曲頁（Esc）" aria-keyshortcuts="Escape">
-                    回歌曲頁
+                  <button type="button" className="pf-btn" onClick={startScreen.toSong} title={t.toSongHint} aria-keyshortcuts="Escape">
+                    {t.toSong}
                     <EscHint />
                   </button>
                   <button type="button" className="pf-btn" onClick={startScreen.changeSong}>
                     <PianoIcon name="list" />
-                    換一首
+                    {t.changeSong}
                   </button>
                 </div>
               </div>
@@ -1785,7 +1769,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         ) : (
           <PianoSongPage
             title={title ?? ''}
-            info={loopText ? `${startScreen.info}，開始後會循環${loopText}` : startScreen.info}
+            info={loopText ? t.infoWithLoop(startScreen.info, loopText) : startScreen.info}
             controls={pianoControls}
             inputLight={startScreen.inputLight}
             actions={startScreen.actions}
@@ -1795,7 +1779,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
             onSettings={() => setSettingsOpen(true)}
             player={
               <>
-                <button type="button" className="pf-square" onClick={() => void togglePlay()} aria-label={running ? '暫停' : '播放'}>
+                <button type="button" className="pf-square" data-playing={running || undefined} onClick={() => void togglePlay()} aria-label={running ? t.pause : t.play}>
                   <PianoIcon name={running ? 'pause' : 'play'} />
                 </button>
                 <span className="time">
@@ -1826,7 +1810,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   const settingsButton = stringStart && (
     <button type="button" className="tab-tools-btn" aria-expanded={stringSettingsOpen} onClick={() => stringStart.settings.setOpen(!stringSettingsOpen)} data-testid="tab-tools">
       <PianoIcon name="settings" />
-      {stringSettingsOpen ? '收起設定' : '更多設定'}
+      {stringSettingsOpen ? t.lessSettings : t.moreSettings}
     </button>
   );
   const practiceActions = (
@@ -1839,10 +1823,10 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           practice.restart();
         }}
       >
-        重新開始
+        {t.restart}
       </button>
-      <button type="button" className="btn" onClick={endStrings} title="結束練習（Esc）" aria-keyshortcuts="Escape">
-        結束練習
+      <button type="button" className="btn" onClick={endStrings} title={t.endHint} aria-keyshortcuts="Escape">
+        {t.end}
         <EscHint />
       </button>
     </span>
@@ -1875,46 +1859,51 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
             className="btn primary lg"
             onClick={startStrings}
             data-testid="tab-start"
-            title={practice.mode === 'rhythm' ? '照速度往下走，用麥克風聽你彈，判早、準、晚' : '停在下一組，等你彈對才往下（麥克風聽，或點指板）'}
+            title={practice.mode === 'rhythm' ? t.startRhythmHint : t.startWaitHint}
           >
             {practice.counting ? (
-            '取消預備拍'
+            t.cancelCountIn
           ) : (
             <>
-              <Icon name="play" size={18} /> 開始練習（{practice.mode === 'rhythm' ? '節奏' : '等待'}）
+              <Icon name="play" size={18} /> {t.startMode(practice.mode === 'rhythm')}
             </>
           )}
           </button>
           <span className="muted small">
             {practice.counting
-              ? '預備拍…'
+              ? t.counting
               : practice.mode === 'rhythm'
-                ? '不停下來，照拍子往下走，用麥克風判早、準、晚'
-                : '停在下一組，等你彈對才往下；沒有麥克風也能點指板'}
+                ? t.rhythmNote
+                : t.waitNote}
           </span>
         </div>
       )}
       {!practice.on && loop && (
         <p className="small string-start-note" role="note" data-testid="tab-loop-note">
-          開始後會循環 {fmtTime(loop.a)}–{fmtTime(loop.b)}。
-          <button type="button" className="link-btn" onClick={() => chooseLoop(null)}>
-            改練整首
-          </button>
+          {rich(
+            t.loopNote(fmtTime(loop.a), fmtTime(loop.b), (text) => (
+              <button type="button" className="link-btn" onClick={() => chooseLoop(null)}>
+                {text}
+              </button>
+            )),
+          )}
         </p>
       )}
       {!practice.on && practice.mode === 'rhythm' && stringStart.noMic && (
         <p className="small string-start-note" role="note" data-testid="tab-rhythm-needs-mic">
-          節奏模式要用麥克風聽你彈，現在是只看不判定。
-          <button type="button" className="link-btn" onClick={stringStart.openPrepare}>
-            開麥克風
-          </button>
-          ，或改用「等待」模式（點指板也能彈）。
+          {rich(
+            t.rhythmNeedsMic((text) => (
+              <button type="button" className="link-btn" onClick={stringStart.openPrepare}>
+                {text}
+              </button>
+            )),
+          )}
         </p>
       )}
     </div>
   );
   const stringSettings = stringStart && stringSettingsOpen && stringPhase !== 'play' && (
-    <div className="string-settings" role="group" aria-label="更多設定">
+    <div className="string-settings" role="group" aria-label={t.moreSettings}>
       {transportTools}
       <div className="view-bar">
         {viewToggles}
@@ -1943,8 +1932,8 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     </div>
   );
   const stringPause = stringStart && stringPhase === 'pause' && (
-    <section className="string-pause" aria-label="暫停">
-      <strong className="string-pause-title">已暫停</strong>
+    <section className="string-pause" aria-label={t.pause}>
+      <strong className="string-pause-title">{t.paused}</strong>
       {practiceActions}
       {placesButton}
       {settingsButton}
@@ -1953,7 +1942,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
   );
   const stringBar = stringStart && (
     <div className="player-bar">
-      <button type="button" className="play" onClick={() => void togglePlay()} aria-label={running ? '暫停' : '播放'}>
+      <button type="button" className="play" onClick={() => void togglePlay()} aria-label={running ? t.pause : t.play}>
         <PianoIcon name={running ? 'pause' : 'play'} size={26} />
       </button>
       {timeEl}
@@ -1982,33 +1971,29 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         </>
       ) : focus ? (
         // 專注版面的頂列：暫停、曲名、第幾組、設定。其他控制都在設定抽屜裡
-        <div className="focus-top" role="group" aria-label="跟彈練習">
+        <div className="focus-top" role="group" aria-label={t.playAlong}>
           <div className="focus-progress" aria-hidden="true">
             <i style={{ width: `${duration ? (Math.min(position, duration) / duration) * 100 : 0}%` }} />
           </div>
-          <button type="button" className="focus-round" onClick={() => void togglePlay()} aria-label={running ? '暫停練習' : '繼續練習'}>
+          <button type="button" className="focus-round" onClick={() => void togglePlay()} aria-label={running ? t.pausePractice : t.resumePractice}>
             <PianoIcon name={running ? 'pause' : 'play'} />
           </button>
           <div className="focus-title">
-            <strong>{title || '跟彈練習'}</strong>
-            <small className="muted">
-              {practice.mode === 'rhythm' ? '節奏模式' : '等待模式'} · {handText}
-            </small>
+            <strong>{title || t.playAlong}</strong>
+            <small className="muted">{t.focusMode(practice.mode === 'rhythm', practice.hand)}</small>
           </div>
-          <span className="focus-chip focus-step">
-            <b>{Math.min((practice.practice?.idx ?? 0) + 1, steps)}</b> / {steps} 組
-          </span>
-          <span className="focus-chip focus-opt" title="播放速度">
+          <span className="focus-chip focus-step">{progress}</span>
+          <span className="focus-chip focus-opt" title={t.speedLabel}>
             {rateText(playRate)}
           </span>
           <button
             type="button"
             ref={gearRef}
             className="focus-round"
-            aria-label="練習設定"
+            aria-label={t.settings}
             aria-haspopup="dialog"
             aria-expanded={drawerOpen}
-            title="速度、循環、手、顯示方式…其他設定都收在這裡"
+            title={t.settingsHint}
             onClick={() => setDrawerOpen(true)}
           >
             <PianoIcon name="settings" />
@@ -2033,8 +2018,8 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
               <CoachStatus loop={practiceLoop} />
               {hub.inputId !== null && <PianoTools canMonitor={false} />}
               {focusReady && (
-                <button type="button" className="btn" onClick={enterFocus} title="滿版顯示：譜放大，鍵盤縮成一條，其他設定收進「練習設定」">
-                  專注練習
+                <button type="button" className="btn" onClick={enterFocus} title={t.focusHint}>
+                  {t.focus}
                 </button>
               )}
             </>
@@ -2116,7 +2101,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         // 指板收起來時只留一條開關；點格子是沒有麥克風或琴時的彈法，所以收起來時寫出來
         <div className={`fretboard-fold${fretboardOn ? '' : ' is-off'}`} style={stringInstrument ? (stageVars(stringInstrument, theme) as CSSProperties) : undefined}>
           <span className="fretboard-fold-note">
-            {fretboardOn ? '指板：格子可以直接點' : '指板已收起：沒有麥克風或琴時，打開指板就能點格子彈'}
+            {fretboardOn ? t.fretboardOpen : t.fretboardFolded}
           </span>
           {fretboardToggle}
         </div>
@@ -2157,11 +2142,11 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
       )}
       {focus && (
         // 設定抽屜：原本舞台上面那幾列與練習列整組搬進來。showModal 讓焦點留在裡面，Esc 關掉後焦點回到設定鍵
-        <dialog ref={drawerRef} className="focus-drawer" aria-label="練習設定" onClose={closeDrawer}>
+        <dialog ref={drawerRef} className="focus-drawer" aria-label={t.settings} onClose={closeDrawer}>
           <div className="focus-drawer-head">
-            <strong>練習設定</strong>
+            <strong>{t.settings}</strong>
             <button type="button" className="btn" onClick={closeDrawer} autoFocus>
-              關閉
+              {t.close}
             </button>
           </div>
           {controls}
@@ -2170,7 +2155,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
             inputConnected={hub.inputId !== null}
             fingers={pianoFingers}
             noteName={practiceNoteName}
-            label="跟彈練習選項"
+            label={t.playAlongOptions}
             tools={
               <>
                 {metroToggle}
@@ -2181,10 +2166,10 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
           />
           <KeyboardLegend />
           <p className="muted small focus-drawer-note">
-            專注版面固定顯示五線譜，瀑布可以在上面開關（下次照這次的選擇）；卷簾與五線譜自己的速度、縮放，請按「離開專注版面」。
+            {t.focusNote}
           </p>
           <button type="button" className="btn" onClick={leaveFocus}>
-            離開專注版面
+            {t.leaveFocus}
           </button>
         </dialog>
       )}

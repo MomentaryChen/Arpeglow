@@ -3,9 +3,6 @@ import { describe, test } from 'node:test';
 import { MemorySongStore, SongLibrary, songKey, type SaveInput } from './songLibrary.ts';
 import {
   SONG_BACKUP_FILENAME,
-  SONG_BACKUP_FORMAT_ERROR,
-  SONG_BACKUP_JSON_ERROR,
-  SONG_BACKUP_SONG_ERROR,
   SongBackupError,
   base64ToBytes,
   bytesToBase64,
@@ -13,7 +10,9 @@ import {
   formatSongImportResult,
   importSongBackup,
   parseSongBackup,
+  songBackupErrorText,
   songBackupToJson,
+  type SongBackupProblem,
   type SongBackupSong,
 } from './songBackup.ts';
 
@@ -201,31 +200,32 @@ describe('曲子備份', () => {
     assert.equal((await third.lib.list())[0].pinned, undefined);
   });
 
-  test('不是這個格式的 JSON 以繁體中文拒絕，而且不會寫入', async () => {
+  test('不是這個格式的 JSON 會拒絕並說明原因，而且不會寫入', async () => {
     const { lib, store } = setup();
     await lib.save(input(bytes(1), 'keep.mid'));
 
-    const bad = (text: string, message: string) => {
+    const bad = (text: string, code: SongBackupProblem) => {
       assert.throws(
         () => parseSongBackup(text),
         (e: unknown) => {
           assert.ok(e instanceof SongBackupError);
-          assert.equal((e as SongBackupError).message, message);
+          assert.equal(e.code, code);
+          assert.equal(e.message, songBackupErrorText(code));
           return true;
         },
       );
     };
 
-    bad('not json', SONG_BACKUP_JSON_ERROR);
-    bad('{', SONG_BACKUP_JSON_ERROR);
-    bad('null', SONG_BACKUP_FORMAT_ERROR);
-    bad('[]', SONG_BACKUP_FORMAT_ERROR);
-    bad(JSON.stringify({ format: 'other', version: 1, exportedAt: '2026-01-01T00:00:00.000Z', songs: [] }), SONG_BACKUP_FORMAT_ERROR);
-    bad(JSON.stringify({ format: 'arpeglow-songs', version: 2, exportedAt: '2026-01-01T00:00:00.000Z', songs: [] }), SONG_BACKUP_FORMAT_ERROR); // pragma: allowlist secret
-    bad(JSON.stringify({ format: 'arpeglow-songs', version: 1, exportedAt: '不是時間', songs: [] }), SONG_BACKUP_FORMAT_ERROR); // pragma: allowlist secret
-    bad(file([{ name: 'x.mid', source: 'file', bytes: '!!!!', noteCount: 1, duration: 1 }]), SONG_BACKUP_SONG_ERROR);
-    bad(file([{ name: 'x.mid', source: 'nope', bytes: bytesToBase64(bytes(1)), noteCount: 1, duration: 1 } as SongBackupSong]), SONG_BACKUP_SONG_ERROR);
-    bad(file([{ name: 'x.mid', source: 'file', bytes: bytesToBase64(bytes(1)), noteCount: 1, duration: 1, recording: { bpm: 1 } } as unknown as SongBackupSong]), SONG_BACKUP_SONG_ERROR);
+    bad('not json', 'json');
+    bad('{', 'json');
+    bad('null', 'format');
+    bad('[]', 'format');
+    bad(JSON.stringify({ format: 'other', version: 1, exportedAt: '2026-01-01T00:00:00.000Z', songs: [] }), 'format');
+    bad(JSON.stringify({ format: 'arpeglow-songs', version: 2, exportedAt: '2026-01-01T00:00:00.000Z', songs: [] }), 'format'); // pragma: allowlist secret
+    bad(JSON.stringify({ format: 'arpeglow-songs', version: 1, exportedAt: '不是時間', songs: [] }), 'format'); // pragma: allowlist secret
+    bad(file([{ name: 'x.mid', source: 'file', bytes: '!!!!', noteCount: 1, duration: 1 }]), 'song');
+    bad(file([{ name: 'x.mid', source: 'nope', bytes: bytesToBase64(bytes(1)), noteCount: 1, duration: 1 } as SongBackupSong]), 'song');
+    bad(file([{ name: 'x.mid', source: 'file', bytes: bytesToBase64(bytes(1)), noteCount: 1, duration: 1, recording: { bpm: 1 } } as unknown as SongBackupSong]), 'song');
 
     assert.equal((await lib.list()).length, 1);
     assert.equal(store.datas.size, 1);

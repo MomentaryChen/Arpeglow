@@ -1,0 +1,18 @@
+export default {
+  toLibrary: '回曲庫',
+  start: '開始練習',
+  speed: '速度',
+  startSpeed: '開始速度',
+  slower: '放慢',
+  faster: '加快',
+  learn: '學（等待）',
+  learnHint: '停在下一組，等你彈對才往下',
+  test: '考（節奏）',
+  testHint: '照拍子往下走，判準、早、晚',
+  testNeedsPiano: '麥克風分不出彈早或彈晚，要接 MIDI 琴才能考',
+  trial: '試玩',
+  trialNote: '這一輪用了螢幕鍵盤或電腦鍵盤，成績只顯示在這裡，不存分數、段落熟練度與練習紀錄。接上琴或用麥克風彈才會記錄。',
+  listen: '試聽',
+  fullScore: '全譜',
+  settings: '練習設定',
+};

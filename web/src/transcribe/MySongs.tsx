@@ -1,30 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fmtTime } from './fmtTime';
+import { formatDayTime, formatNumber } from '../format';
+import { useMessages } from '../i18n';
+import { mySongsMessages } from './mySongs.messages';
 import type { SongMeta, SongSource } from '@arpeglow/midi-core/songLibrary'; // pragma: allowlist secret
 import {
-  SONG_BACKUP_FILENAME,
   SongBackupError,
   exportSongBackup,
   formatSongImportResult,
   importSongBackup,
   parseSongBackup,
+  songBackupErrorText,
+  songBackupFilename,
   songBackupToJson,
+  type SongBackupProblem,
+  type SongImportResult,
 } from '@arpeglow/midi-core/songBackup'; // pragma: allowlist secret
 import { notifySongsChanged, onSongsChanged, songLibrary } from './songStore';
 import { useCloudSynced } from '../sync/status';
 import { Icon, type IconName } from '../components/Icon';
 
-const SOURCE: Record<SongSource, { icon: IconName; label: string }> = {
-  file: { icon: 'file', label: 'MIDI 檔' },
-  recording: { icon: 'mic', label: '我的錄音' },
-  transcription: { icon: 'headphones', label: '轉譜結果' },
-};
-
-function fmtDate(ms: number) {
-  const d = new Date(ms);
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`;
-}
+const SOURCE_ICON: Record<SongSource, IconName> = { file: 'file', recording: 'mic', transcription: 'headphones' };
 
 function downloadText(filename: string, body: string) {
   const url = URL.createObjectURL(new Blob([body], { type: 'application/json' }));
@@ -69,11 +65,28 @@ export function useSongList() {
   return { songs, available };
 }
 
+/** 備份的結果：存代碼，顯示時才換成文字（換語言會跟著變） */
+type BackupResult =
+  | 'exportUnavailable'
+  | 'exportFailed'
+  | 'importUnavailable'
+  | 'importFailed'
+  | { exported: number }
+  | { imported: SongImportResult }
+  | { problem: SongBackupProblem };
+
 /** 我的曲子的備份：匯出、匯入與結果。清單在別的地方時（TAB 指彈的「換一首」選單）單獨用 */
 export function SongBackupActions() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<string | null>(null);
+  const [result, setResult] = useState<BackupResult | null>(null);
+  const t = useMessages(mySongsMessages);
+
+  function resultText(r: BackupResult): string {
+    if (typeof r === 'string') return t[r];
+    if ('exported' in r) return t.exported(r.exported);
+    return 'imported' in r ? formatSongImportResult(r.imported) : songBackupErrorText(r.problem);
+  }
 
   async function onExport() {
     setBusy(true);
@@ -81,15 +94,15 @@ export function SongBackupActions() {
     try {
       const lib = await songLibrary();
       if (!lib) {
-        setResult('這個瀏覽器無法使用我的曲子，無法匯出。');
+        setResult('exportUnavailable');
         return;
       }
       const backup = await exportSongBackup(lib);
-      downloadText(SONG_BACKUP_FILENAME, songBackupToJson(backup));
-      setResult(`已匯出 ${backup.songs.length} 首。`);
+      downloadText(songBackupFilename(), songBackupToJson(backup));
+      setResult({ exported: backup.songs.length });
     } catch (e) {
       console.warn('[songs] export failed', e);
-      setResult('匯出失敗，請稍後再試。');
+      setResult('exportFailed');
     } finally {
       setBusy(false);
     }
@@ -103,15 +116,15 @@ export function SongBackupActions() {
       const backup = parseSongBackup(await file.text());
       const lib = await songLibrary();
       if (!lib) {
-        setResult('這個瀏覽器無法使用我的曲子，無法匯入。');
+        setResult('importUnavailable');
         return;
       }
       started = true;
       const report = await importSongBackup(lib, backup);
-      setResult(formatSongImportResult(report));
+      setResult({ imported: report });
     } catch (e) {
       console.warn('[songs] import failed', e);
-      setResult(e instanceof SongBackupError ? e.message : '匯入失敗，請稍後再試。');
+      setResult(e instanceof SongBackupError ? { problem: e.code } : 'importFailed');
     } finally {
       if (started) notifySongsChanged();
       setBusy(false);
@@ -121,18 +134,18 @@ export function SongBackupActions() {
   return (
     <>
       <div className="my-songs-actions">
-        <button type="button" className="btn small" onClick={() => void onExport()} disabled={busy} title="下載這個瀏覽器裡的曲子，檔案留在你的裝置上，不會上傳">
-          匯出備份
+        <button type="button" className="btn small" onClick={() => void onExport()} disabled={busy} title={t.exportHint}>
+          {t.exportBackup}
         </button>
-        <button type="button" className="btn small" onClick={() => fileRef.current?.click()} disabled={busy} title="從備份檔把曲子放回這個瀏覽器">
-          匯入備份
+        <button type="button" className="btn small" onClick={() => fileRef.current?.click()} disabled={busy} title={t.importHint}>
+          {t.importBackup}
         </button>
         <input
           ref={fileRef}
           type="file"
           accept=".json,application/json"
           hidden
-          aria-label="選擇曲子備份檔"
+          aria-label={t.chooseBackup}
           onChange={(e) => {
             const f = e.target.files?.[0];
             e.target.value = '';
@@ -142,7 +155,7 @@ export function SongBackupActions() {
       </div>
       {result && (
         <p className="my-songs-result small" role="status">
-          {result}
+          {resultText(result)}
         </p>
       )}
     </>
@@ -162,41 +175,42 @@ interface Props {
 
 /** 我的曲子：存在這個瀏覽器裡的曲子，點了直接載入（登入時也私人同步到帳號）。備份檔在裝置上下載與讀取，不會上傳 */
 export function MySongs({ songs, currentKey, onOpen, onDelete, onPin, emptyHint }: Props) {
+  const t = useMessages(mySongsMessages);
   const synced = useCloudSynced();
   return (
     <aside className="my-songs" aria-labelledby="my-songs-title">
       <div className="my-songs-head">
-        <strong id="my-songs-title"><Icon name="score" size={18} /> 我的曲子</strong>
-        {songs.length > 0 && <span className="muted small">{songs.length} 首</span>}
+        <strong id="my-songs-title"><Icon name="score" size={18} /> {t.title}</strong>
+        {songs.length > 0 && <span className="muted small">{t.songs(songs.length)}</span>}
       </div>
       <SongBackupActions />
       {songs.length === 0 ? (
-        <p className="muted small">{emptyHint ?? '開過的 MIDI 檔和錄音會存在這個瀏覽器裡，下次直接從這裡點開彈奏，不用再選一次檔案。'}</p>
+        <p className="muted small">{emptyHint ?? t.empty}</p>
       ) : (
         <ul>
           {songs.map((s) => (
             <li key={s.key} className={[s.key === currentKey ? 'active' : '', s.pinned ? 'pinned' : ''].filter(Boolean).join(' ')}>
-              <button className="my-song" onClick={() => onOpen(s.key)} aria-current={s.key === currentKey || undefined} title={`開啟 ${s.name}`}>
+              <button className="my-song" onClick={() => onOpen(s.key)} aria-current={s.key === currentKey || undefined} title={t.open(s.name)}>
                 <span className="my-song-name">
-                  <span role="img" aria-label={SOURCE[s.source].label} title={SOURCE[s.source].label}>
-                    <Icon name={SOURCE[s.source].icon} size={16} />
+                  <span role="img" aria-label={t.sources[s.source]} title={t.sources[s.source]}>
+                    <Icon name={SOURCE_ICON[s.source]} size={16} />
                   </span>{' '}
                   {s.name.replace(/\.midi?$/i, '')}
                 </span>
                 <span className="muted small">
-                  {s.noteCount.toLocaleString()} 音 · {fmtTime(s.duration)} · {fmtDate(s.openedAt)}
+                  {t.notes(s.noteCount, formatNumber(s.noteCount))} · {fmtTime(s.duration)} · {formatDayTime(s.openedAt)}
                 </span>
               </button>
               <button
                 className={s.pinned ? 'my-song-pin on' : 'my-song-pin'}
                 onClick={() => onPin(s)}
                 aria-pressed={!!s.pinned}
-                aria-label={s.pinned ? `取消釘選 ${s.name}` : `釘選 ${s.name}`}
-                title={s.pinned ? '取消釘選' : '釘選'}
+                aria-label={s.pinned ? t.unpinSong(s.name) : t.pinSong(s.name)}
+                title={s.pinned ? t.unpin : t.pin}
               >
                 <Icon name="pin" size={18} />
               </button>
-              <button className="my-song-del" onClick={() => onDelete(s)} aria-label={`刪除 ${s.name}`} title="從我的曲子刪除">
+              <button className="my-song-del" onClick={() => onDelete(s)} aria-label={t.removeSong(s.name)} title={t.remove}>
                 <Icon name="close" size={16} />
               </button>
             </li>
@@ -205,8 +219,8 @@ export function MySongs({ songs, currentKey, onOpen, onDelete, onPin, emptyHint 
       )}
       <p className="muted small my-songs-note">
         {synced
-          ? '存在這個瀏覽器，並私人同步到你的帳號（只有你看得到）；換裝置登入同一個帳號也看得到。'
-          : '只存在這個瀏覽器，不會上傳；清除瀏覽器資料或換瀏覽器就看不到。'}
+          ? t.synced
+          : t.localOnly}
       </p>
     </aside>
   );

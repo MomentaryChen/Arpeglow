@@ -8,11 +8,7 @@ export const TOUCH_TONE_KEY = 'yt2midi.pianoTouchTone';
 export const REVERB_KEY = 'yt2midi.pianoReverb';
 
 export type Reverb = 'off' | RoomSize;
-export const REVERBS: [Reverb, string][] = [
-  ['off', '關'],
-  ['small', '小房間'],
-  ['large', '大廳'],
-];
+export const REVERBS: Reverb[] = ['off', 'small', 'large'];
 
 export interface PianoSound {
   /** 輕彈暗、重彈亮；關掉是以前的聲音（只有大小聲） */
