@@ -23,8 +23,8 @@ const LEGAL = [
   { path: '/privacy', h1: 'Privacy policy', zh: '隱私權政策' },
 ];
 const INSTRUMENTS = ['piano', 'guitar', 'ukulele'] as const;
-/** 別的區塊負責的元件：示意圖裡的練習畫面（示範曲的歌詞是中文）與「最近看過」的開關 */
-const OTHERS = '[inert], .history-settings';
+/** 別的區塊負責的元件：示意圖裡的練習畫面（示範曲的歌詞是中文）、和弦圖與「最近看過」的開關 */
+const OTHERS = '[inert], .in-chords svg, .in-easy svg, .history-settings';
 
 async function open(page: Page, path: string, { instrument = 'piano', config = CONFIG as object | null } = {}) {
   await page.route('**/api/**', (route) =>
@@ -117,7 +117,8 @@ for (const instrument of INSTRUMENTS) {
     expect(await chinese(page)).toEqual([]);
     for (const [width, height] of [[360, 780], [768, 1024], [1180, 746], [1440, 900]]) {
       await page.setViewportSize({ width, height });
-      expect(await overflow(page), `${width}px`).toBeLessThanOrEqual(0);
+      // 示意圖改視窗寬度後要一下子才重新排好
+      await expect.poll(() => overflow(page), `${width}px`).toBeLessThanOrEqual(0);
       const wide = await page
         .locator('article section, [data-testid="intro-open"] .paper')
         .evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.id || el.className));
@@ -179,10 +180,12 @@ test.describe('目錄裡的部分沒有寫死的字（假語言，內文用的�
   for (const instrument of INSTRUMENTS) {
     test(`介紹頁的示意圖、標籤、第三方元件：${instrument}`, async ({ page }) => {
       await open(page, '/intro', { instrument });
-      const labels = await page.locator('article :is([role="img"], nav, .in-chords)').evaluateAll((els) => els.filter((el) => !el.closest('[inert]')).map((el) => el.getAttribute('aria-label')));
+      const labels = await page
+        .locator('article :is([role="img"], nav, .in-chords)')
+        .evaluateAll((els, others) => els.filter((el) => !el.closest(others)).map((el) => el.getAttribute('aria-label')), OTHERS);
       expect(labels.length).toBeGreaterThan(3);
       for (const label of labels) expect(label).toMatch(/^⟦.*⟧$/);
-      for (const text of await page.locator('.in-sample b, #faq h2, .in-v text').allTextContents()) expect(text).toMatch(/^⟦.*⟧$/);
+      for (const text of await page.locator('.in-sample b, #faq h2, .in-v text, .in-easy figcaption').allTextContents()) expect(text).toMatch(/^(F )?⟦.*⟧$/); // F：和弦名稱
       // 專案名稱與授權不翻譯
       expect(await unmarkedText(page, { root: '.os-table', skip: ['td a', 'td code'] })).toEqual([]);
       if (instrument === 'piano') {

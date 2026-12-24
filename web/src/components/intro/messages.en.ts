@@ -14,8 +14,9 @@ const en: Catalog<typeof zh> = {
   loopStrip: (two) => `Illustration of looping: after dragging across ${two ? 'bars 2 and 3' : 'bar 2'} on the score, that part is shaded and has a handle at each end`,
   chordStageGuitar: (chord, next) =>
     `The big-letter screen of chord play-along with the demo song “Twinkle, Twinkle, Little Star”: the current chord ${chord} and its six-string shape on the left, and the next chord ${next} on pale blue on the right`,
-  chordStageUkulele: (chord, word, next, nextWord) =>
-    `The big-letter screen of chord play-along with the demo song “Twinkle, Twinkle, Little Star”: the words to sing now, “${word}”, are the largest, with the chord ${chord} and its four-string shape beside them, and the next words, “${nextWord}”, with ${next} on pale blue below`,
+  // The demo song has Chinese lyrics, so the words themselves are left out
+  chordStageUkulele: (chord, _word, next) =>
+    `The big-letter screen of chord play-along with the demo song “Twinkle, Twinkle, Little Star”: the words to sing now are the largest, with the chord ${chord} and its four-string shape beside them, and the next words with ${next} on pale blue below`,
   tabStage: {
     guitar:
       'The TAB fingerstyle screen with the demo song “Ode to Joy”: six strings run across the screen, large fret numbers slide left towards the line, small circles beside them show the finger, and the next bar is on pale blue',
