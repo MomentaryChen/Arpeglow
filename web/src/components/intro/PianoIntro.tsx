@@ -3,7 +3,7 @@ import { useCloudSynced } from '../../sync/status';
 import { useMediaQuery } from '../../useMediaQuery';
 import { Icon } from '../Icon';
 import { KeyStrip, LearnStrip, LoopStrip, PianoStage, TestStrip } from './PianoStage';
-import { DemoClip, Faq, OpenSourceSection, Sample, Steps, Toc, type TocItem } from './shared';
+import { AiNote, AiPrivacy, DemoClip, Faq, OpenSourceSection, Sample, Steps, Toc, type TocItem } from './shared';
 
 const TOC: TocItem[] = [
   ['preview', '怎麼練'],
@@ -59,7 +59,7 @@ export function PianoIntro({ name }: { name: string }) {
           <h2>練一首，從選歌到知道哪裡要再練</h2>
           <Steps
             items={[
-              ['選一首', <>曲庫裡有示範曲〈歡樂頌〉，也可以按「開 MIDI 檔」開 .mid／.midi，或從「我的曲子」選。</>],
+              ['選一首', <>曲庫裡有示範曲〈歡樂頌〉，也可以按「開 MIDI 檔」開 .mid／.midi，或從「我的曲子」選。之後按「換一首」，不用離開就能換。</>],
               ['在歌曲頁選「學」或「考」', <>先選雙手、右手或左手，再調速度，每首曲子會記住。想先聽就按播放，想看整首樂譜就按「全譜」。</>],
               [
                 '譜放大到整個畫面',
@@ -192,7 +192,7 @@ export function PianoIntro({ name }: { name: string }) {
                 [
                   '選音檔，或錄 YouTube',
                   <>
-                    到<Link to="/transcribe">音檔轉 MIDI</Link>放進 mp3、wav、m4a、ogg 或 flac，最長 10 分鐘。也可以從搜尋結果的影片開啟轉譜頁，邊播邊錄（Beta）。
+                    到<Link to="/transcribe">音檔轉 MIDI</Link>放進 mp3、wav、m4a、ogg 或 flac，最長 10 分鐘。沒有檔案就按「用範例試試」。也可以從搜尋結果的影片開啟轉譜頁，邊播邊錄（Beta）。
                   </>,
                 ],
                 ['AI 在你的瀏覽器裡轉', <>第一次要先下載模型。音檔不會上傳；有顯示卡加速（WebGL）會快很多。</>],
@@ -209,6 +209,7 @@ export function PianoIntro({ name }: { name: string }) {
               和手機錄不到分頁聲音，會先提示，再用麥克風錄喇叭播出的聲音：請用喇叭、不要戴耳機，轉出來會比較不準。影片要從頭播到尾；錄到的聲音只留在瀏覽器的記憶體裡，不存檔也不上傳。
             </p>
           </details>
+          <AiNote what="多出來和漏掉的音" />
           <details>
             <summary>轉得不理想怎麼調？</summary>
             <p>
@@ -227,6 +228,7 @@ export function PianoIntro({ name }: { name: string }) {
                 ? '轉譜和練習都在瀏覽器裡完成。你登入了，所以「我的曲子」的 MIDI 會私人同步到你的帳號，只有你看得到；音檔本身從來不存。'
                 : '轉譜和練習都在瀏覽器裡完成，沒登入時音檔和 MIDI 都不會上傳。'}
             </li>
+            <AiPrivacy sends="音符資料，不含錄音和曲名" />
             <li>
               <strong>麥克風按了按鈕才開：</strong>跟彈時聲音只在這台裝置上即時分析，不錄音、不上傳。
             </li>

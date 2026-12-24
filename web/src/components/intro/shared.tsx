@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { demoMediaUrl } from '../../demoMedia';
 import { Link } from '../../router';
 import { GitHubIcon, REPO_URL } from '../GitHubIcon';
+import { PROVIDERS } from '../../transcribe/aiProviders';
 
 /** 介紹頁三種樂器共用的零件：步驟、示範短片、目錄、「示意」標籤、原始碼公開 */
 
@@ -241,5 +242,26 @@ pnpm dev     # http://localhost:5173`}</code>
         {ext(`${REPO_URL}/releases`, 'Releases')}
       </p>
     </section>
+  );
+}
+
+/** 選用的「AI 校正」：轉譜頁與和弦譜編輯頁共用同一套說明，服務名單讀 PROVIDERS，加減服務時不用改這裡 */
+export function AiNote({ what }: { what: string }) {
+  return (
+    <details>
+      <summary>可以請自己的 AI 幫忙校正嗎？</summary>
+      <p>
+        可以，這是選用的「AI 校正」，會列出{what}。用你自己的 API key（{PROVIDERS.map((p) => p.label).join('、')}），或複製 prompt 貼到你平常用的 AI。每一項都說明理由，你勾選的才會套用，也能復原。AI
+        聽不到原曲，會猜錯，請彈彈看再決定。
+      </p>
+    </details>
+  );
+}
+
+export function AiPrivacy({ sends }: { sends: string }) {
+  return (
+    <li>
+      <strong>AI 校正由你決定：</strong>按下「開始校正」，才會從你的瀏覽器直接傳給你選的 AI 服務：{sends}。你的 API key 不會傳給本站。
+    </li>
   );
 }

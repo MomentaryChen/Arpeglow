@@ -4,7 +4,7 @@ import { Link } from '../../router';
 import { useCloudSynced } from '../../sync/status';
 import { Icon } from '../Icon';
 import { ChordRow, ChordStage, EasyPair, RenderedSheet, ResultStage, SAMPLE_WEAK, TabStage } from './StringStages';
-import { Faq, OpenSourceSection, Sample, Steps, Toc, type TocItem } from './shared';
+import { AiNote, AiPrivacy, Faq, OpenSourceSection, Sample, Steps, Toc, type TocItem } from './shared';
 
 /** 和弦譜範例（語法見 @arpeglow/midi-core/chordSheet） */
 const SHEET_EXAMPLE = `{title: 小星星}
@@ -301,7 +301,7 @@ function CommonNotes({ label }: { label: string }) {
       </div>
       <div>
         <h3>錄音轉成譜</h3>
-        <p>上傳你有權使用的音檔，或錄下 YouTube 影片的聲音，AI 在瀏覽器裡轉成譜，存起來用 TAB 指彈練。</p>
+        <p>上傳你有權使用的音檔，或錄下 YouTube 影片的聲音，AI 在瀏覽器裡轉成譜，存起來用 TAB 指彈練。沒有檔案，按「用範例試試」聽聽看。</p>
         <Link to="/transcribe">去轉譜 →</Link>
       </div>
       <div>
@@ -335,13 +335,17 @@ function TabSection({ kind }: { kind: 'guitar' | 'ukulele' }) {
           <dd>「旋律」一次一個音，「和弦」加上和弦，「照原譜」照原本的編排。開 TAB 檔就照檔案寫的彈。</dd>
         </div>
         <div>
+          <dt>不好按就改指法</dt>
+          <dd>「改指法」會列出手張不開、來不及換把位的地方。點 TAB 上的數字，可以換到同一個音的另一根弦、另一格。開始前或暫停時都能改，只存在這台裝置。</dd>
+        </div>
+        <div>
           <dt>沒有麥克風也能練</dt>
           <dd>按「顯示指板」，直接點格子彈；或選「只看不判定」，跟著播放看譜。</dd>
         </div>
         <div>
           <dt>彈自己的曲子</dt>
           <dd>
-            開 Guitar Pro、MusicXML 檔，或從「我的曲子」選。沒有譜，就<Link to="/transcribe">把錄音轉成譜</Link>。
+            開 Guitar Pro、MusicXML 檔，或從「我的曲子」選，按「換一首」隨時換。沒有譜，就<Link to="/transcribe">把錄音轉成譜</Link>。
             {ukulele && '4 弦選了低音 G，編曲、指板和判定都照低音 G。'}
           </dd>
         </div>
@@ -381,6 +385,9 @@ function SheetSection({ kind }: { kind: 'guitar' | 'ukulele' }) {
           <code>| C | F C | G |</code>：以 <code>|</code> 開頭的是小節行。一小節寫兩個和弦就各彈半小節，空的小節代表前一個和弦繼續彈。
         </li>
         <li>
+          <code>[C:2]</code>：這個和弦只彈 2 拍。沒寫就照整份譜的設定，通常是一小節；也可以在跟彈的「設定」裡改。
+        </li>
+        <li>
           <code>{'{title: 歌名}'}</code>、<code>{'{key: G}'}</code>、<code>{'{capo: 2}'}</code>、<code>{'{tempo: 90}'}</code>
           ：歌名、調、移調夾夾第幾格、每分鐘幾拍，一行寫一項。也可以寫 <code>{'{artist: 歌手}'}</code>、<code>{'{time: 3/4}'}</code>。
         </li>
@@ -388,8 +395,12 @@ function SheetSection({ kind }: { kind: 'guitar' | 'ukulele' }) {
           <code>[副歌]</code>、<code>主歌:</code> 或 <code>{'{chorus}'}</code> 是段落標籤；<code># …</code> 或 <code>{'{comment: …}'}</code> 是註解。
         </li>
         <li>和弦寫在歌詞上一行的譜，貼上時會問你要不要轉成這種寫法。</li>
+        <li>
+          寫的時候，預覽下方的「檢查」會指出可能漏了 m 的和弦、看不懂的和弦、可能只彈半小節的和弦，和不會重複彈的 <code>x2</code>，多數按一下就能改。檢查不用 AI，也不會上傳。
+        </li>
         <li>看不懂的和弦會照原樣留著，跟彈時跳過。寫法以常見的 ChordPro 格式為基礎，只用到其中一小部分。</li>
       </ul>
+      <AiNote what="可能抄錯的和弦" />
     </section>
   );
 }
@@ -418,6 +429,7 @@ function PrivacySection() {
           調音器、和弦跟彈與 TAB 指彈的聲音只在你的瀏覽器裡即時分析，不會錄成檔案，也不會上傳；離開頁面就關掉。錄 YouTube
           影片的聲音來轉譜時，錄到的聲音只暫存在記憶體裡，用完就丟掉。
         </li>
+        <AiPrivacy sends="和弦、拍數和每個和弦唱幾個字（只有數字），或轉譜的音符；不含歌詞、歌名和錄音" />
         <li>
           <strong>設定與成績：</strong>
           {synced

@@ -62,7 +62,7 @@ export function Hero({
             <h1 className="home-title">
               打開琴，<em>跟著彈</em>
             </h1>
-            <p className="home-lead">看著瀑布音符或五線譜，用螢幕鍵盤、電腦鍵盤、麥克風或 MIDI 琴跟著彈。沒有檔案，就從這一頁開始。</p>
+            <p className="home-lead">看著五線譜或瀑布音符，用螢幕鍵盤、電腦鍵盤、麥克風或 MIDI 琴跟著彈。沒有檔案，就從這一頁開始。</p>
             <p className="home-song">
               歡樂頌 <small>示範曲</small>
             </p>
