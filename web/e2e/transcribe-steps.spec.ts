@@ -209,6 +209,30 @@ for (const [instrument, strings] of [['guitar', 6], ['ukulele', 4]] as const) {
   });
 }
 
+test('修正到一半換樂器：結果留著，改看 TAB，「改音符」換成「轉譜設定」；換回鋼琴又看得到', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await openResult(page);
+  await openFix(page, '改音符');
+  await listen(page).locator('.roll-scroll').click({ position: { x: 68, y: 273 } });
+  await expect(listen(page)).toContainText('已選 C4');
+  await page.getByRole('menuitemradio', { name: '吉他' }).click();
+  await expect(page.locator('.tab-lane')).toBeVisible();
+  await expect(page.locator('.staff-view, .kbd, .roll')).toHaveCount(0);
+  await expect(page.getByRole('tab')).toHaveText(['轉譜設定', '速度', 'AI 校正']);
+  await expect(page.getByRole('tab', { selected: true })).toHaveText('轉譜設定');
+  await expect(page.getByRole('tabpanel')).toBeVisible();
+  await expect(noteCount(page)).toContainText('10 個音符');
+  await page.goBack();
+  await expectStep(page, '結果');
+  await page.getByRole('menuitemradio', { name: '鋼琴' }).click();
+  await expect(listen(page).locator('.staff-svg svg').first()).toBeVisible();
+  await expect(page.locator('.tab-lane')).toHaveCount(0);
+  await openFix(page, '改音符');
+  await expect(listen(page).locator('.roll-scroll')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('照「試聽時顯示」：選了瀑布就畫瀑布', async ({ page }) => {
   await openResult(page, 'piano', { 'yt2midi.previewViews': '["fall","staff"]' });
   await expect(listen(page).locator('.fall')).toBeVisible();
