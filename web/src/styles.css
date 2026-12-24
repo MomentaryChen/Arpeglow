@@ -1365,6 +1365,9 @@ body:has(.preview.stage-full) { overflow: hidden; }
 .practice-hint { font-weight: 600; color: var(--accent-text); }
 .practice-hint-slot { visibility: hidden; font-weight: 600; }
 .practice-actions { display: inline-flex; gap: 8px; margin-left: auto; }
+/* 結束練習的按鈕上的「Esc」（escape.tsx）：有滑鼠、放得下時才顯示，手機、平板不顯示 */
+.esc-hint { display: none; margin-left: 8px; padding: 2px 6px; border: 1px solid currentColor; border-radius: 4px; font-family: inherit; font-size: 12px; line-height: 1.2; opacity: 0.75; }
+@media (hover: hover) and (pointer: fine) and (min-width: 1000px) and (min-height: 521px) { .esc-hint { display: inline-block; } }
 .practice-result { margin-bottom: 10px; padding: 14px 16px; border: 1px solid var(--ok-border); background: var(--ok-bg); }
 .practice-result-title { font-weight: 700; margin-bottom: 8px; color: var(--ok-text); }
 .practice-result dl { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0 0 12px; }

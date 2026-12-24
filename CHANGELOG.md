@@ -32,6 +32,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Esc ends practice** on `/midi`, `/tab` and `/chords/play`, during the count-in, while playing or paused, and on the piano and TAB results. It does the same as the button on the screen: 「回歌曲頁」 (back to the song), 「結束練習」 (end practice) or 「離開」 (leave).
+  - On the piano it used to open and close the pause menu; pausing stays on the pause button. On `/tab` it did nothing.
+  - Anything open on top closes first, one layer per press: a dialog, the full score, the get-ready card, 「更多設定」 (more settings), a nickname being edited, or a loop being dragged. Holding the key does not close two layers.
+  - In browser full screen, Esc leaves full screen first and practice goes on; press it again to end.
+  - With a mouse on a wide window, the buttons show a small 「Esc」.
 - **The tuner opens on the strings of your instrument.** In ukulele mode it starts on the ukulele with the high G / low G you last chose, also when the stored tuning is the guitar's, and the other way round. Opening it changes nothing that is stored, chromatic mode is kept, and switching instrument on the tuner page switches the strings. In piano mode it still opens on the last tuning used.
 - **The score on the piano home page uses the height of the window.** Tall windows, such as a tablet held upright, show three larger systems of the same demo song instead of an empty area under the bar; 「開始練習」 (start practising) stays in the first screen.
 - **Transcription, my songs, the input chooser, the full score and the practice records use line icons instead of emoji.** Button names no longer contain the symbols, and the best score in a list is announced as 「最佳成績」 (best score).
