@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **「換一首」 (change song) opens a menu of the music you can play right now**, on `/tab`, `/midi` and `/chords/play`. It slides in from the right on tablets and computers and up from the bottom on phones, over the page, so practice stays where it was when you close it (Esc, the backdrop or the close button).
+  - It is reachable before you start, while practice is paused and from the result. Opening it pauses what is playing; picking a song loads it ready to start, without sound or the microphone.
+  - `/tab` lists the demo, recently opened files and My songs, and opens files. The section that used to sit under the practice stage is gone; pinning, deleting, backups, the find and transcribe links and the notes about files are in the menu. A file can be dropped anywhere on the page.
+  - `/midi` lists the demo and My songs, opens a MIDI file and links to the full library. The back button still goes one step back after switching.
+  - `/chords/play` lists your chord sheets and the demo songs. Before, changing songs meant going back to `/chords`.
+  - A search box appears when there are more than eight songs.
 - **Try a transcription without a file of your own.** 「用範例試試」 (try an example) on `/transcribe` downloads a short clip for the current instrument and transcribes it: Ode to Joy on piano (17 s) or guitar (9 s), Twinkle Twinkle on ukulele (9 s). The clips are 110–205 kB, are downloaded only when the button is pressed, and are rendered from the site's own sounds by `web/scripts/example-audio.ts`.
 - **Correct a transcription with your own AI (advanced).** 「AI 校正」 (AI correction) on `/transcribe` suggests notes to delete and weakly heard notes to add. You see every suggestion, listen before and after, tick the ones you want and can undo.
   - **With an API key** (Claude or OpenRouter), the browser calls the AI service directly. The key never reaches our server and is forgotten on reload unless 「記住這把 key」 (remember this key) is ticked.

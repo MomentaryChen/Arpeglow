@@ -1,0 +1,84 @@
+/* 「換一首」選單（SongPicker.tsx）。顏色只用 --sc-*（scoreTokens.css）。
+   電腦、平板、手機橫放：右邊整條；手機直放：從下面升起的一張紙 */
+.song-picker {
+  position: fixed; inset: 0 0 0 auto; width: min(420px, 100vw); height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
+  background: var(--sc-paper); color: var(--sc-ink); box-shadow: -14px 0 30px -14px rgb(0 0 0 / 0.5); overflow: hidden;
+  font-family: inherit; font-size: 16px; line-height: 1.5; text-align: left;
+}
+.song-picker::backdrop { background: rgb(10 15 28 / 0.5); }
+.song-picker[open] { animation: sp-side 0.2s ease-out; }
+@keyframes sp-side { from { transform: translateX(40px); opacity: 0; } }
+@keyframes sp-up { from { transform: translateY(40px); opacity: 0; } }
+/* 選單開著時後面的頁面不跟著捲，關掉就在原來的位置 */
+html:has(.song-picker[open]) { overflow: hidden; scrollbar-gutter: auto; }
+html:has(.song-picker[open]) body { padding-right: var(--sp-gutter, 0); }
+
+.sp-in { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); }
+.sp-head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 8px calc(8px + env(safe-area-inset-right)) 4px 20px; }
+.sp-head h2, .sp-body h3, .sp-now strong { font-family: 'STIX Two Text', 'Noto Serif TC', 'Source Han Serif TC', 'Songti TC', Georgia, 'Microsoft JhengHei', serif; }
+.sp-head h2 { margin: 0; font-size: 24px; }
+.sp-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 calc(20px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) 20px; }
+.song-picker :focus-visible { outline: 3px solid var(--sc-blue); outline-offset: -3px; }
+
+.sp-now { display: grid; padding: 10px 14px 12px; background: var(--sc-inst); color: var(--sc-onhead); }
+.sp-now span, .sp-now small { font-size: 14px; }
+.sp-now strong { font-size: 20px; line-height: 1.35; overflow-wrap: anywhere; }
+
+.sp-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.sp-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; box-sizing: border-box; padding: 0 14px; cursor: pointer;
+  border: 1px solid var(--sc-rule); border-radius: 0; background: var(--sc-paper); color: var(--sc-ink); font: inherit; font-size: 15px; font-weight: 600; text-decoration: none; white-space: nowrap;
+}
+.sp-btn:hover { background: var(--sc-hl); color: var(--sc-ink); }
+.sp-btn.is-main { flex: 1 1 auto; }
+.sp-actions > small { flex: 1 0 100%; color: var(--sc-ink2); font-size: 14px; }
+
+.sp-message { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--sc-red); font-size: 15px; }
+.sp-message p { margin: 0; }
+
+.sp-filter { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 0 12px; border: 1px solid var(--sc-rule); color: var(--sc-ink2); }
+.sp-filter:focus-within { outline: 3px solid var(--sc-blue); outline-offset: 0; }
+.sp-filter input { flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; background: none; color: var(--sc-ink); font: inherit; font-size: 16px; }
+.sp-filter input:focus-visible { outline: none; }
+
+.sp-body h3 { margin: 18px 0 4px; font-size: 17px; }
+.sp-body ul { list-style: none; margin: 0; padding: 0; }
+.sp-body li { display: flex; align-items: center; border-top: 1px solid var(--sc-ghost); }
+.sp-body li:last-child { border-bottom: 1px solid var(--sc-ghost); }
+.sp-body li.is-current { background: var(--sc-hl); }
+.sp-song {
+  flex: 1; min-width: 0; min-height: 60px; display: flex; align-items: center; gap: 12px; padding: 6px 8px; cursor: pointer;
+  border: 0; border-radius: 0; background: none; color: var(--sc-ink); font: inherit; text-align: left;
+}
+.sp-song:hover { background: var(--sc-hl); }
+.sp-song[aria-disabled] { opacity: 0.55; }
+.sp-song > .icon { flex: none; color: var(--sc-inst); }
+.sp-song-text { min-width: 0; display: grid; }
+.sp-song-text b { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; font-weight: 600; line-height: 1.35; }
+.sp-song-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sc-ink2); font-size: 14px; }
+.sp-icon-btn { flex: none; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 0; background: none; color: var(--sc-ink2); cursor: pointer; }
+.sp-icon-btn:hover { background: var(--sc-hl); color: var(--sc-ink); }
+.sp-icon-btn.is-on { color: var(--sc-inst); }
+.sp-icon-btn.is-on .icon { fill: currentColor; }
+
+.sp-note { margin: 8px 0 0; color: var(--sc-ink2); font-size: 14px; line-height: 1.6; }
+.sp-note p { margin: 0; }
+.sp-foot { margin-top: 20px; color: var(--sc-ink2); font-size: 14px; line-height: 1.6; }
+.sp-foot p { margin: 8px 0 0; }
+.sp-foot-links { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* 有檔案拖到上面 */
+.song-picker.is-dropping::after {
+  content: '放開就開啟這個檔案'; position: absolute; inset: 8px; display: grid; place-items: center; border: 3px dashed var(--sc-inst); background: var(--sc-paper); font-size: 20px; font-weight: 700; pointer-events: none;
+}
+
+@media (max-width: 640px) and (orientation: portrait) {
+  .song-picker { inset: auto 0 0; width: 100%; height: auto; max-height: 85dvh; box-shadow: 0 -14px 30px -14px rgb(0 0 0 / 0.5); }
+  .song-picker[open] { display: flex; animation-name: sp-up; }
+  .sp-in { flex: 1; min-width: 0; height: auto; max-height: 85dvh; padding-top: 0; }
+  .sp-head { padding-left: 16px; }
+  .sp-body { padding-inline: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .song-picker[open] { animation: none; }
+}
