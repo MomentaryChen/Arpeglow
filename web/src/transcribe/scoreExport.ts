@@ -2,7 +2,9 @@ import { stringInstrument, type InstrumentId, type StringInstrument } from '@arp
 import type { Note } from '@arpeglow/midi-core/note'; // pragma: allowlist secret
 import { buildScore, DURATIONS, Q_PER_BEAT, quantizeNote, spell, type Measure, type ScoreEvent } from '@arpeglow/midi-core/score'; // pragma: allowlist secret
 import type { Timing } from '@arpeglow/midi-core/timing'; // pragma: allowlist secret
+import { getMessages } from '@arpeglow/midi-core/i18n';
 import { fingerNotes, type FingeredSpot } from './instrumentNotes';
+import { scoreExportMessages } from './scoreExport.messages';
 
 /**
  * 把全譜正在顯示的音符匯出成 MusicXML 3.1（score-partwise）。
@@ -29,8 +31,6 @@ const SHARP_LETTERS = [3, 0, 4, 1, 5, 2, 6];
 const FLAT_LETTERS = [6, 2, 5, 1, 4, 0, 3];
 const TYPE_OF: Record<string, string> = { w: 'whole', h: 'half', q: 'quarter', '8': 'eighth', '16': '16th' };
 
-const FALLBACK_FILENAME = 'Arpeglow-樂譜.musicxml'; // pragma: allowlist secret
-
 /** 曲名做檔名；空的、或清掉不能用在檔名的字之後變空，就用預設 */
 export function musicXmlFilename(title?: string): string {
   const base = (title ?? '')
@@ -39,7 +39,7 @@ export function musicXmlFilename(title?: string): string {
     .trim()
     .replace(/[. ]+$/g, '')
     .slice(0, 100);
-  return base ? `${base}.musicxml` : FALLBACK_FILENAME;
+  return `${base || getMessages(scoreExportMessages).untitledFile}.musicxml`;
 }
 
 /** TAB 譜表上的音：每個事件的每個音高對到哪根弦、第幾品（找不到指法的音不在裡面） */

@@ -1,6 +1,7 @@
 // 這裡刻意不 import tfjs / basic-pitch：模型在 Web Worker（transcribe.worker.ts）裡跑，
 // 主執行緒退回方案才動態 import ./inference，TranscribePage 的 chunk 因此不含 tfjs
 import type { Activations } from './postprocess';
+import { TranscribeError, type TranscribeProblem } from './transcribeError';
 
 // Note 定義在 @arpeglow/midi-core（與未來的 App 共用）；這裡轉出，既有的 import 不用改
 export type { Note } from '@arpeglow/midi-core/note';
@@ -41,10 +42,10 @@ export async function decodeOriginal(file: File, ctx: AudioContext): Promise<Aud
   try {
     original = await ctx.decodeAudioData(bytes);
   } catch {
-    throw new Error('瀏覽器無法解碼這個檔案，請改用 mp3、wav 或 m4a');
+    throw new TranscribeError({ code: 'decode' });
   }
   if (original.duration > MAX_DURATION_SEC) {
-    throw new Error(`音檔長度 ${Math.round(original.duration / 60)} 分鐘，目前上限是 ${MAX_DURATION_SEC / 60} 分鐘`);
+    throw new TranscribeError({ code: 'tooLong', minutes: Math.round(original.duration / 60), max: MAX_DURATION_SEC / 60 });
   }
   return original;
 }
@@ -75,12 +76,12 @@ export type WorkerRequest =
 
 export type WorkerResponse =
   | { type: 'loaded'; backend: string }
-  | { type: 'load-error'; message: string }
+  | { type: 'load-error'; problem: TranscribeProblem }
   | { type: 'progress'; id: number; p: number }
   /** 邊錄邊轉：已經跑完幾個窗口 */
   | { type: 'stream-progress'; id: number; windows: number }
   | { type: 'result'; id: number; raw: RawOutput }
-  | { type: 'error'; id: number; message: string }
+  | { type: 'error'; id: number; problem: TranscribeProblem }
   | { type: 'cancelled'; id: number };
 
 /** 送出取消後等 worker 回應的時間；超過就直接 terminate（cpu 後端時迴圈可能不會讓出執行緒） */
@@ -88,7 +89,7 @@ const CANCEL_GRACE_MS = 1000;
 /** worker 載入模型（含暖機）的上限；worker 內部若卡死（例如 tfjs 在 worker 裡的相容性問題）就改走主執行緒 */
 const LOAD_TIMEOUT_MS = 60_000;
 
-const abortError = () => new DOMException('已取消', 'AbortError');
+const abortError = () => new DOMException('cancelled', 'AbortError');
 
 interface Runner {
   backend: string;
@@ -126,7 +127,7 @@ class WorkerRunner implements Runner {
     const ready = new Promise<string>((resolve, reject) => {
       const timer = setTimeout(() => {
         done();
-        reject(new Error('轉譜 worker 載入逾時'));
+        reject(new TranscribeError({ code: 'workerTimeout' }));
       }, LOAD_TIMEOUT_MS);
       const done = () => {
         clearTimeout(timer);
@@ -136,14 +137,14 @@ class WorkerRunner implements Runner {
       const onMessage = (e: MessageEvent<WorkerResponse>) => {
         const msg = e.data;
         if (msg.type === 'loaded') resolve(msg.backend);
-        else if (msg.type === 'load-error') reject(new Error(msg.message));
+        else if (msg.type === 'load-error') reject(new TranscribeError(msg.problem));
         else return;
         done();
       };
       const onError = (e: ErrorEvent) => {
         e.preventDefault();
         done();
-        reject(new Error(`無法啟動轉譜 worker：${e.message || '未知錯誤'}`));
+        reject(new TranscribeError({ code: 'workerStart', detail: e.message }));
       };
       worker.addEventListener('message', onMessage);
       worker.addEventListener('error', onError);
@@ -184,7 +185,7 @@ class WorkerRunner implements Runner {
         if (msg.type === 'progress') return onProgress(msg.p);
         cleanup();
         if (msg.type === 'result') resolve(msg.raw);
-        else if (msg.type === 'error') reject(new Error(msg.message));
+        else if (msg.type === 'error') reject(new TranscribeError(msg.problem));
         else reject(abortError());
       };
       const onError = (e: ErrorEvent) => {
@@ -192,7 +193,7 @@ class WorkerRunner implements Runner {
         e.preventDefault();
         cleanup();
         if (this.worker === worker) this.terminate();
-        reject(new Error(`轉譜失敗：${e.message || 'worker 發生錯誤'}`));
+        reject(new TranscribeError({ code: 'workerCrashed', detail: e.message }));
       };
       const onAbort = () => {
         cleanup();
@@ -242,14 +243,14 @@ class WorkerRunner implements Runner {
       if (msg.type === 'progress') return;
       cleanup();
       if (msg.type === 'result') resolveResult(msg.raw);
-      else if (msg.type === 'error') rejectAll(new Error(msg.message));
+      else if (msg.type === 'error') rejectAll(new TranscribeError(msg.problem));
       else rejectAll(abortError());
     };
     const onError = (e: ErrorEvent) => {
       e.preventDefault();
       cleanup();
       if (this.worker === worker) this.terminate();
-      rejectAll(new Error(`轉譜失敗：${e.message || 'worker 發生錯誤'}`));
+      rejectAll(new TranscribeError({ code: 'workerCrashed', detail: e.message }));
     };
     worker.addEventListener('message', onMessage);
     worker.addEventListener('error', onError);
@@ -469,7 +470,7 @@ export class ModelStream {
     try {
       const s = await Promise.race([this.opened, abortPromise(signal)]);
       if (signal.aborted) throw abortError();
-      if (!s || this.failed) throw new Error('邊錄邊轉失敗');
+      if (!s || this.failed) throw new Error('live transcription failed');
       this.closed = true;
       return await Promise.race([s.finish(nSamples), abortPromise(signal)]);
     } finally {

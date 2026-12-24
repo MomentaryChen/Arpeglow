@@ -39,12 +39,6 @@ export const DEFAULT_PARAMS: NoteParams = {
   suppressHarmonics: SUPPRESS_HARMONICS_DEFAULT,
 };
 
-export const SOURCE_LABELS: Record<SourceInstrument, string> = {
-  piano: '鋼琴',
-  guitar: '吉他',
-  other: '其他（人聲、混合）',
-};
-
 /**
  * 吉他的泛音抑制（未用真實吉他錄音量測，需要再調）。
  *
