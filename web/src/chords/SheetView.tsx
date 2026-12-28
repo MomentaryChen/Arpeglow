@@ -2,6 +2,8 @@
 import { memo, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { ChordEvent, ChordSheet, Segment, SheetLine } from '@arpeglow/midi-core/chordSheet';
 import type { Loop } from '@arpeglow/midi-core/playAlong';
+import { useMessages } from '../i18n';
+import { bigStageMessages } from './bigStage.messages';
 import type { TimingVerdict } from './listenTiming';
 import { pencilLoop, VerdictMark } from './marks';
 
@@ -24,6 +26,7 @@ function lineText(line: SheetLine): string {
 }
 
 export const SheetView = memo(function SheetView({ sheet, events, activeLine, activeSegment, loop, verdicts, weak, onLine }: SheetViewProps) {
+  const t = useMessages(bigStageMessages);
   const byPlace = new Map(events.map((e, i) => [`${e.line}:${e.segment}`, i]));
   const chord = (line: number, k: number, s: Segment) => {
     const i = byPlace.get(`${line}:${k}`);
@@ -35,7 +38,7 @@ export const SheetView = memo(function SheetView({ sheet, events, activeLine, ac
         className={`cp-chord${s.invalid ? ' is-invalid' : ''}${line === activeLine && k === activeSegment ? ' is-now' : ''}${looped ? ' is-loop' : ''}`}
         data-ev={i}
       >
-        <span className="cp-chord-name">{s.chord ?? ' '}{s.beats !== undefined && <small className="cp-chord-beats">{s.beats} 拍</small>}</span>
+        <span className="cp-chord-name">{s.chord ?? ' '}{s.beats !== undefined && <small className="cp-chord-beats">{t.chordBeats(s.beats)}</small>}</span>
         {v && <VerdictMark verdict={v} />}
       </span>
     );
@@ -49,7 +52,7 @@ export const SheetView = memo(function SheetView({ sheet, events, activeLine, ac
       case 'blank':
         return <div key={i} className="cp-blank" />;
       case 'beats':
-        return <div key={i} className="cp-beats-mark">以下每個和弦 {line.beats} 拍</div>;
+        return <div key={i} className="cp-beats-mark">{t.beatsFromHere(line.beats)}</div>;
       case 'lyrics':
       case 'bars': {
         const hasChord = line.segments.some((s) => s.chord !== undefined && !s.invalid);
@@ -64,7 +67,7 @@ export const SheetView = memo(function SheetView({ sheet, events, activeLine, ac
               ))
             : bars(line.segments, (k, s) => chord(i, k, s));
         return hasChord && onLine ? (
-          <button key={i} type="button" data-line={i} className={cls} onClick={() => onLine(i)} title="從這一行開始">
+          <button key={i} type="button" data-line={i} className={cls} onClick={() => onLine(i)} title={t.startHere}>
             {body}
           </button>
         ) : (
@@ -115,6 +118,7 @@ interface Loop2 {
 
 /** 紅鉛筆：圈住「前一個和弦 → 沒對上的和弦」；換行時只圈沒對上的那個。位置量出來的，紙變寬變窄都跟著 */
 function RedLoops({ events, weak }: { events: readonly ChordEvent[]; weak: readonly number[] }) {
+  const t = useMessages(bigStageMessages);
   const svg = useRef<SVGSVGElement>(null);
   const [state, setState] = useState<{ w: number; h: number; loops: Loop2[] }>({ w: 0, h: 0, loops: [] });
   useLayoutEffect(() => {
@@ -144,7 +148,7 @@ function RedLoops({ events, weak }: { events: readonly ChordEvent[]; weak: reado
     return () => ro.disconnect();
   }, [events, weak]);
   return (
-    <svg ref={svg} className="cp-red" width={state.w} height={state.h} role="img" aria-label="圈起來的地方要多練">
+    <svg ref={svg} className="cp-red" width={state.w} height={state.h} role="img" aria-label={t.circled}>
       {state.loops.map((l, i) => {
         const x = Math.min(state.w - 70, Math.max(0, l.cx + l.rx * 0.2));
         return (
@@ -152,7 +156,7 @@ function RedLoops({ events, weak }: { events: readonly ChordEvent[]; weak: reado
             <path d={pencilLoop(l.cx, l.cy, l.rx, l.ry, l.event + 21)} />
             {i === 0 && (
               <text x={x} y={Math.max(14, l.cy - l.ry - 5)}>
-                練這裡
+                {t.practiseHere}
               </text>
             )}
           </g>
