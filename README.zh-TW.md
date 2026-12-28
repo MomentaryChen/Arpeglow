@@ -92,15 +92,15 @@ pnpm dev        # 同時啟動 server (http://localhost:8787) 與 web (http://lo
 | `pnpm db:up` / `pnpm db:down` | 啟動或停止本機開發用的 PostgreSQL |
 | `pnpm db:psql` | 進入資料庫的 psql |
 | `pnpm test` | 執行全部測試（共用套件、後端與前端），不需要 YouTube API key 或資料庫 |
-| `pnpm lint` | 用 ESLint 檢查 `web`、`server`、`mobile` 與共用套件（`eslint.config.js`）。只有正確性規則，不管排版；錯誤會讓 CI 失敗，`react-hooks/exhaustive-deps` 只是警告。還沒放進文字目錄的介面文字只列各區的數目 |
-| `pnpm lint:i18n <路徑>` | 列出還要搬進文字目錄的是哪幾行（[docs/i18n.md](docs/i18n.md)） |
+| `pnpm lint` | 用 ESLint 檢查 `web`、`server`、`mobile` 與共用套件（`eslint.config.js`）。只有正確性規則，不管排版；錯誤會讓 CI 失敗，`react-hooks/exhaustive-deps` 只是警告。沒放進文字目錄的中文字算錯誤 |
+| `pnpm lint:i18n <路徑>` | 只檢查某個路徑，例如找出要搬進文字目錄的字（[docs/i18n.md](docs/i18n.md)） |
 | `pnpm --filter ./packages/midi-core test` / `pnpm --filter ./server test` / `pnpm --filter ./web test` | 只執行共用套件、後端或前端測試 |
 
 ### 介面語言
 
-介面正在從繁體中文翻成英文。目前導覽列、頁尾與調音器有兩種語言。全部頁面翻完之前，大家看到的都是中文；網址加 `?lang=en` 可以在那個分頁預覽英文（`?lang=zh-TW` 換回來）。`web/src/i18n/rollout.ts` 的 `LOCALE_ROLLOUT` 打開後，才會照瀏覽器的語言顯示，並在頁尾出現語言選單。
+介面用繁體中文寫，並翻成英文：網站、管理後台與[手機 App](mobile/README.md#interface-languages) 都翻好了。**英文還沒有開放**，因為譯文還沒校閱，所以不管瀏覽器是什麼語言，大家看到的都是中文。要在網站預覽英文，網址加 `?lang=en`，到關掉分頁為止（`?lang=zh-TW` 換回來）。`web/src/i18n/rollout.ts` 的 `LOCALE_ROLLOUT` 打開後，才會照瀏覽器的語言顯示，並在頁尾出現語言選單；手機 App 有自己的開關。曲名、歌詞等內容不翻譯。
 
-文字放在程式旁邊、有型別的文字目錄（`messages.zh-TW.ts`、`messages.en.ts`），少翻一句就過不了型別檢查；使用者只下載自己的語言。怎麼寫文字、怎麼找出沒翻譯的、怎麼加一種語言見 [docs/i18n.md](docs/i18n.md)，用詞見 [docs/i18n-glossary.md](docs/i18n-glossary.md)（都是英文）。
+文字放在程式旁邊、有型別的文字目錄（`messages.zh-TW.ts`、`messages.en.ts`），少翻一句就過不了型別檢查；使用者只下載自己的語言。怎麼寫文字、怎麼找出沒翻譯的、怎麼加一種語言，以及開放英文之前要檢查什麼，見 [docs/i18n.md](docs/i18n.md)，用詞見 [docs/i18n-glossary.md](docs/i18n-glossary.md)（都是英文）。
 
 ### 端對端 UI 測試（Playwright）
 
