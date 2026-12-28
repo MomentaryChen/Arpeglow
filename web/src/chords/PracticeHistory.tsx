@@ -4,7 +4,8 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { useCloudSynced } from '../sync/status';
-import { formatEdited } from '@arpeglow/midi-core/sheetText';
+import { useMessages } from '../i18n';
+import { agoText, practiceHistoryMessages } from './practiceHistory.messages';
 import {
   notifyPracticeChange,
   onPracticeChange,
@@ -47,14 +48,9 @@ export function useSessions(): { store: PracticeStore | null; sessions: Practice
   return { store, sessions };
 }
 
-function duration(sec: number): string {
-  const m = Math.floor(sec / 60);
-  const s = Math.round(sec % 60);
-  return m ? `${m} 分 ${s} 秒` : `${s} 秒`;
-}
-
 /** 跟彈頁：這首最近幾次練習，可以逐筆刪除 */
 export function PracticeHistory({ source }: { source: { sheetId?: string; demoId?: string } }) {
+  const t = useMessages(practiceHistoryMessages);
   const { store, sessions } = useSessions();
   const key = sourceKey(source);
   const mine = (sessions ?? []).filter((s) => sourceKey(s) === key);
@@ -67,28 +63,29 @@ export function PracticeHistory({ source }: { source: { sheetId?: string; demoId
   return (
     <section className="cp-history" aria-labelledby="cp-history-title" data-testid="cp-history">
       <h2 id="cp-history-title">
-        最近練習
-        {best !== undefined && <small>最佳：換和弦 {best}% 準</small>}
+        {t.recent}
+        {best !== undefined && <small>{t.best(best)}</small>}
       </h2>
       <ul>
         {mine.slice(0, HISTORY_LIMIT).map((s) => (
           <li key={s.id} data-testid="cp-history-item">
-            <span className="cp-history-when">{formatEdited(s.startedAt)}</span>
+            <span className="cp-history-when">{agoText(s.startedAt)}</span>
             <span className="cp-history-info">
-              {duration(s.durationSec)}・{s.tempo} BPM
-              {s.onTimePct !== undefined
-                ? `・準 ${s.onTimePct}%（準 ${s.onTime}、早 ${s.early}、晚 ${s.late}）`
-                : s.mic
-                  ? '・判斷到的換和弦太少（或還沒校準），沒有算準確率'
-                  : '・沒開麥克風'}
+              {t.session({
+                min: Math.floor(s.durationSec / 60),
+                sec: Math.round(s.durationSec % 60),
+                tempo: s.tempo,
+                mic: s.mic,
+                judged: s.onTimePct === undefined ? null : { pct: s.onTimePct, onTime: s.onTime, early: s.early, late: s.late },
+              })}
             </span>
-            <button type="button" className="btn" onClick={() => void remove(s.id)} aria-label={`刪除 ${formatEdited(s.startedAt)} 的練習紀錄`}>
-              刪除
+            <button type="button" className="btn" onClick={() => void remove(s.id)} aria-label={t.removeLabel(agoText(s.startedAt))}>
+              {t.remove}
             </button>
           </li>
         ))}
       </ul>
-      {!store.persistent && <p className="cp-listen-note">這個瀏覽器不能把紀錄存在裝置上（可能是隱私模式），重新整理後就會不見。</p>}
+      {!store.persistent && <p className="cp-listen-note">{t.notPersistent}</p>}
     </section>
   );
 }
@@ -100,34 +97,32 @@ export function usePracticeSummaries(): Map<string, SourceSummary> | null {
 }
 
 export function PracticeLine({ summary }: { summary: SourceSummary | undefined }) {
+  const t = useMessages(practiceHistoryMessages);
   if (!summary) return null;
   return (
     <span className="practice-line" data-testid="practice-line">
-      上次練習 {formatEdited(summary.lastAt)}
-      {summary.bestOnTimePct !== undefined ? `・換和弦最佳 ${summary.bestOnTimePct}% 準` : ''}
+      {t.lastPractice(agoText(summary.lastAt), summary.bestOnTimePct)}
     </span>
   );
 }
 
 /** 和弦練習首頁最下面：紀錄筆數與「清除全部」 */
 export function PracticeRecordsFooter() {
+  const t = useMessages(practiceHistoryMessages);
   const { store, sessions } = useSessions();
   const synced = useCloudSynced();
   if (!store || !sessions || !sessions.length) return null;
   const clear = async () => {
-    const ask = synced
-      ? `要清除全部 ${sessions.length} 筆和弦練習紀錄嗎？帳號裡同步的紀錄也會一起刪除，清除後不能復原。`
-      : `要清除這台裝置上全部 ${sessions.length} 筆和弦練習紀錄嗎？清除後不能復原。`;
-    if (!confirm(ask)) return;
+    if (!confirm(t.clearAsk(sessions.length, synced))) return;
     await store.clear();
     notifyPracticeChange();
   };
   return (
-    <section className="practice-records" aria-label="練習紀錄" data-testid="practice-records">
+    <section className="practice-records" aria-label={t.records} data-testid="practice-records">
       <p>
-        這台裝置上有 {sessions.length} 筆和弦練習紀錄{synced ? '（私人同步到你的帳號，只有你看得到）' : '（只存在這個瀏覽器，不會上傳）'}。
+        {t.recordCount(sessions.length, synced)}
         <button type="button" className="btn danger" onClick={() => void clear()} data-testid="practice-clear">
-          清除全部
+          {t.clearAll}
         </button>
       </p>
     </section>
