@@ -152,22 +152,22 @@ describe('sectionLabel', () => {
     const states = new Array<SlotState>(32).fill('pending');
     for (let i = 0; i < 8; i++) states[i] = i === 5 ? 'missed' : 'lit';
     const t = lay(states, 1);
-    assert.deepEqual(sectionLabel(t.sections[0], 4, true), { title: '第 1 段', note: '7／8' });
-    assert.deepEqual(sectionLabel(t.sections[1], 4, true), { title: '第 2 段（共 4 段）', note: '正在彈' });
-    assert.deepEqual(sectionLabel(t.sections[2], 4, true), { title: '第 3 段', note: null });
+    assert.deepEqual(sectionLabel(t.sections[0], true), { kind: 'done', params: { n: 1, lit: 7, tried: 8 } });
+    assert.deepEqual(sectionLabel(t.sections[1], true), { kind: 'current', params: { n: 2, practicing: true } });
+    assert.deepEqual(sectionLabel(t.sections[2], true), { kind: 'plain', params: { n: 3 } });
   });
 
   test('只是播放、或拖過去沒練到的段：不寫數字（不是 0／8）', () => {
     const t = lay(new Array<SlotState>(32).fill('pending'), 2);
-    assert.equal(sectionLabel(t.sections[0], 4, false).note, null);
-    assert.equal(sectionLabel(t.sections[1], 4, true).note, null);
-    assert.equal(sectionLabel(t.sections[2], 4, false).note, '正在播');
+    assert.equal(sectionLabel(t.sections[0], false).kind, 'plain');
+    assert.equal(sectionLabel(t.sections[1], true).kind, 'plain');
+    assert.deepEqual(sectionLabel(t.sections[2], false), { kind: 'current', params: { n: 3, practicing: false } });
   });
 
   test('從段落中間開始練：分母只算練到的組', () => {
     const states = new Array<SlotState>(32).fill('pending');
     for (let i = 3; i < 8; i++) states[i] = 'lit';
-    assert.equal(sectionLabel(lay(states, 1).sections[0], 4, true).note, '5／5');
+    assert.deepEqual(sectionLabel(lay(states, 1).sections[0], true), { kind: 'done', params: { n: 1, lit: 5, tried: 5 } });
   });
 });
 
