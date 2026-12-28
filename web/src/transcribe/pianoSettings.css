@@ -143,7 +143,9 @@
   .pf-pause-go, .pf-pause-hand { grid-column: 1 / -1; }
   .pf-pause-go { margin: 0; }
   .pf-page .pf-pause .pf-main { flex: 1; min-height: 60px; padding: 0 12px; }
-  .pf-pause-more { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .pf-pause-more { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+  /* 英文的字比較長：格子等寬，放不下就換行 */
+  .pf-page .pf-pause-more .pf-btn { padding: 0 10px; line-height: 1.3; white-space: normal; }
   .pf-page .pf-pause .pf-pause-loop { padding: 0 6px; font-size: 15px; white-space: normal; line-height: 1.3; word-break: keep-all; text-wrap: balance; }
   .pf-pause .pf-stepper b { min-width: 0; }
 }

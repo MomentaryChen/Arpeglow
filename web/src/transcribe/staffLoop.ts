@@ -79,5 +79,3 @@ export function edgeScrollSpeed(x: number, startX: number, left: number, right: 
   if (x < left + EDGE_ZONE && x < startX) return -speed(left + EDGE_ZONE - x);
   return 0;
 }
-
-export const spanText = (s: BarSpan) => (s.first === s.last ? `第 ${s.first + 1} 小節` : `第 ${s.first + 1}–${s.last + 1} 小節`);

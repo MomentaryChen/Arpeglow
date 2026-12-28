@@ -9,6 +9,7 @@
 import type { AccessLike, InputLike, OutputLike } from '@arpeglow/midi-core/midiDevice';
 
 export function requestMockMidiAccess(): Promise<AccessLike> {
+  // eslint-disable-next-line arpeglow/han-text -- 開發用假裝置的名稱（資料）
   const input: InputLike = { id: 'mock-in', name: '模擬鋼琴（開發用）', state: 'connected', type: 'input', onmidimessage: null };
   const sent: { data: number[]; timestamp?: number }[] = [];
   const mock = {
@@ -31,6 +32,7 @@ export function requestMockMidiAccess(): Promise<AccessLike> {
   };
   const output: OutputLike = {
     id: 'mock-out',
+    // eslint-disable-next-line arpeglow/han-text -- 開發用假裝置的名稱（資料）
     name: '模擬音源（開發用）',
     state: 'connected',
     type: 'output',
