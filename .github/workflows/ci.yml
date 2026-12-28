@@ -27,12 +27,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
         with:
           # 版本取自根目錄 package.json 的 packageManager；standalone 自帶 Node，不受 runner 預設 Node 版本影響
           standalone: true
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -58,12 +58,12 @@ jobs:
       matrix:
         shard: [1, 2]
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
         with:
           # 版本取自根目錄 package.json 的 packageManager；standalone 自帶 Node，不受 runner 預設 Node 版本影響
           standalone: true
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -72,7 +72,7 @@ jobs:
       - id: playwright
         run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
         working-directory: web
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         id: playwright-cache
         with:
           path: ~/.cache/ms-playwright
@@ -91,7 +91,7 @@ jobs:
       # 離線與安裝：service worker 只有正式 build 才有，所以要先 build，再用真的後端送（不需要資料庫）
       - if: matrix.shard == 1
         run: pnpm build && pnpm --filter ./web test:e2e:pwa
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-report-${{ matrix.shard }}
@@ -123,12 +123,12 @@ jobs:
     env:
       TEST_DATABASE_URL: postgres://yt2midi:yt2midi@localhost:5432/yt2midi
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
         with:
           # 版本取自根目錄 package.json 的 packageManager；standalone 自帶 Node，不受 runner 預設 Node 版本影響
           standalone: true
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -138,7 +138,7 @@ jobs:
       - id: playwright
         run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
         working-directory: web
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         id: playwright-cache
         with:
           path: ~/.cache/ms-playwright
@@ -151,7 +151,7 @@ jobs:
         working-directory: web
       # 無視窗；Playwright 自己開 API 伺服器（AUTH_STUB=1）與 Vite，見 web/playwright.account.config.ts
       - run: pnpm --filter ./web test:e2e:account
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-report-account
@@ -165,6 +165,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # 只確認映像檔建得起來，不推送
       - run: docker build -f infra/Dockerfile -t yt2midi:ci .
