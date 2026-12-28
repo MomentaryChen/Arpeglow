@@ -21,11 +21,12 @@ test('字型還在下載：不畫譜；到了才畫，而且量到的是音樂�
   await mockPianoApi(page);
   await startAsPiano(page);
   await page.goto('/midi');
-  await expect(page.getByTestId('continue-song')).toContainText('歡樂頌');
+  // 開發伺服器第一次載入要現編，比較久
+  await expect(page.getByTestId('continue-song')).toContainText('歡樂頌', { timeout: 20_000 });
   expect(requests).toBe(0);
 
   await page.getByTestId('continue-song').click();
-  await expect.poll(() => requests).toBe(1);
+  await expect.poll(() => requests, { timeout: 20_000 }).toBe(1);
   await expect(page.locator('.staff-loading')).toBeVisible();
   await expect(page.locator('.vf-stavenote')).toHaveCount(0);
 
@@ -43,7 +44,7 @@ test('字型載不到：顯示說明和重新載入；恢復後重新載入就�
   await startAsPiano(page);
   await page.goto('/drills?d=notes&l=treble');
   const notice = page.getByRole('alert').filter({ hasText: '網站有新版本' });
-  await expect(notice).toBeVisible();
+  await expect(notice).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('.note-staff')).toHaveCount(0);
 
   await page.unroute(FONT);
