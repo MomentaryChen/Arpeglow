@@ -211,7 +211,8 @@ test.describe('英文', () => {
       for (const [pitch, name] of [[60, 'C4'], [62, 'D4'], [64, 'E4'], [67, 'G4']] as const) await playWhenAsked(page, pitch, name);
       await expect(result(page)).toContainText('Practice complete');
       await expect(result(page)).toContainText('4 / 4 steps');
-      await fits('練完', '.practice-result');
+      // 下面的歷史表格（.practice-record）是另一組的元件，存完才載入，不在這裡量
+      for (const root of ['.practice-result > dl', '.practice-again']) await fits('練完', root);
     });
   }
 });

@@ -46,7 +46,8 @@
 .pf-dialog .input-option { padding: 16px; border-color: var(--sc-rule); border-radius: 0; background: none; }
 .pf-dialog .input-option.current { border: 2px solid var(--sc-inst); padding: 15px; }
 .pf-dialog .input-option h3 { font-size: 17px; }
-.pf-dialog .input-option .btn { margin-top: auto; }
+/* 英文的按鈕比較長：卡片窄時換行，不要撐出去 */
+.pf-dialog .input-option .btn { max-width: 100%; margin-top: auto; padding-block: 6px; white-space: normal; }
 
 /* 整頁練習：蓋住整個視窗，頁面不捲動 */
 html:has(.pf-stage) { overflow: hidden; scrollbar-gutter: auto; }
