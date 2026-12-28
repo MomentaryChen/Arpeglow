@@ -1,32 +1,30 @@
 /**
  * 吉他入門課程：兩個和弦、每拍往下刷 → Em、Am、G、C、D 五個和弦與華爾滋刷法；接著是三首開放把位的單音 TAB。
- * 編曲是本站自己寫的，規則見 course.ts。和弦譜語法見 chordSheet.ts。
+ * 編曲是本站自己寫的，規則見 course.ts；曲名等文字在 courseLessons.messages.*。和弦譜語法見 chordSheet.ts。
  */
-import type { ChordLesson, Lesson, NotesLesson } from './course';
+import type { Lesson } from './course';
+import { chordLesson, notesLesson } from './courseText';
 
-const chords = (l: Omit<ChordLesson, 'instrument' | 'kind'>): ChordLesson => ({ instrument: 'guitar', kind: 'chords', ...l });
-const tab = (l: Omit<NotesLesson, 'instrument' | 'kind'>): NotesLesson => ({ instrument: 'guitar', kind: 'tab', ...l });
+const chords = (l: Omit<Parameters<typeof chordLesson>[0], 'instrument' | 'kind'>) => chordLesson({ instrument: 'guitar', kind: 'chords', ...l });
+const tab = (l: Omit<Parameters<typeof notesLesson>[0], 'instrument' | 'kind'>) => notesLesson({ instrument: 'guitar', kind: 'tab', ...l });
 
 export const GUITAR_COURSE: readonly Lesson[] = [
   chords({
     id: 'guitar-drunken-sailor',
-    title: '醉水手 Drunken Sailor',
-    teaches: '兩個和弦 Em、D，每拍往下刷一下，大多兩小節才換一次',
-    source: '英國與愛爾蘭傳統水手歌（19 世紀初）',
     chords: ['Em', 'D'],
     strum: 'down',
-    sheet: `{title: 醉水手 Drunken Sailor}
+    sheet: `{title}
 {key: Em}
 {tempo: 84}
 {time: 4/4}
 
-主歌：
+{verse}
 [Em]What shall we do with a [Em]drunken sailor,
 [D]what shall we do with a [D]drunken sailor,
 [Em]what shall we do with a [Em]drunken sailor,
 [D]early in the [Em]morning?
 
-副歌：
+{chorus}
 [Em]Way, hey, and [Em]up she rises,
 [D]way, hey, and [D]up she rises,
 [Em]way, hey, and [Em]up she rises,
@@ -34,12 +32,9 @@ export const GUITAR_COURSE: readonly Lesson[] = [
   }),
   chords({
     id: 'guitar-london-bridge',
-    title: '倫敦鐵橋 London Bridge',
-    teaches: '新和弦 G，和 D 互換，每小節都可能要換',
-    source: '英國傳統童謠（18 世紀）',
     chords: ['G', 'D'],
     strum: 'down',
-    sheet: `{title: 倫敦鐵橋 London Bridge}
+    sheet: `{title}
 {key: G}
 {tempo: 80}
 {time: 4/4}
@@ -56,12 +51,9 @@ export const GUITAR_COURSE: readonly Lesson[] = [
   }),
   chords({
     id: 'guitar-silent-night',
-    title: '平安夜 Silent Night',
-    teaches: '新和弦 C，三拍子慢慢刷',
-    source: 'Franz Xaver Gruber（1787–1863）曲，1818 年；英文詞 John Freeman Young（1820–1885）',
     chords: ['G', 'D', 'C'],
     strum: 'down',
-    sheet: `{title: 平安夜 Silent Night}
+    sheet: `{title}
 {key: G}
 {tempo: 92}
 {time: 3/4}
@@ -76,12 +68,9 @@ export const GUITAR_COURSE: readonly Lesson[] = [
   }),
   chords({
     id: 'guitar-red-river-valley',
-    title: '紅河谷 Red River Valley',
-    teaches: 'G、C、D 加上「民謠」刷法：下、下上、上下上',
-    source: '北美傳統民謠（19 世紀）',
     chords: ['G', 'D', 'C'],
     strum: 'folk',
-    sheet: `{title: 紅河谷 Red River Valley}
+    sheet: `{title}
 {key: G}
 {tempo: 84}
 {time: 4/4}
@@ -93,24 +82,21 @@ that has [D]brightened our [D]pathway a-[G:8]while.`,
   }),
   chords({
     id: 'guitar-wayfaring-stranger',
-    title: '流浪的異鄉人 Wayfaring Stranger',
-    teaches: '新和弦 Am，五個和弦都用上，換成華爾滋刷法',
-    source: '美國傳統民謠（19 世紀）',
     chords: ['Em', 'Am', 'C', 'G', 'D'],
     strum: 'waltz',
-    sheet: `{title: 流浪的異鄉人 Wayfaring Stranger}
+    sheet: `{title}
 {key: Em}
 {tempo: 96}
 {time: 3/4}
 {beats: 6}
 
-主歌：
+{verse}
 I am a [Em]poor way-[Em]faring stranger,
 while journeying [Am]through this world of [Em]woe,
 yet there's no [Em]sickness, toil nor [Em]danger
 in that bright [Am]land to which I [Em]go.
 
-副歌：
+{chorus}
 I'm going [C]there to see my [G]father,
 I'm going [C]there no more to [D]roam;
 I'm only [Em]going over [Em]Jordan,
@@ -118,9 +104,6 @@ I'm only [Am]going over [Em]home.`,
   }),
   tab({
     id: 'guitar-tab-frere-jacques',
-    title: '兩隻老虎 Frère Jacques',
-    teaches: '第一首單音旋律：1 到 4 弦，前三格就夠',
-    source: '法國傳統輪唱曲（18 世紀）',
     bpm: 80,
     beatsPerBar: 4,
     fifths: 1,
@@ -129,9 +112,6 @@ I'm only [Am]going over [Em]home.`,
   }),
   tab({
     id: 'guitar-tab-brahms-lullaby',
-    title: '布拉姆斯搖籃曲 Wiegenlied',
-    teaches: '三拍子的長旋律，跨到 1 弦第 3 格',
-    source: 'Johannes Brahms（1833–1897），作品 49 之 4，1868 年',
     bpm: 76,
     beatsPerBar: 3,
     fifths: 1,
@@ -144,9 +124,6 @@ I'm only [Am]going over [Em]home.`,
   }),
   tab({
     id: 'guitar-tab-greensleeves',
-    title: '綠袖子 Greensleeves',
-    teaches: '附點節奏與小調的升記號，低到 4 弦第 2 格',
-    source: '英國傳統民謠（16 世紀）',
     bpm: 96,
     beatsPerBar: 3,
     fifths: 0,
