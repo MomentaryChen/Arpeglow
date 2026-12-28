@@ -19,11 +19,35 @@ const SONG = 'Etude in C';
 /** 進步曲線的選單：沒有分手或練法的曲子只有曲名 */
 const ALLOW = [/^Etude in C$/, /^Bossa Tune$/, /^Mia$/];
 
+/**
+ * 換成比較寬的字型（CI 的 Linux、有些手機的字比 Windows 寬），量整頁有沒有橫向捲動，以及 root 裡有沒有東西超出 root。
+ * 對照圖本來就在自己的框裡捲動；趨勢圖的提示是浮在上面的
+ */
+async function tooWide(page: Page, root: string): Promise<string[]> {
+  const style = await page.addStyleTag({ content: '* { font-family: Verdana, "DejaVu Sans", sans-serif !important; }' });
+  const found = await page.evaluate(async (root) => {
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const doc = document.documentElement;
+    const out = doc.scrollWidth > doc.clientWidth ? [`page +${doc.scrollWidth - doc.clientWidth}`] : [];
+    for (const top of document.querySelectorAll(root)) {
+      const { right } = top.getBoundingClientRect();
+      for (const el of top.querySelectorAll('*')) {
+        if (el.closest('.take-scroll, .trend-tip, .pc-tip, svg, option, .sr-only') || !el.checkVisibility()) continue;
+        const over = el.getBoundingClientRect().right - right;
+        if (over > 1) out.push(`${el.tagName.toLowerCase()}.${el.getAttribute('class') ?? ''} +${Math.round(over)}: ${el.textContent!.slice(0, 40)}`);
+      }
+    }
+    return out;
+  }, root);
+  await style.evaluate((el) => (el as Element).remove());
+  return found;
+}
+
 function checker(page: Page, lang: Lang): Check {
   return async (state, root = '.practice-log') => {
     const text = await unmarkedText(page, { root, skip: SKIP, allow: ALLOW });
     expect(lang === 'pseudo' ? text : text.filter((s) => /\p{Script=Han}|[，。、；：（）「」／]/u.test(s)), state).toEqual([]);
-    if (lang === 'en') expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${state}：橫向捲動`).toBeLessThanOrEqual(0);
+    if (lang === 'en') expect(await tooWide(page, root), `${state}：太寬`).toEqual([]);
   };
 }
 
