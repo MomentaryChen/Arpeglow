@@ -47,7 +47,6 @@ const en: Catalog<typeof zh> = {
   copy: 'Copy',
   copied: 'Copied',
   copyManually: 'Copy it by hand',
-  time: (d) => d.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
   // 只有日期沒有時間，用 UTC 才不會因為時區差一天
   chartDay: (iso) => new Date(`${iso}T00:00:00Z`).toLocaleString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }),
   typeToConfirm: (phrase) => ['Type “', phrase, '” to confirm'],

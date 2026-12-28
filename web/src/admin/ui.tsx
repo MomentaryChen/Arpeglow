@@ -3,7 +3,7 @@ import { getLocale, getMessages, rich, useMessages } from '../i18n';
 import { adminMessages } from './messages';
 import { DEFAULT_LOCALE } from '@arpeglow/midi-core/i18n';
 import { codeText } from '../codeText';
-import { formatNumber } from '../format';
+import { formatDateTime24, formatNumber } from '../format';
 import { AdminApiError } from './api';
 import { tabMeta, type Tab } from './nav';
 
@@ -32,7 +32,7 @@ export function fmtTime(iso: string | null | undefined): string {
   if (!iso) return '—';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return String(iso);
-  return getMessages(adminMessages).time(d);
+  return formatDateTime24(d); // 後台一律 24 小時制
 }
 
 /** 複製到剪貼簿；非安全環境（http + 非 localhost）時改用 execCommand */
