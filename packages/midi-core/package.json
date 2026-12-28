@@ -16,7 +16,7 @@
     "@tonejs/midi": "^2.0.28"
   },
   "devDependencies": {
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "^5.7.0"
   }
 }

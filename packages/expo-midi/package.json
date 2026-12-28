@@ -28,7 +28,7 @@
   ],
   "devDependencies": {
     "@arpeglow/midi-core": "workspace:*",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "^5.7.0"
   },
   "peerDependencies": {
