@@ -6,6 +6,8 @@
  *
  * - 課程的 id 會出現在網址（?lesson=<id>）、進度（courseProgress.ts）與和弦跟彈的練習紀錄裡，不要改。
  * - 音符課程的內容也不要改：檔案的雜湊是練習成績的 key（course.test.ts 有釘住），改了舊成績就對不上。
+ * - 給人看的文字（曲名、學什麼、來源、段落名稱）在 courseLessons.messages.*，可以翻譯、可以改。
+ *   雜湊用的曲名是另一份（courseFileTitles.ts），換語言時檔案內容不變。
  */
 import { GUITAR_COURSE } from './courseGuitar';
 import { PIANO_COURSE } from './coursePiano';
@@ -16,6 +18,7 @@ export type CourseInstrument = 'piano' | 'guitar' | 'ukulele';
 interface LessonBase {
   id: string;
   instrument: CourseInstrument;
+  /** 曲名。跟 teaches、source 一樣照目前的語言（courseText.ts）；MIDI 檔裡的曲名不是這個 */
   title: string;
   /** 這一課學什麼（一行） */
   teaches: string;
@@ -46,7 +49,7 @@ export interface ChordLesson extends LessonBase {
   chords: readonly string[];
   /** 建議的刷法（playAlong.ts 的 strumPatterns 的 id） */
   strum: string;
-  /** 和弦譜原文 */
+  /** 和弦譜原文；段落名稱照目前的語言，和弦與歌詞每種語言都一樣 */
   sheet: string;
 }
 

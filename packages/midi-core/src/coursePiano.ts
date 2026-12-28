@@ -1,7 +1,8 @@
-/** 鋼琴入門課程：右手五指位置 → 左手 → 兩手輪流 → 兩手合奏。編曲是本站自己寫的，規則見 course.ts */
+/** 鋼琴入門課程：右手五指位置 → 左手 → 兩手輪流 → 兩手合奏。編曲是本站自己寫的，規則見 course.ts；曲名等文字在 courseLessons.messages.* */
 import type { NotesLesson } from './course';
+import { notesLesson } from './courseText';
 
-const lesson = (l: Omit<NotesLesson, 'instrument' | 'kind'>): NotesLesson => ({ instrument: 'piano', kind: 'piano', ...l });
+const lesson = (l: Omit<Parameters<typeof notesLesson>[0], 'instrument' | 'kind'>) => notesLesson({ instrument: 'piano', kind: 'piano', ...l });
 const bars = (...lines: string[]) => lines.join(' | ');
 
 const MARY = 'E4:1 D4:1 C4:1 D4:1 | E4:1 E4:1 E4:2 | D4:1 D4:1 D4:2 | E4:1 G4:1 G4:2 | E4:1 D4:1 C4:1 D4:1 | E4:1 E4:1 E4:1 E4:1 | D4:1 D4:1 E4:1 D4:1 | C4:4';
@@ -25,9 +26,6 @@ const WALTZ_D = 'D3:1 F#3+A3:1 F#3+A3:1';
 export const PIANO_COURSE: readonly NotesLesson[] = [
   lesson({
     id: 'piano-hot-cross-buns',
-    title: '熱十字麵包 Hot Cross Buns',
-    teaches: '右手三個音：Do、Re、Mi，用大拇指、食指、中指',
-    source: '英國傳統童謠（18 世紀街頭叫賣歌）',
     bpm: 72,
     beatsPerBar: 4,
     fifths: 0,
@@ -38,9 +36,6 @@ export const PIANO_COURSE: readonly NotesLesson[] = [
   }),
   lesson({
     id: 'piano-mary',
-    title: '瑪莉有隻小綿羊 Mary Had a Little Lamb',
-    teaches: '右手五指位置：手不動，小指彈到 Sol',
-    source: '美國傳統童謠（19 世紀）',
     bpm: 84,
     beatsPerBar: 4,
     fifths: 0,
@@ -48,9 +43,6 @@ export const PIANO_COURSE: readonly NotesLesson[] = [
   }),
   lesson({
     id: 'piano-lightly-row',
-    title: '小蜜蜂 Lightly Row',
-    teaches: '換左手：五根手指各管一個音，從小指 Do 到大拇指 Sol',
-    source: '德國傳統民謠〈Hänschen klein〉的曲調',
     bpm: 84,
     beatsPerBar: 4,
     fifths: 0,
@@ -66,9 +58,6 @@ export const PIANO_COURSE: readonly NotesLesson[] = [
   }),
   lesson({
     id: 'piano-frere-jacques',
-    title: '兩隻老虎 Frère Jacques',
-    teaches: '兩手輪流：右手彈一句，左手低八度回一句',
-    source: '法國傳統輪唱曲（18 世紀）',
     bpm: 88,
     beatsPerBar: 4,
     fifths: 0,
@@ -77,9 +66,6 @@ export const PIANO_COURSE: readonly NotesLesson[] = [
   }),
   lesson({
     id: 'piano-jingle-bells',
-    title: '聖誕鈴聲 Jingle Bells（副歌）',
-    teaches: '兩手一起：右手旋律，左手每小節只按一個長音',
-    source: 'James Lord Pierpont（1822–1893），1857 年',
     bpm: 88,
     beatsPerBar: 4,
     fifths: 0,
@@ -88,9 +74,6 @@ export const PIANO_COURSE: readonly NotesLesson[] = [
   }),
   lesson({
     id: 'piano-twinkle',
-    title: '小星星 Twinkle Twinkle Little Star',
-    teaches: '左手換得更快：一小節兩個音；右手小指伸到 La',
-    source: '法國傳統曲調〈Ah ! vous dirai-je, maman〉（1761 年刊行）',
     bpm: 88,
     beatsPerBar: 4,
     fifths: 0,
@@ -99,9 +82,6 @@ export const PIANO_COURSE: readonly NotesLesson[] = [
   }),
   lesson({
     id: 'piano-london-bridge',
-    title: '倫敦鐵橋 London Bridge',
-    teaches: '附點節奏，左手一次按兩個音',
-    source: '英國傳統童謠（18 世紀）',
     bpm: 92,
     beatsPerBar: 4,
     fifths: 0,
@@ -111,9 +91,6 @@ export const PIANO_COURSE: readonly NotesLesson[] = [
   }),
   lesson({
     id: 'piano-au-clair',
-    title: '在月光下 Au clair de la lune',
-    teaches: 'G 大調的第一個黑鍵 Fa♯，左手把和弦拆開一個一個彈',
-    source: '法國傳統民謠（18 世紀）',
     bpm: 84,
     beatsPerBar: 4,
     fifths: 1,
@@ -130,9 +107,6 @@ export const PIANO_COURSE: readonly NotesLesson[] = [
   }),
   lesson({
     id: 'piano-augustin',
-    title: '當我們同在一起 O du lieber Augustin',
-    teaches: '三拍子：左手「蹦、恰、恰」，右手要移位',
-    source: '奧地利傳統民謠（17–18 世紀，維也納）',
     bpm: 104,
     beatsPerBar: 3,
     fifths: 1,
@@ -141,9 +115,6 @@ export const PIANO_COURSE: readonly NotesLesson[] = [
   }),
   lesson({
     id: 'piano-minuet-g',
-    title: 'G 大調小步舞曲 Minuet in G（前半）',
-    teaches: '第一首真正的古典小品：左手也有自己的旋律',
-    source: 'Christian Petzold（1677–1733），收在《安娜・瑪格達萊娜・巴哈的音樂筆記》（1725 年）',
     bpm: 96,
     beatsPerBar: 3,
     fifths: 1,

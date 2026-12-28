@@ -12,6 +12,9 @@ import { UKULELE_LOW_G_OPEN, UKULELE_OPEN } from './openStrings.ts';
 import { buildSteps } from './practice.ts';
 import { strumPatterns } from './playAlong.ts';
 import { hashBytes } from './songKey.ts';
+import en from './courseLessons.messages.en.ts';
+import zh from './courseLessons.messages.zh-TW.ts';
+import { DEFAULT_LOCALE, setCatalogLoader, setLocale } from './i18n.ts';
 
 const { Midi } = createRequire(import.meta.url)('@tonejs/midi') as { Midi: typeof MidiType };
 
@@ -169,5 +172,32 @@ describe('和弦課程', () => {
       assert.equal(list[0].strum, 'down');
       assert.deepEqual([...new Set(list.flatMap((l) => l.chords))].sort(), set);
     }
+  });
+});
+
+describe('換語言', () => {
+  test('文字目錄剛好就是這些課', () => assert.deepEqual(Object.keys(zh.lessons), all.map((l) => l.id)));
+
+  test('英文：曲名、說明、段落名稱是英文；成績的識別碼、和弦、歌詞與長度都不變', async () => {
+    const chinese = chords.map((l) => parseChordSheet(l.sheet));
+    setCatalogLoader(async (ns) => (ns === 'core/courseLessons' ? en : Promise.reject(new Error(ns))));
+    await setLocale('en');
+    try {
+      assert.equal(lessonById('piano-twinkle')!.title, 'Twinkle, Twinkle, Little Star');
+      for (const l of all) assert.ok(!/\p{Script=Han}/u.test(l.title + l.teaches + l.source), l.id);
+      assert.deepEqual(Object.fromEntries(notes.map((l) => [l.id, hashBytes(lessonSong(l, Midi).bytes)])), LESSON_SONG_KEYS);
+      chords.forEach((l, i) => {
+        const sheet = parseChordSheet(l.sheet);
+        assert.ok(!/\p{Script=Han}/u.test(l.sheet), l.id);
+        const music = (s: typeof sheet) => s.lines.map((x) => ('segments' in x ? x.segments : x.kind));
+        assert.deepEqual(music(sheet), music(chinese[i]), l.id);
+        assert.deepEqual(chordTimeline(sheet).totalBeats, chordTimeline(chinese[i]).totalBeats, l.id);
+      });
+      const sections = parseChordSheet((lessonById('guitar-drunken-sailor') as ChordLesson).sheet).lines.flatMap((x) => (x.kind === 'section' ? [x.label] : []));
+      assert.deepEqual(sections, ['Verse', 'Chorus']);
+    } finally {
+      await setLocale(DEFAULT_LOCALE);
+    }
+    assert.equal(lessonById('piano-twinkle')!.title, zh.lessons['piano-twinkle'].title);
   });
 });

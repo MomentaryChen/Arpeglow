@@ -6,6 +6,7 @@
  */
 import type { Midi } from '@tonejs/midi';
 import type { NotesLesson } from './course';
+import { LESSON_FILE_TITLES } from './courseFileTitles';
 import { PPQ, STRING_TRACK } from './midiExport';
 import { parseMidiBytes, type ParsedMidi } from './midiFile';
 
@@ -52,7 +53,7 @@ const GATE = 0.92;
  */
 export function lessonMidiBytes(lesson: NotesLesson, MidiClass: typeof Midi): Uint8Array<ArrayBuffer> {
   const midi = new MidiClass();
-  midi.header.name = lesson.title;
+  midi.header.name = LESSON_FILE_TITLES[lesson.id];
   midi.header.setTempo(lesson.bpm);
   midi.header.timeSignatures.push({ ticks: 0, timeSignature: [lesson.beatsPerBar, 4], measures: 0 });
   midi.header.update();
