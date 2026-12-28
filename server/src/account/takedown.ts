@@ -224,7 +224,10 @@ export const TakedownStore = {
       }
       rows.push({ ...it, title: r.rows[0].title, deleted: r.rows[0].deleted, size: num(r.rows[0].size) });
     }
-    if (missing.length) throw new AppError(404, 'ITEM_NOT_FOUND', `找不到這些項目：${missing.slice(0, 5).join(', ')}`);
+    if (missing.length) {
+      const items = missing.slice(0, 5).join(', ');
+      throw new AppError(404, 'ITEM_NOT_FOUND', `找不到這些項目：${items}`, { params: { items } });
+    }
 
     for (const r of rows) {
       if (!r.deleted) {

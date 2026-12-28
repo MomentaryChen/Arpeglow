@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomBytes, randomInt, scrypt, timingSafeEqual } from 'node:crypto';
 import type pg from 'pg';
+import type { ErrorExtra } from './errors.js';
 
 /**
  * 管理後台驗證（docs/admin-design.md）
@@ -56,10 +57,13 @@ export function generatePassword(length = 24): string {
   return s;
 }
 
-export function validateNewPassword(pw: unknown): string | null {
-  if (typeof pw !== 'string') return '密碼格式不正確';
-  if (pw.length < MIN_PASSWORD_LEN) return `新密碼至少要 ${MIN_PASSWORD_LEN} 個字`;
-  if (pw.length > MAX_PASSWORD_LEN) return '密碼太長';
+/** 新密碼哪裡不合格（WEAK_PASSWORD 的 message 與給後台翻譯的 detail / params）；合格回 null */
+export function validateNewPassword(pw: unknown): (ErrorExtra & { message: string }) | null {
+  if (typeof pw !== 'string') return { detail: 'PASSWORD_NOT_TEXT', message: '密碼格式不正確' };
+  if (pw.length < MIN_PASSWORD_LEN) {
+    return { detail: 'PASSWORD_TOO_SHORT', params: { min: MIN_PASSWORD_LEN }, message: `新密碼至少要 ${MIN_PASSWORD_LEN} 個字` };
+  }
+  if (pw.length > MAX_PASSWORD_LEN) return { detail: 'PASSWORD_TOO_LONG', params: { max: MAX_PASSWORD_LEN }, message: '密碼太長' };
   return null;
 }
 
