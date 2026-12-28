@@ -1,6 +1,6 @@
 /**
  * 鋼琴模式的練習頁（/midi）：開 MIDI 檔、試聽、各種檢視。一律無視窗；/api 用 page.route 擋掉。
- * - 進來先放示範曲；用按鈕（檔案選擇）或拖放開檔，存進「我的曲子」，重新整理後自動開最近一首。
+ * - 進來先放示範曲；用按鈕（檔案選擇）或拖放開檔，存進「我的曲子」，重新整理後在曲庫「接著練」的最上面。
  * - 播放 / 暫停、拖進度條、播放速度、移調、哪隻手（這一頁沒有「選軌」，只顯示軌數；分手就是選左右手）。
  * - 瀑布（canvas）、五線譜（VexFlow 的 svg）、卷簾、全譜都畫得出來。
  * console.error / pageerror 一律判失敗（piano-helpers.ts 的 consoleGuard）。
@@ -41,7 +41,7 @@ async function openViaButton(page: Page) {
   await expect(songName(page)).toHaveText(TWO_HANDS.title);
 }
 
-test('進來先放示範曲；用按鈕開 MIDI 檔，存進我的曲子，重新整理後自動開最近一首', async ({ page }) => {
+test('進來先放示範曲；用按鈕開 MIDI 檔，存進我的曲子，重新整理後在「接著練」最上面', async ({ page }) => {
   await openPractice(page);
   // 檔案只在瀏覽器裡
   await expect(library(page).getByText('曲子只在這個瀏覽器裡讀取與儲存，不會上傳')).toBeVisible();
@@ -54,7 +54,7 @@ test('進來先放示範曲；用按鈕開 MIDI 檔，存進我的曲子，重�
   await expect(page.getByRole('button', { name: /^學（等待）/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /^考（節奏）/ })).toBeVisible();
 
-  // 存進我的曲子：重新整理後自動開這一首，不是示範曲
+  // 存進我的曲子：重新整理後「接著練」最上面是這一首，不是示範曲
   await page.reload();
   await expect(page.getByTestId('continue-song')).toContainText(TWO_HANDS.title);
 });
