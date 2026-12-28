@@ -26,10 +26,11 @@
     "@tensorflow/tfjs-converter": "^3.21.0",
     "@tensorflow/tfjs-core": "^3.21.0",
     "@tonejs/midi": "^2.0.28",
+    "@vexflow-fonts/bravura": "^1.0.2",
     "qrcode": "^1.5.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "vexflow": "^4.2.5"
+    "vexflow": "^5.12.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",

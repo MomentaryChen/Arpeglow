@@ -11,6 +11,7 @@ import { Fretboard } from './Fretboard';
 import { fingerSong, fretSpotsFor, nextGroupSpots, soundingGroup } from './instrumentNotes';
 import { fmtTime } from './fmtTime';
 import { listenPlayerMessages } from './listenPlayer.messages';
+import { withMusicFont } from './musicFont';
 import { useNoteEdit } from './noteEditContext';
 import { loadPiano } from './piano';
 import { PianoIcon } from './PianoIcons';
@@ -24,8 +25,8 @@ import { Waterfall } from './Waterfall';
 import { useStringOpen } from '../ukuleleStrings';
 
 /** 樂譜用 VexFlow（體積不小），要畫才載入 */
-const FullScore = lazy(withMessages(() => import('./FullScore')));
-const StaffView = lazy(withMessages(() => import('./StaffView')));
+const FullScore = lazy(withMessages(withMusicFont(() => import('./FullScore'))));
+const StaffView = lazy(withMessages(withMusicFont(() => import('./StaffView'))));
 
 /** 鋼琴練習的設定「試聽時顯示」（PianoSettings.tsx）：這裡只讀、不寫。沒選過是五線譜，跟歌曲頁一樣 */
 const VIEW_KEY = 'yt2midi.previewViews';

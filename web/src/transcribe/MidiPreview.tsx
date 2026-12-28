@@ -51,6 +51,7 @@ import { fmtTime } from './fmtTime';
 import { instrumentName } from '@arpeglow/midi-core/music/messages';
 import { rich, useMessages, withMessages } from '../i18n';
 import { midiPreviewMessages } from './midiPreview.messages';
+import { withMusicFont } from './musicFont';
 import { FALL_BASE_PX, FALL_SPEEDS, STAGE_ZOOMS, clampStageZoom, loadFallSpeed, saveFallSpeed, loadFallEffects, saveFallEffects, loadNoteNames, saveNoteNames, type NoteNames, loadPracticeView, savePracticeView, PRACTICE_VIEWS, type PracticeView, loadCountIn, loadListenHand, loadMetronome, loadRate, loadStageZoom, loadTranspose, loadVolume, saveCountIn, saveListenHand, saveMetronome, saveRate, saveStageZoom, saveTranspose, saveVolume, type ListenHand } from './transportPrefs';
 
 /** 節奏模式的預備拍提早這麼多秒交給練習的時鐘：預備拍後第一下嘀嗒要在它響之前排好 */
@@ -158,9 +159,9 @@ export interface StartScreen {
 type PianoState = 'loading' | 'ready' | 'failed';
 
 /** 全譜用到 VexFlow（體積不小），按下「全譜」才載入 */
-const FullScore = lazy(withMessages(() => import('./FullScore'), 'transcribe/fullScore'));
+const FullScore = lazy(withMessages(withMusicFont(() => import('./FullScore')), 'transcribe/fullScore'));
 /** 五線譜也用 VexFlow，打開這個檢視才載入 */
-const StaffView = lazy(withMessages(() => import('./StaffView')));
+const StaffView = lazy(withMessages(withMusicFont(() => import('./StaffView'))));
 
 /** 可以各自開關的檢視；鍵盤一直都在 */
 type View = 'fall' | 'staff' | 'roll';

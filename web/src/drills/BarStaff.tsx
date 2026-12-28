@@ -23,23 +23,24 @@ export default function BarStaff({ figures, first, onPlaced }: { figures: readon
     el.innerHTML = '';
     const renderer = new Renderer(el, Renderer.Backends.SVG);
     renderer.resize(W, H);
+    el.style.width = ''; // VexFlow 5 的 resize 會把外層也寫死成這個寬度，大小要照 CSS
     const ctx = renderer.getContext();
     ctx.setFillStyle(v('ink'));
     ctx.setStrokeStyle(v('ink'));
-    const stave = new Stave(2, -14, W - 4, { fill_style: v('rule'), left_bar: first });
+    const stave = new Stave(2, -14, W - 4, { leftBar: first }).setStyle({ strokeStyle: v('rule') });
     // 只留中間那一條線
     stave.setConfigForLines([0, 1, 2, 3, 4].map((i) => ({ visible: i === 2 })));
     if (first) stave.addTimeSignature('4/4');
-    stave.setContext(ctx).draw();
+    stave.setContext(ctx).drawWithStyle();
     const notes = figures.map((f) => {
       const d = DURATIONS[f.dur];
-      const n = new StaveNote({ keys: ['b/4'], duration: d.code + (f.rest ? 'r' : ''), dots: d.dots, stem_direction: 1 });
+      const n = new StaveNote({ keys: ['b/4'], duration: d.code + (f.rest ? 'r' : ''), dots: d.dots, stemDirection: 1 });
       if (d.dots) Dot.buildAndAttach([n], { all: true });
       return n;
     });
-    const voice = new Voice({ num_beats: 4, beat_value: 4 }).addTickables(notes);
+    const voice = new Voice({ numBeats: 4, beatValue: 4 }).addTickables(notes);
     // 一拍一組符槓；切分（八分、四分、八分）不會連在一起
-    const beams = Beam.generateBeams(notes, { groups: Beam.getDefaultBeamGroups('4/4'), stem_direction: 1 });
+    const beams = Beam.generateBeams(notes, { groups: Beam.getDefaultBeamGroups('4/4'), stemDirection: 1 });
     new Formatter().joinVoices([voice]).formatToStave([voice], stave);
     voice.draw(ctx, stave);
     for (const b of beams) b.setContext(ctx).draw();

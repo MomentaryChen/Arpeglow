@@ -6,12 +6,12 @@ import { expect, mockPianoApi, openSettings, startAsPiano, test } from './piano-
 import type { Locator } from '@playwright/test';
 
 /**
- * 譜上畫出的臨時記號數。VexFlow 把符頭、臨時記號、附點畫在同一個 vf-notehead 裡：
- * 附點是圓弧（路徑有 A 指令），扣掉附點與符頭本身，剩下的就是臨時記號
+ * 譜上畫出的臨時記號數。VexFlow 把符頭、臨時記號、附點畫在同一個 vf-notehead 裡，都是音樂字型的字：
+ * SMuFL 的 U+E260–E26F 是升降記號
  */
 const accidentals = (root: Locator) =>
   root.evaluate((el) =>
-    [...el.querySelectorAll('.vf-notehead')].reduce((sum, head) => sum + [...head.querySelectorAll('path')].filter((p) => !/A/.test(p.getAttribute('d') ?? '')).length - 1, 0),
+    [...el.querySelectorAll('.vf-notehead text')].filter((t) => /[\uE260-\uE26F]/.test(t.textContent ?? '')).length,
   );
 
 test.use({ viewport: { width: 1280, height: 900 } });
@@ -30,7 +30,7 @@ test('示範曲是 C 大調：沒有調號、F 沒有還原記號；移調後調
   await page.getByRole('button', { name: '全譜' }).click();
   const score = page.getByRole('dialog', { name: '全譜' });
   await expect(score.locator('.vf-stavenote').first()).toBeAttached();
-  await expect(score.locator('.vf-keysignature path')).toHaveCount(0);
+  await expect(score.locator('.vf-keysignature text')).toHaveCount(0);
   expect(await accidentals(score)).toBe(0);
   await page.keyboard.press('Escape');
   await expect(score).toHaveCount(0);

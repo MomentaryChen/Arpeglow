@@ -15,12 +15,13 @@ import { TAP_LEVELS } from '@arpeglow/midi-core/tapDrill';
 import { useMessages, withMessages } from '../i18n';
 import { useInstrument } from '../instrumentMode';
 import { Link } from '../router';
+import { withMusicFont } from '../transcribe/musicFont';
 import { drillHref, type DrillNav } from './drillFrame';
 import { useDrillRecords } from './drillStore';
 import { drillsMessages } from './messages';
 import './drills.css';
 
-const NoteDrill = lazy(withMessages(() => import('./NoteDrill'), 'drills/noteDrill'));
+const NoteDrill = lazy(withMessages(withMusicFont(() => import('./NoteDrill')), 'drills/noteDrill'));
 const TapDrill = lazy(withMessages(() => import('./TapDrill'), 'drills/tapDrill'));
 const FretDrill = lazy(withMessages(() => import('./FretDrill'), 'drills/fretDrill'));
 

@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The staff, the full score and the piano drills are drawn with VexFlow 5** (4.2.5 before). They look the same apart from a pixel or so of spacing; in the full score, a bar that only just missed a line before can now fit on it.
+  - VexFlow 5 draws notes as text in the Bravura music font instead of outlines inside the JavaScript. The font is a separate 247 kB file on our own server, downloaded the first time a page shows notation. Those pages load 36 kB less JavaScript (gzipped), so the first visit downloads about 211 kB more in total. Page budgets are unchanged.
+  - Nothing is drawn until the font has arrived. If it cannot be downloaded, the page shows the same message and 「重新載入」 (reload) button as for any other missing file.
+  - The font is stored for offline use after it is first used, not ahead of time.
+
 ## [4.1.0] - 2026-12-28
 
 ### Added

@@ -75,10 +75,10 @@ body:has(.pf-stage) { overflow: hidden; }
 .pf-stage .kbd-strip.with-fall .kbd { flex: none; }
 
 /* 譜上的判定、琴鍵：跟譜同一套色票。要按的鍵是「下一個」的藍，彈對綠、彈錯紅，正在按的灰墨 */
-.pf-page .staff-svg .hd-v-onTime path { fill: var(--sc-v-ok); stroke: var(--sc-v-ok); }
-.pf-page .staff-svg .hd-v-early path { fill: var(--sc-v-early); stroke: var(--sc-v-early); }
-.pf-page .staff-svg .hd-v-late path { fill: var(--sc-v-late); stroke: var(--sc-v-late); }
-.pf-page .staff-svg .hd-v-missed path { fill: var(--sc-v-miss); stroke: var(--sc-v-miss); }
+.pf-page .staff-svg .hd-v-onTime text { fill: var(--sc-v-ok); stroke: var(--sc-v-ok); }
+.pf-page .staff-svg .hd-v-early text { fill: var(--sc-v-early); stroke: var(--sc-v-early); }
+.pf-page .staff-svg .hd-v-late text { fill: var(--sc-v-late); stroke: var(--sc-v-late); }
+.pf-page .staff-svg .hd-v-missed text { fill: var(--sc-v-miss); stroke: var(--sc-v-miss); }
 .pf-page .kbd-white.on, .pf-page .kbd-black.on { background: var(--sc-inst); box-shadow: none; }
 .pf-page .pf-stage .kbd-white.on, .pf-page .pf-stage .kbd-black.on { background: var(--sc-v-ok); }
 .pf-page .kbd-white.live, .pf-page .kbd-black.live { background: var(--sc-ink2); box-shadow: none; }
