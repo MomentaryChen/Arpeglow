@@ -26,7 +26,7 @@ export const formatList = (items: readonly string[]): string => getMessages(form
 
 /** ISO 字串、毫秒數或 Date；空值顯示空字串 */
 type When = string | number | Date | null | undefined;
-type DateStyle = 'date' | 'dateTime' | 'day' | 'dayTime' | 'weekday';
+type DateStyle = 'date' | 'dateTime' | 'day' | 'dayTime' | 'dateTime24' | 'monthDay' | 'weekday';
 const dateFormat = (style: DateStyle) => (at: When) => (at == null || at === '' ? '' : getMessages(formatMessages)[style](new Date(at)));
 
 /** 2026/12/07、7 Dec 2026 */
@@ -37,6 +37,10 @@ export const formatDateTime = dateFormat('dateTime');
 export const formatDay = dateFormat('day');
 /** 12/7 15:05、7 Dec, 15:05：最近幾次練習，不寫年份 */
 export const formatDayTime = dateFormat('dayTime');
+/** 2026/12/07 15:05、7 Dec 2026, 15:05：24 小時制，中文不寫上午、下午 */
+export const formatDateTime24 = dateFormat('dateTime24');
+/** 12/7、7 Dec：不寫年份 */
+export const formatMonthDay = dateFormat('monthDay');
 /** 星期一個字：「一」、「M」 */
 export const formatWeekday = dateFormat('weekday');
 

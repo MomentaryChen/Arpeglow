@@ -14,6 +14,8 @@ const en: Catalog<typeof zh> = {
   dateTime: date({ ...DAY, year: 'numeric', ...TIME }),
   day: date({ ...DAY, year: 'numeric' }),
   dayTime: date({ ...DAY, ...TIME }),
+  dateTime24: date({ ...DAY, year: 'numeric', ...TIME }),
+  monthDay: date(DAY),
   weekday: date({ weekday: 'narrow' }),
   count: (n) => (n >= 1e4 ? compact.format(n) : n.toLocaleString('en')),
   list: (items) => items.join(', '),
