@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FocusEv
 import type { ShelfGroup } from '@arpeglow/midi-core/songShelf';
 import { Link } from '../../router';
 import { agoText, kindText, OpenCard, RowButton, ShelfIcon, SongTitle, Status, type ShelfCard, type ShelfInstrument } from './cardParts';
-import { keyTarget, smooth, useRowDrag } from './rowScroll';
+import { keyTarget, PHONE, smooth, useRowDrag } from './rowScroll';
 import { useMessages } from '../../i18n';
 import { songShelfMessages } from './messages';
 
@@ -134,6 +134,8 @@ export function SongStrip({ groups, instrument, by, onGroup, jumpRef, onPin, onR
       const box = boxRef.current;
       const group = box && all(box, '.shelf-group')[i];
       if (!box || !group) return;
+      // 矮的手機：這一條可能還在下緣的動作列後面
+      if (matchMedia(PHONE).matches) box.scrollIntoView({ block: 'nearest', behavior: smooth() });
       if (box.dataset.scrolls !== 'true') return group.querySelector<HTMLElement>('.shelf-open')?.focus({ preventScroll: true });
       // 已經在那一組就不會有捲動，也就沒有 scrollend 來放開
       const x = left(box, group);

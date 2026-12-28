@@ -3,6 +3,7 @@
  * 一律無視窗，不需要後端。觸控的滑動用 CDP 送真的觸控手勢（Chromium）；真的手機、平板沒有測。
  */
 import type { Locator, Page } from '@playwright/test';
+import { LESSON_SONG_KEYS } from '../../packages/midi-core/src/courseSongKeys';
 import { expect, midiFixture, test } from './piano-helpers';
 
 const pile = (page: Page) => page.getByTestId('shelf-pile');
@@ -361,5 +362,92 @@ for (const [name, width, height] of [
       await page.getByTestId('continue-song').tap();
       await expect(page).toHaveURL(/\/chords\/play\?id=a&change=3$/);
     });
+  });
+}
+
+/** 手機直放：頁面的動作固定在下緣。卡片的下緣要在動作列的上緣之上 */
+const box = async (l: Locator) => {
+  const b = (await l.boundingBox())!;
+  return { top: b.y, bottom: b.y + b.height };
+};
+async function expectClear(page: Page, target: Locator) {
+  const bar = await box(page.locator('.shelf-actions'));
+  const header = await box(page.getByRole('banner'));
+  await expect
+    .poll(async () => {
+      const b = await box(target);
+      return b.top >= header.bottom && b.bottom <= bar.top;
+    }, { message: `卡片要在頁首（${header.bottom}）與動作列（${bar.top}）之間` })
+    .toBe(true);
+}
+for (const [width, height] of [
+  [360, 640],
+  [375, 812],
+  [414, 896],
+] as const) {
+  test.describe(`手機的動作列 ${width}×${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true });
+
+    for (const instrument of ['piano', 'guitar', 'ukulele'] as const) {
+      test(`${instrument}：「全部」的卡片不會被蓋住`, async ({ page }) => {
+        if (instrument === 'piano') await piano(page, PIANO, COURSE);
+        else await strings(page, instrument, SHEETS, 70);
+        const first = strip(page).getByRole('listitem').first();
+        await expectClear(page, pile(page).getByRole('listitem').first());
+        // 640 高放不下兩列：按索引標籤就捲上來；其他尺寸一打開就整張看得到
+        if (height > 700) await expectClear(page, first);
+        await tabs(page).first().tap();
+        await expectClear(page, first);
+        // 鍵盤（外接鍵盤、輔助功能）移到卡片上：同一張的按鈕也看得到
+        await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+        await page.getByRole('group', { name: '隔板依什麼分' }).getByRole('button').last().focus();
+        await page.keyboard.press('Tab');
+        await expect(first.locator('.shelf-open')).toBeFocused();
+        await expectClear(page, first);
+        // 內容沒有掉出最上面那張
+        const front = page.getByTestId('continue-song');
+        expect(await front.evaluate((e) => [...e.querySelectorAll('.shelf-face > *')].every((x) => x.getBoundingClientRect().bottom <= e.getBoundingClientRect().bottom))).toBe(true);
+        // 捲到底：頁尾在動作列上面
+        await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+        const [footer, bar] = [await box(page.getByRole('contentinfo')), await box(page.locator('.shelf-actions'))];
+        expect(footer.bottom).toBeLessThanOrEqual(bar.top + 1);
+      });
+    }
+  });
+}
+
+test('課名、兩行曲名、英文名、和弦都有的卡片：和弦那一行整行看得到', async ({ page }) => {
+  await strings(page, 'guitar', SHEETS);
+  for (const size of [{ width: 375, height: 812 }, { width: 1280, height: 720 }]) {
+    await page.setViewportSize(size);
+    const cut = await strip(page).locator('.shelf-say.chords').evaluateAll((l) => l.filter((e) => e.scrollHeight > e.clientHeight + 1).map((e) => e.textContent));
+    expect(cut).toEqual([]);
+  }
+});
+
+for (const [instrument, id, title] of [
+  ['guitar', 'guitar-tab-frere-jacques', '兩隻老虎'],
+  ['ukulele', 'ukulele-tab-lightly-row', '小蜜蜂'],
+] as const) {
+  test(`${instrument}：TAB 課從最弱的一段接著練，/tab 設好循環；從「全部」開就是整首`, async ({ page }) => {
+    await start(page, instrument, {
+      'yt2midi.weakSpots': { chords: {}, tabs: { [`${instrument}|${LESSON_SONG_KEYS[id]}|melody|rhythm`]: { sig: 's', at: Date.now(), s: [1, 0.4] } } },
+    });
+    await page.goto('/chords');
+    const front = page.getByTestId('continue-song');
+    await expect(front).toContainText(title, { timeout: 20_000 });
+    await expect(front).toContainText('練這裡：第 2 段');
+    await expect(front).toHaveAttribute('href', `/tab?lesson=${id}&section=2&part=melody&mode=rhythm`);
+    await expect(strip(page).locator(`[data-id="lesson:${id}"] .shelf-open`)).toHaveAttribute('href', `/tab?lesson=${id}`);
+    await front.click();
+    const note = page.getByTestId('tab-loop-note');
+    await expect(note).toContainText('開始後會循環', { timeout: 20_000 });
+    await expect(note).not.toContainText('循環 0:00');
+    await expect(page.locator('.midi-info')).toContainText('入門課程第');
+    await expect(page).toHaveURL(new RegExp(`/tab\\?lesson=${id}$`));
+
+    await page.goto(`/tab?lesson=${id}`);
+    await expect(page.locator('.midi-info')).toContainText('入門課程第', { timeout: 20_000 });
+    await expect(note).toHaveCount(0);
   });
 }

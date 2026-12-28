@@ -1,10 +1,9 @@
 import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { agoText, goText, kindText, OpenCard, RowButton, SongTitle, Status, whereText, type ShelfCard, type ShelfInstrument } from './cardParts';
-import { keyTarget, smooth, useRowDrag } from './rowScroll';
+import { keyTarget, PHONE, smooth, useRowDrag } from './rowScroll';
 import { useMessages } from '../../i18n';
 import { songShelfMessages } from './messages';
 
-const PHONE = '(max-width: 600px)';
 /** 最上面那張佔多寬；吉他的第二張（另一種）要露得多，所以窄一點 */
 const FRONT = { piano: 0.56, guitar: 0.47, ukulele: 0.6 };
 

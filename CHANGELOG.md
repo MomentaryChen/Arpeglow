@@ -71,6 +71,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Choosing a song on a phone (`/midi`, `/chords`): the bar at the bottom no longer covers the cards.** On a 375×812 screen the first card of 「全部」 (all) is now fully visible when the page opens. On shorter phones, tapping an index tab or moving to a card with the keyboard scrolls it clear of the bar. In English, the controls that divide the row stay on one line with its title. Tablets and computers keep their layout.
+- **TAB lessons of the starter course carry on at a section.** 「接著練」 (carry on) names the weakest section or the next one of a TAB lesson and opens `/tab` with it set to loop, as it already did for other songs. `/tab?lesson=<id>` accepts `section`, `part` and `mode`.
+- The chords on a song card are no longer cut off when a lesson has a long title (guitar, 「流浪的異鄉人 Wayfaring Stranger」).
 - **No more blank page when a page fails to load, for example in a tab left open across a deploy.** The header and footer stay, and the page shows 「網站有新版本，請重新載入」 (a new version is available, please reload) with a reload button; other crashes get a similar message. Going to another page recovers. The tab reloads by itself at most once per session, and only when it has shown nothing but pages that keep no data in memory; after practice, transcription or chord sheet pages it only shows the button.
 - Offline, a page that has not been stored on the device yet says so, with a reload button. The account menu shows the same kind of message instead of blanking the whole screen.
 - Offline, the account page and the sign-in menu say that you are offline, instead of that sign-in is not available or leading to a browser error page.
