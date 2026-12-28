@@ -56,14 +56,6 @@ export function countsTowardScore(instrument: InstrumentId, trialChosen: boolean
   return !trialChosen && !screenUsed;
 }
 
-/** 狀態燈與選擇畫面上的名字 */
-export function pianoInputLabel(v: PianoInput | null, deviceName: string | null): string {
-  if (v === 'midi') return deviceName ? `鋼琴：${deviceName}` : '鋼琴（未連線）';
-  if (v === 'mic') return '麥克風';
-  if (v === 'screen') return '螢幕鍵盤（試玩）';
-  return '還沒選輸入';
-}
-
 /** 瀏覽器能不能用 Web MIDI。不能（Safari、iPhone／iPad，或不是 HTTPS）時選擇畫面直接說明，不顯示連接按鈕 */
 export function webMidiAvailable(status: string): boolean {
   return status !== 'unsupported' && status !== 'insecure';

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { applyChordEdits, buildChordPrompt, buildChordRepairPrompt, chordCorrectionInput, parseChordReply } from './chordCorrection';
+import { setLocale } from './i18n';
 
 const SHEET = `{title: 秘密歌名}
 {artist: 秘密歌手}
@@ -45,6 +46,19 @@ Meter: 4/4 (not written, assumed)
     for (const s of ['秘密', '歌詞', '第一句', 'Girl', 'words', '啦', '尾']) assert.ok(!prompt.includes(s), s);
     assert.ok(prompt.includes(`"sheet":"${INPUT.id}"`));
     assert.ok(buildChordRepairPrompt(INPUT).includes(INPUT.id));
+  });
+  test('理由用介面的語言寫，範例也是；中文的 prompt 沒有變', async () => {
+    const zh = buildChordPrompt(INPUT);
+    assert.ok(zh.includes('"beats":0,"reason":"其他段落同一個位置都是 Am"}') && zh.includes('"beats":2,"reason":"字數少，和下一個和弦合成一小節"}'));
+    assert.ok(zh.includes('- reason: one short sentence in Traditional Chinese.\n'));
+    await setLocale('en');
+    try {
+      const en = buildChordPrompt(INPUT) + buildChordRepairPrompt(INPUT);
+      assert.ok(!/\p{Script=Han}/u.test(en));
+      assert.equal(en.match(/one short sentence in British English\./g)?.length, 2);
+    } finally {
+      await setLocale('zh-TW');
+    }
   });
   test('改歌詞（字數一樣）不影響識別碼，改和弦、調就不同', () => {
     const id = (t: string) => chordCorrectionInput(t, 'ukulele')!.id;

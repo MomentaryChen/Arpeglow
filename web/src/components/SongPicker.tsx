@@ -1,6 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMessages } from '../i18n';
 import { Icon, type IconName } from './Icon';
+import { songPickerMessages } from './songPicker.messages';
 import './songPicker.css';
+
+export { useSongPicker } from './useSongPicker';
 
 /** 一首可以換過去的曲子 */
 export interface PickerItem {
@@ -49,6 +53,7 @@ const FILTER_FROM = 8;
  * 用原生 dialog 的 showModal：在最上層（全螢幕練習時也看得到），Esc 只關這一層，其他 Esc 的處理看到 dialog[open] 會讓開。
  */
 export function SongPicker({ open, onClose, now, sections, actions, message, foot, dropping }: Props) {
+  const t = useMessages(songPickerMessages);
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
@@ -65,7 +70,8 @@ export function SongPicker({ open, onClose, now, sections, actions, message, foo
     <dialog
       ref={ref}
       className={`song-picker${dropping ? ' is-dropping' : ''}`}
-      aria-label="換一首"
+      aria-label={t.title}
+      data-drop={t.dropHere}
       data-testid="song-picker"
       // close 事件晚一步才到：頁面自己關掉的（open 已經是 false）不再通知一次
       onClose={(e) => e.target === ref.current && open && onClose()}
@@ -77,6 +83,7 @@ export function SongPicker({ open, onClose, now, sections, actions, message, foo
 }
 
 function Panel({ now, sections, actions, message, foot, onClose }: Omit<Props, 'open' | 'dropping'>) {
+  const t = useMessages(songPickerMessages);
   const [query, setQuery] = useState('');
   /** 正在載入的那一首：載好之前不接受別的點擊 */
   const [loading, setLoading] = useState<string | null>(null);
@@ -109,15 +116,15 @@ function Panel({ now, sections, actions, message, foot, onClose }: Omit<Props, '
   return (
     <div className="sp-in">
       <header className="sp-head">
-        <h2>換一首</h2>
-        <button type="button" className="sp-icon-btn" onClick={onClose} aria-label="關閉">
+        <h2>{t.title}</h2>
+        <button type="button" className="sp-icon-btn" onClick={onClose} aria-label={t.close}>
           <Icon name="close" />
         </button>
       </header>
       <div className="sp-body">
         {now && (
           <div className="sp-now" data-testid="song-picker-now">
-            <span>正在練</span>
+            <span>{t.nowPractising}</span>
             <strong>{now.title}</strong>
             {now.detail && <small>{now.detail}</small>}
           </div>
@@ -131,12 +138,12 @@ function Panel({ now, sections, actions, message, foot, onClose }: Omit<Props, '
         {filterable && (
           <label className="sp-filter">
             <Icon name="search" />
-            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="找曲名" aria-label="找曲名" />
+            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.filter} aria-label={t.filter} />
           </label>
         )}
         {q && shown.length === 0 && (
           <p className="sp-note" role="status">
-            沒有曲名包含「{query.trim()}」的曲子。
+            {t.noMatch(query.trim())}
           </p>
         )}
         {shown.map((s) => (
@@ -152,16 +159,16 @@ function Panel({ now, sections, actions, message, foot, onClose }: Omit<Props, '
                       <Icon name={i.current ? 'play' : i.icon} />
                       <span className="sp-song-text">
                         <b>{i.title}</b>
-                        <small>{loading === key ? '讀取中…' : [i.current && '正在練', i.detail].filter(Boolean).join('・')}</small>
+                        <small>{loading === key ? t.loading : [i.current && t.nowPractising, i.detail].filter(Boolean).join('・')}</small>
                       </span>
                     </button>
                     {i.pin && (
-                      <button type="button" className={`sp-icon-btn${i.pin.on ? ' is-on' : ''}`} onClick={i.pin.toggle} aria-pressed={i.pin.on} aria-label={`釘選「${i.title}」`} title={i.pin.on ? '取消釘選' : '釘選'}>
+                      <button type="button" className={`sp-icon-btn${i.pin.on ? ' is-on' : ''}`} onClick={i.pin.toggle} aria-pressed={i.pin.on} aria-label={t.pinSong(i.title)} title={i.pin.on ? t.unpin : t.pin}>
                         <Icon name="pin" />
                       </button>
                     )}
                     {i.onDelete && (
-                      <button type="button" className="sp-icon-btn" onClick={i.onDelete} aria-label={`刪除「${i.title}」`} title="刪除">
+                      <button type="button" className="sp-icon-btn" onClick={i.onDelete} aria-label={t.deleteSong(i.title)} title={t.delete}>
                         <Icon name="close" size={16} />
                       </button>
                     )}
@@ -176,41 +183,4 @@ function Panel({ now, sections, actions, message, foot, onClose }: Omit<Props, '
       </div>
     </div>
   );
-}
-
-/**
- * 選單的開關與焦點：關掉時回到打開它的按鈕；換了曲子時（done）那顆按鈕可能已經不在，改到新曲子的曲名。
- * 焦點自己還，不靠 dialog：和弦跟彈頁會把滑鼠點過的按鈕的焦點拿掉，瀏覽器就找不到要還給誰。
- */
-export function useSongPicker(titleOf: () => HTMLElement | null | undefined) {
-  const [open, setOpen] = useState(false);
-  const opener = useRef<HTMLElement | null>(null);
-  const picked = useRef(false);
-  const titleRef = useRef(titleOf);
-  titleRef.current = titleOf;
-
-  const show = useCallback((e: MouseEvent<HTMLElement>) => {
-    opener.current = e.currentTarget;
-    picked.current = false;
-    setOpen(true);
-  }, []);
-  const close = useCallback(() => setOpen(false), []);
-  /** 換好曲子了 */
-  const done = useCallback(() => {
-    picked.current = true;
-    setOpen(false);
-  }, []);
-
-  useEffect(() => {
-    if (open || !opener.current) return;
-    const button = opener.current;
-    opener.current = null;
-    if (!picked.current && button.isConnected) return button.focus({ preventScroll: true });
-    const title = titleRef.current();
-    if (!title) return;
-    title.tabIndex = -1;
-    title.focus({ preventScroll: true });
-  }, [open]);
-
-  return { open, show, close, done };
 }

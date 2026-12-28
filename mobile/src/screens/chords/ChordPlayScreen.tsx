@@ -12,10 +12,8 @@ import { chordContext } from '../../audio/context';
 import { ChordDiagram } from '../../chords/ChordDiagram';
 import {
   blockBeatChoices,
-  blockBeatsHint,
   capoChoices,
   clampTempo,
-  countdownText,
   countInBeats,
   currentEventIndex,
   DEFAULT_TEMPO,
@@ -37,27 +35,28 @@ import {
   strumPattern,
   strumPatterns,
   strumStepAt,
-  transposeText,
   type Loop,
   type Phase,
   type PlaySettings,
 } from '@arpeglow/midi-core/playAlong';
+import { instrumentName } from '@arpeglow/midi-core/music/messages';
+import { chordBeatsText, countdownText, strumName, transposeText } from '@arpeglow/midi-core/playAlong.messages';
+import { sheetName } from '@arpeglow/midi-core/songTitles';
 import { PlayEngine } from '../../chords/playEngine';
 import type { PlaySource } from '../../chords/playSource';
 import { SheetView } from '../../chords/SheetView';
 import type { StrumSong } from '@arpeglow/midi-core/strummer';
 import { chordInstrument, setInstrument, useInstrument } from '../../instrumentMode';
+import { useMessages } from '../../i18n';
 import { appSettings, sheetStore } from '../../storage/appStorage';
 import { Button, Segmented } from '../../ui/controls';
 import { accentFor, colors, ui } from '../../ui/theme';
 import { getProfile } from '@arpeglow/midi-core/instrumentProfiles';
+import { chordPlayMessages } from './chordPlay.messages';
 
 const amber = accentFor(true);
 const TEMPO_STEP = 5;
-const INSTRUMENTS: { id: ShapeInstrument; label: string }[] = [
-  { id: 'guitar', label: '吉他' },
-  { id: 'ukulele', label: '烏克麗麗' },
-];
+const INSTRUMENTS: ShapeInstrument[] = ['guitar', 'ukulele'];
 const KEEP_AWAKE_TAG = 'arpeglow-chord-play';
 
 function loadSettings(): PlaySettings {
@@ -76,6 +75,7 @@ interface Display {
 }
 
 export function ChordPlayScreen({ source, initialListen, onBack }: { source: PlaySource; initialListen: boolean; onBack: () => void }) {
+  const t = useMessages(chordPlayMessages);
   const { profile } = useInstrument();
   const { width, height } = useWindowDimensions();
   const wide = width >= 900;
@@ -299,7 +299,7 @@ export function ChordPlayScreen({ source, initialListen, onBack }: { source: Pla
   const beatsLine = cur ? cur.line : (events[0]?.line ?? -1);
   const curBlockBeats = beatsLine >= 0 ? blockBeats(base, beatsLine) : null;
   const beatChoices = useMemo(() => blockBeatChoices(beatsPerBar, curBlockBeats), [beatsPerBar, curBlockBeats]);
-  const [beatsError, setBeatsError] = useState<string | null>(null);
+  const [beatsError, setBeatsError] = useState(false);
   const pendingSeek = useRef<number | null>(null);
   const changeBlockBeats = (n: number) => {
     if (source.kind !== 'sheet' || beatsLine < 0) return;
@@ -318,7 +318,7 @@ export function ChordPlayScreen({ source, initialListen, onBack }: { source: Pla
     if (loop) setLoop(null);
     setText(r.text);
     pendingSeek.current = r.seekBeat;
-    setBeatsError(null);
+    setBeatsError(false);
     void (async () => {
       const st = sheetStore();
       const old = await st.get(source.id);
@@ -326,7 +326,7 @@ export function ChordPlayScreen({ source, initialListen, onBack }: { source: Pla
       await st.save({ id: old.id, title: old.title, text: r.text, instrument: old.instrument });
     })().catch((e) => {
       console.warn('[chord-play] save beats failed', e);
-      setBeatsError('沒辦法存回我的和弦譜，這次練習仍然照新的拍數。');
+      setBeatsError(true);
     });
   };
   // 新的時間軸排好、播放器也換了總拍數（上面 engine.setSheet 的 effect 先跑）之後才跳過去
@@ -346,60 +346,56 @@ export function ChordPlayScreen({ source, initialListen, onBack }: { source: Pla
   const capoChoice = choices[capo];
   const restingBeat = counting ? null : display.beat;
   const status = !events.length
-    ? '這份譜沒有看得懂的和弦，回去編輯看看。'
+    ? t.noChords
     : finished
-      ? '彈完了！按播放再來一次。'
-      : counting
-        ? `預備…${display.countIn}`
+      ? t.finished
+      : display.countIn !== null
+        ? t.countIn(display.countIn)
         : playing
           ? listening
-            ? '試聽中'
-            : '播放中'
+            ? t.statusListening
+            : t.statusPlaying
           : restingBeat && restingBeat > 0
-            ? '已暫停'
+            ? t.paused
             : listening
-              ? '按播放開始試聽。'
-              : '按播放開始，會先數預備拍、刷出和弦聲；只想聽聽看就選「試聽」。';
+              ? t.pressToListen
+              : t.pressToPlay;
   const diagramSize = wide && height >= 700 ? 1.5 : height < 500 || width < 420 ? 0.9 : 1.2;
 
   const settingsPanel = (
     <View style={styles.settings}>
       <View style={styles.row}>
-        <Toggle label={`預備拍（${countInBeats(beatsPerBar)} 拍）`} on={settings.countIn && !listening} disabled={listening} onChange={(v) => updateSettings({ countIn: v })} />
-        <Toggle label="節拍器" on={metronomeOn} onChange={(v) => (listening ? setListenMetronome(v) : updateSettings({ metronome: v }))} />
-        <Toggle label="和弦聲" on={chordSoundOn} disabled={listening} onChange={(v) => updateSettings({ chordSound: v })} />
-        <Toggle label="簡化和弦" on={settings.simplify} onChange={(v) => updateSettings({ simplify: v })} />
+        <Toggle label={t.countInToggle(countInBeats(beatsPerBar))} on={settings.countIn && !listening} disabled={listening} onChange={(v) => updateSettings({ countIn: v })} />
+        <Toggle label={t.metronome} on={metronomeOn} onChange={(v) => (listening ? setListenMetronome(v) : updateSettings({ metronome: v }))} />
+        <Toggle label={t.chordSound} on={chordSoundOn} disabled={listening} onChange={(v) => updateSettings({ chordSound: v })} />
+        <Toggle label={t.simplify} on={settings.simplify} onChange={(v) => updateSettings({ simplify: v })} />
       </View>
       <View style={styles.row}>
-        <Text style={styles.fieldLabel}>移調</Text>
-        <Button label="−" onPress={() => setTranspose((t) => Math.max(-11, t - 1))} accessibilityLabel="降半音" />
+        <Text style={styles.fieldLabel}>{t.transpose}</Text>
+        <Button label="−" onPress={() => setTranspose((n) => Math.max(-11, n - 1))} accessibilityLabel={t.semitoneDown} />
         <Text style={styles.value}>
           {transposeText(transpose)}
-          {key ? ` · ${key} 調` : ''}
+          {key ? ` · ${t.keyOf(key)}` : ''}
         </Text>
-        <Button label="+" onPress={() => setTranspose((t) => Math.min(11, t + 1))} accessibilityLabel="升半音" />
-        <Text style={[styles.fieldLabel, { marginLeft: 12 }]}>移調夾</Text>
-        <Button label="−" onPress={() => setCapo((c) => Math.max(0, c - 1))} accessibilityLabel="移調夾往下一格" />
-        <Text style={styles.value}>
-          {capo === 0 ? '不夾' : `第 ${capo} 格`}
-          {capoChoice?.shapeKey ? ` · 按 ${capoChoice.shapeKey} 調` : ''}
-          {capoChoice?.rank === 1 ? ' ★最好按' : capoChoice?.rank ? ' ☆好按' : ''}
-        </Text>
-        <Button label="+" onPress={() => setCapo((c) => Math.min(MAX_CAPO, c + 1))} accessibilityLabel="移調夾往上一格" />
+        <Button label="+" onPress={() => setTranspose((n) => Math.min(11, n + 1))} accessibilityLabel={t.semitoneUp} />
+        <Text style={[styles.fieldLabel, { marginLeft: 12 }]}>{t.capo}</Text>
+        <Button label="−" onPress={() => setCapo((c) => Math.max(0, c - 1))} accessibilityLabel={t.capoDown} />
+        <Text style={styles.value}>{t.capoValue(capo, capoChoice?.shapeKey || null, capoChoice?.rank ?? null)}</Text>
+        <Button label="+" onPress={() => setCapo((c) => Math.min(MAX_CAPO, c + 1))} accessibilityLabel={t.capoUp} />
       </View>
       <View style={styles.row}>
-        <Text style={styles.fieldLabel}>刷法</Text>
-        <Segmented label="刷法" options={patterns.map((p) => ({ id: p.id, label: p.label }))} value={pattern.id} onChange={(id) => updateSettings({ patterns: { ...settings.patterns, [sigKey]: id } })} accent={amber} />
-        <Text style={styles.fieldLabel}>樂器</Text>
-        <Segmented label="樂器" options={INSTRUMENTS} value={instrument} onChange={chooseInstrument} accent={amber} />
+        <Text style={styles.fieldLabel}>{t.strum}</Text>
+        <Segmented label={t.strum} options={patterns.map((p) => ({ id: p.id, label: strumName(p.id) }))} value={pattern.id} onChange={(id) => updateSettings({ patterns: { ...settings.patterns, [sigKey]: id } })} accent={amber} />
+        <Text style={styles.fieldLabel}>{t.instrument}</Text>
+        <Segmented label={t.instrument} options={INSTRUMENTS.map((id) => ({ id, label: instrumentName(id) }))} value={instrument} onChange={chooseInstrument} accent={amber} />
       </View>
       {source.kind === 'sheet' && (
         <View style={styles.field}>
-          <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel="這一段每個和弦幾拍">
-            <Text style={styles.fieldLabel}>這一段每個和弦</Text>
+          <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel={t.sectionBeatsLabel}>
+            <Text style={styles.fieldLabel}>{t.sectionBeats}</Text>
             {beatChoices.map((n) => {
               const on = n === curBlockBeats;
-              const label = `${n} 拍${blockBeatsHint(n, beatsPerBar)}`;
+              const label = chordBeatsText(n, beatsPerBar);
               return (
                 <Button
                   key={n}
@@ -407,25 +403,24 @@ export function ChordPlayScreen({ source, initialListen, onBack }: { source: Pla
                   onPress={() => changeBlockBeats(n)}
                   disabled={curBlockBeats === null}
                   style={[styles.choice, on && { borderColor: colors.amber, backgroundColor: colors.amberSoft }]}
-                  accessibilityLabel={`每個和弦 ${label}${on ? '，目前' : ''}`}
+                  accessibilityLabel={t.sectionBeatsOption(label, on)}
                 />
               );
             })}
           </View>
           <Text style={beatsError ? styles.warn : ui.small}>
-            {beatsError ??
-              (curBlockBeats === null ? '這一段是用小節線寫的，拍數照小節線' : '改的是現在這一段（用空行或段落標題分段），點譜上的和弦可以換段')}
+            {beatsError ? t.beatsSaveFailed : curBlockBeats === null ? t.byBarLines : t.sectionBeatsHint}
           </Text>
           {lineChords.length > 0 && (
             <View style={styles.row}>
-              <Text style={styles.fieldLabel}>這一行各別的和弦</Text>
+              <Text style={styles.fieldLabel}>{t.lineBeats}</Text>
               {lineChords.map((e, i) => (
                 <Button
                   key={e.segment}
-                  label={`${e.chord} ${e.beats} 拍`}
+                  label={t.chordBeats(e.chord, e.beats)}
                   onPress={() => cycleChordBeats(e.segment, e.beats)}
                   style={styles.choice}
-                  accessibilityLabel={`第 ${i + 1} 個和弦 ${e.chord}，${e.beats} 拍，按一下換拍數`}
+                  accessibilityLabel={t.chordBeatsLabel(i + 1, e.chord, e.beats)}
                 />
               ))}
             </View>
@@ -438,20 +433,20 @@ export function ChordPlayScreen({ source, initialListen, onBack }: { source: Pla
   return (
     <View style={styles.page}>
       <View style={styles.top}>
-        <Button label="‹ 和弦譜" onPress={onBack} accessibilityLabel="回和弦譜清單" />
+        <Button label={`‹ ${t.back}`} onPress={onBack} accessibilityLabel={t.backToList} />
         <View style={{ flex: 1 }}>
           <Text style={styles.title} numberOfLines={1}>
-            {source.title || '和弦譜'}
+            {source.title ? sheetName(source.title) : t.untitled}
           </Text>
           <Text style={ui.small} numberOfLines={1}>
-            {[key && `${key} 調`, `${beatsPerBar}/${den}`, capo ? `移調夾 ${capo}` : null].filter(Boolean).join(' · ')}
+            {[key && t.keyOf(key), `${beatsPerBar}/${den}`, capo ? t.capoAt(capo) : null].filter(Boolean).join(' · ')}
           </Text>
         </View>
         <Segmented
-          label="練習或試聽"
+          label={t.modeGroup}
           options={[
-            { id: 'practice', label: `${getProfile(instrument).icon} 練習` },
-            { id: 'listen', label: '🎧 試聽' },
+            { id: 'practice', label: `${getProfile(instrument).icon} ${t.practise}` },
+            { id: 'listen', label: `🎧 ${t.listen}` },
           ]}
           value={listening ? 'listen' : 'practice'}
           onChange={(m) => chooseMode(m === 'listen')}
@@ -462,38 +457,38 @@ export function ChordPlayScreen({ source, initialListen, onBack }: { source: Pla
       <View style={[styles.stage, side && { flexDirection: 'row' }]}>
         <ScrollView style={[side ? { width: Math.min(460, width * 0.48), flexGrow: 0 } : { maxHeight: height * 0.55, flexGrow: 0 }]} contentContainerStyle={styles.now}>
           <View style={styles.row}>
-            <Button label={playing ? '❚❚ 暫停' : '▶ 播放'} primary accent={amber} onPress={toggle} disabled={!events.length} style={{ minWidth: 104 }} />
-            <Button label="⏮" onPress={restart} accessibilityLabel="從頭開始" />
-            <Button label={loop ? '🔁 重複中' : '🔁 重複這一行'} onPress={toggleLoop} disabled={!loop && loopLine < 0} accessibilityLabel={loop ? '取消重複' : '重複目前這一行'} />
+            <Button label={playing ? `❚❚ ${t.pause}` : `▶ ${t.play}`} primary accent={amber} onPress={toggle} disabled={!events.length} style={{ minWidth: 104 }} />
+            <Button label="⏮" onPress={restart} accessibilityLabel={t.fromTop} />
+            <Button label={`🔁 ${loop ? t.looping : t.loopLine}`} onPress={toggleLoop} disabled={!loop && loopLine < 0} accessibilityLabel={loop ? t.cancelLoop : t.loopLineLabel} />
           </View>
           <View style={styles.row}>
-            <Text style={styles.fieldLabel}>速度</Text>
-            <Button label="−" onPress={() => setTempo((t) => clampTempo(Math.max(MIN_TEMPO, t - TEMPO_STEP)))} accessibilityLabel="慢一點" />
+            <Text style={styles.fieldLabel}>{t.tempo}</Text>
+            <Button label="−" onPress={() => setTempo((bpm) => clampTempo(Math.max(MIN_TEMPO, bpm - TEMPO_STEP)))} accessibilityLabel={t.slower} />
             <Text style={styles.value}>{tempo} BPM</Text>
-            <Button label="+" onPress={() => setTempo((t) => clampTempo(Math.min(MAX_TEMPO, t + TEMPO_STEP)))} accessibilityLabel="快一點" />
-            <Button label={showSettings ? '收起設定' : '⚙ 設定'} onPress={() => setShowSettings((v) => !v)} />
+            <Button label="+" onPress={() => setTempo((bpm) => clampTempo(Math.min(MAX_TEMPO, bpm + TEMPO_STEP)))} accessibilityLabel={t.faster} />
+            <Button label={showSettings ? t.hideSettings : `⚙ ${t.settings}`} onPress={() => setShowSettings((v) => !v)} />
           </View>
           {/* 設定就開在按鈕下面：放在最後的話，手機直拿時控制區只露出一小條，要往下捲才看得到 */}
           {showSettings && settingsPanel}
           <View style={styles.chordPair}>
             <View style={styles.chordBox}>
-              <Text style={ui.small}>{counting ? '準備' : '現在'}</Text>
+              <Text style={ui.small}>{counting ? t.ready : t.now}</Text>
               <Text style={styles.chordName}>{cur?.chord ?? '—'}</Text>
-              {curShape ? <ChordDiagram shape={curShape} size={diagramSize} label={cur?.chord} /> : cur ? <Text style={ui.small}>沒有這個和弦的按法</Text> : null}
+              {curShape ? <ChordDiagram shape={curShape} size={diagramSize} label={cur?.chord} /> : cur ? <Text style={ui.small}>{t.noShape}</Text> : null}
             </View>
             <View style={[styles.chordBox, styles.nextBox]}>
-              <Text style={ui.small}>{upcoming ? `下一個 · ${countdownText(upcoming.beats)}` : counting ? '' : '最後一個'}</Text>
+              <Text style={ui.small}>{upcoming ? `${t.next} · ${countdownText(upcoming.beats)}` : counting ? '' : t.last}</Text>
               <Text style={styles.nextName}>{counting ? '' : (nextEv?.chord ?? '')}</Text>
               {nextShape && <ChordDiagram shape={nextShape} size={diagramSize * 0.7} color={colors.muted} label={nextEv?.chord} />}
             </View>
           </View>
-          <View style={styles.beats} accessibilityLabel={`第 ${beatInBar + 1} 拍`}>
+          <View style={styles.beats} accessibilityLabel={t.beatNo(beatInBar + 1)}>
             {Array.from({ length: beatsPerBar }, (_, i) => (
               <View key={i} style={[styles.beat, i === beatInBar && (playing || counting) && styles.beatOn, i === 0 && styles.beatFirst]} />
             ))}
             {counting && <Text style={styles.countIn}>{display.countIn}</Text>}
           </View>
-          <View style={styles.strum} accessibilityLabel={`刷法 ${strumArrows(pattern)}`}>
+          <View style={styles.strum} accessibilityLabel={t.strumLabel(strumArrows(pattern))}>
             {pattern.steps.map((s, i) => (
               <Text key={i} style={[styles.stroke, i === step && (playing || counting) && styles.strokeOn, i > 0 && i % pattern.perBeat === 0 && { marginLeft: 10 }]}>
                 {s === 'D' ? '↓' : s === 'U' ? '↑' : '·'}
@@ -501,8 +496,8 @@ export function ChordPlayScreen({ source, initialListen, onBack }: { source: Pla
             ))}
           </View>
           <Text style={styles.status}>{status}</Text>
-          {chordSoundOn && warming > 0 && <Text style={ui.small}>和弦聲準備中…（還有 {warming} 個音）</Text>}
-          {view.invalid.length > 0 && <Text style={styles.warn}>看不懂的和弦會跳過：{view.invalid.join('、')}</Text>}
+          {chordSoundOn && warming > 0 && <Text style={ui.small}>{t.warming(warming)}</Text>}
+          {view.invalid.length > 0 && <Text style={styles.warn}>{t.invalidChords(view.invalid)}</Text>}
         </ScrollView>
 
         <ScrollView ref={scrollRef} style={styles.sheet} contentContainerStyle={{ padding: 14, paddingBottom: height * 0.4 }} onLayout={(e) => setSheetH(e.nativeEvent.layout.height)}>
@@ -514,13 +509,14 @@ export function ChordPlayScreen({ source, initialListen, onBack }: { source: Pla
 }
 
 function Toggle({ label, on, onChange, disabled }: { label: string; on: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+  const t = useMessages(chordPlayMessages);
   return (
     <Button
       label={`${on ? '✓' : '○'} ${label}`}
       onPress={() => onChange(!on)}
       disabled={disabled}
       style={on ? { borderColor: colors.amber } : undefined}
-      accessibilityLabel={`${label}：${on ? '開' : '關'}`}
+      accessibilityLabel={t.toggleState(label, on)}
     />
   );
 }

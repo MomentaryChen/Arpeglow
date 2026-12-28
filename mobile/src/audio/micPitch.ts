@@ -15,9 +15,13 @@ import { Player } from './player';
 
 export type MicStatus = 'off' | 'starting' | 'on' | 'denied' | 'error';
 
+/** 為什麼麥克風開不了或停了；文字在 screens/player.messages 的 micErrors */
+export type MicProblem = 'interrupted' | 'listenFailed' | 'openFailed';
+
 export interface MicState {
   status: MicStatus;
-  error: string | null;
+  /** detail 是系統給的原因，沒有是 null */
+  error: { code: MicProblem; detail: string | null } | null;
   /** sound the built-in piano for the detected note */
   monitor: boolean;
   pitch: number | null;
@@ -28,11 +32,6 @@ export interface MicState {
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
 
 export const pitchName = (p: number) => `${NAMES[((p % 12) + 12) % 12]}${Math.floor(p / 12) - 1}`;
-
-export function centsText(cents: number): string {
-  if (cents === 0) return '準';
-  return cents > 0 ? `高 ${cents}` : `低 ${-cents}`;
-}
 
 let state: MicState = { status: 'off', error: null, monitor: true, pitch: null, cents: 0, held: null };
 const listeners = new Set<() => void>();
@@ -108,8 +107,12 @@ function releaseAll() {
   publish(engine);
 }
 
-function denied(message: string): boolean {
-  return /denied|permission|authorized|privacy|not allowed/i.test(message);
+const denied = (detail: string | null): boolean => /denied|permission|authorized|privacy|not allowed/i.test(detail ?? '');
+
+/** Close the microphone and keep the reason: stopMic clears the error, so it is set after it */
+function fail(code: MicProblem, detail: string | null) {
+  stopMic();
+  patch({ status: denied(detail) ? 'denied' : 'error', error: { code, detail } });
 }
 
 /** Open the microphone. The tap is the user gesture the OS uses for the permission prompt. */
@@ -123,10 +126,7 @@ export async function startMic() {
   recorder = rec;
   rec.onError((err) => {
     if (my !== token) return;
-    const message = err.message || '麥克風中斷';
-    // stopMic clears the error; put the message back so the button can show why it closed
-    stopMic();
-    patch({ status: denied(message) ? 'denied' : 'error', error: message });
+    fail('interrupted', err.message || null);
   });
   const ready = rec.onAudioReady({ sampleRate: 16000, bufferLength: 1024, channelCount: 1 }, (event) => {
     if (my !== token || !engine) return;
@@ -139,23 +139,19 @@ export async function startMic() {
   if (ready.status === 'error') {
     if (my !== token) return;
     stopMic();
-    patch({ status: 'error', error: ready.message || '無法聽麥克風' });
+    patch({ status: 'error', error: { code: 'listenFailed', detail: ready.message || null } });
     return;
   }
   try {
     const started = await rec.start();
     if (my !== token) return;
     if (started.status === 'error') {
-      const message = started.message || '無法開啟麥克風';
-      stopMic();
-      patch({ status: denied(message) ? 'denied' : 'error', error: message });
+      fail('openFailed', started.message || null);
       return;
     }
   } catch (e) {
     if (my !== token) return;
-    const message = e instanceof Error ? e.message : '無法開啟麥克風';
-    stopMic();
-    patch({ status: denied(message) ? 'denied' : 'error', error: message });
+    fail('openFailed', e instanceof Error ? e.message : null);
     return;
   }
   appSub = AppState.addEventListener('change', (next) => {

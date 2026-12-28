@@ -1,5 +1,6 @@
 import { detectLicense, extractLinks, mentionsMidi, type ExtractedLink, type LicenseHint } from './links.js';
 import { queryTerms, scoreRelevance } from './relevance.js';
+import type { ErrorExtra } from './errors.js';
 import type { SearchProfile } from './searchProfiles.js';
 import { activeTemplates } from './searchTemplates.js';
 import type { SheetLink, SheetTier } from './sheetTiers.js';
@@ -15,7 +16,7 @@ const apiBase = () => process.env.YOUTUBE_API_BASE || 'https://www.googleapis.co
 export const PAGE_SIZE = 50;
 
 export class YouTubeError extends Error {
-  constructor(public status: number, public code: string, message: string) {
+  constructor(public status: number, public code: string, message: string, public extra: ErrorExtra = {}) {
     super(message);
   }
 }
@@ -84,12 +85,12 @@ async function call<T>(path: string, params: Record<string, string>, key: string
     const reason: string = body?.error?.errors?.[0]?.reason ?? 'unknown';
     const message: string = body?.error?.message ?? res.statusText;
     if (reason === 'quotaExceeded' || reason === 'dailyLimitExceeded') {
-      throw new YouTubeError(429, 'QUOTA_EXCEEDED', '今日 YouTube API 配額已用完，請明天再試');
+      throw new YouTubeError(429, 'QUOTA_EXCEEDED', '今日 YouTube API 配額已用完，請明天再試', { detail: 'YOUTUBE_QUOTA_EXCEEDED' });
     }
     if (reason === 'keyInvalid' || res.status === 400 && /API key/i.test(message)) {
       throw new YouTubeError(500, 'API_KEY_INVALID', 'YouTube API key 無效，請檢查 server/.env');
     }
-    throw new YouTubeError(502, `YOUTUBE_${reason.toUpperCase()}`, `YouTube API 錯誤：${message}`);
+    throw new YouTubeError(502, `YOUTUBE_${reason.toUpperCase()}`, `YouTube API 錯誤：${message}`, { detail: 'YOUTUBE_ERROR', params: { reason: message } });
   }
   return body as T;
 }

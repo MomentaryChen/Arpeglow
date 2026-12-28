@@ -1,11 +1,11 @@
 import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Link } from '../router';
-import { useAccount, type SigninResult } from './session';
-import { signinMessage } from './messages';
+import { useAccount } from './session';
 import { useUnreadNotices } from './noticeBadge';
 import './account.css';
-import { Icon } from '../components/Icon';
+import { ErrorBoundary } from '../components/ErrorBoundary';
+import { useMessages, withMessages } from '../i18n';
+import { shellMessages } from '../shell/messages';
 
 /**
  * 頂部導覽列的帳號入口（docs/account-sync-design.md §5.7.1，G1）。
@@ -13,14 +13,16 @@ import { Icon } from '../components/Icon';
  * - 沒登入：「登入」按鈕，點開說明登入是選用的，列出可用的登入方式
  * - 已登入：「帳號」選單（帳號與資料、登出）；有未讀的站內通知（下架等）時按鈕上有紅點、選單多一項
  * - 登入導回來時（state.signin）顯示一次提示
- * 首頁入口 JS 有大小預算，登出對話框另外打包，按下「登出」才下載。
+ * 首頁入口 JS 有大小預算，登出對話框與登入結果的提示另外打包，用到才下載。
  * 對話框與提示用 portal 放到 body：.topbar 有 backdrop-filter，裡面的 position: fixed 會以導覽列為準而不是整個畫面。
  */
 
-const SignOutDialog = lazy(() => import('./SignOutDialog'));
+const SignOutDialog = lazy(withMessages(() => import('./SignOutDialog')));
 // 選單內容（登入方式的標誌等）點開才下載；頭像（依帳號 id 產生的圖案）登入後才下載，之前先顯示人形圖示
-const AccountPopover = lazy(() => import('./AccountPopover'));
+const AccountPopover = lazy(withMessages(() => import('./AccountPopover')));
 const AccountAvatar = lazy(() => import('./avatar'));
+// 提示與各種登入錯誤的說明：從登入流程導回來時才下載
+const SigninToast = lazy(withMessages(() => import('./SigninToast')));
 
 const PERSON = (
   <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -30,6 +32,7 @@ const PERSON = (
 );
 
 export function AccountMenu() {
+  const t = useMessages(shellMessages);
   const account = useAccount();
   const unread = useUnreadNotices();
   const [open, setOpen] = useState(false);
@@ -63,8 +66,8 @@ export function AccountMenu() {
         aria-haspopup="true"
         aria-expanded={open}
         aria-controls={open ? popId : undefined}
-        aria-label={signedIn ? '帳號' : '登入'}
-        title={signedIn ? '帳號' : '登入（選用）'}
+        aria-label={signedIn ? t.account : t.signIn}
+        title={signedIn ? t.account : t.signInOptional}
         onClick={() => setOpen((o) => !o)}
       >
         {signedIn && account.accountId ? (
@@ -74,15 +77,15 @@ export function AccountMenu() {
         ) : (
           PERSON
         )}
-        <span className="acct-btn-label">{signedIn ? '帳號' : '登入'}</span>
-        {signedIn && unread > 0 && <span className="acct-dot" role="img" aria-label="有未讀通知" />}
+        <span className="acct-btn-label">{signedIn ? t.account : t.signIn}</span>
+        {signedIn && unread > 0 && <span className="acct-dot" role="img" aria-label={t.unread} />}
       </button>
       {open && (
         <div
           className="acct-pop"
           id={popId}
           role="group"
-          aria-label={signedIn ? '帳號選單' : '登入'}
+          aria-label={signedIn ? t.accountMenu : t.signIn}
           onKeyDown={(e) => {
             if (e.key === 'Escape') {
               e.preventDefault();
@@ -91,47 +94,37 @@ export function AccountMenu() {
             }
           }}
         >
-          <Suspense fallback={null}>
-            <AccountPopover
-              account={account}
-              unread={unread}
-              onClose={() => setOpen(false)}
-              onSignOut={() => {
-                setOpen(false);
-                setSigningOut(true);
-              }}
-            />
-          </Suspense>
+          <ErrorBoundary path="acct-pop" className="acct-pop-hint">
+            <Suspense fallback={null}>
+              <AccountPopover
+                account={account}
+                unread={unread}
+                onClose={() => setOpen(false)}
+                onSignOut={() => {
+                  setOpen(false);
+                  setSigningOut(true);
+                }}
+              />
+            </Suspense>
+          </ErrorBoundary>
         </div>
       )}
       {signingOut &&
         createPortal(
+          <ErrorBoundary path="acct-sign-out" className="acct-toast error">
+            <Suspense fallback={null}>
+              <SignOutDialog onClose={() => setSigningOut(false)} />
+            </Suspense>
+          </ErrorBoundary>,
+          document.body,
+        )}
+      {account.signin &&
+        createPortal(
           <Suspense fallback={null}>
-            <SignOutDialog onClose={() => setSigningOut(false)} />
+            <SigninToast result={account.signin} />
           </Suspense>,
           document.body,
         )}
-      {account.signin && createPortal(<SigninToast result={account.signin} />, document.body)}
-    </div>
-  );
-}
-
-/** 登入導回來的結果：成功幾秒後自動消失，錯誤要自己關 */
-function SigninToast({ result }: { result: SigninResult }) {
-  const [shown, setShown] = useState<SigninResult | null>(result);
-  useEffect(() => {
-    setShown(result);
-    if (!result.ok) return;
-    const t = setTimeout(() => setShown(null), 5000);
-    return () => clearTimeout(t);
-  }, [result]);
-  if (shown !== result) return null;
-  return (
-    <div className={`acct-toast${result.ok ? '' : ' error'}`} role={result.ok ? 'status' : 'alert'}>
-      <span>{signinMessage(result)}</span>
-      <button type="button" className="acct-toast-close" aria-label="關閉提示" onClick={() => setShown(null)}>
-        <Icon name="close" size={16} />
-      </button>
     </div>
   );
 }

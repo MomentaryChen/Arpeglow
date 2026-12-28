@@ -21,7 +21,7 @@
   --ok-bg: var(--sc-paper);
   --ok-border: var(--sc-ghost);
   --ok-text: var(--sc-v-ok);
-  --tab-serif: 'STIX Two Text', 'Noto Serif TC', 'Source Han Serif TC', 'Songti TC', Georgia, 'Microsoft JhengHei', serif;
+  --tab-serif: var(--font-score);
   max-width: none; color: var(--sc-ink);
   /* 桌面：往左右鋪滿、往下到頁尾的線，不影響版面、不會多出捲軸 */
   border-image: linear-gradient(var(--sc-desk), var(--sc-desk)) fill 0 / 0 / 20px 100vmax 68px;

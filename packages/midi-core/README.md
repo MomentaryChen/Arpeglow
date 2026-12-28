@@ -17,10 +17,14 @@ Imported per module, e.g. `import { Practice } from '@arpeglow/midi-core/practic
 | Module | Contents |
 | --- | --- |
 | `note` | The `Note` type |
+| `i18n`, `i18nPseudo` | Interface languages: locale list, typed message catalogs, loading and switching; the generated test locale. See [docs/i18n.md](../../docs/i18n.md) |
+| `music/messages` | Words shared by the web and mobile interfaces: instruments, judgements, modes, notes, beats |
 | `timing` | Tempo, meter and key (`Timing`), seconds ↔ beats |
 | `score` | Quantising and hand splitting for the staff and full score |
 | `tempo` | Tempo and beat-phase detection from note onsets |
 | `practice` | Play-along practice state and stats |
+| `takeCompare` | Records what you played in a run and matches it to the song |
+| `dynamics` | Dynamics feedback after a run: level, evenness, hand balance, bars that stand out |
 | `instrument` | Piano, guitar, and ukulele practice: tunings and playable melody or chord arrangement |
 | `recording` | Recording what you play, sustain pedal, recording → MIDI file |
 | `midiExport` | Writing MIDI files (tempo, two hands, optional quantising) |

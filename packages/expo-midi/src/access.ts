@@ -298,7 +298,6 @@ export class MIDIAccess {
    * Called with a MIDIConnectionEvent for every port that appears, disappears or changes. The parameter
    * is typed `any` so this object also fits midi-core's AccessLike (`(e: unknown) => void`).
    */
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   onstatechange: ((e: MIDIConnectionEvent | any) => void) | null = null;
   readonly clock: ClockSync;
   private ctx: Ctx;

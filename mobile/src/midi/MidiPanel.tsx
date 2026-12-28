@@ -1,8 +1,12 @@
 import { useSyncExternalStore } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import type { InputLike } from '@arpeglow/midi-core/midiDevice';
+import { useMessages } from '../i18n';
 import { Button } from '../ui/controls';
 import { colors, ui } from '../ui/theme';
+import { FAKE_INPUT_ID } from './fakeAccess';
 import { connectMidi, fakeMidiAccess, midiHub } from './hub';
+import { midiMessages } from './messages';
 
 export function useHub() {
   const hub = midiHub();
@@ -11,39 +15,39 @@ export function useHub() {
 
 /** MIDI connection: status, input device picker. compact = one line for the player screen. */
 export function MidiPanel({ compact = false }: { compact?: boolean }) {
+  const t = useMessages(midiMessages);
   const snap = useHub();
   const hub = midiHub();
   const input = snap.inputs.find((i) => i.id === snap.inputId);
   const isFake = fakeMidiAccess() !== null;
+  const name = (i: Pick<InputLike, 'id' | 'name'>) => (i.id === FAKE_INPUT_ID ? t.fakePiano : i.name);
 
   if (compact) {
     return (
       <Text style={[ui.small, { color: input ? colors.green : colors.muted }]} numberOfLines={1}>
-        {input ? `🎹 ${input.name}` : snap.status === 'ready' ? '🎹 未選擇裝置' : '🎹 未連接'}
+        {`🎹 ${input ? name(input) : snap.status === 'ready' ? t.noDevice : t.notConnected}`}
       </Text>
     );
   }
 
   return (
     <View style={styles.box}>
-      <Text style={styles.h}>連接鋼琴</Text>
+      <Text style={styles.h}>{t.title}</Text>
       {snap.status !== 'ready' ? (
         <View style={ui.row}>
-          <Button label={snap.status === 'requesting' ? '連接中…' : '連接 MIDI 裝置'} onPress={() => void connectMidi()} disabled={snap.status === 'requesting'} />
-          {snap.error && <Text style={[ui.small, { color: colors.red, marginLeft: 12, flex: 1 }]}>{snap.error}</Text>}
+          <Button label={snap.status === 'requesting' ? t.connecting : t.connect} onPress={() => void connectMidi()} disabled={snap.status === 'requesting'} />
+          {snap.status === 'denied' && <Text style={[ui.small, { color: colors.red, marginLeft: 12, flex: 1 }]}>{t.connectFailed(snap.error ?? '')}</Text>}
         </View>
       ) : (
         <View style={styles.list}>
-          {snap.inputs.length === 0 && <Text style={ui.small}>沒有找到 MIDI 輸入裝置</Text>}
+          {snap.inputs.length === 0 && <Text style={ui.small}>{t.noInputs}</Text>}
           {snap.inputs.map((i) => (
-            <Button key={i.id} label={`${i.id === snap.inputId ? '● ' : '○ '}${i.name}`} onPress={() => hub.selectInput(i.id === snap.inputId ? null : i.id)} style={styles.dev} />
+            <Button key={i.id} label={`${i.id === snap.inputId ? '● ' : '○ '}${name(i)}`} onPress={() => hub.selectInput(i.id === snap.inputId ? null : i.id)} style={styles.dev} />
           ))}
         </View>
       )}
       {isFake && (
-        <Text style={[ui.small, styles.note]}>
-          目前是模擬裝置（虛擬鋼琴），用來測試流程；原生 MIDI 模組（CoreMIDI / Android MIDI）完成後會換成真的琴。沒有琴也可以直接按螢幕上的鍵盤。
-        </Text>
+        <Text style={[ui.small, styles.note]}>{t.fakeNote}</Text>
       )}
     </View>
   );

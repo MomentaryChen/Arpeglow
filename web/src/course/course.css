@@ -1,0 +1,57 @@
+/* 入門課程：曲庫（/midi）與練習入口（/chords）上的課程目錄，以及練完一課的結果。顏色只用譜紙的變數 */
+.course { box-sizing: border-box; margin: 0 0 24px; padding: 24px 32px; background: var(--sc-paper); color: var(--sc-ink); box-shadow: var(--shadow-sheet); scroll-margin-top: 80px; }
+.pf-page .course { margin: 0; }
+.course h2, .course h3 { margin: 0; font-family: var(--font-score); }
+.course h2 { font-size: 24px; }
+.course h3 { font-size: 18px; margin: 16px 0 4px; }
+.course-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 12px; }
+.course-head p { flex: 1 1 100%; margin: 0; line-height: 1.6; color: var(--sc-ink2); }
+.course-count { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* 目錄的一行：用線分開，不做成卡片 */
+.course-list { margin: 0; padding: 0; list-style: none; }
+.course-list li { border-top: 1px solid var(--sc-ghost); }
+.course-list a { display: flex; align-items: center; gap: 12px; min-height: 64px; box-sizing: border-box; padding: 8px; color: var(--sc-ink); text-decoration: none; touch-action: manipulation; }
+.course-list a:hover { background: var(--sc-hl); color: var(--sc-ink); }
+.course-list a:focus-visible, .course-about summary:focus-visible { outline: 3px solid var(--sc-blue); outline-offset: -2px; }
+.course-no { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--sc-rule); font-weight: 700; font-variant-numeric: tabular-nums; }
+.course-body { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.course-body strong { font-family: var(--font-score); font-size: 17px; line-height: 1.4; overflow-wrap: anywhere; }
+.course-teaches { flex: 1 1 100%; font-size: 14px; line-height: 1.5; color: var(--sc-ink2); }
+.course-tag { font-size: 14px; font-weight: 700; }
+.course-tag small { margin-left: 6px; font-size: 13px; font-weight: 400; color: var(--sc-ink2); }
+.course-state { flex: none; font-size: 14px; font-weight: 700; }
+.course-list li[data-state='done'] .course-no { border-color: var(--sc-v-ok); color: var(--sc-v-ok); }
+.course-list li[data-state='next'] a { background: var(--sc-hl); }
+.course-list li[data-state='next'] .course-no { border-color: var(--sc-inst); background: var(--sc-inst); color: var(--sc-onhead); }
+
+.course-about { margin-top: 12px; border-top: 1px solid var(--sc-ghost); font-size: 14px; line-height: 1.7; }
+.course-about summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; font-weight: 600; }
+.course-about p { margin: 0 0 8px; }
+.course-about ul { margin: 0; padding-left: 20px; }
+
+/* 吉他：刷和弦、TAB 旋律兩欄一樣重 */
+.course-tracks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; }
+.course-tracks h3 { margin-top: 0; }
+/* 烏克麗麗：歌單，和弦寫大 */
+.course[data-course='ukulele'] .course-tag { font-size: 18px; color: var(--sc-inst); }
+.course[data-course='ukulele'] .course-body strong { font-size: 19px; }
+/* 鋼琴：十課排兩欄，直的往下數 */
+@media (min-width: 900px) {
+  .course[data-course='piano'] .course-list { display: grid; grid-template: repeat(5, auto) / repeat(2, minmax(0, 1fr)); grid-auto-flow: column; gap: 0 32px; }
+}
+@media (max-width: 760px) {
+  .course { margin-bottom: 16px; padding: 18px 16px; }
+  .course-tracks { grid-template-columns: minmax(0, 1fr); }
+  .course-tracks > div + div h3 { margin-top: 20px; }
+}
+
+/* 練完一課 */
+.course-result { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin: 0 0 16px; padding: 12px 16px; border-left: 4px solid var(--sc-rule); background: var(--sc-hl); color: var(--sc-ink); line-height: 1.6; }
+.course-result[data-passed='true'] { border-left-color: var(--sc-v-ok); }
+.course-result p { margin: 0; }
+.course-result .icon { vertical-align: -3px; }
+.course-result .course-next-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; background: var(--sc-inst); color: var(--sc-onhead); font-weight: 700; text-decoration: none; }
+.course-result .course-next-link:focus-visible { outline: 3px solid var(--sc-blue); outline-offset: 2px; }
+.tab-page .course-result { margin: 8px 24px 12px; }
+@media (max-width: 640px) { .tab-page .course-result { margin-inline: 12px; } }

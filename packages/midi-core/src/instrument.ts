@@ -10,34 +10,32 @@ export type InstrumentId = 'piano' | 'guitar' | 'ukulele';
 /** 鋼琴是雙手／右手／左手；吉他與烏克麗麗是旋律／和弦／照原譜 */
 export type PracticeMethod = 'both' | 'right' | 'left' | 'melody' | 'chords' | 'original';
 
+/** 名稱與說明在各介面的文字目錄（樂器用 instrumentName(id)） */
 export interface MethodInfo {
   id: PracticeMethod;
-  label: string;
-  hint: string;
 }
 
 export interface InstrumentInfo {
   id: InstrumentId;
-  label: string;
   methods: MethodInfo[];
 }
 
 const PIANO_METHODS: MethodInfo[] = [
-  { id: 'both', label: '雙手', hint: '左右手都要彈' },
-  { id: 'right', label: '右手', hint: '只彈高音那一手' },
-  { id: 'left', label: '左手', hint: '只彈低音那一手' },
+  { id: 'both' },
+  { id: 'right' },
+  { id: 'left' },
 ];
 
 const STRING_METHODS: MethodInfo[] = [
-  { id: 'melody', label: '旋律', hint: '每個時間點只彈最高的那個音' },
-  { id: 'chords', label: '和弦', hint: '收成這把琴一個把位按得下去的音' },
-  { id: 'original', label: '照原譜', hint: '音照檔案彈，只把超出音域的音移八度。原本就是這把琴的譜用這個' },
+  { id: 'melody' },
+  { id: 'chords' },
+  { id: 'original' },
 ];
 
 export const INSTRUMENTS: readonly InstrumentInfo[] = [
-  { id: 'piano', label: '鋼琴', methods: PIANO_METHODS },
-  { id: 'guitar', label: '吉他', methods: STRING_METHODS },
-  { id: 'ukulele', label: '烏克麗麗', methods: STRING_METHODS },
+  { id: 'piano', methods: PIANO_METHODS },
+  { id: 'guitar', methods: STRING_METHODS },
+  { id: 'ukulele', methods: STRING_METHODS },
 ];
 
 export function instrumentInfo(id: InstrumentId): InstrumentInfo {

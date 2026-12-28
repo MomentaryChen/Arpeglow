@@ -1,0 +1,10 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    // service worker 的全域型別和 DOM 衝突，所以分開檢查
+    "lib": ["ES2022", "WebWorker", "WebWorker.Iterable"],
+    "types": []
+  },
+  "include": ["."],
+  "exclude": []
+}

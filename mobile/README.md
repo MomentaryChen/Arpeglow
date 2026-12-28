@@ -24,7 +24,7 @@ built separately and plugs into one function (see [MIDI](#midi-what-is-mocked-an
 - **On-screen multi-touch keyboard**: chords, several fingers, slide between keys. Keys are sounded and fed into the
   `MidiHub` as source `'screen'`, exactly like the web app. The visible range is fitted to the song and the
   screen width (keys stay ≥ 26 px wide); ◀ ▶ shift it by an octave.
-- **Microphone, one note at a time**: 「🎤 麥克風」 listens with `react-native-audio-api` (no file is written) and
+- **Microphone, one note at a time**: 「🎤 麥克風」 (microphone) listens with `react-native-audio-api` (no file is written) and
   midi-core's `pitchInput`. A steady hum, whistle, or single note becomes a key, lights it, can sound the built-in
   piano, and counts in play-along. Chords are still one note after another. The app version stays 0.1.0; picking
   this up on a device needs a new `expo prebuild` so iOS gets the microphone usage text and Android gets
@@ -37,14 +37,14 @@ built separately and plugs into one function (see [MIDI](#midi-what-is-mocked-an
 
 ### Chord mode (guitar / ukulele)
 
-The home screen has an instrument picker (「🎹 鋼琴 / 🎸 吉他 / 🎸 烏克麗麗」, piano / guitar / ukulele), stored on the
+The home screen has an instrument picker (「🎹 鋼琴 / 🎸 吉他 / 🎸 烏克麗麗」: piano, guitar, ukulele), stored on the
 device like the web's instrument menu. Piano keeps everything above. Guitar and ukulele switch the app to **chord mode**:
 the amber accent, and no MIDI on any of its screens.
 
 - **Hub**: the demo 〈小星星〉 (Twinkle Twinkle, C F G) with 跟彈 / 試聽 (play along / listen), and 「我的和弦譜」 (my chord
   sheets) with title, key, first chords, last edit, play / listen / edit / delete (with undo).
 - **Editor**: title and sheet text (`[C]lyrics`, `| C | G |` bars, `{key}` `{tempo}` `{capo}` … directives), a live
-  preview with chords above the lyrics, unknown chords listed by line, and a one-tap 「轉換成和弦譜格式」 offer for sheets
+  preview with chords above the lyrics, unknown chords listed by line, and a one-tap 「轉換成和弦譜格式」 (convert to chord sheet format) offer for sheets
   with chords on the line above the lyrics (midi-core `chordsOverLyrics`). Save, or save and play. Leaving with unsaved
   changes asks first.
 - **Play-along**: the current chord with its diagram (midi-core `chordShape`), the next chord with a countdown, beat
@@ -56,13 +56,24 @@ the amber accent, and no MIDI on any of its screens.
   rewrites that part's `{beats}` lines (midi-core `rebeatBlock` / `setBlockBeats`), saves the sheet back and jumps to
   the start of the same line in the new timing.
 - **Sound**: the metronome and the strums use the web's synthesised plucked-string voice (Karplus–Strong, no samples),
-  ported onto `react-native-audio-api`. Tones are rendered in JS, one per timer tick in the background (「和弦聲準備中」),
+  ported onto `react-native-audio-api`. Tones are rendered in JS, one per timer tick in the background (「和弦聲準備中」, preparing the chord sound),
   because Hermes renders much slower than a browser; until all tones of the song are ready only the metronome plays.
 - **Storage**: sheets are a JSON file (`chord-sheets.json`) and small settings (`settings.json`: the instrument under
-  `arpeglow.instrument`, play-along preferences under `yt2midi.chordPlay`) in the app's documents folder
+  `arpeglow.instrument`, play-along preferences under `yt2midi.chordPlay`, the language under `arpeglow.locale`) in the app's documents folder
   (expo-file-system). The sheet record has the same fields as the web's IndexedDB record. If the file system fails the
   app falls back to memory and says so on the hub.
 - Not in the app yet: 找譜 (sheet search), the tuner, microphone feedback, TAB.
+
+## Interface languages
+
+All interface text is in message catalogs, in Traditional Chinese and English. **Chinese is the default**, whatever the device's language, and everyone can choose English. The labels in this file are the Chinese ones, with the English in brackets.
+
+- **Choose the language** with the picker at the bottom of either home screen. It changes at once, and the choice is stored (`arpeglow.locale` in `settings.json`).
+- **Switches**: `LOCALE_ROLLOUT` (on: the picker is shown and the choice is stored) and `LOCALE_DETECT` (off: the first launch does not follow the device's language) in `src/i18n/rollout.ts`, separate from the website's.
+- Still Chinese in English: the iOS microphone permission text in `app.json`, and the title, section names and lyrics of the demo sheet.
+- The English has not been reviewed by a native speaker, and its layout has not been checked on a device.
+
+How to write and add text is in [`docs/i18n.md`](../docs/i18n.md#mobile-app).
 
 ## Running it
 
@@ -128,6 +139,10 @@ The app version is not the site version. Both `package.json` `version` and `app.
 
 Pushing a `mobile-vX.Y.Z` tag runs `.github/workflows/android-release.yml`: it checks the tag against those two fields, prebuilds, signs an arm64 APK, and attaches `mobile-X.Y.Z-arm64.apk` to the GitHub Release for that tag. A site tag `vX.Y.Z` does not build an APK. The workflow has to be in the tagged commit.
 
+A `0.x` version is published as a pre-release, `1.0.0` and later as a normal release. A mobile release never becomes the repository's "Latest" release; that stays with the site.
+
+The release APK asks for the internet, the microphone and vibration. `android.blockedPermissions` in `app.json` removes three that come from the Expo template and expo-file-system and that the app does not use: the overlay permission (`SYSTEM_ALERT_WINDOW`) and the old storage permissions. Files are opened with the system picker and chord sheets are stored in the app's own folder, so neither needs storage access.
+
 The keystore is not in the repo. Add it under **Settings → Secrets and variables → Actions**, using one name from each row (the first match wins):
 
 | | |
@@ -160,6 +175,9 @@ src/
   stage/drawStage.ts      Skia drawing: waterfall (port of web's Waterfall.tsx) + keyboard
   stage/Stage.tsx         frame loop, Skia canvas, touch layer
   instrumentMode.ts       piano / guitar / ukulele choice (midi-core instrumentProfiles), persisted
+  i18n/                   language: device language, stored choice, catalog loading, the switches (rollout.ts)
+  **/messages.<locale>.ts, *.messages.<locale>.ts   interface text, next to the code that shows it
+  ui/LocalePicker.tsx     language picker of both home screens
   storage/                JSON settings (jsonKV), app storage singletons, expo-file-system text files (native)
   chords/playEngine.ts    beat clock + metronome + strums on the shared AudioContext (injectable clock / timers, tested)
   chords/playSource.ts    which sheet the play-along plays (demo or a saved sheet)

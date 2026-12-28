@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import type { ErrorExtra } from './errors.js';
 
 /**
  * 搜尋查詢範本（後台「設定 → 搜尋查詢範本」可以改，存在 settings 表的 searchTemplates）。
@@ -136,26 +137,42 @@ export function legacyChordIgnore(id: 'guitar' | 'ukulele', input: string): stri
 
 // ---------------------------------------------------------------- 驗證
 
-export class TemplateError extends Error {}
+/** message 是中文說明；extra 給後台翻譯用（哪裡錯了、哪一種錯，見 docs/i18n.md 的 INVALID_VALUE） */
+export class TemplateError extends Error {
+  constructor(
+    message: string,
+    readonly extra: Required<ErrorExtra>,
+  ) {
+    super(message);
+  }
+}
 
-const bad = (msg: string) => new TemplateError(msg);
+/** 範本裡的位置：text 接在中文訊息前面；params 是同一個位置的代碼（part）與它的樂器、語言、第幾個 */
+interface Place {
+  text: string;
+  params: NonNullable<ErrorExtra['params']>;
+}
+
+const bad = (msg: string, detail: string, params: Place['params']) => new TemplateError(msg, { detail, params });
 const INSTRUMENT_TEXT: Record<TemplateInstrument, string> = { piano: '鋼琴', guitar: '吉他', ukulele: '烏克麗麗' };
 const LANG_TEXT: Record<QueryLang, string> = { zh: '中文', en: '英文' };
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
-function onlyKeys(o: Record<string, unknown>, keys: readonly string[], where: string) {
-  for (const k of Object.keys(o)) if (!keys.includes(k)) throw bad(`${where}有不認得的欄位「${k}」`);
+function onlyKeys(o: Record<string, unknown>, keys: readonly string[], { text, params }: Place) {
+  for (const k of Object.keys(o)) if (!keys.includes(k)) throw bad(`${text}有不認得的欄位「${k}」`, 'TEMPLATE_UNKNOWN_FIELD', { ...params, field: k });
 }
 
 /** 一個字：NFKC、去頭尾空白、連續空白合成一個；不能空白、不能有控制字元、長度有上限 */
-function cleanWord(v: unknown, where: string): string {
-  if (typeof v !== 'string') throw bad(`${where}必須是文字`);
+function cleanWord(v: unknown, { text, params }: Place): string {
+  if (typeof v !== 'string') throw bad(`${text}必須是文字`, 'TEMPLATE_NOT_TEXT', params);
   const s = v.normalize('NFKC').trim().replace(/\s+/g, ' ');
-  if (!s) throw bad(`${where}不能是空白`);
-  if (/[\p{Cc}\p{Cf}]/u.test(s)) throw bad(`${where}不能含控制字元`);
-  if ([...s].length > TEMPLATE_LIMITS.wordLength) throw bad(`${where}最多 ${TEMPLATE_LIMITS.wordLength} 字：「${s}」`);
+  if (!s) throw bad(`${text}不能是空白`, 'TEMPLATE_BLANK', params);
+  if (/[\p{Cc}\p{Cf}]/u.test(s)) throw bad(`${text}不能含控制字元`, 'TEMPLATE_CONTROL_CHARS', params);
+  if ([...s].length > TEMPLATE_LIMITS.wordLength) {
+    throw bad(`${text}最多 ${TEMPLATE_LIMITS.wordLength} 字：「${s}」`, 'TEMPLATE_WORD_TOO_LONG', { ...params, max: TEMPLATE_LIMITS.wordLength, value: s });
+  }
   return s;
 }
 
@@ -172,15 +189,19 @@ function dedupe(list: string[], skip: Set<string> = new Set()): string[] {
   return out;
 }
 
-function parseWord(v: unknown, where: string): TemplateWord {
-  if (!isPlainObject(v)) throw bad(`${where}格式不正確`);
+function parseWord(v: unknown, where: Place): TemplateWord {
+  const { text, params } = where;
+  if (!isPlainObject(v)) throw bad(`${text}格式不正確`, 'TEMPLATE_BAD_FORMAT', params);
   onlyKeys(v, ['word', 'aliases'], where);
-  const word = cleanWord(v.word, `${where}的字`);
+  const word = cleanWord(v.word, { text: `${text}的字`, params: { ...params, part: 'wordText' } });
   const rawAliases = v.aliases ?? [];
-  if (!Array.isArray(rawAliases)) throw bad(`${where}的別名必須是清單`);
-  if (rawAliases.length > TEMPLATE_LIMITS.aliases) throw bad(`${where}的別名最多 ${TEMPLATE_LIMITS.aliases} 個`);
+  const inAliases = { ...params, part: 'aliases' };
+  if (!Array.isArray(rawAliases)) throw bad(`${text}的別名必須是清單`, 'TEMPLATE_NOT_LIST', inAliases);
+  if (rawAliases.length > TEMPLATE_LIMITS.aliases) {
+    throw bad(`${text}的別名最多 ${TEMPLATE_LIMITS.aliases} 個`, 'TEMPLATE_TOO_MANY', { ...inAliases, max: TEMPLATE_LIMITS.aliases });
+  }
   const aliases = dedupe(
-    rawAliases.map((a, i) => cleanWord(a, `${where}的第 ${i + 1} 個別名`)),
+    rawAliases.map((a, i) => cleanWord(a, { text: `${text}的第 ${i + 1} 個別名`, params: { ...params, part: 'alias', alias: i + 1 } })),
     new Set([word.toLowerCase()]),
   );
   return { word, aliases };
@@ -188,29 +209,39 @@ function parseWord(v: unknown, where: string): TemplateWord {
 
 function parseInstrument(v: unknown, id: TemplateInstrument): InstrumentTemplate {
   const name = INSTRUMENT_TEXT[id];
-  if (!isPlainObject(v)) throw bad(`${name}的範本格式不正確`);
-  onlyKeys(v, ['append', 'ignore'], `${name}的範本`);
-  if (!isPlainObject(v.append)) throw bad(`${name}的「補上的字」格式不正確`);
-  onlyKeys(v.append, QUERY_LANGS, `${name}的「補上的字」`);
+  const whole: Place = { text: `${name}的範本`, params: { part: 'instrument', instrument: id } };
+  if (!isPlainObject(v)) throw bad(`${whole.text}格式不正確`, 'TEMPLATE_BAD_FORMAT', whole.params);
+  onlyKeys(v, ['append', 'ignore'], whole);
+  const inAppend: Place = { text: `${name}的「補上的字」`, params: { part: 'append', instrument: id } };
+  if (!isPlainObject(v.append)) throw bad(`${inAppend.text}格式不正確`, 'TEMPLATE_BAD_FORMAT', inAppend.params);
+  onlyKeys(v.append, QUERY_LANGS, inAppend);
   const append = {} as Record<QueryLang, TemplateWord[]>;
   for (const lang of QUERY_LANGS) {
     const where = `${name}（${LANG_TEXT[lang]}）`;
+    const params = { part: 'appendLang', instrument: id, lang };
     const list = v.append[lang] ?? [];
-    if (!Array.isArray(list)) throw bad(`${where}的「補上的字」必須是清單`);
-    if (list.length > TEMPLATE_LIMITS.appendWords) throw bad(`${where}最多補 ${TEMPLATE_LIMITS.appendWords} 個字`);
-    const words = list.map((x, i) => parseWord(x, `${where}第 ${i + 1} 個補上的字`));
+    if (!Array.isArray(list)) throw bad(`${where}的「補上的字」必須是清單`, 'TEMPLATE_NOT_LIST', params);
+    if (list.length > TEMPLATE_LIMITS.appendWords) {
+      throw bad(`${where}最多補 ${TEMPLATE_LIMITS.appendWords} 個字`, 'TEMPLATE_TOO_MANY_WORDS', { ...params, max: TEMPLATE_LIMITS.appendWords });
+    }
+    const words = list.map((x, i) => parseWord(x, { text: `${where}第 ${i + 1} 個補上的字`, params: { ...params, part: 'word', word: i + 1 } }));
     const seen = new Set<string>();
     for (const x of words) {
       const k = x.word.toLowerCase();
-      if (seen.has(k)) throw bad(`${where}重複補上「${x.word}」`);
+      if (seen.has(k)) throw bad(`${where}重複補上「${x.word}」`, 'TEMPLATE_DUPLICATE_WORD', { ...params, value: x.word });
       seen.add(k);
     }
     append[lang] = words;
   }
   const rawIgnore = v.ignore ?? [];
-  if (!Array.isArray(rawIgnore)) throw bad(`${name}的「比對時忽略的字」必須是清單`);
-  if (rawIgnore.length > TEMPLATE_LIMITS.ignoreWords) throw bad(`${name}的「比對時忽略的字」最多 ${TEMPLATE_LIMITS.ignoreWords} 個`);
-  const ignore = dedupe(rawIgnore.map((x, i) => cleanWord(x, `${name}第 ${i + 1} 個忽略的字`)));
+  const inIgnore = { part: 'ignore', instrument: id };
+  if (!Array.isArray(rawIgnore)) throw bad(`${name}的「比對時忽略的字」必須是清單`, 'TEMPLATE_NOT_LIST', inIgnore);
+  if (rawIgnore.length > TEMPLATE_LIMITS.ignoreWords) {
+    throw bad(`${name}的「比對時忽略的字」最多 ${TEMPLATE_LIMITS.ignoreWords} 個`, 'TEMPLATE_TOO_MANY', { ...inIgnore, max: TEMPLATE_LIMITS.ignoreWords });
+  }
+  const ignore = dedupe(
+    rawIgnore.map((x, i) => cleanWord(x, { text: `${name}第 ${i + 1} 個忽略的字`, params: { ...inIgnore, part: 'ignoreWord', word: i + 1 } })),
+  );
   return { append, ignore };
 }
 
@@ -219,15 +250,16 @@ function parseInstrument(v: unknown, id: TemplateInstrument): InstrumentTemplate
  * 不合法丟 TemplateError（中文訊息，由 settings.ts 轉成 SettingError）。
  */
 export function parseSearchTemplates(v: unknown): SearchTemplates {
-  if (!isPlainObject(v)) throw bad('搜尋範本格式不正確');
-  onlyKeys(v, TEMPLATE_INSTRUMENTS, '搜尋範本');
+  const all: Place = { text: '搜尋範本', params: { part: 'templates' } };
+  if (!isPlainObject(v)) throw bad(`${all.text}格式不正確`, 'TEMPLATE_BAD_FORMAT', all.params);
+  onlyKeys(v, TEMPLATE_INSTRUMENTS, all);
   const out = {} as SearchTemplates;
   for (const id of TEMPLATE_INSTRUMENTS) {
-    if (v[id] === undefined) throw bad(`缺少${INSTRUMENT_TEXT[id]}的範本`);
+    if (v[id] === undefined) throw bad(`缺少${INSTRUMENT_TEXT[id]}的範本`, 'TEMPLATE_MISSING', { instrument: id });
     out[id] = parseInstrument(v[id], id);
   }
   if (Buffer.byteLength(JSON.stringify(out)) > TEMPLATE_LIMITS.totalBytes) {
-    throw bad(`搜尋範本太大（上限 ${TEMPLATE_LIMITS.totalBytes} 位元組）`);
+    throw bad(`搜尋範本太大（上限 ${TEMPLATE_LIMITS.totalBytes} 位元組）`, 'TEMPLATE_TOO_LARGE', { max: TEMPLATE_LIMITS.totalBytes });
   }
   return out;
 }

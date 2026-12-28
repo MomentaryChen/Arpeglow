@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>方向一：一步一個畫面</title>
+<meta name="claude:search" content="Clickable tablet prototype of a piano practice flow where song library, song page, practice stage and result each own the whole screen, with a full pause menu and a settings dialog. Traditional Chinese.">
+<link rel="stylesheet" href="core.css">
+<style>
+.screen { position: fixed; inset: 0; display: none; }
+body[data-s=library] #library, body[data-s=song] #song, body:is([data-s=play], [data-s=pause], [data-s=gear]) #play, body[data-s=result] #result { display: grid; }
+/* library */
+#library { grid-template-rows: auto minmax(0, 1fr); }
+header { display: flex; align-items: center; gap: 6px; padding: 12px 28px; background: var(--panel); border-bottom: 1px solid var(--border); }
+nav { display: flex; gap: 4px; margin: 0 auto 0 14px; } nav a { padding: 0 14px; min-height: 48px; display: grid; place-items: center; border-radius: 10px; font-weight: 600; color: var(--muted); white-space: nowrap; } nav a.on { color: var(--accent-text); background: var(--accent-soft); }
+.lib { overflow-y: auto; padding: 24px 28px 40px; }
+.hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); border-radius: 22px; overflow: hidden; background: var(--panel); box-shadow: var(--shadow); width: 100%; text-align: left; min-height: 240px; }
+.hero .t { padding: 26px 30px; display: grid; align-content: space-between; gap: 14px; } .hero h2 { font-size: 34px; line-height: 1.15; } .hero .strip { height: 10px; }
+.lib h3 { font-size: 20px; } .lh { display: flex; align-items: center; justify-content: space-between; margin: 28px 0 14px; }
+.grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+.song { text-align: left; display: grid; gap: 8px; } .song .c { aspect-ratio: 5/3; border-radius: 14px; overflow: hidden; } .song b { display: block; } .song .strip { opacity: .95; }
+.song:active .c, .hero:active { transform: scale(.985); }
+/* song page */
+#song { grid-template-columns: minmax(0, 1.25fr) minmax(360px, 1fr); }
+.side { background: var(--tint); color: #fff; padding: 20px 28px 28px; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 18px; }
+.side .staff { border-radius: 14px; } .side h1 { font-size: 40px; line-height: 1.1; } .side small { color: rgba(255, 255, 255, .88); font-size: 16px; } .side .round { background: rgba(255, 255, 255, .18); }
+.setup { padding: 28px 32px; display: grid; align-content: center; gap: 22px; overflow-y: auto; }
+.setup h2 { font-size: 17px; margin-bottom: 10px; }
+.modes { display: grid; gap: 12px; } .mode { min-height: 92px; border-radius: 18px; padding: 14px 22px; text-align: left; display: flex; align-items: center; gap: 18px; background: var(--accent); color: #fff; }
+.mode b { font-size: 25px; display: block; line-height: 1.25; } .mode small { color: inherit; opacity: .95; font-size: 15px; } .mode.test { background: var(--panel); color: var(--text); border: 2px solid var(--border-strong); } .mode:disabled { background: var(--surface-2); color: var(--muted); border-color: transparent; }
+.hands { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } .hands button { min-height: 78px; border-radius: 14px; border: 2px solid var(--border); background: var(--panel); display: grid; place-items: center; align-content: center; gap: 6px; font-weight: 600; } .hands [aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); }
+.line { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; } .line h2 { margin: 0; }
+/* practice */
+#play { grid-template-rows: 72px minmax(0, 1fr); background: #fff; }
+.top { display: flex; align-items: center; gap: 16px; padding: 0 16px; position: relative; } .top .ti { flex: 1; display: flex; align-items: baseline; gap: 12px; white-space: nowrap; overflow: hidden; } .top .ti b { font-size: 18px; }
+.prog { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--surface-2); } .prog i { display: block; height: 100%; background: var(--midi); transition: width .16s; }
+.veil { position: fixed; inset: 0; background: var(--overlay); display: none; place-items: center; z-index: 5; }
+body[data-s=pause] #pause, body[data-s=gear] #gear { display: grid; }
+.menu { background: var(--panel); border-radius: 24px; box-shadow: var(--shadow-lg); width: min(660px, calc(100vw - 32px)); padding: 26px; display: grid; gap: 20px; max-height: calc(100vh - 24px); overflow-y: auto; }
+.menu h2 { font-size: 26px; } .menu .big { min-height: 72px; font-size: 21px; border-radius: 16px; }
+.pair { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } .pair .btn { min-height: 60px; padding: 0 8px; }
+.dlg { background: var(--panel); border-radius: 24px; box-shadow: var(--shadow-lg); width: min(820px, calc(100vw - 32px)); height: min(560px, calc(100vh - 24px)); display: grid; grid-template-columns: 200px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
+.dlg .dh { grid-column: 1/-1; display: flex; align-items: center; justify-content: space-between; padding: 14px 14px 14px 26px; border-bottom: 1px solid var(--border); } .dlg h2 { font-size: 21px; }
+.tabs { background: var(--bg); padding: 12px; display: grid; align-content: start; gap: 4px; } .tabs button { min-height: 52px; padding: 0 16px; border-radius: 12px; text-align: left; font-weight: 600; } .tabs [aria-pressed=true] { background: var(--panel); color: var(--accent-text); box-shadow: var(--shadow); } .rows { padding: 4px 26px; overflow-y: auto; }
+/* result */
+#result { grid-template-rows: minmax(0, 1fr) auto; background: var(--panel); }
+.res { padding: 36px 44px 10px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 44px; align-items: center; overflow: hidden; } .res .pc { font-size: clamp(64px, 11vw, 132px); line-height: 1; font-weight: 800; letter-spacing: -.03em; color: var(--midi-text); } .res h1 { font-size: 30px; line-height: 1.25; margin: 14px 0 8px; }
+.res .staff { height: min(340px, 42vh); border-radius: 14px; border: 1px solid var(--border); } .res .tip { margin-bottom: 14px; font-weight: 650; font-size: 19px; }
+.foot { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 12px; padding: 20px 44px 28px; } .foot .btn { min-height: 64px; }
+@media (orientation: portrait) {
+  .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } #song { grid-template-columns: 1fr; grid-template-rows: minmax(0, .8fr) auto; } .setup { padding: 28px 40px 40px; } .res { grid-template-columns: 1fr; align-content: center; } .foot { grid-template-columns: 1fr 1fr; }
+  header { padding: 12px 16px; } nav a { padding: 0 10px; }
+}
+@media (max-height: 500px) {
+  .setup { align-content: start; padding: 14px 20px; gap: 12px; } .mode { min-height: 60px; } .mode b { font-size: 19px; } .mode small, .setup h2 + .hands svg { display: none; } .modes { grid-template-columns: 1fr 1fr; } .hands button { min-height: 52px; } .side { padding: 10px 16px; gap: 8px; } .side h1 { font-size: 24px; } #play { grid-template-rows: 56px minmax(0, 1fr); } .round { width: 44px; height: 44px; } .menu { padding: 14px 18px; gap: 10px; } .menu .big { min-height: 52px; } .pair .btn { min-height: 48px; } .menu h2 { font-size: 19px; } .res { padding: 12px 24px; } .res h1 { font-size: 20px; margin: 4px 0; } .foot { padding: 8px 24px 12px; } .foot .btn { min-height: 48px; padding: 0 8px; } .res .pc { font-size: 60px; }
+}
+</style>
+</head>
+<body data-s="library">
+<main id="library" class="screen">
+  <header><span id="brand"></span><nav><a class="on">練習</a><a>找曲子</a><a>練習紀錄</a></nav><span class="seg" id="dev" aria-label="原型：換裝置"></span></header>
+  <div class="lib" id="lib"></div>
+</main>
+<main id="song" class="screen"></main>
+<main id="play" class="screen">
+  <div class="top"><button class="round" data-do="pause" aria-label="暫停" id="pp"></button><div class="ti"><b id="pt"></b><small id="ps"></small></div><small id="pb"></small><span class="status" id="pin"></span><div class="prog"><i></i></div></div>
+  <div id="stage"></div>
+</main>
+<div class="veil" id="pause"><div class="menu" role="dialog" aria-label="暫停"></div></div>
+<div class="veil" id="gear"><div class="dlg" role="dialog" aria-label="設定"></div></div>
+<main id="result" class="screen"><div class="res"><div><div class="pc" id="rn"></div><h1 id="rh"></h1><p id="rp"></p><p class="proto">原型示意資料</p></div><div><p class="tip" id="rt"></p><div id="rs"></div></div></div>
+  <div class="foot"><button class="btn primary" data-do="weak">只練這兩小節</button><button class="btn" data-do="slow">放慢再練</button><button class="btn" data-do="again">再練一次</button><button class="btn" data-do="to:library">換一首</button></div></main>
+<script src="glyphs.js"></script><script src="core.js"></script>
+<script>
+{
+  let dev = 'android', tab = 'show';
+  const stage = new Stage($('#stage'), SONGS[0]);
+  const resStaff = new Staff($('#rs'), SONGS[0], { fit: true, rows: 1, bars: 8 });
+  let preview;
+  const run = new Run((r) => {
+    stage.show(r);
+    html($('#pp'), icon(r.running ? 'pause' : 'play'));
+    $('#pt').textContent = r.song.title;
+    $('#ps').textContent = `${r.mode === 'learn' ? '學' : '考'}，${HAND[r.hand]}，速度 ${pct(r.rate)}${r.loop ? `，循環第 ${r.loop[0] + 1}–${r.loop[1] + 1} 小節` : ''}`;
+    $('#pb').textContent = `第 ${r.bar} / ${r.song.bars} 小節`;
+    $('.prog i').style.width = r.frac * 100 + '%';
+  });
+  run.onEnd = () => to('result');
+  // Each screen is one history entry: the back button walks the same way back
+  const RUN = ['play', 'pause', 'gear', 'result'];
+  function to(s) { if (!go(s, !(RUN.includes(s) && RUN.includes(location.hash.slice(1))))) show(); }
+  function show() {
+    const s = location.hash.slice(1) || 'library';
+    if (s !== 'play') run.stop();
+    document.body.dataset.s = s;
+    ({ library, song, play, pause, gear, result })[s]?.();
+  }
+  function library() {
+    $('#dev').innerHTML = Object.entries(DEVICES).map(([k, d]) => `<button data-do="dev:${k}" aria-pressed="${dev === k}">${d.label}</button>`).join('');
+    const h = SONGS[0];
+    $('#lib').innerHTML = `<button class="hero" data-do="pick:${h.id}"><span class="t"><span><small>上次練到第 4 小節</small><h2>${h.title}</h2></span><span>${strip(h)}<small style="display:block;margin-top:10px">紅色的小節還不熟</small></span><span class="btn primary" style="justify-self:start">接著練</span></span>${cover(h, 8)}</button>
+      <div class="lh"><h3>我的曲子</h3><span><button class="btn">${icon('file')}開 MIDI 檔</button> <button class="btn plain" aria-label="更多：錄音、匯出與匯入備份">${icon('more')}</button></span></div>
+      <div class="grid">${SONGS.map((s) => `<button class="song" data-do="pick:${s.id}"><span class="c">${cover(s)}</span><span><b>${s.title}</b><small>${s.score == null ? '還沒練過' : `熟練 ${s.score}%，${s.last}`}</small></span>${strip(s)}</button>`).join('')}</div>
+      <p class="proto" style="margin-top:22px">曲子只存在這台裝置。原型示意資料；右上角可切換兩種平板。</p>`;
+  }
+  function song() {
+    const s = run.song, d = DEVICES[dev];
+    $('#song').style.setProperty('--tint', s.tint);
+    $('#song').innerHTML = `<section class="side"><button class="round" data-do="to:library" aria-label="回曲庫">${icon('back')}</button><div id="pv"></div><div><h1>${s.title}</h1><small>${s.by}，${s.bars} 小節，${mmss(s.sec)}</small></div></section>
+      <section class="setup"><div><h2>練哪隻手</h2><div class="hands">${Object.keys(HAND).map((h) => `<button data-do="hand:${h}" aria-pressed="${run.hand === h}">${handPic(h)}${HAND[h]}</button>`).join('')}</div></div>
+      <div class="line"><h2>速度</h2><span class="stepper"><button data-do="rate:-1" aria-label="放慢">−</button><b>${pct(run.rate)}</b><button data-do="rate:1" aria-label="加快">+</button></span></div>
+      <div class="modes"><button class="mode" data-do="start:learn">${icon('play', 34)}<span><b>學</b><small>停在下一個音，等你彈對</small></span></button><button class="mode test" data-do="start:test" ${d.test ? '' : 'disabled'}>${icon(d.test ? 'next' : 'lock', 30)}<span><b>考</b><small>${d.test ? '照拍子走不停，判早、準、晚' : '要接 MIDI 琴，iPad 瀏覽器不能接'}</small></span></button></div>
+      <div class="line"><span class="status">${icon(d.input)}${d.status}</span><button class="btn plain" data-do="gear:input">換輸入</button></div></section>`;
+    preview = new Staff($('#pv'), s, { fit: true, rows: matchMedia('(orientation: portrait)').matches ? 1 : 2, bars: matchMedia('(orientation: portrait)').matches ? 4 : 4, maxG: 17 });
+    preview.set({ hand: run.hand });
+  }
+  function play() { $('#pin').innerHTML = icon(DEVICES[dev].input); run.go(); }
+  function pause() {
+    $('.menu').innerHTML = `<div class="line"><h2>${run.song.title}</h2><small>停在第 ${run.bar} 小節</small></div><button class="btn primary big" data-do="to:play">${icon('play', 28)}繼續</button>
+      <div class="hands">${Object.keys(HAND).map((h) => `<button data-do="hand:${h}" aria-pressed="${run.hand === h}">${handPic(h)}${HAND[h]}</button>`).join('')}</div>
+      <div class="line"><b>速度</b><span class="stepper"><button data-do="rate:-1" aria-label="放慢">−</button><b>${pct(run.rate)}</b><button data-do="rate:1" aria-label="加快">+</button></span><button class="btn" data-do="loop" aria-pressed="${!!run.loop}">${icon('loop')}${run.loop ? '取消循環' : '循環這小節'}</button></div>
+      <div class="pair"><button class="btn" data-do="again">${icon('again')}從頭</button><button class="btn" data-do="gear:show">${icon('gear')}設定</button><button class="btn" data-do="to:library">${icon('list')}換一首</button></div>`;
+  }
+  function gear() { $('.dlg').innerHTML = `<div class="dh"><h2>設定</h2><button class="round" data-do="close" aria-label="關閉">${icon('close')}</button></div><div class="tabs">${Object.entries(SETTINGS).map(([k, g]) => `<button data-do="tab:${k}" aria-pressed="${tab === k}">${g.label}</button>`).join('')}</div><div class="rows">${settingRows(tab, dev)}</div>`; }
+  function result() {
+    const s = run.song, v = s.mastery.length ? s.mastery : s.notes.slice(0, s.bars).map((_, i) => 60 + ((i * 37) % 38));
+    const w = v.slice(0, 7).map((_, i) => i).sort((a, b) => v[a] + v[a + 1] - v[b] - v[b + 1])[0];
+    result.w = [w, w + 1];
+    $('#rn').textContent = '86%'; $('#rh').textContent = '彈完一遍了'; $('#rp').textContent = `${run.steps.length} 組裡有 ${Math.round(run.steps.length * 0.86)} 組第一次就彈對。`;
+    $('#rt').textContent = `第 ${w + 1}、${w + 2} 小節卡最久，先把這裡練順`; Object.assign(resStaff.opts, { from: w, bars: 2, numbers: true });
+    resStaff.setSong(s);
+  }
+  let from = 'song';
+  actions({
+    to, pause: () => to('pause'), dev: (d) => { dev = d; library(); },
+    pick: (id) => { const s = songOf(id); run.reset({ song: s, loop: null, hand: 'both', rate: 1 }); stage.setSong(s); stage.show(run); to('song'); },
+    hand: (h) => { const s = document.body.dataset.s, b = run.bar; run.reset({ hand: h }); run.i = Math.max(0, run.steps.findIndex((x) => x.t >= (b - 1) * run.song.bar)); run.on(run); s === 'song' ? song() : pause(); },
+    rate: (d) => { const i = RATES.indexOf(run.rate) + Number(d); if (RATES[i]) run.rate = RATES[i]; run.on(run); document.body.dataset.s === 'song' ? song() : pause(); },
+    start: (m) => { run.reset({ mode: m, loop: null }); to('play'); },
+    loop: () => { run.loop = run.loop ? null : [run.bar - 1, run.bar - 1]; run.on(run); pause(); },
+    again: () => { run.reset({ loop: null }); to('play'); }, slow: () => { run.reset({ rate: 0.75, loop: null }); to('play'); }, weak: () => { run.reset({ loop: result.w }); to('play'); },
+    gear: (t) => { from = document.body.dataset.s; tab = t; to('gear'); }, close: () => to(from), tab: (t) => { tab = t; gear(); }, pref: (a) => { setPref(a); gear(); },
+  });
+  $('#brand').innerHTML = BRAND;
+  addEventListener('hashchange', show);
+  addEventListener('keydown', (e) => { const s = document.body.dataset.s; if (e.key === 'Escape' && s === 'gear') to(from); if (e.key === ' ' && (s === 'play' || s === 'pause')) { e.preventDefault(); to(s === 'play' ? 'pause' : 'play'); } });
+  window.proto = { run, to, setDev: (d) => { dev = d; show(); } };
+  show();
+}
+</script>
+</body>
+</html>

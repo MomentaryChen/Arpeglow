@@ -27,6 +27,8 @@ export default defineConfig({
   use: {
     baseURL: BASE_URL,
     headless: true,
+    // 既有測試用中文文字找元素：不管執行的機器是什麼語言，都用中文介面
+    locale: 'zh-TW',
     trace: 'on-first-retry',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],

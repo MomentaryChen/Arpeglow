@@ -9,20 +9,17 @@
  * 只有純邏輯，不碰 DOM、不 import 和弦相關的程式（首頁的入口 JS 也會載入這個檔案）。
  */
 import type { SheetInstrumentParam, SheetKind } from './types';
+import { getMessages } from './i18n';
+import { shellMessages } from './shell/messages';
 
 export type SearchInstrument = 'piano' | SheetInstrumentParam;
 
 export const SEARCH_INSTRUMENTS: readonly SearchInstrument[] = ['piano', 'guitar', 'ukulele'];
 
-export const SEARCH_INSTRUMENT_LABEL: Record<SearchInstrument, string> = {
-  piano: '鋼琴',
-  guitar: '吉他',
-  ukulele: '烏克麗麗',
-};
-
 /** 導覽列上搜尋的名字：鋼琴找的是曲子（MIDI），吉他、烏克麗麗找的是譜 */
 export function searchNavLabel(id: SearchInstrument): string {
-  return id === 'piano' ? '找曲子' : '找譜';
+  const t = getMessages(shellMessages);
+  return id === 'piano' ? t.findSongs : t.findSheets;
 }
 
 /** 網站的樂器（profile id）→ 搜尋用哪個樂器；不認得的當鋼琴 */
@@ -89,10 +86,8 @@ export function otherSearchInstruments(current: SearchInstrument): SearchInstrum
 /** 連到外部（MIDI、TAB、和弦譜）之後，帶使用者回本站練習的按鈕 */
 export interface PracticeTarget {
   href: string;
-  /** 按鈕文字 */
-  label: string;
-  /** 「下載後到練習開啟」下面的一句說明 */
-  hint: string;
+  /** 到哪裡練：按鈕與說明的文字在 components/searchShared 的 practice[to] */
+  to: 'midi' | 'tab' | 'chordSheet';
 }
 
 /** 外部連結的種類：鋼琴的 MIDI／下載連結，或找譜的譜連結（tier 3 是免費 TAB） */
@@ -105,12 +100,7 @@ export type ExternalLinkKind = { kind: 'midi' | 'download' | 'other' } | { kind:
  * 本站不替使用者下載第三方的檔案，只告訴他下載後到哪裡開。
  */
 export function practiceTargetFor(instrument: SearchInstrument, link: ExternalLinkKind): PracticeTarget {
-  if (instrument === 'piano') {
-    return { href: '/midi', label: '到練習開啟', hint: '下載好的 .mid 檔可以在「練習」打開或拖進去，跟著瀑布音符彈。' };
-  }
+  if (instrument === 'piano') return { href: '/midi', to: 'midi' };
   const isTab = link.kind === 'tab' || ('tier' in link && link.tier === 3 && link.kind !== 'chords');
-  if (isTab) {
-    return { href: '/tab', label: '到 TAB 指彈開啟', hint: '下載好的 TAB 檔（Guitar Pro、MusicXML 或 MIDI）可以在「TAB 指彈」打開。' };
-  }
-  return { href: '/chords/edit', label: '貼到我的和弦譜', hint: '把網頁上的和弦譜複製下來，貼進「我的和弦譜」，就能跟著刷。' };
+  return isTab ? { href: '/tab', to: 'tab' } : { href: '/chords/edit', to: 'chordSheet' };
 }

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { barStarts } from '@arpeglow/midi-core/sections';
 import type { Timing } from '@arpeglow/midi-core/timing';
-import { barBounds, barIndexAt, dragEdge, edgeScrollSpeed, moveEdge, rangeToSpan, spanBetween, spanText, spanToRange } from './staffLoop.ts';
+import { barBounds, barIndexAt, dragEdge, edgeScrollSpeed, moveEdge, rangeToSpan, spanBetween, spanToRange } from './staffLoop.ts';
+import { staffViewMessages } from './staffView.messages.ts';
 
 const timing = (over: Partial<Timing> = {}): Timing => ({ tempos: [{ beat: 0, sec: 0, bpm: 120 }], meters: [{ beat: 0, num: 4, den: 4 }], fifths: 0, ...over }) as Timing;
 // 120 BPM、4/4：一小節 2 秒；最後一小節只到 7.5 秒
@@ -74,7 +75,8 @@ test('邊緣捲動：往那一邊拖過才捲，越靠邊越快', () => {
   assert.equal(edgeScrollSpeed(110, 105, 100, 1000), 0);
 });
 
-test('spanText', () => {
-  assert.equal(spanText({ first: 2, last: 2 }), '第 3 小節');
-  assert.equal(spanText({ first: 0, last: 1 }), '第 1–2 小節');
+test('選到的範圍的文字', () => {
+  const { bars } = staffViewMessages.source;
+  assert.equal(bars(3, 3), '第 3 小節');
+  assert.equal(bars(1, 2), '第 1–2 小節');
 });

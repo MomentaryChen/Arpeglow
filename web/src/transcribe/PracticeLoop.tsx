@@ -24,6 +24,10 @@ import { addMastery, loadMastery, masteryColor, masteryKey, masteryLevel, saveMa
 import type { PassEndHandler, PracticeState } from './PracticePanel';
 import { Icon } from '../components/Icon';
 import { onSyncApplied } from '../sync/status';
+import { logPractice } from '../practiceLog';
+import { usePracticeTimer } from '../practiceTimer';
+import { getMessages, useMessages } from '../i18n';
+import { practicePanelMessages } from './practicePanel.messages';
 
 /** 自動加速的開關（隱私權政策會列出） */
 export const COACH_KEY = 'yt2midi.loopCoach';
@@ -40,7 +44,8 @@ const fmt = (sec: number) => {
   const s = Math.max(0, Math.floor(sec));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
-export const rateText = (r: number) => (Math.abs(r - 1) < 1e-9 ? '原速' : `×${r}`);
+/** 用目前的語言：在 render 時呼叫 */
+export const rateText = (r: number) => (Math.abs(r - 1) < 1e-9 ? getMessages(practicePanelMessages).originalSpeed : `×${r}`);
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 interface Options {
@@ -68,6 +73,9 @@ export function usePracticeLoop({ notes, duration, timing, songKey, practice, lo
   const sig = useMemo(() => sectionSignature(sections), [sections]);
   const piano = practice.instrument === 'piano';
   const mode: MasteryMode = practice.mode === 'rhythm' ? 'rhythm' : 'wait';
+
+  // 每日目標的練習時間（practiceDays.ts）：跟彈中、沒有暫停才算
+  usePracticeTimer(practice.on && practice.running, practice.instrument);
 
   // ── 段落熟練度 ──
   const [cache, setCache] = useState<MasteryCache>({});
@@ -121,6 +129,13 @@ export function usePracticeLoop({ notes, duration, timing, songKey, practice, lo
 
   passRef.current = (p, reason, range) => {
     const rhythm = p instanceof RhythmPractice;
+    if (reason === 'end' && !range) logPractice((s) => s.recordPractice(practice.instrument, { runs: 1 }));
+    // 吉他、烏克麗麗：每一段最近一次的成績，只給「今天練什麼」用（只在這台裝置，不同步）
+    if (!piano && songKey && sections.length) {
+      const scores = sectionPassScores(sections, p.steps, passOutcomes(p, reason === 'loop' && range ? range.b : undefined), rhythm);
+      const run = { songKey, method: practice.method, mode: rhythm ? ('rhythm' as const) : ('wait' as const), sig, count: sections.length, scores };
+      if (scores.length) logPractice((s) => s.saveTabSpots(practice.instrument as 'guitar' | 'ukulele', run));
+    }
     // 試玩（螢幕鍵盤、電腦鍵盤彈的）不記段落熟練度；自動加速照樣判
     if (piano && sections.length && practice.counts()) {
       const scores = sectionPassScores(sections, p.steps, passOutcomes(p, reason === 'loop' && range ? range.b : undefined), rhythm);
@@ -153,46 +168,40 @@ export function usePracticeLoop({ notes, duration, timing, songKey, practice, lo
 
 export type PracticeLoopState = ReturnType<typeof usePracticeLoop>;
 
-const PASS_HINT = {
-  wait: '一輪裡沒有錯音',
-  rhythm: '每一組都準（早晚只差一點也算），沒有漏彈、錯音',
-} as const;
-
 /** 練習列「練習」那一組裡的開關 */
 export function CoachToggle({ loop }: { loop: PracticeLoopState }) {
+  const t = useMessages(practicePanelMessages);
   return (
     <label
       className="small coach-toggle"
-      title={`跟彈循環 A–B 時，每一輪都判：連續 ${COACH_PASSES} 輪沒錯就快 5%，到原速為止；彈錯一輪就慢回 5%（不低於開始的速度）。只改快慢，音高不變`}
+      title={t.coachHint(COACH_PASSES)}
     >
-      <input type="checkbox" checked={loop.coachOn} onChange={(e) => loop.chooseCoach(e.target.checked)} /> 自動加速
+      <input type="checkbox" checked={loop.coachOn} onChange={(e) => loop.chooseCoach(e.target.checked)} /> {t.coach}
     </label>
   );
 }
 
 /** 跟彈練習列上的自動加速狀態 */
 export function CoachStatus({ loop }: { loop: PracticeLoopState }) {
+  const t = useMessages(practicePanelMessages);
   if (!loop.coachOn) return null;
   const s = loop.coach;
   if (!s) {
-    return <span className="coach-status small muted">自動加速：設好 A–B 循環（或點進度條下面的段落）就開始</span>;
+    return <span className="coach-status small muted">{t.coachIdle}</span>;
   }
-  const hint = PASS_HINT[loop.masteryMode];
   let news = '';
-  if (s.last === 'up') news = `加快到 ${rateText(s.rate)}`;
-  else if (s.last === 'down') news = `彈錯了，放慢到 ${rateText(s.rate)}`;
-  else if (s.last === 'stay' && s.streak === 0) news = '彈錯了，再來一次';
+  if (s.last === 'up') news = t.coachUp(rateText(s.rate));
+  else if (s.last === 'down') news = t.coachDown(rateText(s.rate));
+  else if (s.last === 'stay' && s.streak === 0) news = t.coachStay;
   return (
-    <span className={`coach-status small${s.mastered ? ' mastered' : ''}`} role="status" aria-label="自動加速" title={`沒錯 = ${hint}`}>
-      <strong className="coach-rate">自動加速 {rateText(s.rate)}</strong>
-      {s.start < s.rate && <span className="muted">（從 {rateText(s.start)} 開始）</span>}
+    <span className={`coach-status small${s.mastered ? ' mastered' : ''}`} role="status" aria-label={t.coach} title={t.coachRule[loop.masteryMode]}>
+      <strong className="coach-rate">{t.coachRate(rateText(s.rate))}</strong>
+      {s.start < s.rate && <span className="muted">{t.coachFrom(rateText(s.start))}</span>}
       {s.mastered ? (
-        <span className="coach-news"><Icon name="check" size={16} /> 這段練好了！{rateText(s.rate)}連續 {s.streak} 輪都沒錯</span>
+        <span className="coach-news"><Icon name="check" size={16} /> {t.coachMastered(rateText(s.rate), s.streak)}</span>
       ) : (
         <>
-          <span className="coach-streak">
-            連續 {s.streak} / {COACH_PASSES} 輪沒錯
-          </span>
+          <span className="coach-streak">{t.coachStreak(s.streak, COACH_PASSES)}</span>
           {news && <span className="coach-news">{news}</span>}
         </>
       )}
@@ -212,16 +221,23 @@ export function SectionStrip({
   range: { a: number; b: number } | null;
   onPick: (s: Section) => void;
 }) {
+  const t = useMessages(practicePanelMessages);
   if (!(duration > 0) || !loop.mastery.length) return null;
-  const what = loop.masteryMode === 'rhythm' ? '準時率' : '正確率';
   return (
-    <div className="section-strip" role="group" aria-label={`段落熟練度（${loop.masteryMode === 'rhythm' ? '節奏模式的準時率' : '等待模式的正確率'}）`}>
+    <div className="section-strip" role="group" aria-label={t.mastery[loop.masteryMode]}>
       {loop.sections.map((s) => {
         const recent = loop.mastery[s.index] ?? null;
         const level = masteryLevel(recent);
         const on = !!range && Math.abs(range.a - s.start) < 1e-3 && Math.abs(range.b - s.end) < 1e-3;
-        const where = `${s.bars ? `第 ${s.bars[0]}–${s.bars[1]} 小節，` : ''}${fmt(s.start)}–${fmt(s.end)}`;
-        const label = `第 ${s.index + 1} 段（${where}）：${level === null ? '還沒練過' : `${what} ${pct(level)}（最近 ${recent!.length} 次平均）`}`;
+        const label = t.section({
+          n: s.index + 1,
+          bars: s.bars ?? null,
+          from: fmt(s.start),
+          to: fmt(s.end),
+          mode: loop.masteryMode,
+          score: level === null ? null : pct(level),
+          recent: recent?.length ?? 0,
+        });
         return (
           <button
             key={s.index}
@@ -232,7 +248,7 @@ export function SectionStrip({
               width: `${((Math.min(s.end, duration) - s.start) / duration) * 100}%`,
               ...(level === null ? {} : { background: masteryColor(level) }),
             }}
-            title={`${label}。點一下循環這一段`}
+            title={t.sectionPick(label)}
             aria-label={label}
             aria-pressed={on}
             onClick={() => onPick(s)}

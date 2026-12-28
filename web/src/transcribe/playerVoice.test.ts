@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { Player } from './player.ts';
 import { sampleList, sampleTrim, type PianoSamples } from './piano.ts';
+import { setPianoSound } from './pianoSound.ts';
 
 // player.ts 用 window.setInterval 排程；node 裡 globalThis 就有 setInterval
 (globalThis as unknown as { window: typeof globalThis }).window ??= globalThis;
@@ -31,10 +32,15 @@ class Param {
 }
 
 class FakeNode {
+  outs = new Set<unknown>();
   connect<T>(d: T) {
+    this.outs.add(d);
     return d;
   }
-  disconnect() {}
+  disconnect(d?: unknown) {
+    if (d) this.outs.delete(d);
+    else this.outs.clear();
+  }
 }
 
 class FakeSource extends FakeNode {
@@ -75,6 +81,22 @@ class FakeContext {
   async resume() {}
   createGain() {
     return Object.assign(new FakeNode(), { gain: new Param() });
+  }
+  sampleRate = 8000;
+  filters: (FakeNode & { type: string; frequency: Param; gain: Param })[] = [];
+  convolvers: FakeNode[] = [];
+  createBiquadFilter() {
+    const f = Object.assign(new FakeNode(), { type: 'lowpass', frequency: new Param(), Q: new Param(), gain: new Param() });
+    this.filters.push(f);
+    return f;
+  }
+  createConvolver() {
+    const c = Object.assign(new FakeNode(), { normalize: true, buffer: null });
+    this.convolvers.push(c);
+    return c;
+  }
+  createBuffer(_channels: number, length: number) {
+    return { getChannelData: () => new Float32Array(length) };
   }
   createDynamicsCompressor() {
     return new FakeNode();
@@ -339,4 +361,48 @@ test('節奏模式改速度：用舊對照排的嘀嗒先收掉，等新的對�
   p.setRate(0.5);
   assert.equal(clicks(ctx).length, before, '沒有用舊的對照照現在重新數');
   assert.ok(clicks(ctx).every((c) => !c.audible || c.when <= ctx.currentTime));
+});
+
+// ───────── 觸鍵音色與殘響 ─────────
+
+test('觸鍵音色：輕的過低通、重的推高頻、力度 90 不過濾波器；關掉就都不過', () => {
+  const { ctx, p } = setup();
+  p.liveOn(60, 40 / 127);
+  p.liveOn(62, 90 / 127);
+  p.liveOn(64, 120 / 127);
+  assert.deepEqual(ctx.filters.map((f) => f.type), ['lowpass', 'highshelf']);
+  setPianoSound({ touch: false });
+  p.liveOn(65, 40 / 127);
+  assert.equal(ctx.filters.length, 2);
+  setPianoSound({ touch: true });
+});
+
+test('按鍵當下就排好發聲，不加延遲；播完把取樣、濾波器都斷開', () => {
+  const { ctx, p } = setup();
+  ctx.currentTime = 3;
+  p.liveOn(60, 0.3);
+  const s = ctx.started[0];
+  assert.equal(s.when, 3);
+  const [f] = ctx.filters;
+  const [gain] = f.outs as Set<FakeNode>;
+  assert.equal(gain.outs.size, 1);
+  p.liveOff(60);
+  s.onended!();
+  assert.deepEqual([s.outs.size, f.outs.size, gain.outs.size], [0, 0, 0]);
+});
+
+test('殘響：預設關（不建 convolver）；打開後幾個 Player、幾個音都只有一個；關掉就斷開', async () => {
+  const { ctx, p } = setup();
+  p.liveOn(60, 0.7);
+  assert.equal(ctx.convolvers.length, 0);
+  setPianoSound({ reverb: 'large' });
+  const q = new Player(ctx as unknown as AudioContext);
+  players.push(q);
+  q.setPiano(piano());
+  for (let i = 0; i < 20; i++) q.liveOn(40 + i, 0.5);
+  assert.equal(ctx.convolvers.length, 1);
+  assert.equal(ctx.convolvers[0].outs.size, 1);
+  setPianoSound({ reverb: 'off' });
+  await new Promise((r) => setTimeout(r, 260));
+  assert.equal(ctx.convolvers[0].outs.size, 0);
 });

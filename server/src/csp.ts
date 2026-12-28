@@ -30,7 +30,9 @@ const DIRECTIVES: Record<string, readonly string[]> = {
     'https://dashscope.aliyuncs.com',
     'https://api.deepseek.com',
   ],
+  // 轉譜 worker 與 service worker（web/sw/sw.ts）
   'worker-src': ["'self'"],
+  'manifest-src': ["'self'"],
   'frame-src': ['https://www.youtube.com', 'https://www.youtube-nocookie.com'],
   'object-src': ["'none'"],
   'base-uri': ["'none'"],

@@ -1,0 +1,56 @@
+import type { Catalog } from '@arpeglow/midi-core/i18n';
+import type zh from './practiceScores.messages.zh-TW';
+
+const en: Catalog<typeof zh> = {
+  player: 'Player',
+  addPlayer: '+ Add a player…',
+  rename: 'Edit nickname',
+  renameTitle: 'Set a nickname for this player',
+  nickname: 'Player nickname',
+  nicknamePlaceholder: 'Nickname (optional, not your real name)',
+  add: 'Add',
+  save: 'Save',
+  cancel: 'Cancel',
+
+  consentAsk: (link) => ['Want to keep your scores and see your progress? They are stored on the server (no account needed). Please agree to the ', link('privacy policy'), ' first.'],
+  consentAgree: 'Agree and save scores',
+  nothingPlayed: 'You did not play any steps this time, so nothing was saved.',
+  preparing: 'Getting ready to save…',
+  saving: 'Saving…',
+  saved: (name, partial, note) =>
+    partial ? [`Saved for “${name}” `, note('(only part of the song, so it does not count towards your best score or trend)')] : [`Saved for “${name}”`],
+  saveFailed: (reason) => `Could not save: ${reason}`,
+  retry: 'Try again',
+  allHistory: 'All practice history →',
+
+  loadFailed: (reason) => `Could not load your history: ${reason}`,
+  loading: 'Loading history…',
+  empty: 'No history yet.',
+  handGroup: 'Hand to show history for',
+  hands: { both: 'Both', right: 'Right', left: 'Left' },
+  handCount: (n) => ` (${n})`,
+  handEmpty: { both: 'No history for both hands yet.', right: 'No history for the right hand yet.', left: 'No history for the left hand yet.' },
+  bestAccuracy: 'Best accuracy',
+  fastest: 'Fastest run',
+  fullRuns: 'Full runs',
+  runs: 'Runs',
+  times: (n) => `${n}`,
+  accuracy: 'Accuracy',
+  timeTrend: 'Time (lower is faster)',
+  trendHint: 'Play the whole song from start to finish at least twice to see how your accuracy and time change.',
+  recentCaption: (n) => (n === 1 ? 'Latest run' : `Last ${n} runs`),
+  date: 'Date',
+  clean: 'Right first time',
+  wrong: 'Wrong notes',
+  elapsed: 'Time',
+  range: 'Range',
+  best: 'Best score',
+  wholeSong: 'Whole song',
+  steps: (from, to) => `Steps ${from}–${to}`,
+  missedNotes: 'Notes you often miss',
+
+  trendLabel: (title, from, to, n) => `${title}: from ${from} to ${to} over ${n} runs`,
+  runNumber: (n) => `Run ${n}`,
+  runDetail: (date, accuracy, elapsed) => `${date} · accuracy ${accuracy} · time ${elapsed}`,
+};
+export default en;

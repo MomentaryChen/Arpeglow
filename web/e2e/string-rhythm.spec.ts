@@ -120,5 +120,5 @@ test('鋼琴的節奏成績已經 100 筆：吉他練完一輪，舊的吉他成
 
   await page.goto('/practice');
   await expect(page.getByTestId('string-log-row')).toHaveCount(2);
-  await expect(page.getByText('舊的吉他曲')).toBeVisible();
+  await expect(page.getByTestId('string-log-row').filter({ hasText: '舊的吉他曲' })).toBeVisible();
 });

@@ -8,6 +8,10 @@ import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObj
 import { chordShape, type ShapeInstrument } from '@arpeglow/midi-core/chordShapes';
 import type { ChordEvent, ChordSheet } from '@arpeglow/midi-core/chordSheet';
 import { strumStepAt, type Loop, type StrumPattern } from '@arpeglow/midi-core/playAlong';
+import { musicMessages } from '@arpeglow/midi-core/music/messages';
+import { strumName } from '@arpeglow/midi-core/playAlong.messages';
+import { useMessages } from '../i18n';
+import { bigStageMessages } from './bigStage.messages';
 import { reducedMotion, useFrame, type FrameBus } from './frameBus';
 import { TimingBadge } from './ListenPanel';
 import { pencilEdge, strokePath } from './marks';
@@ -15,6 +19,7 @@ import { NeckG } from './Neck';
 import type { LastVerdict } from './practiceListen';
 import { chordParts, chordRun, eventRun, fitBlock, guitarLayout, lyricParts, runProgress, ukuleleLayout, type Box, type Measure } from './stageFit';
 
+/** 量字寬用（canvas 不認得 CSS 變數）；畫面上用 --font-score，英文頁面的引號比這裡量的窄 */
 export const SERIF = "'STIX Two Text', 'Noto Serif TC', 'Source Han Serif TC', 'Songti TC', Georgia, 'Microsoft JhengHei', serif";
 
 /** 元素的大小，變了就重排 */
@@ -93,7 +98,7 @@ function Block({
   const top = box.y + (middle ? (box.h - used) / 2 : 0);
   const base = top + (serif ? 0.86 : m.ink) * fit.size;
   return (
-    <text className={className} style={serif ? { fontFamily: SERIF } : undefined} fontSize={fit.size} textAnchor={align} data-testid={testId} data-fit>
+    <text className={className} style={serif ? { fontFamily: 'var(--font-score)' } : undefined} fontSize={fit.size} textAnchor={align} data-testid={testId} data-fit>
       {fit.lines.map((l, i) => (
         <tspan key={i} x={align === 'end' ? box.x + box.w : box.x} y={base + i * m.lead * fit.size}>
           {/* 換行吃掉的空白補回來，複製與報讀才不會黏在一起 */}
@@ -106,13 +111,14 @@ function Block({
 
 /** 拍子與刷法：每拍一欄，上面是刷的方向，下面是拍號。亮哪一格由 place() 改 data-on */
 export function Beats({ box, beatsPerBar, pattern }: { box: Box; beatsPerBar: number; pattern: StrumPattern }) {
+  const t = useMessages(bigStageMessages);
   const n = Math.max(1, beatsPerBar);
   const col = Math.min(box.w / n, box.h * 1.25);
   const per = pattern.perBeat;
   const z = Math.min(box.h * 0.46, (col / per) * 1.35);
   const num = Math.min(box.h * 0.44, col * 0.8);
   return (
-    <g className="cp-beats" role="img" aria-label={`每小節 ${beatsPerBar} 拍，刷法：${pattern.label}`}>
+    <g className="cp-beats" role="img" aria-label={t.strumLabel(beatsPerBar, strumName(pattern.id))}>
       {Array.from({ length: n }, (_, b) => (
         <g key={b} className="cp-beat" data-b={b}>
           <text x={box.x + b * col} y={box.y + box.h * 0.92} fontSize={num}>
@@ -178,6 +184,8 @@ export interface StageProps {
 
 export function BigStage(props: StageProps) {
   const { bus, instrument, sheet, events, index, beat, countIn, countInTotal, beatsPerBar, pattern, loop, easy, verdict } = props;
+  const t = useMessages(bigStageMessages);
+  const words = useMessages(musicMessages).judgement;
   const root = useRef<HTMLDivElement>(null);
   const wash = useRef<HTMLDivElement>(null);
   const now = useRef<SVGGElement>(null);
@@ -226,11 +234,11 @@ export function BigStage(props: StageProps) {
   let plate: Box | null = null;
   const count = (box: Box, label: Box) => (
     <>
-      <Block text={`${countIn} 拍後開始`} box={label} measure={sans} max={40} middle className="cp-blue" testId="cp-countdown" />
+      <Block text={t.startsIn(countIn!)} box={label} measure={sans} max={40} middle className="cp-blue" testId="cp-countdown" />
       <Block text={String(countIn)} box={box} measure={sans} middle className="cp-countin" testId="cp-countin" />
     </>
   );
-  const nextWord = next && next.chord === cur?.chord ? `還是 ${next.chord}` : `再 ${left} 拍`;
+  const nextWord = next && next.chord === cur?.chord ? t.sameChord(next.chord) : t.changesIn(left);
 
   if (L?.g && cur) {
     const g = L.g;
@@ -258,7 +266,7 @@ export function BigStage(props: StageProps) {
             {nextShape && <NeckG shape={nextShape} name={next.chord} {...g.nextNeck} />}
           </>
         ) : (
-          <Block text="彈到最後" box={{ ...g.nextLabel, w: g.tall ? g.next.w * 0.6 : g.nextLabel.w }} measure={sans} max={max} middle className="cp-blue" testId="cp-countdown" />
+          <Block text={t.toTheEnd} box={{ ...g.nextLabel, w: g.tall ? g.next.w * 0.6 : g.nextLabel.w }} measure={sans} max={max} middle className="cp-blue" testId="cp-countdown" />
         )}
       </>
     );
@@ -291,14 +299,17 @@ export function BigStage(props: StageProps) {
             {nextShape && <NeckG shape={nextShape} name={next.chord} {...u.nextNeck} />}
           </>
         ) : (
-          <Block text="最後一個和弦，讓它響完" box={{ x: u.glyph.x, y: u.next.y, w: W - 2 * u.glyph.x, h: u.next.h }} measure={sans} max={34} middle className="cp-blue" testId="cp-countdown" />
+          <Block text={t.lastChord} box={{ x: u.glyph.x, y: u.next.y, w: W - 2 * u.glyph.x, h: u.next.h }} measure={sans} max={34} middle className="cp-blue" testId="cp-countdown" />
         )}
       </>
     );
   }
 
+  // 判定的字有多寬（em）：每種語言的字長不同；形狀約 1.1，有毫秒數時再加 1
+  const verdictEm = verdict ? sans(words[verdict.verdict]) + (verdict.deltaMs === null ? 1.1 : 2.1) : 1;
+
   return (
-    <div className="cp-big" ref={root} data-testid="cp-big" data-instrument={instrument} role="group" aria-label="現在與下一個">
+    <div className="cp-big" ref={root} data-testid="cp-big" data-instrument={instrument} role="group" aria-label={t.nowAndNext}>
       <div className={`cp-wash${guitar ? '' : ' is-up'}`} ref={wash} data-testid="cp-wash">
         {W > 0 && (
           <svg width={guitar ? 8 : W} height={guitar ? H : 8} aria-hidden="true">
@@ -312,7 +323,7 @@ export function BigStage(props: StageProps) {
         </svg>
       )}
       {verdict && !counting && plate && (
-        <div className="cp-plate" style={{ left: plate.x, top: plate.y, width: plate.w, height: plate.h, fontSize: Math.min(plate.h * 0.62, plate.w / 3.1) }}>
+        <div className="cp-plate" style={{ left: plate.x, top: plate.y, width: plate.w, height: plate.h, justifyContent: 'end', fontSize: Math.min(plate.h * 0.62, plate.w / verdictEm) }}>
           <TimingBadge last={verdict} />
         </div>
       )}

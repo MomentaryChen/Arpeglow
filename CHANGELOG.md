@@ -6,6 +6,93 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.1.0] - 2026-12-28
+
+### Added
+
+- **English for the whole website, the admin console and the mobile app (Chinese stays the default).** Every page, message and accessibility label has an English translation. Everyone starts in Traditional Chinese, whatever the language of the browser or device, and can choose English in the new language menu. No native speaker has reviewed the English yet.
+  - **Language menu:** in the footer of the website, and at the bottom of the app's two home screens. It changes the language without a reload, and the choice is remembered on that device (`yt2midi.locale`, `arpeglow.locale`). `?lang=en` in an address of the website does the same as choosing English; `?lang=zh-TW` goes back.
+  - Following the browser's or device's language on a first visit is built but off: `LOCALE_DETECT` in `web/src/i18n/rollout.ts` and `mobile/src/i18n/rollout.ts`.
+  - The English layout of the mobile app has not been checked on a device.
+  - The English terms, privacy policy and about page say that they are translations and that the Traditional Chinese version prevails. No lawyer has checked them.
+  - The starter courses are translated too: titles, descriptions, sources and section names. Practice scores of a lesson are the same in both languages.
+  - AI correction asks the AI to write its reasons in the language of the interface.
+  - Dates and numbers follow the interface language. English dates spell the month (7 Dec 2026).
+  - Still Chinese: song titles and lyrics (including the demo sheet 〈小星星〉), the page description shown by search engines and link previews, the iOS microphone permission text, and the demo clips on the introduction page.
+  - Chinese visitors download no English text. The entry grows by 1.4 kB (gzipped), within its unchanged 90 kB budget. The notice about pages of another instrument, the fallback instrument menu, the 「換一首」 (change song) list of chord play-along and the texts of server errors are now downloaded only when needed.
+  - Text is kept in typed message catalogs, and adding a language mostly adds files. `docs/i18n.md` has the conventions, the check for untranslated text and what is still to be checked; `docs/i18n-glossary.md` has the terms and the open questions.
+- **Server errors carry a more specific code and its values.** Next to `error` and the Chinese `message`, which do not change, responses can have `detail` (such as `RATE_LIMITED_SEARCH`, `YOUTUBE_QUOTA_EXCEEDED` or `SETTING_OUT_OF_RANGE`) and `params` (such as `min` and `max`). The website and the admin console use them to show errors in the language of the interface. Link warnings have them too. The table is in `docs/i18n.md`.
+- **Starter courses: 「入門課程」, a graded path of built-in songs for each instrument.** Ten piano lessons (right hand, left hand, then both), eight for guitar (five strumming, three TAB melodies) and seven for ukulele (five sing-and-strum, two TAB melodies). They are listed in order in the piano library (`/midi`) and on the guitar and ukulele practice page (`/chords`), with the finished lessons and the next one marked. No lesson is locked.
+  - Lessons open in the normal practice pages (`/midi?lesson=<id>`, `/tab?lesson=<id>`, `/chords/play?lesson=<id>`), so wait and rhythm modes, looping, fingering and practice scores work as with any song.
+  - A lesson is done after one judged run from start to finish: 80% accuracy in wait mode, 70% on time in rhythm mode, or 60% of chord changes on time with the microphone. Any speed counts. Piano runs with the on-screen or computer keyboard are trials and do not count.
+  - Progress stays on this device (`yt2midi.courseProgress`) and is not synced.
+  - The piano library lists the lessons, so `/midi` downloads them (about 11 kB gzipped) when it opens. `/tab` and `/chords/play` download the lessons only when one is opened.
+  - All tunes are in the public domain and arranged for this site; sources are in the README and on the page. Nobody has played the arrangements on a real instrument yet.
+- **Daily goal, progress curve and "what to practise today" on the practice records page** (`/practice`), separately for piano, guitar and ukulele.
+  - **「今天練了多久」 (how long you practised today)** counts practice time towards a daily goal (10 minutes by default, 5 to 60 minutes or off), with the streak of days that met it and the last 7 days. Changing the goal affects today, not past days.
+  - Only time spent practising counts: not pauses, previews, 「試聽」 (listen) or 「只看不判定」 (watch only) on `/tab`. In piano and TAB practice, waiting more than 30 seconds without a note stops the clock. Piano trials on the on-screen or computer keyboard count as time, though they are still not scored.
+  - **「今天練什麼」 (what to practise today)** suggests up to three weak spots: the least mastered sections on piano; the chord change you miss most (runs judged by the microphone) and low TAB scores on guitar and ukulele. A suggestion opens the song with that spot already set to loop. Songs you have deleted are not suggested.
+  - **「進步曲線」 (progress curve)** draws the on-time rate or accuracy of the last 30 runs of one song.
+  - Chord changes and TAB sections are remembered from this version on; earlier runs only have a score for the whole song.
+  - Practice time, the goal and these weak spots stay on this device and do not sync, even when signed in (`yt2midi.practiceDays`, `yt2midi.practiceGoal`, `yt2midi.weakSpots`).
+- **The built-in piano responds to touch.** A soft key now sounds darker as well as quieter, and a hard one brighter, for live keys, playback and rhythm-mode backing. It is one filter per note on the existing samples; there is nothing new to download.
+  - Velocity 90 (what the on-screen keys send) sounds exactly as before, and 80 to 100 stay within 1 dB. Softer notes are quieter than they were, about 5 dB at velocity 30, so songs with low velocities, such as some transcriptions, play a little softer.
+  - On by default. 「觸鍵音色」 (touch tone) in the sound tab of the practice settings brings the old sound back (`yt2midi.pianoTouchTone`).
+- **Reverb for the built-in piano**: 「殘響」 (reverb) in the same tab, off (default), small room or hall (`yt2midi.pianoReverb`). It is computed in the browser and mixed in beside the direct sound, so keys do not respond later. The metronome, the original recording, a connected piano's own sound and the guitar and ukulele voices have no reverb.
+  - The sound was checked by measurement, not by ear.
+- **See how loud and how evenly you played, after a piano run** (`/midi`, wait and rhythm mode, with a connected MIDI piano). A 「力度」 (dynamics) section in the result shows the overall level, how even each hand was, which hand was louder, and the bars that stood out. Tapping a bar loops it, and 「看對照」 (compare) draws the velocity of every note under the notes.
+  - **Songs whose MIDI file has real dynamics are compared with the file.** Many files are flat (every note the same, or one value per hand) and transcriptions only estimate loudness; those are not compared, and the result says so; it then describes only your own playing (evenness, hand balance, bars unlike the rest).
+  - **Only for keys that report touch.** Runs that use the on-screen or computer keyboard or the microphone show nothing. A piano that sends the same velocity for every key is told so instead of being called even. Very short runs show nothing.
+  - Information only: accuracy, rhythm verdicts, section mastery and saved scores are unchanged, and nothing is stored or sent. 「力度回饋」 (dynamics feedback) in the view tab of the settings turns it off (`yt2midi.dynamicsFeedback`).
+  - The thresholds were chosen by reasoning and synthetic data. They have not been measured on a real piano.
+- **Install Arpeglow and use it offline.** The site has a web app manifest and icons, so it can be installed from the browser or added to the home screen. Practice, the tuner and audio to MIDI work without a connection once each page has been opened and used online.
+  - Pages always ask the server first, so a new deploy still shows up on the next load. Other files are stored when they are first used; nothing large is downloaded ahead. `/api/` and other sites are never cached.
+  - After a deploy, the files a browser had already stored are replaced by their new versions, and the old cache is deleted.
+  - Search, sign-in, sync, the YouTube player and AI correction still need a connection. Safari may delete the stored files after about a week without a visit unless the site is on the home screen.
+  - `pnpm --filter ./web test:e2e:pwa` tests this against the production build and server, and runs in CI.
+- **`pnpm lint` checks the code with ESLint**, and CI runs it after the build. One `eslint.config.js` at the root covers `web`, `server`, `mobile` and the shared packages with correctness rules only (no formatting). Calling a React hook conditionally is an error; `react-hooks/exhaustive-deps` is a warning, because adding dependencies changes when audio and animation effects run.
+- **Two-minute drills that need no song** (「小練習」, `/drills`), different for each instrument. Piano opens them from the home page, guitar and ukulele from the practice page (`/chords`).
+  - **Piano:** 「認音」 (note reading) shows one note at a time, from C4–C5 up to ledger lines and accidentals, answered on a MIDI piano, the on-screen keyboard or the computer keyboard. Missed notes come back more often. 「打拍子」 (rhythm tapping) has two-bar rhythms in notation, from quarter notes to 16ths.
+  - **Guitar and ukulele:** strum patterns as down / up arrows, tapped to a metronome (ukulele adds the island strum and chucks), and finding notes on the neck, starting with the roots on strings 6 and 5 for guitar and the melody strings for ukulele.
+  - Taps come from the space bar, a button or a MIDI key and are judged on time, early or late. The microphone is never opened, so a real guitar or ukulele is not heard.
+  - Best results stay in this browser (`yt2midi.drills`); they are not synced or sent to the server. The on-screen and computer keyboards keep a separate best, as a trial.
+- Dependabot opens grouped weekly update pull requests to `develop` for GitHub Actions and the pnpm workspace. TensorFlow.js 4.x and the packages tied to the Expo SDK are left out. It starts once `.github/dependabot.yml` is on `main`.
+
+### Changed
+
+- **Choosing a song is now two rows of sheets**, in the piano library (`/midi`) and on the guitar and ukulele practice page (`/chords`).
+  - **「接著練」 (carry on)** is a pile with the song practised last in front. Its button goes straight to the weakest section or chord change when the practice records name one, for TAB lessons too (`/tab?lesson=<id>` accepts `section`, `part` and `mode`). Recent songs and the next course lesson are behind it.
+  - **「全部」 (all)** is one strip with every song and lesson, divided by how well known it is, by source or, for guitar and ukulele, by chords and TAB. Index tabs jump to a group and follow the scrolling.
+  - Swipe the rows on a phone or tablet, or press and drag them with the mouse. Previous and next buttons, a trackpad and the arrow keys work too.
+  - 「還沒練」 (not practised), 「練習中」 (learning) and 「熟了」 (known, 85% or better) are worked out from existing practice records. Nothing new is recorded.
+  - Chord sheets, TAB files and lessons can be pinned too. These pins stay on this device (`yt2midi.shelfPins`).
+  - `/midi` no longer opens the most recent song in the background when the library is shown, so just looking at the library no longer changes when a song was last opened.
+  - On `/chords`, 「試聽」 (listen), 「編輯」 (edit) and 「刪除」 (delete) of a chord sheet are behind the 「⋯」 button on its card, and the demo, TAB and drill cards moved below the songs.
+  - On a phone, the bar at the bottom does not cover the cards. On a 375×812 screen the first card of 「全部」 is fully visible when the page opens; on shorter phones, tapping an index tab or moving to a card with the keyboard scrolls it clear of the bar.
+  - Swiping was tested with simulated touch in Chromium only, not on a real phone or tablet or in Safari.
+- CI does not run for changes to documentation only.
+- **Chinese interface text outside a message catalog is now a lint error**, so it fails CI (`arpeglow/han-text`). `pnpm lint:i18n <path>` checks one path.
+- The audit log of the admin console has names for the account actions (look up, remove items, lift a takedown, close) and for more sign-in reasons, and the action filter lists them.
+- **Android releases are kept apart from site releases.** A `mobile-v0.x` tag is published as a pre-release, and no mobile release becomes the repository's "Latest". Its notes list the commits to `mobile/` and `packages/` since the previous mobile tag. The release workflow, which had never run, now builds a signed APK. The release APK no longer asks for the overlay and old storage permissions.
+- **Some pages download less JavaScript, and `/midi` and `/tab` more.** Sizes are gzipped, include the entry and compare with 4.0.0.
+  - `/transcribe` needs 123 kB instead of 260 kB before a transcription starts. It used to load the whole practice screen for one time-formatting function. The player and the MIDI writer now load together with the model, and the AI correction when 「修正」 (fix) is opened.
+  - The home pages need about 12 kB less (99 kB for piano, 117 kB for guitar and ukulele): drawing the demo song no longer loads the MIDI parser.
+  - Only the VexFlow classes the site uses are bundled (`web/src/transcribe/vexflow-lite.js`), which makes the staff 19 kB smaller. The drawing code and fonts are the same.
+  - The new features add more than that on two pages: `/midi` goes from 241 to 282 kB for the song list and from 410 to 432 kB with the staff, and `/tab` from 248 to 267 kB.
+- **The bundle size check covers each main page, not only the entry.** `pnpm --filter ./web size` follows the imports in Vite's manifest and fails when a page goes over its budget. The entry budget is now 90 kB instead of 96 kB. Page budgets leave about 5% of room or less: `/midi` 290 kB for the song list and 452 kB with the staff, `/tab` 280, `/chords/play` 172, `/transcribe` 130, `/find` 110. The rest are in `web/scripts/check-bundle-size.mjs`.
+
+### Fixed
+
+- **Layouts that broke on narrow screens**, found while checking the longer English text. These also affect the Chinese site:
+  - The admin console no longer scrolls sideways under 900 px, or when an error lists long item ids.
+  - The sign-in menu opens just below its button on phones. When the top bar took two lines, the menu covered the button and a second tap could not close it.
+  - Messages about sign-in and sync use the width they need on phones instead of half the screen.
+  - Badges on search results, the hand selector of a song's history, and buttons in the piano input chooser and the pause menu wrap instead of running out of their box.
+  - The timing word on the chord play-along stage is no longer cut off at the right edge.
+- **No more blank page when a page fails to load, for example in a tab left open across a deploy.** The header and footer stay, and the page shows 「網站有新版本，請重新載入」 (a new version is available, please reload) with a reload button; other crashes get a similar message. Going to another page recovers. The tab reloads by itself at most once per session, and only when it has shown nothing but pages that keep no data in memory; after practice, transcription or chord sheet pages it only shows the button.
+- Offline, a page that has not been stored on the device yet says so, with a reload button. The account menu shows the same kind of message instead of blanking the whole screen.
+- Offline, the account page and the sign-in menu say that you are offline, instead of that sign-in is not available or leading to a browser error page.
+
 ## [4.0.0] - 2026-12-24
 
 ### Added

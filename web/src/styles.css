@@ -163,6 +163,16 @@ body,
   --font-score: 'STIX Two Text', 'Noto Serif TC', 'Source Han Serif TC', 'Songti TC', Georgia, 'Microsoft JhengHei', serif;
   font-family: var(--font-ui);
 }
+/* 中文襯線字型的 ’ “ ” × 是全形，英文句子裡會空一格。只有這幾個字改用裝置上的西文字型，只給英文頁面；裝置上都沒有就照舊 */
+@font-face {
+  font-family: 'Score Punctuation'; font-weight: 400; unicode-range: U+D7, U+2018-2019, U+201C-201D;
+  src: local('Georgia'), local('Times New Roman'), local('TimesNewRomanPSMT'), local('Noto Serif'), local('Liberation Serif');
+}
+@font-face {
+  font-family: 'Score Punctuation'; font-weight: 700; unicode-range: U+D7, U+2018-2019, U+201C-201D;
+  src: local('Georgia Bold'), local('Georgia-Bold'), local('Times New Roman Bold'), local('TimesNewRomanPS-BoldMT'), local('Noto Serif Bold'), local('Liberation Serif Bold');
+}
+:root:lang(en) { --font-score: 'Score Punctuation', 'STIX Two Text', 'Noto Serif TC', 'Source Han Serif TC', 'Songti TC', Georgia, 'Microsoft JhengHei', serif; }
 * { box-sizing: border-box; }
 /* 開啟視窗鎖住捲動時，保留捲軸空間，避免版面左右跳動 */
 html { scrollbar-gutter: stable; }
@@ -417,7 +427,7 @@ button.ghost { min-height: 44px; padding: 4px 12px; border: 1px solid var(--bord
 .empty { color: var(--muted); padding: 40px 8px; text-align: center; line-height: 1.7; }
 .empty-state { text-align: center; padding: 48px 16px; color: var(--muted); line-height: 1.6; }
 .empty-state .big { margin-bottom: 6px; color: var(--accent-text); }
-.page-desk > .empty { color: var(--sc-ink); }
+.page-desk > .empty, .page-desk > .empty-state { color: var(--sc-ink); }
 .empty-state strong { display: block; color: var(--text); font-size: 16px; margin-bottom: 4px; }
 .empty-state .btn { margin-top: 14px; }
 
@@ -646,6 +656,8 @@ button.ghost { min-height: 44px; padding: 4px 12px; border: 1px solid var(--bord
 .footer nav { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 .footer a { display: inline-flex; align-items: center; min-height: 32px; color: var(--sc-ink); }
 .footer a:hover { color: var(--sc-ink); text-decoration-thickness: 2px; }
+.locale-select { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; }
+.locale-select select { min-height: 44px; padding: 0 8px; border: 1px solid currentColor; background: var(--sc-desk); color: var(--sc-ink); font: inherit; font-size: 16px; }
 .legal { max-width: 760px; margin: 12px auto; line-height: 1.8; }
 .legal h1 { font-size: 26px; }
 .legal h2 { font-size: 17px; margin-top: 28px; }
@@ -870,10 +882,9 @@ button.ghost { min-height: 44px; padding: 4px 12px; border: 1px solid var(--bord
   .container { padding: 0 14px; }
   .topbar-inner { gap: 2px 6px; width: calc(100% - 24px); padding: 6px 0 0; min-height: 0; }
   .topbar-end { gap: 0; }
-  /* 帳號按鈕不在最右邊：選單改成貼著導覽列右邊，才不會超出左邊 */
+  /* 帳號按鈕不在最右邊：選單改成貼著導覽列右邊，才不會超出左邊（上緣見 account.css） */
   .topbar-inner { position: relative; }
   .topbar .acct-menu { position: static; }
-  .topbar .acct-pop { top: 56px; right: 0; }
   .nav { order: 5; flex: 1 0 100%; margin-left: -8px; }
   .nav .nav-feature { display: none; }
   .inst-switch { margin-left: 4px; }
@@ -1361,6 +1372,8 @@ body:has(.preview.stage-full) { overflow: hidden; }
 .practice-record-all { margin-left: auto; }
 .song-history { display: flex; flex-direction: column; gap: 10px; }
 .song-history-head { display: flex; flex-wrap: wrap; gap: 8px; }
+/* 選哪隻手：字比較寬的語言或字型在手機上換行，不把整張表撐寬 */
+.song-history-head .toggle-group { flex-wrap: wrap; }
 .song-history-misses { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
 .song-history-misses ol { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; }
 .song-history-misses li { font-weight: 700; font-variant-numeric: tabular-nums; }

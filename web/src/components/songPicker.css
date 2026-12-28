@@ -15,7 +15,7 @@ html:has(.song-picker[open]) body { padding-right: var(--sp-gutter, 0); }
 
 .sp-in { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); }
 .sp-head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 8px calc(8px + env(safe-area-inset-right)) 4px 20px; }
-.sp-head h2, .sp-body h3, .sp-now strong { font-family: 'STIX Two Text', 'Noto Serif TC', 'Source Han Serif TC', 'Songti TC', Georgia, 'Microsoft JhengHei', serif; }
+.sp-head h2, .sp-body h3, .sp-now strong { font-family: var(--font-score); }
 .sp-head h2 { margin: 0; font-size: 24px; }
 .sp-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 calc(20px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) 20px; }
 .song-picker :focus-visible { outline: 3px solid var(--sc-blue); outline-offset: -3px; }
@@ -69,7 +69,7 @@ html:has(.song-picker[open]) body { padding-right: var(--sp-gutter, 0); }
 
 /* 有檔案拖到上面 */
 .song-picker.is-dropping::after {
-  content: '放開就開啟這個檔案'; position: absolute; inset: 8px; display: grid; place-items: center; border: 3px dashed var(--sc-inst); background: var(--sc-paper); font-size: 20px; font-weight: 700; pointer-events: none;
+  content: attr(data-drop); position: absolute; inset: 8px; display: grid; place-items: center; border: 3px dashed var(--sc-inst); background: var(--sc-paper); font-size: 20px; font-weight: 700; pointer-events: none;
 }
 
 @media (max-width: 640px) and (orientation: portrait) {

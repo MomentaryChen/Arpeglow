@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import type { Collection } from '@arpeglow/midi-core/sync/types';
 import type { AdoptionChoice } from '../sync';
+import { useMessages } from '../i18n';
+import { adoptionMessages } from './adoption.messages';
 import { countLines } from './adoptionText';
 
 /**
@@ -25,6 +27,7 @@ export default function AdoptionDialog({
   /** 只問更新後才開始同步的資料 */
   added?: boolean;
 }) {
+  const t = useMessages(adoptionMessages);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !busy) onChoose('later');
@@ -36,8 +39,8 @@ export default function AdoptionDialog({
   return (
     <div className="modal-backdrop">
       <div className="modal acct-dialog" role="dialog" aria-modal="true" aria-labelledby="acct-adopt-title" aria-busy={busy}>
-        <h2 id="acct-adopt-title">要把這台裝置上的資料併進帳號嗎？</h2>
-        <p>{added ? '跟彈的成績現在也可以跟著帳號同步了。這台裝置上有以前只存在這裡的紀錄：' : '這台裝置上有還沒同步的資料：'}</p>
+        <h2 id="acct-adopt-title">{t.title}</h2>
+        <p>{t.lead(added)}</p>
         <ul className="acct-counts" data-testid="adopt-counts">
           {countLines(counts).map((l) => (
             <li key={l}>{l}</li>
@@ -45,22 +48,20 @@ export default function AdoptionDialog({
         </ul>
         <div className="acct-choices">
           <button type="button" className="acct-choice" onClick={() => onChoose('merge')} disabled={busy} autoFocus>
-            <strong>併進這個帳號</strong>
-            <span className="muted small">上傳到你的帳號（只有你看得到），在你登入的其他裝置上也看得到。</span>
+            <strong>{t.merge}</strong>
+            <span className="muted small">{t.mergeDetail}</span>
           </button>
           <button type="button" className="acct-choice" onClick={() => onChoose('localOnly')} disabled={busy}>
-            <strong>只留在這台裝置</strong>
-            <span className="muted small">
-              上面這些資料留在這台、不會上傳；帳號裡的資料一樣會同步到這台，之後新增的也會同步{(counts.sectionMastery ?? 0) > 0 ? '（已經有段落熟練度的曲子，熟練度之後也只記在這台）' : ''}。想改成併進帳號：登出時選「保留」，再登入一次。
-            </span>
+            <strong>{t.localOnly}</strong>
+            <span className="muted small">{t.localOnlyDetail((counts.sectionMastery ?? 0) > 0)}</span>
           </button>
         </div>
         <div className="actions">
           <button type="button" onClick={() => onChoose('later')} disabled={busy}>
-            稍後再說
+            {t.later}
           </button>
         </div>
-        <p className="muted small">{added ? '選「稍後再說」這些紀錄先留在這台、不會上傳，下次開啟網站時會再問；其他資料照常同步。' : '選「稍後再說」這次先不同步，下次開啟網站時會再問。'}</p>
+        <p className="muted small">{t.laterDetail(added)}</p>
       </div>
     </div>
   );

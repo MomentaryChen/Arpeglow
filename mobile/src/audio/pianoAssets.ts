@@ -8,7 +8,6 @@
 import { sampleList, findOnset, type PianoSamples } from './samples';
 import type { AudioBufferLike } from './types';
 
-/* eslint-disable @typescript-eslint/no-require-imports */
 const FILES: Record<string, number> = {
   'A0.mp3': require('../../../web/public/samples/piano/A0.mp3'),
   'C1.mp3': require('../../../web/public/samples/piano/C1.mp3'),

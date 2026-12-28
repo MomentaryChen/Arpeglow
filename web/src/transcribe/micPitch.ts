@@ -10,6 +10,8 @@ import { getAudioContext } from './audio';
 import { midiHub } from './midiAccess';
 import { loadPiano } from './piano';
 import { Player } from './player';
+import { getMessages } from '../i18n';
+import { midiDevicePanelMessages } from './midiDevicePanel.messages';
 
 const MONITOR_KEY = 'yt2midi.micMonitor';
 /** 兩次分析的最短間隔。穩定時間約 70 ms，再密也不會更早送出 note on */
@@ -20,8 +22,12 @@ export type MicStatus = 'off' | 'requesting' | 'on' | 'denied' | 'unsupported';
 /** 開不了的原因（準備卡顯示對應的說明用）；沒有錯誤是 null */
 export type MicErrorKind = 'denied' | 'insecure' | 'notFound' | 'unsupported' | 'other';
 
+/** 開不了的說明，用目前的語言：在 render 時呼叫 */
+export const micErrorText = (kind: MicErrorKind): string => getMessages(midiDevicePanelMessages).micErrors[kind];
+
 export interface MicPitchState {
   status: MicStatus;
+  /** errorKind 的說明，失敗當下的語言。畫面上用 micErrorText(errorKind)，換語言時才會跟著換 */
   error: string | null;
   errorKind: MicErrorKind | null;
   /** 用內建鋼琴把偵測到的音彈出來 */
@@ -182,16 +188,20 @@ export function setMicMonitor(on: boolean) {
   });
 }
 
+function failWith(status: MicStatus, errorKind: MicErrorKind) {
+  patch({ status, error: micErrorText(errorKind), errorKind });
+}
+
 function fail(e: unknown) {
   const name = e instanceof DOMException ? e.name : '';
   if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
-    patch({ status: 'denied', error: '沒有麥克風權限。請在瀏覽器的網站設定允許麥克風，再按一次。', errorKind: 'denied' });
+    failWith('denied', 'denied');
   } else if (name === 'SecurityError') {
-    patch({ status: 'denied', error: '開啟麥克風需要 HTTPS（或在本機 localhost）。', errorKind: 'insecure' });
+    failWith('denied', 'insecure');
   } else if (name === 'NotFoundError' || name === 'OverconstrainedError') {
-    patch({ status: 'off', error: '找不到麥克風。', errorKind: 'notFound' });
+    failWith('off', 'notFound');
   } else {
-    patch({ status: 'off', error: '無法開啟麥克風。', errorKind: 'other' });
+    failWith('off', 'other');
   }
 }
 
@@ -199,7 +209,7 @@ function fail(e: unknown) {
 export async function startMic() {
   if (live || state.status === 'requesting') return;
   if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-    patch({ status: 'unsupported', error: '這個瀏覽器沒有麥克風輸入。', errorKind: 'unsupported' });
+    failWith('unsupported', 'unsupported');
     return;
   }
   const my = ++token;

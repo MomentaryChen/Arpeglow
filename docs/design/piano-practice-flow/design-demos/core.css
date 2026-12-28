@@ -1,0 +1,58 @@
+/* Colours are the light theme of web/src/styles.css */
+:root { --bg: #f6f7fb; --panel: #fff; --surface-2: #f0f1f6; --border: #e2e5ee; --border-strong: #c9cede; --text: #171a23; --muted: #5e6678; --accent: #6a46f5; --accent-hover: #5935e6; --accent-soft: rgba(106, 70, 245, .1); --accent-text: #5935e6; --midi: #16a34a; --midi-soft: rgba(22, 163, 74, .12); --midi-text: #15803d; --right: #7657f7; --left: #1c93cc; --warn-bg: #fff7e6; --warn-text: #92400e; --warn: #e0912a; --shadow: 0 1px 3px rgba(20, 24, 40, .08); --shadow-lg: 0 20px 60px rgba(20, 24, 40, .22); --overlay: rgba(15, 18, 30, .5); color-scheme: light; }
+* { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif; overflow: hidden; }
+h1, h2, h3, p { margin: 0; }
+button, input { font: inherit; color: inherit; }
+button { border: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+small { font-size: 14px; color: var(--muted); }
+.ic { flex: none; display: block; }
+.btn { min-height: 48px; padding: 0 20px; border-radius: 12px; background: var(--panel); border: 1px solid var(--border-strong); font-weight: 650; display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.plain { background: none; border-color: transparent; }
+.round { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); flex: none; }
+.round.go { background: var(--midi); color: #fff; }
+.seg { display: inline-flex; background: var(--surface-2); border-radius: 12px; padding: 3px; gap: 2px; }
+.seg button { min-height: 44px; padding: 0 14px; border-radius: 10px; font-size: 15px; white-space: nowrap; }
+.seg [aria-pressed=true] { background: var(--panel); box-shadow: var(--shadow); font-weight: 700; color: var(--accent-text); }
+.sw { width: 60px; height: 44px; flex: none; display: grid; align-items: center; }
+.sw i { display: block; width: 56px; height: 32px; border-radius: 16px; background: var(--border-strong); position: relative; transition: background .15s; }
+.sw i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: var(--shadow); transition: transform .15s; }
+.sw[aria-checked=true] i { background: var(--midi); } .sw[aria-checked=true] i::after { transform: translateX(24px); }
+.stepper { display: inline-flex; align-items: center; background: var(--surface-2); border-radius: 12px; }
+.stepper button { width: 52px; height: 48px; font-size: 22px; } .stepper b { min-width: 58px; text-align: center; font-variant-numeric: tabular-nums; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 68px; border-bottom: 1px solid var(--border); }
+.row:last-child { border: 0; } .row.dev { justify-content: flex-start; color: var(--midi-text); } .row.dev .r-l { color: var(--text); }
+.r-l { display: grid; } .r-l b { font-weight: 600; }
+input[type=range] { accent-color: var(--accent); width: 200px; height: 44px; }
+.cover { display: block; width: 100%; height: 100%; }
+.strip { display: flex; gap: 2px; height: 6px; } .strip i { flex: 1; border-radius: 2px; background: var(--border); } .strip .ok { background: var(--midi); } .strip .mid { background: #e8b04a; } .strip .low { background: #d9534f; }
+.status { display: inline-flex; align-items: center; gap: 8px; color: var(--midi-text); font-weight: 600; font-size: 15px; }
+.proto { font-size: 12px; color: var(--muted); }
+
+.stage { display: grid; grid-template-rows: minmax(0, 1fr) 0 76px; height: 100%; }
+.s-falls { overflow: hidden; }
+.staff { position: relative; overflow: hidden; background: #fff; }
+.staff svg { display: block; position: absolute; inset: 0; }
+.staff .ln { stroke: #5d6373; fill: none; } .staff .st { stroke: currentColor; fill: none; } .staff .gl { fill: #14161d; } .staff .paper { fill: #fff; }
+.staff .n { fill: #14161d; color: #14161d; } .staff .n.hit { fill: var(--midi); color: var(--midi); } .staff .n.off { fill: #c3c8d4; color: #c3c8d4; } .staff .n.off .ln { stroke: #c3c8d4; }
+.staff .bn { fill: #6b7285; } .staff .cur { stroke: var(--midi); stroke-linecap: round; opacity: .85; }
+.staff .ring { fill: none; stroke-width: 4; } .staff .ring.R { stroke: var(--right); } .staff .ring.L { stroke: var(--left); }
+.staff .nm { font-weight: 700; fill: #14161d; paint-order: stroke; stroke: #fff; stroke-width: 6px; stroke-linejoin: round; }
+.staff .lp { fill: rgba(106, 70, 245, .13); } .staff .wk { fill: rgba(224, 145, 42, .24); }
+.staff .mv { transition: transform .16s ease-out; }
+.keys { position: relative; border-top: 1px solid var(--border-strong); background: #fff; }
+.keys svg { width: 100%; height: 100%; display: block; }
+.keys .w { fill: #fff; stroke: var(--border-strong); stroke-width: 1; vector-effect: non-scaling-stroke; } .keys .b { fill: #23262f; }
+.keys .on.R { fill: var(--right); } .keys .on.L { fill: var(--left); }
+.keys span { position: absolute; bottom: 2px; transform: translateX(-50%); font-size: 12px; color: #5e6678; pointer-events: none; }
+.falls { position: relative; background: linear-gradient(#fbfbfe, #eceef7); border-top: 1px solid var(--border); }
+.fl { position: absolute; inset: 0; transition: transform .16s ease-out; } .fl i { position: absolute; border-radius: 5px; } .fl .R { background: var(--right); } .fl .L { background: var(--left); } .fl .off { opacity: .22; }
+/* Portrait has height to spare: the falling notes the app already draws use it */
+@media (orientation: portrait) { .stage { grid-template-rows: minmax(0, 1fr) minmax(0, .8fr) 84px; } }
+@media (max-height: 500px) { .stage { grid-template-rows: minmax(0, 1fr) 0 40px; } .keys span { display: none; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

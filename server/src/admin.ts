@@ -320,7 +320,7 @@ export function registerAdmin(app: FastifyInstance, o: AdminOptions) {
       const name = normalizeUsername(username);
       if (!name) return reply.code(400).send({ error: 'INVALID_USERNAME', message: '帳號需為 3–32 字的小寫英數字或 _ . -' });
       const weak = validateNewPassword(password);
-      if (weak) return reply.code(400).send({ error: 'WEAK_PASSWORD', message: weak });
+      if (weak) return reply.code(400).send({ error: 'WEAK_PASSWORD', ...weak });
       const hash = await hashPassword(password as string);
       const user = await db.tx(async (c) => {
         // 兩個請求同時初始化時只有一個成功
@@ -370,7 +370,7 @@ export function registerAdmin(app: FastifyInstance, o: AdminOptions) {
         return reply.code(400).send({ error: 'INVALID_CURRENT_PASSWORD', message: '目前的密碼不正確' });
       }
       const weak = validateNewPassword(newPassword);
-      if (weak) return reply.code(400).send({ error: 'WEAK_PASSWORD', message: weak });
+      if (weak) return reply.code(400).send({ error: 'WEAK_PASSWORD', ...weak });
       const hash = await hashPassword(newPassword as string);
       await db.tx(async (c) => {
         await c.query(`UPDATE admin_users SET password_hash = $2, password_changed_at = now() WHERE id = $1`, [s.user.id, hash]);
@@ -513,7 +513,7 @@ export function registerAdmin(app: FastifyInstance, o: AdminOptions) {
 
   const settingError = (reply: FastifyReply, err: unknown) => {
     if (err instanceof SettingError) {
-      return reply.code(err.code === 'UNKNOWN_SETTING' ? 404 : 400).send({ error: err.code, message: err.message });
+      return reply.code(err.code === 'UNKNOWN_SETTING' ? 404 : 400).send({ error: err.code, ...err.extra, message: err.message });
     }
     throw err;
   };
@@ -554,7 +554,7 @@ export function registerAdmin(app: FastifyInstance, o: AdminOptions) {
         const templates = parseSearchTemplates(b.templates === undefined ? settings.get('searchTemplates') : b.templates);
         return previewSearchTemplate(templates, instrument as TemplateInstrument, input, queryTerms);
       } catch (err) {
-        if (err instanceof TemplateError) return reply.code(400).send({ error: 'INVALID_VALUE', message: err.message });
+        if (err instanceof TemplateError) return reply.code(400).send({ error: 'INVALID_VALUE', ...err.extra, message: err.message });
         throw err;
       }
     },

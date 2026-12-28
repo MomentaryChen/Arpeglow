@@ -1,0 +1,8 @@
+/* 練完的力度回饋（DynamicsSummary）與對照圖的力度說明 */
+.dyn { margin: 0 0 16px; }
+.dyn h3 { margin: 0 0 8px; font-size: 16px; }
+.practice-result .take-compare .dyn dl { margin: 0 0 10px; padding: 0; border: 0; gap: 10px 32px; }
+.practice-result .take-compare .dyn dd { font-size: 18px; }
+.dyn dd small { display: block; font-size: 13px; font-weight: 400; color: var(--sc-ink2); }
+.dyn p { margin: 0 0 8px; font-size: 14px; }
+.dyn-spots ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; padding: 0; list-style: none; }

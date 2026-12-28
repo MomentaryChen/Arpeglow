@@ -271,6 +271,34 @@ describe('下架通知與停用帳號（PostgreSQL）', { skip: DB_URL ? false :
     assert.ok((await auditRows(`account:${u.accountId}`)).some((a) => a.action === 'account.takedown_lift'));
   });
 
+  test('錯誤：error 與中文 message 不變，附加 detail / params 給後台翻譯', async () => {
+    const u = await signIn('errors');
+    const call = async (action: string, body: object) => {
+      const r = await admin('POST', `/api/admin/accounts/${u.accountId}/${action}`, body);
+      return [r.statusCode, r.json()];
+    };
+    const item = { collection: 'chordSheet', id: 'nope' };
+    assert.deepEqual(await call('takedown', { items: [item], reason: 'x'.repeat(1001) }), [
+      400,
+      { error: 'REASON_TOO_LONG', params: { max: 1000 }, message: '原因最多 1000 字' },
+    ]);
+    assert.deepEqual(await call('takedown', { items: [], reason: 'r' }), [
+      400,
+      { error: 'INVALID_ITEMS', detail: 'INVALID_ITEMS_COUNT', params: { max: 100 }, message: 'items 需要 1–100 筆 { collection, id }' },
+    ]);
+    assert.deepEqual(await call('takedown', { items: [{ collection: 'history', id: 'x' }], reason: 'r' }), [
+      400,
+      { error: 'INVALID_ITEMS', detail: 'INVALID_ITEMS_ENTRY', message: 'collection 只能是 chordSheet / song / tabFile，id 要是同步項目的 id' },
+    ]);
+    assert.deepEqual(await call('takedown', { items: [item, { ...item, id: 'nope2' }], reason: 'r' }), [
+      404,
+      { error: 'ITEM_NOT_FOUND', params: { items: 'chordSheet/nope, chordSheet/nope2' }, message: '找不到這些項目：chordSheet/nope, chordSheet/nope2' },
+    ]);
+    assert.deepEqual(await call('lift', { collection: 'history', id: 'x', reason: 'r' }), [400, { error: 'INVALID_ITEMS', detail: 'INVALID_ITEM', message: '項目不正確' }]);
+    assert.deepEqual(await call('lift', { ...item, reason: 'r' }), [404, { error: 'NOT_FOUND', detail: 'TAKEDOWN_NOT_FOUND', message: '這個項目沒有被下架' }]);
+    assert.deepEqual(await call('close', { reason: 'r' }), [400, { error: 'CONFIRM_REQUIRED', params: { confirm: 'CLOSE' }, message: '請輸入 CLOSE 確認停用帳號' }]);
+  });
+
   test('通知：只能讀自己的；標成已讀', async () => {
     const u = await signIn('notice-a');
     const other = await signIn('notice-b');

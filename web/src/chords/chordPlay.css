@@ -2,7 +2,7 @@
    顏色只用 scoreTokens.css 的 --sc-*。舞台的樂器可能跟網站目前的不同，所以根節點自己帶 data-score-inst。
    準備卡（prepare/）與共用按鈕還在用網站的變數，在這裡把它們接到紙與墨的顏色 */
 .cp-root {
-  --cp-serif: 'STIX Two Text', 'Noto Serif TC', 'Source Han Serif TC', 'Songti TC', Georgia, 'Microsoft JhengHei', serif;
+  --cp-serif: var(--font-score);
   --cp-bar: 76px;
   --cp-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 14px 30px -14px rgb(0 0 0 / 0.45);
   --accent: var(--sc-inst);
@@ -354,6 +354,17 @@ html.cp-stage-open { overflow: hidden; scrollbar-gutter: auto; }
   /* 位子不夠：只留「換成另一種」那一顆，速度在設定裡 */
   .cp-bar.is-play .cp-view button[aria-pressed='true'], .cp-bar.is-play .cp-tempo { display: none; }
   .cp-bar.is-play .cp-view button { border: 0; }
+  /* 英文比較長（字型不同還會更寬）：縮短位置那一條與模式按鈕，麥克風狀態放不下就截掉，控制列才還是兩排 */
+  .cp-bar.is-play .cp-pos:lang(en) { flex-basis: 90px; }
+  .cp-bar.is-play .cp-mic:lang(en) { max-width: calc(100% - 150px); }
+  .cp-bar.is-play .cp-mic-text { overflow: hidden; text-overflow: ellipsis; }
+  .cp-bar > .cp-seg-group button:lang(en) { padding: 0 9px; }
+  .cp-bar > .cp-seg-group .cp-ic:lang(en) { display: none; }
+  .cp-bar .cp-from:lang(en) { flex: 1 1 125px; }
+  .cp-bar:has(> .cp-from) .cp-go:lang(en) { flex: 1 1 0; min-width: min-content; padding: 0 8px; }
+  /* 舞台上的判定：毫秒數放不下就換到下一行，不蓋住左邊的拍子 */
+  .cp-big .cp-plate:lang(en) { grid-template-columns: 100%; }
+  .cp-big .cp-v:lang(en) { flex-wrap: wrap; justify-content: flex-end; }
   .cp-dialog { margin: auto auto 12px; }
   .cp-dialog-in { padding: 12px 16px 20px; }
 }
