@@ -7,17 +7,20 @@ import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from 're
 import { DEMO_CHORD_SONGS } from '@arpeglow/midi-core/demoChordSongs';
 import type { ChordSheetRecord } from '@arpeglow/midi-core/chordSheetStore';
 import { formatEdited, summarize } from '@arpeglow/midi-core/sheetText';
+import { instrumentName } from '@arpeglow/midi-core/music/messages';
 import type { PlaySource } from '../../chords/playSource';
+import { useMessages } from '../../i18n';
 import { sheetStore } from '../../storage/appStorage';
 import { Button } from '../../ui/controls';
 import { InstrumentPicker } from '../../ui/InstrumentPicker';
+import { LocalePicker } from '../../ui/LocalePicker';
 import { accentFor, colors, ui } from '../../ui/theme';
 import { getProfile } from '@arpeglow/midi-core/instrumentProfiles';
+import { chordHubMessages } from './chordHub.messages';
 
 const PREVIEW_CHORDS = 6;
 const UNDO_MS = 8000;
 const amber = accentFor(true);
-const INSTRUMENT_LABEL = { guitar: '吉他', ukulele: '烏克麗麗' } as const;
 
 export function ChordHubScreen({
   instrument,
@@ -28,9 +31,10 @@ export function ChordHubScreen({
   onPlay: (source: PlaySource, listen: boolean) => void;
   onEdit: (id: string | null) => void;
 }) {
+  const t = useMessages(chordHubMessages);
   const store = sheetStore();
   const [sheets, setSheets] = useState<ChordSheetRecord[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const [deleted, setDeleted] = useState<ChordSheetRecord | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -39,7 +43,7 @@ export function ChordHubScreen({
       setSheets(await store.list());
     } catch (e) {
       console.warn('[chord-sheets] list failed', e);
-      setError('讀不到這台裝置上的和弦譜。');
+      setFailed(true);
       setSheets([]);
     }
   }
@@ -68,62 +72,63 @@ export function ChordHubScreen({
 
   const demo = DEMO_CHORD_SONGS[0];
   const demoSource: PlaySource = { kind: 'demo', id: demo.id, title: demo.title, text: demo.sheet };
-  const label = INSTRUMENT_LABEL[instrument];
 
   return (
     <ScrollView contentContainerStyle={styles.page}>
       <View style={styles.brand}>
         <Image source={require('../../../assets/splash-icon.png')} style={styles.logo} accessibilityIgnoresInvertColors />
         <View style={{ flex: 1 }}>
-          <Text style={styles.title}>Arpeglow 琶光</Text>
-          <Text style={ui.small}>用{label}跟著和弦譜彈：看和弦圖、跟著拍子刷</Text>
+          <Text style={styles.title}>{t.brand}</Text>
+          <Text style={ui.small}>{t.lead(instrumentName(instrument))}</Text>
         </View>
       </View>
       <InstrumentPicker />
 
       <View style={styles.card}>
-        <Text style={styles.tag}>示範曲</Text>
-        <Text style={styles.cardTitle}>〈{demo.title}〉</Text>
-        <Text style={ui.small}>只用三個和弦，適合第一次跟彈。</Text>
+        <Text style={styles.tag}>{t.demo}</Text>
+        <Text style={styles.cardTitle}>{t.songTitle(demo.title)}</Text>
+        <Text style={ui.small}>{t.demoText}</Text>
         <View style={styles.actions}>
-          <Button label={`${getProfile(instrument).icon} 開始跟彈`} primary accent={amber} onPress={() => onPlay(demoSource, false)} />
-          <Button label="🎧 試聽" onPress={() => onPlay(demoSource, true)} accessibilityLabel="試聽示範曲的和弦伴奏" />
+          <Button label={`${getProfile(instrument).icon} ${t.startDemo}`} primary accent={amber} onPress={() => onPlay(demoSource, false)} />
+          <Button label={`🎧 ${t.listen}`} onPress={() => onPlay(demoSource, true)} accessibilityLabel={t.listenDemo} />
         </View>
       </View>
 
       <View style={styles.head}>
-        <Text style={styles.h2}>我的和弦譜</Text>
-        <Button label="＋ 新增和弦譜" primary accent={amber} onPress={() => onEdit(null)} />
+        <Text style={styles.h2}>{t.mySheets}</Text>
+        <Button label={t.addSheet} primary accent={amber} onPress={() => onEdit(null)} />
       </View>
-      {!store.persistent && <Text style={styles.warn}>這台裝置現在存不了檔案：和弦譜只留到關掉 App 為止。</Text>}
-      {error && <Text style={styles.warn}>{error}</Text>}
+      {!store.persistent && <Text style={styles.warn}>{t.notPersistent}</Text>}
+      {failed && <Text style={styles.warn}>{t.listFailed}</Text>}
       {deleted && (
         <View style={styles.undo}>
           <Text style={styles.undoText} numberOfLines={1}>
-            已刪除「{deleted.title}」
+            {t.deleted(deleted.title)}
           </Text>
-          <Button label="復原" onPress={() => void undo()} />
+          <Button label={t.undo} onPress={() => void undo()} />
         </View>
       )}
       {sheets === null ? (
         <ActivityIndicator color={colors.amber} />
       ) : sheets.length === 0 ? (
         <View style={styles.empty}>
-          <Text style={styles.emptyTitle}>還沒有和弦譜</Text>
-          <Text style={ui.small}>和弦譜就是歌詞加上和弦，例如 [C]一閃一閃[F]亮晶晶。從網路上複製、和弦寫在歌詞上一行的譜，貼上後可以一鍵轉換。</Text>
+          <Text style={styles.emptyTitle}>{t.noSheets}</Text>
+          <Text style={ui.small}>{t.whatIsASheet}</Text>
         </View>
       ) : (
         sheets.map((s) => <SheetItem key={s.id} sheet={s} onPlay={(listen) => onPlay({ kind: 'sheet', id: s.id, title: s.title, text: s.text, instrument: s.instrument }, listen)} onEdit={() => onEdit(s.id)} onDelete={() => void remove(s)} />)
       )}
 
-      <Text style={[ui.small, styles.credit]}>Arpeglow 琶光 · FSL-1.1-ALv2。和弦譜只存在這台裝置上，不會上傳。</Text>
+      <LocalePicker accent={amber} />
+      <Text style={[ui.small, styles.credit]}>{t.credit}</Text>
     </ScrollView>
   );
 }
 
 function SheetItem({ sheet, onPlay, onEdit, onDelete }: { sheet: ChordSheetRecord; onPlay: (listen: boolean) => void; onEdit: () => void; onDelete: () => void }) {
+  const t = useMessages(chordHubMessages);
   const { meta, chords } = summarize(sheet.text);
-  const info = [meta.artist, meta.key && `${meta.key} 調`, sheet.instrument && INSTRUMENT_LABEL[sheet.instrument]].filter(Boolean);
+  const info = [meta.artist, meta.key && t.keyOf(meta.key), sheet.instrument && instrumentName(sheet.instrument)].filter(Boolean);
   const more = chords.length - PREVIEW_CHORDS;
   return (
     <View style={styles.item}>
@@ -135,16 +140,16 @@ function SheetItem({ sheet, onPlay, onEdit, onDelete }: { sheet: ChordSheetRecor
         {chords.length > 0 && (
           <Text style={styles.chords} numberOfLines={1}>
             {chords.slice(0, PREVIEW_CHORDS).join(' ')}
-            {more > 0 ? ` …＋${more}` : ''}
+            {more > 0 ? t.moreChords(more) : ''}
           </Text>
         )}
-        <Text style={ui.small}>{formatEdited(sheet.updatedAt)}編輯</Text>
+        <Text style={ui.small}>{t.edited(formatEdited(sheet.updatedAt))}</Text>
       </View>
       <View style={styles.itemActions}>
-        <Button label="跟彈" primary accent={amber} onPress={() => onPlay(false)} accessibilityLabel={`跟彈 ${sheet.title}`} />
-        <Button label="試聽" onPress={() => onPlay(true)} accessibilityLabel={`試聽 ${sheet.title}`} />
-        <Button label="編輯" onPress={onEdit} accessibilityLabel={`編輯 ${sheet.title}`} />
-        <Button label="刪除" onPress={onDelete} accessibilityLabel={`刪除 ${sheet.title}`} />
+        <Button label={t.play} primary accent={amber} onPress={() => onPlay(false)} accessibilityLabel={t.playSheet(sheet.title)} />
+        <Button label={t.listen} onPress={() => onPlay(true)} accessibilityLabel={t.listenSheet(sheet.title)} />
+        <Button label={t.edit} onPress={onEdit} accessibilityLabel={t.editSheet(sheet.title)} />
+        <Button label={t.remove} onPress={onDelete} accessibilityLabel={t.removeSheet(sheet.title)} />
       </View>
     </View>
   );

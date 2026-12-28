@@ -1,6 +1,6 @@
 /**
  * A stand-in MIDI access (midi-core's AccessLike) until the native `@arpeglow/expo-midi` module
- * (CoreMIDI / android.media.midi) lands. It offers one input, "虛擬鋼琴（示範）" (virtual piano), whose notes
+ * (CoreMIDI / android.media.midi) lands. It offers one input, a virtual piano (MidiPanel shows its translated name), whose notes
  * the app can play programmatically (the practice "demo player" uses it to play the expected notes,
  * which exercises the same MidiHub → practice path as a real piano), and one output that just
  * records what was sent. plug() / unplug() simulate hot-plugging.
@@ -22,11 +22,11 @@ export const FAKE_INPUT_ID = 'fake-in';
 export const FAKE_OUTPUT_ID = 'fake-out';
 
 export function createFakeMidiAccess(now: () => number = () => Date.now()): FakeMidiAccess {
-  const input: InputLike = { id: FAKE_INPUT_ID, name: '虛擬鋼琴（示範）', manufacturer: 'Arpeglow', state: 'connected', type: 'input', onmidimessage: null };
+  const input: InputLike = { id: FAKE_INPUT_ID, name: 'Virtual piano (demo)', manufacturer: 'Arpeglow', state: 'connected', type: 'input', onmidimessage: null };
   const sent: { data: number[]; timestamp?: number }[] = [];
   const output: OutputLike = {
     id: FAKE_OUTPUT_ID,
-    name: '虛擬音源（示範）',
+    name: 'Virtual synth (demo)',
     manufacturer: 'Arpeglow',
     state: 'connected',
     type: 'output',

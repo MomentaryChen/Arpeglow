@@ -2,24 +2,24 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { INSTRUMENTS, instrumentInfo } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
+import { instrumentName } from '@arpeglow/midi-core/music/messages';
 import type { Hand } from '@arpeglow/midi-core/practice';
 import { playerContext, pianoSamples } from '../audio/context';
-import { centsText, pitchName, setMicMonitor, startMic, stopMic, useMic } from '../audio/micPitch';
+import { pitchName, setMicMonitor, startMic, stopMic, useMic } from '../audio/micPitch';
 import { Engine, SPEEDS, type Song } from '../engine';
 import { Fretboard } from '../fretboard/Fretboard';
+import { useMessages } from '../i18n';
 import { fitRange, maxWhiteKeys, shiftRange, type KeyRange } from '../keyboard/layout';
 import { fakeMidiAccess, midiHub } from '../midi/hub';
 import { MidiPanel } from '../midi/MidiPanel';
 import { fmtTime, songInfo } from '../songInfo';
+import { songInfoMessages } from '../songInfo.messages';
 import { Stage } from '../stage/Stage';
 import { Button, SeekBar, Segmented } from '../ui/controls';
 import { colors, ui } from '../ui/theme';
+import { playerMessages } from './player.messages';
 
-const HANDS: { id: Hand; label: string }[] = [
-  { id: 'both', label: '雙手' },
-  { id: 'right', label: '右手' },
-  { id: 'left', label: '左手' },
-];
+const HANDS: Hand[] = ['both', 'right', 'left'];
 /** smallest comfortable white key for a finger (px) */
 const MIN_KEY_WIDTH = 26;
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -35,6 +35,8 @@ function usePosition(engine: Engine, hz = 10) {
 }
 
 export function PlayerScreen({ song, onBack }: { song: Song; onBack: () => void }) {
+  const t = useMessages(playerMessages);
+  const infoText = useMessages(songInfoMessages);
   const engine = useMemo(() => new Engine(song, { ctx: playerContext(), hub: midiHub(), fake: fakeMidiAccess }), [song]);
   useEffect(() => {
     let alive = true;
@@ -61,9 +63,11 @@ export function PlayerScreen({ song, onBack }: { song: Song; onBack: () => void 
     return () => void deactivateKeepAwake('arpeglow-player');
   }, [snap.running]);
 
-  const info = useMemo(() => songInfo(song.parsed), [song]);
+  // songInfo 用目前的語言；換語言時 infoText 會變
+  const info = useMemo(() => songInfo(song.parsed).map((r) => infoText.item(r.label, r.value)).join(' · '), [song, infoText]);
   const practice = snap.mode === 'practice';
   const stats = snap.stats;
+  const accuracy = stats && stats.accuracy !== null ? pct(stats.accuracy) : null;
   const p = engine.currentPractice;
   const narrow = width < 700;
   const stringInstrument = snap.instrument === 'guitar' || snap.instrument === 'ukulele';
@@ -72,83 +76,82 @@ export function PlayerScreen({ song, onBack }: { song: Song; onBack: () => void 
   return (
     <View style={styles.page}>
       <View style={styles.top}>
-        <Button label="‹ 曲目" onPress={onBack} accessibilityLabel="回到曲目" />
+        <Button label={`‹ ${t.songs}`} onPress={onBack} accessibilityLabel={t.toSongs} />
         <View style={styles.titleBox}>
           <Text style={styles.title} numberOfLines={1}>
             {song.name}
           </Text>
           <Text style={ui.small} numberOfLines={1}>
-            {info.map((r) => `${r.label} ${r.value}`).join(' · ')}
+            {info}
           </Text>
         </View>
         <MidiPanel compact />
       </View>
 
       <View style={styles.bar}>
-        <Button label={snap.running ? '❚❚' : '▶'} onPress={() => void engine.toggle()} primary style={styles.play} accessibilityLabel={snap.running ? '暫停' : '播放'} />
+        <Button label={snap.running ? '❚❚' : '▶'} onPress={() => void engine.toggle()} primary style={styles.play} accessibilityLabel={snap.running ? t.pause : t.play} />
         <Text style={styles.time}>{fmtTime(position)}</Text>
         <SeekBar position={position} duration={engine.duration} onSeek={(s) => engine.seek(s)} />
         <Text style={styles.time}>{fmtTime(engine.duration)}</Text>
-        {!narrow && <Segmented label="速度" options={SPEEDS.map((s) => ({ id: s, label: `${s}×` }))} value={snap.speed} onChange={(s) => engine.setSpeed(s)} />}
+        {!narrow && <Segmented label={t.speed} options={SPEEDS.map((s) => ({ id: s, label: `${s}×` }))} value={snap.speed} onChange={(s) => engine.setSpeed(s)} />}
       </View>
 
       <View style={styles.bar}>
         {!practice ? (
-          <Button label="🎯 跟彈練習" onPress={() => engine.startPractice()} />
+          <Button label={`🎯 ${t.practise}`} onPress={() => engine.startPractice()} />
         ) : (
           <>
-            {snap.instrument === 'piano' && <Segmented label="練習哪隻手" options={HANDS} value={snap.hand} onChange={(h) => engine.chooseHand(h)} />}
-            <Button label={snap.demoPlayer ? '示範彈奏：開' : '示範彈奏：關'} onPress={() => engine.setDemoPlayer(!snap.demoPlayer)} accessibilityLabel="讓虛擬鋼琴自動彈出要彈的音" />
-            <Button label="結束練習" onPress={() => engine.stopPractice()} />
+            {snap.instrument === 'piano' && <Segmented label={t.hand} options={HANDS.map((id) => ({ id, label: t.methods[id] }))} value={snap.hand} onChange={(h) => engine.chooseHand(h)} />}
+            <Button label={t.demoPlayer(snap.demoPlayer)} onPress={() => engine.setDemoPlayer(!snap.demoPlayer)} accessibilityLabel={t.demoPlayerHint} />
+            <Button label={t.end} onPress={() => engine.stopPractice()} />
           </>
         )}
-        <Segmented label="樂器" options={INSTRUMENTS.map((i) => ({ id: i.id, label: i.label }))} value={snap.instrument} onChange={(id) => engine.chooseInstrument(id)} />
+        <Segmented label={t.instrument} options={INSTRUMENTS.map((i) => ({ id: i.id, label: instrumentName(i.id) }))} value={snap.instrument} onChange={(id) => engine.chooseInstrument(id)} />
         {stringInstrument && (
           <Segmented
-            label="練法"
-            options={instrumentInfo(snap.instrument).methods.map((m) => ({ id: m.id, label: m.label }))}
+            label={t.method}
+            options={instrumentInfo(snap.instrument).methods.map((m) => ({ id: m.id, label: t.methods[m.id] }))}
             value={snap.method}
             onChange={(m) => engine.chooseMethod(m)}
           />
         )}
-        {narrow && <Segmented label="速度" options={SPEEDS.map((s) => ({ id: s, label: `${s}×` }))} value={snap.speed} onChange={(s) => engine.setSpeed(s)} />}
+        {narrow && <Segmented label={t.speed} options={SPEEDS.map((s) => ({ id: s, label: `${s}×` }))} value={snap.speed} onChange={(s) => engine.setSpeed(s)} />}
         <View style={{ flex: 1 }} />
         {practice && stats && (
           <Text style={ui.small}>
-            {stats.steps}/{stats.totalSteps - stats.startStep} 組 · 正確率 {stats.accuracy === null ? '—' : pct(stats.accuracy)}
-            {engine.waiting && p?.current ? ' · 等你彈' : ''}
+            {t.progress(stats.steps, stats.totalSteps - stats.startStep, accuracy, engine.waiting && !!p?.current)}
           </Text>
         )}
         {!showFretboard && (
           <>
-            <Button label="◀" onPress={() => setRange((r) => shiftRange(r, -7))} accessibilityLabel="鍵盤往低音移一個八度" />
-            <Button label="▶" onPress={() => setRange((r) => shiftRange(r, 7))} accessibilityLabel="鍵盤往高音移一個八度" />
+            <Button label="◀" onPress={() => setRange((r) => shiftRange(r, -7))} accessibilityLabel={t.octaveDown} />
+            <Button label="▶" onPress={() => setRange((r) => shiftRange(r, 7))} accessibilityLabel={t.octaveUp} />
           </>
         )}
       </View>
 
       <View style={styles.bar}>
         <Button
-          label={mic.status === 'on' ? '🎤 關閉' : mic.status === 'starting' ? '🎤 開啟中' : '🎤 麥克風'}
+          label={`🎤 ${mic.status === 'on' ? t.micClose : mic.status === 'starting' ? t.micStarting : t.mic}`}
           onPress={() => void (mic.status === 'on' ? stopMic() : startMic())}
           primary={mic.status !== 'on'}
-          accessibilityLabel={mic.status === 'on' ? '關閉麥克風' : '開啟麥克風，用哼唱或吹奏彈奏'}
+          accessibilityLabel={mic.status === 'on' ? t.micTurnOff : t.micTurnOn}
         />
         {mic.status === 'on' && (
           <>
             <Text style={styles.micNote}>
-              {mic.held != null ? pitchName(mic.held) : mic.pitch != null ? `${pitchName(mic.pitch)} 確認中` : '在聽'}
-              {mic.pitch != null ? ` · ${centsText(mic.cents)}` : ''}
+              {mic.held != null ? pitchName(mic.held) : mic.pitch != null ? t.micChecking(pitchName(mic.pitch)) : t.micListening}
+              {mic.pitch != null ? ` · ${t.cents(mic.cents)}` : ''}
             </Text>
             <Button
-              label={mic.monitor ? '鋼琴聲：開' : '鋼琴聲：關'}
+              label={t.micMonitor(mic.monitor)}
               onPress={() => setMicMonitor(!mic.monitor)}
-              accessibilityLabel="麥克風聽到的音要不要用內建鋼琴發聲"
+              accessibilityLabel={t.micMonitorHint}
             />
-            <Text style={ui.small}>戴耳機，避免鋼琴被麥克風再聽一次</Text>
+            <Text style={ui.small}>{t.headphones}</Text>
           </>
         )}
-        {mic.error != null && <Text style={styles.micError}>{mic.status === 'denied' ? '沒有麥克風權限' : mic.error}</Text>}
+        {mic.error != null && <Text style={styles.micError}>{mic.status === 'denied' ? t.micDenied : (mic.error.detail ?? t.micErrors[mic.error.code])}</Text>}
       </View>
 
       {showFretboard && <Fretboard engine={engine} instrument={snap.instrument === 'guitar' ? 'guitar' : 'ukulele'} />}
@@ -158,14 +161,14 @@ export function PlayerScreen({ song, onBack }: { song: Song; onBack: () => void 
       {practice && snap.finished && stats && (
         <View style={styles.result} pointerEvents="box-none">
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>練完了！</Text>
-            <Text style={styles.cardLine}>正確率 {stats.accuracy === null ? '—' : pct(stats.accuracy)}</Text>
+            <Text style={styles.cardTitle}>{t.done}</Text>
+            <Text style={styles.cardLine}>{t.accuracy(accuracy)}</Text>
             <Text style={ui.small}>
-              彈對 {stats.correct} 個音 · 錯 {stats.wrong} 次 · 一次就對 {stats.cleanSteps}/{stats.steps} 組 · {fmtTime(stats.elapsedMs / 1000)}
+              {t.summary({ correct: stats.correct, wrong: stats.wrong, clean: stats.cleanSteps, steps: stats.steps, time: fmtTime(stats.elapsedMs / 1000) })}
             </Text>
             <View style={[ui.row, { gap: 10, marginTop: 12 }]}>
-              <Button label="再練一次" primary onPress={() => engine.restartPractice()} />
-              <Button label="結束練習" onPress={() => engine.stopPractice()} />
+              <Button label={t.again} primary onPress={() => engine.restartPractice()} />
+              <Button label={t.end} onPress={() => engine.stopPractice()} />
             </View>
           </View>
         </View>

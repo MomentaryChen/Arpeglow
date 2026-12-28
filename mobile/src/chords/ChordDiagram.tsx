@@ -5,34 +5,26 @@
  */
 import { StyleSheet, Text, View } from 'react-native';
 import type { ChordShape } from '@arpeglow/midi-core/chordShapes';
+import { getMessages, useMessages } from '../i18n';
 import { colors } from '../ui/theme';
+import { chordDiagramMessages } from './chordDiagram.messages';
 
-const FINGER_NAMES = ['', '食指', '中指', '無名指', '小指'];
 const MIN_FRETS_SHOWN = 4;
 
-/** 給螢幕閱讀器的按法說明，例如「6 弦不彈、5 弦第 3 格無名指、…」 */
-export function describeShape(shape: ChordShape): string {
+/** 給螢幕閱讀器的按法說明，例如「C 和弦圖：6 弦不彈、5 弦第 3 格無名指、…」（目前的語言，render 時才呼叫） */
+export function shapeLabel(shape: ChordShape, name: string): string {
+  const t = getMessages(chordDiagramMessages);
   const n = shape.frets.length;
-  const parts: string[] = [];
-  if (shape.barre) {
-    const f = shape.fingers[shape.barre.fromString];
-    parts.push(`${f ? FINGER_NAMES[f] : ''}封閉第 ${shape.barre.fret} 格（${n - shape.barre.fromString} 到 ${n - shape.barre.toString} 弦）`);
-  }
-  parts.push(
-    shape.frets
-      .map((f, i) => {
-        const num = n - i;
-        if (f === 'x') return `${num} 弦不彈`;
-        if (f === 0) return `${num} 弦空弦`;
-        const finger = shape.fingers[i];
-        return `${num} 弦第 ${f} 格${finger ? (FINGER_NAMES[finger] ?? '') : ''}`;
-      })
-      .join('、'),
+  const { barre } = shape;
+  return t.shape(
+    name,
+    barre ? t.barre(shape.fingers[barre.fromString] || null, barre.fret, n - barre.fromString, n - barre.toString) : null,
+    shape.frets.map((f, i) => (f === 'x' ? t.muted(n - i) : f === 0 ? t.open(n - i) : t.fretted(n - i, f, shape.fingers[i] || null))),
   );
-  return parts.join('；');
 }
 
 export function ChordDiagram({ shape, size = 1, color = colors.amber, label }: { shape: ChordShape; size?: number; color?: string; label?: string }) {
+  const t = useMessages(chordDiagramMessages);
   const strings = shape.frets.length;
   const pressed = shape.frets.filter((f): f is number => typeof f === 'number' && f > 0);
   const base = Math.max(1, shape.baseFret);
@@ -51,7 +43,7 @@ export function ChordDiagram({ shape, size = 1, color = colors.amber, label }: {
   const font = 11 * size;
 
   return (
-    <View style={{ width: w, height: h }} accessible accessibilityLabel={`${label ?? shape.chord} 和弦圖：${describeShape(shape)}`}>
+    <View style={{ width: w, height: h }} accessible accessibilityLabel={shapeLabel(shape, label ?? shape.chord)}>
       {/* 琴枕（從第 1 格開始時畫粗一點） */}
       <View style={{ position: 'absolute', left: x(0), top: top - (base === 1 ? 3 * size : 0), width: gridW, height: base === 1 ? 4 * size : 1, backgroundColor: colors.text }} />
       {Array.from({ length: fretsShown }, (_, k) => (
@@ -60,7 +52,7 @@ export function ChordDiagram({ shape, size = 1, color = colors.amber, label }: {
       {Array.from({ length: strings }, (_, i) => (
         <View key={`s${i}`} style={{ position: 'absolute', left: x(i), top, width: 1, height: gridH, backgroundColor: colors.muted }} />
       ))}
-      {base > 1 && <Text style={[styles.base, { left: 0, top: cy(base) - font * 0.7, width: left - 4 * size, fontSize: font }]}>{base}格</Text>}
+      {base > 1 && <Text style={[styles.base, { left: 0, top: cy(base) - font * 0.7, width: left - 4 * size, fontSize: font }]}>{t.baseFret(base)}</Text>}
       {shape.frets.map((f, i) =>
         f === 'x' || f === 0 ? (
           <Text key={`o${i}`} style={[styles.mark, { left: x(i) - 8 * size, top: 0, width: 16 * size, fontSize: font + 1 }]}>

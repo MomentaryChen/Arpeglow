@@ -6,8 +6,10 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { placeOnFretboard, stringInstrument } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
 import type { Engine } from '../engine';
+import { useMessages } from '../i18n';
 import { pitchName } from '../songInfo';
 import { colors } from '../ui/theme';
+import { fretboardMessages } from './messages';
 
 const NUM_H = 18;
 const ROW_H = 36;
@@ -15,6 +17,7 @@ const CELL_MIN = 28;
 const LABEL_W = 44;
 
 export function Fretboard({ engine, instrument }: { engine: Engine; instrument: 'guitar' | 'ukulele' }) {
+  const t = useMessages(fretboardMessages);
   const inst = stringInstrument(instrument);
   if (!inst) return null;
   const practice = engine.currentPractice;
@@ -39,7 +42,7 @@ export function Fretboard({ engine, instrument }: { engine: Engine; instrument: 
           <View style={styles.numRow}>
             {Array.from({ length: columns }, (_, fret) => (
               <View key={fret} style={styles.numCell}>
-                <Text style={styles.numText}>{fret === 0 ? '空' : fret}</Text>
+                <Text style={styles.numText}>{fret === 0 ? t.open : fret}</Text>
               </View>
             ))}
           </View>
@@ -53,12 +56,11 @@ export function Fretboard({ engine, instrument }: { engine: Engine; instrument: 
                   const isTarget = targetAt.has(stringIndex * 100 + fret);
                   const isHit = hit?.has(pitch) ?? false;
                   const isWrong = wrong?.has(pitch) ?? false;
-                  const accessibilityLabel = fret === 0 ? `${name}弦 空弦` : `${name}弦 ${fret}品`;
                   return (
                     <Pressable
                       key={fret}
                       accessibilityRole="button"
-                      accessibilityLabel={accessibilityLabel}
+                      accessibilityLabel={t.cell(name, fret)}
                       onPressIn={() => engine.pressScreenKey(pitch)}
                       onPressOut={() => engine.releaseScreenKey(pitch)}
                       style={[styles.cell, fret === 0 && styles.nut, isTarget && styles.target, isHit && styles.hit, isWrong && styles.wrong]}
