@@ -60,7 +60,7 @@ export class WindowStream {
 
   /** 收一段聲音，回傳因此湊滿的窗口（每個都是獨立的 Float32Array，可以直接 transfer） */
   push(chunk: Float32Array): Float32Array[] {
-    if (this.finished) throw new Error('WindowStream 已經結束');
+    if (this.finished) throw new Error('WindowStream has already finished');
     this.append(chunk);
     this.samples += chunk.length;
     const out: Float32Array[] = [];
@@ -135,7 +135,7 @@ export class Resampler {
     readonly outRate = MODEL_SAMPLE_RATE,
     halfTaps = 16,
   ) {
-    if (!(inRate > 0) || !(outRate > 0)) throw new Error('取樣率不正確');
+    if (!(inRate > 0) || !(outRate > 0)) throw new Error('invalid sample rate');
     this.step = inRate / outRate;
     // 截止頻率：輸出 Nyquist 的 95%（升頻時用輸入的），換算成「每個輸入樣本」的比例
     const fc = 0.95 * Math.min(1, outRate / inRate);
@@ -154,7 +154,7 @@ export class Resampler {
 
   /** 收一段輸入，回傳因此算得出來的輸出 */
   push(input: Float32Array): Float32Array {
-    if (this.flushed) throw new Error('Resampler 已經結束');
+    if (this.flushed) throw new Error('Resampler has already been flushed');
     if (this.step === 1) {
       this.inCount += input.length;
       this.outCount += input.length;

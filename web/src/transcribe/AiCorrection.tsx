@@ -12,7 +12,10 @@ import {
   type Edit,
   type ReplyError,
 } from '@arpeglow/midi-core/noteCorrection';
-import { AI_ERROR_TEXT, AiError, askAi } from './aiProviders';
+import { useMessages } from '../i18n';
+import { aiCorrectionMessages } from './aiCorrection.messages';
+import { AiError, askAi, placeName, type AiErrorKind } from './aiProviders';
+import { aiProvidersMessages } from './aiProviders.messages';
 import AiServiceFields, { useAiService } from './AiServiceFields';
 import { findCandidates, onsetStrength } from './correctionCandidates';
 import type { Note, NoteParams, RawOutput } from './engine';
@@ -25,15 +28,6 @@ const MANY_DELETES = 0.2;
 /** 同時送出幾段 */
 const PARALLEL = 2;
 
-const REPLY_ERROR_TEXT: Record<ReplyError, string> = {
-  'too-long': '貼上的內容太長，請只貼 AI 的回覆',
-  'no-json': '找不到 AI 的修改清單。請複製 AI 的整則回覆再貼一次',
-  'bad-json': 'AI 的回覆不完整或格式壞掉',
-  'bad-shape': 'AI 沒有照格式回覆',
-  'wrong-version': 'AI 沒有照格式回覆',
-  'wrong-song': '這份回覆不是這次的轉譜：可能貼錯首，或複製 prompt 之後改過轉譜設定、音符。請重新複製 prompt',
-  'wrong-part': '這份回覆的段落編號不對，請確認貼的是這首的回覆',
-};
 /** 請 AI 重回一次就可能好的錯誤 */
 const REPAIRABLE: ReadonlySet<ReplyError> = new Set(['no-json', 'bad-json', 'bad-shape', 'wrong-version']);
 
@@ -67,6 +61,7 @@ export default function AiCorrection({ open, ...props }: Props) {
 }
 
 function Panel({ raw, params, transcribed, notes, bpm, source, onPreview, onApply }: Omit<Props, 'open'>) {
+  const t = useMessages(aiCorrectionMessages);
   const input = useMemo<CorrectionInput>(() => {
     // 使用者自己刪掉的音不再當候選音提出來
     const known = notes === transcribed ? notes : [...notes, ...transcribed];
@@ -112,30 +107,28 @@ function Panel({ raw, params, transcribed, notes, bpm, source, onPreview, onAppl
 
   const setOn = (list: Edit[], on: boolean) => setPicks({ input, map: new Map([...picked, ...list.map((e) => [editKey(e), on] as const)]) });
 
-  if (parts.length === 0) return <p className="muted small">沒有可以校正的音符。</p>;
+  if (parts.length === 0) return <p className="muted small">{t.nothing}</p>;
 
   const done = parts.filter((p) => results.has(p.part)).length;
   const skipped = [...results.values()].reduce((s, r) => s + r.skipped, 0);
 
   return (
     <>
-      <p className="ai-fix-intro">
-        用你自己的 AI 找出多餘和漏掉的音。AI 聽不到錄音，是看音符和辨識強度來判斷，只能刪掉音，或補上「有聽到一點但太弱」的音。它會猜錯，請試聽後再套用。
-      </p>
+      <p className="ai-fix-intro">{t.intro}</p>
       {undo && undo.after === notes && (
         <div className="ai-fix-applied" role="status">
-          已套用 {undo.count} 項校正。
+          {t.applied(undo.count)}
           <button type="button" className="btn small" onClick={() => (onApply(undo.before), setUndo(null))}>
-            還原校正
+            {t.undo}
           </button>
         </div>
       )}
-      <div className="toggle-group ai-fix-mode" role="radiogroup" aria-label="怎麼使用 AI">
+      <div className="toggle-group ai-fix-mode" role="radiogroup" aria-label={t.mode}>
         <label>
-          <input type="radio" name="ai-fix-mode" checked={mode === 'key'} onChange={() => setMode('key')} /> 用 API key 自動完成
+          <input type="radio" name="ai-fix-mode" checked={mode === 'key'} onChange={() => setMode('key')} /> {t.modeKey}
         </label>
         <label>
-          <input type="radio" name="ai-fix-mode" checked={mode === 'paste'} onChange={() => setMode('paste')} /> 複製 prompt 到自己的 AI
+          <input type="radio" name="ai-fix-mode" checked={mode === 'paste'} onChange={() => setMode('paste')} /> {t.modePaste}
         </label>
       </div>
       {/* 換另一份音符就重新掛載：進行中的請求取消，不會把舊結果放進來 */}
@@ -146,26 +139,21 @@ function Panel({ raw, params, transcribed, notes, bpm, source, onPreview, onAppl
       )}
 
       {done > 0 && (
-        <section className="ai-fix-review" aria-label="AI 建議的修改">
+        <section className="ai-fix-review" aria-label={t.review}>
           <div className="ai-fix-head">
-            <strong>
-              {edits.length === 0 ? 'AI 覺得不用修改' : `AI 建議刪 ${deletes} 個、補 ${edits.length - deletes} 個音`}
-              {done < parts.length && `（完成 ${done}／${parts.length} 段）`}
-            </strong>
-            {skipped > 0 && <span className="muted small">另有 {skipped} 項看不懂，已略過</span>}
+            <strong>{t.suggestion(deletes, edits.length - deletes, done, parts.length)}</strong>
+            {skipped > 0 && <span className="muted small">{t.skipped(skipped)}</span>}
           </div>
-          {manyDeletes && (
-            <div className="warn">AI 想刪掉的音特別多（{Math.round((deletes / notes.length) * 100)}%），可能判斷錯了，所以先不勾選刪除。請試聽後自己決定。</div>
-          )}
+          {manyDeletes && <div className="warn">{t.manyDeletes(Math.round((deletes / notes.length) * 100))}</div>}
           {edits.length > 0 && (
             <>
               <div className="ai-fix-actions">
-                <span className="toggle-group" role="radiogroup" aria-label="試聽">
+                <span className="toggle-group" role="radiogroup" aria-label={t.listen}>
                   <label>
-                    <input type="radio" name="ai-fix-listen" checked={listen === 'before'} onChange={() => setListen('before')} /> 聽校正前
+                    <input type="radio" name="ai-fix-listen" checked={listen === 'before'} onChange={() => setListen('before')} /> {t.listenBefore}
                   </label>
                   <label>
-                    <input type="radio" name="ai-fix-listen" checked={listen === 'after'} onChange={() => setListen('after')} /> 聽校正後
+                    <input type="radio" name="ai-fix-listen" checked={listen === 'after'} onChange={() => setListen('after')} /> {t.listenAfter}
                   </label>
                 </span>
                 <button
@@ -178,15 +166,15 @@ function Panel({ raw, params, transcribed, notes, bpm, source, onPreview, onAppl
                     onApply(corrected);
                   }}
                 >
-                  套用勾選的 {chosen.length} 項
+                  {t.apply(chosen.length)}
                 </button>
                 <button type="button" className="btn" onClick={() => setSession({ input, results: new Map() })}>
-                  全部不要
+                  {t.discard}
                 </button>
               </div>
-              <p className="muted small">按播放器的播放來試聽。還沒套用前，下載和存檔都是校正前的音。</p>
-              <EditList title="刪掉" list={edits.filter((e) => e.op === 'delete')} input={input} isOn={isOn} setOn={setOn} />
-              <EditList title="補上" list={edits.filter((e) => e.op === 'add')} input={input} isOn={isOn} setOn={setOn} />
+              <p className="muted small">{t.listenHint}</p>
+              <EditList title={t.deletes(deletes)} list={edits.filter((e) => e.op === 'delete')} input={input} isOn={isOn} setOn={setOn} />
+              <EditList title={t.adds(edits.length - deletes)} list={edits.filter((e) => e.op === 'add')} input={input} isOn={isOn} setOn={setOn} />
             </>
           )}
         </section>
@@ -208,14 +196,15 @@ function idOf(input: CorrectionInput): number {
 }
 
 function EditList({ title, list, input, isOn, setOn }: { title: string; list: Edit[]; input: CorrectionInput; isOn: (e: Edit) => boolean; setOn: (list: Edit[], on: boolean) => void }) {
+  const t = useMessages(aiCorrectionMessages);
   if (!list.length) return null;
   const all = list.every(isOn);
   return (
     <fieldset className="ai-fix-list">
       <legend>
-        {title} {list.length} 個音
+        {title}
         <button type="button" className="ghost" onClick={() => setOn(list, !all)}>
-          {all ? '全部取消' : '全選'}
+          {all ? t.selectNone : t.selectAll}
         </button>
       </legend>
       <ul>
@@ -246,10 +235,13 @@ interface ModeProps {
 }
 
 function KeyMode({ input, parts, promptOf, results, onResult }: ModeProps) {
+  const t = useMessages(aiCorrectionMessages);
+  const errors = useMessages(aiProvidersMessages).errors;
   const service = useAiService();
   const { provider } = service;
   const [running, setRunning] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  /** 呼叫失敗的原因，或哪一段沒照格式回覆 */
+  const [error, setError] = useState<AiErrorKind | { part: number } | null>(null);
   const ctrlRef = useRef<AbortController | null>(null);
   useEffect(() => () => ctrlRef.current?.abort(), []);
 
@@ -263,14 +255,14 @@ function KeyMode({ input, parts, promptOf, results, onResult }: ModeProps) {
     setError(null);
     setRunning(true);
     const queue = [...todo];
-    let failed: string | null = null;
+    let failed: typeof error = null;
     const worker = async () => {
       for (let p = queue.shift(); p; p = queue.shift()) {
         const text = await askAi({ ...ai, prompt: promptOf(p), signal: ctrl.signal });
         if (ctrl.signal.aborted) return;
         const r = parseCorrectionReply(text, input, parts, p.part);
         if (r.ok) onResult(p.part, { edits: r.edits, skipped: r.skipped.length });
-        else failed = `第 ${p.part} 段：AI 沒有照格式回覆，請再試一次或換一個模型`;
+        else failed = { part: p.part };
       }
     };
     try {
@@ -278,7 +270,7 @@ function KeyMode({ input, parts, promptOf, results, onResult }: ModeProps) {
     } catch (e) {
       // 一段失敗（key 錯、額度用完）其他段多半也會：停下來，做好的留著
       if (ctrl.signal.aborted) return;
-      failed = AI_ERROR_TEXT[e instanceof AiError ? e.kind : 'other'];
+      failed = e instanceof AiError ? e.kind : 'other';
       ctrl.abort();
     }
     setError(failed);
@@ -293,7 +285,7 @@ function KeyMode({ input, parts, promptOf, results, onResult }: ModeProps) {
   return (
     <form
       className="ai-fix-key"
-      aria-label="用 API key 校正"
+      aria-label={t.keyForm}
       onSubmit={(e) => {
         e.preventDefault();
         if (!running && service.ready && todo.length) void run();
@@ -301,28 +293,25 @@ function KeyMode({ input, parts, promptOf, results, onResult }: ModeProps) {
     >
       <AiServiceFields service={service} disabled={running} onSwitch={() => setError(null)} />
       <p className="muted small ai-fix-wide">
-        按下開始後，音符資料會從你的瀏覽器直接傳給 {provider.label}（由{provider.place}的 {provider.company} 營運，不含錄音和曲名），費用算在你的帳戶。key 不會傳給本站。建議用設了額度上限的 key。
-        {todo.length > 0 && ` 這次要送 ${todo.length} 段，約 ${Math.max(1, Math.round(chars / 1000))} 千字元。`}
+        {t.privacy(provider.label, placeName(provider), provider.company, todo.length, Math.max(1, Math.round(chars / 1000)))}
       </p>
       <div className="ai-fix-actions ai-fix-wide">
         {running ? (
           <>
-            <span role="status">
-              AI 校正中… {parts.length - todo.length}／{parts.length} 段
-            </span>
+            <span role="status">{t.running(parts.length - todo.length, parts.length)}</span>
             <button type="button" className="btn" onClick={cancel}>
-              取消
+              {t.cancel}
             </button>
           </>
         ) : (
           <button type="submit" className="btn primary" disabled={!service.ready || todo.length === 0}>
-            {todo.length === 0 ? '已完成' : todo.length < parts.length ? '繼續剩下的段落' : '開始校正'}
+            {todo.length === 0 ? t.finished : todo.length < parts.length ? t.resume : t.start}
           </button>
         )}
       </div>
       {error && (
         <div className="error ai-fix-wide" role="alert">
-          {error}
+          {typeof error === 'string' ? errors[error] : t.partFailed(error.part)}
         </div>
       )}
     </form>
@@ -330,8 +319,9 @@ function KeyMode({ input, parts, promptOf, results, onResult }: ModeProps) {
 }
 
 function PasteMode({ input, parts, promptOf, results, onResult }: ModeProps) {
+  const t = useMessages(aiCorrectionMessages);
   const [text, setText] = useState('');
-  const [message, setMessage] = useState<{ error: ReplyError } | { ok: string } | null>(null);
+  const [message, setMessage] = useState<{ error: ReplyError } | { read: number } | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   /** 瀏覽器不讓複製時，改顯示文字讓使用者自己選取 */
   const [manual, setManual] = useState<string | null>(null);
@@ -352,55 +342,51 @@ function PasteMode({ input, parts, promptOf, results, onResult }: ModeProps) {
     if (!r.ok) return setMessage({ error: r.error });
     onResult(r.part, { edits: r.edits, skipped: r.skipped.length });
     setText('');
-    setMessage({ ok: parts.length > 1 ? `已讀取第 ${r.part} 段` : '已讀取' });
+    setMessage({ read: r.part });
   }
 
   const next = parts.find((p) => !results.has(p.part)) ?? parts[0];
 
   return (
     <div className="ai-fix-paste">
-      <p className="muted small">
-        適合 Claude、ChatGPT、Gemini、智譜清言等聊天服務。prompt 只有音符資料，沒有錄音和曲名；貼給哪個 AI，資料就會傳給它。
-        {parts.length > 1 && ` 這首比較長，分成 ${parts.length} 段，可以在同一個對話裡一段一段貼。`}
-      </p>
+      <p className="muted small">{t.pasteIntro(parts.length)}</p>
       <ol>
         <li>
-          <span>複製 prompt，貼到你的 AI 送出</span>
+          <span>{t.pasteCopy}</span>
           <div className="ai-fix-actions">
             {parts.map((p) => (
               <button key={p.part} type="button" className="btn" onClick={() => void copy(`p${p.part}`, promptOf(p))}>
-                {parts.length > 1 ? `複製第 ${p.part} 段` : '複製 prompt'}
-                {results.has(p.part) ? '（已完成）' : copied === `p${p.part}` ? '（已複製）' : ''}
+                {t.copyPrompt(parts.length > 1 ? p.part : null, results.has(p.part) ? 'done' : copied === `p${p.part}` ? 'copied' : null)}
               </button>
             ))}
           </div>
           {manual !== null && (
             <label>
-              瀏覽器不允許自動複製，請全選下面的文字複製
+              {t.copyManually}
               <textarea readOnly rows={4} value={manual} onFocus={(e) => e.target.select()} />
             </label>
           )}
         </li>
         <li>
           <label>
-            把 AI 的整則回覆貼回來
+            {t.pasteReply}
             <textarea rows={4} value={text} onChange={(e) => (setText(e.target.value), setMessage(null))} spellCheck={false} />
           </label>
           <div className="ai-fix-actions">
             <button type="button" className="btn primary" disabled={!text.trim()} onClick={read}>
-              讀取回覆
+              {t.readReply}
             </button>
-            {message && 'ok' in message && <span role="status">{message.ok}</span>}
+            {message && 'read' in message && <span role="status">{t.replyRead(parts.length > 1 ? message.read : null)}</span>}
           </div>
           {message && 'error' in message && (
             <div className="error" role="alert">
-              {REPLY_ERROR_TEXT[message.error]}
+              {t.replyErrors[message.error]}
               {REPAIRABLE.has(message.error) && (
                 <div className="ai-fix-actions">
                   <button type="button" className="btn" onClick={() => void copy('repair', buildRepairPrompt(input, next))}>
-                    複製「請 AI 重回一次」{copied === 'repair' ? '（已複製）' : ''}
+                    {t.copyRepair(copied === 'repair')}
                   </button>
-                  <span className="small">貼到同一個對話裡送出，再把新的回覆貼回來</span>
+                  <span className="small">{t.repairHint}</span>
                 </div>
               )}
             </div>
