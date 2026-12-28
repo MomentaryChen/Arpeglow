@@ -66,12 +66,12 @@ the amber accent, and no MIDI on any of its screens.
 
 ## Interface languages
 
-All interface text is in message catalogs, in Traditional Chinese and English. **English is not switched on yet**: everyone sees Chinese, whatever the device's language. The labels in this file are the Chinese ones, with the English in brackets.
+All interface text is in message catalogs, in Traditional Chinese and English. **Chinese is the default**, whatever the device's language, and everyone can choose English. The labels in this file are the Chinese ones, with the English in brackets.
 
-- **Preview English**: run a development build and use the language picker at the bottom of either home screen. The choice is not stored, so closing the app brings Chinese back. Release builds do not show the picker.
-- **Switch**: `LOCALE_ROLLOUT` in `src/i18n/rollout.ts`, separate from the website's. When it is on, the first launch follows the device's language, everyone sees the picker, and the choice is stored (`arpeglow.locale` in `settings.json`).
+- **Choose the language** with the picker at the bottom of either home screen. It changes at once, and the choice is stored (`arpeglow.locale` in `settings.json`).
+- **Switches**: `LOCALE_ROLLOUT` (on: the picker is shown and the choice is stored) and `LOCALE_DETECT` (off: the first launch does not follow the device's language) in `src/i18n/rollout.ts`, separate from the website's.
 - Still Chinese in English: the iOS microphone permission text in `app.json`, and the title, section names and lyrics of the demo sheet.
-- The English layout has not been checked on a device.
+- The English has not been reviewed by a native speaker, and its layout has not been checked on a device.
 
 How to write and add text is in [`docs/i18n.md`](../docs/i18n.md#mobile-app).
 
@@ -175,9 +175,9 @@ src/
   stage/drawStage.ts      Skia drawing: waterfall (port of web's Waterfall.tsx) + keyboard
   stage/Stage.tsx         frame loop, Skia canvas, touch layer
   instrumentMode.ts       piano / guitar / ukulele choice (midi-core instrumentProfiles), persisted
-  i18n/                   language: device language, stored choice, catalog loading, the switch (rollout.ts)
+  i18n/                   language: device language, stored choice, catalog loading, the switches (rollout.ts)
   **/messages.<locale>.ts, *.messages.<locale>.ts   interface text, next to the code that shows it
-  ui/LocalePicker.tsx     language picker of both home screens (development builds only for now)
+  ui/LocalePicker.tsx     language picker of both home screens
   storage/                JSON settings (jsonKV), app storage singletons, expo-file-system text files (native)
   chords/playEngine.ts    beat clock + metronome + strums on the shared AudioContext (injectable clock / timers, tested)
   chords/playSource.ts    which sheet the play-along plays (demo or a saved sheet)

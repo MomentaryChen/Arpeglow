@@ -1,11 +1,10 @@
 /**
  * 多國語言（docs/i18n.md）。一律無視窗。
  * 1. 調音器與每頁共用的外框：沒有寫死的字（假語言）
- * 2. 英文：一律用 ?lang=en 打開（語言開放前後都能用，見 src/i18n/rollout.ts）；換語言不重新載入、不丟掉畫面上的狀態
- * 3. 開放之前：英文的瀏覽器看到的就是原本的中文網站；開放之後：瀏覽器語言與頁尾的選單
+ * 2. 英文：用 ?lang=en 打開；換語言不重新載入、不丟掉畫面上的狀態
+ * 3. 語言選單：英文的瀏覽器第一次來也是中文，從頁尾選了才換，而且記得（src/i18n/rollout.ts）
  */
 import { expect, test, type Page } from '@playwright/test';
-import { LOCALE_ROLLOUT } from '../src/i18n/rollout';
 import { openPseudo, unmarkedText } from './i18n-helpers';
 
 async function noBackend(page: Page) {
@@ -116,11 +115,9 @@ function catalogRequests(page: Page): string[] {
 test.describe('瀏覽器是英文', () => {
   test.use({ locale: 'en-GB' });
 
-  test('還沒開放：跟原本的中文網站一樣，沒有語言選單，不理以前記下的選擇，也不下載英文', async ({ page }) => {
-    test.skip(LOCALE_ROLLOUT, '已經開放');
+  test('第一次來還是中文，看得到語言選單，也不下載英文', async ({ page }) => {
     await noBackend(page);
     await instrument(page, 'guitar'); // 導覽列有調音器
-    await page.addInitScript(() => localStorage.setItem('yt2midi.locale', 'en'));
     const catalogs = catalogRequests(page);
     await page.goto('/tuner');
     await expect(page.getByRole('heading', { level: 1, name: '調音器' })).toBeVisible();
@@ -128,22 +125,69 @@ test.describe('瀏覽器是英文', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'zh-TW');
     await expect(page.locator('.topbar').getByRole('link', { name: '調音器' })).toBeVisible();
     await expect(page.locator('.footer').getByRole('link', { name: '服務條款', exact: true })).toBeVisible();
-    await expect(page.locator('.locale-select')).toHaveCount(0);
+    await expect(page.getByRole('combobox', { name: '語言' })).toHaveValue('zh-TW');
+    // 沒選過就不記：以後打開 LOCALE_DETECT 時才分得出誰選過
+    expect(await page.evaluate(() => localStorage.getItem('yt2midi.locale'))).toBeNull();
     expect(catalogs).toEqual([]);
   });
 
-  test('開放之後：第一次來就是英文；選中文後重新整理還是中文', async ({ page }) => {
-    test.skip(!LOCALE_ROLLOUT, '還沒開放');
+  test('從選單選英文，重新整理與新分頁都還是英文；選回中文也記得', async ({ page, context }) => {
     await noBackend(page);
     await page.goto('/tuner');
+    await page.getByRole('combobox', { name: '語言' }).selectOption({ label: 'English' });
     await expect(page.getByRole('heading', { level: 1, name: 'Tuner' })).toBeVisible();
-    expect(await page.evaluate(() => localStorage.getItem('yt2midi.locale'))).toBeNull();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1, name: 'Tuner' })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+
+    const other = await context.newPage();
+    await noBackend(other);
+    await other.goto('/tuner');
+    await expect(other.getByRole('heading', { level: 1, name: 'Tuner' })).toBeVisible();
+
     await page.getByRole('combobox', { name: 'Language' }).selectOption({ label: '繁體中文' });
     await expect(page.getByRole('heading', { level: 1, name: '調音器' })).toBeVisible();
+    // 開著的另一個分頁也跟著換
+    await expect(other.getByRole('heading', { level: 1, name: '調音器' })).toBeVisible();
     await page.reload();
     await expect(page.getByRole('heading', { level: 1, name: '調音器' })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('lang', 'zh-TW');
   });
+
+  test('?lang=en 記下來：之後打開沒有參數的網址還是英文，?lang=zh-TW 換回來', async ({ page }) => {
+    await noBackend(page);
+    await page.goto('/tuner?lang=en');
+    await expect(page.getByRole('combobox', { name: 'Language' })).toHaveValue('en');
+    expect(await page.evaluate(() => localStorage.getItem('yt2midi.locale'))).toBe('en');
+    await page.goto('/tuner');
+    await expect(page.getByRole('heading', { level: 1, name: 'Tuner' })).toBeVisible();
+    await page.goto('/tuner?lang=zh-TW');
+    await expect(page.getByRole('heading', { level: 1, name: '調音器' })).toBeVisible();
+    await page.goto('/tuner');
+    await expect(page.getByRole('heading', { level: 1, name: '調音器' })).toBeVisible();
+  });
+
+  for (const id of ['piano', 'guitar', 'ukulele']) {
+    test(`${id}：手機上每一頁的語言選單都按得到，不會橫向捲動`, async ({ page }) => {
+      await noBackend(page);
+      await instrument(page, id);
+      await page.setViewportSize({ width: 360, height: 780 });
+      const own = id === 'piano' ? ['/find', '/midi'] : ['/chords', '/chords/find', '/tuner', '/tab'];
+      for (const lang of ['zh-TW', 'en']) {
+        for (const path of ['/', ...own, '/practice', '/transcribe', '/intro', '/terms']) {
+          await page.goto(`${path}?lang=${lang}`);
+          const select = page.locator('.footer .locale-select select');
+          await expect(select).toHaveValue(lang);
+          await page.waitForLoadState('networkidle');
+          // trial：捲到看得見，而且沒有被固定在底部的東西蓋住
+          await select.click({ trial: true });
+          expect((await select.boundingBox())!.height, `${path} ${lang}`).toBeGreaterThanOrEqual(44);
+          expect(await overflow(page), `${path} ${lang}`).toBeLessThanOrEqual(0);
+        }
+      }
+    });
+  }
 
   test('英文的第一個畫面就是英文，不先閃中文；重新整理還在', async ({ page }) => {
     await noBackend(page);
@@ -206,9 +250,7 @@ test('中文的瀏覽器不下載其他語言；換語言不重新載入，調�
   expect(catalogs).toEqual([]);
 
   await page.evaluate(() => ((window as any).sameDocument = true));
-  if (LOCALE_ROLLOUT) await page.getByRole('combobox', { name: '語言' }).selectOption('en');
-  // 還沒有選單：直接呼叫選單用的函式（開發伺服器上跟頁面用的是同一個模組）
-  else await page.evaluate(async (module) => (await import(module)).chooseLocale('en'), '/src/i18n/index.ts');
+  await page.getByRole('combobox', { name: '語言' }).selectOption('en');
   await expect(page.getByRole('heading', { level: 1, name: 'Tuner' })).toBeVisible();
   await expect(page).toHaveTitle('Tuner — Arpeglow');
   await expect(page.getByRole('button', { name: 'String 5, A2 (locked)' })).toHaveAttribute('aria-pressed', 'true');
@@ -220,7 +262,7 @@ test('中文的瀏覽器不下載其他語言；換語言不重新載入，調�
   await expect(page).toHaveTitle('Arpeglow — guitar chords and strumming');
 });
 
-test('?lang= 蓋過瀏覽器與以前選的，記下來並從網址拿掉；不認得的不理', async ({ page }) => {
+test('?lang= 蓋過以前選的，記下來並從網址拿掉；不認得的不理', async ({ page }) => {
   await noBackend(page);
   await page.goto('/tuner?micmock&lang=en#x');
   await expect(page.getByRole('heading', { level: 1, name: 'Tuner' })).toBeVisible();

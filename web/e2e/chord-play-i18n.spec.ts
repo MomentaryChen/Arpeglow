@@ -245,8 +245,8 @@ test('假語言：判定與結果', async ({ page }) => {
 test.describe('英文', () => {
   // 選單、舞台滑進來的動畫會讓量到的位置不準
   test.use({ contextOptions: { reducedMotion: 'reduce' } });
-  /** 整個分頁都用英文（跟自己在網址加 ?lang=en 一樣） */
-  test.beforeEach(({ page }) => page.addInitScript(() => sessionStorage.setItem('yt2midi.locale', 'en')));
+  /** 一直用英文（跟從頁尾選英文一樣） */
+  test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('yt2midi.locale', 'en')));
 
   test('標題、按鈕、設定都是英文', async ({ page }) => {
     await setup(page, 'guitar');
