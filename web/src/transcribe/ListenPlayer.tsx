@@ -1,13 +1,16 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { instrumentName } from '@arpeglow/midi-core/music/messages';
 import { displayFifths } from '@arpeglow/midi-core/noteNames'; // pragma: allowlist secret
 import { arrangeForPractice } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
 import { assumedTiming } from '@arpeglow/midi-core/timing';
+import { useMessages, withMessages } from '../i18n';
 import { estimateKey, placeBars } from './analysis';
 import { getAudioContext } from './audio';
 import type { Note } from './engine';
 import { Fretboard } from './Fretboard';
 import { fingerSong, fretSpotsFor, nextGroupSpots, soundingGroup } from './instrumentNotes';
 import { fmtTime } from './fmtTime';
+import { listenPlayerMessages } from './listenPlayer.messages';
 import { useNoteEdit } from './noteEditContext';
 import { loadPiano } from './piano';
 import { PianoIcon } from './PianoIcons';
@@ -21,8 +24,8 @@ import { Waterfall } from './Waterfall';
 import { useStringOpen } from '../ukuleleStrings';
 
 /** 樂譜用 VexFlow（體積不小），要畫才載入 */
-const FullScore = lazy(() => import('./FullScore'));
-const StaffView = lazy(() => import('./StaffView'));
+const FullScore = lazy(withMessages(() => import('./FullScore')));
+const StaffView = lazy(withMessages(() => import('./StaffView')));
 
 /** 鋼琴練習的設定「試聽時顯示」（PianoSettings.tsx）：這裡只讀、不寫。沒選過是五線譜，跟歌曲頁一樣 */
 const VIEW_KEY = 'yt2midi.previewViews';
@@ -56,6 +59,7 @@ interface Props {
  * 這裡只聽，不練習：練習頁記住的移調、速度、只聽一隻手、節拍器都不套用（聽到的才會跟存下來的檔案一樣），也不會被改掉。
  */
 export function ListenPlayer({ notes, duration, original, title, bpm, bpmEstimated, strings, notice }: Props) {
+  const t = useMessages(listenPlayerMessages);
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(0);
   const [mixSynth, setMixSynth] = useState(true);
@@ -206,10 +210,10 @@ export function ListenPlayer({ notes, duration, original, title, bpm, bpmEstimat
   const group = strings ? soundingGroup(stage, at) : null;
 
   return (
-    <section className="pf-sheet pf-song-listen tx-listen" aria-label="試聽">
+    <section className="pf-sheet pf-song-listen tx-listen" aria-label={t.listen}>
       <div className="pf-song-tools">
         <div className="pf-song-player">
-          <button type="button" className="pf-square tx-play" onClick={togglePlay} aria-label={playing ? '暫停' : '播放'}>
+          <button type="button" className="pf-square tx-play" onClick={togglePlay} aria-label={playing ? t.pause : t.play}>
             <PianoIcon name={playing ? 'pause' : 'play'} />
           </button>
           <span className="time">
@@ -223,7 +227,7 @@ export function ListenPlayer({ notes, duration, original, title, bpm, bpmEstimat
               max={duration || 0}
               step={0.05}
               value={Math.min(position, duration)}
-              aria-label="播放位置"
+              aria-label={t.position}
               style={{ ['--pct' as string]: `${duration ? (Math.min(position, duration) / duration) * 100 : 0}%` }}
               onPointerDown={beginScrub}
               onChange={(e) => (scrubRef.current ? (setPosition(Number(e.target.value)), player().stop(Number(e.target.value))) : seek(Number(e.target.value)))}
@@ -233,16 +237,16 @@ export function ListenPlayer({ notes, duration, original, title, bpm, bpmEstimat
             />
           </div>
         </div>
-        <span className="toggle-group" role="group" aria-label="播放內容" title="兩個都勾可以疊在一起比對">
+        <span className="toggle-group" role="group" aria-label={t.mix} title={t.mixHint}>
           <label>
-            <input type="checkbox" checked={mixSynth} onChange={(e) => setMixSynth(e.target.checked)} /> 轉譜結果
+            <input type="checkbox" checked={mixSynth} onChange={(e) => setMixSynth(e.target.checked)} /> {t.mixResult}
           </label>
           <label>
-            <input type="checkbox" checked={mixOrig} onChange={(e) => setMixOrig(e.target.checked)} /> 原音
+            <input type="checkbox" checked={mixOrig} onChange={(e) => setMixOrig(e.target.checked)} /> {t.mixOriginal}
           </label>
         </span>
         <label className="tx-vol">
-          音量
+          {t.volume}
           <input
             className="vol-slider"
             type="range"
@@ -250,7 +254,7 @@ export function ListenPlayer({ notes, duration, original, title, bpm, bpmEstimat
             max={1}
             step={0.05}
             value={volume}
-            aria-label="音量"
+            aria-label={t.volume}
             style={{ ['--pct' as string]: `${volume * 100}%` }}
             onChange={(e) => {
               const v = Number(e.target.value);
@@ -261,15 +265,15 @@ export function ListenPlayer({ notes, duration, original, title, bpm, bpmEstimat
         </label>
         <button type="button" className="pf-btn" onClick={() => setScoreOpen(true)}>
           <PianoIcon name="score" />
-          全譜
+          {t.fullScore}
         </button>
       </div>
-      {piano === 'loading' && <p className="tx-note">鋼琴音色載入中，先用簡易音色…</p>}
-      {piano === 'failed' && <p className="tx-note">鋼琴音色載入失敗，改用簡易音色</p>}
+      {piano === 'loading' && <p className="tx-note">{t.soundLoading}</p>}
+      {piano === 'failed' && <p className="tx-note">{t.soundFailed}</p>}
       {notice}
       <div className="tx-stage">
         {showStaff && (
-          <Suspense fallback={<div className="roll staff staff-loading muted small">載入五線譜…</div>}>
+          <Suspense fallback={<div className="roll staff staff-loading muted small">{t.loadingStaff}</div>}>
             <StaffView notes={notes} timing={timing} duration={duration} position={at} onSeek={seek} />
           </Suspense>
         )}
@@ -282,9 +286,7 @@ export function ListenPlayer({ notes, duration, original, title, bpm, bpmEstimat
               spots={group ? fretSpotsFor(fingering, group[0].start, [...new Set(group.map((n) => n.pitch))], strings, tuning) : []}
               nextSpots={fingering ? nextGroupSpots(fingering, at) : []}
             />
-            {folded && (
-              <p className="tx-note">有些音超出{strings === 'guitar' ? '吉他' : '烏克麗麗'}的音域，TAB 上移了八度；播放和下載的是轉出來的音高。</p>
-            )}
+            {folded && <p className="tx-note">{t.folded(instrumentName(strings))}</p>}
           </>
         ) : (
           <PianoKeyboard
@@ -299,14 +301,14 @@ export function ListenPlayer({ notes, duration, original, title, bpm, bpmEstimat
         <Suspense
           fallback={
             <div className="score-overlay">
-              <div className="score-busy muted">載入樂譜…</div>
+              <div className="score-busy muted">{t.loadingScore}</div>
             </div>
           }
         >
           <FullScore
             notes={stage}
             timing={timing}
-            title={strings ? `${title}（${strings === 'guitar' ? '吉他' : '烏克麗麗'}）` : title}
+            title={strings ? t.scoreTitle(title, instrumentName(strings)) : title}
             duration={duration}
             position={position}
             playing={playing}
