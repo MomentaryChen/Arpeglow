@@ -12,9 +12,8 @@ export type PracticeMode = 'notes' | 'chords' | 'rhythm';
 export type InstrumentFamily = 'keyboard' | 'fretted' | 'melodic' | 'percussion';
 
 export interface InstrumentProfile {
+  /** 顯示的名稱用 instrumentName(id)（music/messages） */
   id: string;
-  /** 介面上顯示的名稱 */
-  label: string;
   /** 選單與小地方用的圖示（emoji） */
   icon: string;
   family: InstrumentFamily;
@@ -29,11 +28,10 @@ export interface InstrumentProfile {
 export const INSTRUMENT_FAMILIES: readonly InstrumentFamily[] = ['keyboard', 'fretted', 'melodic', 'percussion'];
 
 export const INSTRUMENT_PROFILES = [
-  { id: 'piano', label: '鋼琴', icon: '🎹', family: 'keyboard', mode: 'notes', usesMidi: true },
-  { id: 'guitar', label: '吉他', icon: '🎸', family: 'fretted', mode: 'chords', usesMidi: false, tuning: GUITAR_OPEN },
+  { id: 'piano', icon: '🎹', family: 'keyboard', mode: 'notes', usesMidi: true },
+  { id: 'guitar', icon: '🎸', family: 'fretted', mode: 'chords', usesMidi: false, tuning: GUITAR_OPEN },
   {
     id: 'ukulele',
-    label: '烏克麗麗',
     // emoji 沒有烏克麗麗；網頁畫自己的圖示（web/src/components/InstrumentIcon.tsx），這裡是只能顯示文字時的備用
     icon: '🪕',
     family: 'fretted',

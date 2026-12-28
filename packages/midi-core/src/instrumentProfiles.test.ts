@@ -28,7 +28,6 @@ describe('樂器設定檔', () => {
     }
     assert.deepEqual(getProfile('guitar').tuning, [40, 45, 50, 55, 59, 64]);
     assert.deepEqual(getProfile('ukulele').tuning, [67, 60, 64, 69]);
-    assert.equal(getProfile('ukulele').label, '烏克麗麗');
   });
 
   test('設定檔的調弦和 instrument.ts 的指板是同一份資料（openStrings.ts）', () => {
@@ -63,12 +62,12 @@ describe('樂器設定檔', () => {
   });
 
   test('新增一個樂器只要多一筆：小提琴會出現在旋律樂器組', () => {
-    const violin: InstrumentProfile = { id: 'violin', label: '小提琴', icon: '🎻', family: 'melodic', mode: 'notes', usesMidi: true };
+    const violin: InstrumentProfile = { id: 'violin', icon: '🎻', family: 'melodic', mode: 'notes', usesMidi: true };
     const groups = profilesByFamily([...INSTRUMENT_PROFILES, violin]);
     assert.deepEqual(
       groups.map((g) => g.family),
       ['keyboard', 'fretted', 'melodic'],
     );
-    assert.equal(groups[2].profiles[0].label, '小提琴');
+    assert.equal(groups[2].profiles[0].id, 'violin');
   });
 });

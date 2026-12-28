@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { describe, test } from 'node:test';
 import type { Midi as MidiType } from '@tonejs/midi';
 import { DEMO_NAME, demoMidiBytes, demoNotes, demoSong } from './demoSong.ts';
-import { DEMO_SONG_KEY, DEMO_TITLE } from './demoSongKey.ts';
+import { DEMO_SONG_KEY } from './demoSongKey.ts';
 import { displayFifths } from './noteNames.ts';
 import { hashBytes } from './songKey.ts';
 
@@ -42,5 +42,4 @@ describe('demoSong', () => {
 
 test('demoSongKey.ts holds the real key and name of the demo', () => {
   assert.equal(DEMO_SONG_KEY, hashBytes(demoMidiBytes(Midi)));
-  assert.equal(DEMO_TITLE, DEMO_NAME);
 });
