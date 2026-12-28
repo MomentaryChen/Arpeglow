@@ -19,6 +19,7 @@ import {
   formatDelta,
   hitLineX,
   judgeAlpha,
+  judgeEm,
   judgeLabel,
   judgementsOf,
   laneRows,
@@ -33,6 +34,8 @@ const note = (pitch: number, start: number, duration = 0.4): Note => ({ pitch, s
 
 test('判定字與時間差', () => {
   assert.deepEqual(['onTime', 'early', 'late', 'missed', 'wrong'].map(judgeLabel), ['準', '早', '晚', '漏掉', '錯音']);
+  // 漢字不用量：兩個字就是 2 em，字級跟以前一樣
+  assert.equal(judgeEm(() => 9), 2);
   // 等待模式彈完一組不寫字（彈對才會往下走）
   assert.equal(judgeLabel('hit'), '');
   assert.equal(formatDelta(12.4), '+12 ms');

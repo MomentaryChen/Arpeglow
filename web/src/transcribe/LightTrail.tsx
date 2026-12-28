@@ -15,10 +15,13 @@ import {
   type TrailLayout,
   type TrailSection,
 } from '@arpeglow/midi-core/lightTrail'; // pragma: allowlist secret
+import { instrumentName } from '@arpeglow/midi-core/music/messages';
+import { getMessages, useMessages } from '../i18n';
 import { useTheme, type Theme } from '../theme';
 import { stagePalette, stageVars, type StagePalette } from '../instrumentPalette';
 import { fingerSong, type FingeredSpot, type Fingering } from './instrumentNotes';
 import { useStringOpen } from '../ukuleleStrings';
+import { tabLaneMessages } from './tabLane.messages';
 import { HIT_AT } from './tabLaneGame';
 import './lightTrail.css';
 
@@ -151,6 +154,7 @@ export function LightTrail({ instrument, notes, fingering = null, sections, posi
   const [size, setSize] = useState({ w: 720, h: 150 });
   const [shown, setShown] = useState(loadShown);
   const theme = useTheme();
+  const t = useMessages(tabLaneMessages);
 
   const steps = useMemo(() => practice?.steps ?? buildSteps(notes, 'both'), [practice, notes]);
   /** 空弦音高：烏克麗麗低音 G 時 4 弦是 G3 */
@@ -224,7 +228,8 @@ export function LightTrail({ instrument, notes, fingering = null, sections, posi
     const flying = new Set(flights.current.map((f) => f.step));
     paintBand(cv, s.layout, s.orbs, s.size, PALETTE[s.theme], stagePalette(s.instrument, s.theme), flying, s.practice);
   };
-  useEffect(drawBand, [layout, orbs, size, theme, paused, shown, instrument]);
+  // 段落標籤是畫上去的字：換語言（t）也要重畫
+  useEffect(drawBand, [layout, orbs, size, theme, paused, shown, instrument, t]);
 
   // ───── 飛行中的球：有球在飛才跑 rAF，每顆落地就重畫帶子（那一格亮起來） ─────
   const raf = useRef(0);
@@ -278,18 +283,20 @@ export function LightTrail({ instrument, notes, fingering = null, sections, posi
     }
   };
 
-  const label = useMemo(() => ariaLabel(layout), [layout]);
-  const instName = instrument === 'guitar' ? '吉他' : '烏克麗麗';
+  const label = useMemo(() => {
+    const sum = (k: 'lit' | 'missed') => layout.sections.reduce((n, s) => n + s[k], 0);
+    return t.trailLabel(instrumentName(instrument), layout.current >= 0 ? layout.current + 1 : null, layout.sections.length, sum('lit'), sum('missed'));
+  }, [layout, instrument, t]);
 
   if (!shown) {
     if (compact) return null;
     return (
       <div className="light-trail is-off">
         <span className="light-trail-off-title" aria-hidden="true">
-          光軌已收起
+          {t.trailHidden}
         </span>
         <button type="button" className="light-trail-toggle" aria-pressed={false} onClick={toggle}>
-          顯示光軌
+          {t.trailShow}
         </button>
       </div>
     );
@@ -297,15 +304,15 @@ export function LightTrail({ instrument, notes, fingering = null, sections, posi
 
   return (
     <div className={`light-trail ${instrument}`} ref={boxRef} style={stageVars(instrument, theme) as CSSProperties} data-theme-band={theme} data-hit-x={Math.round(hitPx ?? hitX * size.w)} data-compact={compact || undefined}>
-      <canvas ref={bandRef} className="light-trail-band" role="img" aria-label={`${instName}光軌：${label}`} />
+      <canvas ref={bandRef} className="light-trail-band" role="img" aria-label={label} />
       <canvas ref={flyRef} className="light-trail-fly" aria-hidden="true" />
       <div className="light-trail-head">
-        <strong>這首歌的光軌</strong>
-        <span>彈中的音浮上來接成一條弧，漏掉的音留一個暗的空位。</span>
+        <strong>{t.trailTitle}</strong>
+        <span>{t.trailDetail}</span>
       </div>
       {!compact && (
         <button type="button" className="light-trail-toggle" aria-pressed={true} onClick={toggle}>
-          顯示光軌
+          {t.trailShow}
         </button>
       )}
     </div>
@@ -458,9 +465,12 @@ function paintBand(
       x += widths[i] + 6;
     });
   };
+  const t = getMessages(tabLaneMessages);
   const parts = (s: TrailSection, strong: boolean): [string, boolean][] => {
-    const { title, note } = sectionLabel(s, total, !!practice);
-    return note ? [[title, strong], [note, false]] : [[title, strong]];
+    const l = sectionLabel(s, !!practice);
+    if (l.kind === 'current') return [[t.sectionOf(l.params.n, total), strong], [l.params.practicing ? t.sectionPlaying : t.sectionListening, false]];
+    const title: [string, boolean] = [t.section(l.params.n), strong];
+    return l.kind === 'done' ? [title, [t.sectionScore(l.params.lit, l.params.tried), false]] : [title];
   };
   if (cur) put(cur.index, parts(cur, true), true, true);
   const done = layout.sections.filter((s) => s.phase === 'done' && s.total > 0).reverse();
@@ -540,15 +550,4 @@ function orbsFor(steps: readonly { time: number; pitches: number[] }[], fingerin
     const top = pool.reduce<FingeredSpot>((a, b) => (b.pitch > a.pitch ? b : a), pool[0]);
     return { finger: top.finger, fret: top.fret };
   });
-}
-
-function ariaLabel(layout: TrailLayout): string {
-  let lit = 0;
-  let missed = 0;
-  for (const s of layout.sections) {
-    lit += s.lit;
-    missed += s.missed;
-  }
-  const where = layout.current >= 0 ? `正在彈第 ${layout.current + 1} 段（共 ${layout.sections.length} 段）` : '整首彈完';
-  return `${where}，彈中 ${lit} 組、漏掉 ${missed} 組`;
 }

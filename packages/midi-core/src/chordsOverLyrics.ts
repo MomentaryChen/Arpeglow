@@ -266,6 +266,7 @@ function metaLineParts(parts: string[]): string[] | null {
 // ───────────────────────── 段落標籤 ─────────────────────────
 
 /** 常見的段落名稱（中文可加數字、A/B、一二三） */
+// eslint-disable-next-line arpeglow/han-text -- 比對譜裡寫的段落名稱，不是介面文字
 const SECTION_ZH = '(?:主歌|副歌|前奏|間奏|间奏|尾奏|橋段|桥段|導歌|导歌|預副歌|预副歌|過門|过门|結尾|结尾|獨奏|独奏)\\s*(?:\\d{1,2}|[A-Da-d]|[一二三四])?';
 const SECTION_EN = '(?:intro|verse|pre-?\\s?chorus|chorus|bridge|interlude|solo|outro|ending)(?:\\s*\\d{1,2})?';
 const BRACKET_SECTION_RE = new RegExp(`^[【〔［]\\s*(${SECTION_ZH}|${SECTION_EN})\\s*[】〕］]$`, 'i');
