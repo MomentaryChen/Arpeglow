@@ -132,7 +132,7 @@ select.adm-input { max-width: 100%; }
 }
 .adm-pills button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 
-.adm-error { padding: 10px 12px; border-radius: 8px; background: var(--adm-bad-bg); color: #ffb4bf; }
+.adm-error { padding: 10px 12px; border-radius: 8px; background: var(--adm-bad-bg); color: #ffb4bf; overflow-wrap: anywhere; }
 .adm-info { padding: 10px 12px; border-radius: 8px; background: rgba(124, 92, 255, 0.12); color: #c9b8ff; }
 
 .adm-tags { display: flex; gap: 4px; flex-wrap: wrap; }
