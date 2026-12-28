@@ -445,7 +445,7 @@ export default function MidiPreviewPage() {
     },
   ];
 
-  const title = midi ? plainName(isDemo ? demoTitle() : midi.name) : '';
+  const title = midi ? plainName(isDemo ? demoTitle() : (midi.lesson?.title ?? midi.name)) : '';
   function infoText(m: Loaded): string {
     if (m.lesson) return t.lessonInfo(lessonNumber(m.lesson), m.lesson.teaches);
     const n = m.notes.length;

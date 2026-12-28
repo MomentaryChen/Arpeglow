@@ -7,6 +7,7 @@
  * 跟彈頁可能比編輯頁先打開資料庫，所以 onupgradeneeded 也建立一模一樣的 store。
  */
 import type { ChordLesson } from '@arpeglow/midi-core/course';
+import { withMessages } from '../i18n';
 import { demoChordSong } from '@arpeglow/midi-core/demoChordSongs';
 
 export const SHEET_DB = 'arpeglow-chord-sheets';
@@ -117,11 +118,26 @@ export async function resolveSource(ref: PlaySourceRef): Promise<ResolveResult> 
     const song = demoChordSong(ref.id);
     if (song) return { status: 'ok', source: { kind: 'demo', id: song.id, title: song.title, text: song.sheet } };
     // 不是示範曲：入門課程的一課。要用才下載課程內容
-    const course = await import('@arpeglow/midi-core/course').catch(() => null);
+    const course = await withMessages(() => import('@arpeglow/midi-core/course'))().catch(() => null);
     if (!course) return { status: 'offline' };
     const lesson = course.lessonById(ref.id);
     if (lesson?.kind === 'chords')
-      return { status: 'ok', source: { kind: 'demo', id: lesson.id, title: lesson.title, text: lesson.sheet, instrument: lesson.instrument as 'guitar' | 'ukulele', lesson } };
+      return {
+        status: 'ok',
+        source: {
+          kind: 'demo',
+          id: lesson.id,
+          // 曲名與段落名稱照目前的語言：讀的時候才查，換語言才會跟著變
+          get title() {
+            return lesson.title;
+          },
+          get text() {
+            return lesson.sheet;
+          },
+          instrument: lesson.instrument as 'guitar' | 'ukulele',
+          lesson,
+        },
+      };
     return { status: 'unknownDemo', id: ref.id };
   }
   const r = await loadSheet(ref.id);

@@ -112,7 +112,7 @@ export default function ChordPlayPage() {
     resolveSource(ref).then(async (r) => {
       // 入門課程：成績那一塊先載好，彈完才不用等（也不會因為斷線顯示不出來）
       if (r.status === 'ok' && r.source.lesson) {
-        const view = await import('../course/LessonRun').catch(() => null);
+        const view = await withMessages(() => import('../course/LessonRun'))().catch(() => null);
         if (view) lessonView.current = view.ChordLessonResult;
         else r = { status: 'offline' };
       }
@@ -179,7 +179,9 @@ function Player({ source, LessonResult, initialListen, initialChange, onSwitch }
   const tListen = useMessages(listenPanelMessages);
   const { profile } = useInstrument();
   // 譜的原文：「這一段每個和弦幾拍」會改它（存回我的和弦譜）
-  const [text, setText] = useState(source.text);
+  /** 改過拍數的譜；沒改過就照 source（入門課程的段落名稱會跟著語言變） */
+  const [edited, setText] = useState<string | null>(null);
+  const text = edited ?? source.text;
   const base: ChordSheet = useMemo(() => parseChordSheet(text), [text]);
   const modeInstrument: ShapeInstrument | null = profile.mode === 'chords' ? (profile.id === 'ukulele' ? 'ukulele' : 'guitar') : null;
   const [localInstrument, setLocalInstrument] = useState<ShapeInstrument>(source.instrument ?? 'guitar');
