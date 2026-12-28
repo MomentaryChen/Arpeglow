@@ -2,13 +2,16 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { KeyState, liveTransitions } from '@arpeglow/midi-core/midiDevice';
 import { Icon } from '../components/Icon';
+import { useMessages } from '../i18n';
 import { getAudioContext } from '../transcribe/audio';
 import { connectMidi, midiHub } from '../transcribe/midiAccess';
 import { setMidiMonitor, useMidiMonitor } from '../transcribe/midiMonitor';
 import { loadPiano } from '../transcribe/piano';
 import { Player } from '../transcribe/player';
+import { pianoConnectMessages } from './pianoConnect.messages';
 
-export function PianoConnect({ fallback }: { /** 沒接琴時可以用什麼 */ fallback: string }) {
+export function PianoConnect({ fallback }: { /** 沒接琴時可以用什麼（完整的一句） */ fallback: string }) {
+  const t = useMessages(pianoConnectMessages);
   const hub = midiHub();
   const s = useSyncExternalStore(hub.subscribe, hub.getDevices, hub.getDevices);
   const monitor = useMidiMonitor();
@@ -22,7 +25,7 @@ export function PianoConnect({ fallback }: { /** 沒接琴時可以用什麼 */ 
             <Icon name="piano" /> {device.name}
           </span>
           <label>
-            <input type="checkbox" checked={monitor} onChange={(e) => setMidiMonitor(e.target.checked)} /> 用電腦發出琴聲
+            <input type="checkbox" checked={monitor} onChange={(e) => setMidiMonitor(e.target.checked)} /> {t.monitor}
           </label>
         </>
       ) : (
@@ -37,14 +40,14 @@ export function PianoConnect({ fallback }: { /** 沒接琴時可以用什麼 */ 
                 void connectMidi();
               }}
             >
-              <Icon name="piano" /> {s.status === 'requesting' ? '等待瀏覽器授權…' : '連接鋼琴'}
+              <Icon name="piano" /> {s.status === 'requesting' ? t.waiting : t.connect}
             </button>
           )}
           {s.status === 'ready' && s.inputs.length > 0 && (
             <label>
-              用哪一台琴{' '}
+              {t.which}{' '}
               <select value="" onChange={(e) => hub.selectInput(e.target.value || null)}>
-                <option value="">請選擇</option>
+                <option value="">{t.choose}</option>
                 {s.inputs.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
@@ -54,9 +57,11 @@ export function PianoConnect({ fallback }: { /** 沒接琴時可以用什麼 */ 
             </label>
           )}
           <span>
-            {s.status === 'ready' && s.inputs.length === 0 && '沒有偵測到琴，接上後會自動出現。'}
-            {(s.status === 'unsupported' || s.status === 'insecure') && '這個瀏覽器不能連接 MIDI 琴（Safari、iPhone、iPad 都不支援）。'}
-            {fallback}
+            {s.status === 'ready' && s.inputs.length === 0
+              ? t.notFound(fallback)
+              : s.status === 'unsupported' || s.status === 'insecure'
+                ? t.unsupported(fallback)
+                : fallback}
           </span>
           {s.error && <span role="alert">{s.error}</span>}
         </>

@@ -2,8 +2,10 @@
 import { useLayoutEffect, useRef } from 'react';
 import { Accidental, Formatter, Renderer, Stave, StaveConnector, StaveNote, Voice } from 'vexflow/bravura';
 import type { DrillStaff, NoteItem } from '@arpeglow/midi-core/noteDrill';
+import { useMessages } from '../i18n';
 import { useTheme } from '../theme';
 import { readScoreColors } from '../transcribe/scoreColors';
+import { noteDrillMessages } from './noteDrill.messages';
 
 const W = 260;
 /** 譜表外面留給加線的高度；兩行譜之間要放得下上面往下、下面往上各兩三條加線 */
@@ -12,6 +14,7 @@ const BASS_Y = 104;
 const LEFT = 18;
 
 export default function NoteStaff({ item, staves, state }: { item: NoteItem; staves: readonly DrillStaff[]; state: 'ask' | 'ok' | 'wrong' }) {
+  const t = useMessages(noteDrillMessages);
   const host = useRef<HTMLDivElement>(null);
   const theme = useTheme();
   const grand = staves.length > 1;
@@ -65,7 +68,7 @@ export default function NoteStaff({ item, staves, state }: { item: NoteItem; sta
       ref={host}
       className={`note-staff${grand ? ' grand' : ''}`}
       role="img"
-      aria-label={`${item.staff === 'treble' ? '高音譜' : '低音譜'}上的一個音`}
+      aria-label={t.question(item.staff)}
       data-testid="note-question"
       data-pitch={item.pitch}
     />

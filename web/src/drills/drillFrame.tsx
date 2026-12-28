@@ -1,7 +1,9 @@
 /** 每個小練習共用的外框與結果 */
 import type { ReactNode } from 'react';
 import type { DrillResult } from '@arpeglow/midi-core/drillRecords';
+import { useMessages } from '../i18n';
 import { Link } from '../router';
+import { drillsMessages } from './messages';
 
 export const drillHref = (drill: string, level: string) => `/drills?d=${drill}&l=${level}`;
 
@@ -14,13 +16,12 @@ export interface DrillNav {
   next: { href: string; label: string } | null;
 }
 
-export const secText = (ms: number) => `${(ms / 1000).toFixed(1)} 秒`;
-
 export function DrillFrame({ drill, title, level, progress, children }: { drill: string; title: string; level: string; progress?: string; children: ReactNode }) {
+  const t = useMessages(drillsMessages);
   return (
     <section className="drill" data-testid={`drill-${drill}`}>
       <p className="drill-crumb">
-        <Link to="/drills">← 小練習</Link>
+        <Link to="/drills">{t.back}</Link>
       </p>
       <header className="drill-head">
         <h1>
@@ -65,16 +66,17 @@ export function DrillDone({
   onAgain: () => void;
   next: DrillNav['next'];
 }) {
+  const t = useMessages(drillsMessages);
   const { newBest, previous } = best;
   const goNext = next !== null && score >= 85;
   return (
     <div className="drill-done" data-testid="drill-result">
       <p className="drill-score">
         <strong data-testid="drill-score">{score}</strong>
-        <span>分</span>
+        <span>{t.points(score)}</span>
       </p>
       <p className="drill-best">
-        {!previous ? '第一次練這一級，記下來了' : newBest ? `新的最佳成績！之前是 ${previous.score} 分` : `最佳 ${previous.score} 分`}
+        {!previous ? t.firstTime : newBest ? t.newBest(previous.score) : t.stillBest(previous.score)}
       </p>
       <dl className="drill-stats">
         {stats.map((s) => (
@@ -90,14 +92,14 @@ export function DrillDone({
         {/* 練得夠好就把「下一級」放在前面 */}
         {goNext && (
           <Link to={next.href} className="btn primary lg">
-            下一級：{next.label}
+            {t.nextLevel(next.label)}
           </Link>
         )}
         <button type="button" className={`btn lg${goNext ? '' : ' primary'}`} onClick={onAgain}>
-          再練一次
+          {t.again}
         </button>
         <Link to="/drills" className="btn lg">
-          換一個練習
+          {t.another}
         </Link>
       </div>
       {note && <p className="drill-note">{note}</p>}

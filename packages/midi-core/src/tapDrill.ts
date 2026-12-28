@@ -35,9 +35,8 @@ export interface TapPattern {
 }
 
 export interface TapLevel {
+  /** 等級的名稱與說明在介面的文字目錄，用 id 查 */
   id: string;
-  label: string;
-  detail: string;
   bpm: number;
   /**
    * 積木。鋼琴寫長度（q），負的是休止；弦樂器寫一拍的刷法。
@@ -51,39 +50,31 @@ export interface TapLevel {
 
 export const TAP_LEVELS: Readonly<Record<TapInstrument, readonly TapLevel[]>> = {
   piano: [
-    { id: 'quarters', label: '四分音符', detail: '四分與二分音符', bpm: 80, cells: [{ notes: [4] }, { notes: [4], focus: true }, { notes: [8] }] },
-    { id: 'eighths', label: '八分音符', detail: '一拍兩下', bpm: 80, cells: [{ notes: [4] }, { notes: [2, 2], focus: true }] },
+    { id: 'quarters', bpm: 80, cells: [{ notes: [4] }, { notes: [4], focus: true }, { notes: [8] }] },
+    { id: 'eighths', bpm: 80, cells: [{ notes: [4] }, { notes: [2, 2], focus: true }] },
     {
       id: 'rests',
-      label: '休止符',
-      detail: '四分與八分休止',
       bpm: 80,
       cells: [{ notes: [4] }, { notes: [2, 2] }, { notes: [-4], focus: true }, { notes: [2, -2], focus: true }, { notes: [-2, 2], focus: true }],
     },
     {
       id: 'syncopation',
-      label: '切分與附點',
-      detail: '重音落在反拍',
       bpm: 76,
       cells: [{ notes: [4] }, { notes: [2, 2] }, { notes: [2, 4, 2], focus: true }, { notes: [6, 2], focus: true }],
     },
     {
       id: 'sixteenths',
-      label: '十六分音符',
-      detail: '一拍四下',
       bpm: 66,
       cells: [{ notes: [4] }, { notes: [2, 2] }, { notes: [1, 1, 1, 1], focus: true }, { notes: [2, 1, 1], focus: true }, { notes: [1, 1, 2], focus: true }, { notes: [3, 1], focus: true }],
     },
   ],
   guitar: [
-    { id: 'quarters', label: '每拍下刷', detail: '跟著拍子往下刷，有時讓和弦多響一拍', bpm: 80, perBeat: 1, first: 'DDDD', cells: [{ strum: 'D', focus: true }, { strum: 'D' }, { strum: '-' }] },
-    { id: 'eighths', label: '上下刷', detail: '反拍往上刷', bpm: 80, perBeat: 2, first: 'D-DUD-DU', cells: [{ strum: 'D-' }, { strum: 'DU', focus: true }] },
-    { id: 'rests', label: '空一拍', detail: '有一拍不刷，手照樣擺', bpm: 80, perBeat: 2, first: 'D-DU--DU', cells: [{ strum: 'D-' }, { strum: 'DU' }, { strum: '--', focus: true }] },
-    { id: 'syncopation', label: '民謠刷法', detail: '第 3 拍往下空刷，只有往上刷到弦', bpm: 80, perBeat: 2, first: 'D-DU-UDU', cells: [{ strum: 'D-' }, { strum: 'DU' }, { strum: '-U', focus: true }] },
+    { id: 'quarters', bpm: 80, perBeat: 1, first: 'DDDD', cells: [{ strum: 'D', focus: true }, { strum: 'D' }, { strum: '-' }] },
+    { id: 'eighths', bpm: 80, perBeat: 2, first: 'D-DUD-DU', cells: [{ strum: 'D-' }, { strum: 'DU', focus: true }] },
+    { id: 'rests', bpm: 80, perBeat: 2, first: 'D-DU--DU', cells: [{ strum: 'D-' }, { strum: 'DU' }, { strum: '--', focus: true }] },
+    { id: 'syncopation', bpm: 80, perBeat: 2, first: 'D-DU-UDU', cells: [{ strum: 'D-' }, { strum: 'DU' }, { strum: '-U', focus: true }] },
     {
       id: 'sixteenths',
-      label: '十六分刷法',
-      detail: '一拍上下兩次',
       bpm: 60,
       perBeat: 4,
       first: 'D---D-DUD---D-DU',
@@ -91,20 +82,18 @@ export const TAP_LEVELS: Readonly<Record<TapInstrument, readonly TapLevel[]>> = 
     },
   ],
   ukulele: [
-    { id: 'quarters', label: '每拍下刷', detail: '用食指跟著拍子往下刷', bpm: 84, perBeat: 1, first: 'DDDD', cells: [{ strum: 'D', focus: true }, { strum: 'D' }, { strum: '-' }] },
-    { id: 'eighths', label: '上下刷', detail: '反拍往上刷', bpm: 84, perBeat: 2, first: 'DUDUDUDU', cells: [{ strum: 'D-' }, { strum: 'DU', focus: true }] },
-    { id: 'syncopation', label: '島嶼刷法', detail: '下、下上、上下上：邊彈邊唱最常用', bpm: 84, perBeat: 2, first: 'D-DU-UDU', cells: [{ strum: 'D-' }, { strum: 'DU' }, { strum: '-U', focus: true }] },
+    { id: 'quarters', bpm: 84, perBeat: 1, first: 'DDDD', cells: [{ strum: 'D', focus: true }, { strum: 'D' }, { strum: '-' }] },
+    { id: 'eighths', bpm: 84, perBeat: 2, first: 'DUDUDUDU', cells: [{ strum: 'D-' }, { strum: 'DU', focus: true }] },
+    { id: 'syncopation', bpm: 84, perBeat: 2, first: 'D-DU-UDU', cells: [{ strum: 'D-' }, { strum: 'DU' }, { strum: '-U', focus: true }] },
     {
       id: 'chuck',
-      label: '切音',
-      detail: '第 2、4 拍用手掌悶住弦，刷出「嚓」',
       bpm: 80,
       perBeat: 2,
       first: 'D-XUD-XU',
       cells: [{ strum: 'D-', beats: [0, 2] }, { strum: 'DU', beats: [0, 2] }, { strum: 'X-', beats: [1, 3], focus: true }, { strum: 'XU', beats: [1, 3], focus: true }],
     },
-    { id: 'rests', label: '空一拍', detail: '有一拍不刷，留給歌聲', bpm: 84, perBeat: 2, first: 'D-DUD---', cells: [{ strum: 'D-' }, { strum: 'DU' }, { strum: '--', focus: true }] },
-    { id: 'sixteenths', label: '十六分刷法', detail: '慢歌裡一拍上下兩次', bpm: 60, perBeat: 4, first: 'D---D-DUD---D-DU', cells: [{ strum: 'D---' }, { strum: 'D-D-' }, { strum: 'D-DU', focus: true }, { strum: 'DUDU', focus: true }] },
+    { id: 'rests', bpm: 84, perBeat: 2, first: 'D-DUD---', cells: [{ strum: 'D-' }, { strum: 'DU' }, { strum: '--', focus: true }] },
+    { id: 'sixteenths', bpm: 60, perBeat: 4, first: 'D---D-DUD---D-DU', cells: [{ strum: 'D---' }, { strum: 'D-D-' }, { strum: 'D-DU', focus: true }, { strum: 'DUDU', focus: true }] },
   ],
 };
 

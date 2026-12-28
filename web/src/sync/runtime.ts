@@ -19,6 +19,7 @@ import {
   waitScoreAdapter,
 } from './adapters';
 import { createFetchSyncApi } from './api';
+import { conflictTitle } from './conflictTitle';
 import { clearPendingWrites, setSyncSink } from './hooks';
 import { resetSyncState, syncState } from './idbState';
 import { emitSyncApplied, setSyncStatus } from './status';
@@ -114,6 +115,7 @@ export async function startSync(accountId: string, gate?: AdoptionGate | null): 
     state: await syncState(),
     collections: await collections(),
     accountId,
+    conflictTitle,
     lock,
     stateLock,
     onStatus: (s) => {

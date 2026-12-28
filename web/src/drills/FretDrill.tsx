@@ -9,11 +9,14 @@ import { QuizSession, type QuizSummary } from '@arpeglow/midi-core/drillQuiz';
 import { drillKey } from '@arpeglow/midi-core/drillRecords';
 import { cellName, defaultOpen, FRET_LEVELS, fretItemName, fretItems, stringNumberOf, type FretInstrument, type FretItem } from '@arpeglow/midi-core/fretDrill';
 import { playString, stopAllStringVoices } from '@arpeglow/midi-core/stringVoice';
+import { rich, useMessages } from '../i18n';
 import { getAudioContext } from '../transcribe/audio';
 import { loadNoteNames } from '../transcribe/transportPrefs';
 import { useStringOpen } from '../ukuleleStrings';
-import { DrillDone, DrillFrame, secText, type BestInfo, type DrillNav } from './drillFrame';
+import { DrillDone, DrillFrame, type BestInfo, type DrillNav } from './drillFrame';
 import { currentRecords, saveResult } from './drillStore';
+import { fretDrillMessages } from './fretDrill.messages';
+import { drillsMessages } from './messages';
 
 const NEXT_MS = 550;
 const FIXED_MS = 1000;
@@ -24,7 +27,21 @@ interface Feedback {
   fret: number;
 }
 
-export default function FretDrill({ instrument, levelId, title, nav }: { instrument: FretInstrument; levelId: string; title: string; nav: DrillNav }) {
+export default function FretDrill({
+  instrument,
+  levelId,
+  title,
+  levelLabel,
+  nav,
+}: {
+  instrument: FretInstrument;
+  levelId: string;
+  title: string;
+  levelLabel: string;
+  nav: DrillNav;
+}) {
+  const t = useMessages(fretDrillMessages);
+  const c = useMessages(drillsMessages);
   const levels = FRET_LEVELS[instrument];
   const level = levels.find((l) => l.id === levelId) ?? levels[0];
   const open = useStringOpen(instrument) ?? defaultOpen(instrument);
@@ -88,42 +105,35 @@ export default function FretDrill({ instrument, levelId, title, nav }: { instrum
   }, [item, number]);
 
   const count = open.length;
-  const stringText = (i: number) => `第 ${stringNumberOf(i, count)} 弦`;
-  const fretText = (f: number) => (f === 0 ? '空弦' : `第 ${f} 格`);
+  const cellText = (i: number, fret: number) => t.cell(stringNumberOf(i, count), fret);
 
   if (done) {
     const { summary, best } = done;
     const byId = new Map(items.map((i) => [i.id, i]));
     const missed = summary.missed.map((m) => byId.get(m.id)!);
     return (
-      <DrillFrame drill="frets" title={title} level={level.label}>
+      <DrillFrame drill="frets" title={title} level={levelLabel}>
         <DrillDone
           score={summary.score}
           best={best}
           stats={[
-            { label: '答對', value: `${summary.correct} / ${summary.total}` },
-            { label: '平均', value: summary.avgMs === null ? '—' : secText(summary.avgMs) },
+            { label: c.correct, value: `${summary.correct} / ${summary.total}` },
+            { label: c.average, value: summary.avgMs === null ? '—' : c.seconds(summary.avgMs) },
           ]}
           advice={
-            missed.length
-              ? '拿起琴，把下面這幾格各彈一次，邊彈邊說音名。下次它們會多出現幾次。'
-              : instrument === 'guitar'
-                ? '全對！拿起吉他，不看指板再找一次。'
-                : '全對！拿起烏克麗麗，試著把一首歌的旋律找出來。'
+            missed.length ? t.adviceMissed : t.adviceGood[instrument]
           }
           onAgain={start}
           next={nav.next}
         >
           {missed.length > 0 && (
             <div className="drill-missed">
-              <h2>找錯的音</h2>
+              <h2>{t.missed}</h2>
               <ul>
                 {missed.map((i) => (
                   <li key={i.id}>
                     <strong>{fretItemName(i, style)}</strong>
-                    <span>
-                      {stringText(i.string)}，{fretText(i.fret)}
-                    </span>
+                    <span>{cellText(i.string, i.fret)}</span>
                   </li>
                 ))}
               </ul>
@@ -136,12 +146,12 @@ export default function FretDrill({ instrument, levelId, title, nav }: { instrum
 
   if (!item)
     return (
-      <DrillFrame drill="frets" title={title} level={level.label}>
+      <DrillFrame drill="frets" title={title} level={levelLabel}>
         <div className="drill-ready">
-          <p>題目會說哪根弦、哪個音，在指板上點那一格，共 20 題。指板最上面是最細的 1 弦，跟六線譜的方向一樣。</p>
-          {instrument === 'ukulele' && <p className="drill-note">4 弦目前是{open[0] < open[1] ? '低音 G' : '高音 G'}，要換可以到調音器選。</p>}
+          <p>{t.intro}</p>
+          {instrument === 'ukulele' && <p className="drill-note">{t.string4(open[0] < open[1])}</p>}
           <button type="button" className="btn primary lg" onClick={start} data-testid="drill-start">
-            開始
+            {c.start}
           </button>
         </div>
       </DrillFrame>
@@ -152,18 +162,15 @@ export default function FretDrill({ instrument, levelId, title, nav }: { instrum
   const strings = open.map((pitch, i) => ({ pitch, i })).reverse();
   const reveal = feedback !== null;
   return (
-    <DrillFrame drill="frets" title={title} level={level.label} progress={`第 ${number} / ${session!.length} 題`}>
+    <DrillFrame drill="frets" title={title} level={levelLabel} progress={c.progress(number, session!.length)}>
       <p className="fret-ask" data-testid="fret-question" data-string={item.string} data-fret={item.fret}>
-        <span>
-          {stringText(item.string)}（{cellName(open[item.string], style)} 弦）的
-        </span>
-        <strong>{name}</strong>
+        {rich(t.ask(stringNumberOf(item.string, count), cellName(open[item.string], style), name, (text) => <strong>{text}</strong>))}
       </p>
-      <div className="fret-board" role="group" aria-label={instrument === 'guitar' ? '吉他指板' : '烏克麗麗指板'} style={{ gridTemplateColumns: `auto repeat(${frets.length}, minmax(0, 1fr))` }}>
+      <div className="fret-board" role="group" aria-label={t.board[instrument]} style={{ gridTemplateColumns: `auto repeat(${frets.length}, minmax(0, 1fr))` }}>
         <span />
         {frets.map((f) => (
           <span key={f} className="fret-num">
-            {f === 0 ? '空' : f}
+            {f === 0 ? t.openColumn : f}
           </span>
         ))}
         {strings.map(({ pitch, i }) => (
@@ -180,7 +187,7 @@ export default function FretDrill({ instrument, levelId, title, nav }: { instrum
                   key={f}
                   type="button"
                   className={`fret-cell${f === 0 ? ' open' : ''}${target ? (feedback!.kind === 'wrong' ? ' target' : ' ok') : ''}${wrong ? ' wrong' : ''}`}
-                  aria-label={`${stringText(i)}，${fretText(f)}`}
+                  aria-label={cellText(i, f)}
                   // 粗弦畫粗一點
                   style={{ ['--string-w' as string]: `${1 + (count - 1 - i) * (instrument === 'guitar' ? 0.5 : 0.25)}px` }}
                   onClick={(e) => press(i, f, e.timeStamp)}
@@ -193,18 +200,13 @@ export default function FretDrill({ instrument, levelId, title, nav }: { instrum
         ))}
       </div>
       <p className="drill-say" role="status" data-kind={feedback?.kind ?? 'ask'} data-testid="drill-say">
-        {!feedback ? (
-          '點出這一格'
-        ) : feedback.kind === 'wrong' ? (
-          <>
-            你點的是 {stringText(feedback.string)}的 {cellName(open[feedback.string] + feedback.fret, style)}。<strong>{name}</strong> 在{fretText(item.fret)}，點一次繼續
-          </>
-        ) : (
-          <>
-            對，<strong>{name}</strong> 在{stringText(item.string)}
-            {fretText(item.fret)}
-          </>
-        )}
+        {!feedback
+          ? t.prompt
+          : rich(
+              feedback.kind === 'wrong'
+                ? t.wrong(stringNumberOf(feedback.string, count), cellName(open[feedback.string] + feedback.fret, style), name, item.fret, (text) => <strong>{text}</strong>)
+                : t.right(name, stringNumberOf(item.string, count), item.fret, (text) => <strong>{text}</strong>),
+            )}
       </p>
     </DrillFrame>
   );

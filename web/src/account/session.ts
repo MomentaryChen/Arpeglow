@@ -34,6 +34,9 @@ export interface AccountState {
   signin?: SigninResult;
 }
 
+/** signOut 在伺服器登出失敗時丟的錯誤，訊息以這個開頭（之後才失敗的是清除裝置） */
+export const SIGN_OUT_FAILED = 'SIGN_OUT_FAILED';
+
 /** 上次看到的帳號 id（null = 沒登入）；用來判斷「帳號換了」 */
 export const ACCOUNT_KEY = 'arpeglow.accountId';
 
@@ -232,7 +235,7 @@ export function createAccountSession(env: AccountEnv) {
     /** 登出（伺服器刪 session）。clearDevice = 「登出並清除這台裝置上的資料」 */
     async signOut(opts: { clearDevice: boolean }) {
       const res = await env.fetch('/api/account/logout', { method: 'POST', credentials: 'same-origin' });
-      if (!res.ok && res.status !== 401) throw new Error(`登出失敗（${res.status}）`);
+      if (!res.ok && res.status !== 401) throw new Error(`${SIGN_OUT_FAILED} ${res.status}`);
       remember(null);
       setUnreadNotices(0);
       set({ status: state.status === 'off' ? 'off' : 'signedOut', providers: state.providers });
