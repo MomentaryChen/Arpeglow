@@ -65,7 +65,7 @@ test.describe('沒有寫死的字（假語言）', () => {
 test.describe('英文', () => {
   test.beforeEach(({ page }) =>
     page.addInitScript(() => {
-      if (location.protocol.startsWith('http')) sessionStorage.setItem('yt2midi.locale', 'en');
+      if (location.protocol.startsWith('http')) localStorage.setItem('yt2midi.locale', 'en');
     }),
   );
   const TITLES = ['Overview', 'Reports', 'Featured videos', 'Blocklist', 'User takedowns', 'Cache', 'Settings', 'Audit log', 'Admins', 'My account'];
