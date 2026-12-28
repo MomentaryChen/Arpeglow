@@ -12,8 +12,8 @@ const hanText = require('./scripts/eslint-han-text.js');
 const SOURCES = ['web/src/**/*.{ts,tsx}', 'server/src/**/*.ts', 'packages/*/src/**/*.{ts,tsx}', 'mobile/src/**/*.{ts,tsx}'];
 const TESTS = ['**/*.test.{ts,tsx}'];
 
-/** 介面文字要放進文字目錄（docs/i18n.md）。全部搬完後把這裡改成 'error' */
-const HAN_TEXT = 'warn';
+/** 介面文字要放進文字目錄（docs/i18n.md）。全部都搬完了，新寫死的中文字過不了 CI */
+const HAN_TEXT = 'error';
 /** 可以有漢字的檔案：文字目錄、每種語言一份的長文、內容本身就是中文的資料 */
 const HAN_TEXT_ALLOWED = [
   ...TESTS,
