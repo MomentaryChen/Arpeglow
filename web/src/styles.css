@@ -163,6 +163,16 @@ body,
   --font-score: 'STIX Two Text', 'Noto Serif TC', 'Source Han Serif TC', 'Songti TC', Georgia, 'Microsoft JhengHei', serif;
   font-family: var(--font-ui);
 }
+/* 中文襯線字型的 ’ “ ” × 是全形，英文句子裡會空一格。只有這幾個字改用裝置上的西文字型，只給英文頁面；裝置上都沒有就照舊 */
+@font-face {
+  font-family: 'Score Punctuation'; font-weight: 400; unicode-range: U+D7, U+2018-2019, U+201C-201D;
+  src: local('Georgia'), local('Times New Roman'), local('TimesNewRomanPSMT'), local('Noto Serif'), local('Liberation Serif');
+}
+@font-face {
+  font-family: 'Score Punctuation'; font-weight: 700; unicode-range: U+D7, U+2018-2019, U+201C-201D;
+  src: local('Georgia Bold'), local('Georgia-Bold'), local('Times New Roman Bold'), local('TimesNewRomanPS-BoldMT'), local('Noto Serif Bold'), local('Liberation Serif Bold');
+}
+:root:lang(en) { --font-score: 'Score Punctuation', 'STIX Two Text', 'Noto Serif TC', 'Source Han Serif TC', 'Songti TC', Georgia, 'Microsoft JhengHei', serif; }
 * { box-sizing: border-box; }
 /* 開啟視窗鎖住捲動時，保留捲軸空間，避免版面左右跳動 */
 html { scrollbar-gutter: stable; }

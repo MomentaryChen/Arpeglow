@@ -1,7 +1,7 @@
 /* 鋼琴練習的三個畫面共用的樣式與整頁練習、成績。外觀是「譜就是頁面」：只用 scoreTokens.css 的 --sc-* 變數。
    曲庫與歌曲頁在 pianoLibrary.css，設定彈窗與暫停選單在 pianoSettings.css */
 .pf-page {
-  --pf-serif: 'STIX Two Text', 'Noto Serif TC', 'Source Han Serif TC', 'Songti TC', Georgia, 'Microsoft JhengHei', serif;
+  --pf-serif: var(--font-score);
   --pf-shadow: 0 1px 2px rgb(20 32 58 / 0.3), 0 14px 30px -14px rgb(20 32 58 / 0.45);
   color: var(--sc-ink);
 }

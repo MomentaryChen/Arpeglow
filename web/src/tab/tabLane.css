@@ -31,7 +31,7 @@
 /* 用說的：現在這一組（墨色）、再來那一組（藍 = 下一個） */
 .tab-lane-say {
   flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: 4px 20px; min-height: 1.4em; padding: 8px 20px 2px;
-  font-family: 'STIX Two Text', 'Noto Serif TC', 'Source Han Serif TC', 'Songti TC', Georgia, 'Microsoft JhengHei', serif;
+  font-family: var(--font-score);
   font-size: clamp(20px, 2.6vw, 34px); font-weight: 700; line-height: 1.4; white-space: nowrap;
 }
 .tab-lane-now { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
