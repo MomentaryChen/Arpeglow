@@ -1,6 +1,8 @@
 /**
  * 和弦譜原文的小工具（純邏輯，不碰 DOM）：在原文上移調、整理摘要、逐行解析給預覽用、檔名與時間格式。
  */
+import { getMessages } from './i18n';
+import { sheetTextMessages } from './sheetText.messages';
 import { keyNamePrefersFlats, parseChord, transposeChord } from './chords';
 import { parseChordSheet, parseWithSources, sheetChords, splitChordBeats, type SheetLine, type SheetMeta } from './chordSheet';
 
@@ -94,12 +96,12 @@ export function sheetTitle(title: string, text: string): string {
   if (t) return t;
   const meta = parseChordSheet(text).meta.title?.trim();
   if (meta) return meta;
-  return '未命名和弦譜';
+  return getMessages(sheetTextMessages).untitled;
 }
 
 /** 匯出的檔名：去掉檔名不能用的字 */
 export function exportFileName(title: string): string {
-  const base = title.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '').trim().slice(0, 80) || '和弦譜';
+  const base = title.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '').trim().slice(0, 80) || getMessages(sheetTextMessages).exportName;
   return `${base}.txt`;
 }
 
@@ -118,11 +120,11 @@ export function titleFromFileName(name: string): string {
 /** 「剛剛」「5 分鐘前」「3 小時前」「昨天」「2026/12/1」 */
 export function formatEdited(ts: number, now: number = Date.now()): string {
   const sec = Math.max(0, Math.round((now - ts) / 1000));
-  if (sec < 60) return '剛剛';
-  if (sec < 3600) return `${Math.floor(sec / 60)} 分鐘前`;
-  if (sec < 86400) return `${Math.floor(sec / 3600)} 小時前`;
-  if (sec < 2 * 86400) return '昨天';
-  if (sec < 7 * 86400) return `${Math.floor(sec / 86400)} 天前`;
-  const d = new Date(ts);
-  return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
+  const t = getMessages(sheetTextMessages);
+  if (sec < 60) return t.justNow;
+  if (sec < 3600) return t.minutesAgo(Math.floor(sec / 60));
+  if (sec < 86400) return t.hoursAgo(Math.floor(sec / 3600));
+  if (sec < 2 * 86400) return t.yesterday;
+  if (sec < 7 * 86400) return t.daysAgo(Math.floor(sec / 86400));
+  return t.date(new Date(ts));
 }
