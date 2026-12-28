@@ -124,7 +124,7 @@ export default function TabPracticePage() {
   const [spot] = useState(() => {
     const at = spotFromSearch(location.search);
     const q = new URLSearchParams(location.search);
-    return at && { at, id: q.get('song') ?? q.get('file') ?? 'demo' };
+    return at && { at, id: q.get('song') ?? q.get('file') ?? q.get('lesson') ?? 'demo' };
   });
   const instName = instrument ? KIND_LABEL[instrument] : '';
 

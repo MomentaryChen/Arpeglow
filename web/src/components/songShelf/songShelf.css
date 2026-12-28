@@ -127,6 +127,8 @@
 .shelf-card .shelf-title { margin-top: 10px; }
 .shelf-card .shelf-title-tail { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .shelf-card .shelf-say { margin-top: 4px; }
+/* 課名、曲名、英文名、和弦都有：曲名兩行時小一點，和弦那一行才不會被擠掉 */
+.shelf-card .shelf-title:has(.shelf-title-lead):has(.shelf-title-tail):has(+ .shelf-say) strong { --two: 36px; }
 .shelf-facts { display: flex; flex-wrap: wrap; gap: 0 14px; margin-top: auto; color: var(--sc-ink2); }
 .shelf-low { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 4px 4px 20px; }
 .shelf-ago { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sc-ink2); }
@@ -182,37 +184,53 @@
   .shelf-filter { order: 2; }
 }
 @media (max-width: 600px) {
-  .shelf { --gut: 16px; --divw: 44px; --cardh: 250px; --pileh: 252px; font-size: 16px; }
-  .shelf:is([data-inst='guitar'], [data-inst='ukulele']) { --pileh: 270px; }
+  /* 下緣的動作列是 fixed，會蓋住內容：把它的高度留下來，手機夠高時「全部」的卡片一打開就整張看得到。
+     571px＝動作列 62，加上一疊以外到卡片下緣的高度（頁首兩行 96、標題、索引標籤、卡片 250）。太矮的手機放不下，捲下去看 */
+  .shelf {
+    --gut: 16px; --divw: 44px; --cardh: 250px; --pilemax: 252px; font-size: 16px;
+    --pileh: clamp(240px, calc(100svh - 571px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), var(--pilemax));
+  }
+  .shelf:is([data-inst='guitar'], [data-inst='ukulele']) { --pilemax: 270px; }
   .shelf h2 { font-size: 22px; line-height: 40px; }
-  .shelf-head { padding-top: 2px; }
+  .shelf-head { padding-top: 0; }
+  .shelf-carry h2 { line-height: 34px; }
   /* 單手拿著：頁面動作放在拇指搆得到的下緣。頁尾多留一條，不會被蓋住 */
   .shelf-actions { position: fixed; right: 0; bottom: 0; left: 0; z-index: 8; display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; gap: 0; padding-bottom: env(safe-area-inset-bottom); background: var(--sc-bar-bg); }
   .shelf-actions > :is(a, button) { flex-direction: column; justify-content: center; gap: 3px; min-height: 62px; padding: 0 4px; color: var(--sc-bar-fg); font-size: 15px; line-height: 1.2; text-align: center; }
   .shelf-actions > :is(a, button):hover { background: none; }
   .shelf .shelf-actions > :is(a, button):focus-visible { outline-color: var(--sc-bar-fg); outline-offset: -4px; }
   body:has(.shelf-actions) { padding-bottom: calc(62px + env(safe-area-inset-bottom)); }
+  /* 捲到焦點或「全部」時，停在頁首下面、動作列上面 */
+  html:has(.shelf-actions) { scroll-padding-bottom: calc(62px + env(safe-area-inset-bottom)); }
+  .shelf-strip { scroll-margin-top: calc(104px + env(safe-area-inset-top)); }
+  .shelf-card .shelf-open { scroll-margin-block: calc(104px + env(safe-area-inset-top)) 52px; }
   .shelf-toast { bottom: calc(74px + env(safe-area-inset-bottom)); }
   .shelf-nav { display: none; }
 
-  .shelf-pile { height: calc(var(--pileh) + 18px); }
-  .shelf-face { padding: 12px 20px 14px; --sub: 18px; --chrome: 140px; }
+  .shelf-pile { height: calc(var(--pileh) + 14px); }
+  .shelf-face { padding: 10px 20px 12px; --sub: 17px; --chrome: 134px; }
   .shelf-meta { gap: 0 14px; }
   .shelf-best { display: none; }
   .shelf-face .shelf-say { margin-top: 0; font-size: 19px; }
-  .shelf-face .shelf-title { --max: 60px !important; }
+  .shelf-face .shelf-title { --max: 60px !important; --min: 26px !important; }
   .shelf-foot { flex-direction: column; align-items: stretch; gap: 8px; }
   .shelf-where { font-size: 18px; }
-  .shelf-go { min-height: 50px; font-size: 18px; }
+  .shelf-go { min-height: 48px; font-size: 18px; }
   .shelf-queue { align-items: center; justify-content: center; padding: 0; }
   .shelf-queue > :not(.shelf-queue-side) { display: none; }
   .shelf-queue-side { display: block; height: calc(100% - 24px); overflow: hidden; writing-mode: vertical-rl; font-family: var(--font-score); font-size: 18px; font-weight: 700; line-height: 44px; text-overflow: ellipsis; white-space: nowrap; }
 
+  .shelf-index { gap: 0 8px; }
   .shelf-index h2 { line-height: 44px; }
-  .shelf .shelf-tabs button { padding: 0 18px; }
+  /* 右邊的字對齊頁邊；英文比較長，也要跟標題排在同一行 */
+  .shelf-by { gap: 0; margin-right: -7px; }
+  .shelf-by button { padding: 0 7px; font-size: 15px; }
+  .shelf-tabs { min-height: 46px; }
+  .shelf .shelf-tabs button { min-height: 44px; padding: 0 18px; }
+  .shelf .shelf-tabs button[aria-current] { min-height: 46px; }
   .shelf-filter { width: 100%; padding: 0 0 6px; }
   .shelf-filter input { flex: 1; width: auto; min-width: 0; }
-  .shelf-folder { padding: 12px 0 0 var(--gut); }
+  .shelf-folder { padding: 8px 0 0 var(--gut); }
   .shelf-strip { padding-bottom: 14px; scroll-snap-type: x mandatory; scroll-padding-left: calc(var(--divw) + 10px); }
   .shelf-divider { padding: 14px 0 12px; }
   .shelf-divider b { font-size: 22px; }
