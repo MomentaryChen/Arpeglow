@@ -121,7 +121,7 @@ function GuitarIntro({ name, common }: { name: string; common: ReactNode }) {
                   'Pick one under “Practice”',
                   <>
                     <Link to="/chords">Practice</Link> gives “Chord play-along” and “TAB fingerstyle” equal room. Start with the demo song, “Twinkle, Twinkle, Little Star”, which
-                    uses only C, F and G. Songs you have practised appear under “Recent practice”, one click away.
+                    uses only C, F and G. Songs you have practised appear under “Carry on”, one click away.
                   </>,
                 ],
                 [
