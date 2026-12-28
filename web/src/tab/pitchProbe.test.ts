@@ -24,8 +24,8 @@ test('probeFromMicPitch：狀態對照（requesting → starting，denied / unsu
 });
 
 test('probeFromMicPitch：錯誤與原因照 micPitch；沒給原因時算 other；開著時不帶錯誤', () => {
-  const denied = probeFromMicPitch({ ...base, status: 'denied', error: '沒有權限', errorKind: 'denied' });
-  assert.equal(denied.error, '沒有權限');
+  const denied = probeFromMicPitch({ ...base, status: 'denied', error: 'x', errorKind: 'denied' });
+  assert.equal(denied.error, '沒有麥克風權限。請在瀏覽器的網站設定允許麥克風，再按一次。');
   assert.equal(denied.errorKind, 'denied');
   assert.equal(probeFromMicPitch({ ...base, status: 'denied', error: 'https', errorKind: 'insecure' }).errorKind, 'insecure');
   assert.equal(probeFromMicPitch({ ...base, status: 'off', error: '找不到', errorKind: 'notFound' }).errorKind, 'notFound');

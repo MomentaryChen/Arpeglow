@@ -128,18 +128,24 @@ export function layoutTrail({ steps, sections, states, current, share }: TrailIn
   return { sections: outSections, slots, current: cur };
 }
 
+export type SectionLabel =
+  | { kind: 'current'; params: { n: number; practicing: boolean } }
+  | { kind: 'done'; params: { n: number; lit: number; tried: number } }
+  | { kind: 'plain'; params: { n: number } };
+
 /**
- * 段落旁邊的字：標題（粗）＋補充（淡）。
- * - 正在彈的段：「第 k 段（共 n 段）」＋「正在彈」（沒有在練習、只是播放時是「正在播」）。
- * - 彈完的段：「第 k 段」＋「亮的／這一輪練到的組」；這一段一組都沒練到（只是聽過、拖過去、循環沒包含）不寫數字，
+ * 段落旁邊要寫什麼（n 從 1 數起），文字由畫的那一邊決定（web 的 LightTrail.tsx）。
+ * - current 正在彈的段：第幾段、共幾段，正在彈還是正在播（沒有在練習、只是播放）。
+ * - done 彈完的段：亮的／這一輪練到的組；這一段一組都沒練到（只是聽過、拖過去、循環沒包含）不寫數字，
  *   不然看起來像全部漏掉。分母只算練到的組：從段落中間開始練時，沒輪到的組不算漏掉。
- * - 還沒到的段：只有「第 k 段」。
+ * - plain 還沒到的段：只有第幾段。
  */
-export function sectionLabel(s: TrailSection, sectionCount: number, practicing: boolean): { title: string; note: string | null } {
-  if (s.phase === 'current') return { title: `第 ${s.index + 1} 段（共 ${sectionCount} 段）`, note: practicing ? '正在彈' : '正在播' };
+export function sectionLabel(s: TrailSection, practicing: boolean): SectionLabel {
+  const n = s.index + 1;
+  if (s.phase === 'current') return { kind: 'current', params: { n, practicing } };
   const tried = s.lit + s.missed;
-  if (s.phase === 'done' && tried > 0) return { title: `第 ${s.index + 1} 段`, note: `${s.lit}／${tried}` };
-  return { title: `第 ${s.index + 1} 段`, note: null };
+  if (s.phase === 'done' && tried > 0) return { kind: 'done', params: { n, lit: s.lit, tried } };
+  return { kind: 'plain', params: { n } };
 }
 
 /**

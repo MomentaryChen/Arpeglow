@@ -5,6 +5,9 @@ import { RhythmPractice } from '@arpeglow/midi-core/rhythm'; // pragma: allowlis
 import { chordFromPitches } from '@arpeglow/midi-core/chords'; // pragma: allowlist secret
 import { stringInstrument, type PracticeMethod } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
 import { gameScore, sectionAccuracy, type GameJudgement } from '@arpeglow/midi-core/gameScore'; // pragma: allowlist secret
+import { instrumentName, musicMessages } from '@arpeglow/midi-core/music/messages';
+import { formatNumber } from '../format';
+import { rich, useMessages } from '../i18n';
 import { useTheme } from '../theme';
 import { stageVars } from '../instrumentPalette';
 import { LaneBars } from '../tab/laneBars';
@@ -14,12 +17,14 @@ import { defaultShowFingers, fingerSong, noteGroups, saveShowFingers, storedShow
 import { FALL_BASE_PX } from './transportPrefs';
 import { useStringOpen } from '../ukuleleStrings';
 import { pitchName } from './Fretboard';
+import { tabLaneMessages } from './tabLane.messages';
 import {
   chordMarks,
   fitDigits,
   formatDelta,
   fxLive,
   judgeAlpha,
+  judgeEm,
   judgeLabel,
   judgementsOf,
   JUDGE_FADE_MS,
@@ -66,6 +71,15 @@ interface Props {
   peeking?: boolean;
 }
 
+/** 一個詞用判定紙片的字型（tabLane.css，字重 800）畫出來是幾 em */
+let ruler: CanvasRenderingContext2D | null = null;
+function wordEm(word: string): number {
+  ruler ??= document.createElement('canvas').getContext('2d');
+  if (!ruler) return word.length * 0.7;
+  ruler.font = `800 100px ${getComputedStyle(document.body).fontFamily}`;
+  return ruler.measureText(word).width / 100;
+}
+
 const NONE: readonly GameJudgement[] = [];
 const EMPTY_SAY = { pos: '', finger: '' };
 const reduceMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
@@ -94,6 +108,9 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
   const deltaRef = useRef<HTMLElement>(null);
   const [size, setSize] = useState({ w: 720, h: 220 });
   const theme = useTheme();
+  const t = useMessages(tabLaneMessages);
+  // 判定字用共用的詞：換語言時也要重新渲染
+  const words = useMessages(musicMessages);
   const bars = useContext(LaneBars);
   /** 使用者按過「顯示手指」的選擇；沒按過是 null，照練法決定 */
   const [fingerChoice, setFingerChoice] = useState<boolean | null>(storedShowFingers);
@@ -117,10 +134,10 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
         .map((pitch, i): [string, string] => {
           const name = pitchName(pitch).replace(/-?\d+$/, '');
           const no = strings - i;
-          return [String(no), instrument === 'ukulele' ? (i === 0 ? `${lowG ? '低' : '高'}${name}` : name) : no === 1 ? name.toLowerCase() : name];
+          return [String(no), instrument === 'ukulele' ? (i === 0 ? t.laneString4(name, lowG) : name) : no === 1 ? name.toLowerCase() : name];
         })
         .reverse(),
-    [inst, strings, instrument, lowG],
+    [inst, strings, instrument, lowG, t],
   );
 
   const groupStarts = useMemo(() => fingered.groups.map((g) => g.start), [fingered]);
@@ -206,7 +223,7 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
     if (j.p !== practice || j.idx !== practice.idx || j.first !== practice.startStep || j.ahead !== ahead) {
       const js = judgementsOf(practice, rhythm);
       const score = gameScore(js);
-      judged.current = { p: practice, idx: practice.idx, first: practice.startStep, ahead, js, score: score.score.toLocaleString('en-US'), combo: score.combo };
+      judged.current = { p: practice, idx: practice.idx, first: practice.startStep, ahead, js, score: formatNumber(score.score), combo: score.combo };
     }
   }
   const judgements = practice ? judged.current.js : NONE;
@@ -227,11 +244,11 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
     if (!grp) return EMPTY_SAY;
     return sayGroup(grp.spots, strings, grp.spots.length > 2 ? chordFromPitches(grp.spots.map((x) => x.pitch)) : null);
   };
-  // say 只看 fingered、strings
+  // say 只看 fingered、strings 與語言
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const nowSay = useMemo(() => say(groupNow), [groupNow, fingered, strings]);
+  const nowSay = useMemo(() => say(groupNow), [groupNow, fingered, strings, t]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const nextSay = useMemo(() => say(groupNow + 1), [groupNow, fingered, strings]);
+  const nextSay = useMemo(() => say(groupNow + 1), [groupNow, fingered, strings, t]);
 
   const colors = useRef<LaneColors | null>(null);
   const scene = useRef<LaneScene | null>(null);
@@ -388,15 +405,20 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
   };
 
   const judgeRoom = hitX - rows.digit * 0.36 - laneGutter(size.w) - 8;
+  // 換語言（t、words）、換尺寸時重量
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const em = useMemo(() => judgeEm(wordEm), [t, words, size.w]);
+  // 中文兩個字的字級不變；比兩個字寬的語言照量到的寬度縮，紙片比 judgeRoom 窄 4 px（tabLane.css）
+  const judgeSize = em > 2 ? Math.max(10, Math.floor(Math.min(60, rows.gap * 0.62, (judgeRoom - 4) / (em + 0.1)))) : Math.round(Math.max(20, Math.min(60, rows.gap * 0.62, judgeRoom / 2.2)));
   const style = useMemo(
     () =>
       ({
         ...stageVars(instrument, theme),
         '--lane-judge-left': `${laneGutter(size.w) + 2}px`,
         '--lane-judge-w': `${Math.round(judgeRoom)}px`,
-        '--lane-judge-size': `${Math.round(Math.max(20, Math.min(60, rows.gap * 0.62, judgeRoom / 2.2)))}px`,
+        '--lane-judge-size': `${judgeSize}px`,
       }) as CSSProperties,
-    [instrument, theme, size.w, judgeRoom, rows.gap],
+    [instrument, theme, size.w, judgeRoom, judgeSize],
   );
 
   return (
@@ -415,7 +437,7 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
     >
       <div className="tab-lane-stage" ref={stageRef}>
         {/* 用鍵盤的人從「改指法」按鈕進去，一樣能選每個音 */}
-        <canvas ref={canvasRef} onClick={onPick && pick} style={onPick && { cursor: 'pointer' }} role="img" aria-label={laneLabel(instrument, showFingers)} />
+        <canvas ref={canvasRef} onClick={onPick && pick} style={onPick && { cursor: 'pointer' }} role="img" aria-label={t.laneLabel(instrumentName(instrument), showFingers)} />
         <JudgeCard wordRef={wordRef} deltaRef={deltaRef} />
       </div>
       <Say now={nowSay} next={nextSay} last={groupNow >= 0 && groupNow === groupStarts.length - 1} />
@@ -432,10 +454,6 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
       />
     </div>
   );
-}
-
-function laneLabel(instrument: 'guitar' | 'ukulele', fingers: boolean) {
-  return `${instrument === 'guitar' ? '吉他' : '烏克麗麗'}指法跑道：1 弦在最上面，大字是第幾品，0 是空弦${fingers ? '，旁邊的小圓寫手指號碼（1 食指、2 中指、3 無名指、4 小指）' : ''}，往左滑到判定線時彈，淡藍底是下一小節`;
 }
 
 /** 判定的紙片：形狀加字。哪一種由 .tab-lane 的 data-verdict 決定（tabLane.css），內容直接改 DOM，不重新渲染 */
@@ -456,24 +474,12 @@ const JudgeCard = memo(function JudgeCard({ wordRef, deltaRef }: { wordRef: Reac
 });
 
 const Say = memo(function Say({ now, next, last }: { now: { pos: string; finger: string }; next: { pos: string; finger: string }; last: boolean }) {
+  const t = useMessages(tabLaneMessages);
+  const aside = (text: string) => <span className="tab-lane-say-finger">{text}</span>;
   return (
     <div className="tab-lane-say" data-testid="tab-lane-say">
-      <strong className="tab-lane-now">
-        {now.pos}
-        {now.finger && <span className="tab-lane-say-finger">，{now.finger}</span>}
-      </strong>
-      <span className="tab-lane-next">
-        {next.pos ? (
-          <>
-            再來 {next.pos}
-            {next.finger && <span className="tab-lane-say-finger">，{next.finger}</span>}
-          </>
-        ) : last ? (
-          '最後一個，讓它響完'
-        ) : (
-          ''
-        )}
-      </span>
+      <strong className="tab-lane-now">{now.pos && rich(t.sayNow(now.pos, now.finger, aside))}</strong>
+      <span className="tab-lane-next">{next.pos ? rich(t.sayNext(next.pos, next.finger, aside)) : last ? t.sayLast : ''}</span>
     </div>
   );
 });
@@ -489,20 +495,21 @@ const LaneFoot = memo(function LaneFoot({ on, score, combo, accuracy, bySection,
   compact: boolean;
   canPick: boolean;
 }) {
+  const t = useMessages(tabLaneMessages);
   return (
     <div className="tab-lane-bar">
       {on && (
-        <dl className="tab-lane-stats" aria-label="這次練習的成績">
+        <dl className="tab-lane-stats" aria-label={t.stats}>
           <div>
-            <dt>分數</dt>
+            <dt>{t.score}</dt>
             <dd className="num">{score}</dd>
           </div>
           <div>
-            <dt>連擊</dt>
+            <dt>{t.combo}</dt>
             <dd className="num">×{combo}</dd>
           </div>
           <div>
-            <dt>{bySection ? '這一段準確率' : '準確率'}</dt>
+            <dt>{bySection ? t.accuracySection : t.accuracy}</dt>
             <dd className="num">{accuracy}</dd>
           </div>
         </dl>
@@ -510,11 +517,10 @@ const LaneFoot = memo(function LaneFoot({ on, score, combo, accuracy, bySection,
       {!compact && (
         <span className="tab-lane-tools">
           <span className="tab-lane-hint" aria-hidden="true">
-            {canPick && '點數字可以換位置，◆＝改過。'}
-            {showFingers ? '小圓＝手指（程式推算）' : '數字＝第幾品，0＝空弦'}
+            {t.hint(canPick, showFingers)}
           </span>
           <button type="button" className="tab-lane-fingers" aria-pressed={showFingers} onClick={() => toggleRef.current()}>
-            顯示手指
+            {t.showFingers}
           </button>
         </span>
       )}

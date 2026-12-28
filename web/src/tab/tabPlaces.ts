@@ -115,6 +115,9 @@ function clashes(at: ReadonlyMap<Note, Place>, n: Note): Note[] {
   return [...at].filter(([m, q]) => m !== n && q.string === p.string && q.fret !== p.fret).map(([m]) => m);
 }
 
+/** 選了會不好按的原因：跟同時的音離太遠；前一個音、下一個音離太遠來不及移。文字在 placeEditor.messages 的 problems */
+export type PlaceProblem = 'stretch' | 'jumpFrom' | 'jumpTo';
+
 export interface PlaceOption extends Place {
   /** 現在就彈在這裡 */
   current: boolean;
@@ -123,7 +126,7 @@ export interface PlaceOption extends Place {
   /** 這根弦上原本有別的音：那個音一起換到這裡 */
   swap: { note: Note; from: Place; to: Place } | null;
   /** 選了會不好按的原因；null = 按得到 */
-  problem: string | null;
+  problem: PlaceProblem | null;
   /** 要按的話，手要移到第幾格附近；不用移是 null */
   move: number | null;
 }
@@ -189,12 +192,12 @@ export function placeOptions(ctx: PlaceContext, note: Note): PlaceOption[] {
       swap = { note: other, from: at.get(other)!, to: free[0] };
       next.set(other, free[0]);
     }
-    let problem: string | null = null;
-    if (handSpanTooWide([...next.values()], instrument, capo)) problem = '跟同時的音離太遠，手張不開';
+    let problem: PlaceProblem | null = null;
+    if (handSpanTooWide([...next.values()], instrument, capo)) problem = 'stretch';
     else {
       const tried = applyPlaces(base, notes, withChoice(places, base, note, { ...here, swap }), instrument, open);
-      const jump = checkFingering(notes, tried, { instrument, rate, capo }).find((f) => f.kind === 'jump' && (f.group === g || f.group === g + 1));
-      if (jump) problem = jump.group === g ? '前一個音離太遠，來不及移過去' : '下一個音離太遠，來不及移過去';
+      const jump = checkFingering(notes, tried, { instrument, rate, capo }).find((f) => f.issue.kind === 'jump' && (f.group === g || f.group === g + 1));
+      if (jump) problem = jump.group === g ? 'jumpFrom' : 'jumpTo';
     }
     out.push({ ...here, current, original: same(was, here), swap, problem, move: away(here.fret) > 0 ? here.fret : null });
   });
