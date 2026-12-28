@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react';
 import type { InstrumentProfile } from '@arpeglow/midi-core/instrumentProfiles';
+import { instrumentName } from '@arpeglow/midi-core/music/messages';
 import { Link } from '../../router';
 import { useCloudSynced } from '../../sync/status';
 import { Icon } from '../Icon';
 import { ChordRow, ChordStage, EasyPair, RenderedSheet, ResultStage, SAMPLE_WEAK, TabStage } from './StringStages';
-import { AiNote, AiPrivacy, Faq, OpenSourceSection, Sample, Steps, Toc, type TocItem } from './shared';
+import { AiNote, AiPrivacy, OpenSourceSection } from './Common.zh-TW';
+import { Faq, Sample, Steps, Toc, type TocItem } from './shared';
 
 /** 和弦譜範例（語法見 @arpeglow/midi-core/chordSheet） */
 const SHEET_EXAMPLE = `{title: 小星星}
@@ -43,17 +45,19 @@ const UKULELE_TOC: TocItem[] = [
  * - 吉他：和弦跟彈與 TAB 指彈兩份譜一樣大，並排攤開；接著怎麼開始、TAB、其他
  * - 烏克麗麗：歌本的一頁，要唱的字最大，標題直排；接著先調音、怎麼寫和弦譜，TAB 放後面
  * 除了「彈鋼琴？」與「原始碼公開」兩段，都不提 MIDI。
+ * 改了要一起改 StringIntro.en.tsx。
  */
 export function StringIntro({ name, profile }: { name: string; profile: InstrumentProfile }) {
   const ukulele = profile.id === 'ukulele';
+  const label = instrumentName(profile.id);
   const common = (
     <>
       <PrivacySection />
-      <ChordFaq label={profile.label} ukulele={ukulele} />
+      <ChordFaq label={label} ukulele={ukulele} />
       <section id="piano" className="in-sheet">
         <h2>彈鋼琴？</h2>
         <p>
-          在最上面把樂器換成鋼琴：放大的五線譜停下來等你彈，也可以用 yt2MIDI 找 MIDI。要把 MIDI 編成{profile.label}彈得到的版本，留在這裡，到「TAB
+          在最上面把樂器換成鋼琴：放大的五線譜停下來等你彈，也可以用 yt2MIDI 找 MIDI。要把 MIDI 編成{label}彈得到的版本，留在這裡，到「TAB
           指彈」打開檔案。
         </p>
       </section>
