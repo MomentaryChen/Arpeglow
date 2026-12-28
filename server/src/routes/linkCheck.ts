@@ -23,7 +23,7 @@ export function registerLinkCheckRoutes(app: FastifyInstance, deps: LinkCheckRou
   const expandInFlight = new Map<string, Promise<ExpandResult>>();
 
   app.get<{ Querystring: { u?: string } }>('/api/link-check', async (req, reply) => {
-    limits.linkCheck.hit(req.ip, 'RATE_LIMITED', '檢查太頻繁，請稍後再試');
+    limits.linkCheck.hit(req.ip, 'RATE_LIMITED', '檢查太頻繁，請稍後再試', 'RATE_LIMITED_LINK_CHECK');
     const url = typeof req.query.u === 'string' ? req.query.u.trim() : '';
     if (!url || url.length > 2000 || !/^https?:\/\//i.test(url) || !hostOf(url)) {
       return reply.code(400).send({ error: 'INVALID_URL', message: '連結格式不正確' });
@@ -37,7 +37,7 @@ export function registerLinkCheckRoutes(app: FastifyInstance, deps: LinkCheckRou
       else {
         let pending = expandInFlight.get(url);
         if (!pending) {
-          limits.linkExpand.hit(req.ip, 'RATE_LIMITED', '檢查太頻繁，請稍後再試');
+          limits.linkExpand.hit(req.ip, 'RATE_LIMITED', '檢查太頻繁，請稍後再試', 'RATE_LIMITED_LINK_CHECK');
           pending = expandShortUrl(url).finally(() => expandInFlight.delete(url));
           expandInFlight.set(url, pending);
         }

@@ -56,12 +56,12 @@ const AboutPage = lazyPage(() => import('./components/Legal').then((m) => ({ def
 const TermsPage = lazyPage(() => import('./components/Legal').then((m) => ({ default: m.TermsPage })), 'components/legal');
 const PrivacyPage = lazyPage(() => import('./components/Legal').then((m) => ({ default: m.PrivacyPage })), 'components/legal');
 // 找曲子（鋼琴用歌名找 MIDI）：搜尋、結果、推薦影片與影片面板都在這一頁
-const FindSongsPage = lazyPage(() => import('./components/FindSongsPage').then((m) => ({ default: m.FindSongsPage })));
+const FindSongsPage = lazyPage(() => import('./components/FindSongsPage').then((m) => ({ default: m.FindSongsPage })), 'components/findSongs');
 // 和弦模式（吉他 / 烏克麗麗）的頁面：鋼琴模式的使用者不會下載
 const ChordHome = lazyPage(() => import('./components/ChordHome').then((m) => ({ default: m.ChordHome })), 'components/chordHome');
 const ChordHubPage = lazyPage(() => import('./chords/ChordHubPage').then((m) => ({ default: m.ChordHubPage })), 'chords/chordHub');
 const ChordEditorPage = lazyPage(() => import('./chords/ChordEditorPage').then((m) => ({ default: m.ChordEditorPage })), 'chords/chordEditor');
-const FindSheetsPage = lazyPage(() => import('./chords/FindSheetsPage').then((m) => ({ default: m.FindSheetsPage })));
+const FindSheetsPage = lazyPage(() => import('./chords/FindSheetsPage').then((m) => ({ default: m.FindSheetsPage })), 'chords/findSheets');
 const ChordPlayPage = lazyPage(() => import('./chords/ChordPlayPage'), 'chords/chordPlay');
 const TunerPage = lazyPage(() => import('./tuner/TunerPage'), 'tuner');
 const TabPracticePage = lazyPage(() => import('./tab/TabPracticePage'), 'tab');
@@ -69,7 +69,7 @@ const DrillsPage = lazyPage(() => import('./drills/DrillsPage'), 'drills');
 // 帳號頁（選用登入）：只有登入的人會打開
 const AccountPage = lazyPage(() => import('./account/AccountPage'), 'account');
 // 吉他、烏克麗麗首頁的「最近看過」：讀 IndexedDB，另外打包
-const RecentlyViewed = lazy(withMessages(() => import('./history/RecentlyViewed')));
+const RecentlyViewed = lazy(withMessages(() => import('./history/RecentlyViewed'), 'history'));
 
 /** 頂端選單的連結：滑鼠移上去或用鍵盤移到時先下載該頁 */
 const preloadOn = (page: { preload: () => void }) => ({ onPointerEnter: page.preload, onFocus: page.preload });

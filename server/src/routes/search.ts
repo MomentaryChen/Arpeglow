@@ -86,7 +86,7 @@ export function registerSearchRoutes(app: FastifyInstance, deps: SearchRouteDeps
     // 這個請求自己扣了額度（真的要打 YouTube）時記下扣在哪一天；失敗時依 countsAgainstQuota 決定要不要退
     let spentDay: string | null = null;
     try {
-      limits.search.hit(req.ip, 'RATE_LIMITED', '搜尋太頻繁，請稍等一下再試');
+      limits.search.hit(req.ip, 'RATE_LIMITED', '搜尋太頻繁，請稍等一下再試', 'RATE_LIMITED_SEARCH');
       // 封鎖清單從沒載入成功時，不能回傳任何結果（快取裡可能有已下架的內容）
       if (!(await blocklist.ensureLoaded())) {
         throw new LimitError('MODERATION_UNAVAILABLE', '服務暫時無法搜尋，請稍後再試', 30, 503);
@@ -101,7 +101,7 @@ export function registerSearchRoutes(app: FastifyInstance, deps: SearchRouteDeps
           quota.assertAvailable();
           const msg = '你搜尋新歌的次數太多了，請稍後再試；已經有人搜過的歌曲不受限制';
           const wait = Math.max(limits.youtubeHour.check(ip), limits.youtubeDay.check(ip));
-          if (wait > 0) throw new LimitError('RATE_LIMITED_NEW_SEARCH', msg, wait);
+          if (wait > 0) throw new LimitError('RATE_LIMITED_NEW_SEARCH', msg, wait, undefined, 'RATE_LIMITED_NEW_SONG');
           limits.youtubeHour.consume(ip);
           limits.youtubeDay.consume(ip);
           spentDay = quota.spend();
@@ -160,7 +160,7 @@ export function registerSearchRoutes(app: FastifyInstance, deps: SearchRouteDeps
         if (spentDay && !countsAgainstQuota(err.code)) quota.refund(spentDay);
         // cached: false 只標在自己打了 YouTube 的紀錄，重啟時 seed() 才不會把搭便車的請求重複計算
         log({ errorCode: err.code, cached: spentDay ? false : undefined });
-        return reply.code(err.status).send({ error: err.code, message: err.message });
+        return reply.code(err.status).send({ error: err.code, ...err.extra, message: err.message });
       }
       req.log.error(err);
       if (spentDay) quota.refund(spentDay); // INTERNAL 不算用量（見 countsAgainstQuota）
@@ -185,7 +185,7 @@ export function registerSearchRoutes(app: FastifyInstance, deps: SearchRouteDeps
         message: '後端尚未設定 YOUTUBE_API_KEY，請在 server/.env 填入後重新啟動',
       });
     }
-    limits.search.hit(req.ip, 'RATE_LIMITED', '搜尋太頻繁，請稍等一下再試');
+    limits.search.hit(req.ip, 'RATE_LIMITED', '搜尋太頻繁，請稍等一下再試', 'RATE_LIMITED_SEARCH');
     if (!(await blocklist.ensureLoaded())) {
       throw new LimitError('MODERATION_UNAVAILABLE', '服務暫時無法搜尋，請稍後再試', 30, 503);
     }
@@ -205,7 +205,7 @@ export function registerSearchRoutes(app: FastifyInstance, deps: SearchRouteDeps
       if (err instanceof YouTubeError) {
         if (err.code === 'QUOTA_EXCEEDED') quota.markExhausted();
         if (countsAgainstQuota(err.code)) quota.spendLookup();
-        return reply.code(err.status).send({ error: err.code, message: err.message });
+        return reply.code(err.status).send({ error: err.code, ...err.extra, message: err.message });
       }
       throw err;
     }

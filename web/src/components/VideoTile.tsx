@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
 import { decodeHtml, formatCount } from '../format';
+import { useMessages } from '../i18n';
 import { licenseBadges } from '../license';
 import type { VideoResult } from '../types';
 import { Icon } from './Icon';
+import { videoCardMessages } from './videoCard.messages';
 
 /** 直式小卡（縮圖在上、標題在下），用於 Dashboard 的輪播與格狀清單 */
 export function VideoTile({
@@ -16,6 +18,7 @@ export function VideoTile({
   onSelect: (v: VideoResult) => void;
   extra?: ReactNode;
 }) {
+  const t = useMessages(videoCardMessages);
   // 小卡空間有限，只顯示最重要的一個標記
   const lic = licenseBadges(video)[0];
   return (
@@ -25,7 +28,7 @@ export function VideoTile({
         {video.duration && <span className="duration">{video.duration}</span>}
         {lic ? (
           <span className="tile-badge lic" title={lic.title}>
-            授權明確
+            {t.licenseClear}
           </span>
         ) : video.hasMidiLink ? (
           <span className="tile-badge midi">MIDI</span>

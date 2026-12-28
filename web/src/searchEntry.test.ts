@@ -82,9 +82,11 @@ test('外部連結之後回到練習：鋼琴 /midi，TAB /tab，和弦譜 /chor
   assert.equal(practiceTargetFor('guitar', { kind: 'pdf', tier: 2 }).href, '/chords/edit');
   assert.equal(practiceTargetFor('ukulele', { kind: 'site', tier: null }).href, '/chords/edit');
   assert.equal(practiceTargetFor('guitar', { kind: 'unknown', tier: 4 }).href, '/chords/edit');
-  for (const t of [practiceTargetFor('piano', { kind: 'midi' }), practiceTargetFor('guitar', { kind: 'tab' })]) {
-    assert.ok(t.label.length > 0 && t.hint.length > 0);
-  }
+  // 按鈕與說明的文字用 to 查
+  assert.deepEqual(
+    [practiceTargetFor('piano', { kind: 'midi' }), practiceTargetFor('guitar', { kind: 'tab' }), practiceTargetFor('guitar', { kind: 'chords' })].map((t) => t.to),
+    ['midi', 'tab', 'chordSheet'],
+  );
 });
 
 test('歌名寫進網址再讀回來一樣（影片標題可能超過 100 字、切斷的地方剛好是空白）', () => {
