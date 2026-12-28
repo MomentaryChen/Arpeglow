@@ -309,7 +309,7 @@ export function Accounts() {
               <ul className="adm-small">
                 {view.notices.map((n) => (
                   <li key={n.id}>
-                    #{n.id} {fmtTime(n.createdAt)} <span className="adm-tag">{n.kind}</span> {n.readAt ? t.noticeRead(fmtTime(n.readAt)) : t.noticeUnread}
+                    #{n.id} {fmtTime(n.createdAt)} <span className="adm-tag">{textOf(t.noticeKinds, n.kind)}</span> {n.readAt ? t.noticeRead(fmtTime(n.readAt)) : t.noticeUnread}
                     <span className="adm-break">{n.body}</span>
                   </li>
                 ))}

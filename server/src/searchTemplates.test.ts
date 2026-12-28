@@ -386,6 +386,18 @@ describe('線上設定 searchTemplates', () => {
     assert.equal(queries.length, 0);
   });
 
+  test('INVALID_VALUE 帶 detail 與 params（後台翻譯用），範本與一般設定都有', async () => {
+    const s = new Settings(fakeDb().db);
+    const extraOf = (key: string, value: unknown) => s.set(key, value, 'admin', null).then(() => assert.fail(key), (e: SettingError) => [e.message, e.extra]);
+    assert.deepEqual(await extraOf('searchTemplates', edited((x) => (x.guitar.append.zh[1].aliases = ['chord', ' ']))), [
+      '吉他（中文）第 2 個補上的字的第 2 個別名不能是空白',
+      { detail: 'TEMPLATE_BLANK', params: { part: 'alias', instrument: 'guitar', lang: 'zh', word: 2, alias: 2 } },
+    ]);
+    assert.deepEqual(await extraOf('takedownResponseDays', 31), ['必須介於 1 到 30', { detail: 'SETTING_OUT_OF_RANGE', params: { min: 1, max: 30 } }]);
+    assert.deepEqual(await extraOf('siteName', 'x'.repeat(41)), ['最多 40 字', { detail: 'SETTING_TOO_LONG', params: { max: 40 } }]);
+    assert.deepEqual(await extraOf('contactEmail', 'x'), ['Email 格式不正確', { detail: 'SETTING_BAD_EMAIL' }]);
+  });
+
   test('合法：存正規化後的值、寫稽核、通知 onChange', async () => {
     const { db, queries } = fakeDb();
     const s = new Settings(db);

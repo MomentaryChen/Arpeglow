@@ -1,4 +1,29 @@
+import { instrumentName } from '@arpeglow/midi-core/music/messages';
+import type { Params } from '../codeText';
 import { formatNumber } from '../format';
+
+/** 伺服器稱呼樂器與語言的方式 */
+const tplLang = (p: Params) => `${instrumentName(String(p.instrument))}（${p.lang === 'zh' ? '中文' : '英文'}）`;
+
+/** 搜尋範本裡哪個地方不對（伺服器 searchTemplates.ts 的 Place）；整句要跟伺服器的 message 一樣（errors.test.ts 會比對） */
+const tplPlace = (p: Params): string => {
+  const name = p.instrument ? instrumentName(String(p.instrument)) : '';
+  const lang = tplLang(p);
+  const word = `${lang}第 ${p.word} 個補上的字`;
+  const places: Record<string, string> = {
+    templates: '搜尋範本',
+    instrument: `${name}的範本`,
+    append: `${name}的「補上的字」`,
+    appendLang: `${lang}的「補上的字」`,
+    word,
+    wordText: `${word}的字`,
+    aliases: `${word}的別名`,
+    alias: `${word}的第 ${p.alias} 個別名`,
+    ignore: `${name}的「比對時忽略的字」`,
+    ignoreWord: `${name}第 ${p.word} 個忽略的字`,
+  };
+  return places[p.part] ?? places.templates;
+};
 
 /** 管理後台。key 依分頁用字首分組；用代碼查的（分頁、設定 key、稽核動作、錯誤代碼…）才用巢狀物件 */
 export default {
@@ -33,7 +58,10 @@ export default {
   changedBy: (who: string, time: string) => `${who} 於 ${time} 修改`,
 
   // ---------- 錯誤 ----------
-  /** key 是伺服器回的 { error: 代碼 }。中文優先用伺服器給的 message，沒給才用這裡的（見 ui.tsx 的 errorText） */
+  /**
+   * key 是伺服器回的 { error, detail } 的 detail 或 error，p 是 params（docs/i18n.md「Codes and parameters」）。
+   * 中文優先用伺服器給的 message，沒給才用這裡的（見 ui.tsx 的 errorText）
+   */
   errors: {
     INVALID_CREDENTIALS: '帳號或密碼錯誤',
     INVALID_CODE: '驗證碼錯誤或已過期',
@@ -58,9 +86,10 @@ export default {
     INVALID_ACCOUNT_ID: '帳號代號格式不正確（應為 UUID）',
     ACCOUNT_NOT_FOUND: '找不到這個帳號',
     ACCOUNT_CLOSED: '這個帳號已經停用',
-    ITEM_NOT_FOUND: '有項目不在這個帳號的雲端上',
+    /** items：最多五個「類別/id」，逗號分隔 */
+    ITEM_NOT_FOUND: (p: Params) => `找不到這些項目：${p.items}`,
     REASON_REQUIRED: '請填寫原因',
-    REASON_TOO_LONG: '原因太長',
+    REASON_TOO_LONG: (p: Params) => `原因最多 ${p.max} 字`,
     QUERY_REQUIRED: '請輸入歌名或關鍵字',
     QUERY_TOO_LONG: '關鍵字太長（上限 100 字）',
     INVALID_VIDEO: 'video 需為 YouTube 網址或 11 碼影片 ID',
@@ -69,7 +98,49 @@ export default {
     YOUTUBE_UNREACHABLE: '暫時連不到 YouTube，請稍後再試',
     QUOTA_EXCEEDED: '今日 YouTube API 配額已用完，請明天再試',
     API_KEY_INVALID: 'YouTube API key 無效，請檢查 server/.env',
+    YOUTUBE_API_KEY_MISSING: '後端尚未設定 YOUTUBE_API_KEY，請在 server/.env 填入後重新啟動',
+    /** reason：YouTube 回的原文（英文） */
+    YOUTUBE_ERROR: (p: Params) => `YouTube API 錯誤：${p.reason}`,
+    BAD_INSTRUMENT: '不支援的樂器',
+    INVALID_TIMEZONE: 'tz 必須是 IANA 時區，例如 Asia/Taipei',
+    INVALID_ID: '編號格式不正確',
+    INVALID_BEFORE: '稽核紀錄的分頁位置不正確，請重新整理',
+    INVALID_ACTION: "action 必須是 'block' 或 'dismiss'",
+    INVALID_KIND: 'kind 必須是 video / channel / url / host',
+    CONFIRM_REQUIRED: (p: Params) => `請輸入 ${p.confirm} 確認停用帳號`,
+    INVALID_ITEMS: '項目不正確',
+
+    // 以下是 detail：比 error 更明確的代碼
+    PASSWORD_NOT_TEXT: '密碼格式不正確',
+    PASSWORD_TOO_SHORT: (p: Params) => `新密碼至少要 ${p.min} 個字`,
+    PASSWORD_TOO_LONG: '密碼太長',
+    INVALID_ITEMS_COUNT: (p: Params) => `items 需要 1–${p.max} 筆 { collection, id }`,
+    INVALID_ITEMS_ENTRY: 'collection 只能是 chordSheet / song / tabFile，id 要是同步項目的 id',
+    INVALID_ITEM: '項目不正確',
+    TAKEDOWN_NOT_FOUND: '這個項目沒有被下架',
+    // INVALID_VALUE：設定
+    SETTING_NOT_INTEGER: '必須是整數',
+    SETTING_OUT_OF_RANGE: (p: Params) => `必須介於 ${p.min} 到 ${p.max}`,
+    SETTING_BLANK: '不能是空白；要清除請用「恢復預設」',
+    SETTING_BAD_DATE: '日期格式必須是 YYYY-MM-DD',
+    SETTING_BAD_EMAIL: 'Email 格式不正確',
+    SETTING_TOO_LONG: (p: Params) => `最多 ${p.max} 字`,
+    // INVALID_VALUE：搜尋範本
+    TEMPLATE_BAD_FORMAT: (p: Params) => `${tplPlace(p)}格式不正確`,
+    TEMPLATE_UNKNOWN_FIELD: (p: Params) => `${tplPlace(p)}有不認得的欄位「${p.field}」`,
+    TEMPLATE_NOT_TEXT: (p: Params) => `${tplPlace(p)}必須是文字`,
+    TEMPLATE_BLANK: (p: Params) => `${tplPlace(p)}不能是空白`,
+    TEMPLATE_CONTROL_CHARS: (p: Params) => `${tplPlace(p)}不能含控制字元`,
+    TEMPLATE_WORD_TOO_LONG: (p: Params) => `${tplPlace(p)}最多 ${p.max} 字：「${p.value}」`,
+    TEMPLATE_NOT_LIST: (p: Params) => `${tplPlace(p)}必須是清單`,
+    TEMPLATE_TOO_MANY: (p: Params) => `${tplPlace(p)}最多 ${p.max} 個`,
+    TEMPLATE_TOO_MANY_WORDS: (p: Params) => `${tplLang(p)}最多補 ${p.max} 個字`,
+    TEMPLATE_DUPLICATE_WORD: (p: Params) => `${tplLang(p)}重複補上「${p.value}」`,
+    TEMPLATE_MISSING: (p: Params) => `缺少${instrumentName(String(p.instrument))}的範本`,
+    TEMPLATE_TOO_LARGE: (p: Params) => `搜尋範本太大（上限 ${p.max} 位元組）`,
     // 以下是前端自己的，不是伺服器的代碼
+    /** 加入封鎖清單時的 INVALID_VALUE：伺服器不帶 params，種類由前端補上（tabs/Blocklist.tsx） */
+    BLOCK_VALUE_INVALID: (p: Params) => `無法解析 ${p.kind} 的值`,
     NETWORK: '無法連線到伺服器',
     TOO_MANY_CODES: '驗證碼錯誤次數過多，請重新輸入帳號密碼',
     ACCOUNT_ID_FORMAT: '帳號代號格式不正確（應為 UUID，例如使用者在「帳號」頁看到的代號）',
@@ -347,6 +418,8 @@ export default {
   removedAt: '移除時間',
   none: '沒有',
   noticeLog: '通知紀錄',
+  /** 通知的種類（server/src/account/takedown.ts 的 NOTICE_KINDS） */
+  noticeKinds: { takedown: '移除項目', takedown_lifted: '解除移除', account_closed: '停用帳號' },
   noticeRead: (time: string) => `（${time} 已讀）：`,
   noticeUnread: '（未讀）：',
 
@@ -449,14 +522,21 @@ export default {
     'blocklist.add': '新增封鎖',
     'blocklist.remove': '解除封鎖',
     'cache.purge': '清除快取',
+    'account.lookup': '查詢使用者帳號',
+    'account.takedown': '移除使用者的項目',
+    'account.takedown_lift': '解除移除',
+    'account.close': '停用使用者帳號',
   },
-  /** 登入結果的原因代碼（detail.reason） */
+  /** 登入與初始化結果的原因代碼（detail.reason）；其他動作的 reason 是管理者填的文字，照原樣顯示 */
   auditReasons: {
     bad_password: '密碼錯誤',
     locked: '帳號鎖定中',
     disabled: '帳號已停用',
     bad_totp: '驗證碼錯誤',
     trusted_device: '信任裝置',
+    totp: '兩步驟驗證',
+    completed: '已經有管理者',
+    bad_key: '初始化金鑰錯誤',
   },
   auditActionOption: (label: string, code: string) => `${label}（${code}）`,
   auditActor: '操作者（帳號 / cli）',

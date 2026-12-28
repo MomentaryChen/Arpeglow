@@ -1,8 +1,30 @@
 import type { Catalog } from '@arpeglow/midi-core/i18n';
+import { instrumentName } from '@arpeglow/midi-core/music/messages';
+import type { Params } from '../codeText';
 import { formatNumber } from '../format';
 import type zh from './messages.zh-TW';
 
 const count = (n: number, one: string, many = `${one}s`) => `${formatNumber(n)} ${n === 1 ? one : many}`;
+
+/** 搜尋範本裡哪個地方不對；當成一行的開頭，後面接冒號 */
+const tplPlace = (p: Params): string => {
+  const name = p.instrument ? instrumentName(String(p.instrument)) : '';
+  const lang = `${name} (${p.lang === 'zh' ? 'CJK' : 'other'} input)`;
+  const word = `${lang}, word ${p.word} to add`;
+  const places: Record<string, string> = {
+    templates: 'Search templates',
+    instrument: `${name} template`,
+    append: `${name}, words to add`,
+    appendLang: `${lang}, words to add`,
+    word,
+    wordText: word,
+    aliases: `${word}, aliases`,
+    alias: `${word}, alias ${p.alias}`,
+    ignore: `${name}, ignored words`,
+    ignoreWord: `${name}, ignored word ${p.word}`,
+  };
+  return places[p.part] ?? places.templates;
+};
 
 const en: Catalog<typeof zh> = {
   pageTitle: 'Admin — Arpeglow',
@@ -55,9 +77,9 @@ const en: Catalog<typeof zh> = {
     INVALID_ACCOUNT_ID: 'That is not a valid account ID (it should be a UUID)',
     ACCOUNT_NOT_FOUND: 'Account not found',
     ACCOUNT_CLOSED: 'This account is already closed',
-    ITEM_NOT_FOUND: 'Some items are not in this account’s cloud storage',
+    ITEM_NOT_FOUND: (p) => `Not in this account’s cloud storage: ${p.items}`,
     REASON_REQUIRED: 'Enter a reason',
-    REASON_TOO_LONG: 'The reason is too long',
+    REASON_TOO_LONG: (p) => `The reason is too long (${formatNumber(Number(p.max))} characters at most)`,
     QUERY_REQUIRED: 'Enter a song title or keyword',
     QUERY_TOO_LONG: 'That search is too long (100 characters at most)',
     INVALID_VIDEO: 'Enter a YouTube URL or an 11-character video ID',
@@ -66,6 +88,46 @@ const en: Catalog<typeof zh> = {
     YOUTUBE_UNREACHABLE: 'YouTube cannot be reached right now. Please try again later.',
     QUOTA_EXCEEDED: 'Today’s YouTube API quota is used up. Please try again tomorrow.',
     API_KEY_INVALID: 'The YouTube API key is not valid. Check server/.env.',
+    YOUTUBE_API_KEY_MISSING: 'YOUTUBE_API_KEY is not set on the server. Add it to server/.env and restart.',
+    YOUTUBE_ERROR: (p) => `YouTube API error: ${p.reason}`,
+    BAD_INSTRUMENT: 'That instrument is not supported',
+    INVALID_TIMEZONE: 'The time zone must be an IANA name such as Asia/Taipei',
+    INVALID_ID: 'That ID is not valid',
+    INVALID_BEFORE: 'The position in the audit log is not valid. Please refresh.',
+    INVALID_ACTION: 'The action must be block or dismiss',
+    INVALID_KIND: 'The type must be video, channel, url or host',
+    CONFIRM_REQUIRED: (p) => `Type ${p.confirm} to confirm closing the account`,
+    INVALID_ITEMS: 'The items are not valid',
+
+    PASSWORD_NOT_TEXT: 'The password is not valid',
+    PASSWORD_TOO_SHORT: (p) => `The new password needs at least ${p.min} characters`,
+    PASSWORD_TOO_LONG: 'The password is too long',
+    INVALID_ITEMS_COUNT: (p) => `Choose between 1 and ${p.max} items`,
+    INVALID_ITEMS_ENTRY: 'An item has the wrong type or ID. Only chord sheets, songs and TAB files can be removed.',
+    INVALID_ITEM: 'That item is not valid',
+    TAKEDOWN_NOT_FOUND: 'That item has not been taken down',
+    SETTING_NOT_INTEGER: 'Enter a whole number',
+    SETTING_OUT_OF_RANGE: (p) => `Enter a number from ${p.min} to ${p.max}`,
+    SETTING_BLANK: 'This cannot be blank. To clear it, use “Restore default”.',
+    SETTING_BAD_DATE: 'Enter the date as YYYY-MM-DD',
+    SETTING_BAD_EMAIL: 'That email address is not valid',
+    SETTING_TOO_LONG: (p) => `Use ${p.max} characters at most`,
+    TEMPLATE_BAD_FORMAT: (p) => `${tplPlace(p)}: wrong format`,
+    TEMPLATE_UNKNOWN_FIELD: (p) => `${tplPlace(p)}: unknown field “${p.field}”`,
+    TEMPLATE_NOT_TEXT: (p) => `${tplPlace(p)}: must be text`,
+    TEMPLATE_BLANK: (p) => `${tplPlace(p)}: cannot be blank`,
+    TEMPLATE_CONTROL_CHARS: (p) => `${tplPlace(p)}: cannot contain control characters`,
+    TEMPLATE_WORD_TOO_LONG: (p) => `${tplPlace(p)}: ${p.max} characters at most, but this is longer: “${p.value}”`,
+    TEMPLATE_NOT_LIST: (p) => `${tplPlace(p)}: must be a list`,
+    TEMPLATE_TOO_MANY: (p) => `${tplPlace(p)}: ${p.max} at most`,
+    TEMPLATE_TOO_MANY_WORDS: (p) => `${tplPlace(p)}: ${p.max} at most`,
+    TEMPLATE_DUPLICATE_WORD: (p) => `${tplPlace(p)}: “${p.value}” is there twice`,
+    TEMPLATE_MISSING: (p) => `The ${instrumentName(String(p.instrument)).toLowerCase()} template is missing`,
+    TEMPLATE_TOO_LARGE: (p) => `The search templates are too large (${formatNumber(Number(p.max))} bytes at most)`,
+    BLOCK_VALUE_INVALID: (p) => {
+      const kinds: Record<string, string> = { video: 'video', channel: 'channel', url: 'link', host: 'site' };
+      return `That is not a valid ${kinds[p.kind] ?? 'value'}`;
+    },
     NETWORK: 'Cannot reach the server',
     TOO_MANY_CODES: 'Too many wrong codes. Enter your username and password again.',
     ACCOUNT_ID_FORMAT: 'That is not a valid account ID. It should be a UUID, as shown on the user’s Account page.',
@@ -325,6 +387,7 @@ const en: Catalog<typeof zh> = {
   removedAt: 'Removed',
   none: 'None',
   noticeLog: 'Notices sent',
+  noticeKinds: { takedown: 'Items removed', takedown_lifted: 'Takedown lifted', account_closed: 'Account closed' },
   noticeRead: (time) => `(read ${time}): `,
   noticeUnread: '(unread): ',
 
@@ -420,6 +483,10 @@ const en: Catalog<typeof zh> = {
     'blocklist.add': 'Block',
     'blocklist.remove': 'Unblock',
     'cache.purge': 'Clear cache',
+    'account.lookup': 'Look up user account',
+    'account.takedown': 'Remove user’s items',
+    'account.takedown_lift': 'Lift takedown',
+    'account.close': 'Close user account',
   },
   auditReasons: {
     bad_password: 'Wrong password',
@@ -427,6 +494,9 @@ const en: Catalog<typeof zh> = {
     disabled: 'Account disabled',
     bad_totp: 'Wrong code',
     trusted_device: 'Trusted device',
+    totp: 'Two-step verification',
+    completed: 'There is already an admin',
+    bad_key: 'Wrong setup key',
   },
   auditActionOption: (label, code) => `${label} (${code})`,
   auditActor: 'Actor (username / cli)',

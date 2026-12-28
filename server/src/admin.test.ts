@@ -4,7 +4,8 @@ import Fastify from 'fastify';
 import { registerAdmin } from './admin.js';
 import type { Db } from './db.js';
 import type { Audit } from './audit.js';
-import type { Settings } from './settings.js';
+import { hashPassword } from './auth.js';
+import { Settings } from './settings.js';
 
 /**
  * 管理 API 的驗證 hook：網址用 %XX 編碼時（例如 /api/%61dmin/...），Fastify 一樣會比對到管理 API 的路由，
@@ -130,5 +131,49 @@ test('search template preview: logged-in admin gets the query without saving or 
 
   assert.equal((await post({ instrument: 'bass', input: '晴天' })).json().error, 'BAD_INSTRUMENT');
   assert.equal((await post({ instrument: 'piano', input: ' ' })).json().error, 'QUERY_REQUIRED');
+  await app.close();
+});
+
+/** 登入中的管理者；設定是真的 Settings，資料庫一寫就丟錯（驗證沒過就不該寫） */
+test('INVALID_VALUE、WEAK_PASSWORD 的回應：error 與中文 message 不變，多了 detail 與 params', async () => {
+  const app = Fastify();
+  const fail = () => {
+    throw new Error('db write should not be used');
+  };
+  const password_hash = await hashPassword('current-password');
+  const db = { enabled: true, exec: async () => ({ user: { username: 'admin', password_hash }, tokenHash: 'h' }), write: fail, tx: fail } as unknown as Db;
+  registerAdmin(app, {
+    db,
+    audit: { write: async () => {} } as unknown as Audit,
+    settings: new Settings(db),
+    adminToken: '',
+    trustProxy: false,
+    cookieSecure: true,
+    allowedOrigins: [],
+    secrets: { youtubeApiKey: true, adminToken: false, database: true },
+  });
+  await app.ready();
+  const send = async (method: 'PUT' | 'POST', url: string, payload: object) => {
+    const res = await app.inject({
+      method,
+      url,
+      headers: { 'content-type': 'application/json', host: 'admin.test', origin: 'https://admin.test', cookie: 'yt2_admin_session=x' },
+      payload,
+    });
+    return [res.statusCode, res.json()];
+  };
+  assert.deepEqual(await send('PUT', '/api/admin/settings/takedownResponseDays', { value: 31 }), [
+    400,
+    { error: 'INVALID_VALUE', detail: 'SETTING_OUT_OF_RANGE', params: { min: 1, max: 30 }, message: '必須介於 1 到 30' },
+  ]);
+  assert.deepEqual(await send('PUT', '/api/admin/settings/nope', { value: 1 }), [404, { error: 'UNKNOWN_SETTING', message: '沒有這個設定' }]);
+  assert.deepEqual(await send('POST', '/api/admin/search-templates/preview', { instrument: 'piano', input: 'x', templates: { bass: 1 } }), [
+    400,
+    { error: 'INVALID_VALUE', detail: 'TEMPLATE_UNKNOWN_FIELD', params: { part: 'templates', field: 'bass' }, message: '搜尋範本有不認得的欄位「bass」' },
+  ]);
+  assert.deepEqual(await send('POST', '/api/admin/auth/password', { currentPassword: 'current-password', newPassword: 'short' }), [
+    400,
+    { error: 'WEAK_PASSWORD', detail: 'PASSWORD_TOO_SHORT', params: { min: 12 }, message: '新密碼至少要 12 個字' },
+  ]);
   await app.close();
 });

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { rich, useMessages } from '../../i18n';
 import { adminMessages } from '../messages';
-import { adminApi } from '../api';
+import { adminApi, AdminApiError } from '../api';
 import type { BlockEntry, BlockKind } from '../types';
 import { PageHeader, ErrorBox, fmtTime, useConfirm, useLoad } from '../ui';
 
@@ -42,6 +42,8 @@ export function Blocklist() {
       setReason('');
       void list.reload();
     } catch (err) {
+      // 伺服器的 INVALID_VALUE 只在中文說明裡寫是哪一種：這裡知道送了什麼，補上去才翻得出來
+      if (err instanceof AdminApiError && err.code === 'INVALID_VALUE') err.extra = { detail: 'BLOCK_VALUE_INVALID', params: { kind } };
       setError(err);
     } finally {
       setBusy(false);
