@@ -201,13 +201,13 @@ if (existsSync(webDist)) {
     // build 時已產生 .br / .gz（web/scripts/compress.mjs），依 Accept-Encoding 直接送壓縮檔
     preCompressed: true,
     cacheControl: false,
-    setHeaders: (res, filePath) => {
+    setHeaders: (reply, filePath) => {
       // preCompressed 時 filePath 可能是 xxx.js.br，要用原始檔名判斷
       const rel = path.relative(webDist, filePath.replace(/\.(br|gz)$/, ''));
-      res.setHeader('Cache-Control', cacheControlOf(rel));
-      res.setHeader('Vary', 'Accept-Encoding');
+      reply.header('Cache-Control', cacheControlOf(rel));
+      reply.header('Vary', 'Accept-Encoding');
       // 不只 index.html：web worker 用的是它自己那個 .js 回應的 CSP
-      res.setHeader('Content-Security-Policy', csp);
+      reply.header('Content-Security-Policy', csp);
     },
   });
   app.setNotFoundHandler((req, reply) =>
