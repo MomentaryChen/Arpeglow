@@ -18,7 +18,6 @@ export default {
   /** title 是曲名；沒有曲名是空字串 */
   songPageTitle: (title: string) => `${title || '和弦譜'} — 和弦跟彈 — Arpeglow`,
   pageTitle: '和弦跟彈 — Arpeglow',
-  untitled: '未命名的和弦譜',
 
   // 打不開譜
   unknownDemo: '找不到這首示範曲',

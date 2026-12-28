@@ -38,7 +38,6 @@ const en: Catalog<typeof zh> = {
   focusTitle: 'What to practise today',
   focusLoop: 'Loop',
   focusGo: 'Practise',
-  untitledSheet: 'Untitled chord sheet',
   chordChanges: 'Chord changes',
   lastRate: (rhythm, pct) => `Last time: ${rate(rhythm, pct)}`,
   chordChange: (from, to) => `${from} to ${to}`,

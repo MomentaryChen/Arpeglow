@@ -65,5 +65,4 @@ export default {
   savePlay: '存到我的和弦譜並開始練',
   /** 寫進譜裡的來源註解與預設標題：之後是使用者的內容，不會再跟著語言變 */
   sheetSource: (channel: string) => `來源：${channel ? `${channel} ` : ''}YouTube`,
-  untitled: '未命名的和弦譜',
 };

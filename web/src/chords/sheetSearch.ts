@@ -2,6 +2,7 @@
  * 找譜（/chords/find）的純邏輯：結果的標記與篩選、譜連結的說明、從影片說明匯入和弦譜。不碰 DOM。
  */
 import { convertChordsOverLyrics, convertMetaLines, looksLikeChordsOverLyrics } from '@arpeglow/midi-core/chordsOverLyrics';
+import { sheetName } from '@arpeglow/midi-core/songTitles';
 import { parseChordSheet } from '@arpeglow/midi-core/chordSheet';
 import type { IconName } from '../components/Icon';
 import { getMessages } from '../i18n';
@@ -139,6 +140,6 @@ export function buildImportedSheet(res: VideoChords, fallbackTitle = ''): Import
   const key = cleanDirective(res.key ?? '');
   if (meta.key === undefined && key) head.push(`{key: ${key}}`);
 
-  const title = cleanDirective(res.title || fallbackTitle) || t.untitled;
+  const title = cleanDirective(res.title || fallbackTitle) || sheetName('');
   return { title, text: `${head.join('\n')}\n\n${body}\n`, converted };
 }

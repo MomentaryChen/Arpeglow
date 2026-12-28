@@ -20,6 +20,7 @@ import { findSheetsMessages } from './findSheets.messages';
 import { SheetPreview } from './SheetPreview';
 import { sheetStore } from './sheetStore';
 import { checkSheet } from '@arpeglow/midi-core/sheetCheck';
+import { sheetName } from '@arpeglow/midi-core/songTitles';
 import { summarize } from '@arpeglow/midi-core/sheetText';
 import {
   buildImportedSheet,
@@ -801,7 +802,7 @@ function ImportPreview({
         data-testid="fs-import-preview"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2>{t.previewTitle(sheet.title)}</h2>
+        <h2>{t.previewTitle(sheetName(sheet.title))}</h2>
         <p className="muted small">{t.previewText(sheet.converted, chords.length, chordWarnings === 0)}</p>
         {/* 取代上面那句，不多佔高度：手機橫放時下面的按鈕才看得到 */}
         {chordWarnings > 0 && (

@@ -13,7 +13,6 @@ export default {
   reading: '讀取中…',
 
   // ── 示範曲 ──
-  demoTitle: '歡樂頌 Ode to Joy（示範）',
   demoStart: '先玩示範曲',
   demoDetail: (instrument: string) =>
     `歡樂頌，編成${instrument}的旋律。先讓麥克風聽得到你的琴，再按「開始練習」；沒有麥克風也能點指板上亮的格子。`,

@@ -16,7 +16,6 @@ const en: Catalog<typeof zh> = {
   loading: 'Loading chord sheet…',
   songPageTitle: (title) => `${title || 'Chord sheet'} — Chord play-along — Arpeglow`,
   pageTitle: 'Chord play-along — Arpeglow',
-  untitled: 'Untitled chord sheet',
 
   unknownDemo: 'Demo song not found',
   unknownDemoBody: (id) => `There is no demo song called “${id}”. The link may be mistyped.`,

@@ -112,7 +112,7 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
   const res = await fetch(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   if (!res.ok) {
     const b = await res.json().catch(() => null);
-    throw new ApiError(b?.error ?? 'HTTP_' + res.status, apiErrorText(res.status, b?.error, b?.message), b?.retryAfterSec);
+    throw new ApiError(b?.error ?? 'HTTP_' + res.status, apiErrorText(res.status, b?.error, b?.message, b ?? undefined), b?.retryAfterSec);
   }
   return res.status === 204 ? (undefined as T) : res.json();
 }

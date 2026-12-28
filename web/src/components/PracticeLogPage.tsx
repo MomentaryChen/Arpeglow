@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { scoreTitle } from '@arpeglow/midi-core/songTitles';
 import { rich, useMessages } from '../i18n';
 import { usePageTitle } from '../pageTitle';
 import { getSummary, playerName, type Player, type SongSummary } from '../practiceApi';
@@ -205,7 +206,7 @@ function PianoPracticeLog() {
                 <tr key={s.songKey} className={isOpen ? 'open' : undefined}>
                   <td>
                     <button className="song-toggle" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : s.songKey)}>
-                      <Icon name={isOpen ? 'down' : 'right'} size={16} /> {s.songTitle ?? t.noTitle}
+                      <Icon name={isOpen ? 'down' : 'right'} size={16} /> {scoreTitle(s.songKey, s.songTitle) ?? t.noTitle}
                     </button>
                   </td>
                   <td>{s.sessions}</td>

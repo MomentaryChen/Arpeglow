@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { scoreTitle, sheetName } from '@arpeglow/midi-core/songTitles';
 import type { PracticeSession } from '../chords/practiceRecords';
 import { sourceKey } from '../chords/practiceRecords';
 import { useMessages } from '../i18n';
@@ -44,7 +45,7 @@ export function rhythmSeries(groups: readonly RhythmGroup[], instrument: 'piano'
   return groups.map((g) => ({
     id: `rhythm|${g.songKey}|${g.method ?? g.hand}`,
     group: instrument === 'piano' ? 'pianoRhythm' : 'tabRhythm',
-    label: (t) => t.curveSong(g.title ?? t.noTitle, instrument === 'piano' ? handLabel(g.hand) : methodLabel(t, g.method) || '—'),
+    label: (t) => t.curveSong(scoreTitle(g.songKey, g.title) ?? t.noTitle, instrument === 'piano' ? handLabel(g.hand) : methodLabel(t, g.method) || '—'),
     metric: 'onTime',
     at: g.latest.at,
     count: g.count,
@@ -56,7 +57,7 @@ export function waitSeries(groups: readonly WaitGroup[], instrument: 'guitar' | 
   return groups.map((g) => ({
     id: `wait|${g.songKey}|${g.method}`,
     group: 'tabWait',
-    label: (t) => t.curveSong(g.title ?? t.noTitle, methodLabel(t, g.method) || '—'),
+    label: (t) => t.curveSong(scoreTitle(g.songKey, g.title) ?? t.noTitle, methodLabel(t, g.method) || '—'),
     metric: 'accuracy',
     at: g.latest.at,
     count: g.count,
@@ -75,7 +76,7 @@ export function chordSeries(sessions: readonly PracticeSession[], instrument: 'g
   return [...songs].map(([k, list]) => ({
     id: `chord|${k}`,
     group: 'chords',
-    label: () => list[0].title,
+    label: () => sheetName(list[0].title),
     metric: 'onTime',
     at: list[0].startedAt,
     count: list.length,
@@ -87,7 +88,7 @@ export function pianoWaitSeries(songs: readonly SongSummary[]): CurveSeries[] {
   return songs.map((s) => ({
     id: `wait|${s.playerId}|${s.songKey}`,
     group: 'pianoWait',
-    label: (t) => s.songTitle ?? t.noTitle,
+    label: (t) => scoreTitle(s.songKey, s.songTitle) ?? t.noTitle,
     metric: 'accuracy',
     at: Date.parse(s.lastAt),
     count: s.sessions,

@@ -2,7 +2,6 @@ import type { Catalog } from '@arpeglow/midi-core/i18n';
 import type zh from './chordSongPicker.messages.zh-TW';
 
 const en: Catalog<typeof zh> = {
-  untitled: 'Untitled chord sheet',
   keyOf: (key) => `Key of ${key}`,
   capo: (fret) => `Capo ${fret}`,
   noChords: 'No chords yet',

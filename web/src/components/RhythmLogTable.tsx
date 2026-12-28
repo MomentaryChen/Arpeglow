@@ -1,5 +1,6 @@
 import { Fragment, useState } from 'react';
 import type { Catalog } from '@arpeglow/midi-core/i18n';
+import { scoreTitle } from '@arpeglow/midi-core/songTitles';
 import { useMessages } from '../i18n';
 import { handLabel } from '../practiceApi';
 import { formatDay, formatDayTime } from '../format';
@@ -44,7 +45,7 @@ export function RhythmLogTable({ groups, instrument }: { groups: RhythmGroup[]; 
               <tr className={isOpen ? 'open' : undefined} data-testid="string-log-row">
                 <td>
                   <button className="song-toggle" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : key)}>
-                    <Icon name={isOpen ? 'down' : 'right'} size={16} /> {g.title ?? t.noTitle}
+                    <Icon name={isOpen ? 'down' : 'right'} size={16} /> {scoreTitle(g.songKey, g.title) ?? t.noTitle}
                   </button>
                 </td>
                 <td>{instrument === 'piano' ? handLabel(g.hand) : methodLabel(t, g.method) || '—'}</td>
