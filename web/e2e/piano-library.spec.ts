@@ -1,4 +1,4 @@
-/** 練習前的兩個畫面：曲庫（接著練、我的曲子、備份）與歌曲頁（手、速度、學／考都在第一眼） */
+/** 練習前的兩個畫面：曲庫（接著練、全部、備份）與歌曲頁（手、速度、學／考都在第一眼） */
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { expect, test, dropFile, midiFixture, mockPianoApi, startAsPiano, sustainMidiFixture } from './piano-helpers';
@@ -7,7 +7,7 @@ const TWO = { name: 'two-hands.mid', mimeType: 'audio/midi', buffer: midiFixture
 const SUSTAIN = { name: 'sustain.mid', mimeType: 'audio/midi', buffer: sustainMidiFixture() };
 
 const library = (page: Page) => page.getByTestId('piano-library');
-const songs = (page: Page) => page.getByRole('region', { name: '我的曲子' });
+const songs = (page: Page) => page.getByRole('region', { name: '全部' });
 const card = (page: Page, name: string) => songs(page).getByRole('listitem').filter({ has: page.getByTitle(`開啟 ${name}`) });
 
 async function openLibrary(page: Page, input: 'midi' | 'mic' | 'screen' = 'screen') {
@@ -31,19 +31,19 @@ const noSidewaysScroll = async (page: Page) =>
   expect(
     await page.evaluate(() => {
       scrollTo(500, scrollY);
-      const wide = [...document.querySelectorAll('.pf-page *')].filter((el) => !el.closest('.roll, .kbd-scroll') && el.getBoundingClientRect().right > document.body.clientWidth + 0.5);
+      const wide = [...document.querySelectorAll('.pf-page *')].filter((el) => !el.closest('.roll, .kbd-scroll, .shelf-strip, .shelf-pile, .shelf-tabs') && el.getBoundingClientRect().right > document.body.clientWidth + 0.5);
       return { x: scrollX, wide: wide.map((el) => el.className) };
     }),
   ).toEqual({ x: 0, wide: [] });
 
 test('開檔後回曲庫，點卡片任何地方都能再打開', async ({ page }) => {
   await openLibrary(page);
-  await expect(songs(page)).toContainText('這裡還沒有曲子');
+  await expect(library(page)).toContainText('這裡還沒有曲子');
   await addSong(page, TWO);
   await addSong(page, SUSTAIN);
-  await expect(songs(page).getByRole('listitem')).toHaveCount(2);
   await expect(page.getByTestId('continue-song')).toContainText('sustain');
   // 點卡片左下角的日期，不是曲名
+  await card(page, TWO.name).scrollIntoViewIfNeeded();
   const box = (await card(page, TWO.name).boundingBox())!;
   await page.mouse.click(box.x + 30, box.y + box.height - 20);
   await expect(page.getByTestId('song-title')).toHaveText('two-hands');
@@ -73,10 +73,10 @@ test('釘選排到最前面、可以取消；刪除要先確認', async ({ page 
 
   await page.getByRole('button', { name: '釘選 two-hands.mid', exact: true }).click();
   await expect(first).toContainText('two-hands');
-  await expect(first).toContainText('已釘選');
+  await expect(first.getByRole('button', { name: '取消釘選 two-hands.mid' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: '取消釘選 two-hands.mid' }).click();
   await expect(first).toContainText('sustain');
-  await expect(songs(page)).not.toContainText('已釘選');
+  await expect(page.getByRole('button', { name: /^取消釘選/ })).toHaveCount(0);
 
   const remove = page.getByRole('button', { name: '刪除 two-hands.mid' });
   for (const name of ['釘選 two-hands.mid', '刪除 two-hands.mid']) {
@@ -92,7 +92,7 @@ test('釘選排到最前面、可以取消；刪除要先確認', async ({ page 
   });
   await remove.click();
   await expect(card(page, TWO.name)).toHaveCount(0);
-  await expect(songs(page).getByRole('listitem')).toHaveCount(1);
+  await expect(card(page, SUSTAIN.name)).toBeVisible();
   await expect(library(page)).toBeVisible();
 });
 
@@ -100,23 +100,23 @@ test('備份在「更多」裡：匯出後刪掉，匯入就回來；壞掉的�
   await openLibrary(page);
   await addSong(page, TWO);
   await expect(page.getByRole('button', { name: '匯出備份' })).toBeHidden();
-  await page.getByRole('button', { name: '更多' }).click();
+  await library(page).getByText('更多', { exact: true }).click();
   await expect(page.getByRole('button', { name: '匯入備份' })).toBeVisible();
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '匯出備份' }).click()]);
   expect(download.suggestedFilename()).toBe('Arpeglow-我的曲子.json');
-  await expect(songs(page).getByRole('status')).toHaveText('已匯出 1 首。');
+  await expect(library(page).getByRole('status')).toHaveText('已匯出 1 首。');
   const backup = await readFile(await download.path());
 
   page.once('dialog', (d) => void d.accept());
   await page.getByRole('button', { name: '刪除 two-hands.mid' }).click();
-  await expect(songs(page)).toContainText('這裡還沒有曲子');
+  await expect(library(page)).toContainText('這裡還沒有曲子');
 
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: '匯入備份' }).click()]);
   await chooser.setFiles({ name: 'b.json', mimeType: 'application/json', buffer: backup });
   await expect(card(page, TWO.name)).toBeVisible();
 
   await page.getByLabel('選擇曲子備份檔').setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('nope') });
-  await expect(songs(page).getByRole('status')).toContainText('無法讀取備份檔');
+  await expect(library(page).getByRole('status')).toContainText('無法讀取備份檔');
 });
 
 for (const [width, height] of [
@@ -159,7 +159,7 @@ test('手機直放 375×740：曲庫與歌曲頁都不會左右捲動', async ({
   await page.setViewportSize({ width: 375, height: 740 });
   await openLibrary(page);
   await addSong(page, { ...TWO, name: 'A-very-long-file-name-without-any-space-to-break-at-all-1234567890.mid' });
-  await page.getByRole('button', { name: '更多' }).click();
+  await library(page).getByText('更多', { exact: true }).click();
   await noSidewaysScroll(page);
   await page.getByTestId('continue-song').click();
   await expect(page.locator('.staff-svg svg').first()).toBeVisible();
