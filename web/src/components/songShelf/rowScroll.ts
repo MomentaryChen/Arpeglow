@@ -6,6 +6,9 @@ import { useEffect, type RefObject } from 'react';
 
 export const smooth = (): ScrollBehavior => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
 
+/** 手機直放：頁面的動作在下緣（songShelf.css） */
+export const PHONE = '(max-width: 600px)';
+
 /** 移動超過這麼多才算拖曳，不然是一般的點 */
 const DRAG_PX = 6;
 

@@ -266,8 +266,7 @@ export function useStringShelf({ kind: site, sheets, tabFiles, songs, songsReady
       if (chord) {
         out.push({ ...base, kind: 'chords', facts: [], say: sayOf(kind, l.sheet, l.chords, T.noChords), ...chordCard(r, lessonHref(l)) });
       } else {
-        // /tab 的課不認得 ?section=：只打開整首
-        out.push({ ...base, kind: 'tab', facts: [], last: lastOf(r), ...tabCard(r, lessonHref(l)), carry: null, carryHref: undefined });
+        out.push({ ...base, kind: 'tab', facts: [], last: lastOf(r), ...tabCard(r, lessonHref(l)) });
       }
     }
     const lessonIds = new Set(lessons.map((l) => `demo:${l.id}`));
