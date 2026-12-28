@@ -8,6 +8,8 @@ import { beatToSec, keySpec, secToBeat, type Timing } from '@arpeglow/midi-core/
 import type { InstrumentId } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
 import { encodeMidi, planMidi } from '@arpeglow/midi-core/midiExport';
 import { useTheme } from '../theme';
+import { useMessages } from '../i18n';
+import { fullScoreMessages } from './fullScore.messages';
 import { musicXmlFilename, scoreToMusicXml } from './scoreExport';
 import { useStringOpen } from '../ukuleleStrings';
 import { extentOfMeasures, FULL_SCORE_STAVE_GAP } from './staffLayout';
@@ -286,6 +288,7 @@ interface Props {
  * 播放時游標逐拍移動、正在響的音變色，自動捲到目前這一行；點譜面跳到該位置。
  */
 export default function FullScore({ notes, timing, title, duration, position, playing, onTogglePlay, onSeek, onClose, onBpm, instrument = 'piano' }: Props) {
+  const t = useMessages(fullScoreMessages);
   /** 空弦音高（烏克麗麗低音 G）：匯出的 TAB 照它 */
   const tuning = useStringOpen(instrument);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -303,7 +306,7 @@ export default function FullScore({ notes, timing, title, duration, position, pl
   /** 量到容器寬度後才排版（窄螢幕時 logicalW 從頭到尾都是 MIN_LOGICAL_W，不能只看它） */
   const ready = width > 0;
   const [layout, setLayout] = useState<Layout | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState(false);
   const lit = useRef<Set<SVGElement>>(new Set());
   /** 滑鼠所在位置會跳到的音，點之前先用虛線框標出來 */
   const [hover, setHover] = useState<{ q: number; x: number; system: number } | null>(null);
@@ -341,10 +344,10 @@ export default function FullScore({ notes, timing, title, duration, position, pl
         lit.current.clear();
         lastSystem.current = -1;
         setLayout(render(host, measures, timing, logicalW, title, theme === 'dark' ? DARK_INK : undefined));
-        setError(null);
+        setError(false);
       } catch (e) {
         console.error(e);
-        setError('這首曲子排版失敗了');
+        setError(true);
       }
     }, 30);
     return () => clearTimeout(id);
@@ -469,17 +472,17 @@ export default function FullScore({ notes, timing, title, duration, position, pl
 
   const meter = timing.meters[0];
   return (
-    <div className="score-overlay" role="dialog" aria-modal="true" aria-label="全譜">
+    <div className="score-overlay" role="dialog" aria-modal="true" aria-label={t.title}>
       <div className="score-bar">
-        <button className="play" onClick={onTogglePlay} aria-label={playing ? '暫停' : '播放'}>
+        <button className="play" onClick={onTogglePlay} aria-label={playing ? t.pause : t.play}>
           <Icon name={playing ? 'pause' : 'play'} size={18} />
         </button>
         <span className="time">
           {fmtTime(position)} / {fmtTime(duration)}
         </span>
-        <span className="score-title">{title ?? '全譜'}</span>
+        <span className="score-title">{title ?? t.title}</span>
         <span className="muted small score-meta">
-          {measures.length} 小節 · {meter.num}/{meter.den}
+          {t.bars(measures.length)} · {meter.num}/{meter.den}
           {timing.assumed && onBpm ? (
             <label className="bpm">
               ♩ =
@@ -498,35 +501,35 @@ export default function FullScore({ notes, timing, title, duration, position, pl
           )}
         </span>
         <span className="roll-zoom score-zoom">
-          <button onClick={() => setZi((v) => Math.max(0, v - 1))} disabled={zi === 0} aria-label="縮小樂譜">
+          <button onClick={() => setZi((v) => Math.max(0, v - 1))} disabled={zi === 0} aria-label={t.zoomOut}>
             －
           </button>
-          <button onClick={() => setZi((v) => Math.min(ZOOMS.length - 1, v + 1))} disabled={zi === ZOOMS.length - 1} aria-label="放大樂譜">
+          <button onClick={() => setZi((v) => Math.min(ZOOMS.length - 1, v + 1))} disabled={zi === ZOOMS.length - 1} aria-label={t.zoomIn}>
             ＋
           </button>
         </span>
         <span className="score-actions">
           <button type="button" className="btn small" onClick={downloadMusicXml}>
-            下載 MusicXML
+            {t.downloadMusicXml}
           </button>
           {instrument !== 'piano' && (
             <button type="button" className="btn small" onClick={downloadMidi}>
-              下載 MIDI
+              {t.downloadMidi}
             </button>
           )}
           <button type="button" className="btn small" onClick={() => window.print()}>
-            列印
+            {t.print}
           </button>
         </span>
-        <button className="score-close" onClick={onClose} aria-label="關閉全譜">
+        <button className="score-close" onClick={onClose} aria-label={t.close}>
           <Icon name="close" size={18} />
         </button>
       </div>
       {timing.assumed && (
         <div className="score-note muted small">
           {timing.estimated
-            ? `速度和拍號（♩ = ${Math.round(timing.tempos[0].bpm)}、${meter.num}/${meter.den}）是從音符自動估計的；不對的話可以改成曲子實際的速度。`
-            : `這份音樂沒有拍子資訊，先假設 ${meter.num}/${meter.den} 拍、♩ = ${Math.round(timing.tempos[0].bpm)}。調成曲子實際的速度，小節才會對得準。`}
+            ? t.tempoEstimated(Math.round(timing.tempos[0].bpm), `${meter.num}/${meter.den}`)
+            : t.tempoAssumed(Math.round(timing.tempos[0].bpm), `${meter.num}/${meter.den}`)}
         </div>
       )}
       <div className="score-scroll" ref={scrollRef}>
@@ -549,8 +552,8 @@ export default function FullScore({ notes, timing, title, duration, position, pl
           </div>
           {/* 最上層的透明點擊層：點擊、hover 只看座標，命中測試到這裡就停，不用走過上千個 SVG 元素 */}
           <div className="score-hit" aria-hidden />
-          {!layout && !error && <div className="score-busy muted">排版中…</div>}
-          {error && <div className="score-busy">{error}</div>}
+          {!layout && !error && <div className="score-busy muted">{t.busy}</div>}
+          {error && <div className="score-busy">{t.failed}</div>}
         </div>
       </div>
     </div>
