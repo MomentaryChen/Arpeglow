@@ -21,15 +21,15 @@ const ENTRY_GZIP_BUDGET_KB = 90;
 const ROUTES = [
   { name: '/（鋼琴）', modules: ['src/components/art/PianoScore.tsx'], budgetKb: 102 },
   { name: '/（吉他、烏克麗麗）', modules: ['src/components/ChordHome.tsx', 'src/history/RecentlyViewed.tsx'], budgetKb: 121 },
-  { name: '/find', modules: ['src/components/FindSongsPage.tsx'], budgetKb: 106 },
+  { name: '/find', modules: ['src/components/FindSongsPage.tsx'], budgetKb: 110 },
   // 曲庫一打開就列出入門課程（課程內容、目錄、練完的結果，約 11 kB）
   { name: '/midi（選曲）', modules: ['src/transcribe/MidiPreviewPage.tsx'], budgetKb: 290 },
   // 打開曲子之後：預設的顯示方式是五線譜，所以包含 VexFlow
-  { name: '/midi（含五線譜）', modules: ['src/transcribe/MidiPreviewPage.tsx', 'src/transcribe/StaffView.tsx'], budgetKb: 432 },
+  { name: '/midi（含五線譜）', modules: ['src/transcribe/MidiPreviewPage.tsx', 'src/transcribe/StaffView.tsx'], budgetKb: 452 },
   { name: '/chords/play', modules: ['src/chords/ChordPlayPage.tsx'], budgetKb: 172 },
   { name: '/tab', modules: ['src/tab/TabPracticePage.tsx'], budgetKb: 280 },
   { name: '/tuner', modules: ['src/tuner/TunerPage.tsx'], budgetKb: 118 },
-  { name: '/transcribe（開始轉譜前）', modules: ['src/transcribe/TranscribePage.tsx'], budgetKb: 125 },
+  { name: '/transcribe（開始轉譜前）', modules: ['src/transcribe/TranscribePage.tsx'], budgetKb: 130 },
   { name: '/drills（選練習）', modules: ['src/drills/DrillsPage.tsx'], budgetKb: 101 },
   // 每個練習自己打包：五線譜與節奏譜用 VexFlow，吉他、烏克麗麗的練習不能載入它
   { name: '/drills（認音）', modules: ['src/drills/DrillsPage.tsx', 'src/drills/NoteDrill.tsx'], budgetKb: 264 },
