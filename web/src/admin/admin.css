@@ -86,7 +86,7 @@
 .adm-stack { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .adm-stack > * { min-width: 0; }
 .adm-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
-.adm-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.adm-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
 .adm-panel { background: var(--panel); border: 1px solid var(--border); border-radius: var(--adm-radius); padding: 14px; }
 .adm-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .adm-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -97,6 +97,8 @@
   padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text);
   font: inherit; font-size: 14px; min-width: 0;
 }
+/* 下拉選單的寬度是最長的選項：字型或語言比較寬時不要撐破手機畫面 */
+select.adm-input { max-width: 100%; }
 .adm-input:focus { outline: 2px solid var(--accent); border-color: transparent; }
 .adm-input[aria-invalid='true'] { border-color: var(--adm-bad); }
 .adm-input.grow, .adm-field.grow { flex: 1 1 220px; }
