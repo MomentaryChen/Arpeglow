@@ -1,3 +1,5 @@
+import type { LoopRange, StagePlace } from './pianoControls';
+
 const LEVELS = { loose: '寬鬆', standard: '標準', strict: '嚴格' };
 const VERDICTS = { onTime: '準', early: '早了', late: '晚了', missed: '漏彈' };
 /** key 是 midi-core instrument.ts 的 PracticeMethod */
@@ -122,9 +124,8 @@ export default {
   meanGap: '平均差距',
   partial: (n: number) => `其中 ${n} 組和弦沒彈齊（照有彈到的音判早晚）。`,
   chordTiming: '和弦只聽刷下去的時間（麥克風分不出每一根弦），單音要音高對。',
-  /** hint 是括號裡的說明：點了會怎樣 */
-  misses: (hint: string) => `這次彈錯的地方${hint}`,
-  missesHint: '（點一下就從那裡循環，可以按播放聽，或開始跟彈）',
+  /** restarts：點了直接從那裡重練（鋼琴練習頁）；不然只設好循環 */
+  misses: (restarts: boolean) => `這次彈錯的地方${restarts ? '（點一下就只循環那裡，直接重練）' : '（點一下就從那裡循環，可以按播放聽，或開始跟彈）'}`,
   waitSaved: <T>(synced: boolean, link: (text: string) => T) => [
     `${synced ? '等待模式的成績會私人同步到你的帳號' : '等待模式的成績只記在這台裝置的瀏覽器'}，可以在`,
     link('練習紀錄'),
@@ -167,15 +168,15 @@ export default {
   // ── 暫停選單 ──
   paused: '暫停',
   resume: '繼續練習',
-  /** where 由練習頁給，例如「第 3 / 16 小節」 */
-  stoppedAt: (where: string) => `停在${where}`,
+  /** 「停在第 3 / 16 小節」；沒有小節線是「停在0:12」 */
+  stoppedAt: (at: StagePlace) => `停在${'time' in at ? at.time : `第 ${at.bar} / ${at.bars} 小節`}`,
   dragToLoop: '在譜上左右拖，可以循環那幾小節',
   speed: '速度',
   slowDown: '放慢',
   speedUp: '加快',
   loopBar: '循環這一小節',
-  /** loop 由練習頁給，例如「第 3–4 小節」 */
-  clearLoop: (loop: string) => `取消循環（${loop}）`,
+  /** 「取消循環（第 3–4 小節）」 */
+  clearLoop: (l: LoopRange) => `取消循環（${'time' in l ? l.time : l.from === l.to ? `第 ${l.from} 小節` : `第 ${l.from}–${l.to} 小節`}）`,
   fromTop: '從頭',
   settings: '設定',
   toSong: '回歌曲頁',

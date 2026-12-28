@@ -12,9 +12,8 @@ export type PracticeMode = 'notes' | 'chords' | 'rhythm';
 export type InstrumentFamily = 'keyboard' | 'fretted' | 'melodic' | 'percussion';
 
 export interface InstrumentProfile {
+  /** 顯示的名稱用 instrumentName(id)（music/messages） */
   id: string;
-  /** 介面上顯示的名稱 */
-  label: string;
   /** 選單與小地方用的圖示（emoji） */
   icon: string;
   family: InstrumentFamily;
@@ -25,20 +24,14 @@ export interface InstrumentProfile {
   tuning?: readonly number[];
 }
 
-/** 樂器家族：選單依這個順序分組；沒有樂器的家族不顯示 */
-export const INSTRUMENT_FAMILIES: readonly { id: InstrumentFamily; label: string }[] = [
-  { id: 'keyboard', label: '鍵盤' },
-  { id: 'fretted', label: '撥弦' },
-  { id: 'melodic', label: '旋律樂器' },
-  { id: 'percussion', label: '打擊' },
-];
+/** 樂器家族：選單依這個順序分組；沒有樂器的家族不顯示。名稱在選單的文字目錄 */
+export const INSTRUMENT_FAMILIES: readonly InstrumentFamily[] = ['keyboard', 'fretted', 'melodic', 'percussion'];
 
 export const INSTRUMENT_PROFILES = [
-  { id: 'piano', label: '鋼琴', icon: '🎹', family: 'keyboard', mode: 'notes', usesMidi: true },
-  { id: 'guitar', label: '吉他', icon: '🎸', family: 'fretted', mode: 'chords', usesMidi: false, tuning: GUITAR_OPEN },
+  { id: 'piano', icon: '🎹', family: 'keyboard', mode: 'notes', usesMidi: true },
+  { id: 'guitar', icon: '🎸', family: 'fretted', mode: 'chords', usesMidi: false, tuning: GUITAR_OPEN },
   {
     id: 'ukulele',
-    label: '烏克麗麗',
     // emoji 沒有烏克麗麗；網頁畫自己的圖示（web/src/components/InstrumentIcon.tsx），這裡是只能顯示文字時的備用
     icon: '🪕',
     family: 'fretted',
@@ -66,10 +59,6 @@ export function getProfile(id: string): InstrumentProfile | undefined {
 /** 選單用：依家族分組，保留 INSTRUMENT_PROFILES 裡的順序，空的家族略過 */
 export function profilesByFamily(
   profiles: readonly InstrumentProfile[] = INSTRUMENT_PROFILES,
-): { family: InstrumentFamily; label: string; profiles: InstrumentProfile[] }[] {
-  return INSTRUMENT_FAMILIES.map((f) => ({
-    family: f.id,
-    label: f.label,
-    profiles: profiles.filter((p) => p.family === f.id),
-  })).filter((g) => g.profiles.length > 0);
+): { family: InstrumentFamily; profiles: InstrumentProfile[] }[] {
+  return INSTRUMENT_FAMILIES.map((family) => ({ family, profiles: profiles.filter((p) => p.family === family) })).filter((g) => g.profiles.length > 0);
 }

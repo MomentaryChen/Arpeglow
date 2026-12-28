@@ -5,9 +5,11 @@ import {
   formatCount,
   formatDate,
   formatDateTime,
+  formatDateTime24,
   formatDay,
   formatDayTime,
   formatList,
+  formatMonthDay,
   formatNumber,
   formatRelative,
   formatWeekday,
@@ -56,6 +58,9 @@ test('中文的日期、數字與列舉', () => {
   assert.equal(plain(formatDateTime(AT)), '2026/12/07 下午03:05');
   assert.equal(formatDay(AT), '2026/12/7');
   assert.equal(plain(formatDayTime(AT)), '12/7 15:05');
+  assert.equal(plain(formatDateTime24(AT)), '2026/12/07 15:05');
+  assert.equal(plain(formatDateTime24(new Date(2026, 11, 7, 0, 5))), '2026/12/07 00:05');
+  assert.equal(formatMonthDay(AT), '12/7');
   assert.equal(formatWeekday(AT), '一');
   assert.equal(formatNumber(1234), '1,234');
   assert.equal(formatList(['A', 'B', 'C']), 'A、B、C');
@@ -73,6 +78,8 @@ describe('英文', () => {
     assert.equal(plain(formatDateTime(AT)), '7 Dec 2026, 15:05');
     assert.equal(formatDay(AT), '7 Dec 2026');
     assert.equal(plain(formatDayTime(AT)), '7 Dec, 15:05');
+    assert.equal(plain(formatDateTime24(AT)), '7 Dec 2026, 15:05');
+    assert.equal(formatMonthDay(AT), '7 Dec');
     assert.equal(formatWeekday(AT), 'M');
     assert.equal(formatDate(null), '');
   });

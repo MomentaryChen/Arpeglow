@@ -41,7 +41,6 @@ export default {
   focusTitle: '今天練什麼',
   focusLoop: '循環練',
   focusGo: '去練',
-  untitledSheet: '未命名的和弦譜',
   chordChanges: '換和弦',
   lastRate: (rhythm: boolean, pct: string) => `上次${rate(rhythm, pct)}`,
   chordChange: (from: string, to: string) => `${from} 換 ${to}`,

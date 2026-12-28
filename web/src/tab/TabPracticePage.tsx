@@ -6,6 +6,7 @@ import { MAX_MIDI_BYTES, parseMidiBytes } from '@arpeglow/midi-core/midiFile';
 import { hashBytes, notesSongKey } from '@arpeglow/midi-core/songKey';
 import { assumedTiming, type Timing } from '@arpeglow/midi-core/timing';
 import { applySustain } from '@arpeglow/midi-core/recording';
+import { demoTitle } from '@arpeglow/midi-core/demoSong.messages'; // pragma: allowlist secret
 import { DEMO_NAME, demoMidiBytes } from '@arpeglow/midi-core/demoSong'; // pragma: allowlist secret
 import { practiceInstrumentForSource, sourceInstrumentOf, type SongMeta } from '@arpeglow/midi-core/songLibrary'; // pragma: allowlist secret
 import type { InstrumentId } from '@arpeglow/midi-core/instrument'; // pragma: allowlist secret
@@ -14,7 +15,7 @@ import { LessonContext } from '../course/LessonContext';
 import type { Note } from '../transcribe/engine';
 import { instrumentName } from '@arpeglow/midi-core/music/messages';
 import { formatNumber } from '../format';
-import { rich, useMessages } from '../i18n';
+import { rich, useMessages, withMessages } from '../i18n';
 import { fmtTime } from '../transcribe/fmtTime';
 import { MidiPreview, type StringStage } from '../transcribe/MidiPreview';
 import { MySongs, SongBackupActions, useSongList } from '../transcribe/MySongs';
@@ -245,7 +246,7 @@ export default function TabPracticePage() {
     const mine = ++seq.current;
     setBusy(true);
     try {
-      const course = await import('../course/tabLesson');
+      const course = await withMessages(() => import('../course/tabLesson'))();
       if (mine === seq.current) loadLesson(course.lessonById(id), course);
     } catch (e) {
       console.warn('[tab] lesson failed', e);
@@ -505,7 +506,7 @@ export default function TabPracticePage() {
   const duration = loaded?.midi?.duration ?? loaded?.tab?.duration ?? 0;
   const timing = loaded?.midi?.timing ?? loaded?.tab?.timing;
   const bars = useMemo(() => laneBars(notes, duration, timing), [notes, duration, timing]);
-  const title = loaded ? (loaded.kind === 'demo' ? t.demoTitle : loaded.tab?.title || baseName(loaded.name)) : '';
+  const title = loaded ? (loaded.kind === 'demo' ? demoTitle() : loaded.lesson ? loaded.lesson.lesson.title : loaded.tab?.title || baseName(loaded.name)) : '';
   const course = loaded?.lesson?.course;
   const lesson = loaded?.lesson?.lesson;
   /** TAB 檔照檔案的譜練（不選練法）；MIDI 來源（示範曲、我的曲子、MIDI 檔）由程式編成這把琴的版本，可以選旋律、和弦或照原譜 */
@@ -523,7 +524,7 @@ export default function TabPracticePage() {
     {
       id: 'demo',
       title: t.kinds.demo,
-      items: [{ id: 'demo', title: t.demoTitle, detail: t.demoArranged(instName), icon: 'score', current: loaded?.kind === 'demo', onPick: loadDemo }],
+      items: [{ id: 'demo', title: demoTitle(), detail: t.demoArranged(instName), icon: 'score', current: loaded?.kind === 'demo', onPick: loadDemo }],
     },
     {
       id: 'recent',

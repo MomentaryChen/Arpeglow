@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { InstrumentProfile } from '@arpeglow/midi-core/instrumentProfiles';
 import { Link } from '../router';
+import { sheetName } from '@arpeglow/midi-core/songTitles';
 import type { ChordSheetRecord, SheetStore } from '@arpeglow/midi-core/chordSheetStore';
 import type { ShelfCard } from '../components/songShelf/cardParts';
 import { EmptyShelf } from '../components/songShelf/EmptyShelf';
@@ -196,7 +197,7 @@ export function ChordHubPage({ profile }: { profile: InstrumentProfile }) {
 
       {deleted && (
         <div className="shelf-toast" role="status">
-          <span>{T.deleted(deleted.title)}</span>
+          <span>{T.deleted(sheetName(deleted.title))}</span>
           <button type="button" onClick={() => void undo()}>
             {T.undo}
           </button>

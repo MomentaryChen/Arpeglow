@@ -121,7 +121,7 @@ function GuitarIntro({ name, common }: { name: string; common: ReactNode }) {
                 [
                   '到「練習」挑一種',
                   <>
-                    <Link to="/chords">練習</Link>裡「和弦跟彈」和「TAB 指彈」一樣大。先彈示範曲〈小星星〉，只用 C、F、G 三個和弦。練過的會列在「最近練習」，按一下就接著練。
+                    <Link to="/chords">練習</Link>裡「和弦跟彈」和「TAB 指彈」一樣大。先彈示範曲〈小星星〉，只用 C、F、G 三個和弦。練過的會列在「接著練」，按一下就接著練。
                   </>,
                 ],
                 [

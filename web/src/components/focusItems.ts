@@ -4,7 +4,8 @@
  */
 import { useEffect, useState } from 'react';
 import { demoChordSong } from '@arpeglow/midi-core/demoChordSongs';
-import { DEMO_SONG_KEY, DEMO_TITLE } from '@arpeglow/midi-core/demoSongKey';
+import { demoTitle } from '@arpeglow/midi-core/demoSong.messages';
+import { DEMO_SONG_KEY } from '@arpeglow/midi-core/demoSongKey';
 import type { PracticeInstrument } from '@arpeglow/midi-core/practiceDays';
 import {
   changeLevel,
@@ -19,6 +20,7 @@ import {
   type WeakSpots,
 } from '@arpeglow/midi-core/practiceFocus';
 import { hashBytes, notesSongKey } from '@arpeglow/midi-core/songKey';
+import { sheetName } from '@arpeglow/midi-core/songTitles';
 import { sourceKey, type PracticeSession } from '../chords/practiceRecords';
 import { sheetStore } from '../chords/sheetStore';
 import { useStored, WEAK_SPOTS_KEY } from '../practiceDays';
@@ -33,8 +35,8 @@ import { groupWaitScores, loadWaitScores } from '../transcribe/waitScores';
 export interface FocusItem {
   id: string;
   kind: FocusCandidate['kind'];
-  /** null = 沒取名字的和弦譜 */
-  title: string | null;
+  /** 顯示時才呼叫：示範曲、沒取名字的和弦譜照目前的語言 */
+  title: () => string;
   href: string;
   /** 準時率（節奏、和弦）或正確率（等待），0–1 */
   rate: number;
@@ -127,7 +129,7 @@ function chordCandidates(instrument: StringInstrument, weak: WeakSpots, sessions
 }
 
 interface Target {
-  title: string | null;
+  title: () => string;
   /** 不含弱點參數 */
   href: string;
   /** 練完之後改過（和弦譜）：位置可能對不上，只打開那一首 */
@@ -150,17 +152,17 @@ async function findSongs(keys: ReadonlySet<string>, tab: boolean, synced: boolea
     const row = await lib!.read(meta.key);
     if (!row) continue;
     const key = row.data.recording ? notesSongKey(row.data.recording.rec.notes) : hashBytes(row.data.bytes);
-    if (keys.has(key) && !out.has(key)) out.set(key, { title: plain(meta.name), href: `${page}?song=${encodeURIComponent(meta.key)}` });
+    if (keys.has(key) && !out.has(key)) out.set(key, { title: () => plain(meta.name), href: `${page}?song=${encodeURIComponent(meta.key)}` });
   }
   if (tab) {
     for (const f of await (await tabFileStore()).list()) {
       if (f.cloud && !synced) continue;
       // TAB 檔的識別碼含音軌，打開時是上次選的那一軌
       const key = f.kind === 'tab' ? hashBytes(new TextEncoder().encode(`${f.id}:${f.track ?? 0}`)) : f.id;
-      if (keys.has(key) && !out.has(key)) out.set(key, { title: plain(f.name), href: `/tab?file=${encodeURIComponent(f.id)}` });
+      if (keys.has(key) && !out.has(key)) out.set(key, { title: () => plain(f.name), href: `/tab?file=${encodeURIComponent(f.id)}` });
     }
   }
-  if (keys.has(DEMO_SONG_KEY) && !out.has(DEMO_SONG_KEY)) out.set(DEMO_SONG_KEY, { title: DEMO_TITLE, href: `${page}?demo=1` });
+  if (keys.has(DEMO_SONG_KEY) && !out.has(DEMO_SONG_KEY)) out.set(DEMO_SONG_KEY, { title: demoTitle, href: `${page}?demo=1` });
   return out;
 }
 
@@ -168,11 +170,11 @@ async function findSheets(sources: ReadonlySet<string>): Promise<Map<string, Tar
   const out = new Map<string, Target>();
   if (!sources.size) return out;
   for (const s of await (await sheetStore()).list()) {
-    if (sources.has(`sheet:${s.id}`)) out.set(`sheet:${s.id}`, { title: s.title || null, href: `/chords/play?id=${encodeURIComponent(s.id)}`, editedAt: s.updatedAt });
+    if (sources.has(`sheet:${s.id}`)) out.set(`sheet:${s.id}`, { title: () => sheetName(s.title), href: `/chords/play?id=${encodeURIComponent(s.id)}`, editedAt: s.updatedAt });
   }
   for (const source of sources) {
     const demo = source.startsWith('demo:') ? demoChordSong(source.slice(5)) : undefined;
-    if (demo) out.set(source, { title: demo.title, href: `/chords/play?demo=${encodeURIComponent(demo.id)}` });
+    if (demo) out.set(source, { title: () => demo.title, href: `/chords/play?demo=${encodeURIComponent(demo.id)}` });
   }
   return out;
 }

@@ -1,6 +1,5 @@
 /** 和弦跟彈頁的「換一首」清單（ChordSongPicker）。第二行很窄，超出會被截掉 */
 export default {
-  untitled: '未命名的和弦譜',
   keyOf: (key: string) => `${key} 調`,
   capo: (fret: number) => `移調夾 ${fret}`,
   noChords: '還沒有和弦',

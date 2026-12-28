@@ -12,6 +12,10 @@ export default {
   day: (d: Date) => d.toLocaleString('zh-TW', { year: 'numeric', month: 'numeric', day: 'numeric' }),
   /** 12/7 15:05：最近幾次練習，不寫年份 */
   dayTime: (d: Date) => d.toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }),
+  /** 2026/12/07 15:05：24 小時制 */
+  dateTime24: (d: Date) => d.toLocaleString('zh-TW', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }),
+  /** 12/7：不寫年份 */
+  monthDay: (d: Date) => d.toLocaleString('zh-TW', { month: 'numeric', day: 'numeric' }),
   /** 星期一個字：「一」 */
   weekday: (d: Date) => d.toLocaleString('zh-TW', { weekday: 'narrow' }),
   /** 觀看數等大概的數字 */

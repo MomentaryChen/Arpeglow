@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, test } from 'node:test';
-import { AI_ERROR_TEXT, AiError, askAi, loadAiKey, loadAiSettings, PROVIDERS, saveAiKey, saveAiSettings, type ProviderId } from './aiProviders';
+import { AiError, aiErrorText, askAi, loadAiKey, loadAiSettings, PROVIDERS, saveAiKey, saveAiSettings, type ProviderId } from './aiProviders';
 
 const KEY = 'sk-secret-123';
 function fake(status: number, body: unknown) {
@@ -15,7 +15,7 @@ const ask = (provider: ProviderId, f: typeof fetch) => askAi({ provider, key: KE
 const failsWith = (kind: string) => (e: unknown) => {
   assert.ok(e instanceof AiError);
   assert.equal(e.kind, kind);
-  assert.ok(!`${e.message}${e.stack}${JSON.stringify(e)}${AI_ERROR_TEXT[e.kind]}`.includes(KEY));
+  assert.ok(!`${e.message}${e.stack}${JSON.stringify(e)}${aiErrorText(e.kind)}`.includes(KEY));
   return true;
 };
 

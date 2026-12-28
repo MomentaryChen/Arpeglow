@@ -19,6 +19,7 @@ import { NeckG } from './Neck';
 import type { LastVerdict } from './practiceListen';
 import { chordParts, chordRun, eventRun, fitBlock, guitarLayout, lyricParts, runProgress, ukuleleLayout, type Box, type Measure } from './stageFit';
 
+/** 量字寬用（canvas 不認得 CSS 變數）；畫面上用 --font-score，英文頁面的引號比這裡量的窄 */
 export const SERIF = "'STIX Two Text', 'Noto Serif TC', 'Source Han Serif TC', 'Songti TC', Georgia, 'Microsoft JhengHei', serif";
 
 /** 元素的大小，變了就重排 */
@@ -97,7 +98,7 @@ function Block({
   const top = box.y + (middle ? (box.h - used) / 2 : 0);
   const base = top + (serif ? 0.86 : m.ink) * fit.size;
   return (
-    <text className={className} style={serif ? { fontFamily: SERIF } : undefined} fontSize={fit.size} textAnchor={align} data-testid={testId} data-fit>
+    <text className={className} style={serif ? { fontFamily: 'var(--font-score)' } : undefined} fontSize={fit.size} textAnchor={align} data-testid={testId} data-fit>
       {fit.lines.map((l, i) => (
         <tspan key={i} x={align === 'end' ? box.x + box.w : box.x} y={base + i * m.lead * fit.size}>
           {/* 換行吃掉的空白補回來，複製與報讀才不會黏在一起 */}

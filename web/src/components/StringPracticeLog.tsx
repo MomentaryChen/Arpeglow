@@ -1,6 +1,7 @@
 import { Fragment, useMemo, useState } from 'react';
 import { Link } from '../router';
 import { instrumentName } from '@arpeglow/midi-core/music/messages';
+import { scoreTitle } from '@arpeglow/midi-core/songTitles';
 import { rich, useMessages } from '../i18n';
 import { groupRhythmScores, loadRhythmScores, scoresFor } from '../transcribe/rhythmScores';
 import { groupWaitScores, isFullRun, loadWaitScores, type WaitScore } from '../transcribe/waitScores';
@@ -94,7 +95,7 @@ export function StringPracticeLog({ instrument }: { instrument: 'guitar' | 'ukul
                   <tr className={isOpen ? 'open' : undefined} data-testid="string-wait-row">
                     <td>
                       <button className="song-toggle" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : key)}>
-                        <Icon name={isOpen ? 'down' : 'right'} size={16} /> {g.title ?? t.noTitle}
+                        <Icon name={isOpen ? 'down' : 'right'} size={16} /> {scoreTitle(g.songKey, g.title) ?? t.noTitle}
                       </button>
                     </td>
                     <td>{methodLabel(t, g.method) || '—'}</td>

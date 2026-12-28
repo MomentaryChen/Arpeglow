@@ -14,7 +14,6 @@ export default {
   /** 沒練過的譜，日期那一格；date 只有 unit 是 'date' 時才有 */
   edited: (unit: 'now' | 'minute' | 'hour' | 'yesterday' | 'day' | 'date', n: number, date: string) =>
     `編輯於 ${{ now: '剛剛', minute: `${n} 分鐘前`, hour: `${n} 小時前`, yesterday: '昨天', day: `${n} 天前`, date }[unit]}`,
-  untitled: '未命名的和弦譜',
   listen: '試聽',
   edit: '編輯',
   listenTo: (title: string) => `試聽〈${title}〉`,

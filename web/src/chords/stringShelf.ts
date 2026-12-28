@@ -14,7 +14,9 @@ import { courseFor, lessonNumber } from '@arpeglow/midi-core/course';
 import { nextLesson } from '@arpeglow/midi-core/courseProgress';
 import { LESSON_SONG_KEYS } from '@arpeglow/midi-core/courseSongKeys';
 import { demoChordSong } from '@arpeglow/midi-core/demoChordSongs';
-import { DEMO_SONG_KEY, DEMO_TITLE } from '@arpeglow/midi-core/demoSongKey';
+import { demoTitle } from '@arpeglow/midi-core/demoSong.messages';
+import { DEMO_SONG_KEY } from '@arpeglow/midi-core/demoSongKey';
+import { sheetName } from '@arpeglow/midi-core/songTitles';
 import { chordSpotKey, parseWeakSpots, weakestSpot, type WeakSpots } from '@arpeglow/midi-core/practiceFocus';
 import { summarize } from '@arpeglow/midi-core/sheetText';
 import { hashBytes } from '@arpeglow/midi-core/songKey';
@@ -199,7 +201,7 @@ export function useStringShelf({ kind: site, sheets, tabFiles, songs, songsReady
     const out: ShelfCard[] = sheets.map((s) => {
       const id = `sheet:${s.id}`;
       const { meta, chords: names } = summarize(s.text);
-      const title = s.title || T.untitled;
+      const title = sheetName(s.title);
       const href = `/chords/play?id=${enc(s.id)}`;
       const facts = [meta.key && T.key(meta.key), meta.capo && T.capo(meta.capo), meta.tempo && T.bpm(meta.tempo), s.instrument && s.instrument !== site && T.madeFor(instrumentName(s.instrument))];
       return {
@@ -276,7 +278,7 @@ export function useStringShelf({ kind: site, sheets, tabFiles, songs, songsReady
       out.push({ id: key, title: demo.title, source: 'demo', kind: 'chords', pinnedAt: pinnedAt(key), facts: [], say: sayOf(kind, demo.sheet, summarize(demo.sheet).chords, T.noChords), ...chordCard(r, `/chords/play?demo=${enc(demo.id)}`) });
     }
     const tabDemo = tabs.records.get(DEMO_SONG_KEY);
-    if (tabDemo) out.push({ id: 'demo:tab', title: DEMO_TITLE, source: 'demo', kind: 'tab', last: lastOf(tabDemo), pinnedAt: pinnedAt('demo:tab'), facts: [], ...tabCard(tabDemo, '/tab?demo=1') });
+    if (tabDemo) out.push({ id: 'demo:tab', title: demoTitle(), source: 'demo', kind: 'tab', last: lastOf(tabDemo), pinnedAt: pinnedAt('demo:tab'), facts: [], ...tabCard(tabDemo, '/tab?demo=1') });
     return out;
   }, [T, sheets, tabFiles, sessions, tabs, kind, site, weak, pins, synced, lessons, done]);
 

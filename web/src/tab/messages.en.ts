@@ -12,7 +12,6 @@ const en: Catalog<typeof zh> = {
   ukuleleFirst: (link) => ['On ukulele, strumming chords is the quickest way to start. ', link('Practise chords')],
   reading: 'Loading…',
 
-  demoTitle: 'Ode to Joy (demo)',
   demoStart: 'Try the demo song',
   demoDetail: (instrument) =>
     `Ode to Joy, arranged as a ${lower(instrument)} melody. Let the microphone hear your instrument, then press “Start practising”. No microphone? Tap the lit frets on the fretboard.`,

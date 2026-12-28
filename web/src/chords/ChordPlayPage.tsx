@@ -30,6 +30,7 @@ import {
 import { chordBeatsText, strumName, transposeText } from '@arpeglow/midi-core/playAlong.messages';
 import { instrumentName, musicMessages } from '@arpeglow/midi-core/music/messages';
 import { PlayEngine } from './playEngine';
+import { sheetName } from '@arpeglow/midi-core/songTitles';
 import type { StrumSong } from '@arpeglow/midi-core/strummer';
 import { useStringOpen } from '../ukuleleStrings';
 import { recordOpen } from '../history/record';
@@ -111,7 +112,7 @@ export default function ChordPlayPage() {
     resolveSource(ref).then(async (r) => {
       // 入門課程：成績那一塊先載好，彈完才不用等（也不會因為斷線顯示不出來）
       if (r.status === 'ok' && r.source.lesson) {
-        const view = await import('../course/LessonRun').catch(() => null);
+        const view = await withMessages(() => import('../course/LessonRun'))().catch(() => null);
         if (view) lessonView.current = view.ChordLessonResult;
         else r = { status: 'offline' };
       }
@@ -126,7 +127,7 @@ export default function ChordPlayPage() {
   }, [ref]);
 
   const t = useMessages(chordPlayMessages);
-  usePageTitle(result?.status === 'ok' ? t.songPageTitle(result.source.title) : t.pageTitle);
+  usePageTitle(result?.status === 'ok' ? t.songPageTitle(result.source.title && sheetName(result.source.title)) : t.pageTitle);
 
   if (!result) return <div className="cp-root"><div className="cp-desk" aria-hidden="true" /><div className="empty">{t.loading}</div></div>;
   if (result.status === 'ok')
@@ -178,7 +179,9 @@ function Player({ source, LessonResult, initialListen, initialChange, onSwitch }
   const tListen = useMessages(listenPanelMessages);
   const { profile } = useInstrument();
   // 譜的原文：「這一段每個和弦幾拍」會改它（存回我的和弦譜）
-  const [text, setText] = useState(source.text);
+  /** 改過拍數的譜；沒改過就照 source（入門課程的段落名稱會跟著語言變） */
+  const [edited, setText] = useState<string | null>(null);
+  const text = edited ?? source.text;
   const base: ChordSheet = useMemo(() => parseChordSheet(text), [text]);
   const modeInstrument: ShapeInstrument | null = profile.mode === 'chords' ? (profile.id === 'ukulele' ? 'ukulele' : 'guitar') : null;
   const [localInstrument, setLocalInstrument] = useState<ShapeInstrument>(source.instrument ?? 'guitar');
@@ -398,7 +401,8 @@ function Player({ source, LessonResult, initialListen, initialChange, onSwitch }
     if (toEnd && source.lesson?.instrument === instrument) setLessonRun({ mic, events: events.length, results: run.results });
     const record = {
       ...(source.kind === 'sheet' ? { sheetId: source.id } : { demoId: source.id }),
-      title: source.title || t.untitled,
+      // 沒有歌名就存空的，顯示時才照當時的語言寫（sheetName）
+      title: source.title,
       instrument,
       startedAt: s.startedAt,
       durationSec: Math.round(s.playedMs / 100) / 10,
@@ -1015,7 +1019,7 @@ function Player({ source, LessonResult, initialListen, initialChange, onSwitch }
         </button>
       </div>
       <h1 className="cp-title" tabIndex={-1}>
-        {source.title || t.untitled}
+        {sheetName(source.title)}
       </h1>
       <p className="cp-sub">
         {[
@@ -1098,7 +1102,7 @@ function Player({ source, LessonResult, initialListen, initialChange, onSwitch }
             <StageBody
               caption={
                 <p className="cp-cap">
-                  <b>{source.title || t.untitled}</b>
+                  <b>{sheetName(source.title)}</b>
                   {loop && <span className="cp-loop-tag">{loopText}</span>}
                   <span className="cp-cap-end">
                     {listening ? (
@@ -1116,7 +1120,7 @@ function Player({ source, LessonResult, initialListen, initialChange, onSwitch }
               <BigStage key={instrument} {...stageProps} />
             </StageBody>
           ) : (
-            <FullStage {...stageProps} title={source.title || t.untitled} onLine={onLine} />
+            <FullStage {...stageProps} title={sheetName(source.title)} onLine={onLine} />
           )}
           <p className="sr-only" role="status" data-testid="cp-status">
             {status}

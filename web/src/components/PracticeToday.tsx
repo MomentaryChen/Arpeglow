@@ -141,7 +141,7 @@ function Focus({ instrument, sessions }: { instrument: PracticeInstrument; sessi
                 <Link to={i.href} data-testid="focus-item">
                   <span className="pt-focus-what">
                     <strong>{what}</strong>
-                    <span className="pt-focus-song">{i.title ?? t.untitledSheet}</span>
+                    <span className="pt-focus-song">{i.title()}</span>
                     <span className="muted small">{why}</span>
                   </span>
                   <span className="pt-focus-go">

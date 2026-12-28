@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { ChordSheetRecord } from '@arpeglow/midi-core/chordSheetStore';
 import { DEMO_CHORD_SONGS } from '@arpeglow/midi-core/demoChordSongs';
 import { instrumentName } from '@arpeglow/midi-core/music/messages';
+import { sheetName } from '@arpeglow/midi-core/songTitles';
 import { summarize } from '@arpeglow/midi-core/sheetText';
 import { Icon } from '../components/Icon';
 import { SongPicker, type PickerItem } from '../components/SongPicker';
@@ -75,7 +76,7 @@ export function ChordSongPicker({
   }));
   const mine: PickerItem[] = (open ? (sheets ?? []) : []).map((s) => ({
     id: s.id,
-    title: s.title || t.untitled,
+    title: sheetName(s.title),
     // 譜指定的樂器跟現在拿的不同才寫
     detail: sheetDetail(t, s.text, s.instrument && s.instrument !== instrument ? t.sheetFor(instrumentName(s.instrument)) : undefined),
     icon: 'file',
@@ -87,7 +88,7 @@ export function ChordSongPicker({
     <SongPicker
       open={open}
       onClose={onClose}
-      now={{ title: source.title || t.untitled, detail: `${source.kind === 'demo' ? t.demo : t.mine}・${instrumentName(instrument)}` }}
+      now={{ title: sheetName(source.title), detail: `${source.kind === 'demo' ? t.demo : t.mine}・${instrumentName(instrument)}` }}
       sections={[
         { id: 'mine', title: t.mine, items: mine, empty: sheets && !failed ? t.mineEmpty : undefined },
         { id: 'demo', title: t.demo, items: demos },

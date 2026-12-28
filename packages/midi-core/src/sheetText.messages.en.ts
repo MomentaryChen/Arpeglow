@@ -5,6 +5,7 @@ const ago = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'} ago`
 
 const en: Catalog<typeof zh> = {
   untitled: 'Untitled chord sheet',
+  untitledSheet: 'Untitled chord sheet',
   exportName: 'Chord sheet',
   justNow: 'just now',
   minutesAgo: (n) => ago(n, 'minute'),

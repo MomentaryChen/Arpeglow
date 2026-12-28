@@ -9,6 +9,7 @@ import { sheetStore } from './sheetStore';
 import { SheetPreview } from './SheetPreview';
 import { SheetCheckPanel, type SheetChange } from './SheetCheckPanel';
 import { editHref, playHref } from './ChordHubPage';
+import { sheetName } from '@arpeglow/midi-core/songTitles';
 import { exportFileName, IMPORT_ACCEPT, sheetTitle, titleFromFileName, transposeText } from '@arpeglow/midi-core/sheetText';
 import './chordLibrary.css';
 import { useCloudSynced } from '../sync/status';
@@ -68,9 +69,10 @@ export function ChordEditorPage({ profile }: { profile: InstrumentProfile }) {
         if (!alive) return;
         if (!r) setNotFound(true);
         else {
-          setTitle(r.title);
+          const shown = r.title && sheetName(r.title);
+          setTitle(shown);
           setText(r.text);
-          setSaved({ title: r.title, text: r.text });
+          setSaved({ title: shown, text: r.text });
         }
       } catch (e) {
         console.warn('[chord-sheets] load failed', e);

@@ -3,6 +3,7 @@ import { describe, test } from 'node:test';
 import {
   applyCorrections,
   buildCorrectionPrompt,
+  buildRepairPrompt,
   correctionParts,
   correctionSongId,
   editKey,
@@ -10,6 +11,7 @@ import {
   type CorrectionInput,
   type ScoredNote,
 } from './noteCorrection.ts';
+import { setLocale } from './i18n.ts';
 
 const n = (pitch: number, start: number, duration = 0.4): ScoredNote => ({ pitch, start, duration, velocity: 0.5, onset: 0.8 });
 const INPUT: CorrectionInput = { notes: [n(60, 0, 2), n(72, 0), n(64, 0.5), n(67, 1)], candidates: [n(60, 1), n(71, 1.5)], bpm: 120, source: 'piano' };
@@ -46,6 +48,16 @@ describe('correctionParts / prompt', () => {
     assert.match(text, /^0,0,C4,60,2,0\.8,0\.5$/m);
     assert.match(text, /^c1,1\.5,B4,71,0\.4,0\.8,0\.5$/m);
     assert.equal(text.split('\n').filter((l) => /^c?\d+,/.test(l)).length, 6);
+  });
+  test('理由用介面的語言寫', async () => {
+    assert.ok(buildCorrectionPrompt(INPUT, PARTS[0], 1).includes('- reason: a few words, in Traditional Chinese.\n'));
+    await setLocale('en');
+    try {
+      assert.ok(buildCorrectionPrompt(INPUT, PARTS[0], 1).includes('- reason: a few words, in British English.\n'));
+      assert.ok(buildRepairPrompt(INPUT, PARTS[0]).includes('British English'));
+    } finally {
+      await setLocale('zh-TW');
+    }
   });
   test('音符或候選音改了，識別碼就不同', () => {
     assert.notEqual(correctionSongId({ ...INPUT, candidates: [] }), song);

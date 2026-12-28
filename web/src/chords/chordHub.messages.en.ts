@@ -16,7 +16,6 @@ const en: Catalog<typeof zh> = {
   madeFor: (name) => `For ${name.toLowerCase()}`,
   noChords: '(no chords yet)',
   edited: (unit, n, date) => `Edited ${{ now: 'just now', minute: ago(n, 'minute'), hour: ago(n, 'hour'), yesterday: 'yesterday', day: ago(n, 'day'), date }[unit]}`,
-  untitled: 'Untitled chord sheet',
   listen: 'Listen',
   edit: 'Edit',
   listenTo: (title) => `Listen to “${title}”`,

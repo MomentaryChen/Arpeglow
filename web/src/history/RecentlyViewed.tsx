@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { sheetName } from '@arpeglow/midi-core/songTitles';
 import type { HistoryKind } from '@arpeglow/midi-core/sync/types';
 import { formatRelative } from '../format';
 import { useMessages } from '../i18n';
@@ -65,10 +66,12 @@ export default function RecentlyViewed({ chords = false, onVideo }: { chords?: b
       <ul className="recent-list">
         {shown.map((e) => {
           const href = historyHref(e, chords ? 'chords' : 'notes');
+          // 沒取名字的和弦譜：存的是當時語言的「未命名」
+          const title = e.kind === 'chordSheet' && e.title ? sheetName(e.title) : e.title;
           const label = (
             <>
               <span className="recent-kind">{t.kinds[e.kind]}</span>
-              <span className="recent-title">{e.title || t.untitled}</span>
+              <span className="recent-title">{title || t.untitled}</span>
               <span className="recent-time muted">{formatRelative(new Date(e.openedAt).toISOString())}</span>
             </>
           );
@@ -86,7 +89,7 @@ export default function RecentlyViewed({ chords = false, onVideo }: { chords?: b
               <button
                 type="button"
                 className="recent-del"
-                aria-label={t.remove(e.title)}
+                aria-label={t.remove(title)}
                 onClick={() => void historyStore().then((s) => s.remove(e.id))}
               >
                 <Icon name="close" size={16} />

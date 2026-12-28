@@ -9,7 +9,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { courseFor, lessonNumber, type Lesson, type NotesLesson } from '@arpeglow/midi-core/course';
 import { nextLesson } from '@arpeglow/midi-core/courseProgress';
 import { LESSON_SONG_KEYS } from '@arpeglow/midi-core/courseSongKeys';
-import { DEMO_SONG_KEY, DEMO_TITLE } from '@arpeglow/midi-core/demoSongKey';
+import { demoTitle } from '@arpeglow/midi-core/demoSong.messages';
+import { DEMO_SONG_KEY } from '@arpeglow/midi-core/demoSongKey';
 import type { SongMeta } from '@arpeglow/midi-core/songLibrary';
 import { carryOn, familiarity, type PracticeTrace } from '@arpeglow/midi-core/songShelf';
 import type { ShelfCard } from '../components/songShelf/cardParts';
@@ -73,7 +74,7 @@ const wholeHand = (l: NotesLesson, part: Way['part']) => part === 'both' || part
 const DEMO_ID = 'demo';
 const demoCard = (traces: readonly Trace[], open: () => void): ShelfCard => ({
   id: DEMO_ID,
-  title: DEMO_TITLE,
+  title: demoTitle(),
   status: familiarity(traces),
   source: 'demo',
   last: latest(traces, null),

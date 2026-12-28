@@ -2,7 +2,7 @@
    顏色只用 scoreTokens.css 的 --sc-*。舞台的樂器可能跟網站目前的不同，所以根節點自己帶 data-score-inst。
    準備卡（prepare/）與共用按鈕還在用網站的變數，在這裡把它們接到紙與墨的顏色 */
 .cp-root {
-  --cp-serif: 'STIX Two Text', 'Noto Serif TC', 'Source Han Serif TC', 'Songti TC', Georgia, 'Microsoft JhengHei', serif;
+  --cp-serif: var(--font-score);
   --cp-bar: 76px;
   --cp-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 14px 30px -14px rgb(0 0 0 / 0.45);
   --accent: var(--sc-inst);

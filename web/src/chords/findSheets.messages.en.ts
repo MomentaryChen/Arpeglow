@@ -67,6 +67,5 @@ const en: Catalog<typeof zh> = {
   saveEdit: 'Save and edit',
   savePlay: 'Save and start practising',
   sheetSource: (channel) => `Source: ${channel ? `${channel}, ` : ''}YouTube`,
-  untitled: 'Untitled chord sheet',
 };
 export default en;
