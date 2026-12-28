@@ -23,6 +23,7 @@ import type {
   TrustedDevice,
 } from './types';
 
+/** message 是伺服器給的中文說明，可能是空的；要顯示時用 ui.tsx 的 errorText()，照目前的語言說明 */
 export class AdminApiError extends Error {
   constructor(
     public status: number,
@@ -43,34 +44,6 @@ export function notifySessionLost() {
   onSessionLost?.();
 }
 
-const ERROR_TEXT: Record<string, string> = {
-  INVALID_CREDENTIALS: '帳號或密碼錯誤',
-  INVALID_CODE: '驗證碼錯誤或已過期',
-  INVALID_SETUP_KEY: '初始化金鑰錯誤',
-  SETUP_DISABLED: '伺服器沒有設定 ADMIN_TOKEN，無法初始化',
-  SETUP_COMPLETED: '已經有管理者了，請直接登入',
-  UNAUTHORIZED: '尚未登入或登入已過期',
-  DATABASE_UNAVAILABLE: '資料庫未設定或無法連線',
-  DATABASE_DISABLED: '資料庫未設定或無法連線',
-  RATE_LIMITED: '嘗試次數過多，請稍後再試',
-  NOT_FOUND: '找不到資料',
-  INVALID_CURRENT_PASSWORD: '目前的密碼不正確',
-  WEAK_PASSWORD: '密碼太短（至少 12 字）',
-  INVALID_USERNAME: '帳號格式不正確（3–32 字，只能用 a-z、0-9、_ . -）',
-  USERNAME_TAKEN: '這個帳號名稱已經有人使用',
-  CANNOT_DISABLE_SELF: '不能停用自己的帳號',
-  LAST_ACTIVE_ADMIN: '不能停用最後一個啟用中的管理者',
-  UNKNOWN_SETTING: '沒有這個設定項目',
-  INVALID_VALUE: '設定值不正確',
-  BAD_ORIGIN: '請求來源不正確，請重新整理頁面',
-  UNSUPPORTED_MEDIA_TYPE: '請求格式不正確',
-  INVALID_ACCOUNT_ID: '帳號代號格式不正確（應為 UUID）',
-  ACCOUNT_NOT_FOUND: '找不到這個帳號',
-  ACCOUNT_CLOSED: '這個帳號已經停用',
-  ITEM_NOT_FOUND: '有項目不在這個帳號的雲端上',
-  REASON_REQUIRED: '請填寫原因',
-};
-
 interface Opts {
   /** 401 不要自動跳回登入（登入、TOTP、改密碼這類「401 = 輸入錯誤」的請求） */
   noRedirect?: boolean;
@@ -88,7 +61,7 @@ async function request<T>(method: string, path: string, body?: unknown, opts: Op
   try {
     res = await fetch(path, init);
   } catch {
-    throw new AdminApiError(0, 'NETWORK', '無法連線到伺服器');
+    throw new AdminApiError(0, 'NETWORK', '');
   }
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => null);
@@ -96,9 +69,7 @@ async function request<T>(method: string, path: string, body?: unknown, opts: Op
 
   const code: string = data?.error ?? `HTTP_${res.status}`;
   const retry = Number(data?.retryAfterSec ?? res.headers.get('Retry-After')) || undefined;
-  let message: string = data?.message ?? ERROR_TEXT[code] ?? `請求失敗（${res.status}）`;
-  if (res.status === 429 && retry) message += `（約 ${Math.ceil(retry / 60)} 分鐘後再試）`;
-  const err = new AdminApiError(res.status, code, message, retry);
+  const err = new AdminApiError(res.status, code, data?.message ?? '', retry);
   if (!opts.noRedirect && res.status === 401) {
     onSessionLost?.();
   }
