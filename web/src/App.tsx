@@ -49,7 +49,7 @@ function lazyPage<T extends ComponentType<any>>(page: () => Promise<{ default: T
 // 轉譜頁會載入 TensorFlow.js（體積大），只有進到該頁才下載
 const TranscribePage = lazyPage(() => import('./transcribe/TranscribePage'), 'transcribe/transcribePage');
 const MidiPreviewPage = lazyPage(() => import('./transcribe/MidiPreviewPage'), 'transcribe/midiPreviewPage');
-const PracticeLogPage = lazyPage(() => import('./components/PracticeLogPage').then((m) => ({ default: m.PracticeLogPage })));
+const PracticeLogPage = lazyPage(() => import('./components/PracticeLogPage').then((m) => ({ default: m.PracticeLogPage })), 'components/practiceLogPage');
 const IntroPage = lazyPage(() => import('./components/Intro').then((m) => ({ default: m.IntroPage })), 'components/intro');
 // 關於、條款、隱私權：每種語言的內文各自打包（components/legal/）
 const AboutPage = lazyPage(() => import('./components/Legal').then((m) => ({ default: m.AboutPage })), 'components/legal');

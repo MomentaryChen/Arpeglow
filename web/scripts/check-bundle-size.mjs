@@ -27,7 +27,7 @@ const ROUTES = [
   // 打開曲子之後：預設的顯示方式是五線譜，所以包含 VexFlow
   { name: '/midi（含五線譜）', modules: ['src/transcribe/MidiPreviewPage.tsx', 'src/transcribe/StaffView.tsx'], budgetKb: 432 },
   { name: '/chords/play', modules: ['src/chords/ChordPlayPage.tsx'], budgetKb: 172 },
-  { name: '/tab', modules: ['src/tab/TabPracticePage.tsx'], budgetKb: 266 },
+  { name: '/tab', modules: ['src/tab/TabPracticePage.tsx'], budgetKb: 280 },
   { name: '/tuner', modules: ['src/tuner/TunerPage.tsx'], budgetKb: 118 },
   { name: '/transcribe（開始轉譜前）', modules: ['src/transcribe/TranscribePage.tsx'], budgetKb: 125 },
   { name: '/drills（選練習）', modules: ['src/drills/DrillsPage.tsx'], budgetKb: 101 },

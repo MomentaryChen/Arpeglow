@@ -1,5 +1,7 @@
 import { ApiError, apiErrorText, getConfig, getVisitorId, giveConsent, hasConsent, PRACTICE_PLAYER_KEY, uuid } from './api';
+import { getMessages } from './i18n';
 import { practiceClaimSettled } from './practiceClaim';
+import { practiceApiMessages } from './practiceApi.messages';
 
 /**
  * 跟彈練習的分數（伺服器 /api/practice/*）。不需要登入：擁有者是匿名訪客 ID（X-Visitor-Id header），
@@ -64,8 +66,9 @@ export interface NewSession {
   misses?: number[];
 }
 
-export const HAND_LABEL: Record<Hand, string> = { both: '雙手', right: '右手', left: '左手' };
-export const playerName = (p: Pick<Player, 'nickname'> | null | undefined) => p?.nickname || '我';
+/** 目前語言的字：在 render 時呼叫，不要存起來 */
+export const handLabel = (hand: Hand): string => getMessages(practiceApiMessages).hands[hand];
+export const playerName = (p: Pick<Player, 'nickname'> | null | undefined) => p?.nickname || getMessages(practiceApiMessages).me;
 
 /** 已同意隱私權政策（才可以存分數） */
 export async function practiceConsented(): Promise<boolean> {

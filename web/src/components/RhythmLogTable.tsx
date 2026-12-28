@@ -1,36 +1,38 @@
 import { Fragment, useState } from 'react';
-import { instrumentInfo } from '@arpeglow/midi-core/instrument';
-import { HAND_LABEL } from '../practiceApi';
+import type { Catalog } from '@arpeglow/midi-core/i18n';
+import { useMessages } from '../i18n';
+import { handLabel } from '../practiceApi';
 import { formatDay, formatDayTime } from '../format';
 import { onTimeRate, type RhythmGroup, type RhythmScore, type ScoreInstrument } from '../transcribe/rhythmScores';
 import { Icon } from './Icon';
+import { practiceLogPageMessages } from './practiceLogPage.messages';
+import type zh from './practiceLogPage.messages.zh-TW';
 
 /** /practice 的節奏模式成績表：一列一首曲子 × 一種練法（鋼琴是哪隻手），展開看最近幾輪。三種樂器共用 */
 
 export const RECENT_RUNS = 10;
-/** 跟 PracticePanel 的 LEVEL_TEXT 相同（不 import 那個大模組） */
-export const LEVEL_TEXT: Record<RhythmScore['level'], string> = { loose: '寬鬆', standard: '標準', strict: '嚴格' };
+/** 這一頁的文字（useMessages 的結果） */
+export type LogText = Catalog<typeof zh>;
 
 export const pct = (x: number | null) => (x === null ? '—' : `${Math.round(x * 100)}%`);
 
-export function methodLabel(inst: 'guitar' | 'ukulele', method: RhythmGroup['method']) {
-  return instrumentInfo(inst).methods.find((m) => m.id === method)?.label ?? '—';
-}
-
-const rateText = (r: RhythmScore) => `${pct(onTimeRate(r))}（${LEVEL_TEXT[r.level]}）`;
+/** TAB 的練法；不認得的是空的 */
+export const methodLabel = (t: LogText, method: string | null | undefined): string => (t.methods as Record<string, string>)[method ?? ''] ?? '';
 
 export function RhythmLogTable({ groups, instrument }: { groups: RhythmGroup[]; instrument: ScoreInstrument }) {
+  const t = useMessages(practiceLogPageMessages);
   const [open, setOpen] = useState<string | null>(null);
+  const rateText = (r: RhythmScore) => t.rateWithLevel(pct(onTimeRate(r)), t.levels[r.level]);
   return (
     <table className="practice-log-table string-log-table">
       <thead>
         <tr>
-          <th scope="col">曲子</th>
-          <th scope="col">{instrument === 'piano' ? '哪隻手' : '練法'}</th>
-          <th scope="col">練習次數</th>
-          <th scope="col">最佳準時率</th>
-          <th scope="col">最近一次</th>
-          <th scope="col">最後練習</th>
+          <th scope="col">{t.colSong}</th>
+          <th scope="col">{instrument === 'piano' ? t.colHand : t.colMethod}</th>
+          <th scope="col">{t.colRuns}</th>
+          <th scope="col">{t.colBestOnTime}</th>
+          <th scope="col">{t.colLatest}</th>
+          <th scope="col">{t.colLastPractised}</th>
         </tr>
       </thead>
       <tbody>
@@ -42,10 +44,10 @@ export function RhythmLogTable({ groups, instrument }: { groups: RhythmGroup[]; 
               <tr className={isOpen ? 'open' : undefined} data-testid="string-log-row">
                 <td>
                   <button className="song-toggle" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : key)}>
-                    <Icon name={isOpen ? 'down' : 'right'} size={16} /> {g.title ?? '（沒有曲名）'}
+                    <Icon name={isOpen ? 'down' : 'right'} size={16} /> {g.title ?? t.noTitle}
                   </button>
                 </td>
-                <td>{instrument === 'piano' ? HAND_LABEL[g.hand] : methodLabel(instrument, g.method)}</td>
+                <td>{instrument === 'piano' ? handLabel(g.hand) : methodLabel(t, g.method) || '—'}</td>
                 <td>{g.count}</td>
                 <td>{rateText(g.best)}</td>
                 <td>{rateText(g.latest)}</td>
@@ -57,12 +59,12 @@ export function RhythmLogTable({ groups, instrument }: { groups: RhythmGroup[]; 
                     <table className="song-history-table">
                       <thead>
                         <tr>
-                          <th scope="col">時間</th>
-                          <th scope="col">準時率</th>
-                          <th scope="col">速度</th>
-                          <th scope="col">準／早／晚</th>
-                          <th scope="col">漏彈</th>
-                          <th scope="col">錯音</th>
+                          <th scope="col">{t.colDate}</th>
+                          <th scope="col">{t.metrics.onTime}</th>
+                          <th scope="col">{t.colSpeed}</th>
+                          <th scope="col">{t.colTimings}</th>
+                          <th scope="col">{t.colMissed}</th>
+                          <th scope="col">{t.colWrong}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -71,16 +73,14 @@ export function RhythmLogTable({ groups, instrument }: { groups: RhythmGroup[]; 
                             <td>{formatDayTime(r.at)}</td>
                             <td>{rateText(r)}</td>
                             <td>{Math.round(r.rate * 100)}%</td>
-                            <td>
-                              {r.onTime}／{r.early}／{r.late}
-                            </td>
+                            <td>{t.counts([r.onTime, r.early, r.late])}</td>
                             <td>{r.missed}</td>
                             <td>{r.wrong}</td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
-                    {g.runs.length > RECENT_RUNS && <p className="muted small">只列最近 {RECENT_RUNS} 次。</p>}
+                    {g.runs.length > RECENT_RUNS && <p className="muted small">{t.onlyRecent(RECENT_RUNS)}</p>}
                   </td>
                 </tr>
               )}
