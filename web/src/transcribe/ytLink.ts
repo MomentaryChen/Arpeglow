@@ -130,8 +130,9 @@ export function browserCaptureEnv(): CaptureEnv {
 
 /**
  * 錄影片聲音轉 MIDI 還是 Beta：錄音要播完整首（錄音中邊錄邊轉，錄完只剩最後幾秒要轉），轉出的音符也常比原曲少
- * （預設門檻依乾淨的鋼琴錄音調整，快速琶音、踏板殘響裡的音容易被刷掉）。影片詳細的入口與轉譜頁共用這段說明。
+ * （預設門檻依乾淨的鋼琴錄音調整，快速琶音、踏板殘響裡的音容易被刷掉）。轉譜頁的說明在 transcribePage.messages 的 captureBeta。
  */
+// eslint-disable-next-line arpeglow/han-text -- 只剩影片詳細（components/Detail.tsx）還在用；那裡改用文字目錄後刪掉
 export const BETA_NOTE = 'Beta 功能：要播完整首影片才能轉，轉出的音符可能比原曲少。';
 
 /**

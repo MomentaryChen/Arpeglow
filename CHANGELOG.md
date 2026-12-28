@@ -51,6 +51,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Choosing a song is now two rows of sheets**, in the piano library (`/midi`) and on the guitar and ukulele practice page (`/chords`).
+  - **「接著練」 (carry on)** is a pile with the song practised last in front. Its button goes straight to the weakest section or chord change when the practice records name one. Recent songs and the next course lesson are behind it.
+  - **「全部」 (all)** is one strip with every song and lesson, divided by how well known it is, by source or, for guitar and ukulele, by chords and TAB. Index tabs jump to a group and follow the scrolling.
+  - Swipe the rows on a phone or tablet, or press and drag them with the mouse. Previous and next buttons, a trackpad and the arrow keys work too.
+  - 「還沒練」 (not practised), 「練習中」 (learning) and 「熟了」 (known, 85% or better) are worked out from existing practice records. Nothing new is recorded.
+  - Chord sheets, TAB files and lessons can be pinned too. These pins stay on this device (`yt2midi.shelfPins`).
+  - `/midi` no longer opens the most recent song in the background when the library is shown, so just looking at the library no longer changes when a song was last opened.
+  - On `/chords`, 「試聽」 (listen), 「編輯」 (edit) and 「刪除」 (delete) of a chord sheet are behind the 「⋯」 button on its card, and the demo, TAB and drill cards moved below the songs.
+  - `/midi` downloads about 12 kB more (gzipped).
+  - Swiping was tested with simulated touch in Chromium only, not on a real phone or tablet or in Safari.
 - CI does not run for changes to documentation only.
 - **Android releases are kept apart from site releases.** A `mobile-v0.x` tag is published as a pre-release, and no mobile release becomes the repository's "Latest". Its notes list the commits to `mobile/` and `packages/` since the previous mobile tag. The release APK no longer asks for the overlay and old storage permissions.
 - **Pages download less JavaScript.** Sizes are gzipped and include the entry.
