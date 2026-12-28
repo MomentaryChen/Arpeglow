@@ -3,8 +3,18 @@
  * key 只送到使用者選的那一家，不經過本站伺服器，也不寫進 log 或錯誤訊息。
  */
 
+import { getMessages } from '@arpeglow/midi-core/i18n';
+import { aiProvidersMessages } from './aiProviders.messages';
+
 export type ProviderId = 'anthropic' | 'openai' | 'gemini' | 'xai' | 'openrouter' | 'bailian' | 'deepseek';
 
+export type Region = 'us' | 'cn';
+// eslint-disable-next-line arpeglow/han-text -- 固定值，不是顯示的文字
+const PLACE = { us: '美國', cn: '中國大陸' } as const;
+const US = { region: 'us', place: PLACE.us } as const;
+const CN = { region: 'cn', place: PLACE.cn } as const;
+
+/** 顯示用的 label、detail、company、keyHint、note 讀的時候才查目前的語言：在 render 裡讀，不要存起來 */
 export interface Provider {
   id: ProviderId;
   label: string;
@@ -12,7 +22,9 @@ export interface Provider {
   detail?: string;
   /** 營運的公司與所在地；隱私權政策也用這份 */
   company: string;
-  place: '美國' | '中國大陸';
+  region: Region;
+  /** 分組、篩選用的固定值（隱私權政策用它列出各地的服務），不隨語言變。顯示用 placeName() */
+  place: (typeof PLACE)[Region];
   /** 預設模型。Claude 的是試跑評估用的那一個（web/scripts/note-eval/README.md） */
   defaultModel: string;
   /** 模型欄位的建議 */
@@ -30,13 +42,15 @@ export interface Provider {
   keyCheckUrl?: string;
 }
 
+const text = () => getMessages(aiProvidersMessages);
+
 /** 都要能從網頁直接呼叫（CORS）。智譜的 open.bigmodel.cn 與 api.z.ai 不行，所以 GLM 走百煉或 OpenRouter */
 export const PROVIDERS: readonly Provider[] = [
   {
     id: 'anthropic',
     label: 'Claude',
     company: 'Anthropic',
-    place: '美國',
+    ...US,
     defaultModel: 'claude-opus-5-6',
     models: ['claude-opus-5-6', 'claude-sonnet-5-6', 'claude-fable-5-2'],
     keyHint: 'sk-ant-…',
@@ -48,12 +62,14 @@ export const PROVIDERS: readonly Provider[] = [
     label: 'ChatGPT',
     detail: 'OpenAI',
     company: 'OpenAI',
-    place: '美國',
+    ...US,
     defaultModel: 'gpt-6.2-sol',
     models: ['gpt-6.2-sol', 'gpt-6.3-astra', 'gpt-6.1-terra'],
     keyHint: 'sk-…',
     keyUrl: 'https://platform.openai.com/api-keys',
-    note: 'ChatGPT 的訂閱不包含 API 額度，要在 OpenAI 平台另外付費。只有訂閱的話，請改用「複製 prompt」。',
+    get note() {
+      return text().providers.openai.note;
+    },
     endpoint: 'https://api.openai.com/v1/chat/completions',
     limitField: 'max_completion_tokens',
     keyCheckUrl: 'https://api.openai.com/v1/models',
@@ -63,13 +79,17 @@ export const PROVIDERS: readonly Provider[] = [
     label: 'Gemini',
     detail: 'Google',
     company: 'Google',
-    place: '美國',
+    ...US,
     // Carbon 與 Neon 不在免費額度裡，一般的 key 不一定能用
     defaultModel: 'gemini-helium',
     models: ['gemini-helium', 'gemini-4-carbon', 'gemini-4-neon'],
-    keyHint: 'AI Studio 的 key',
+    get keyHint() {
+      return text().providers.gemini.keyHint;
+    },
     keyUrl: 'https://aistudio.google.com/apikey',
-    note: 'gemini-helium 有免費額度；用免費額度時，Google 會拿送出的資料改進產品。gemini-4-carbon、gemini-4-neon 要付費。',
+    get note() {
+      return text().providers.gemini.note;
+    },
     endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
     limitField: 'max_tokens',
   },
@@ -78,7 +98,7 @@ export const PROVIDERS: readonly Provider[] = [
     label: 'Grok',
     detail: 'xAI',
     company: 'xAI',
-    place: '美國',
+    ...US,
     defaultModel: 'grok-4.7',
     models: ['grok-4.7', 'grok-4.6', 'grok-4.3'],
     keyHint: 'xai-…',
@@ -89,9 +109,11 @@ export const PROVIDERS: readonly Provider[] = [
   {
     id: 'openrouter',
     label: 'OpenRouter',
-    detail: '一把 key 用多家模型',
+    get detail() {
+      return text().providers.openrouter.detail;
+    },
     company: 'OpenRouter',
-    place: '美國',
+    ...US,
     defaultModel: 'anthropic/claude-opus-5.6',
     models: ['anthropic/claude-opus-5.6', 'anthropic/claude-sonnet-5.6', 'openai/gpt-6.2-sol', 'google/gemini-4-carbon', 'z-ai/glm-5.4'],
     keyHint: 'sk-or-…',
@@ -101,23 +123,33 @@ export const PROVIDERS: readonly Provider[] = [
   },
   {
     id: 'bailian',
-    label: '阿里雲百煉',
-    detail: '智譜 GLM、通義千問',
-    company: '阿里雲',
-    place: '中國大陸',
+    get label() {
+      return text().providers.bailian.label;
+    },
+    get detail() {
+      return text().providers.bailian.detail;
+    },
+    get company() {
+      return text().providers.bailian.company;
+    },
+    ...CN,
     defaultModel: 'glm-5.2',
     models: ['glm-5.2', 'glm-5.4', 'glm-5.3', 'qwen4-max'],
     keyHint: 'sk-…',
     keyUrl: 'https://bailian.console.aliyun.com/cn-beijing/model/settings/api-key',
-    note: '要用百煉「華北2（北京）」的 key。智譜（Zhipu）自己的 key 在這裡不能用，因為智譜不開放網頁直接呼叫；有智譜帳號的話，請改用「複製 prompt」，貼到智譜清言或其他 AI。',
+    get note() {
+      return text().providers.bailian.note;
+    },
     endpoint: 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',
     limitField: 'max_completion_tokens',
   },
   {
     id: 'deepseek',
     label: 'DeepSeek',
-    company: '深度求索',
-    place: '中國大陸',
+    get company() {
+      return text().providers.deepseek.company;
+    },
+    ...CN,
     defaultModel: 'deepseek-v4-pro',
     models: ['deepseek-v4-pro', 'deepseek-flash'],
     keyHint: 'sk-…',
@@ -128,6 +160,9 @@ export const PROVIDERS: readonly Provider[] = [
 ];
 
 export const providerOf = (id: ProviderId): Provider => PROVIDERS.find((p) => p.id === id)!;
+
+/** 營運的公司所在地（目前的語言） */
+export const placeName = (p: Provider): string => text().places[p.region];
 
 export type AiErrorKind = 'key' | 'model' | 'quota' | 'region' | 'busy' | 'network' | 'cut' | 'refused' | 'empty' | 'other';
 
@@ -142,18 +177,10 @@ export class AiError extends Error {
   }
 }
 
-export const AI_ERROR_TEXT: Record<AiErrorKind, string> = {
-  key: 'API key 不能用，請確認有貼完整、沒有停用',
-  model: '找不到這個模型，或這把 key 不能用它。請確認模型名稱',
-  quota: '這把 key 的額度用完了，或還沒設定付款方式',
-  region: '這個 AI 服務不開放你所在的地區使用，請換一個服務',
-  busy: 'AI 服務忙線或超過使用頻率，請過一下再試',
-  network: '連不上 AI 服務。請檢查網路；公司網路或組織設定也可能擋住瀏覽器直接呼叫，可以改用「複製 prompt」',
-  cut: 'AI 的回覆太長被截斷，請再試一次或換一個模型',
-  refused: 'AI 拒絕回答這一段，請再試一次或換一個模型',
-  empty: 'AI 沒有回任何內容，請再試一次',
-  other: 'AI 服務回報錯誤，請稍後再試',
-};
+export const aiErrorText = (kind: AiErrorKind): string => text().errors[kind];
+
+/** 同 aiErrorText，讀的時候才查目前的語言（和弦譜編輯頁用） */
+export const AI_ERROR_TEXT = new Proxy({} as Readonly<Record<AiErrorKind, string>>, { get: (_, kind) => aiErrorText(kind as AiErrorKind) });
 
 /** 思考與回答合計的上限：回答只有修改清單，很短，其餘留給思考 */
 const MAX_TOKENS = 32_000;

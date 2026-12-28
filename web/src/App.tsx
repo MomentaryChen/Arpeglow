@@ -47,7 +47,7 @@ function lazyPage<T extends ComponentType<any>>(page: () => Promise<{ default: T
 
 // 首頁（鋼琴模式）第一畫面用不到的頁面都另外打包，進到該頁才下載，首頁的入口 JS 才小。
 // 轉譜頁會載入 TensorFlow.js（體積大），只有進到該頁才下載
-const TranscribePage = lazyPage(() => import('./transcribe/TranscribePage'));
+const TranscribePage = lazyPage(() => import('./transcribe/TranscribePage'), 'transcribe/transcribePage');
 const MidiPreviewPage = lazyPage(() => import('./transcribe/MidiPreviewPage'));
 const PracticeLogPage = lazyPage(() => import('./components/PracticeLogPage').then((m) => ({ default: m.PracticeLogPage })));
 const IntroPage = lazyPage(() => import('./components/Intro').then((m) => ({ default: m.IntroPage })));
