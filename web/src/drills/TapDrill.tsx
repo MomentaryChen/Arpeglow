@@ -26,6 +26,7 @@ import { Icon } from '../components/Icon';
 import { useMessages, withMessages } from '../i18n';
 import { getAudioContext } from '../transcribe/audio';
 import { midiHub } from '../transcribe/midiAccess';
+import { withMusicFont } from '../transcribe/musicFont';
 import { useWakeLock } from '../transcribe/useWakeLock';
 import { useStringOpen } from '../ukuleleStrings';
 import { DrillDone, DrillFrame, quickDrill, type BestInfo, type DrillNav } from './drillFrame';
@@ -35,7 +36,7 @@ import { PianoConnect } from './PianoConnect';
 import { tapDrillMessages } from './tapDrill.messages';
 import { looksLikeLatency, playDemo, TapRun } from './tapRun';
 
-const BarStaff = lazy(withMessages(() => import('./BarStaff')));
+const BarStaff = lazy(withMessages(withMusicFont(() => import('./BarStaff'))));
 
 const SPEEDS = [
   { id: 'slow', rate: 0.75 },

@@ -72,6 +72,25 @@ test('第一次打開調音器後，離線重新整理、換到首頁都能用�
   await expect(heading).toBeVisible();
 });
 
+test('開過有譜的頁面後，離線重新整理還畫得出來：音樂字型也存了', async ({ page, context }) => {
+  await page.addInitScript(() => localStorage.setItem('yt2midi.instrument', 'piano'));
+  await openControlled(page, '/drills?d=notes&l=treble');
+  const staff = page.locator('.note-staff .vf-notehead text');
+  await page.getByTestId('drill-start').click();
+  await expect(staff).toBeAttached();
+  const loaded = await page.evaluate(() =>
+    performance.getEntriesByType('resource').map((e) => new URL(e.name).pathname).filter((p) => p.startsWith('/assets/')),
+  );
+  expect(loaded.filter((p) => /\/bravura-.*\.woff2$/.test(p))).toHaveLength(1);
+  await expect.poll(() => cached(page), { timeout: 15_000 }).toEqual(expect.arrayContaining(['/', ...loaded]));
+
+  await context.setOffline(true);
+  await page.reload();
+  await page.getByTestId('drill-start').click();
+  await expect(staff).toBeAttached();
+  expect(await page.evaluate(() => [...document.fonts].filter((f) => f.family === 'Bravura').map((f) => f.status))).toEqual(['loaded']);
+});
+
 test('音色用過就存下來，離線拿得到；/api 離線時照樣失敗', async ({ page, context }) => {
   await openControlled(page, '/');
   const get = (url: string) => page.evaluate((u) => fetch(u).then((r) => r.status, () => 'failed'), url);

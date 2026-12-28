@@ -57,18 +57,18 @@ function buildMeasure(m: Measure, fifths: number): Built {
         keys: rest ? [staff === 'treble' ? 'b/4' : 'd/3'] : ev.pitches.map((p) => vexKey(p, fifths)),
         duration: d.code + (rest ? 'r' : ''),
         dots: d.dots,
-        auto_stem: true,
-        align_center: ev.wholeRest,
+        autoStem: true,
+        alignCenter: ev.wholeRest,
       });
       if (d.dots) Dot.buildAndAttach([note], { all: true });
       drawn.push({ ev, note, staff });
       return note;
     });
-    const voice = new Voice({ num_beats: m.num, beat_value: m.den }).setMode(Voice.Mode.SOFT).addTickables(notes);
+    const voice = new Voice({ numBeats: m.num, beatValue: m.den }).setMode(Voice.Mode.SOFT).addTickables(notes);
     Accidental.applyAccidentals([voice], keySpec(fifths));
     const bs = Beam.generateBeams(notes, { groups: Beam.getDefaultBeamGroups(`${m.num}/${m.den}`) });
     // 預設的符槓可以很斜（跟著音高大幅上下），放平一點比較好讀
-    for (const b of bs) Object.assign(b.render_options, { max_slope: 0.1, min_slope: -0.1 });
+    for (const b of bs) Object.assign(b.renderOptions, { maxSlope: 0.1, minSlope: -0.1 });
     beams.push(...bs);
     if (staff === 'treble') trebleBeams = beams.length;
     return voice;
@@ -148,6 +148,7 @@ function render(host: HTMLDivElement, measures: Measure[], timing: Timing, width
 
   const renderer = new Renderer(host, Renderer.Backends.SVG);
   renderer.resize(width, height);
+  host.style.width = ''; // VexFlow 5 的 resize 會把外層也寫死成這個寬度，列印時就不會縮成紙的寬度
   const ctx = renderer.getContext();
   /** 接下來畫的東西用什麼顏色（淺色主題不動，用預設的黑） */
   const pen = (color: string | undefined) => {
@@ -155,7 +156,6 @@ function render(host: HTMLDivElement, measures: Measure[], timing: Timing, width
     ctx.setFillStyle(color);
     ctx.setStrokeStyle(color);
   };
-  const staveOpts = ink ? { fill_style: ink.line } : undefined;
   pen(ink?.ink);
   if (title) {
     ctx.save();
@@ -189,9 +189,12 @@ function render(host: HTMLDivElement, measures: Measure[], timing: Timing, width
       const first = i === sys.from;
       let w = minW[i] * scale + (m.showMeter && !first ? meterW : 0);
       if (first) w += prefixW(m.showMeter);
-      const ts = new Stave(x, y, w, staveOpts);
-      const bs = new Stave(x, y + BASS_OFFSET, w, staveOpts);
-      if (ink) for (const st of [ts, bs]) st.setDefaultLedgerLineStyle({ strokeStyle: ink.ledger, lineWidth: 1.4 });
+      const ts = new Stave(x, y, w);
+      const bs = new Stave(x, y + BASS_OFFSET, w);
+      for (const st of [ts, bs]) {
+        if (ink) st.setStyle({ strokeStyle: ink.line });
+        st.setDefaultLedgerLineStyle({ strokeStyle: ink?.ledger ?? '#444', lineWidth: 1.4 });
+      }
       pen(ink?.ink);
       if (first) {
         ts.addClef('treble').addKeySignature(key);
@@ -203,8 +206,8 @@ function render(host: HTMLDivElement, measures: Measure[], timing: Timing, width
         bs.addTimeSignature(`${m.num}/${m.den}`);
       }
       if (i === 0) ts.setTempo({ duration: 'q', bpm: Math.round(timing.tempos[0].bpm) }, -12);
-      ts.setContext(ctx).draw();
-      bs.setContext(ctx).draw();
+      ts.setContext(ctx).drawWithStyle();
+      bs.setContext(ctx).drawWithStyle();
       if (first) {
         new StaveConnector(ts, bs).setType('brace').setContext(ctx).draw();
         new StaveConnector(ts, bs).setType('singleLeft').setContext(ctx).draw();
@@ -248,14 +251,14 @@ function render(host: HTMLDivElement, measures: Measure[], timing: Timing, width
       const c = list[i + 1];
       if (!a.ev.tie || c.ev.pitches.length === 0) continue;
       const idx = a.ev.pitches.map((p, k) => [k, c.ev.pitches.indexOf(p)]).filter(([, k2]) => k2 >= 0);
-      const first_indices = idx.map(([k]) => k);
-      const last_indices = idx.map(([, k2]) => k2);
-      if (!first_indices.length) continue;
+      const firstIndexes = idx.map(([k]) => k);
+      const lastIndexes = idx.map(([, k2]) => k2);
+      if (!firstIndexes.length) continue;
       if (a.system === c.system) {
-        new StaveTie({ first_note: a.note, last_note: c.note, first_indices, last_indices }).setContext(ctx).draw();
+        new StaveTie({ firstNote: a.note, lastNote: c.note, firstIndexes, lastIndexes }).setContext(ctx).draw();
       } else {
-        new StaveTie({ first_note: a.note, last_note: null, first_indices, last_indices: first_indices }).setContext(ctx).draw();
-        new StaveTie({ first_note: null, last_note: c.note, first_indices: last_indices, last_indices }).setContext(ctx).draw();
+        new StaveTie({ firstNote: a.note, lastNote: null, firstIndexes, lastIndexes: firstIndexes }).setContext(ctx).draw();
+        new StaveTie({ firstNote: null, lastNote: c.note, firstIndexes: lastIndexes, lastIndexes }).setContext(ctx).draw();
       }
     }
   }

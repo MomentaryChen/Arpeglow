@@ -731,20 +731,23 @@ button.ghost { min-height: 44px; padding: 4px 12px; border: 1px solid var(--bord
 .staff-lines div { position: absolute; left: 0; right: 0; height: 1px; }
 .staff-view .roll-scroll { position: relative; }
 .staff-svg svg, .staff-clefs svg { display: block; pointer-events: none; }
-.staff-svg .on path, .staff-svg .on rect { fill: var(--staff-on); stroke: var(--staff-on); }
+/* VexFlow 的符頭、符尾、休止符、升降記號、附點是字型的 <text>，符桿和加線是 <path>：變色兩種都要。
+   填色的圖形本身沒有描邊，變色（和列印）時才由 CSS 加一點點；不寫的話會用 SVG 根節點的 1px，看起來變粗 */
+.staff-svg [stroke='none'], .score-paper svg [stroke='none'] { stroke-width: 0.3px; }
+.staff-svg .on path, .staff-svg .on rect, .staff-svg .on :where(.vf-notehead, .vf-flag) text { fill: var(--staff-on); stroke: var(--staff-on); }
 .staff-svg .on { filter: var(--staff-glow, none); }
-.staff-svg .past path, .staff-svg .past rect { fill: var(--staff-past); stroke: var(--staff-past); }
+.staff-svg .past path, .staff-svg .past rect, .staff-svg .past :where(.vf-notehead, .vf-flag) text { fill: var(--staff-past); stroke: var(--staff-past); }
 .staff-svg .on .vf-staff-finger text { fill: var(--staff-on); }
 .staff-svg .past .vf-staff-finger text { fill: var(--staff-past); }
 /* 跟彈回饋：停著等的那一組維持原色、彈對的符頭一個一個變綠、這一輪彈過的符頭留淡綠；光圈、音名、幽靈符頭在 .staff-feedback */
 .staff-svg .cur { filter: var(--staff-cur, none); }
-.staff-svg .vf-notehead.hd-hit path { fill: var(--staff-hit); stroke: var(--staff-hit); }
-.staff-svg .past .vf-notehead.hd-played path { fill: var(--staff-played); stroke: var(--staff-played); }
+.staff-svg .vf-notehead.hd-hit text { fill: var(--staff-hit); stroke: var(--staff-hit); }
+.staff-svg .past .vf-notehead.hd-played text { fill: var(--staff-played); stroke: var(--staff-played); }
 /* 節奏模式：一組判完，符頭短暫染成判定的顏色（和練習列的 .rhythm-dot 同一套：準綠、早藍、晚橘、漏彈紅） */
-.staff-svg .vf-notehead.hd-v-onTime path { fill: #22c55e; stroke: #22c55e; }
-.staff-svg .vf-notehead.hd-v-early path { fill: #3b82f6; stroke: #3b82f6; }
-.staff-svg .vf-notehead.hd-v-late path { fill: #f59e0b; stroke: #f59e0b; }
-.staff-svg .vf-notehead.hd-v-missed path { fill: var(--danger-solid); stroke: var(--danger-solid); }
+.staff-svg .vf-notehead.hd-v-onTime text { fill: #22c55e; stroke: #22c55e; }
+.staff-svg .vf-notehead.hd-v-early text { fill: #3b82f6; stroke: #3b82f6; }
+.staff-svg .vf-notehead.hd-v-late text { fill: #f59e0b; stroke: #f59e0b; }
+.staff-svg .vf-notehead.hd-v-missed text { fill: var(--danger-solid); stroke: var(--danger-solid); }
 .staff-feedback { position: absolute; top: 0; overflow: visible; pointer-events: none; }
 .staff-feedback text { font-family: system-ui, sans-serif; font-weight: 700; stroke-width: 3px; paint-order: stroke; stroke-linejoin: round; }
 .staff-pulse { animation: staff-pulse 1.1s ease-in-out infinite; }
@@ -1128,11 +1131,11 @@ body:has(.preview.stage-full) { overflow: hidden; }
 /* 點擊、hover 只看座標，譜面的 SVG 不參與命中測試：播放時瀏覽器每格都會替停著的滑鼠重新判斷指到哪，
    上千個音符的 SVG 每次都要算一遍，會讓全譜播放掉格 */
 .score-paper svg { display: block; pointer-events: none; }
-.score-paper .on path, .score-paper .on rect { fill: #16a34a; stroke: #16a34a; }
+.score-paper .on path, .score-paper .on rect, .score-paper .on text { fill: #16a34a; stroke: #16a34a; }
 .score-cursor { position: absolute; left: 0; top: 0; width: 14px; background: rgba(106, 70, 245, 0.18); border: 1px solid rgba(106, 70, 245, 0.45); pointer-events: none; transition: transform 0.06s linear; will-change: transform; }
 /* 深色主題：深色的紙，墨色由 FullScore.tsx 畫（和五線譜檢視同一套顏色） */
 :root[data-theme='dark'] .score-paper { background: linear-gradient(to bottom, #0b0d15, #12162a); color: #dfe3f2; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 2px 18px rgba(0, 0, 0, 0.5); }
-:root[data-theme='dark'] .score-paper .on path, :root[data-theme='dark'] .score-paper .on rect { fill: #86efac; stroke: #86efac; }
+:root[data-theme='dark'] .score-paper .on path, :root[data-theme='dark'] .score-paper .on rect, :root[data-theme='dark'] .score-paper .on text { fill: #86efac; stroke: #86efac; }
 :root[data-theme='dark'] .score-paper .on { filter: drop-shadow(0 0 5px rgba(74, 222, 128, 0.95)); }
 :root[data-theme='dark'] .score-cursor { background: rgba(74, 222, 128, 0.14); border-color: rgba(74, 222, 128, 0.55); box-shadow: 0 0 12px rgba(74, 222, 128, 0.35); }
 :root[data-theme='dark'] .score-hover { border-color: rgba(134, 239, 172, 0.6); }

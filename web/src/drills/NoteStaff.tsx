@@ -29,14 +29,15 @@ export default function NoteStaff({ item, staves, state }: { item: NoteItem; sta
     const H = grand ? 226 : 128;
     const renderer = new Renderer(el, Renderer.Backends.SVG);
     renderer.resize(W, H);
+    el.style.width = ''; // VexFlow 5 的 resize 會把外層也寫死成這個寬度，大小要照 CSS
     const ctx = renderer.getContext();
     ctx.setFillStyle(ink);
     ctx.setStrokeStyle(ink);
     const drawn = new Map<DrillStaff, Stave>();
     for (const clef of staves) {
-      const stave = new Stave(LEFT, grand && clef === 'bass' ? BASS_Y : TREBLE_Y, W - LEFT - 6, { fill_style: v('rule') });
+      const stave = new Stave(LEFT, grand && clef === 'bass' ? BASS_Y : TREBLE_Y, W - LEFT - 6).setStyle({ strokeStyle: v('rule') });
       stave.setDefaultLedgerLineStyle({ strokeStyle: color, lineWidth: 1.4 });
-      stave.addClef(clef).setContext(ctx).draw();
+      stave.addClef(clef).setContext(ctx).drawWithStyle();
       drawn.set(clef, stave);
     }
     const [top, bottom] = [drawn.get('treble'), drawn.get('bass')];
@@ -51,7 +52,7 @@ export default function NoteStaff({ item, staves, state }: { item: NoteItem; sta
     const acc = item.key.split('/')[0].slice(1);
     if (acc) note.addModifier(new Accidental(acc));
     note.setStyle({ fillStyle: color, strokeStyle: color });
-    const voice = new Voice({ num_beats: 4, beat_value: 4 }).addTickables([note]);
+    const voice = new Voice({ numBeats: 4, beatValue: 4 }).addTickables([note]);
     new Formatter().joinVoices([voice]).format([voice], 70);
     voice.draw(ctx, stave);
     const svg = el.querySelector('svg');

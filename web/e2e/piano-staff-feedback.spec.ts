@@ -58,8 +58,8 @@ test('五線譜跟彈回饋：彈一半的和弦逐個符頭變綠、錯音畫�
   await expect(pending(page)).toHaveAttribute('data-pitch', '48');
   const hit = page.locator('.staff-svg .vf-notehead.hd-hit');
   await expect(hit).toHaveCount(1);
-  await expect.poll(() => hit.locator('path').first().evaluate((el) => getComputedStyle(el).fill)).toBe('rgb(116, 214, 154)');
-  const waitingHead = page.locator('.staff-svg .vf-notehead.hd-pending path').first();
+  await expect.poll(() => hit.locator('text').first().evaluate((el) => getComputedStyle(el).fill)).toBe('rgb(116, 214, 154)');
+  const waitingHead = page.locator('.staff-svg .vf-notehead.hd-pending text').first();
   expect(await waitingHead.evaluate((el) => getComputedStyle(el).fill)).not.toBe('rgb(116, 214, 154)');
 
   // 按住錯的鍵（D4，這一組沒有）：高音譜出現紅色的幽靈符頭，放開就消失
@@ -84,7 +84,7 @@ test('五線譜跟彈回饋：彈一半的和弦逐個符頭變綠、錯音畫�
   expect(Math.abs((await centerY(pending(page).locator('.staff-pulse'))) - ghostY)).toBeLessThan(2);
   // C3 還在響（綠），C4 已經過了：留淡綠
   await expect(page.locator('.staff-svg .vf-notehead.hd-played')).toHaveCount(2);
-  const trace = page.locator('.staff-svg .past .vf-notehead.hd-played path').first();
+  const trace = page.locator('.staff-svg .past .vf-notehead.hd-played text').first();
   await expect.poll(() => trace.evaluate((el) => getComputedStyle(el).fill)).toBe('rgba(116, 214, 154, 0.6)');
   await expect(page.locator('.staff-svg .vf-notehead.hd-hit')).toHaveCount(0);
 });

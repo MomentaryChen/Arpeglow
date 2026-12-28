@@ -203,6 +203,7 @@ function renderStrip(
 
   const renderer = new Renderer(host, Renderer.Backends.SVG);
   renderer.resize(width, layout.height);
+  host.style.width = ''; // VexFlow 5 的 resize 會把外層也寫死成這個寬度，拿掉，版面才照 CSS
   const ctx = renderer.getContext();
   ctx.scale(S, S);
   ctx.setFillStyle(c.ink);
@@ -210,8 +211,8 @@ function renderStrip(
 
   const staveW = width / S;
   const staves = {
-    treble: new Stave(0, layout.trebleY, staveW, { left_bar: false, right_bar: false, fill_style: c.line }),
-    bass: new Stave(0, layout.bassY, staveW, { left_bar: false, right_bar: false, fill_style: c.line }),
+    treble: new Stave(0, layout.trebleY, staveW, { leftBar: false, rightBar: false }),
+    bass: new Stave(0, layout.bassY, staveW, { leftBar: false, rightBar: false }),
   };
   // 五線本身由元件底下那層 .staff-lines 畫（橫跨整個可視寬度，譜的開頭前、結尾後也有線），這裡只用 Stave 定位音高
   for (const st of Object.values(staves)) st.setDefaultLedgerLineStyle({ strokeStyle: c.ledger, lineWidth: 1.4 });
@@ -254,19 +255,19 @@ function renderStrip(
           keys: rest ? [staff === 'treble' ? 'b/4' : 'd/3'] : ev.pitches.map((p) => vexKey(p, timing.fifths)),
           duration: d.code + (rest ? 'r' : ''),
           dots: d.dots,
-          auto_stem: true,
+          autoStem: true,
         });
         if (d.dots) Dot.buildAndAttach([note], { all: true });
         return { ev, note };
       });
-      const voice = new Voice({ num_beats: m.num, beat_value: m.den }).setMode(Voice.Mode.SOFT).addTickables(list.map((x) => x.note));
+      const voice = new Voice({ numBeats: m.num, beatValue: m.den }).setMode(Voice.Mode.SOFT).addTickables(list.map((x) => x.note));
       Accidental.applyAccidentals([voice], key);
       const beams = Beam.generateBeams(
         list.map((x) => x.note),
         { groups: Beam.getDefaultBeamGroups(`${m.num}/${m.den}`) },
       );
       // 預設的符槓可以很斜（跟著音高大幅上下），放平一點比較好讀
-      for (const b of beams) Object.assign(b.render_options, { max_slope: 0.1, min_slope: -0.1 });
+      for (const b of beams) Object.assign(b.renderOptions, { maxSlope: 0.1, minSlope: -0.1 });
 
       for (const { ev, note } of list) {
         note.setStave(stave).setContext(ctx);
@@ -302,7 +303,7 @@ function renderStrip(
       const idx = a.ev.pitches.map((p, k) => [k, b.ev.pitches.indexOf(p)]).filter(([, k2]) => k2 >= 0);
       if (!idx.length) continue;
       continued.add(b.note);
-      new StaveTie({ first_note: a.note, last_note: b.note, first_indices: idx.map(([k]) => k), last_indices: idx.map(([, k2]) => k2) })
+      new StaveTie({ firstNote: a.note, lastNote: b.note, firstIndexes: idx.map(([k]) => k), lastIndexes: idx.map(([, k2]) => k2) })
         .setContext(ctx)
         .draw();
     }
@@ -500,10 +501,11 @@ function renderClefs(host: HTMLDivElement, timing: Timing, c: Colors, layout: St
   const key = keySpec(timing.fifths);
   const meter = timing.meters[0];
   const make = (y: number, clef: string) =>
-    new Stave(4, y, 400, { right_bar: false, fill_style: c.line }).addClef(clef).addKeySignature(key).addTimeSignature(`${meter.num}/${meter.den}`);
+    new Stave(4, y, 400, { rightBar: false }).setStyle({ strokeStyle: c.line }).addClef(clef).addKeySignature(key).addTimeSignature(`${meter.num}/${meter.den}`);
   const w = Math.ceil(Math.max(make(layout.trebleY, 'treble').getNoteStartX(), make(layout.bassY, 'bass').getNoteStartX()) + 8);
   const renderer = new Renderer(host, Renderer.Backends.SVG);
   renderer.resize(Math.ceil(w * S), layout.height);
+  host.style.width = '';
   const ctx = renderer.getContext();
   ctx.scale(S, S);
   ctx.setFillStyle(c.ink);
@@ -511,7 +513,7 @@ function renderClefs(host: HTMLDivElement, timing: Timing, c: Colors, layout: St
   for (const [y, clef] of [[layout.trebleY, 'treble'], [layout.bassY, 'bass']] as const) {
     const st = make(y, clef);
     st.setWidth(w - 4);
-    st.setContext(ctx).draw();
+    st.setContext(ctx).drawWithStyle();
   }
   ctx.save();
   ctx.setFillStyle(c.bar);

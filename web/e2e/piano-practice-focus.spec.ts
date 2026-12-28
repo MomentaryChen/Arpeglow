@@ -74,13 +74,14 @@ async function headsOnGrid(page: Page, root: string) {
     });
     const gap = (lines[4] - lines[0]) / 4;
     const tops = [lines[0], lines[5]];
-    const heads = [...el.querySelectorAll('.staff-svg .vf-notehead')]
-      .map((h) => h.getBoundingClientRect())
-      // 只看一般符頭（高度約一個線距），不看全音符、升降記號之類大小不同的圖形
-      .filter((r) => r.width > 0 && r.left > view.left + view.width * 0.2 && r.right < view.right && Math.abs(r.height - gap) < gap * 0.35);
+    // 符頭是音樂字型的字，外框是整個字型的行高，不是符頭的高度：看字的基準點，Bravura 的符頭基準點就在垂直中心。
+    // 只看一般符頭（SMuFL 的 U+E0A3 二分、U+E0A4 實心），不看休止符、升降記號
+    const heads = [...el.querySelectorAll<SVGTextElement>('.staff-svg .vf-notehead text')]
+      .filter((t) => /[\uE0A3\uE0A4]/.test(t.textContent ?? ''))
+      .map((t) => t.getStartPositionOfChar(0).matrixTransform(t.getScreenCTM()!))
+      .filter((p) => p.x > view.left + view.width * 0.2 && p.x < view.right - gap * 1.5);
     let worst = 0;
-    for (const r of heads) {
-      const cy = r.top + r.height / 2;
+    for (const { y: cy } of heads) {
       const top = Math.abs(cy - tops[0]) < Math.abs(cy - tops[1] - 2 * gap) ? tops[0] : tops[1];
       const steps = (cy - top) / (gap / 2);
       worst = Math.max(worst, Math.abs(steps - Math.round(steps)) * (gap / 2));
@@ -111,10 +112,11 @@ test.describe('桌機 1440×900', () => {
       const view = el.querySelector('.staff-view')!.getBoundingClientRect();
       const cursor = el.querySelector('.staff-cursor')!.getBoundingClientRect();
       const mid = (el.querySelectorAll('.staff-lines > div')[4].getBoundingClientRect().top + el.querySelectorAll('.staff-lines > div')[5].getBoundingClientRect().top) / 2;
-      const xs = [...el.querySelectorAll('.staff-svg .vf-notehead')]
-        .map((h) => h.getBoundingClientRect())
-        .filter((r) => r.width > 0 && r.top < mid && r.left > cursor.left - 40)
-        .map((r) => r.left + r.width / 2)
+      // 位置看字的基準點（見 headsOnGrid）；這裡只用到兩個符頭的距離
+      const xs = [...el.querySelectorAll<SVGTextElement>('.staff-svg .vf-notehead text')]
+        .map((t) => t.getStartPositionOfChar(0).matrixTransform(t.getScreenCTM()!))
+        .filter((p) => p.y < mid && p.x > cursor.left - 40)
+        .map((p) => p.x)
         .sort((a, b) => a - b);
       return (view.right - cursor.left) / (xs[1] - xs[0]);
     });
