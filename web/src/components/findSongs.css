@@ -18,5 +18,7 @@
   .find-again { margin-bottom: 16px; }
 }
 
+/* 按鈕的字比較長時換行，不超出卡片（各系統字型寬度不同） */
+.no-links .btn { white-space: normal; max-width: 100%; }
 /* 英文的標記比較長：手機上放不下時換行，不把卡片撐寬 */
 .find-songs .card .badge { white-space: normal; text-align: left; }
