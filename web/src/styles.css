@@ -733,7 +733,7 @@ button.ghost { min-height: 44px; padding: 4px 12px; border: 1px solid var(--bord
 .staff-svg svg, .staff-clefs svg { display: block; pointer-events: none; }
 /* VexFlow 的符頭、符尾、休止符、升降記號、附點是字型的 <text>，符桿和加線是 <path>：變色兩種都要。
    填色的圖形本身沒有描邊，變色（和列印）時才由 CSS 加一點點；不寫的話會用 SVG 根節點的 1px，看起來變粗 */
-.staff-svg [stroke='none'], .score-paper svg [stroke='none'] { stroke-width: 0.3px; }
+.staff-svg [stroke='none'], .score-paper svg [stroke='none'], .staff-svg rect[class^='staff-ribbon'] { stroke-width: 0.3px; }
 .staff-svg .on path, .staff-svg .on rect, .staff-svg .on :where(.vf-notehead, .vf-flag) text { fill: var(--staff-on); stroke: var(--staff-on); }
 .staff-svg .on { filter: var(--staff-glow, none); }
 .staff-svg .past path, .staff-svg .past rect, .staff-svg .past :where(.vf-notehead, .vf-flag) text { fill: var(--staff-past); stroke: var(--staff-past); }
