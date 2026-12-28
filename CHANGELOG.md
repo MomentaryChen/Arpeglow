@@ -8,11 +8,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **English interface, first part (not switched on yet).** The header, footer, instrument switcher and tuner are translated; the other pages follow in later changes. Until then everyone sees the site in Traditional Chinese, whatever the browser's language, and only `?lang=en` in an address shows English, until the tab is closed.
-  - `LOCALE_ROLLOUT` in `web/src/i18n/rollout.ts` switches it on: a first visit then follows the browser's language, and a language menu in the footer changes it without reloading the page and stores the choice (`yt2midi.locale`).
-  - Dates and numbers follow the interface language, in the parts that already share `web/src/format.ts`. English dates spell the month (7 Dec 2026).
-  - Chinese visitors download no English text. The entry grows by 1.1 kB (gzipped), within its unchanged 90 kB budget. Pages within about 2 kB of their budget get about 5% of room: `/midi` 264 → 290 kB, `/midi` with the staff 414 → 452, `/tab` 266 → 280, `/find` 106 → 110, `/transcribe` 125 → 130, `/chords/play` 165 → 172, and in `/drills` note reading 253 → 264 and piano rhythm tapping 273 → 285. The notice about pages of another instrument, the fallback instrument menu and the 「換一首」 (change song) list of chord play-along are now downloaded separately.
-  - Text is kept in typed message catalogs, and adding a language only adds files. The conventions, the check for untranslated text and the terms are in `docs/i18n.md` and `docs/i18n-glossary.md`. `pnpm lint` counts the text that still has to move.
+- **English for the whole website, the admin console and the mobile app (not switched on yet).** Every page, message and accessibility label has an English translation. It has not been reviewed, so everyone still sees Traditional Chinese, whatever the language of the browser or device.
+  - **Preview:** `?lang=en` in an address shows the website in English until the tab is closed. Development builds of the mobile app have a language picker at the bottom of the home screens.
+  - **Two switches**, both named `LOCALE_ROLLOUT`: `web/src/i18n/rollout.ts` and `mobile/src/i18n/rollout.ts`. Once one is on, a first visit follows the browser's or device's language, and a language menu (in the footer, or on the app's home screens) changes it without a reload and stores the choice (`yt2midi.locale`, `arpeglow.locale`).
+  - The English terms, privacy policy and about page say that they are translations and that the Traditional Chinese version prevails. No lawyer has checked them.
+  - The starter courses are translated too: titles, descriptions, sources and section names. Practice scores of a lesson are the same in both languages.
+  - AI correction asks the AI to write its reasons in the language of the interface.
+  - Dates and numbers follow the interface language. English dates spell the month (7 Dec 2026).
+  - Still Chinese: song titles and lyrics (including the demo sheet 〈小星星〉), the page description shown by search engines and link previews, the iOS microphone permission text, and the demo clips on the introduction page.
+  - Chinese visitors download no English text. The entry grows by 1.2 kB (gzipped), within its unchanged 90 kB budget. Page budgets went up to give about 5% of room: `/midi` 264 → 290 kB, `/midi` with the staff 414 → 452, `/tab` 266 → 280, `/find` 106 → 110, `/transcribe` 125 → 130, `/chords/play` 165 → 172, and in `/drills` note reading 253 → 264 and piano rhythm tapping 273 → 285. The notice about pages of another instrument, the fallback instrument menu, the 「換一首」 (change song) list of chord play-along and the texts of server errors are now downloaded only when needed.
+  - Text is kept in typed message catalogs, and adding a language mostly adds files. `docs/i18n.md` has the conventions, the check for untranslated text and what to do before switching on; `docs/i18n-glossary.md` has the terms and the open questions.
+- **Server errors carry a more specific code and its values.** Next to `error` and the Chinese `message`, which do not change, responses can have `detail` (such as `RATE_LIMITED_SEARCH`, `YOUTUBE_QUOTA_EXCEEDED` or `SETTING_OUT_OF_RANGE`) and `params` (such as `min` and `max`). The website and the admin console use them to show errors in the language of the interface. Link warnings have them too. The table is in `docs/i18n.md`.
 - **Starter courses: 「入門課程」, a graded path of built-in songs for each instrument.** Ten piano lessons (right hand, left hand, then both), eight for guitar (five strumming, three TAB melodies) and seven for ukulele (five sing-and-strum, two TAB melodies). They are listed in order in the piano library (`/midi`) and on the guitar and ukulele practice page (`/chords`), with the finished lessons and the next one marked. No lesson is locked.
   - Lessons open in the normal practice pages (`/midi?lesson=<id>`, `/tab?lesson=<id>`, `/chords/play?lesson=<id>`), so wait and rhythm modes, looping, fingering and practice scores work as with any song.
   - A lesson is done after one judged run from start to finish: 80% accuracy in wait mode, 70% on time in rhythm mode, or 60% of chord changes on time with the microphone. Any speed counts. Piano runs with the on-screen or computer keyboard are trials and do not count.
@@ -62,6 +68,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `/midi` downloads about 12 kB more (gzipped).
   - Swiping was tested with simulated touch in Chromium only, not on a real phone or tablet or in Safari.
 - CI does not run for changes to documentation only.
+- **Chinese interface text outside a message catalog is now a lint error**, so it fails CI (`arpeglow/han-text`). `pnpm lint:i18n <path>` checks one path.
+- The audit log of the admin console has names for the account actions (look up, remove items, lift a takedown, close) and for more sign-in reasons, and the action filter lists them.
 - **Android releases are kept apart from site releases.** A `mobile-v0.x` tag is published as a pre-release, and no mobile release becomes the repository's "Latest". Its notes list the commits to `mobile/` and `packages/` since the previous mobile tag. The release APK no longer asks for the overlay and old storage permissions.
 - **Pages download less JavaScript.** Sizes are gzipped and include the entry.
   - `/transcribe` needs 118 kB instead of 260 kB before a transcription starts. It used to load the whole practice screen for one time-formatting function. The player and the MIDI writer now load together with the model, and the AI correction when 「修正」 (fix) is opened.
@@ -71,6 +79,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Layouts that broke on narrow screens**, found while checking the longer English text. These also affect the Chinese site:
+  - The admin console no longer scrolls sideways under 900 px, or when an error lists long item ids.
+  - The sign-in menu opens just below its button on phones. When the top bar took two lines, the menu covered the button and a second tap could not close it.
+  - Messages about sign-in and sync use the width they need on phones instead of half the screen.
+  - Badges on search results, the hand selector of a song's history, and buttons in the piano input chooser and the pause menu wrap instead of running out of their box. The progress curve no longer widens the page while it loads.
+  - The timing word on the chord play-along stage is no longer cut off at the right edge.
+- The introduction for guitar and ukulele names the 「接著練」 (carry on) section by its current name.
 - **Choosing a song on a phone (`/midi`, `/chords`): the bar at the bottom no longer covers the cards.** On a 375×812 screen the first card of 「全部」 (all) is now fully visible when the page opens. On shorter phones, tapping an index tab or moving to a card with the keyboard scrolls it clear of the bar. In English, the controls that divide the row stay on one line with its title. Tablets and computers keep their layout.
 - **TAB lessons of the starter course carry on at a section.** 「接著練」 (carry on) names the weakest section or the next one of a TAB lesson and opens `/tab` with it set to loop, as it already did for other songs. `/tab?lesson=<id>` accepts `section`, `part` and `mode`.
 - The chords on a song card are no longer cut off when a lesson has a long title (guitar, 「流浪的異鄉人 Wayfaring Stranger」).
