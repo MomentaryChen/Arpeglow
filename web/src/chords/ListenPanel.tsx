@@ -3,7 +3,9 @@
  * 麥克風的開關、說明與測試在準備卡；準 / 早 / 晚 / 漏掉的標示在練習舞台上（TimingBadge），統計在舞台下面那一行（ListenTally）。
  */
 import { useMemo } from 'react';
-import { CALIBRATION, TOLERANCE_LABEL, TOLERANCE_MS, type ToleranceId } from './listenTiming';
+import { rich, useMessages } from '../i18n';
+import { listenPanelMessages } from './listenPanel.messages';
+import { CALIBRATION, TOLERANCE_MS, type ToleranceId } from './listenTiming';
 import { VerdictMark } from './marks';
 import type { LastVerdict, PracticeListen } from './practiceListen';
 
@@ -23,9 +25,11 @@ export function ListenSettings({
   onHeadphones: (v: boolean) => void;
   onTolerance: (v: ToleranceId) => void;
 }) {
+  const t = useMessages(listenPanelMessages);
   const starting = listen.status === 'starting';
   const { calib, calibration } = listen;
   const running = calib.phase === 'running';
+  const strong = (text: string) => <strong>{text}</strong>;
 
   return (
     <div className="cp-listen" data-testid="cp-listen-panel" data-mic={listen.status}>
@@ -39,21 +43,21 @@ export function ListenSettings({
         >
           <span className="cp-toggle-box" aria-hidden />
           <span className="cp-toggle-text">
-            我戴著耳機
-            <small>{headphones ? '和弦聲照常播放' : chordSoundWanted ? '沒戴耳機：聽的時候先關掉和弦聲' : '建議戴耳機'}</small>
+            {t.headphones}
+            <small>{headphones ? t.headphonesOn : chordSoundWanted ? t.headphonesMuted : t.headphonesAdvice}</small>
           </span>
         </button>
         <label className="cp-field">
-          <span className="cp-field-label">判斷標準</span>
+          <span className="cp-field-label">{t.tolerance}</span>
           <select
             className="cp-select"
             value={tolerance}
             onChange={(e) => onTolerance(e.target.value as ToleranceId)}
             data-testid="cp-tolerance"
           >
-            {(['loose', 'normal', 'strict'] as const).map((t) => (
-              <option key={t} value={t}>
-                {TOLERANCE_LABEL[t]}（±{TOLERANCE_MS[t]} ms）
+            {(['loose', 'normal', 'strict'] as const).map((id) => (
+              <option key={id} value={id}>
+                {t.toleranceOption(id, TOLERANCE_MS[id])}
               </option>
             ))}
           </select>
@@ -61,33 +65,36 @@ export function ListenSettings({
       </div>
       {!headphones && (
         <p className="cp-listen-note" data-testid="cp-bleed-note">
-          喇叭放的和弦聲會被麥克風當成你在刷，所以沒戴耳機時，聽你彈的期間先關掉和弦聲；節拍器換成比較高的「嗶」，麥克風會自動忽略它。
+          {t.bleedNote}
         </p>
       )}
       {listen.stoppedInBackground && listen.status === 'off' && (
         <p className="cp-listen-note" role="note">
-          切到別的分頁或 App 時已經關掉麥克風，要繼續請再按一次「開啟麥克風」。
+          {t.stoppedInBackground}
         </p>
       )}
 
       <div className="cp-calib" data-testid="cp-calib">
         {running ? (
           <div className="cp-calib-run" role="status" aria-live="polite">
-            <strong>校準中</strong>：
-            {calib.step <= calib.lead
-              ? `先聽 ${calib.lead} 下抓速度（${calib.step} / ${calib.lead}）`
-              : `跟著嗶聲刷下去（${calib.step - calib.lead} / ${calib.count}）`}
-            <span className="cp-calib-heard">聽到 {calib.heard} 下</span>
+            <span>
+              {rich(
+                calib.step <= calib.lead
+                  ? t.calibratingLead(strong, calib.lead, calib.step)
+                  : t.calibratingStrum(strong, calib.step - calib.lead, calib.count),
+              )}
+            </span>
+            <span className="cp-calib-heard">{t.heard(calib.heard)}</span>
             <button type="button" className="btn" onClick={listen.cancelCalibration}>
-              取消
+              {t.cancel}
             </button>
           </div>
         ) : (
           <>
             <span className="cp-calib-status" data-testid="cp-calib-status">
               {calibration
-                ? `已校準：這台裝置的延遲約 ${Math.round(calibration.ms)} ms`
-                : '還沒校準：校準後才會顯示準、早、晚'}
+                ? t.calibrated(Math.round(calibration.ms))
+                : t.notCalibrated}
             </span>
             <button
               type="button"
@@ -96,23 +103,22 @@ export function ListenSettings({
               disabled={starting}
               data-testid="cp-calibrate"
             >
-              {calibration ? '重新校準' : '校準延遲'}
+              {calibration ? t.recalibrate : t.calibrate}
             </button>
           </>
         )}
         {calib.phase === 'done' && (
           <p className={`cp-calib-result${calib.result.ok ? '' : ' is-fail'}`} role="status" data-testid="cp-calib-result">
             {calib.result.ok
-              ? `校準好了：延遲 ${Math.round(calib.result.ms)} ms（${calib.result.used} 下，差異 ±${Math.round(calib.result.spreadMs)} ms）。`
+              ? t.calibrationDone(Math.round(calib.result.ms), calib.result.used, Math.round(calib.result.spreadMs))
               : calib.result.reason === 'tooFew'
-                ? `只聽到 ${calib.result.used} 下，沒辦法校準。靠近麥克風一點、刷大聲一點，再試一次。`
-                : `每一下差太多（±${Math.round(calib.result.spreadMs ?? 0)} ms），再試一次：跟著嗶聲穩穩地刷。`}
+                ? t.calibrationTooFew(calib.result.used)
+                : t.calibrationUneven(Math.round(calib.result.spreadMs ?? 0))}
           </p>
         )}
         {!running && !calibration && (
           <p className="cp-listen-note">
-            按「校準延遲」後會先響 {CALIBRATION.lead} 下嗶聲，接著跟著再響的 {CALIBRATION.count} 下刷下去（任何和弦都可以）。
-            每台裝置的麥克風與喇叭延遲不同，校準一次就會記在這台裝置上。
+            {t.calibrationHelp(CALIBRATION.lead, CALIBRATION.count)}
           </p>
         )}
       </div>
@@ -122,12 +128,12 @@ export function ListenSettings({
 
 /** 狀態燈旁的換和弦統計（麥克風開著、校準過才有） */
 export function ListenTally({ listen }: { listen: PracticeListen }) {
+  const t = useMessages(listenPanelMessages);
   if (listen.status !== 'on' || !listen.calibration) return null;
-  const t = listen.tally;
+  const n = listen.tally;
   return (
     <span className="cp-tally" data-testid="cp-tally">
-      準 {t.onTime}・早 {t.early}・晚 {t.late}
-      {t.missed ? `・漏掉 ${t.missed}` : ''}
+      {t.tally(n.onTime, n.early, n.late, n.missed)}
     </span>
   );
 }
