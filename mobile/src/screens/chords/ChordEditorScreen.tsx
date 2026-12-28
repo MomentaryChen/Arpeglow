@@ -9,12 +9,13 @@ import { convertChordsOverLyrics, looksLikeChordsOverLyrics } from '@arpeglow/mi
 import type { ChordSheetRecord } from '@arpeglow/midi-core/chordSheetStore';
 import { sheetTitle, summarize } from '@arpeglow/midi-core/sheetText';
 import { SheetView } from '../../chords/SheetView';
+import { useMessages } from '../../i18n';
 import { sheetStore } from '../../storage/appStorage';
 import { Button } from '../../ui/controls';
 import { accentFor, colors, ui } from '../../ui/theme';
+import { chordEditorMessages } from './chordEditor.messages';
 
 const amber = accentFor(true);
-const PLACEHOLDER = '[C]一閃一閃[F]亮晶[C]晶\n| C | F G | C |';
 
 export function ChordEditorScreen({
   id,
@@ -28,6 +29,7 @@ export function ChordEditorScreen({
   /** 存好了；play = 存好就去跟彈 */
   onSaved: (record: ChordSheetRecord, play: boolean) => void;
 }) {
+  const t = useMessages(chordEditorMessages);
   const store = sheetStore();
   const [loading, setLoading] = useState(!!id);
   const [missing, setMissing] = useState(false);
@@ -35,7 +37,7 @@ export function ChordEditorScreen({
   const [text, setText] = useState('');
   const [saved, setSaved] = useState({ title: '', text: '' });
   const [declined, setDeclined] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<keyof typeof t.errors | null>(null);
   const [busy, setBusy] = useState(false);
   const [savedNote, setSavedNote] = useState(false);
   const { width } = useWindowDimensions();
@@ -72,9 +74,9 @@ export function ChordEditorScreen({
 
   const back = () => {
     if (!dirty) return onBack();
-    Alert.alert('還沒儲存', '離開的話這次的修改會不見。', [
-      { text: '繼續編輯', style: 'cancel' },
-      { text: '不存了', style: 'destructive', onPress: onBack },
+    Alert.alert(t.unsaved, t.unsavedText, [
+      { text: t.keepEditing, style: 'cancel' },
+      { text: t.discard, style: 'destructive', onPress: onBack },
     ]);
   };
 
@@ -91,7 +93,7 @@ export function ChordEditorScreen({
 
   async function save(play: boolean) {
     if (!text.trim()) {
-      setError('先貼上或輸入和弦譜。');
+      setError('empty');
       return;
     }
     setError(null);
@@ -107,7 +109,7 @@ export function ChordEditorScreen({
       onSaved(record, play);
     } catch (e) {
       console.warn('[chord-sheets] save failed', e);
-      setError('存不進去這台裝置，請再試一次。');
+      setError('saveFailed');
     } finally {
       setBusy(false);
     }
@@ -117,21 +119,21 @@ export function ChordEditorScreen({
   if (missing)
     return (
       <View style={styles.page}>
-        <Text style={styles.h1}>找不到這份和弦譜</Text>
-        <Text style={ui.small}>可能已經刪除了。</Text>
-        <Button label="‹ 回和弦譜清單" onPress={onBack} />
+        <Text style={styles.h1}>{t.notFound}</Text>
+        <Text style={ui.small}>{t.notFoundText}</Text>
+        <Button label={`‹ ${t.backToList}`} onPress={onBack} />
       </View>
     );
 
   const editor = (
     <View style={[styles.pane, wide && { flex: 1 }]}>
-      <Text style={styles.label}>標題</Text>
-      <TextInput value={title} onChangeText={setTitle} placeholder="例如：小星星" placeholderTextColor={colors.muted} style={styles.input} accessibilityLabel="和弦譜標題" />
-      <Text style={styles.label}>和弦譜</Text>
+      <Text style={styles.label}>{t.title}</Text>
+      <TextInput value={title} onChangeText={setTitle} placeholder={t.titleExample} placeholderTextColor={colors.muted} style={styles.input} accessibilityLabel={t.titleLabel} />
+      <Text style={styles.label}>{t.sheet}</Text>
       <TextInput
         value={text}
         onChangeText={setText}
-        placeholder={PLACEHOLDER}
+        placeholder={t.sheetExample}
         placeholderTextColor={colors.muted}
         style={[styles.input, styles.textarea]}
         multiline
@@ -139,31 +141,29 @@ export function ChordEditorScreen({
         autoCorrect={false}
         spellCheck={false}
         textAlignVertical="top"
-        accessibilityLabel="和弦譜原文"
+        accessibilityLabel={t.sheetLabel}
       />
       {offer && (
         <View style={styles.offer}>
-          <Text style={styles.offerText}>這份譜的和弦是網路上常見的寫法（寫在歌詞上一行，或沒有加方括號）。要轉換成和弦譜格式嗎？預覽顯示的是轉換後的樣子。</Text>
+          <Text style={styles.offerText}>{t.convertOffer}</Text>
           <View style={styles.row}>
-            <Button label="轉換成和弦譜格式" primary accent={amber} onPress={() => setText(offer)} />
-            <Button label="保持原樣" onPress={() => setDeclined(text)} />
+            <Button label={t.convert} primary accent={amber} onPress={() => setText(offer)} />
+            <Button label={t.keepOriginal} onPress={() => setDeclined(text)} />
           </View>
         </View>
       )}
-      <Text style={ui.small}>格式：[C]歌詞 把和弦放在字前面；| C | G | 是小節行；{'{key: G}'}、{'{tempo: 90}'}、{'{capo: 2}'} 寫資訊。</Text>
+      <Text style={ui.small}>{t.help}</Text>
     </View>
   );
 
   const preview = (
     <View style={[styles.pane, styles.preview, wide && { flex: 1 }]}>
-      <Text style={styles.label}>{offer ? '預覽（轉換後的樣子，還沒套用）' : '預覽'}</Text>
-      {previewText.trim() ? <SheetView lines={sheet.lines} /> : <Text style={ui.small}>輸入或貼上和弦譜，這裡會即時顯示和弦排在歌詞上方的樣子。</Text>}
+      <Text style={styles.label}>{offer ? t.previewConverted : t.preview}</Text>
+      {previewText.trim() ? <SheetView lines={sheet.lines} /> : <Text style={ui.small}>{t.previewEmpty}</Text>}
       {summary.invalid.length > 0 && (
-        <Text style={styles.invalid}>
-          有 {summary.invalid.length} 個看不懂的和弦：{summary.invalid.map((x) => `第 ${x.lineNo} 行「${x.chord}」`).join('、')}。跟彈時會跳過。
-        </Text>
+        <Text style={styles.invalid}>{t.invalid(summary.invalid)}</Text>
       )}
-      {previewText.trim() !== '' && <Text style={styles.chords}>{summary.chords.length ? `用到 ${summary.chords.length} 個和弦：${summary.chords.join(' ')}` : '還沒有看得懂的和弦'}</Text>}
+      {previewText.trim() !== '' && <Text style={styles.chords}>{t.chordsUsed(summary.chords)}</Text>}
     </View>
   );
 
@@ -171,17 +171,17 @@ export function ChordEditorScreen({
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       <View style={styles.top}>
-        <Button label="‹ 和弦譜" onPress={back} accessibilityLabel="回和弦譜清單" />
+        <Button label={`‹ ${t.back}`} onPress={back} accessibilityLabel={t.backToList} />
         <Text style={styles.h1} numberOfLines={1}>
-          {id ? '編輯和弦譜' : '新增和弦譜'}
+          {id ? t.editSheet : t.newSheet}
         </Text>
         <View style={{ flex: 1 }} />
         {busy && <ActivityIndicator color={colors.amber} />}
-        {savedNote && !dirty && <Text style={styles.saved}>已儲存</Text>}
-        <Button label="儲存" onPress={() => void save(false)} disabled={busy} />
-        <Button label="儲存並跟彈" primary accent={amber} onPress={() => void save(true)} disabled={busy} />
+        {savedNote && !dirty && <Text style={styles.saved}>{t.saved}</Text>}
+        <Button label={t.save} onPress={() => void save(false)} disabled={busy} />
+        <Button label={t.saveAndPlay} primary accent={amber} onPress={() => void save(true)} disabled={busy} />
       </View>
-      {error && <Text style={styles.error}>{error}</Text>}
+      {error && <Text style={styles.error}>{t.errors[error]}</Text>}
       <ScrollView contentContainerStyle={[styles.page, wide && styles.wide]} keyboardShouldPersistTaps="handled">
         {editor}
         {preview}

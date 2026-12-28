@@ -1,5 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type GestureResponderEvent, type StyleProp, type ViewStyle } from 'react-native';
+import { useMessages } from '../i18n';
+import { uiMessages } from './messages';
 import { colors, ui } from './theme';
 
 export function Button({
@@ -70,6 +72,7 @@ export function Segmented<T extends string | number>({
 
 /** Seek bar: tap or drag anywhere on it */
 export function SeekBar({ position, duration, onSeek }: { position: number; duration: number; onSeek: (sec: number) => void }) {
+  const t = useMessages(uiMessages);
   const [w, setW] = useState(1);
   const [drag, setDrag] = useState<number | null>(null);
   const last = useRef(0);
@@ -98,7 +101,7 @@ export function SeekBar({ position, duration, onSeek }: { position: number; dura
       }}
       onResponderTerminate={() => setDrag(null)}
       accessibilityRole="adjustable"
-      accessibilityLabel="播放進度"
+      accessibilityLabel={t.playbackPosition}
     >
       <View style={styles.track} pointerEvents="none">
         <View style={[styles.fill, { width: `${frac * 100}%` }]} />
