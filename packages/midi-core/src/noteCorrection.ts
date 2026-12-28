@@ -9,6 +9,7 @@
  */
 import { cleanReason, extractJson, MAX_REPLY_CHARS, type JsonError } from './aiReply';
 import type { Note } from './note';
+import { promptLanguage } from './promptLanguage';
 import { noteLabel } from './noteNames';
 
 export const CORRECTION_VERSION = 1;
@@ -104,7 +105,7 @@ const format = (song: string, part: number) => `Reply with one JSON object in a 
 {"op":"add","candidate":"c7","reason":"gap in arpeggio"}]}
 - op is only "delete" or "add".
 - The ids above only show the format. Use ids from the table. At most one edit per id.
-- reason: a few words, in Traditional Chinese.
+- reason: a few words, in ${promptLanguage()}.
 - No changes needed: "edits":[]`;
 
 const num = (x: number, digits: number) => String(Number(x.toFixed(digits)));

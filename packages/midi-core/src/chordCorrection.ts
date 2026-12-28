@@ -13,6 +13,8 @@ import { estimateKey } from './chordKey';
 import { sungCounts } from './chordBeats';
 import { blockBeats, chordTimeline, sheetBlocks } from './chordSheet';
 import { normalizeChord, parseChord } from './chords';
+import { DEFAULT_LOCALE, getLocale } from './i18n';
+import { promptLanguage } from './promptLanguage';
 import { applyTextEdits, tokenizeSheet, type ChordToken } from './chordTokens';
 
 export const CHORD_CORRECTION_VERSION = 1;
@@ -153,17 +155,22 @@ Rules:
 - Do not reharmonise, simplify or decorate. You can only replace one chord with one chord; you cannot add, remove or move chords.
 - Change beats only for chords in lyric lines, never between "|".`;
 
-/* eslint-disable arpeglow/han-text -- 送給 AI 的 prompt，不是介面文字 */
-const format = (id: string) => `Reply with one JSON object in a \`\`\`json code block and nothing else:
+/** 範例裡的理由：跟要求的語言一樣，模型才不會照範例的語言寫 */
+const EXAMPLE_REASONS: Readonly<Record<string, readonly [swap: string, beats: string]>> = {
+  // eslint-disable-next-line arpeglow/han-text -- 送給 AI 的 prompt，不是介面文字
+  'zh-TW': ['其他段落同一個位置都是 Am', '字數少，和下一個和弦合成一小節'],
+  en: ['The other passes have Am in this place', 'Few syllables, so it shares a bar with the next chord'],
+};
+
+const format = (id: string, [swap, beats] = EXAMPLE_REASONS[getLocale()] ?? EXAMPLE_REASONS[DEFAULT_LOCALE]) => `Reply with one JSON object in a \`\`\`json code block and nothing else:
 {"version":${CHORD_CORRECTION_VERSION},"sheet":"${id}","edits":[
-{"index":12,"from":"A","to":"Am","beats":0,"reason":"其他段落同一個位置都是 Am"},
-{"index":15,"from":"C","to":"C","beats":2,"reason":"字數少，和下一個和弦合成一小節"}]}
+{"index":12,"from":"A","to":"Am","beats":0,"reason":"${swap}"},
+{"index":15,"from":"C","to":"C","beats":2,"reason":"${beats}"}]}
 - The edits above only show the format. index and from must be exactly as in the list. At most one edit per index.
 - to: one chord name such as Am, G7, Cadd9, F#m7b5, D/F#.
 - beats: how many beats the chord should last, a whole number; 0 keeps its beats. To change only the beats, repeat the same chord name in to.
-- reason: one short sentence in Traditional Chinese.
+- reason: one short sentence in ${promptLanguage()}.
 - No changes needed: "edits":[]`;
-/* eslint-enable arpeglow/han-text */
 
 export function buildChordPrompt(input: ChordCorrectionInput): string {
   return [RULES, input.payload, format(input.id)].join('\n\n');
