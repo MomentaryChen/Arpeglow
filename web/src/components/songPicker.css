@@ -69,7 +69,7 @@ html:has(.song-picker[open]) body { padding-right: var(--sp-gutter, 0); }
 
 /* 有檔案拖到上面 */
 .song-picker.is-dropping::after {
-  content: '放開就開啟這個檔案'; position: absolute; inset: 8px; display: grid; place-items: center; border: 3px dashed var(--sc-inst); background: var(--sc-paper); font-size: 20px; font-weight: 700; pointer-events: none;
+  content: attr(data-drop); position: absolute; inset: 8px; display: grid; place-items: center; border: 3px dashed var(--sc-inst); background: var(--sc-paper); font-size: 20px; font-weight: 700; pointer-events: none;
 }
 
 @media (max-width: 640px) and (orientation: portrait) {
