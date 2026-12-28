@@ -33,7 +33,8 @@ test('空的入口：示範曲、說明與新增按鈕，沒有 MIDI', async ({ 
   await expect(page.getByRole('link', { name: '試聽示範曲〈小星星〉' })).toHaveAttribute('href', '/chords/play?demo=twinkle&listen=1');
   await expect(page.getByText('還沒有和弦譜')).toBeVisible();
   await expect(page.getByText('[C]一閃一閃[F]亮晶晶')).toBeVisible();
-  await expect(page.getByRole('link', { name: /新增和弦譜/ })).toHaveCount(2);
+  await expect(page.getByRole('link', { name: '新增和弦譜' })).toHaveAttribute('href', '/chords/edit');
+  await expect(page.getByRole('navigation', { name: '練習' }).getByRole('link', { name: '貼上和弦譜' })).toHaveAttribute('href', '/chords/edit');
   await expectNoMidi(page);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/hub-empty-1280.png`, fullPage: true });
 });
@@ -83,18 +84,20 @@ test('新增、預覽（含看不懂的和弦）、儲存、出現在清單、�
   const item = page.getByTestId('sheet-item');
   await expect(item).toHaveCount(1);
   await expect(item).toContainText('晚風小站');
-  await expect(item).toContainText('C 調 · 移調夾 2 · 吉他');
+  await expect(item).toContainText('C 調');
+  await expect(item).toContainText('移調夾 2');
   await expect(item).toContainText('C G Am F');
   await expect(item).toContainText('編輯於 剛剛');
-  const id = new URL((await item.getByRole('link', { name: '練習', exact: true }).getAttribute('href'))!, 'http://x').searchParams.get('id');
+  const id = new URL((await item.getByTitle('開啟 晚風小站').getAttribute('href'))!, 'http://x').searchParams.get('id');
   expect(id).toBeTruthy();
-  await expect(item.getByRole('link', { name: '練習', exact: true })).toHaveAttribute('href', `/chords/play?id=${id}`);
+  await expect(item.getByTitle('開啟 晚風小站')).toHaveAttribute('href', `/chords/play?id=${id}`);
+  await item.getByRole('button', { name: '晚風小站 的其他動作' }).click();
   await expect(item.getByRole('link', { name: /^試聽〈/ })).toHaveAttribute('href', `/chords/play?id=${id}&listen=1`);
   await expectNoMidi(page);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/hub-list-1280.png`, fullPage: true });
 
   // 編輯
-  await item.getByRole('link', { name: /編輯/ }).click();
+  await item.getByRole('link', { name: '編輯〈晚風小站〉' }).click();
   await expect(page).toHaveURL(new RegExp(`/chords/edit\\?id=${id}$`));
   await page.getByRole('textbox', { name: '歌名' }).fill('晚風小站（改）');
   await page.getByRole('button', { name: '儲存', exact: true }).click();
@@ -104,11 +107,14 @@ test('新增、預覽（含看不懂的和弦）、儲存、出現在清單、�
   await expect(page.getByTestId('sheet-item')).toContainText('晚風小站（改）');
 
   // 刪除 → 復原 → 再刪除
+  const more = page.getByRole('button', { name: '晚風小站（改） 的其他動作' });
+  await more.click();
   await page.getByRole('button', { name: '刪除〈晚風小站（改）〉' }).click();
   await expect(page.getByTestId('sheet-item')).toHaveCount(0);
   await expect(page.getByText('已刪除〈晚風小站（改）〉')).toBeVisible();
   await page.getByRole('button', { name: '復原' }).click();
   await expect(page.getByTestId('sheet-item')).toHaveCount(1);
+  if (!(await page.getByRole('button', { name: '刪除〈晚風小站（改）〉' }).isVisible())) await more.click();
   await page.getByRole('button', { name: '刪除〈晚風小站（改）〉' }).click();
   await expect(page.getByText('還沒有和弦譜')).toBeVisible();
   await page.reload();
@@ -199,8 +205,9 @@ test('360px 手機版：不會橫向捲動，按鈕至少 44px', async ({ page }
   await expect(page.getByTestId('sheet-item')).toHaveCount(1);
   expect(await noOverflow()).toBe(true);
   const item = page.getByTestId('sheet-item');
+  await item.getByRole('button', { name: '手機測試 的其他動作' }).click();
   for (const target of [
-    item.getByRole('link', { name: '練習', exact: true }),
+    item.getByTitle('開啟 手機測試'),
     item.getByRole('link', { name: '編輯〈手機測試〉' }),
     item.getByRole('button', { name: '刪除〈手機測試〉' }),
   ]) {

@@ -1,7 +1,9 @@
 import type { RefObject } from 'react';
 import { MAX_SONGS } from '@arpeglow/midi-core/songLibrary';
 import { Icon } from '../components/Icon';
+import { useMessages } from '../i18n';
 import { PianoIcon } from './PianoIcons';
+import { transcribePageMessages } from './transcribePage.messages';
 
 export type SaveState = 'idle' | 'saving' | 'saved' | 'full' | 'failed';
 
@@ -30,13 +32,13 @@ interface Props {
 
 /** 步驟 2「結果」的左邊那張紙：這是什麼、接下來要做什麼。試聽在旁邊（ListenPlayer） */
 export function ResultSheet({ headingRef, hidden, title, count, duration, tempo, empty, notice, took, strings, canSave, save, onSave, onDownload, onFix, onBack }: Props) {
-  const page = strings ? '「TAB 指彈」' : '「練習」';
+  const t = useMessages(transcribePageMessages);
   const main = empty ? 'fix' : canSave === false || save === 'full' || save === 'failed' ? 'download' : 'save';
   return (
     <div className="pf-sheet pf-song-side tx-result" hidden={hidden} data-testid="tx-result">
       <header className="pf-song-head">
         <button type="button" className="tx-back" onClick={onBack}>
-          <PianoIcon name="back" /> 換一個音檔
+          <PianoIcon name="back" /> {t.changeFile}
         </button>
         <div className="pf-song-name">
           <h1 ref={headingRef} tabIndex={-1} data-testid="tx-title">
@@ -50,36 +52,36 @@ export function ResultSheet({ headingRef, hidden, title, count, duration, tempo,
         </div>
       </header>
       {notice && <p className="tx-warn">{notice}</p>}
-      {empty === 'none-found' && <p className="tx-warn">可以按「修正」，在「轉譜設定」調低門檻，或換一個樂器聲比較清楚的音檔。</p>}
-      {empty === 'all-deleted' && <p className="tx-warn">可以按「修正」，在「改音符」按「還原」把音拿回來。</p>}
+      {empty === 'none-found' && <p className="tx-warn">{t.helpNoNotes}</p>}
+      {empty === 'all-deleted' && <p className="tx-warn">{t.helpAllDeleted}</p>}
       <div className="tx-actions">
         {canSave !== false && (
           <button type="button" className={`pf-btn tx-go${main === 'save' ? ' pf-main' : ''}`} onClick={onSave} disabled={!!empty || canSave === null || save === 'saving' || save === 'saved'}>
-            <Icon name={strings ? 'neck' : 'piano'} size={20} /> {save === 'saving' ? '儲存中…' : '存到我的曲子並練習'}
+            <Icon name={strings ? 'neck' : 'piano'} size={20} /> {save === 'saving' ? t.saving : t.save}
           </button>
         )}
         {canSave === false && (
           <p className="tx-warn" role="status">
-            這個瀏覽器現在不能儲存曲子（可能是無痕視窗，或擋掉了網站資料）。請先下載 MIDI，再到{page}開啟檔案來練。
+            {t.cannotSave(strings)}
           </p>
         )}
         {save === 'full' && (
           <p className="tx-warn" role="alert">
-            我的曲子已經存滿 {MAX_SONGS} 首。離開這一頁結果就不在了，請先下載 MIDI，再到{page}的「我的曲子」刪掉一些。
+            {t.saveFull(MAX_SONGS, strings)}
           </p>
         )}
         {save === 'failed' && (
           <p className="tx-warn" role="alert">
-            沒有存成功（瀏覽器的儲存空間可能不足）。請先下載 MIDI 留著。
+            {t.saveFailed}
           </p>
         )}
         <button type="button" className={`pf-btn tx-second${main === 'download' ? ' pf-main' : ''}`} onClick={onDownload} disabled={!!empty}>
-          <PianoIcon name="download" /> 下載 MIDI
+          <PianoIcon name="download" /> {t.download}
         </button>
         <button type="button" className={`pf-btn tx-second${main === 'fix' ? ' pf-main' : ''}`} onClick={onFix}>
-          <PianoIcon name="settings" /> 修正
+          <PianoIcon name="settings" /> {t.fix}
         </button>
-        <p className="tx-copyright">受著作權保護的曲子，轉出的 MIDI 僅限個人練習，請勿公開散布。{!strings && 'MIDI 分左右手兩軌。'}</p>
+        <p className="tx-copyright">{t.personalUse(strings)}</p>
       </div>
       {took && <p className="tx-hint tx-took">{took}</p>}
     </div>
