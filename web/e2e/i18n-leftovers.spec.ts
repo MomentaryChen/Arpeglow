@@ -147,3 +147,48 @@ test('小練習接不上琴：原因跟著語言變', async ({ page, consoleGuar
   await page.evaluate(async (m) => (await import(m)).chooseLocale('en'), '/src/i18n/index.ts');
   await expect(page.locator('.drill-input [role=alert]')).toContainText('MIDI access is blocked.');
 });
+
+for (const [inst, path, selector, en, zh] of [
+  ['piano', '/midi?lesson=piano-hot-cross-buns', '[data-testid=song-title]', 'Hot Cross Buns', '熱十字麵包 Hot Cross Buns'],
+  ['guitar', '/chords/play?lesson=guitar-drunken-sailor', '.cp-title', 'Drunken Sailor', '醉水手 Drunken Sailor'],
+  ['guitar', '/tab?lesson=guitar-tab-frere-jacques', '.tab-page .count', 'Frère Jacques', /^兩隻老虎/],
+] as const) {
+  test(`直接打開課的連結：${path}，目錄慢也不會先出現中文，換語言曲名跟著變`, async ({ page, consoleGuard }) => {
+    consoleGuard.allow(/./);
+    await mockPianoApi(page);
+    await page.addInitScript((i) => localStorage.setItem('yt2midi.instrument', i), inst);
+    await page.route('**/courseLessons.messages.en.ts*', async (r) => {
+      await new Promise((done) => setTimeout(done, 1500));
+      await r.continue();
+    });
+    // 畫過的每一個曲名都記下來：閃一下也算
+    await page.addInitScript((sel) => {
+      const seen = ((window as any).__titles = new Set<string>());
+      new MutationObserver(() => document.querySelectorAll(sel).forEach((e) => seen.add(e.textContent!))).observe(document, { subtree: true, childList: true, characterData: true });
+    }, selector);
+    await page.goto(`${path}&lang=en`);
+    await expect(page.locator(selector).first()).toHaveText(en, { timeout: 30_000 });
+    expect(await page.evaluate(() => [...(window as any).__titles])).toEqual([en]);
+    await page.evaluate(async (m) => (await import(m)).chooseLocale('zh-TW'), '/src/i18n/index.ts');
+    await expect(page.locator(selector).first()).toHaveText(zh);
+  });
+}
+
+test('譜的襯線字：英文的 ’ 不是全形；中文頁面的字型不變', async ({ page, consoleGuard }) => {
+  consoleGuard.allow(/./);
+  await mockPianoApi(page);
+  const width = () =>
+    page.evaluate(async () => {
+      const s = document.createElement('span');
+      s.style.cssText = 'font: 700 100px var(--font-score); position: absolute';
+      s.textContent = '’';
+      document.body.append(s);
+      await document.fonts.ready;
+      return { w: s.getBoundingClientRect().width, family: getComputedStyle(s).fontFamily };
+    });
+  await page.goto('/?lang=en');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect.poll(async () => (await width()).w).toBeLessThan(50);
+  await page.goto('/?lang=zh-TW');
+  expect((await width()).family).not.toContain('Score Punctuation');
+});
