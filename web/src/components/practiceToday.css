@@ -34,7 +34,8 @@
 .pt-focus-go { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border-radius: 6px; background: var(--sc-inst); color: var(--sc-onhead); font-weight: 700; font-size: 14px; }
 
 .pc-plot { position: relative; min-width: 0; height: 180px; }
-.pc-plot svg { position: absolute; inset: 0; display: block; touch-action: pan-y; }
+/* max-width：量到實際寬度之前先用 640 畫，手機上不能把頁面撐寬 */
+.pc-plot svg { position: absolute; inset: 0; display: block; max-width: 100%; touch-action: pan-y; }
 .pc-grid { stroke: var(--sc-ghost); stroke-width: 1; }
 .pc-axis { fill: var(--sc-ink2); font-size: 12px; }
 .pc-label { fill: var(--sc-ink); font-size: 13px; font-weight: 700; }

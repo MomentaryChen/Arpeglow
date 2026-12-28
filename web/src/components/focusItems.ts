@@ -33,7 +33,8 @@ import { groupWaitScores, loadWaitScores } from '../transcribe/waitScores';
 export interface FocusItem {
   id: string;
   kind: FocusCandidate['kind'];
-  title: string;
+  /** null = 沒取名字的和弦譜 */
+  title: string | null;
   href: string;
   /** 準時率（節奏、和弦）或正確率（等待），0–1 */
   rate: number;
@@ -126,7 +127,7 @@ function chordCandidates(instrument: StringInstrument, weak: WeakSpots, sessions
 }
 
 interface Target {
-  title: string;
+  title: string | null;
   /** 不含弱點參數 */
   href: string;
   /** 練完之後改過（和弦譜）：位置可能對不上，只打開那一首 */
@@ -167,7 +168,7 @@ async function findSheets(sources: ReadonlySet<string>): Promise<Map<string, Tar
   const out = new Map<string, Target>();
   if (!sources.size) return out;
   for (const s of await (await sheetStore()).list()) {
-    if (sources.has(`sheet:${s.id}`)) out.set(`sheet:${s.id}`, { title: s.title || '未命名的和弦譜', href: `/chords/play?id=${encodeURIComponent(s.id)}`, editedAt: s.updatedAt });
+    if (sources.has(`sheet:${s.id}`)) out.set(`sheet:${s.id}`, { title: s.title || null, href: `/chords/play?id=${encodeURIComponent(s.id)}`, editedAt: s.updatedAt });
   }
   for (const source of sources) {
     const demo = source.startsWith('demo:') ? demoChordSong(source.slice(5)) : undefined;
