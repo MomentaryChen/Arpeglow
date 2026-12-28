@@ -136,9 +136,9 @@
   .pf-settings .pf-rows { padding: 4px 16px 20px; }
   .pf-settings .pf-row:has(> .pf-seg) { flex-wrap: wrap; }
   .pf-settings .pf-row:has(> .pf-seg) > .pf-row-text { flex: 1 1 100%; }
-  /* 現在用：英文的輸入名稱比較長，說明剩不到 80px 時按鈕換到下一行（中文放得下，不變） */
-  .pf-settings .pf-row:has(> .pf-row-end) { flex-wrap: wrap; }
-  .pf-settings .pf-row:has(> .pf-row-end) > .pf-row-text { flex: 1 1 80px; }
+  /* 右邊的名稱與按鈕在英文比較長：說明剩不到 80px 時換到下一行（中文放得下，不變） */
+  .pf-settings .pf-row:has(> :is(.pf-row-end, .pf-btn, select)) { flex-wrap: wrap; }
+  .pf-settings .pf-row:has(> :is(.pf-row-end, .pf-btn, select)) > .pf-row-text { flex: 1 1 80px; }
   /* 字型比較寬、名稱與按鈕一行放不下時，按鈕再換行 */
   .pf-settings .pf-row:has(> .pf-row-end) > .pf-row-end { flex: 0 1 auto; min-width: 0; }
   /* 延遲的說明很長：放到按鈕下面自己一行 */
