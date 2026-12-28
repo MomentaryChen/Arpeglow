@@ -4,6 +4,8 @@
 import { convertChordsOverLyrics, convertMetaLines, looksLikeChordsOverLyrics } from '@arpeglow/midi-core/chordsOverLyrics';
 import { parseChordSheet } from '@arpeglow/midi-core/chordSheet';
 import type { IconName } from '../components/Icon';
+import { getMessages } from '../i18n';
+import { findSheetsMessages } from './findSheets.messages';
 import type { SheetKind, SheetLink, SheetTier, VideoChords, VideoResult } from '../types';
 
 /** 這部影片拿到譜的難易度；舊資料沒有 sheetTier 時，說明裡有和弦就當 1，其他當沒有附譜 */
@@ -30,18 +32,20 @@ export interface TierBadge {
   tone: BadgeTone;
 }
 
+/** 標記的文字是目前的語言：畫的時候才呼叫 */
 export function tierBadge(tier: SheetTier | null): TierBadge {
+  const { tiers } = getMessages(findSheetsMessages);
   switch (tier) {
     case 1:
-      return { label: '說明裡有和弦，可直接匯入', tone: 'import' };
+      return { label: tiers.import, tone: 'import' };
     case 2:
-      return { label: '免費和弦譜', tone: 'free' };
+      return { label: tiers.chords, tone: 'free' };
     case 3:
-      return { label: '免費 TAB', tone: 'free' };
+      return { label: tiers.tab, tone: 'free' };
     case 4:
-      return { label: '付費', tone: 'paid' };
+      return { label: tiers.paid, tone: 'paid' };
     default:
-      return { label: '沒有附譜', tone: 'none' };
+      return { label: tiers.none, tone: 'none' };
   }
 }
 
@@ -64,15 +68,6 @@ export function groupBySheet(items: VideoResult[]): VideoResult[] {
 export function defaultOnlyFree(items: VideoResult[]): boolean {
   return items.some(hasFreeSheet);
 }
-
-export const SHEET_KIND_LABEL: Record<SheetKind, string> = {
-  chords: '和弦譜',
-  tab: 'TAB',
-  pdf: 'PDF',
-  cloud: '雲端檔案',
-  site: '網站',
-  unknown: '連結',
-};
 
 export const SHEET_KIND_ICON: Record<SheetKind, IconName> = {
   chords: 'neck',
@@ -111,14 +106,6 @@ export function sortSheets(sheets: SheetLink[]): SheetLink[] {
 // 網址與樂器的小工具搬到 searchEntry.ts（首頁的鋼琴搜尋也要用，不能 import 這個檔案），這裡轉出舊的名字
 export { findUrl, readSearchQuery as readFindQuery, sheetInstrument } from '../searchEntry';
 
-/** 等多久可以再試：搜尋上限、配額用完時伺服器會給秒數 */
-export function formatWait(sec?: number): string {
-  if (!sec) return '';
-  if (sec < 90) return `（約 ${sec} 秒後）`;
-  if (sec < 5400) return `（約 ${Math.ceil(sec / 60)} 分鐘後）`;
-  return `（約 ${Math.ceil(sec / 3600)} 小時後）`;
-}
-
 export interface ImportedSheet {
   title: string;
   text: string;
@@ -133,10 +120,11 @@ const cleanDirective = (s: string) => s.replace(/[{}[\]\r\n]+/g, ' ').replace(/\
  * 影片說明裡的和弦 → 要存進「我的和弦譜」的內容。
  * - 和弦寫在歌詞上一行的就轉成行內和弦；不用整份轉換的（已經是行內和弦、只有小節行），
  *   也把整行的說明（`Time: 6/8`、`BPM：72`、`Capo 2`）與段落標籤（`【主歌】`、`Verse 1`）轉成指令、標籤；
- * - 最上面加一行來源註解 `{c: 來源：<頻道> YouTube}`；
+ * - 最上面加一行來源註解 `{c: 來源：<頻道> YouTube}`（用匯入時的語言）；
  * - 伺服器給的移調夾、調，原文裡沒寫才補上。
  */
 export function buildImportedSheet(res: VideoChords, fallbackTitle = ''): ImportedSheet {
+  const t = getMessages(findSheetsMessages);
   const raw = res.text.replace(/\r\n?/g, '\n').trim();
   const converted = looksLikeChordsOverLyrics(raw);
   const body = converted ? convertChordsOverLyrics(raw) : convertMetaLines(raw);
@@ -144,13 +132,13 @@ export function buildImportedSheet(res: VideoChords, fallbackTitle = ''): Import
 
   const head: string[] = [];
   const channel = cleanDirective(res.channel ?? '');
-  head.push(`{c: 來源：${channel ? `${channel} ` : ''}YouTube}`);
+  head.push(`{c: ${t.sheetSource(channel)}}`);
   if (meta.capo === undefined && typeof res.capo === 'number' && Number.isFinite(res.capo) && res.capo > 0) {
     head.push(`{capo: ${Math.round(res.capo)}}`);
   }
   const key = cleanDirective(res.key ?? '');
   if (meta.key === undefined && key) head.push(`{key: ${key}}`);
 
-  const title = cleanDirective(res.title || fallbackTitle) || '未命名的和弦譜';
+  const title = cleanDirective(res.title || fallbackTitle) || t.untitled;
   return { title, text: `${head.join('\n')}\n\n${body}\n`, converted };
 }

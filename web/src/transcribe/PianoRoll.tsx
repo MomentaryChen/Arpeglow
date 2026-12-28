@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useMessages } from '../i18n';
+import { pianoRollMessages } from './pianoRoll.messages';
 import type { Note } from './engine';
 import { useTheme } from '../theme';
 import { clampPitch } from './noteEdit';
@@ -304,32 +306,33 @@ export function PianoRoll({ notes, duration, position, follow, onSeek }: Props) 
     seekAt(e.clientX);
   }
 
+  const t = useMessages(pianoRollMessages);
   const shownPitch = selected != null ? (liveDrag?.index === selected ? liveDrag.pitch : notes[selected].pitch) : null;
 
   return (
     <div className="roll">
       <div className="roll-tools">
         <span className="view-title">
-          鋼琴卷簾{' '}
+          {t.title}{' '}
           <span className="muted small">
-            {editing ? '點一個音來改' : '點卷簾可以跳到該位置'}
+            {editing ? t.editHint : t.seekHint}
           </span>
-          {shownPitch != null && <span className="muted small">已選 {pitchLabel(shownPitch)}</span>}
+          {shownPitch != null && <span className="muted small">{t.selected(pitchLabel(shownPitch))}</span>}
         </span>
         <span className="roll-actions">
           {edit && editing && (
             <span className="roll-edit">
               <button type="button" onClick={edit.removeSelected} disabled={selected == null}>
-                刪除
+                {t.remove}
               </button>
               <button type="button" onClick={edit.restore} disabled={!edit.dirty}>
-                還原
+                {t.undo}
               </button>
             </span>
           )}
           <span className="roll-zoom">
-            <button onClick={() => zoom(1 / 1.5)} aria-label="縮小">－</button>
-            <button onClick={() => zoom(1.5)} aria-label="放大">＋</button>
+            <button onClick={() => zoom(1 / 1.5)} aria-label={t.zoomOut}>－</button>
+            <button onClick={() => zoom(1.5)} aria-label={t.zoomIn}>＋</button>
           </span>
         </span>
       </div>

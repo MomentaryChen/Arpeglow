@@ -1,0 +1,43 @@
+import type { Params } from '../codeText';
+
+export default {
+  title: '即將離開本站',
+  fromDescription: '影片說明中的連結',
+  checking: '正在檢查連結…',
+  expanded: <T>(b: (text: string) => T, host: string) => ['短網址 ', b(host), ' 實際會前往：'],
+  unknownHost: '（無法辨識的網址）',
+  blocked: '此連結已被本站封鎖，無法前往。',
+  ok: '基本檢查未發現異常',
+  offline: '無法連線到伺服器',
+  checkFailed: (reason: string) => `無法完成安全檢查（${reason}），請自行判斷是否前往。`,
+  limits: '本站只做基本檢查（網址格式、短網址目的地、本站封鎖清單），無法保證網站或檔案安全；下載的檔案請先以防毒軟體掃描。',
+  cancel: '取消',
+  go: '前往',
+  goAnyway: '仍要前往',
+  report: '檢舉這個連結',
+
+  /** key 是伺服器 /api/link-check 的警告 detail ?? code（server/src/linkSafety.ts） */
+  warnings: {
+    invalid: '網址格式不正確',
+    scheme: '不是一般網頁連結（http / https）',
+    userinfo: (p: Params) => `網址裡夾帶帳號密碼格式，真正前往的是「${p.host}」，常見於偽裝連結`,
+    'ip-host': '網址直接使用 IP 位址，而不是網域名稱',
+    'private-address': '網址指向內部或保留的網路位址',
+    'private-name': '網址指向內部網路名稱',
+    punycode: '網域含有國際化字元（xn--），可能用外觀相似的字元冒充其他網站',
+    executable: (p: Params) => `連結指向可執行檔（${p.file}）。MIDI 檔應該是 .mid / .midi，請勿開啟執行檔`,
+    port: (p: Params) => `網址使用非標準連接埠（${p.port}）`,
+    http: '未加密連線（http），傳輸內容可能被竄改',
+    trusted: '此網站聲明採自由授權 / 公有領域政策',
+    'known-host': '常見的 MIDI / 檔案分享網站（檔案內容仍需自行判斷）',
+    'expand-blocked-address': '短網址指向內部或保留的網路位址，已拒絕',
+    'expand-dns': '短網址服務無法連線（DNS 查詢失敗）',
+    'expand-timeout': '短網址服務回應逾時，無法得知真正的目的地',
+    'expand-too-many-redirects': '轉址次數過多，無法得知真正的目的地',
+    'expand-no-redirect': '短網址沒有直接轉址（可能有中間頁），無法得知真正的目的地',
+    'expand-not-found': '短網址已失效',
+    'expand-http-error': '短網址服務回應錯誤，無法得知真正的目的地',
+    'expand-network': '無法連線到短網址服務，無法得知真正的目的地',
+    'expand-invalid-redirect': '短網址轉到不合法的網址',
+  },
+};

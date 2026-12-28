@@ -4,6 +4,8 @@
  *
  * MIDI 訊息全部在瀏覽器裡處理，不會送到伺服器。
  */
+import { getMessages } from '../i18n';
+import { midiAccessMessages } from './midiAccess.messages';
 import { MidiHub, type AccessLike, type HubStatus, type StorageLike } from '@arpeglow/midi-core/midiDevice';
 
 // ---------- 瀏覽器 ----------
@@ -40,6 +42,16 @@ export function midiHub(): MidiHub {
   return shared;
 }
 
+/** 上一次連線失敗的原因；detail 是瀏覽器給的訊息 */
+let failure: { blocked: boolean; detail: string } | null = null;
+
+/** 連線失敗的說明，用目前的語言：在 render 時呼叫（hub 裡的 error 是失敗當下的語言） */
+export function midiErrorText(): string | null {
+  if (!failure) return null;
+  const t = getMessages(midiAccessMessages);
+  return failure.blocked ? t.blocked : t.failed(failure.detail);
+}
+
 /** 要求 MIDI 權限並連線。只在使用者按下按鈕時呼叫（第一次會跳出瀏覽器的權限詢問） */
 export async function connectMidi(hub = midiHub()): Promise<void> {
   const s = hub.getSnapshot().status;
@@ -52,11 +64,7 @@ export async function connectMidi(hub = midiHub()): Promise<void> {
     hub.attach(access);
   } catch (e) {
     const name = (e as DOMException)?.name;
-    hub.setStatus(
-      'denied',
-      name === 'SecurityError' || name === 'NotAllowedError'
-        ? '沒有取得 MIDI 存取權限。請在瀏覽器的網站設定裡允許 MIDI 裝置，再重新整理頁面。'
-        : `無法連接 MIDI 裝置：${(e as Error)?.message ?? e}`,
-    );
+    failure = { blocked: name === 'SecurityError' || name === 'NotAllowedError', detail: `${(e as Error)?.message ?? e}` };
+    hub.setStatus('denied', midiErrorText());
   }
 }

@@ -168,11 +168,7 @@ export function saveNoteNames(names: NoteNames) {
 
 /** 跟彈的整頁畫面看什麼 */
 export type PracticeView = 'staff' | 'fall' | 'both';
-export const PRACTICE_VIEWS: [PracticeView, string][] = [
-  ['staff', '五線譜'],
-  ['fall', '瀑布'],
-  ['both', '兩個都要'],
-];
+export const PRACTICE_VIEWS: PracticeView[] = ['staff', 'fall', 'both'];
 
 /** 沒記過是五線譜，之後照使用者上次的選擇。以前這個 key 只記要不要加瀑布（1 / 0），照舊讀得懂 */
 export function loadPracticeView(): PracticeView {

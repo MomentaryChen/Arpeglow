@@ -13,7 +13,8 @@ import { SyncedSongStore } from '../transcribe/songStore';
 import { practiceAdapter, sheetAdapter, songAdapter, tabAdapter } from './adapters';
 import { createFetchSyncApi, parseRetryAfter } from './api';
 import { setSyncSink, type LocalWriteOp } from './hooks';
-import { syncStatusText } from './status';
+import { conflictTitle } from './conflictTitle';
+import { syncStatusText } from './statusText';
 
 /** 記下 hook 收到的本機修改 */
 function recordSink(inCloud = false) {
@@ -254,4 +255,10 @@ test('狀態文字', () => {
   assert.equal(syncStatusText({ active: true, phase: 'idle', pending: 0, parked: 0 }), '已同步');
   assert.match(syncStatusText({ active: true, phase: 'idle', pending: 0, parked: 1, error: 'TAKEN_DOWN' })!, /權利人通知/);
   assert.match(syncStatusText({ active: true, phase: 'idle', pending: 0, parked: 1, error: 'QUOTA_EXCEEDED' })!, /空間不足/);
+});
+
+test('衝突副本的標題：加上標示，已經標過的（不論哪種語言）不再加', () => {
+  assert.equal(conflictTitle('晴天'), '晴天（衝突副本）');
+  assert.equal(conflictTitle('晴天（衝突副本）'), '晴天（衝突副本）');
+  assert.equal(conflictTitle('Song (conflict copy)'), 'Song (conflict copy)');
 });

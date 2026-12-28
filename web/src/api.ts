@@ -1,6 +1,8 @@
 import { currentInstrument } from './instrumentMode';
-import { getMessages } from './i18n';
+import { getLocale, getMessages, withMessages } from './i18n';
 import { apiMessages } from './api.messages';
+import { DEFAULT_LOCALE } from '@arpeglow/midi-core/i18n';
+import type { Coded } from './codeText';
 import type { Dashboard, LinkCheck, ReportReason, SearchResponse, SheetInstrumentParam, SiteConfig, VideoChords } from './types';
 
 export class ApiError extends Error {
@@ -13,19 +15,25 @@ export class ApiError extends Error {
   }
 }
 
+/** 各種錯誤的說明（apiErrors 目錄）出錯時才下載，首頁的入口不包含它；下載不到就用伺服器給的 message */
+let errorTexts: typeof import('./apiErrors.messages') | undefined;
+const loadErrorTexts = () =>
+  withMessages(() => import('./apiErrors.messages'), 'apiErrors')().then(
+    (m) => void (errorTexts = m),
+    () => {},
+  );
+
 /**
- * 伺服器的錯誤代碼 → 目前語言的說明。目錄裡沒有的代碼用伺服器給的 message（中文）。
- * 代碼有好幾種意思的（NOT_FOUND、INVALID_REQUEST、QUOTA_EXCEEDED）不進目錄，由呼叫的地方自己說明
+ * 伺服器的錯誤代碼 → 目前語言的說明。目錄裡沒有的代碼（或目錄還沒下載）用伺服器給的 message（中文）。
+ * 代碼有好幾種意思的（NOT_FOUND、INVALID_REQUEST、QUOTA_EXCEEDED）不進目錄：看伺服器附加的 detail，或由呼叫的地方自己說明
  */
-export function apiErrorText(status: number, code?: string, message?: string): string {
-  const t = getMessages(apiMessages);
-  const known: Record<string, string | undefined> = t.errors;
-  return known[code ?? ''] ?? message ?? t.failed(status);
+export function apiErrorText(status: number, code?: string, message?: string, extra?: Coded): string {
+  return errorTexts?.errorText(code, extra) ?? message ?? getMessages(apiMessages).failed(status);
 }
 
 async function failed(res: Response): Promise<never> {
-  const body = await res.json().catch(() => null);
-  throw new ApiError(body?.error ?? 'HTTP_' + res.status, apiErrorText(res.status, body?.error, body?.message), body?.retryAfterSec);
+  const [body] = await Promise.all([res.json().catch(() => null), loadErrorTexts()]);
+  throw new ApiError(body?.error ?? 'HTTP_' + res.status, apiErrorText(res.status, body?.error, body?.message, body ?? undefined), body?.retryAfterSec);
 }
 
 const VISITOR_KEY = 'yt2midi.visitorId';
@@ -99,7 +107,7 @@ export async function getVideoChords(
 
 export async function getDashboard(signal?: AbortSignal): Promise<Dashboard> {
   const res = await fetch('/api/dashboard', { signal });
-  if (!res.ok) throw new ApiError('HTTP_' + res.status, getMessages(apiMessages).dashboardFailed(res.status));
+  if (!res.ok) return failed(res);
   return res.json();
 }
 
@@ -112,6 +120,8 @@ export async function checkLink(url: string, signal?: AbortSignal): Promise<Link
 }
 
 export function getConfig(): Promise<SiteConfig> {
+  // 每一頁都會讀設定：順便先下載錯誤說明，直接呼叫 apiErrorText 的地方（practiceApi.ts）第一次出錯也不會是中文
+  if (!errorTexts && getLocale() !== DEFAULT_LOCALE) void loadErrorTexts();
   configPromise ??= fetch('/api/config')
     .then((r) => (r.ok ? r.json() : failed(r)))
     .catch((e) => {

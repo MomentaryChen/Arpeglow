@@ -21,9 +21,8 @@ export interface FretItem extends QuizItem {
 }
 
 export interface FretLevel {
+  /** 等級的名稱與說明在介面的文字目錄，用 id 查 */
   id: string;
-  label: string;
-  detail: string;
   /** 考哪幾根弦（index） */
   strings: readonly number[];
   from: number;
@@ -33,15 +32,15 @@ export interface FretLevel {
 
 export const FRET_LEVELS: Readonly<Record<FretInstrument, readonly FretLevel[]>> = {
   guitar: [
-    { id: 'roots', label: '6、5 弦的根音', detail: '封閉和弦的根音，0 到 5 格', strings: [0, 1], from: 0, to: 5, accidentals: false },
-    { id: 'open', label: '開放把位', detail: '六根弦，0 到 4 格', strings: [0, 1, 2, 3, 4, 5], from: 0, to: 4, accidentals: false },
-    { id: 'middle', label: '第 5 到 9 格', detail: '六根弦的中段把位', strings: [0, 1, 2, 3, 4, 5], from: 5, to: 9, accidentals: false },
-    { id: 'accidentals', label: '升降音', detail: '六根弦，0 到 5 格，加上升降記號', strings: [0, 1, 2, 3, 4, 5], from: 0, to: 5, accidentals: true },
+    { id: 'roots', strings: [0, 1], from: 0, to: 5, accidentals: false },
+    { id: 'open', strings: [0, 1, 2, 3, 4, 5], from: 0, to: 4, accidentals: false },
+    { id: 'middle', strings: [0, 1, 2, 3, 4, 5], from: 5, to: 9, accidentals: false },
+    { id: 'accidentals', strings: [0, 1, 2, 3, 4, 5], from: 0, to: 5, accidentals: true },
   ],
   ukulele: [
-    { id: 'melody', label: '1、2 弦的旋律音', detail: '彈旋律最常用，0 到 5 格', strings: [2, 3], from: 0, to: 5, accidentals: false },
-    { id: 'all', label: '四根弦', detail: '0 到 5 格', strings: [0, 1, 2, 3], from: 0, to: 5, accidentals: false },
-    { id: 'accidentals', label: '升降音', detail: '四根弦，0 到 5 格，加上升降記號', strings: [0, 1, 2, 3], from: 0, to: 5, accidentals: true },
+    { id: 'melody', strings: [2, 3], from: 0, to: 5, accidentals: false },
+    { id: 'all', strings: [0, 1, 2, 3], from: 0, to: 5, accidentals: false },
+    { id: 'accidentals', strings: [0, 1, 2, 3], from: 0, to: 5, accidentals: true },
   ],
 };
 

@@ -1,12 +1,14 @@
 import { lazy, Suspense, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { rich, useMessages, withMessages } from '../i18n';
 import { Link } from '../router';
 import { pianoSearchUrl } from '../searchEntry';
 import { useMediaQuery } from '../useMediaQuery';
 import { pickScoreLayout, scoreHeight, scoreWidth } from './art/scoreLayout';
+import { homeMessages } from './home.messages';
 import { Icon } from './Icon';
 
 // 大譜表是畫出來的裝飾，不該擋住首頁的入口 JS：另外打包，載好之前先留好一樣高的位置
-const PianoScore = lazy(() => import('./art/PianoScore'));
+const PianoScore = lazy(withMessages(() => import('./art/PianoScore')));
 
 /**
  * 首頁的大譜表：第一個畫面還有空的高度就多排幾行、放大音符（同一首示範曲），
@@ -52,6 +54,7 @@ export function Hero({
   /** 放在紙上方的內容（第一次來的「你彈什麼？」） */
   top?: ReactNode;
 }) {
+  const t = useMessages(homeMessages);
   const narrow = useMediaQuery('(max-width: 760px)');
   return (
     <div className="home">
@@ -59,23 +62,21 @@ export function Hero({
         {top}
         <div className="piano-stack">
           <section className="paper home-sheet">
-            <h1 className="home-title">
-              打開琴，<em>跟著彈</em>
-            </h1>
-            <p className="home-lead">看著五線譜或瀑布音符，用螢幕鍵盤、電腦鍵盤、麥克風或 MIDI 琴跟著彈。沒有檔案，就從這一頁開始。</p>
+            <h1 className="home-title">{rich(t.title((text) => <em>{text}</em>))}</h1>
+            <p className="home-lead">{t.lead}</p>
             <p className="home-song">
-              歡樂頌 <small>示範曲</small>
+              {t.song} <small>{t.demo}</small>
             </p>
             <HomeScore narrow={narrow} />
           </section>
           <Link to={pianoSearchUrl('')} className="edge">
-            找曲子 <small>用歌名找 MIDI</small>
+            {t.find} <small>{t.findBy}</small>
           </Link>
           <Link to="/transcribe" className="edge">
-            音檔轉 MIDI
+            {t.transcribe}
           </Link>
           <Link to="/intro" className="edge">
-            功能介紹
+            {t.intro}
           </Link>
         </div>
       </div>
@@ -83,17 +84,17 @@ export function Hero({
       <div className="desk-bar">
         <div className="desk desk-bar-inner">
           <Link to="/midi" className="btn primary">
-            <Icon name="play" /> 開始練習
+            <Icon name="play" /> {t.start}
           </Link>
           <Link to="/practice" className="btn">
-            練習紀錄
+            {t.history}
           </Link>
           <Link to="/drills" className="btn">
-            小練習
+            {t.drills}
           </Link>
           <p className="desk-bar-note">
-            <span className="note-text">自己的曲子也能練：</span>
-            <Link to="/transcribe">把音檔轉成 MIDI</Link>
+            <span className="note-text">{t.own}</span>
+            <Link to="/transcribe">{t.ownLink}</Link>
           </p>
         </div>
       </div>
@@ -103,20 +104,20 @@ export function Hero({
           <section className="home-paper">
             <div className="home-notes">
               <div>
-                <h2>跟著彈</h2>
-                <p>彈對彈錯直接標在譜上，並記下每次的正確率，練完在練習紀錄看進步。</p>
+                <h2>{t.noteFollow}</h2>
+                <p>{t.noteFollowText}</p>
               </div>
               <div>
-                <h2>yt2MIDI 找曲子</h2>
-                <p>只做搜尋與導連，不儲存任何檔案，並提示每首的授權資訊。</p>
+                <h2>{t.noteFind}</h2>
+                <p>{t.noteFindText}</p>
               </div>
               <div>
-                <h2>音檔轉 MIDI</h2>
-                <p>上傳你有權使用的音檔，或錄下 YouTube 影片的聲音（Beta），在瀏覽器裡用 AI 轉成 MIDI。聲音不會上傳到伺服器。</p>
+                <h2>{t.transcribe}</h2>
+                <p>{t.noteTranscribeText}</p>
               </div>
             </div>
             <p className="more-intro">
-              <Link to="/intro">看完整功能介紹與操作說明 →</Link>
+              <Link to="/intro">{t.more}</Link>
             </p>
           </section>
         </div>

@@ -1,13 +1,17 @@
 import { useMemo, useState } from 'react';
 import { track } from '../api';
 import { decodeHtml, formatCount, formatDate } from '../format';
-import { LICENSE_DISCLAIMER, licenseBadges } from '../license';
+import { rich, useMessages } from '../i18n';
+import { licenseBadges } from '../license';
+import { licenseMessages } from '../license.messages';
 import { Link } from '../router';
-import { BETA_NOTE, browserCaptureEnv, captureMode, isVideoId, ytTranscribeHref } from '../transcribe/ytLink';
+import { browserCaptureEnv, captureMode, isVideoId, ytTranscribeHref } from '../transcribe/ytLink';
 import type { ExtractedLink, VideoResult } from '../types';
+import { detailMessages } from './detail.messages';
 import { LinkGate } from './LinkGate';
 import { ReportDialog } from './ReportDialog';
 import { AfterDownloadHint } from './SearchShared';
+import { searchSharedMessages } from './searchShared.messages';
 import { practiceTargetFor } from '../searchEntry';
 import { Icon } from './Icon';
 
@@ -16,6 +20,9 @@ import { Icon } from './Icon';
  * 手機上改成上下排列。
  */
 export function Detail({ video }: { video: VideoResult }) {
+  const t = useMessages(detailMessages);
+  const shared = useMessages(searchSharedMessages);
+  const { disclaimer } = useMessages(licenseMessages);
   const [report, setReport] = useState<{ url?: string } | null>(null);
   const [gate, setGate] = useState<ExtractedLink | null>(null);
   /** 前往過 MIDI／下載連結：顯示「下載後到練習開啟」（這張卡片唯一的主要動作：回到練習） */
@@ -32,9 +39,7 @@ export function Detail({ video }: { video: VideoResult }) {
   const canCapture = mode !== 'none';
   const captureHref = isVideoId(video.id) ? ytTranscribeHref(video.id, decodeHtml(video.title)) : null;
   const captureNote = (
-    <p className="fineprint capture-note">
-      這個瀏覽器不能錄音（需要 https 與麥克風或分頁錄音功能）；可以改用桌機版 Chrome、Edge，或 <Link to="/transcribe">上傳音檔</Link> 轉譜。
-    </p>
+    <p className="fineprint capture-note">{rich(t.cannotCapture((text) => <Link to="/transcribe">{text}</Link>))}</p>
   );
   // YouTube 政策：「為兒童打造」的影片必須關閉追蹤
   const trackLink = (url: string) => {
@@ -51,7 +56,7 @@ export function Detail({ video }: { video: VideoResult }) {
         <span className="txt">
           <span className="lbl">{l.label || l.host}</span>
           <span className="host">
-            {l.trusted && <span title="此網站聲明採自由授權 / 公有領域政策"><Icon name="check" size={14} /> </span>}
+            {l.trusted && <span title={t.trusted}><Icon name="check" size={14} /> </span>}
             {l.host}
           </span>
         </span>
@@ -59,7 +64,7 @@ export function Detail({ video }: { video: VideoResult }) {
           <Icon name="external" size={18} />
         </span>
       </button>
-      <button type="button" className="dl-report" title="檢舉這個連結" aria-label="檢舉這個連結" onClick={() => setReport({ url: l.url })}>
+      <button type="button" className="dl-report" title={shared.reportLink} aria-label={shared.reportLink} onClick={() => setReport({ url: l.url })}>
         <Icon name="flag" size={16} />
       </button>
     </li>
@@ -87,27 +92,25 @@ export function Detail({ video }: { video: VideoResult }) {
           {video.viewCount != null && <> · <Icon name="play" size={12} /> {formatCount(video.viewCount)}</>}
         </div>
         <div className="sub source">
-          來源：YouTube ·{' '}
+          {shared.source} ·{' '}
           <a href={watchUrl} target="_blank" rel="noreferrer">
-            在 YouTube 觀看與閱讀完整說明 ↗
+            {shared.watchOnYouTube}
           </a>
         </div>
       </div>
 
-      <aside className="detail-side" aria-label="MIDI 與下載連結">
+      <aside className="detail-side" aria-label={t.linksTitle}>
         {wentOut && <AfterDownloadHint target={practiceTargetFor('piano', { kind: 'midi' })} />}
         <div className="side-card">
-          <h3>MIDI 與下載連結</h3>
+          <h3>{t.linksTitle}</h3>
           {main.length > 0 ? (
             <>
-              <p className="desc">
-                從影片說明擷取，共 {main.length} 個{midi.length > 0 && `（${midi.length} 個 MIDI）`}。點了會先做安全檢查再前往。
-              </p>
+              <p className="desc">{t.linksText(main.length, midi.length)}</p>
               <ul className="dl-list">{main.map(linkItem)}</ul>
               {captureHref &&
                 (canCapture ? (
                   <p className="fineprint capture-alt">
-                    找不到能用的 MIDI？<Link to={captureHref}>錄下影片聲音轉成 MIDI</Link> <span className="badge-beta">Beta</span>
+                    {rich(t.captureAlt((text) => <Link to={captureHref}>{text}</Link>))} <span className="badge-beta">{t.beta}</span>
                   </p>
                 ) : (
                   captureNote
@@ -118,27 +121,20 @@ export function Detail({ video }: { video: VideoResult }) {
               <div className="big" aria-hidden>
                 <Icon name="search" size={32} />
               </div>
-              <p>
-                {others.length > 0
-                  ? '影片說明裡沒有看起來像 MIDI 或下載的連結，可以看看下方的其他連結。'
-                  : '影片說明中沒有找到連結，MIDI 可能放在留言區或作者的頻道首頁。'}
-              </p>
+              <p>{others.length > 0 ? t.noMidiLinks : t.noLinks}</p>
               {captureHref &&
                 (canCapture ? (
                   <div className="capture-cta">
                     <Link className="btn primary capture-btn" to={captureHref}>
-                      <Icon name="mic" /> 錄下這部影片的聲音，轉成 MIDI <span className="badge-beta">Beta</span>
+                      <Icon name="mic" /> {t.capture} <span className="badge-beta">{t.beta}</span>
                     </Link>
-                    <p className="fineprint">
-                      在你的瀏覽器裡錄音與轉譜，不會上傳；僅供個人練習。{BETA_NOTE}
-                      {mode === 'mic' && '這個瀏覽器會改用麥克風錄下喇叭播出的聲音。'}
-                    </p>
+                    <p className="fineprint">{t.captureText(mode === 'mic')}</p>
                   </div>
                 ) : (
                   captureNote
                 ))}
               <a className="btn" href={watchUrl} target="_blank" rel="noreferrer">
-                到 YouTube 看說明與留言 ↗
+                {shared.readOnYouTube}
               </a>
             </div>
           )}
@@ -146,17 +142,15 @@ export function Detail({ video }: { video: VideoResult }) {
 
         {others.length > 0 && (
           <details className="side-card other-links" open={main.length === 0}>
-            <summary>其他連結（{others.length}）</summary>
+            <summary>{t.otherLinks(others.length)}</summary>
             <ul className="dl-list">{others.map(linkItem)}</ul>
           </details>
         )}
 
-        <p className="fineprint">
-          以上連結擷取自影片說明，屬於第三方公開資訊。本站不儲存任何檔案，也不保證其授權狀態；下載或使用前請自行確認。
-        </p>
+        <p className="fineprint">{t.rights}</p>
         <div>
           <button className="link-btn" onClick={() => setReport({})}>
-            <Icon name="flag" size={14} /> 檢舉這部影片 / 要求下架
+            <Icon name="flag" size={14} /> {shared.reportVideo}
           </button>
         </div>
       </aside>
@@ -172,11 +166,11 @@ export function Detail({ video }: { video: VideoResult }) {
                 </span>
               ))}
             </div>
-            <p className="small">{LICENSE_DISCLAIMER}</p>
+            <p className="small">{disclaimer}</p>
           </div>
         )}
 
-        {video.madeForKids && <p className="note">這是 YouTube 標示「為兒童打造」的影片，本站不記錄與它相關的互動。</p>}
+        {video.madeForKids && <p className="note">{t.madeForKids}</p>}
       </div>
 
 

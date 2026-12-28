@@ -1,0 +1,21 @@
+export default {
+  title: (link: boolean) => (link ? '檢舉這個連結' : '檢舉這部影片'),
+  reasons: {
+    copyright: '侵害著作權 / 我是權利人，要求下架',
+    broken: '連結失效或內容不符',
+    inappropriate: '不當或惡意內容（例如詐騙、惡意程式）',
+    other: '其他',
+  },
+  message: '說明（選填）',
+  messageHint: '請說明您的權利（例如作品名稱、您與作品的關係）',
+  contact: '聯絡方式（選填，方便我們回覆）',
+  contactHint: 'Email',
+  privacy: <T>(link: (text: string) => T) => ['聯絡方式只用於處理這次檢舉，處理方式見 ', link('隱私權政策'), '。'],
+  cancel: '取消',
+  send: '送出檢舉',
+  sending: '送出中…',
+  failed: '送出失敗，請稍後再試',
+  doneTitle: '已收到檢舉',
+  doneText: '我們會盡快審核。確認屬實後，相關條目會從本站移除。',
+  close: '關閉',
+};

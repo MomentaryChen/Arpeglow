@@ -11,6 +11,8 @@ import { staffFingerKey, staffFingerMap } from './pianoFingers';
 import { matchHeads, type StaffName } from './staffHeadMatch';
 import StaffFeedback from './StaffFeedback';
 import { barBounds } from './staffLoop';
+import { useMessages } from '../i18n';
+import { staffViewMessages } from './staffView.messages';
 import { LoopBand, LoopControls, useScreenUnit, useStaffLoop, type LoopGeometry } from './StaffLoopOverlay';
 import { RhythmPractice } from '@arpeglow/midi-core/rhythm';
 import type { NoteNameStyle } from '@arpeglow/midi-core/noteNames'; // pragma: allowlist secret
@@ -587,7 +589,8 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
   const [viewW, setViewW] = useState(800);
   const [clefW, setClefW] = useState(80);
   const [strip, setStrip] = useState<Strip | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const t = useMessages(staffViewMessages);
+  const [failed, setFailed] = useState(false);
   const lit = useRef<Map<SVGElement, 'on' | 'past' | 'cur'>>(new Map());
   /** 滑鼠所在位置會跳到的時間（秒），顯示成一條虛線讓人點之前就知道 */
   const [hover, setHover] = useState<number | null>(null);
@@ -673,10 +676,10 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
       try {
         lit.current.clear();
         setStrip(renderStrip(host, measures, timing, pxPerSec, duration, c, layout, fingerMap, realEnds));
-        setError(null);
+        setFailed(false);
       } catch (e) {
         console.error(e);
-        setError('這首曲子排版失敗了');
+        setFailed(true);
       }
     }, 0);
     return () => clearTimeout(id);
@@ -990,11 +993,11 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
       }}>
       <div className="roll-tools">
         <span className="view-title">
-          五線譜 <span className="muted small hint">譜面往左流到播放線時彈奏，點譜面可以跳到該位置</span>
+          {t.title} <span className="muted small hint">{t.hint}</span>
         </span>
         <span className="roll-zoom">
           {timing.assumed && onBpm && (
-            <label className="staff-bpm muted small" title="這份音樂沒有拍子資訊，速度是從音符猜的；不對的話調成曲子實際的速度，音符的長短才會對">
+            <label className="staff-bpm muted small" title={t.bpmHint}>
               ♩ =
               <input
                 type="number"
@@ -1007,8 +1010,8 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
               />
             </label>
           )}
-          <button onClick={() => zoom(1 / 1.4)} aria-label="縮小">－</button>
-          <button onClick={() => zoom(1.4)} aria-label="放大">＋</button>
+          <button onClick={() => zoom(1 / 1.4)} aria-label={t.zoomOut}>－</button>
+          <button onClick={() => zoom(1.4)} aria-label={t.zoomIn}>＋</button>
         </span>
       </div>
       <div className="staff-view" ref={viewRef}>
@@ -1063,7 +1066,7 @@ export default function StaffView({ notes, timing, duration, position, onSeek, o
         <div className="staff-cursor" style={{ left: origin - 1, top: layout.cursorTop, height: layout.cursorHeight, background: c.head, boxShadow: c.cursorGlow }} />
         <canvas ref={fxRef} className="staff-fx" style={{ width: viewW, height: layout.height }} aria-hidden />
         <div ref={clefRef} className="staff-clefs" style={{ height: layout.height }} />
-        {error && <div className="staff-error muted small">{error}</div>}
+        {failed && <div className="staff-error muted small">{t.layoutFailed}</div>}
       </div>
     </div>
   );

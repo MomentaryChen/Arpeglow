@@ -23,7 +23,7 @@ export function registerPublicRoutes(app: FastifyInstance, deps: PublicRouteDeps
       config: { bareInternalError: true },
       // 限流在驗證之前：格式錯誤的檢舉也算一次（與以前相同）
       preValidation: async (req) => {
-        limits.report.hit(req.ip, 'RATE_LIMITED', '檢舉次數太多，請稍後再試');
+        limits.report.hit(req.ip, 'RATE_LIMITED', '檢舉次數太多，請稍後再試', 'RATE_LIMITED_REPORT');
       },
       schema: {
         body: orderedRequired([

@@ -1,7 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { rich, useMessages } from '../i18n';
 import { navigate } from '../router';
 import { clearDevice, refreshAccount, signIn, useAccount } from './session';
-import { DELETE_CONFIRM_WORD, formatBytes, formatDate, signInLabel } from './messages';
+import { accountDate, deleteErrorMessage, formatBytes } from './accountText';
+import { accountMessages } from './messages';
+import { signinMessages } from './signin.messages';
+import { signInLabel } from './signinText';
 import IdentityList from './IdentityList';
 import { AccountAvatar } from './avatar';
 import SignOutDialog from './SignOutDialog';
@@ -20,6 +24,8 @@ interface Me {
 type Load = { state: 'loading' } | { state: 'error' } | { state: 'ok'; me: Me };
 
 export default function AccountPage() {
+  const t = useMessages(accountMessages);
+  const { optional } = useMessages(signinMessages);
   const account = useAccount();
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [signingOut, setSigningOut] = useState(false);
@@ -52,9 +58,9 @@ export default function AccountPage() {
   if (account.status === 'off') {
     return (
       <section className="legal acct-page">
-        <h1>帳號</h1>
+        <h1>{t.title}</h1>
         <p className="muted">
-          {navigator.onLine ? '這個網站目前沒有開放登入。不登入一樣可以使用所有功能。' : '目前離線，連上網路後才能登入或查看帳號。'}
+          {navigator.onLine ? t.signinClosed : t.offline}
         </p>
       </section>
     );
@@ -63,9 +69,9 @@ export default function AccountPage() {
   if (account.status === 'signedOut') {
     return (
       <section className="legal acct-page">
-        <h1>帳號</h1>
-        <p>你還沒有登入。</p>
-        <p className="muted">登入是選用的，只用來在不同裝置之間同步你的資料。不登入一樣可以使用所有功能。</p>
+        <h1>{t.title}</h1>
+        <p>{t.notSignedIn}</p>
+        <p className="muted">{optional}</p>
         <div className="acct-row">
           {account.providers.map((p) => (
             <button key={p} type="button" className="btn primary" onClick={() => signIn(p)}>
@@ -83,14 +89,14 @@ export default function AccountPage() {
     <section className="legal acct-page">
       <h1 className="acct-title">
         {account.accountId && <AccountAvatar id={account.accountId} size={36} />}
-        帳號
+        {t.title}
       </h1>
-      {load.state === 'loading' && <p className="muted">載入中…</p>}
-      {load.state === 'error' && <p className="error">帳號資料載入失敗，請稍後重新整理。</p>}
+      {load.state === 'loading' && <p className="muted">{t.loading}</p>}
+      {load.state === 'error' && <p className="error">{t.loadFailed}</p>}
 
       {me && (
         <>
-          <h2>登入方式</h2>
+          <h2>{t.methods}</h2>
           <IdentityList
             identities={me.account.identities}
             providers={account.providers}
@@ -99,40 +105,36 @@ export default function AccountPage() {
               void refreshAccount(); // 帳號選單上的登入方式跟著更新
             }}
           />
-          <p className="muted small">
-            帳號建立於 {formatDate(me.account.createdAt)}。本站只向登入服務取得一組代號，不會取得你的 e-mail、名字或大頭貼；頭像是依帳號代號自動產生的圖案。
-          </p>
+          <p className="muted small">{t.createdOn(accountDate(me.account.createdAt))}</p>
 
-          <h2>雲端空間</h2>
-          <p>
-            已使用 {formatBytes(me.usage.bytes)}，上限 {formatBytes(me.usage.quota)}。
-          </p>
+          <h2>{t.storage}</h2>
+          <p>{t.usage(formatBytes(me.usage.bytes), formatBytes(me.usage.quota))}</p>
         </>
       )}
 
       {me && <AccountNotices accountId={me.account.id} />}
 
-      <h2>匯出資料</h2>
-      <p>下載這個帳號在雲端上的所有資料（同步的和弦譜、曲子、練習紀錄等），格式是 NDJSON。</p>
+      <h2>{t.exportTitle}</h2>
+      <p>{t.exportText}</p>
       <div className="acct-row">
         <a className="btn" href="/api/account/export" download>
-          匯出我的資料
+          {t.exportButton}
         </a>
       </div>
 
-      <h2>登出</h2>
-      <p>登出時可以選擇保留或清除這台裝置上的資料。</p>
+      <h2>{t.signOutTitle}</h2>
+      <p>{t.signOutText}</p>
       <div className="acct-row">
         <button type="button" className="btn" onClick={() => setSigningOut(true)}>
-          登出…
+          {t.signOutButton}
         </button>
       </div>
 
-      <h2>刪除帳號</h2>
-      <p>刪除帳號會永久刪除雲端上屬於這個帳號的所有資料，包括同步的資料與帳號的練習紀錄，無法復原。</p>
+      <h2>{t.deleteTitle}</h2>
+      <p>{t.deleteText}</p>
       <div className="acct-row">
         <button type="button" className="btn danger" onClick={() => setDeleting(true)}>
-          刪除帳號…
+          {t.deleteButton}
         </button>
       </div>
 
@@ -143,10 +145,12 @@ export default function AccountPage() {
 }
 
 function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
+  const t = useMessages(accountMessages);
   const [word, setWord] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const ready = word.trim() === DELETE_CONFIRM_WORD;
+  /** 失敗的 HTTP 狀態碼；0 是連不上 */
+  const [error, setError] = useState<number | null>(null);
+  const ready = word.trim() === t.confirmWord;
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -159,22 +163,17 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        // 固定的字，跟介面語言無關；使用者打的字只在畫面上比對
         body: JSON.stringify({ confirm: 'DELETE' }),
       });
     } catch {
       setBusy(false);
-      setError('刪除失敗，請確認網路連線後再試一次。');
+      setError(0);
       return;
     }
     if (!res.ok) {
       setBusy(false);
-      setError(
-        res.status === 401
-          ? '登入已經過期，請重新登入後再刪除。'
-          : res.status === 404
-            ? '目前還不能刪除帳號，請稍後再試。'
-            : `刪除失敗（${res.status}），請稍後再試。`,
-      );
+      setError(res.status);
       return;
     }
     // 伺服器已經刪除帳號：清掉這台裝置上的資料，再更新登入狀態
@@ -197,25 +196,23 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
         onClick={(e) => e.stopPropagation()}
         onSubmit={onSubmit}
       >
-        <h2 id="acct-delete-title">刪除帳號</h2>
-        <p>
-          這會<strong>永久刪除</strong>雲端上屬於這個帳號的所有資料，並清除這台裝置上的資料。其他裝置上還沒刪掉的資料會留在那些裝置上。
-        </p>
+        <h2 id="acct-delete-title">{t.deleteTitle}</h2>
+        <p>{rich(t.deleteWarning((text) => <strong>{text}</strong>))}</p>
         <label className="field">
-          請輸入「{DELETE_CONFIRM_WORD}」確認
+          {t.confirmLabel(t.confirmWord)}
           <input value={word} onChange={(e) => setWord(e.target.value)} autoFocus autoComplete="off" disabled={busy} />
         </label>
-        {error && (
+        {error !== null && (
           <p className="error-text small" role="alert">
-            {error}
+            {deleteErrorMessage(error)}
           </p>
         )}
         <div className="actions">
           <button type="button" onClick={onClose} disabled={busy}>
-            取消
+            {t.cancel}
           </button>
           <button type="submit" className="acct-danger-solid" disabled={!ready || busy}>
-            {busy ? '刪除中…' : '永久刪除帳號'}
+            {busy ? t.deleting : t.deleteForever}
           </button>
         </div>
       </form>

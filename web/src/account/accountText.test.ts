@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { formatBytes, formatDate, providerName, signInLabel, signinMessage, unlinkErrorMessage, noticeRefText, noticeTitle } from './messages.ts';
+import { accountDate, deleteErrorMessage, formatBytes, noticeRefText, noticeTitle, unlinkErrorMessage } from './accountText.ts';
+import { providerName, signInLabel, signinMessage } from './signinText.ts';
 
 // 與 server/src/account/routes.ts 的 SIGNIN_ERROR_CODES 一致（web 不 import server 的程式）
 const SIGNIN_ERROR_CODES = [
@@ -55,6 +56,13 @@ describe('連結提示文字', () => {
   });
 });
 
+test('刪除帳號失敗', () => {
+  assert.match(deleteErrorMessage(0), /網路/);
+  assert.match(deleteErrorMessage(401), /重新登入後再刪除/);
+  assert.match(deleteErrorMessage(404), /還不能刪除/);
+  assert.match(deleteErrorMessage(500), /500/);
+});
+
 describe('登入方式名稱', () => {
   test('google、microsoft、stub 與不認得的', () => {
     assert.equal(signInLabel('google'), '使用 Google 登入');
@@ -69,9 +77,9 @@ describe('登入方式名稱', () => {
 
 describe('格式', () => {
   test('日期', () => {
-    assert.equal(formatDate('2026-12-16T08:00:00'), '2026/12/16');
-    assert.equal(formatDate('nope'), '');
-    assert.equal(formatDate(undefined), '');
+    assert.equal(accountDate('2026-12-16T08:00:00'), '2026/12/16');
+    assert.equal(accountDate('nope'), '');
+    assert.equal(accountDate(undefined), '');
   });
   test('大小', () => {
     assert.equal(formatBytes(0), '0 KB');

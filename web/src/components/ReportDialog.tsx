@@ -1,15 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { ApiError, submitReport } from '../api';
+import { rich, useMessages } from '../i18n';
 import { Link } from '../router';
 import type { ReportReason } from '../types';
 import { Icon } from './Icon';
+import { reportDialogMessages } from './reportDialog.messages';
 
-const REASONS: [ReportReason, string][] = [
-  ['copyright', '侵害著作權 / 我是權利人，要求下架'],
-  ['broken', '連結失效或內容不符'],
-  ['inappropriate', '不當或惡意內容（例如詐騙、惡意程式）'],
-  ['other', '其他'],
-];
+const REASONS: readonly ReportReason[] = ['copyright', 'broken', 'inappropriate', 'other'];
 
 export function ReportDialog({
   videoId,
@@ -22,11 +19,12 @@ export function ReportDialog({
   title: string;
   onClose: () => void;
 }) {
+  const t = useMessages(reportDialogMessages);
   const [reason, setReason] = useState<ReportReason>('copyright');
   const [message, setMessage] = useState('');
   const [contact, setContact] = useState('');
   const [state, setState] = useState<'idle' | 'sending' | 'done'>('idle');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -36,7 +34,7 @@ export function ReportDialog({
       await submitReport({ videoId, url, reason, message: message || undefined, contact: contact || undefined });
       setState('done');
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : '送出失敗，請稍後再試');
+      setError(err);
       setState('idle');
     }
   }
@@ -46,15 +44,15 @@ export function ReportDialog({
       <div className="modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         {state === 'done' ? (
           <>
-            <h2>已收到檢舉</h2>
-            <p>我們會盡快審核。確認屬實後，相關條目會從本站移除。</p>
+            <h2>{t.doneTitle}</h2>
+            <p>{t.doneText}</p>
             <button className="primary" onClick={onClose}>
-              關閉
+              {t.close}
             </button>
           </>
         ) : (
           <form onSubmit={onSubmit}>
-            <h2>檢舉{url ? '這個連結' : '這部影片'}</h2>
+            <h2>{t.title(!!url)}</h2>
             <p className="muted small">
               {title}
               {url && (
@@ -65,37 +63,35 @@ export function ReportDialog({
               )}
             </p>
             <fieldset>
-              {REASONS.map(([key, label]) => (
+              {REASONS.map((key) => (
                 <label key={key} className="radio">
                   <input type="radio" name="reason" checked={reason === key} onChange={() => setReason(key)} />
-                  {label}
+                  {t.reasons[key]}
                 </label>
               ))}
             </fieldset>
             <label className="field">
-              說明（選填）
+              {t.message}
               <textarea
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 maxLength={2000}
                 rows={3}
-                placeholder={reason === 'copyright' ? '請說明您的權利（例如作品名稱、您與作品的關係）' : ''}
+                placeholder={reason === 'copyright' ? t.messageHint : ''}
               />
             </label>
             <label className="field">
-              聯絡方式（選填，方便我們回覆）
-              <input value={contact} onChange={(e) => setContact(e.target.value)} maxLength={200} placeholder="Email" />
+              {t.contact}
+              <input value={contact} onChange={(e) => setContact(e.target.value)} maxLength={200} placeholder={t.contactHint} />
             </label>
-            <p className="muted small">
-              聯絡方式只用於處理這次檢舉，處理方式見 <Link to="/privacy">隱私權政策</Link>。
-            </p>
-            {error && <div className="error"><Icon name="warn" /> {error}</div>}
+            <p className="muted small">{rich(t.privacy((text) => <Link to="/privacy">{text}</Link>))}</p>
+            {!!error && <div className="error"><Icon name="warn" /> {error instanceof ApiError ? error.message : t.failed}</div>}
             <div className="actions">
               <button type="button" onClick={onClose}>
-                取消
+                {t.cancel}
               </button>
               <button type="submit" className="primary" disabled={state === 'sending'}>
-                {state === 'sending' ? '送出中…' : '送出檢舉'}
+                {state === 'sending' ? t.sending : t.send}
               </button>
             </div>
           </form>

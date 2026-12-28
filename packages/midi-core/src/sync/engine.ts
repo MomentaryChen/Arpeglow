@@ -31,8 +31,6 @@ import {
  * - 狀態每改一次就讀出來改完再寫回（不在記憶體留整份），同步途中排進來的修改才不會被覆蓋。
  */
 
-/** 衝突副本的標題後綴（§7.4） */
-export const CONFLICT_SUFFIX = '（衝突副本）';
 /** 429 沒有 Retry-After 時等多久 */
 export const DEFAULT_RETRY_AFTER_MS = 30_000;
 
@@ -75,6 +73,8 @@ export interface SyncEngineOptions {
   sleep?: (ms: number) => Promise<void>;
   /** 衝突副本的新 id */
   makeId?: () => string;
+  /** 衝突副本的標題（§7.4）：由平台依介面語言加上標示，會存進譜裡；不給就跟原本同名 */
+  conflictTitle?: (title: string) => string;
   onStatus?: (s: SyncStatus) => void;
   /** 跨分頁只讓一個同步在跑（網頁用 navigator.locks）；不給就只在這個引擎內單一執行 */
   lock?: <T>(fn: () => Promise<T>) => Promise<T>;
@@ -128,10 +128,6 @@ export function sameContent(c: Collection, a: unknown, b: unknown): boolean {
     return x.title === y.title && x.text === y.text && (x.instrument ?? null) === (y.instrument ?? null);
   }
   return stableJson(a) === stableJson(b);
-}
-
-export function conflictTitle(title: string): string {
-  return title.endsWith(CONFLICT_SUFFIX) ? title : `${title}${CONFLICT_SUFFIX}`;
 }
 
 const sameOp = (a: PendingOp, b: Pick<PendingOp, 'op' | 'collection' | 'id'>) => a.op === b.op && a.collection === b.collection && a.id === b.id;
@@ -845,11 +841,11 @@ export class SyncEngine {
     }
     if (rule.mutability === 'merge') return this.mergeRemote(a, current, local, { ...emptyState(this.opts.accountId), pending: [op] });
     if (rule.mutability === 'mutable') {
-      // 和弦譜：伺服器那份留在原本的 id；本機的存成新的一筆「（衝突副本）」再推上去，什麼都不會丟
+      // 和弦譜：伺服器那份留在原本的 id；本機的存成新的一筆「衝突副本」再推上去，什麼都不會丟
       if (!a.putLocal) throw new Error(`adapter ${c} needs putLocal for conflict copies`);
       const copyId = this.makeId();
       const data = local.data as { title?: unknown };
-      const copy = { ...local.data, title: conflictTitle(typeof data.title === 'string' ? data.title : '') };
+      const copy = { ...local.data, title: (this.opts.conflictTitle ?? ((title) => title))(typeof data.title === 'string' ? data.title : '') };
       await a.putLocal(copyId, copy as never);
       await a.apply(current);
       this.opts.onApplied?.(c);
