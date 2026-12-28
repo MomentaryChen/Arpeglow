@@ -179,9 +179,6 @@ export class AiError extends Error {
 
 export const aiErrorText = (kind: AiErrorKind): string => text().errors[kind];
 
-/** 同 aiErrorText，讀的時候才查目前的語言（和弦譜編輯頁用） */
-export const AI_ERROR_TEXT = new Proxy({} as Readonly<Record<AiErrorKind, string>>, { get: (_, kind) => aiErrorText(kind as AiErrorKind) });
-
 /** 思考與回答合計的上限：回答只有修改清單，很短，其餘留給思考 */
 const MAX_TOKENS = 32_000;
 

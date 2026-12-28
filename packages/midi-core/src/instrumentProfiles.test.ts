@@ -39,7 +39,7 @@ describe('樂器設定檔', () => {
   test('id 不重複，家族都有定義', () => {
     const ids = INSTRUMENT_PROFILES.map((p) => p.id);
     assert.equal(new Set(ids).size, ids.length);
-    const families = new Set(INSTRUMENT_FAMILIES.map((f) => f.id));
+    const families = new Set(INSTRUMENT_FAMILIES);
     for (const p of INSTRUMENT_PROFILES) assert.ok(families.has(p.family), p.id);
   });
 

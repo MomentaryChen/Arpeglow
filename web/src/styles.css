@@ -872,10 +872,9 @@ button.ghost { min-height: 44px; padding: 4px 12px; border: 1px solid var(--bord
   .container { padding: 0 14px; }
   .topbar-inner { gap: 2px 6px; width: calc(100% - 24px); padding: 6px 0 0; min-height: 0; }
   .topbar-end { gap: 0; }
-  /* 帳號按鈕不在最右邊：選單改成貼著導覽列右邊，才不會超出左邊 */
+  /* 帳號按鈕不在最右邊：選單改成貼著導覽列右邊，才不會超出左邊（上緣見 account.css） */
   .topbar-inner { position: relative; }
   .topbar .acct-menu { position: static; }
-  .topbar .acct-pop { top: 56px; right: 0; }
   .nav { order: 5; flex: 1 0 100%; margin-left: -8px; }
   .nav .nav-feature { display: none; }
   .inst-switch { margin-left: 4px; }

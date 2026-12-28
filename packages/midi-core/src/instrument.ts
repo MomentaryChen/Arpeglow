@@ -13,7 +13,6 @@ export type PracticeMethod = 'both' | 'right' | 'left' | 'melody' | 'chords' | '
 export interface MethodInfo {
   id: PracticeMethod;
   label: string;
-  hint: string;
 }
 
 export interface InstrumentInfo {
@@ -23,15 +22,15 @@ export interface InstrumentInfo {
 }
 
 const PIANO_METHODS: MethodInfo[] = [
-  { id: 'both', label: '雙手', hint: '左右手都要彈' },
-  { id: 'right', label: '右手', hint: '只彈高音那一手' },
-  { id: 'left', label: '左手', hint: '只彈低音那一手' },
+  { id: 'both', label: '雙手' },
+  { id: 'right', label: '右手' },
+  { id: 'left', label: '左手' },
 ];
 
 const STRING_METHODS: MethodInfo[] = [
-  { id: 'melody', label: '旋律', hint: '每個時間點只彈最高的那個音' },
-  { id: 'chords', label: '和弦', hint: '收成這把琴一個把位按得下去的音' },
-  { id: 'original', label: '照原譜', hint: '音照檔案彈，只把超出音域的音移八度。原本就是這把琴的譜用這個' },
+  { id: 'melody', label: '旋律' },
+  { id: 'chords', label: '和弦' },
+  { id: 'original', label: '照原譜' },
 ];
 
 export const INSTRUMENTS: readonly InstrumentInfo[] = [

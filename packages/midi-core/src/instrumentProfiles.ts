@@ -25,13 +25,8 @@ export interface InstrumentProfile {
   tuning?: readonly number[];
 }
 
-/** 樂器家族：選單依這個順序分組；沒有樂器的家族不顯示 */
-export const INSTRUMENT_FAMILIES: readonly { id: InstrumentFamily; label: string }[] = [
-  { id: 'keyboard', label: '鍵盤' },
-  { id: 'fretted', label: '撥弦' },
-  { id: 'melodic', label: '旋律樂器' },
-  { id: 'percussion', label: '打擊' },
-];
+/** 樂器家族：選單依這個順序分組；沒有樂器的家族不顯示。名稱在選單的文字目錄 */
+export const INSTRUMENT_FAMILIES: readonly InstrumentFamily[] = ['keyboard', 'fretted', 'melodic', 'percussion'];
 
 export const INSTRUMENT_PROFILES = [
   { id: 'piano', label: '鋼琴', icon: '🎹', family: 'keyboard', mode: 'notes', usesMidi: true },
@@ -66,10 +61,6 @@ export function getProfile(id: string): InstrumentProfile | undefined {
 /** 選單用：依家族分組，保留 INSTRUMENT_PROFILES 裡的順序，空的家族略過 */
 export function profilesByFamily(
   profiles: readonly InstrumentProfile[] = INSTRUMENT_PROFILES,
-): { family: InstrumentFamily; label: string; profiles: InstrumentProfile[] }[] {
-  return INSTRUMENT_FAMILIES.map((f) => ({
-    family: f.id,
-    label: f.label,
-    profiles: profiles.filter((p) => p.family === f.id),
-  })).filter((g) => g.profiles.length > 0);
+): { family: InstrumentFamily; profiles: InstrumentProfile[] }[] {
+  return INSTRUMENT_FAMILIES.map((family) => ({ family, profiles: profiles.filter((p) => p.family === family) })).filter((g) => g.profiles.length > 0);
 }
