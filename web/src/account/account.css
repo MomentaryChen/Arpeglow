@@ -14,6 +14,10 @@
   display: flex; flex-direction: column; gap: 2px; padding: 8px;
   background: var(--panel); border: 1px solid var(--border); box-shadow: var(--shadow-lg);
 }
+/* 手機：選單貼著導覽列右邊（styles.css），上緣跟著按鈕走。導覽列的字太寬時按鈕會換到下一行，固定的 top 會讓選單蓋住按鈕 */
+@media (max-width: 760px) {
+  .topbar .acct-menu .acct-pop { top: auto; margin-top: 12px; }
+}
 .acct-pop-hint { margin: 2px 8px 6px; color: var(--muted); font-size: 12px; line-height: 1.6; }
 .acct-item {
   display: flex; align-items: center; min-height: 44px; padding: 0 10px; border: 0;

@@ -217,6 +217,29 @@ for (const mode of MODES) {
       await clean('離線的選單');
     });
 
+    // Linux 的字型比較寬，英文的導覽列會多換一行；這裡直接把右邊那一組往下推，每個平台都一樣
+    test('導覽列換行時，登入選單在按鈕下面', async ({ page }) => {
+      await mockAccount(page, { signedIn: false });
+      await open(page, mode, '/account');
+      const btn = page.locator('.acct-btn');
+      const gap = async () => {
+        const b = (await btn.boundingBox())!;
+        const p = (await page.locator('.acct-pop').boundingBox())!;
+        return { top: b.y, gap: p.y - (b.y + b.height) };
+      };
+      await btn.click();
+      const before = await gap();
+      await page.addStyleTag({ content: '.topbar-end { margin-top: 100px; }' });
+      const after = await gap();
+      expect(after.top).toBeGreaterThan(before.top + 20);
+      for (const g of [before.gap, after.gap]) {
+        expect(g).toBeGreaterThanOrEqual(0);
+        expect(g).toBeLessThan(24);
+      }
+      await btn.click();
+      await expect(page.locator('.acct-pop')).toHaveCount(0);
+    });
+
     test('這個網站沒有開放登入', async ({ page }) => {
       await page.route('**/api/config', (route) => route.fulfill({ json: { siteName: 'Arpeglow', consentVersion: '1' } }));
       await open(page, mode, '/account');
