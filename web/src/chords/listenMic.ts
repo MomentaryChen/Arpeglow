@@ -11,6 +11,8 @@
  */
 // 一定要是獨立的檔案（不要被內嵌成 data: 網址）：AudioWorklet 從同一個網站載入最穩
 import captureUrl from './listenCapture.worklet.js?url&no-inline';
+import { getMessages } from '../i18n';
+import { listenMicMessages } from './listenMic.messages';
 import { OnsetDetector, type Onset } from './listenOnset';
 
 export type ListenMode = 'worklet' | 'analyser';
@@ -20,22 +22,24 @@ export interface ListenHandle {
   stop(): void;
 }
 
+/** 要給使用者看的句子：listenMic.messages 的 errors[code]。noAudio 是音訊本身啟動不了（kind 算 unsupported） */
+export type MicErrorCode = 'denied' | 'insecure' | 'notFound' | 'unsupported' | 'noAudio' | 'other';
+
+/** message 是丟出當下的語言；會留在畫面上的請存 code，顯示時再查 */
 export class MicError extends Error {
-  constructor(
-    readonly kind: 'denied' | 'insecure' | 'notFound' | 'unsupported' | 'other',
-    message: string,
-  ) {
-    super(message);
+  readonly kind: Exclude<MicErrorCode, 'noAudio'>;
+  constructor(readonly code: MicErrorCode) {
+    super(getMessages(listenMicMessages).errors[code]);
+    this.kind = code === 'noAudio' ? 'unsupported' : code;
   }
 }
 
 function toMicError(e: unknown): MicError {
   const name = e instanceof DOMException ? e.name : '';
-  if (name === 'NotAllowedError' || name === 'PermissionDeniedError')
-    return new MicError('denied', '沒有麥克風權限。請在瀏覽器的網站設定允許麥克風，再按一次。');
-  if (name === 'SecurityError') return new MicError('insecure', '開啟麥克風需要 HTTPS（或在本機 localhost）。');
-  if (name === 'NotFoundError' || name === 'OverconstrainedError') return new MicError('notFound', '找不到麥克風。');
-  return new MicError('other', '無法開啟麥克風。');
+  if (name === 'NotAllowedError' || name === 'PermissionDeniedError') return new MicError('denied');
+  if (name === 'SecurityError') return new MicError('insecure');
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') return new MicError('notFound');
+  return new MicError('other');
 }
 
 const loaded = new WeakSet<BaseAudioContext>();
@@ -50,8 +54,7 @@ export async function startListening(
   /** 選用：原始取樣也交一份出去（準備卡的「撥一根空弦」量音高、音量用）；不改起音偵測 */
   onSamples?: (samples: Float32Array, sampleRate: number) => void,
 ): Promise<ListenHandle> {
-  if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia)
-    throw new MicError('unsupported', '這個瀏覽器沒有麥克風輸入。');
+  if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) throw new MicError('unsupported');
   let stream: MediaStream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({

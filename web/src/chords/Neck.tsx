@@ -3,9 +3,10 @@
  * 弦序跟 ChordShape.frets 一樣由左到右；報讀的說明跟 ChordDiagram 同一句。
  */
 import type { ChordShape } from '@arpeglow/midi-core/chordShapes';
+import { instrumentName } from '@arpeglow/midi-core/music/messages';
 import { shapeLabel } from '../components/ChordDiagram';
-
-export const NECK_LABEL = { guitar: '吉他', ukulele: '烏克麗麗' } as const;
+import { chordDiagramMessages } from '../components/chordDiagram.messages';
+import { useMessages } from '../i18n';
 
 interface NeckProps {
   shape: ChordShape;
@@ -16,6 +17,7 @@ interface NeckProps {
 
 /** 畫在 (0,0) 到 (w,h) 的 <g>，手指的圓點與起始格都不會超出去 */
 export function NeckG({ shape, name, w, h, x = 0, y = 0 }: NeckProps & { x?: number; y?: number }) {
+  const t = useMessages(chordDiagramMessages);
   const n = shape.frets.length;
   const base = Math.max(1, shape.baseFret);
   const pressed = shape.frets.filter((f): f is number => typeof f === 'number' && f > 0);
@@ -38,7 +40,7 @@ export function NeckG({ shape, name, w, h, x = 0, y = 0 }: NeckProps & { x?: num
   const inBarre = (i: number) => !!barre && i >= barre.fromString && i <= barre.toString && shape.frets[i] === barre.fret;
   const showFinger = r > 6.5;
   return (
-    <g transform={`translate(${x} ${y})`} className="cp-neck" role="img" aria-label={shapeLabel(shape, NECK_LABEL[shape.instrument], name)}>
+    <g transform={`translate(${x} ${y})`} className="cp-neck" role="img" aria-label={shapeLabel(shape, instrumentName(shape.instrument), name)}>
       {Array.from({ length: n }, (_, i) => (
         <line key={`s${i}`} x1={x0 + i * dx} x2={x0 + i * dx} y1={top} y2={top + rows * dy} strokeWidth={(n === 6 ? 2.4 - i * 0.25 : 1.5) * pen} />
       ))}
@@ -48,7 +50,7 @@ export function NeckG({ shape, name, w, h, x = 0, y = 0 }: NeckProps & { x?: num
       <line x1={x0 - pen} x2={x0 + dx * (n - 1) + pen} y1={top} y2={top} strokeWidth={base === 1 ? Math.max(3, w * 0.04) : 1.2 * pen} />
       {base > 1 && (
         <text x={labelW - 3} y={cy(base) + label * 0.36} fontSize={label} textAnchor="end">
-          {base}格
+          {t.baseFret(base)}
         </text>
       )}
       {barre && (
