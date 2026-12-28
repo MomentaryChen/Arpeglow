@@ -8,6 +8,7 @@ import { parseChordSheet } from '@arpeglow/midi-core/chordSheet';
 import { convertChordsOverLyrics, looksLikeChordsOverLyrics } from '@arpeglow/midi-core/chordsOverLyrics';
 import type { ChordSheetRecord } from '@arpeglow/midi-core/chordSheetStore';
 import { sheetTitle, summarize } from '@arpeglow/midi-core/sheetText';
+import { sheetName } from '@arpeglow/midi-core/songTitles';
 import { SheetView } from '../../chords/SheetView';
 import { useMessages } from '../../i18n';
 import { sheetStore } from '../../storage/appStorage';
@@ -52,9 +53,10 @@ export function ChordEditorScreen({
         if (!alive) return;
         if (!r) setMissing(true);
         else {
-          setTitle(r.title);
+          const shown = r.title && sheetName(r.title);
+          setTitle(shown);
           setText(r.text);
-          setSaved({ title: r.title, text: r.text });
+          setSaved({ title: shown, text: r.text });
         }
       })
       .catch(() => alive && setMissing(true))

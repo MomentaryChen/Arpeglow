@@ -7,6 +7,7 @@ import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from 're
 import { DEMO_CHORD_SONGS } from '@arpeglow/midi-core/demoChordSongs';
 import type { ChordSheetRecord } from '@arpeglow/midi-core/chordSheetStore';
 import { formatEdited, summarize } from '@arpeglow/midi-core/sheetText';
+import { sheetName } from '@arpeglow/midi-core/songTitles';
 import { instrumentName } from '@arpeglow/midi-core/music/messages';
 import type { PlaySource } from '../../chords/playSource';
 import { useMessages } from '../../i18n';
@@ -103,7 +104,7 @@ export function ChordHubScreen({
       {deleted && (
         <View style={styles.undo}>
           <Text style={styles.undoText} numberOfLines={1}>
-            {t.deleted(deleted.title)}
+            {t.deleted(sheetName(deleted.title))}
           </Text>
           <Button label={t.undo} onPress={() => void undo()} />
         </View>
@@ -128,13 +129,14 @@ export function ChordHubScreen({
 function SheetItem({ sheet, onPlay, onEdit, onDelete }: { sheet: ChordSheetRecord; onPlay: (listen: boolean) => void; onEdit: () => void; onDelete: () => void }) {
   const t = useMessages(chordHubMessages);
   const { meta, chords } = summarize(sheet.text);
+  const title = sheetName(sheet.title);
   const info = [meta.artist, meta.key && t.keyOf(meta.key), sheet.instrument && instrumentName(sheet.instrument)].filter(Boolean);
   const more = chords.length - PREVIEW_CHORDS;
   return (
     <View style={styles.item}>
       <View style={{ flex: 1, minWidth: 180 }}>
         <Text style={styles.itemTitle} numberOfLines={1}>
-          {sheet.title}
+          {title}
         </Text>
         {info.length > 0 && <Text style={ui.small}>{info.join(' · ')}</Text>}
         {chords.length > 0 && (
@@ -146,10 +148,10 @@ function SheetItem({ sheet, onPlay, onEdit, onDelete }: { sheet: ChordSheetRecor
         <Text style={ui.small}>{t.edited(formatEdited(sheet.updatedAt))}</Text>
       </View>
       <View style={styles.itemActions}>
-        <Button label={t.play} primary accent={amber} onPress={() => onPlay(false)} accessibilityLabel={t.playSheet(sheet.title)} />
-        <Button label={t.listen} onPress={() => onPlay(true)} accessibilityLabel={t.listenSheet(sheet.title)} />
-        <Button label={t.edit} onPress={onEdit} accessibilityLabel={t.editSheet(sheet.title)} />
-        <Button label={t.remove} onPress={onDelete} accessibilityLabel={t.removeSheet(sheet.title)} />
+        <Button label={t.play} primary accent={amber} onPress={() => onPlay(false)} accessibilityLabel={t.playSheet(title)} />
+        <Button label={t.listen} onPress={() => onPlay(true)} accessibilityLabel={t.listenSheet(title)} />
+        <Button label={t.edit} onPress={onEdit} accessibilityLabel={t.editSheet(title)} />
+        <Button label={t.remove} onPress={onDelete} accessibilityLabel={t.removeSheet(title)} />
       </View>
     </View>
   );

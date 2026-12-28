@@ -41,6 +41,7 @@ import {
 } from '@arpeglow/midi-core/playAlong';
 import { instrumentName } from '@arpeglow/midi-core/music/messages';
 import { chordBeatsText, countdownText, strumName, transposeText } from '@arpeglow/midi-core/playAlong.messages';
+import { sheetName } from '@arpeglow/midi-core/songTitles';
 import { PlayEngine } from '../../chords/playEngine';
 import type { PlaySource } from '../../chords/playSource';
 import { SheetView } from '../../chords/SheetView';
@@ -435,7 +436,7 @@ export function ChordPlayScreen({ source, initialListen, onBack }: { source: Pla
         <Button label={`‹ ${t.back}`} onPress={onBack} accessibilityLabel={t.backToList} />
         <View style={{ flex: 1 }}>
           <Text style={styles.title} numberOfLines={1}>
-            {source.title || t.untitled}
+            {source.title ? sheetName(source.title) : t.untitled}
           </Text>
           <Text style={ui.small} numberOfLines={1}>
             {[key && t.keyOf(key), `${beatsPerBar}/${den}`, capo ? t.capoAt(capo) : null].filter(Boolean).join(' · ')}
