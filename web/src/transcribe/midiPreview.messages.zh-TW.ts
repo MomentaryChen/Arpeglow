@@ -1,3 +1,8 @@
+import type { LoopRange } from './pianoControls';
+
+/** 例如「第 3–4 小節」：放進下面的句子裡 */
+const loopText = (l: LoopRange) => ('time' in l ? l.time : l.from === l.to ? `第 ${l.from} 小節` : `第 ${l.from}–${l.to} 小節`);
+
 /** 試聽與練習的舞台（MidiPreview.tsx）：鋼琴練習頁、轉譜頁、TAB 指彈頁共用 */
 export default {
   /** key 是 View */
@@ -109,15 +114,12 @@ export default {
   /** 整頁練習上面那一列。一組是同時要彈的音 */
   progress: <T>(bold: (text: string) => T, n: number, total: number) => [bold(String(n)), ` / ${total} 組`],
   barOf: (n: number, total: number) => `第 ${n} / ${total} 小節`,
-  /** 循環哪幾小節，也放進下面與暫停選單的句子裡 */
-  bars: (from: number, to: number) => (from === to ? `第 ${from} 小節` : `第 ${from}–${to} 小節`),
   /** 曲名下面一行：模式、手、速度（例如「原速」）、循環哪裡 */
-  runSummary: (rhythm: boolean, hand: 'both' | 'right' | 'left', speed: string, loop: string | null) =>
-    `${rhythm ? '考（節奏）' : '學（等待）'}，${{ both: '雙手', right: '右手', left: '左手' }[hand]}，${speed}${loop ? `，循環${loop}` : ''}`,
-  infoWithLoop: (info: string, loop: string) => `${info}，開始後會循環${loop}`,
+  runSummary: (rhythm: boolean, hand: 'both' | 'right' | 'left', speed: string, loop: LoopRange | null) =>
+    `${rhythm ? '考（節奏）' : '學（等待）'}，${{ both: '雙手', right: '右手', left: '左手' }[hand]}，${speed}${loop ? `，循環${loopText(loop)}` : ''}`,
+  infoWithLoop: (info: string, loop: LoopRange) => `${info}，開始後會循環${loopText(loop)}`,
   trial: '試玩',
   trialLabel: '試玩，不計分',
-  spotHint: '（點一下就只循環那裡，直接重練）',
   toSong: '回歌曲頁',
   toSongHint: '回歌曲頁（Esc）',
   changeSong: '換一首',

@@ -1555,9 +1555,7 @@ export function StringPracticeBar({
   );
 }
 
-/** 試玩（鋼琴用螢幕鍵盤、電腦鍵盤彈）：成績只看，不存。固定是中文，只剩 PianoSongPage 在用；它改用目錄之後就拿掉 */
-export const TRIAL_NOTE = practicePanelMessages.source.trialTitle;
-
+/** 試玩（鋼琴用螢幕鍵盤、電腦鍵盤彈）：成績只看，不存 */
 function TrialNote() {
   const t = useMessages(practicePanelMessages);
   return (
@@ -1601,7 +1599,7 @@ export function PracticeResult({
   onSpot,
   extra,
   slower,
-  spotHint: givenHint,
+  spotRestarts = false,
 }: {
   state: PracticeState;
   stats: PracticeStats;
@@ -1613,15 +1611,14 @@ export function PracticeResult({
   onSpot: (at: number) => void;
   /** 放在錯音清單下面的東西（例如「看對照」） */
   extra?: ReactNode;
-  /** 錯音清單的說明：點了會怎樣 */
-  spotHint?: string;
+  /** 點錯音清單會直接從那裡重練；不然只設好循環 */
+  spotRestarts?: boolean;
   /** 「再練一次」旁邊的「放慢再練」（TAB 指彈頁）：rate 是慢一級的速度文字，已經最慢是 null */
   slower?: SlowerAgain;
 }) {
   const t = useMessages(practicePanelMessages);
-  const spotHint = givenHint ?? t.missesHint;
   const groups = groupSpots(spots);
-  if (state.rhythm) return <RhythmResult state={state} rhythm={state.rhythm} songKey={songKey} songTitle={songTitle} groups={groups} onSpot={onSpot} extra={extra} slower={slower} spotHint={spotHint} />;
+  if (state.rhythm) return <RhythmResult state={state} rhythm={state.rhythm} songKey={songKey} songTitle={songTitle} groups={groups} onSpot={onSpot} extra={extra} slower={slower} spotRestarts={spotRestarts} />;
   return (
     <div className="practice-result" role="status">
       <div className="practice-result-title">{t.finished}</div>
@@ -1649,7 +1646,7 @@ export function PracticeResult({
       </dl>
       {groups.length > 0 && (
         <div className="practice-misses">
-          <p>{t.misses(spotHint)}</p>
+          <p>{t.misses(spotRestarts)}</p>
           <ul>
             {groups.map((g) => (
               <li key={g.at}>
@@ -1717,9 +1714,9 @@ function RhythmResult({
   onSpot,
   extra,
   slower,
-  spotHint,
+  spotRestarts,
 }: {
-  spotHint: string;
+  spotRestarts: boolean;
   state: PracticeState;
   rhythm: RhythmPractice;
   songKey?: string | null;
@@ -1771,7 +1768,7 @@ function RhythmResult({
       {part && <p className="muted small">{t.chordTiming}</p>}
       {groups.length > 0 && (
         <div className="practice-misses">
-          <p>{t.misses(spotHint)}</p>
+          <p>{t.misses(spotRestarts)}</p>
           <ul>
             {groups.map((g) => (
               <li key={g.at}>

@@ -1,7 +1,7 @@
 import { EscHint } from '../escape';
 import { PianoIcon } from './PianoIcons';
 import './pianoSettings.css';
-import type { PianoControls } from './pianoControls';
+import type { LoopRange, PianoControls, StagePlace } from './pianoControls';
 import { HandPicker } from './PracticePanel';
 import type { MouseEvent } from 'react';
 import { useMessages } from '../i18n';
@@ -11,7 +11,7 @@ import { practicePanelMessages } from './practicePanel.messages';
 export function PianoPause({
   controls: c,
   where,
-  loopText,
+  loop,
   canDrag,
   onResume,
   onRestart,
@@ -22,10 +22,10 @@ export function PianoPause({
   onChangeSong,
 }: {
   controls: PianoControls;
-  /** 停在哪裡，例如「第 3 / 16 小節」 */
-  where: string;
-  /** 循環的範圍，例如「第 3–4 小節」；沒有循環是 null */
-  loopText: string | null;
+  /** 停在哪裡 */
+  where: StagePlace;
+  /** 循環的範圍；沒有循環是 null */
+  loop: LoopRange | null;
   /** 畫面上有五線譜：提示可以在譜上拖出循環 */
   canDrag: boolean;
   onResume: () => void;
@@ -48,7 +48,7 @@ export function PianoPause({
         </button>
         <p className="pf-pause-where">
           {t.stoppedAt(where)}
-          {canDrag && !loopText && <small>{t.dragToLoop}</small>}
+          {canDrag && !loop && <small>{t.dragToLoop}</small>}
         </p>
       </div>
       {/* 設定彈窗也有一份「手」：各自包一個 form，兩組同名的單選鈕才不會互相取消 */}
@@ -64,9 +64,9 @@ export function PianoPause({
           +
         </button>
       </span>
-      <button type="button" className="pf-btn pf-pause-loop" onClick={loopText ? onClearLoop : onLoopHere}>
+      <button type="button" className="pf-btn pf-pause-loop" onClick={loop ? onClearLoop : onLoopHere}>
         <PianoIcon name="loop" />
-        {loopText ? t.clearLoop(loopText) : t.loopBar}
+        {loop ? t.clearLoop(loop) : t.loopBar}
       </button>
       <div className="pf-pause-more">
         <button type="button" className="pf-btn" onClick={onRestart}>

@@ -10,6 +10,11 @@ export interface Stepper {
   step: (dir: -1 | 1) => void;
 }
 
+/** 停在第幾小節；沒有小節線就用時間 */
+export type StagePlace = { bar: number; bars: number } | { time: string };
+/** 循環第幾到第幾小節；沒有小節線就用時間，例如「0:03–0:08」 */
+export type LoopRange = { from: number; to: number } | { time: string };
+
 export interface Toggle {
   on: boolean;
   set: (on: boolean) => void;

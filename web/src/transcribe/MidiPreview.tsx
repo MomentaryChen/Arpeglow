@@ -35,7 +35,7 @@ import { TakeCompare } from './TakeCompare';
 import { LessonContext } from '../course/LessonContext';
 import { loadDynamicsFeedback, saveDynamicsFeedback } from './dynamicsPref';
 import { pedalSpans, type PedalEvent } from '@arpeglow/midi-core/recording';
-import type { PianoControls, Stepper } from './pianoControls';
+import type { LoopRange, PianoControls, StagePlace, Stepper } from './pianoControls';
 import { PianoIcon } from './PianoIcons';
 import { PianoPause } from './PianoPause';
 import { PianoSettings } from './PianoSettings';
@@ -1644,8 +1644,12 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
     };
     const barAt = (sec: number) => Math.max(0, barTimes.filter((t) => t <= sec + 1e-3).length - 1);
     const bar = barAt(position);
-    const where = barTimes.length ? t.barOf(bar + 1, barTimes.length) : fmtTime(position);
-    const loopText = loop && barTimes.length ? t.bars(barAt(loop.a) + 1, barAt(loop.b - 0.01) + 1) : loop ? `${fmtTime(loop.a)}–${fmtTime(loop.b)}` : null;
+    const where: StagePlace = barTimes.length ? { bar: bar + 1, bars: barTimes.length } : { time: fmtTime(position) };
+    const looping: LoopRange | null = !loop
+      ? null
+      : barTimes.length
+        ? { from: barAt(loop.a) + 1, to: barAt(loop.b - 0.01) + 1 }
+        : { time: `${fmtTime(loop.a)}–${fmtTime(loop.b)}` };
     const settings = <PianoSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} controls={pianoControls} />;
     return (
       <div
@@ -1665,7 +1669,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
               </button>
               <div className="pf-title">
                 <strong>{title || t.playAlong}</strong>
-                <span>{t.runSummary(practice.mode === 'rhythm', practice.hand, rateText(playRate), loopText)}</span>
+                <span>{t.runSummary(practice.mode === 'rhythm', practice.hand, rateText(playRate), looping)}</span>
               </div>
               {practice.trial && (
                 <span className="trial-badge" aria-label={t.trialLabel}>
@@ -1676,7 +1680,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
               {hub.inputId !== null && <PianoTools canMonitor={false} />}
               {startScreen.inputLight}
               <span className="pf-where">
-                {where}
+                {'time' in where ? where.time : t.barOf(where.bar, where.bars)}
                 <small>{progress}</small>
               </span>
             </div>
@@ -1701,7 +1705,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
               <PianoPause
                 controls={pianoControls}
                 where={where}
-                loopText={loopText}
+                loop={looping}
                 canDrag={practiceView !== 'fall'}
                 onResume={resume}
                 onRestart={() => {
@@ -1720,7 +1724,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
                 {LessonRun && <LessonRun practice={practice} />}
                 <PracticeResult
                   state={practice}
-                  spotHint={t.spotHint}
+                  spotRestarts
                   stats={practice.practice.stats(performance.now())}
                   songKey={practiceKey}
                   songTitle={title}
@@ -1769,7 +1773,7 @@ export function MidiPreview({ notes, duration, original = null, timing, title, b
         ) : (
           <PianoSongPage
             title={title ?? ''}
-            info={loopText ? t.infoWithLoop(startScreen.info, loopText) : startScreen.info}
+            info={looping ? t.infoWithLoop(startScreen.info, looping) : startScreen.info}
             controls={pianoControls}
             inputLight={startScreen.inputLight}
             actions={startScreen.actions}

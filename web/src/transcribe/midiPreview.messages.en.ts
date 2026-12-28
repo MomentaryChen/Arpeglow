@@ -1,7 +1,10 @@
 import type { Catalog } from '@arpeglow/midi-core/i18n';
+import type { LoopRange } from './pianoControls';
 import type zh from './midiPreview.messages.zh-TW';
 
 const HANDS = { both: 'both hands', right: 'right hand', left: 'left hand' };
+
+const loopText = (l: LoopRange) => ('time' in l ? l.time : l.from === l.to ? `bar ${l.from}` : `bars ${l.from}–${l.to}`);
 
 const en: Catalog<typeof zh> = {
   views: { fall: 'Waterfall', staff: 'Staff', roll: 'Piano roll' },
@@ -102,12 +105,10 @@ const en: Catalog<typeof zh> = {
 
   progress: (bold, n, total) => [bold(String(n)), ` / ${total} steps`],
   barOf: (n, total) => `Bar ${n} / ${total}`,
-  bars: (from, to) => (from === to ? `bar ${from}` : `bars ${from}–${to}`),
-  runSummary: (rhythm, hand, speed, loop) => `${rhythm ? 'Test (rhythm mode)' : 'Learn (wait mode)'}, ${HANDS[hand]}, ${speed}${loop ? `, looping ${loop}` : ''}`,
-  infoWithLoop: (info, loop) => `${info}. Practice will loop ${loop}`,
+  runSummary: (rhythm, hand, speed, loop) => `${rhythm ? 'Test (rhythm mode)' : 'Learn (wait mode)'}, ${HANDS[hand]}, ${speed}${loop ? `, looping ${loopText(loop)}` : ''}`,
+  infoWithLoop: (info, loop) => `${info}. Practice will loop ${loopText(loop)}`,
   trial: 'Trial',
   trialLabel: 'Trial, not scored',
-  spotHint: ' (click one to loop just that spot and start again)',
   toSong: 'Back to song',
   toSongHint: 'Back to song (Esc)',
   changeSong: 'Change song',
