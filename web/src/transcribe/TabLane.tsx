@@ -71,6 +71,15 @@ interface Props {
   peeking?: boolean;
 }
 
+/** 一個詞用判定紙片的字型（tabLane.css，字重 800）畫出來是幾 em */
+let ruler: CanvasRenderingContext2D | null = null;
+function wordEm(word: string): number {
+  ruler ??= document.createElement('canvas').getContext('2d');
+  if (!ruler) return word.length * 0.7;
+  ruler.font = `800 100px ${getComputedStyle(document.body).fontFamily}`;
+  return ruler.measureText(word).width / 100;
+}
+
 const NONE: readonly GameJudgement[] = [];
 const EMPTY_SAY = { pos: '', finger: '' };
 const reduceMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
@@ -101,7 +110,7 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
   const theme = useTheme();
   const t = useMessages(tabLaneMessages);
   // 判定字用共用的詞：換語言時也要重新渲染
-  useMessages(musicMessages);
+  const words = useMessages(musicMessages);
   const bars = useContext(LaneBars);
   /** 使用者按過「顯示手指」的選擇；沒按過是 null，照練法決定 */
   const [fingerChoice, setFingerChoice] = useState<boolean | null>(storedShowFingers);
@@ -396,16 +405,20 @@ export function TabLane({ instrument, notes, fingering = null, position, pxPerSe
   };
 
   const judgeRoom = hitX - rows.digit * 0.36 - laneGutter(size.w) - 8;
-  const em = judgeEm();
+  // 換語言（t、words）、換尺寸時重量
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const em = useMemo(() => judgeEm(wordEm), [t, words, size.w]);
+  // 中文兩個字的字級不變；比兩個字寬的語言照量到的寬度縮，紙片比 judgeRoom 窄 4 px（tabLane.css）
+  const judgeSize = em > 2 ? Math.max(10, Math.floor(Math.min(60, rows.gap * 0.62, (judgeRoom - 4) / (em + 0.1)))) : Math.round(Math.max(20, Math.min(60, rows.gap * 0.62, judgeRoom / 2.2)));
   const style = useMemo(
     () =>
       ({
         ...stageVars(instrument, theme),
         '--lane-judge-left': `${laneGutter(size.w) + 2}px`,
         '--lane-judge-w': `${Math.round(judgeRoom)}px`,
-        '--lane-judge-size': `${Math.round(Math.max(em > 2 ? 12 : 20, Math.min(60, rows.gap * 0.62, judgeRoom / (em + 0.2))))}px`,
+        '--lane-judge-size': `${judgeSize}px`,
       }) as CSSProperties,
-    [instrument, theme, size.w, judgeRoom, rows.gap, em],
+    [instrument, theme, size.w, judgeRoom, judgeSize],
   );
 
   return (

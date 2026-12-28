@@ -31,12 +31,12 @@ export function judgeLabel(kind: string): string {
 }
 
 /**
- * 目前語言的判定字裡最寬的一個詞大約幾 em：判定紙片照它決定字級。詞跟詞之間可以換行；
- * 漢字一個 1 em，拉丁字母平均 0.58 em。
+ * 目前語言的判定字裡最寬的一個詞是幾 em：判定紙片照它決定字級。詞跟詞之間可以換行。
+ * 漢字一個 1 em；其他文字每個系統的字寬不一樣，由 measure 量實際的字型（回傳 em）。
  */
-export function judgeEm(): number {
+export function judgeEm(measure: (word: string) => number): number {
   const words = ['onTime', 'early', 'late', 'missed', 'wrong'].flatMap((k) => judgeLabel(k).split(' '));
-  return Math.max(...words.map((w) => [...w].reduce((sum, c) => sum + (/\p{Script=Han}/u.test(c) ? 1 : 0.58), 0)));
+  return Math.max(...words.map((w) => (/^\p{Script=Han}+$/u.test(w) ? w.length : measure(w))));
 }
 
 /** 時間差：+12 ms、−8 ms、±0 ms。沒有時間差（漏掉、等待模式）是空字串 */
