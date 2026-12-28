@@ -48,9 +48,6 @@ export default {
   copy: '複製',
   copied: '已複製',
   copyManually: '請手動複製',
-  /** 2026/12/07 15:05：後台一律 24 小時制 */
-  time: (d: Date) =>
-    d.toLocaleString('zh-TW', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }),
   /** 圖表的日期刻度，空間很小；iso 是 YYYY-MM-DD */
   chartDay: (iso: string) => iso.slice(5).replace('-', '/'),
   /** 輸入指定文字才能確認 */

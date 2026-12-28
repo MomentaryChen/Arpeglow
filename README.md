@@ -92,16 +92,16 @@ Open http://localhost:5173 during development. Vite proxies `/api` to the backen
 | `pnpm db:up` / `pnpm db:down` | Start or stop the local development PostgreSQL |
 | `pnpm db:psql` | Open psql on the database |
 | `pnpm test` | Run all tests (shared package, backend and frontend); needs no YouTube API key or database |
-| `pnpm lint` | Run ESLint over `web`, `server`, `mobile` and the shared packages (`eslint.config.js`). Correctness rules only, no formatting; errors fail CI, `react-hooks/exhaustive-deps` is a warning. Interface text that is not in a message catalog yet is counted per area |
-| `pnpm lint:i18n <path>` | List the lines whose text still has to move to a message catalog ([docs/i18n.md](docs/i18n.md)) |
+| `pnpm lint` | Run ESLint over `web`, `server`, `mobile` and the shared packages (`eslint.config.js`). Correctness rules only, no formatting; errors fail CI, `react-hooks/exhaustive-deps` is a warning. Chinese text outside a message catalog is an error |
+| `pnpm lint:i18n <path>` | The same check for one path, e.g. to find text that has to move to a message catalog ([docs/i18n.md](docs/i18n.md)) |
 | `pnpm --filter ./packages/midi-core test` / `pnpm --filter ./server test` / `pnpm --filter ./web test` | Run the shared package, backend or frontend tests only |
 | `pnpm --filter ./web size` | After a build: list every chunk and fail when the entry (90 kB) or a main page downloads more gzipped JavaScript than its budget. The budgets are in `web/scripts/check-bundle-size.mjs`; CI runs this |
 
 ### Interface languages
 
-The interface is being translated from Traditional Chinese to English. So far the header, footer and tuner are in both languages. Until every page is, visitors always get Chinese; add `?lang=en` to an address to preview English in that tab (`?lang=zh-TW` goes back). `LOCALE_ROLLOUT` in `web/src/i18n/rollout.ts` turns on following the browser's language and the language menu in the footer.
+The interface is written in Traditional Chinese and translated to English: the website, the admin console and the [mobile app](mobile/README.md#interface-languages). **English is not switched on yet**, because the translation is still to be reviewed, so everyone sees Chinese whatever their browser's language. To preview English on the website, add `?lang=en` to an address; it lasts until the tab is closed (`?lang=zh-TW` goes back). `LOCALE_ROLLOUT` in `web/src/i18n/rollout.ts` will turn on following the browser's language and the language menu in the footer; the mobile app has its own switch. Song titles, lyrics and other content are not translated.
 
-Text lives in typed message catalogs next to the code (`messages.zh-TW.ts`, `messages.en.ts`); a missing translation is a type error. Only the chosen language is downloaded. [docs/i18n.md](docs/i18n.md) explains how to write text, find what is not translated and add a language, and [docs/i18n-glossary.md](docs/i18n-glossary.md) lists the terms.
+Text lives in typed message catalogs next to the code (`messages.zh-TW.ts`, `messages.en.ts`); a missing translation is a type error. Only the chosen language is downloaded. [docs/i18n.md](docs/i18n.md) explains how to write text, find what is not translated and add a language, and lists what to check before English is switched on, and [docs/i18n-glossary.md](docs/i18n-glossary.md) lists the terms.
 
 ### End-to-end UI tests (Playwright)
 
