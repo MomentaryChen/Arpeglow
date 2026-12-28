@@ -338,6 +338,17 @@ test.describe('沒有寫死的字（假語言）', () => {
 test.describe('英文', () => {
   test.use({ viewport: { width: 360, height: 780 } });
 
+  // 各系統的字型寬度不同（CI 的 Linux 比 Windows 寬）：把字距加寬一點，版面要有餘裕
+  test.beforeEach(({ page }) =>
+    page.addInitScript(() =>
+      addEventListener('DOMContentLoaded', () => {
+        const style = document.createElement('style');
+        style.textContent = 'main *, .sheet *, .modal * { letter-spacing: 0.04em !important; }';
+        document.head.append(style);
+      }),
+    ),
+  );
+
   test('鋼琴首頁：文字、各種寬度都不會橫向捲動', async ({ page }) => {
     await mock(page, { consented: false });
     await page.goto('/?lang=en');
