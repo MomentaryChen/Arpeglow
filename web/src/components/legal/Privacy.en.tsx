@@ -269,7 +269,7 @@ export default function Privacy({ config }: { config: SiteConfig }) {
         going through this site’s server. Recordings, file names and song titles are not sent. Of the services you can choose, those operated by companies in the United
         States are {aiServicesIn('us')}; those operated by companies in mainland China are {aiServicesIn('cn')}. The data goes to that company, may be processed somewhere
         other than where you are, and is kept and used according to its privacy policy; some services use data sent under a free quota to improve their products.
-        OpenRouter and Alibaba Cloud Model Studio (Bailian) also offer models from other companies, and OpenRouter passes the data on to the provider of the model you
+        OpenRouter and Alibaba Cloud Bailian also offer models from other companies, and OpenRouter passes the data on to the provider of the model you
         chose.
       </p>
       <p>

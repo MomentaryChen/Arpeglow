@@ -22,10 +22,6 @@ const en: Catalog<typeof zh> = {
     `Deleted ${events === 1 ? '1 record' : `${events} records`}${players ? ` and the scores of ${players === 1 ? '1 player' : `${players} players`}` : ''}, and removed this browser’s anonymous ID. Account data has not changed.`,
   deleteFailed: 'The records could not be deleted. Please try again later, or email us.',
 
-  aiNames: {
-    bailian: { label: 'Alibaba Cloud Model Studio (Bailian)', company: 'Alibaba Cloud' },
-    deepseek: { label: 'DeepSeek', company: 'DeepSeek' },
-  },
   aiService: (label, company) => `${label} (${company})`,
 };
 export default en;

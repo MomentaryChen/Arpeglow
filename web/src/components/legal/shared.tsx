@@ -3,7 +3,7 @@ import { deleteMyData, peekVisitorId } from '../../api';
 import { formatList } from '../../format';
 import { getMessages, rich, useMessages } from '../../i18n';
 import { Link } from '../../router';
-import { PROVIDERS, type ProviderId } from '../../transcribe/aiProviders';
+import { PROVIDERS, type Region } from '../../transcribe/aiProviders';
 import type { SiteConfig } from '../../types';
 import { legalMessages } from './messages';
 import './legal.css';
@@ -54,27 +54,10 @@ export function Page({ title, config, translated, children }: { title: string; c
   );
 }
 
-/** 「AI 校正」每個服務由哪裡的公司營運：政策分開列出，加服務時一定要填 */
-const OPERATED_IN: Record<ProviderId, 'us' | 'cn'> = {
-  anthropic: 'us',
-  openai: 'us',
-  gemini: 'us',
-  xai: 'us',
-  openrouter: 'us',
-  bailian: 'cn',
-  deepseek: 'cn',
-};
-
-/** 「AI 校正」能選的服務，依營運地列出 */
-export function aiServicesIn(place: 'us' | 'cn'): string {
+/** 「AI 校正」能選的服務，依營運公司的所在地列出 */
+export function aiServicesIn(region: Region): string {
   const t = getMessages(legalMessages);
-  const names: Partial<Record<ProviderId, { label: string; company: string }>> = t.aiNames;
-  return formatList(
-    PROVIDERS.filter((p) => OPERATED_IN[p.id] === place).map((p) => {
-      const { label, company } = names[p.id] ?? p;
-      return label === company ? label : t.aiService(label, company);
-    }),
-  );
+  return formatList(PROVIDERS.filter((p) => p.region === region).map((p) => (p.label === p.company ? p.label : t.aiService(p.label, p.company))));
 }
 
 /** 記住的 API key 存在哪些 localStorage 項目 */

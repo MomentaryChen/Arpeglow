@@ -20,10 +20,6 @@ export default {
     `已刪除 ${events} 筆紀錄${players ? `、${players} 個練習人的分數` : ''}，並已移除這個瀏覽器的匿名 ID。帳號的資料沒有變動。`,
   deleteFailed: '刪除失敗，請稍後再試，或寫信與我們聯絡。',
 
-  /** AI 服務與營運的公司。名稱本身是中文的才寫在這裡，其他的用 aiProviders.ts 的 */
-  aiNames: {
-    bailian: { label: '阿里雲百煉', company: '阿里雲' },
-    deepseek: { label: 'DeepSeek', company: '深度求索' },
-  },
+  /** AI 服務與營運的公司 */
   aiService: (label: string, company: string) => `${label}（${company}）`,
 };

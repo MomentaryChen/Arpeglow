@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { formatList } from '../../format';
-import { getMessages, rich, useMessages } from '../../i18n';
+import { rich, useMessages } from '../../i18n';
 import { demoMediaUrl } from '../../demoMedia';
 import { REPO_URL } from '../GitHubIcon';
-import { PROVIDERS, type ProviderId } from '../../transcribe/aiProviders';
+import { PROVIDERS } from '../../transcribe/aiProviders';
 import { introMessages } from './messages';
 
 /** 介紹頁三種樂器、每種語言共用的零件：步驟、示範短片、目錄、「示意」標籤、第三方元件的表格 */
@@ -161,7 +161,4 @@ export function ThirdPartyTable() {
 }
 
 /** 「AI 校正」能選的服務，讀 PROVIDERS：加減服務時不用改介紹頁 */
-export function aiServiceNames(): string {
-  const names: Partial<Record<ProviderId, string>> = getMessages(introMessages).aiNames;
-  return formatList(PROVIDERS.map((p) => names[p.id] ?? p.label));
-}
+export const aiServiceNames = (): string => formatList(PROVIDERS.map((p) => p.label));

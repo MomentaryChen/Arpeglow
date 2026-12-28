@@ -46,7 +46,5 @@ const en: Catalog<typeof zh> = {
     postgres: 'PostgreSQL connection',
     salamander: 'Piano sound for listening (converted to mono, trimmed and recompressed)',
   },
-
-  aiNames: { bailian: 'Alibaba Cloud Model Studio (Bailian)' },
 };
 export default en;

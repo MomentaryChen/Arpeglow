@@ -46,7 +46,4 @@ export default {
     postgres: 'PostgreSQL 連線',
     salamander: '試聽用的鋼琴音色（已轉單聲道、裁短並重新壓縮）',
   },
-
-  /** AI 服務的名稱。本身是中文的才寫在這裡，其他的用 aiProviders.ts 的 */
-  aiNames: { bailian: '阿里雲百煉' },
 };
