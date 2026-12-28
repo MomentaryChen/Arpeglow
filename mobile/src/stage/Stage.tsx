@@ -15,10 +15,12 @@ import { AccessibilityInfo, Platform, StyleSheet, View, type GestureResponderEve
 import { Canvas, matchFont, Picture, Skia, type SkPicture } from '@shopify/react-native-skia';
 import { useSharedValue } from 'react-native-reanimated';
 import type { Engine } from '../engine';
+import { useMessages } from '../i18n';
 import { activePitches, pitchAt, type KeyRange } from '../keyboard/layout';
 import { TouchTracker } from '../keyboard/touchTracker';
 import { visibleNotes, visibleRange } from '../waterfall/noteWindow';
 import { drawStage, fxBusy, makePaints, newFx } from './drawStage';
+import { stageMessages } from './messages';
 
 interface Props {
   engine: Engine;
@@ -38,6 +40,7 @@ export function keyboardHeightFor(height: number) {
 }
 
 export function Stage({ engine, range, secondsVisible = 3 }: Props) {
+  const t = useMessages(stageMessages);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [initial] = useState(emptyPicture);
   const picture = useSharedValue<SkPicture>(initial);
@@ -156,7 +159,7 @@ export function Stage({ engine, range, secondsVisible = 3 }: Props) {
           onTouchMove={onTouch('move')}
           onTouchEnd={onTouch('up')}
           onTouchCancel={onTouch('up')}
-          accessibilityLabel="鋼琴鍵盤，可以多指同時按"
+          accessibilityLabel={t.keyboard}
         />
       )}
     </View>
