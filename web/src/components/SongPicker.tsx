@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMessages } from '../i18n';
 import { Icon, type IconName } from './Icon';
+import { songPickerMessages } from './songPicker.messages';
 import './songPicker.css';
 
 export { useSongPicker } from './useSongPicker';
@@ -51,6 +53,7 @@ const FILTER_FROM = 8;
  * 用原生 dialog 的 showModal：在最上層（全螢幕練習時也看得到），Esc 只關這一層，其他 Esc 的處理看到 dialog[open] 會讓開。
  */
 export function SongPicker({ open, onClose, now, sections, actions, message, foot, dropping }: Props) {
+  const t = useMessages(songPickerMessages);
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
@@ -67,7 +70,8 @@ export function SongPicker({ open, onClose, now, sections, actions, message, foo
     <dialog
       ref={ref}
       className={`song-picker${dropping ? ' is-dropping' : ''}`}
-      aria-label="換一首"
+      aria-label={t.title}
+      data-drop={t.dropHere}
       data-testid="song-picker"
       // close 事件晚一步才到：頁面自己關掉的（open 已經是 false）不再通知一次
       onClose={(e) => e.target === ref.current && open && onClose()}
@@ -79,6 +83,7 @@ export function SongPicker({ open, onClose, now, sections, actions, message, foo
 }
 
 function Panel({ now, sections, actions, message, foot, onClose }: Omit<Props, 'open' | 'dropping'>) {
+  const t = useMessages(songPickerMessages);
   const [query, setQuery] = useState('');
   /** 正在載入的那一首：載好之前不接受別的點擊 */
   const [loading, setLoading] = useState<string | null>(null);
@@ -111,15 +116,15 @@ function Panel({ now, sections, actions, message, foot, onClose }: Omit<Props, '
   return (
     <div className="sp-in">
       <header className="sp-head">
-        <h2>換一首</h2>
-        <button type="button" className="sp-icon-btn" onClick={onClose} aria-label="關閉">
+        <h2>{t.title}</h2>
+        <button type="button" className="sp-icon-btn" onClick={onClose} aria-label={t.close}>
           <Icon name="close" />
         </button>
       </header>
       <div className="sp-body">
         {now && (
           <div className="sp-now" data-testid="song-picker-now">
-            <span>正在練</span>
+            <span>{t.nowPractising}</span>
             <strong>{now.title}</strong>
             {now.detail && <small>{now.detail}</small>}
           </div>
@@ -133,12 +138,12 @@ function Panel({ now, sections, actions, message, foot, onClose }: Omit<Props, '
         {filterable && (
           <label className="sp-filter">
             <Icon name="search" />
-            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="找曲名" aria-label="找曲名" />
+            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.filter} aria-label={t.filter} />
           </label>
         )}
         {q && shown.length === 0 && (
           <p className="sp-note" role="status">
-            沒有曲名包含「{query.trim()}」的曲子。
+            {t.noMatch(query.trim())}
           </p>
         )}
         {shown.map((s) => (
@@ -154,16 +159,16 @@ function Panel({ now, sections, actions, message, foot, onClose }: Omit<Props, '
                       <Icon name={i.current ? 'play' : i.icon} />
                       <span className="sp-song-text">
                         <b>{i.title}</b>
-                        <small>{loading === key ? '讀取中…' : [i.current && '正在練', i.detail].filter(Boolean).join('・')}</small>
+                        <small>{loading === key ? t.loading : [i.current && t.nowPractising, i.detail].filter(Boolean).join('・')}</small>
                       </span>
                     </button>
                     {i.pin && (
-                      <button type="button" className={`sp-icon-btn${i.pin.on ? ' is-on' : ''}`} onClick={i.pin.toggle} aria-pressed={i.pin.on} aria-label={`釘選「${i.title}」`} title={i.pin.on ? '取消釘選' : '釘選'}>
+                      <button type="button" className={`sp-icon-btn${i.pin.on ? ' is-on' : ''}`} onClick={i.pin.toggle} aria-pressed={i.pin.on} aria-label={t.pinSong(i.title)} title={i.pin.on ? t.unpin : t.pin}>
                         <Icon name="pin" />
                       </button>
                     )}
                     {i.onDelete && (
-                      <button type="button" className="sp-icon-btn" onClick={i.onDelete} aria-label={`刪除「${i.title}」`} title="刪除">
+                      <button type="button" className="sp-icon-btn" onClick={i.onDelete} aria-label={t.deleteSong(i.title)} title={t.delete}>
                         <Icon name="close" size={16} />
                       </button>
                     )}
