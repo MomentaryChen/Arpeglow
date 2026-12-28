@@ -134,3 +134,16 @@ test('/tab 開不了的 MIDI 檔：錯誤跟著語言變', async ({ page, consol
   await page.evaluate(async (m) => (await import(m)).chooseLocale('zh-TW'), '/src/i18n/index.ts');
   await expect(page.locator('.tab-pick .error')).toHaveText(/無法讀取這個檔案，請確認是標準 MIDI 檔/);
 });
+
+test('小練習接不上琴：原因跟著語言變', async ({ page, consoleGuard }) => {
+  consoleGuard.allow(/./);
+  await seed(page, 'piano');
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'requestMIDIAccess', { value: () => Promise.reject(new DOMException('x', 'NotAllowedError')), configurable: true }),
+  );
+  await page.goto('/drills?d=notes&l=accidentals');
+  await page.locator('.drill-input button').click({ timeout: 20_000 });
+  await expect(page.locator('.drill-input [role=alert]')).toContainText('沒有取得 MIDI 存取權限');
+  await page.evaluate(async (m) => (await import(m)).chooseLocale('en'), '/src/i18n/index.ts');
+  await expect(page.locator('.drill-input [role=alert]')).toContainText('MIDI access is blocked.');
+});

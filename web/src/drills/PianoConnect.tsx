@@ -4,7 +4,7 @@ import { KeyState, liveTransitions } from '@arpeglow/midi-core/midiDevice';
 import { Icon } from '../components/Icon';
 import { useMessages } from '../i18n';
 import { getAudioContext } from '../transcribe/audio';
-import { connectMidi, midiHub } from '../transcribe/midiAccess';
+import { connectMidi, midiErrorText, midiHub } from '../transcribe/midiAccess';
 import { setMidiMonitor, useMidiMonitor } from '../transcribe/midiMonitor';
 import { loadPiano } from '../transcribe/piano';
 import { Player } from '../transcribe/player';
@@ -63,7 +63,7 @@ export function PianoConnect({ fallback }: { /** 沒接琴時可以用什麼（�
                 ? t.unsupported(fallback)
                 : fallback}
           </span>
-          {s.error && <span role="alert">{s.error}</span>}
+          {s.error && <span role="alert">{midiErrorText() ?? s.error}</span>}
         </>
       )}
     </div>
