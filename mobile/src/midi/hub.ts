@@ -50,7 +50,7 @@ export function midiHub(): MidiHub {
   return shared;
 }
 
-/** Ask for MIDI access and attach it to the hub (idempotent) */
+/** Ask for MIDI access and attach it to the hub (idempotent). On failure the hub's error is the raw reason; MidiPanel puts it in a sentence */
 export async function connectMidi(hub = midiHub(), p: MidiAccessProvider = provider): Promise<void> {
   const s = hub.getSnapshot().status;
   if (s === 'ready' || s === 'requesting' || s === 'unsupported') return;
@@ -58,6 +58,6 @@ export async function connectMidi(hub = midiHub(), p: MidiAccessProvider = provi
   try {
     hub.attach(await p());
   } catch (e) {
-    hub.setStatus('denied', `無法連接 MIDI 裝置：${(e as Error)?.message ?? e}`);
+    hub.setStatus('denied', `${(e as Error)?.message ?? e}`);
   }
 }

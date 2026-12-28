@@ -5,6 +5,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import type { PlaySource } from './chords/playSource';
 import type { Song } from './engine';
 import { chordInstrument, useInstrument } from './instrumentMode';
+import { initAppLocale } from './i18n/native';
 import { connectMidi } from './midi/hub';
 import { ChordEditorScreen } from './screens/chords/ChordEditorScreen';
 import { ChordHubScreen } from './screens/chords/ChordHubScreen';
@@ -26,9 +27,11 @@ export default function App() {
   const [route, setRoute] = useState<Route>({ name: 'home' });
   const { profile } = useInstrument();
   const chord = chordInstrument(profile);
-  // 設定檔（樂器、跟彈偏好）讀好再顯示，首頁才不會先閃一下鋼琴
+  // 設定檔（樂器、跟彈偏好、語言）讀好再顯示，首頁才不會先閃一下鋼琴或別的語言
   useEffect(() => {
-    void loadAppStorage().finally(() => setReady(true));
+    void loadAppStorage()
+      .then(initAppLocale)
+      .finally(() => setReady(true));
   }, []);
   // connect to MIDI right away (the fake access today; the native module later asks no permission on iOS / Android)
   useEffect(() => void connectMidi(), []);

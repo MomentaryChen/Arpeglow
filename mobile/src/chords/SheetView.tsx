@@ -6,7 +6,10 @@
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Segment, SheetLine } from '@arpeglow/midi-core/chordSheet';
+import { musicMessages } from '@arpeglow/midi-core/music/messages';
+import { useMessages } from '../i18n';
 import { colors } from '../ui/theme';
+import { sheetViewMessages } from './sheetView.messages';
 
 export interface SheetCursor {
   line: number;
@@ -54,6 +57,7 @@ function Line({
   onPressSegment?: (line: number, segment: number) => void;
   fs: (n: number) => { fontSize: number; lineHeight: number };
 }) {
+  const t = useMessages(sheetViewMessages);
   switch (line.kind) {
     case 'blank':
       return <View style={{ height: 10 }} />;
@@ -66,7 +70,7 @@ function Line({
     case 'directive':
       return <Text style={[styles.comment, fs(13)]}>{line.raw}</Text>;
     case 'beats':
-      return <Text style={[styles.beats, fs(12)]}>以下每個和弦 {line.beats} 拍</Text>;
+      return <Text style={[styles.beats, fs(12)]}>{t.beatsFromHere(line.beats)}</Text>;
     case 'lyrics': {
       if (!line.segments.some((s) => s.chord !== undefined))
         return <Text style={[styles.text, fs(17)]}>{line.segments.map((s) => s.text).join('')}</Text>;
@@ -109,12 +113,13 @@ function Line({
 }
 
 function SegmentBox({ s, on, press, fs }: { s: Segment; on: boolean; press?: () => void; fs: (n: number) => { fontSize: number; lineHeight: number } }) {
+  const t = useMessages(musicMessages);
   return (
     <Pressable disabled={!press} onPress={press} style={styles.seg} accessibilityRole={press ? 'button' : undefined}>
       <View style={[styles.chordPill, on && styles.chordOn]}>
         <Text style={[styles.chord, fs(15), s.invalid && styles.invalid, on && styles.chordTextOn]}>
           {s.chord ?? ' '}
-          {s.beats !== undefined && <Text style={fs(11)}> {s.beats} 拍</Text>}
+          {s.beats !== undefined && <Text style={fs(11)}> {t.beats(s.beats)}</Text>}
         </Text>
       </View>
       <Text style={[styles.text, fs(17), on && styles.textOn]}>{s.text || ' '}</Text>
