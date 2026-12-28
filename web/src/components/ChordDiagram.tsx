@@ -1,7 +1,10 @@
 import type { CSSProperties } from 'react';
 import type { ChordShape } from '@arpeglow/midi-core/chordShapes';
+import { formatList } from '../format';
+import { getMessages, useMessages } from '../i18n';
 import { useTheme } from '../theme';
 import { dotVars, stageVars, type StageInstrument } from '../instrumentPalette';
+import { chordDiagramMessages } from './chordDiagram.messages';
 import './chordDiagram.css';
 
 /**
@@ -12,34 +15,21 @@ import './chordDiagram.css';
  * 圓點、封閉橫條寫著手指號碼，一律用中性色（--stage-dot），不跟樂器也不跟頁面的 --accent（烏克麗麗頁的 --accent 是木槿紫）。
  */
 
-const FINGER_NAMES = ['', '食指', '中指', '無名指', '小指'];
 const MIN_FRETS_SHOWN = 4;
 
-/** 給螢幕閱讀器的按法說明，例如「6 弦不彈、5 弦第 3 格無名指、…」 */
-export function describeShape(shape: ChordShape): string {
-  const n = shape.frets.length;
-  const parts: string[] = [];
-  if (shape.barre) {
-    const f = shape.fingers[shape.barre.fromString];
-    parts.push(
-      `${f ? FINGER_NAMES[f] : ''}封閉第 ${shape.barre.fret} 格（${n - shape.barre.fromString} 到 ${n - shape.barre.toString} 弦）`,
-    );
-  }
-  const strings = shape.frets.map((f, i) => {
-    const num = n - i;
-    if (f === 'x') return `${num} 弦不彈`;
-    if (f === 0) return `${num} 弦空弦`;
-    const finger = shape.fingers[i];
-    return `${num} 弦第 ${f} 格${finger ? FINGER_NAMES[finger] ?? '' : ''}`;
-  });
-  parts.push(strings.join('、'));
-  return parts.join('；');
-}
-
-/** 一張和弦圖報讀的整句話（跟彈頁自己畫的圖也用這一句） */
+/** 一張和弦圖報讀的整句話，例如「吉他 C 和弦：6 弦不彈、5 弦第 3 格無名指、…」（跟彈頁自己畫的圖也用這一句）。render 時才呼叫 */
 export function shapeLabel(shape: ChordShape, instrumentLabel: string, name: string): string {
-  const base = Math.max(1, shape.baseFret);
-  return `${instrumentLabel} ${name} 和弦：${base > 1 ? `從第 ${base} 格起；` : ''}${describeShape(shape)}`;
+  const t = getMessages(chordDiagramMessages);
+  const n = shape.frets.length;
+  const { barre } = shape;
+  const strings = shape.frets.map((f, i) => (f === 'x' ? t.muted(n - i) : f === 0 ? t.open(n - i) : t.fretted(n - i, f, shape.fingers[i] || null)));
+  return t.shape(
+    instrumentLabel,
+    name,
+    Math.max(1, shape.baseFret),
+    barre ? t.barre(shape.fingers[barre.fromString] || null, barre.fret, n - barre.fromString, n - barre.toString) : null,
+    formatList(strings),
+  );
 }
 
 interface Props {
@@ -55,6 +45,7 @@ interface Props {
 }
 
 export function ChordDiagram({ shape, instrumentLabel, name, card = true, className, instrument }: Props) {
+  const t = useMessages(chordDiagramMessages);
   const theme = useTheme();
   const style = (instrument ? stageVars(instrument, theme) : dotVars(theme)) as CSSProperties;
   const label = name ?? shape.chord;
@@ -90,7 +81,7 @@ export function ChordDiagram({ shape, instrumentLabel, name, card = true, classN
         <>
           <line x1={left} x2={right} y1={top} y2={top} className="chord-line" />
           <text x={left - 6} y={top + dy * 0.5 + 4} textAnchor="end" className="chord-basefret">
-            {base}格
+            {t.baseFret(base)}
           </text>
         </>
       )}

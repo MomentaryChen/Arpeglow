@@ -249,11 +249,6 @@ export function blockBeatChoices(beatsPerBar: number, current: number | null): n
   return [...new Set(out)].sort((a, b) => b - a);
 }
 
-/** 選項旁邊的說明：「（一小節）」「（兩小節）」「（半小節）」，其他沒有 */
-export function blockBeatsHint(beats: number, beatsPerBar: number): string {
-  return beats === beatsPerBar ? '（一小節）' : beats === beatsPerBar * 2 ? '（兩小節）' : beats * 2 === beatsPerBar ? '（半小節）' : '';
-}
-
 /** 有看得懂的和弦的歌詞行、小節線行的行號（照順序） */
 function chordLineIndexes(sheet: ChordSheet): number[] {
   return sheet.lines.flatMap((l, i) =>
@@ -308,31 +303,32 @@ export function rebeatChord(text: string, line: number, segment: number, beats: 
 /** D = 下刷 ↓、U = 上刷 ↑、- = 這一格不刷 */
 export type Stroke = 'D' | 'U' | '-';
 
+/** 名稱在 playAlong.messages.ts（strumName） */
+export type StrumId = 'down' | 'folk' | 'eighths' | 'waltz' | 'two' | 'six';
+
 export interface StrumPattern {
-  id: string;
-  label: string;
+  id: StrumId;
   /** 每拍幾格 */
   perBeat: number;
   /** 一小節的格子，長度 = 每小節拍數 × perBeat */
   steps: Stroke[];
 }
 
-const p = (id: string, label: string, perBeat: number, steps: string): StrumPattern => ({
+const p = (id: StrumId, perBeat: number, steps: string): StrumPattern => ({
   id,
-  label,
   perBeat,
   steps: steps.split('') as Stroke[],
 });
 
 const PRESETS: Record<string, StrumPattern[]> = {
   '4/4': [
-    p('down', '每拍一下', 1, 'DDDD'),
-    p('folk', '民謠', 2, 'D-DU-UDU'),
-    p('eighths', '八分上下', 2, 'DUDUDUDU'),
+    p('down', 1, 'DDDD'),
+    p('folk', 2, 'D-DU-UDU'),
+    p('eighths', 2, 'DUDUDUDU'),
   ],
-  '3/4': [p('down', '每拍一下', 1, 'DDD'), p('waltz', '華爾滋', 2, 'D-DUDU')],
-  '2/4': [p('down', '每拍一下', 1, 'DD'), p('eighths', '八分上下', 2, 'DUDU')],
-  '6/8': [p('two', '兩大拍', 1, 'D--D--'), p('six', '六八拍', 1, 'DDUDDU')],
+  '3/4': [p('down', 1, 'DDD'), p('waltz', 2, 'D-DUDU')],
+  '2/4': [p('down', 1, 'DD'), p('eighths', 2, 'DUDU')],
+  '6/8': [p('two', 1, 'D--D--'), p('six', 1, 'DDUDDU')],
 };
 
 /** 這個拍號可選的刷法；沒有預設的拍號給「每拍一下」（x/4 再加八分上下） */
@@ -340,8 +336,8 @@ export function strumPatterns(num: number, den: number): StrumPattern[] {
   const preset = PRESETS[`${num}/${den}`];
   if (preset) return preset;
   const n = Math.max(1, Math.round(num));
-  const list = [p('down', '每拍一下', 1, 'D'.repeat(n))];
-  if (den <= 4) list.push(p('eighths', '八分上下', 2, 'DU'.repeat(n)));
+  const list = [p('down', 1, 'D'.repeat(n))];
+  if (den <= 4) list.push(p('eighths', 2, 'DU'.repeat(n)));
   return list;
 }
 
@@ -482,16 +478,4 @@ export function parseSettings(raw: string | null | undefined): PlaySettings {
     tolerance: v.tolerance === 'loose' || v.tolerance === 'strict' || v.tolerance === 'normal' ? v.tolerance : DEFAULT_SETTINGS.tolerance,
     micIntroSeen: bool(v.micIntroSeen, DEFAULT_SETTINGS.micIntroSeen),
   };
-}
-
-// ───────────────────────── 顯示文字 ─────────────────────────
-
-/** 「2 拍後」；1 拍時說「下一拍」 */
-export function countdownText(beats: number): string {
-  return beats <= 1 ? '下一拍' : `${beats} 拍後`;
-}
-
-/** 移調顯示：「原調」「+2」「−3」 */
-export function transposeText(n: number): string {
-  return n === 0 ? '原調' : n > 0 ? `+${n}` : `−${-n}`;
 }
