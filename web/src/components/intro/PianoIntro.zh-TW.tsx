@@ -3,7 +3,8 @@ import { useCloudSynced } from '../../sync/status';
 import { useMediaQuery } from '../../useMediaQuery';
 import { Icon } from '../Icon';
 import { KeyStrip, LearnStrip, LoopStrip, PianoStage, TestStrip } from './PianoStage';
-import { AiNote, AiPrivacy, DemoClip, Faq, OpenSourceSection, Sample, Steps, Toc, type TocItem } from './shared';
+import { AiNote, AiPrivacy, OpenSourceSection } from './Common.zh-TW';
+import { DemoClip, Faq, Sample, Steps, Toc, type TocItem } from './shared';
 
 const TOC: TocItem[] = [
   ['preview', '怎麼練'],
@@ -15,7 +16,7 @@ const TOC: TocItem[] = [
   ['open-source', '原始碼公開'],
 ];
 
-/** 鋼琴：攤開的一頁就是練習畫面，譜停下來等你彈。順序是練習 → 還能調什麼 → 還沒有曲子時怎麼辦 */
+/** 鋼琴：攤開的一頁就是練習畫面，譜停下來等你彈。順序是練習 → 還能調什麼 → 還沒有曲子時怎麼辦。改了要一起改 PianoIntro.en.tsx */
 export function PianoIntro({ name }: { name: string }) {
   const synced = useCloudSynced();
   const narrow = useMediaQuery('(max-width: 760px)');
