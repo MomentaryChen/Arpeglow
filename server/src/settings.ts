@@ -1,5 +1,6 @@
 import type { Db } from './db.js';
 import { writeAudit } from './audit.js';
+import type { ErrorExtra } from './errors.js';
 import { DEFAULT_SEARCH_TEMPLATES, parseSearchTemplates, TemplateError } from './searchTemplates.js';
 
 /**
@@ -74,6 +75,8 @@ export class SettingError extends Error {
   constructor(
     public code: 'UNKNOWN_SETTING' | 'INVALID_VALUE',
     message: string,
+    /** 給後台翻譯用：INVALID_VALUE 是哪一種不正確（SETTING_* / TEMPLATE_*） */
+    readonly extra: ErrorExtra = {},
   ) {
     super(message);
   }
@@ -93,35 +96,35 @@ function envValue(d: Def): SettingValue | undefined {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function validate(d: Def, v: unknown): SettingValue {
-  const bad = (msg: string) => new SettingError('INVALID_VALUE', msg);
+  const bad = (msg: string, extra: ErrorExtra) => new SettingError('INVALID_VALUE', msg, extra);
   if (d.type === 'json') {
     try {
       return d.parse!(v);
     } catch (err) {
-      if (err instanceof TemplateError) throw bad(err.message);
+      if (err instanceof TemplateError) throw bad(err.message, err.extra);
       throw err;
     }
   }
   if (d.type === 'int') {
     const n = typeof v === 'number' ? v : typeof v === 'string' && /^-?\d+$/.test(v.trim()) ? Number(v) : NaN;
-    if (!Number.isInteger(n)) throw bad('必須是整數');
+    if (!Number.isInteger(n)) throw bad('必須是整數', { detail: 'SETTING_NOT_INTEGER' });
     if ((d.min !== undefined && n < d.min) || (d.max !== undefined && n > d.max)) {
-      throw bad(`必須介於 ${d.min} 到 ${d.max}`);
+      throw bad(`必須介於 ${d.min} 到 ${d.max}`, { detail: 'SETTING_OUT_OF_RANGE', params: { min: d.min!, max: d.max! } });
     }
     return n;
   }
-  if (typeof v !== 'string' || !v.trim()) throw bad('不能是空白；要清除請用「恢復預設」');
+  if (typeof v !== 'string' || !v.trim()) throw bad('不能是空白；要清除請用「恢復預設」', { detail: 'SETTING_BLANK' });
   const s = v.trim();
   if (d.type === 'date') {
     const ok = /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s;
-    if (!ok) throw bad('日期格式必須是 YYYY-MM-DD');
+    if (!ok) throw bad('日期格式必須是 YYYY-MM-DD', { detail: 'SETTING_BAD_DATE' });
     return s;
   }
   if (d.type === 'email') {
-    if (s.length > 254 || !EMAIL_RE.test(s)) throw bad('Email 格式不正確');
+    if (s.length > 254 || !EMAIL_RE.test(s)) throw bad('Email 格式不正確', { detail: 'SETTING_BAD_EMAIL' });
     return s;
   }
-  if (d.maxLen && s.length > d.maxLen) throw bad(`最多 ${d.maxLen} 字`);
+  if (d.maxLen && s.length > d.maxLen) throw bad(`最多 ${d.maxLen} 字`, { detail: 'SETTING_TOO_LONG', params: { max: d.maxLen } });
   return s;
 }
 

@@ -92,7 +92,7 @@ async function obtainPassword(): Promise<{ password: string; generated: boolean 
     if (!a) return { password: generatePassword(), generated: true };
     const weak = validateNewPassword(a);
     if (weak) {
-      console.log(weak);
+      console.log(weak.message);
       continue;
     }
     const b = await readHidden('再輸入一次：');

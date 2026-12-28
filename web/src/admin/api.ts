@@ -1,3 +1,4 @@
+import type { Coded } from '../codeText';
 import type {
   AdminAccountView,
   AdminUser,
@@ -30,6 +31,8 @@ export class AdminApiError extends Error {
     public code: string,
     message: string,
     public retryAfterSec?: number,
+    /** 伺服器附加的 detail / params：查目錄用（codeText.ts） */
+    public extra: Coded = {},
   ) {
     super(message);
   }
@@ -69,7 +72,7 @@ async function request<T>(method: string, path: string, body?: unknown, opts: Op
 
   const code: string = data?.error ?? `HTTP_${res.status}`;
   const retry = Number(data?.retryAfterSec ?? res.headers.get('Retry-After')) || undefined;
-  const err = new AdminApiError(res.status, code, data?.message ?? '', retry);
+  const err = new AdminApiError(res.status, code, data?.message ?? '', retry, { detail: data?.detail, params: data?.params });
   if (!opts.noRedirect && res.status === 401) {
     onSessionLost?.();
   }

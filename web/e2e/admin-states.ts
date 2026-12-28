@@ -46,10 +46,13 @@ const REPORTS = [
   report(3, 'blocked', 'inappropriate', { resolution_note: `${CONTENT} note`, resolved_at: AT }),
   report(4, 'dismissed', 'other'),
 ];
-const AUDIT_ACTIONS = ['admin.setup', 'auth.totp_setup', 'auth.logout', 'auth.password_change', 'auth.device_revoke', 'admin.create', 'admin.disable', 'admin.enable', 'admin.reset_totp', 'admin.reset_password', 'admin.unlock', 'setting.update', 'setting.reset', 'featured.add', 'featured.remove', 'report.resolve', 'blocklist.add', 'blocklist.remove', 'cache.purge'];
+const AUDIT_ACTIONS = ['admin.setup', 'auth.totp_setup', 'auth.logout', 'auth.password_change', 'auth.device_revoke', 'admin.create', 'admin.disable', 'admin.enable', 'admin.reset_totp', 'admin.reset_password', 'admin.unlock', 'setting.update', 'setting.reset', 'featured.add', 'featured.remove', 'report.resolve', 'blocklist.add', 'blocklist.remove', 'cache.purge', 'account.lookup', 'account.takedown_lift'];
 const AUDIT = [
   ...['bad_password', 'locked', 'disabled', 'bad_totp'].map((reason) => ({ action: 'auth.login', ok: false, detail: { reason } })),
-  { action: 'auth.login', ok: true, detail: { reason: 'trusted_device' } },
+  ...['trusted_device', 'totp'].map((reason) => ({ action: 'auth.login', ok: true, detail: { reason } })),
+  ...['completed', 'bad_key'].map((reason) => ({ action: 'admin.setup', ok: false, detail: { reason } })),
+  // 這兩個的 reason 是管理者填的文字
+  ...['account.takedown', 'account.close'].map((action) => ({ action, ok: true, detail: { reason: `${CONTENT} reason` } })),
   ...AUDIT_ACTIONS.map((action) => ({ action, ok: true, detail: null })),
 ].map((a, i) => ({ id: 100 - i, createdAt: AT, actor: `${CONTENT}user1`, target: null, ip: null, ...a }));
 
@@ -68,6 +71,7 @@ const account = (closed: boolean) => ({
   notices: [
     { id: 1, kind: 'takedown', body: `${CONTENT} body`, refs: [], createdAt: AT, readAt: AT },
     { id: 2, kind: 'takedown_lifted', body: `${CONTENT} body`, refs: [], createdAt: AT, readAt: null },
+    { id: 3, kind: 'account_closed', body: `${CONTENT} body`, refs: [], createdAt: AT, readAt: null },
   ],
 });
 

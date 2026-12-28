@@ -32,7 +32,7 @@ function accountIdOf(req: FastifyRequest): string {
 function reasonOf(v: unknown): string {
   const s = typeof v === 'string' ? v.trim() : '';
   if (!s) throw new AppError(400, 'REASON_REQUIRED', '請填寫原因（會顯示在使用者的通知裡）');
-  if (s.length > NOTICE_BODY_MAX) throw new AppError(400, 'REASON_TOO_LONG', `原因最多 ${NOTICE_BODY_MAX} 字`);
+  if (s.length > NOTICE_BODY_MAX) throw new AppError(400, 'REASON_TOO_LONG', `原因最多 ${NOTICE_BODY_MAX} 字`, { params: { max: NOTICE_BODY_MAX } });
   return s;
 }
 
@@ -60,7 +60,10 @@ export function registerAdminAccountRoutes(app: FastifyInstance, deps: AdminAcco
     const reason = reasonOf(req.body?.reason);
     const raw = req.body?.items;
     if (!Array.isArray(raw) || raw.length === 0 || raw.length > TAKEDOWN_MAX_ITEMS) {
-      throw new AppError(400, 'INVALID_ITEMS', `items 需要 1–${TAKEDOWN_MAX_ITEMS} 筆 { collection, id }`);
+      throw new AppError(400, 'INVALID_ITEMS', `items 需要 1–${TAKEDOWN_MAX_ITEMS} 筆 { collection, id }`, {
+        detail: 'INVALID_ITEMS_COUNT',
+        params: { max: TAKEDOWN_MAX_ITEMS },
+      });
     }
     const seen = new Set<string>();
     const items: Array<{ collection: TakedownCollection; id: string }> = [];
@@ -68,7 +71,9 @@ export function registerAdminAccountRoutes(app: FastifyInstance, deps: AdminAcco
       const collection = it?.collection;
       const id = it?.id;
       if (!isTakedownCollection(collection) || typeof id !== 'string' || !isValidItemId(collection, id)) {
-        throw new AppError(400, 'INVALID_ITEMS', 'collection 只能是 chordSheet / song / tabFile，id 要是同步項目的 id');
+        throw new AppError(400, 'INVALID_ITEMS', 'collection 只能是 chordSheet / song / tabFile，id 要是同步項目的 id', {
+          detail: 'INVALID_ITEMS_ENTRY',
+        });
       }
       const key = `${collection}/${id}`;
       if (seen.has(key)) continue;
@@ -89,7 +94,7 @@ export function registerAdminAccountRoutes(app: FastifyInstance, deps: AdminAcco
       const accountId = accountIdOf(req);
       const { collection, id } = req.body ?? {};
       if (!isTakedownCollection(collection) || typeof id !== 'string' || !isValidItemId(collection, id)) {
-        throw new AppError(400, 'INVALID_ITEMS', '項目不正確');
+        throw new AppError(400, 'INVALID_ITEMS', '項目不正確', { detail: 'INVALID_ITEM' });
       }
       const reason = reasonOf(req.body?.reason);
       const r = await db.tx(async (c) => {
@@ -97,14 +102,16 @@ export function registerAdminAccountRoutes(app: FastifyInstance, deps: AdminAcco
         if (lifted) await writeAudit(c, auditIn(req)('account.takedown_lift', `account:${accountId}`, { collection, id, reason, noticeId: lifted.noticeId }));
         return lifted;
       });
-      if (!r) throw new AppError(404, 'NOT_FOUND', '這個項目沒有被下架');
+      if (!r) throw new AppError(404, 'NOT_FOUND', '這個項目沒有被下架', { detail: 'TAKEDOWN_NOT_FOUND' });
       return reply.code(204).send();
     },
   );
 
   app.post<{ Body: { reason?: unknown; confirm?: unknown } }>('/api/admin/accounts/:id/close', { bodyLimit: 8 * 1024 }, async (req) => {
     const accountId = accountIdOf(req);
-    if (req.body?.confirm !== CLOSE_CONFIRM) throw new AppError(400, 'CONFIRM_REQUIRED', `請輸入 ${CLOSE_CONFIRM} 確認停用帳號`);
+    if (req.body?.confirm !== CLOSE_CONFIRM) {
+      throw new AppError(400, 'CONFIRM_REQUIRED', `請輸入 ${CLOSE_CONFIRM} 確認停用帳號`, { params: { confirm: CLOSE_CONFIRM } });
+    }
     const reason = reasonOf(req.body?.reason);
     return db.tx(async (c) => {
       const r = await TakedownStore.close(c, { accountId, reason });

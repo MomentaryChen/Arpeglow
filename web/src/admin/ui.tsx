@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { getLocale, getMessages, rich, useMessages } from '../i18n';
 import { adminMessages } from './messages';
 import { DEFAULT_LOCALE } from '@arpeglow/midi-core/i18n';
+import { codeText } from '../codeText';
 import { formatNumber } from '../format';
 import { AdminApiError } from './api';
 import { tabMeta, type Tab } from './nav';
@@ -12,18 +13,15 @@ export const textOf = (texts: Record<string, string>, code: string): string => t
 /** 前端自己發現的錯誤：state 只存代碼，顯示時才查文字 */
 export const localError = (code: 'SETUP_COMPLETED' | 'TOO_MANY_CODES' | 'ACCOUNT_ID_FORMAT' | 'CLOSE_REASON_REQUIRED') => new AdminApiError(0, code, '');
 
-/** 伺服器的說明比目錄詳細、每次不同的代碼（例如「必須介於 1 到 30」）：有說明就用伺服器的，即使是中文 */
-const SERVER_TEXT_FIRST = new Set(['INVALID_VALUE', 'NOT_FOUND']);
-
 /**
  * 錯誤 → 目前語言的說明。
- * 中文優先用伺服器的 message；其他語言優先用目錄，沒有這個代碼才顯示伺服器的（中文）。
+ * 中文優先用伺服器的 message；其他語言用目錄（先找 detail 再找 error，數值在 params），沒有這個代碼才顯示伺服器的（中文）。
  */
 export function errorText(e: unknown): string {
   const t = getMessages(adminMessages);
   if (!(e instanceof AdminApiError)) return (e as Error)?.message || t.unknownError;
-  const known = (t.errors as Record<string, string | undefined>)[e.code];
-  const serverFirst = getLocale() === DEFAULT_LOCALE || SERVER_TEXT_FIRST.has(e.code);
+  const known = codeText(t.errors, e.code, e.extra);
+  const serverFirst = getLocale() === DEFAULT_LOCALE;
   // INTERNAL 的 message 只說「伺服器發生錯誤」，換成有狀態碼的那一句
   const fromServer = !serverFirst && e.code === 'INTERNAL' ? '' : e.message;
   const text = (serverFirst ? fromServer || known : known || fromServer) || t.requestFailed(e.status);
