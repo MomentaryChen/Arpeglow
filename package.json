@@ -23,5 +23,5 @@
     "globals": "^17.15.1",
     "typescript-eslint": "^8.77.0"
   },
-  "version": "4.0.0"
+  "version": "4.1.0"
 }

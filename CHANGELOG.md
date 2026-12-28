@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.1.0] - 2026-12-28
+
 ### Added
 
 - **English for the whole website, the admin console and the mobile app (not switched on yet).** Every page, message and accessibility label has an English translation. It has not been reviewed, so everyone still sees Traditional Chinese, whatever the language of the browser or device.
@@ -23,7 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Lessons open in the normal practice pages (`/midi?lesson=<id>`, `/tab?lesson=<id>`, `/chords/play?lesson=<id>`), so wait and rhythm modes, looping, fingering and practice scores work as with any song.
   - A lesson is done after one judged run from start to finish: 80% accuracy in wait mode, 70% on time in rhythm mode, or 60% of chord changes on time with the microphone. Any speed counts. Piano runs with the on-screen or computer keyboard are trials and do not count.
   - Progress stays on this device (`yt2midi.courseProgress`) and is not synced.
-  - `/midi` downloads about 11 kB more (gzipped) because the piano library lists the lessons; its size budgets go from 259 to 264 kB, and from 400 to 414 kB with the staff. `/tab` and `/chords/play` download the lessons only when one is opened.
+  - The piano library lists the lessons, so `/midi` downloads them (about 11 kB gzipped) when it opens. `/tab` and `/chords/play` download the lessons only when one is opened.
   - All tunes are in the public domain and arranged for this site; sources are in the README and on the page. Nobody has played the arrangements on a real instrument yet.
 - **Daily goal, progress curve and "what to practise today" on the practice records page** (`/practice`), separately for piano, guitar and ukulele.
   - **「今天練了多久」 (how long you practised today)** counts practice time towards a daily goal (10 minutes by default, 5 to 60 minutes or off), with the streak of days that met it and the last 7 days. Changing the goal affects today, not past days.
@@ -58,24 +60,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Choosing a song is now two rows of sheets**, in the piano library (`/midi`) and on the guitar and ukulele practice page (`/chords`).
-  - **「接著練」 (carry on)** is a pile with the song practised last in front. Its button goes straight to the weakest section or chord change when the practice records name one. Recent songs and the next course lesson are behind it.
+  - **「接著練」 (carry on)** is a pile with the song practised last in front. Its button goes straight to the weakest section or chord change when the practice records name one, for TAB lessons too (`/tab?lesson=<id>` accepts `section`, `part` and `mode`). Recent songs and the next course lesson are behind it.
   - **「全部」 (all)** is one strip with every song and lesson, divided by how well known it is, by source or, for guitar and ukulele, by chords and TAB. Index tabs jump to a group and follow the scrolling.
   - Swipe the rows on a phone or tablet, or press and drag them with the mouse. Previous and next buttons, a trackpad and the arrow keys work too.
   - 「還沒練」 (not practised), 「練習中」 (learning) and 「熟了」 (known, 85% or better) are worked out from existing practice records. Nothing new is recorded.
   - Chord sheets, TAB files and lessons can be pinned too. These pins stay on this device (`yt2midi.shelfPins`).
   - `/midi` no longer opens the most recent song in the background when the library is shown, so just looking at the library no longer changes when a song was last opened.
   - On `/chords`, 「試聽」 (listen), 「編輯」 (edit) and 「刪除」 (delete) of a chord sheet are behind the 「⋯」 button on its card, and the demo, TAB and drill cards moved below the songs.
-  - `/midi` downloads about 12 kB more (gzipped).
+  - On a phone, the bar at the bottom does not cover the cards. On a 375×812 screen the first card of 「全部」 is fully visible when the page opens; on shorter phones, tapping an index tab or moving to a card with the keyboard scrolls it clear of the bar.
   - Swiping was tested with simulated touch in Chromium only, not on a real phone or tablet or in Safari.
 - CI does not run for changes to documentation only.
 - **Chinese interface text outside a message catalog is now a lint error**, so it fails CI (`arpeglow/han-text`). `pnpm lint:i18n <path>` checks one path.
 - The audit log of the admin console has names for the account actions (look up, remove items, lift a takedown, close) and for more sign-in reasons, and the action filter lists them.
-- **Android releases are kept apart from site releases.** A `mobile-v0.x` tag is published as a pre-release, and no mobile release becomes the repository's "Latest". Its notes list the commits to `mobile/` and `packages/` since the previous mobile tag. The release APK no longer asks for the overlay and old storage permissions.
-- **Pages download less JavaScript.** Sizes are gzipped and include the entry.
-  - `/transcribe` needs 118 kB instead of 260 kB before a transcription starts. It used to load the whole practice screen for one time-formatting function. The player and the MIDI writer now load together with the model, and the AI correction when 「修正」 (fix) is opened.
-  - The home pages need 14–15 kB less, and so do `/chords` and `/intro`: drawing the demo song no longer loads the MIDI parser.
-  - The staff on `/midi` needs 19 kB less: only the VexFlow classes the site uses are bundled (`web/src/transcribe/vexflow-lite.js`). The drawing code and fonts are the same.
-- **The bundle size check covers each main page, not only the entry.** `pnpm --filter ./web size` follows the imports in Vite's manifest and fails when a page goes over its budget. The entry budget is now 90 kB instead of 96 kB. Pages that were within about 2 kB of their budget (both home pages, `/find`, `/midi`, `/tab`, `/tuner` and `/transcribe`) have about 5% of room, so a small addition does not fail CI.
+- **Android releases are kept apart from site releases.** A `mobile-v0.x` tag is published as a pre-release, and no mobile release becomes the repository's "Latest". Its notes list the commits to `mobile/` and `packages/` since the previous mobile tag. The release workflow, which had never run, now builds a signed APK. The release APK no longer asks for the overlay and old storage permissions.
+- **Some pages download less JavaScript, and `/midi` and `/tab` more.** Sizes are gzipped, include the entry and compare with 4.0.0.
+  - `/transcribe` needs 123 kB instead of 260 kB before a transcription starts. It used to load the whole practice screen for one time-formatting function. The player and the MIDI writer now load together with the model, and the AI correction when 「修正」 (fix) is opened.
+  - The home pages need about 12 kB less (99 kB for piano, 117 kB for guitar and ukulele): drawing the demo song no longer loads the MIDI parser.
+  - Only the VexFlow classes the site uses are bundled (`web/src/transcribe/vexflow-lite.js`), which makes the staff 19 kB smaller. The drawing code and fonts are the same.
+  - The new features add more than that on two pages: `/midi` goes from 241 to 282 kB for the song list and from 410 to 432 kB with the staff, and `/tab` from 248 to 267 kB.
+- **The bundle size check covers each main page, not only the entry.** `pnpm --filter ./web size` follows the imports in Vite's manifest and fails when a page goes over its budget. The entry budget is now 90 kB instead of 96 kB. Page budgets leave about 5% of room or less: `/midi` 290 kB for the song list and 452 kB with the staff, `/tab` 280, `/chords/play` 172, `/transcribe` 130, `/find` 110. The rest are in `web/scripts/check-bundle-size.mjs`.
 
 ### Fixed
 
@@ -83,12 +86,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - The admin console no longer scrolls sideways under 900 px, or when an error lists long item ids.
   - The sign-in menu opens just below its button on phones. When the top bar took two lines, the menu covered the button and a second tap could not close it.
   - Messages about sign-in and sync use the width they need on phones instead of half the screen.
-  - Badges on search results, the hand selector of a song's history, and buttons in the piano input chooser and the pause menu wrap instead of running out of their box. The progress curve no longer widens the page while it loads.
+  - Badges on search results, the hand selector of a song's history, and buttons in the piano input chooser and the pause menu wrap instead of running out of their box.
   - The timing word on the chord play-along stage is no longer cut off at the right edge.
-- The introduction for guitar and ukulele names the 「接著練」 (carry on) section by its current name.
-- **Choosing a song on a phone (`/midi`, `/chords`): the bar at the bottom no longer covers the cards.** On a 375×812 screen the first card of 「全部」 (all) is now fully visible when the page opens. On shorter phones, tapping an index tab or moving to a card with the keyboard scrolls it clear of the bar. In English, the controls that divide the row stay on one line with its title. Tablets and computers keep their layout.
-- **TAB lessons of the starter course carry on at a section.** 「接著練」 (carry on) names the weakest section or the next one of a TAB lesson and opens `/tab` with it set to loop, as it already did for other songs. `/tab?lesson=<id>` accepts `section`, `part` and `mode`.
-- The chords on a song card are no longer cut off when a lesson has a long title (guitar, 「流浪的異鄉人 Wayfaring Stranger」).
 - **No more blank page when a page fails to load, for example in a tab left open across a deploy.** The header and footer stay, and the page shows 「網站有新版本，請重新載入」 (a new version is available, please reload) with a reload button; other crashes get a similar message. Going to another page recovers. The tab reloads by itself at most once per session, and only when it has shown nothing but pages that keep no data in memory; after practice, transcription or chord sheet pages it only shows the button.
 - Offline, a page that has not been stored on the device yet says so, with a reload button. The account menu shows the same kind of message instead of blanking the whole screen.
 - Offline, the account page and the sign-in menu say that you are offline, instead of that sign-in is not available or leading to a browser error page.
