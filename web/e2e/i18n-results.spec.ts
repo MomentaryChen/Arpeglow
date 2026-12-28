@@ -5,7 +5,7 @@
 import tonejs from '@tonejs/midi';
 import { DEMO_SONG_KEY } from '@arpeglow/midi-core/demoSongKey';
 import type { Page } from '@playwright/test';
-import { type ApiCalls, connectMockPiano, expect, learnButton, mockPianoApi, openLibrary, openMidiFile, startAsPiano, test } from './piano-helpers';
+import { type ApiCalls, connectMockPiano, expect, learnButton, mockPianoApi, openMidiFile, startAsPiano, test } from './piano-helpers';
 import { openPseudo, unmarkedText } from './i18n-helpers';
 
 test.describe.configure({ timeout: 60_000 });
@@ -283,7 +283,9 @@ for (const lang of ['pseudo', 'en'] as const) {
       await mockPianoApi(page);
       await startAsPiano(page, { input: 'midi' });
       if (lang === 'pseudo') await openPseudo(page);
-      await openLibrary(page, '/midi?midimock&lang=zh-TW');
+      // 不用 openLibrary：開發伺服器第一次編譯 /midi 要超過它等的 5 秒
+      await page.goto('/midi?midimock&lang=zh-TW');
+      await expect(page.getByTestId('continue-song')).toBeVisible({ timeout: 25_000 });
       await openMidiFile(page, { name: 'results.mid', buffer: songFile(file) });
       await connectMockPiano(page);
       await learnButton(page).click();
