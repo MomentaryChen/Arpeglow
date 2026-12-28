@@ -37,7 +37,8 @@ function checker(page: Page, mode: Mode, options: UnmarkedOptions) {
         }
         return out;
       },
-      { root: options.root ?? 'body', skip: ['script', 'style', ...(options.skip ?? [])].join(',') },
+      // 語言選單的每種語言用自己的說法，英文頁面上也有「繁體中文」（unmarkedText 也跳過）
+      { root: options.root ?? 'body', skip: ['script', 'style', '.locale-select select', ...(options.skip ?? [])].join(',') },
     );
     expect(han, state).toEqual([]);
     expect(await overflow(page), state).toBeLessThanOrEqual(0);
