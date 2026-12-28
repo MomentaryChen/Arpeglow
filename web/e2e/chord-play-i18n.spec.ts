@@ -312,7 +312,7 @@ test.describe('英文', () => {
         await shot(page, `verdict-${width}`);
         expect((await page.getByTestId('cp-bar').boundingBox())!.height).toBeLessThanOrEqual(140);
         const plate = (await page.locator('.cp-plate').boundingBox())!;
-        expect(badge.width).toBeLessThanOrEqual(plate.width * 1.4);
+        expect(badge.width).toBeLessThanOrEqual(plate.width * (width === 360 ? 1 : 1.4) + 1);
         expect(badge.x + badge.width).toBeLessThanOrEqual(width);
         // 整頁譜的判定在現在的和弦下面，不能超出那一格
         await page.getByTestId('cp-view-full').click();

@@ -359,6 +359,12 @@ html.cp-stage-open { overflow: hidden; scrollbar-gutter: auto; }
   .cp-bar.is-play .cp-mic:lang(en) { max-width: calc(100% - 150px); }
   .cp-bar.is-play .cp-mic-text { overflow: hidden; text-overflow: ellipsis; }
   .cp-bar > .cp-seg-group button:lang(en) { padding: 0 9px; }
+  .cp-bar > .cp-seg-group .cp-ic:lang(en) { display: none; }
+  .cp-bar .cp-from:lang(en) { flex: 1 1 125px; }
+  .cp-bar:has(> .cp-from) .cp-go:lang(en) { flex: 1 1 0; min-width: min-content; padding: 0 8px; }
+  /* 舞台上的判定：毫秒數放不下就換到下一行，不蓋住左邊的拍子 */
+  .cp-big .cp-plate:lang(en) { grid-template-columns: 100%; }
+  .cp-big .cp-v:lang(en) { flex-wrap: wrap; justify-content: flex-end; }
   .cp-dialog { margin: auto auto 12px; }
   .cp-dialog-in { padding: 12px 16px 20px; }
 }
