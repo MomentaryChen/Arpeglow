@@ -209,7 +209,9 @@
 
   .shelf-pile { height: calc(var(--pileh) + 14px); }
   .shelf-face { padding: 10px 20px 12px; --sub: 17px; --chrome: 134px; }
-  .shelf-meta { gap: 0 14px; }
+  /* 只有一行的高度：英文放不下時縮短日期（卡片上也有） */
+  .shelf-meta { flex-wrap: nowrap; gap: 0 10px; font-size: 15px; white-space: nowrap; }
+  .shelf-meta > :last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .shelf-best { display: none; }
   .shelf-face .shelf-say { margin-top: 0; font-size: 19px; }
   .shelf-face .shelf-title { --max: 60px !important; --min: 26px !important; }
