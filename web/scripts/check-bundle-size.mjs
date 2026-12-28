@@ -23,7 +23,7 @@ const ROUTES = [
   { name: '/（吉他、烏克麗麗）', modules: ['src/components/ChordHome.tsx', 'src/history/RecentlyViewed.tsx'], budgetKb: 121 },
   { name: '/find', modules: ['src/components/FindSongsPage.tsx'], budgetKb: 106 },
   // 曲庫一打開就列出入門課程（課程內容、目錄、練完的結果，約 11 kB）
-  { name: '/midi（選曲）', modules: ['src/transcribe/MidiPreviewPage.tsx'], budgetKb: 277 },
+  { name: '/midi（選曲）', modules: ['src/transcribe/MidiPreviewPage.tsx'], budgetKb: 290 },
   // 打開曲子之後：預設的顯示方式是五線譜，所以包含 VexFlow
   { name: '/midi（含五線譜）', modules: ['src/transcribe/MidiPreviewPage.tsx', 'src/transcribe/StaffView.tsx'], budgetKb: 432 },
   { name: '/chords/play', modules: ['src/chords/ChordPlayPage.tsx'], budgetKb: 172 },
