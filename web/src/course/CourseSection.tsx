@@ -3,6 +3,8 @@ import { courseFor, lessonNumber, type ChordLesson, type CourseInstrument, type 
 import { nextLesson, type CourseProgress } from '@arpeglow/midi-core/courseProgress';
 import { Icon } from '../components/Icon';
 import { Link } from '../router';
+import { useMessages } from '../i18n';
+import { courseSectionMessages } from './courseSection.messages';
 import { lessonHref, readProgress } from './lessonLinks';
 import './course.css';
 
@@ -14,12 +16,6 @@ interface Props {
   strum?: (l: ChordLesson) => string;
 }
 
-const LEAD: Record<CourseInstrument, string> = {
-  piano: '還沒有譜就從這裡開始：先右手、再左手，最後兩手一起。',
-  guitar: '刷和弦和彈旋律各走一條，可以同時進行。',
-  ukulele: '兩個和弦就能唱一首，每一課多學一點。會唱了再彈旋律。',
-};
-
 /** #course 連過來（首頁）：捲到這一段 */
 export const COURSE_ANCHOR = 'course';
 
@@ -29,6 +25,7 @@ export const COURSE_ANCHOR = 'course';
  * 烏克麗麗是歌單，和弦寫大，TAB 旋律放在後面。
  */
 export function CourseSection({ instrument, onOpen, strum }: Props) {
+  const t = useMessages(courseSectionMessages);
   const [done] = useState(readProgress);
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -43,45 +40,39 @@ export function CourseSection({ instrument, onOpen, strum }: Props) {
   return (
     <section className="course" id={COURSE_ANCHOR} ref={ref} data-course={instrument} aria-labelledby="course-title" data-testid="course">
       <div className="course-head">
-        <h2 id="course-title">入門課程</h2>
+        <h2 id="course-title">{t.title}</h2>
         <span className="course-count" data-testid="course-count">
-          {count === lessons.length ? `${count} 課全部完成` : `完成 ${count}／${lessons.length} 課`}
+          {t.count(count, lessons.length)}
         </span>
-        <p>{LEAD[instrument]}</p>
+        <p>{t.lead[instrument]}</p>
       </div>
-      {instrument === 'piano' && list(lessons, next, '鋼琴入門課程')}
+      {instrument === 'piano' && list(lessons, next, t.lists.piano)}
       {instrument === 'guitar' && (
         <div className="course-tracks">
           <div>
-            <h3>刷和弦</h3>
-            {list(chords, nextLesson(chords, done), '刷和弦的課')}
+            <h3>{t.strumming}</h3>
+            {list(chords, nextLesson(chords, done), t.lists.strumming)}
           </div>
           <div>
-            <h3>TAB 旋律</h3>
-            {list(melodies, nextLesson(melodies, done), 'TAB 旋律的課')}
+            <h3>{t.melodies}</h3>
+            {list(melodies, nextLesson(melodies, done), t.lists.melodies)}
           </div>
         </div>
       )}
       {instrument === 'ukulele' && (
         <>
-          {list(chords, chords.find((l) => l === next), '彈唱的課')}
-          <h3>再來彈旋律</h3>
-          {list(melodies, melodies.find((l) => l === next), 'TAB 旋律的課')}
+          {list(chords, chords.find((l) => l === next), t.lists.singing)}
+          <h3>{t.melodiesNext}</h3>
+          {list(melodies, melodies.find((l) => l === next), t.lists.melodies)}
         </>
       )}
       <details className="course-about">
-        <summary>曲子從哪裡來、怎樣算完成</summary>
-        <p>
-          從頭到尾彈完一次就算完成一課：等待模式正確率 80%、節奏模式準時率 70%
-          {instrument === 'piano' ? '以上，兩手的曲子要兩手一起彈；螢幕鍵盤和電腦鍵盤是試玩，不算。' : '以上；和弦跟彈要開麥克風，換和弦六成準時。麥克風只聽得出刷弦的時間，聽不出和弦按得對不對。'}
-          放慢速度也算。進度只記在這台裝置。
-        </p>
-        <p>都是公有領域的曲子，由本站編寫：</p>
+        <summary>{t.aboutTitle}</summary>
+        <p>{t.rules(instrument === 'piano')}</p>
+        <p>{t.sources}</p>
         <ul>
           {lessons.map((l) => (
-            <li key={l.id}>
-              {l.title}：{l.source}
-            </li>
+            <li key={l.id}>{t.sourceOf(l.title, l.source)}</li>
           ))}
         </ul>
       </details>
@@ -89,11 +80,12 @@ export function CourseSection({ instrument, onOpen, strum }: Props) {
   );
 }
 
-const handOf = (l: NotesLesson) => (l.right && l.left ? '兩手' : l.right ? '右手' : '左手');
+const handOf = (l: NotesLesson) => (l.right && l.left ? 'both' : l.right ? 'right' : 'left');
 
 /** 標題旁邊看得出難度的東西：鋼琴寫哪隻手，和弦課寫和弦 */
 function Tag({ lesson, strum }: { lesson: Lesson; strum: Props['strum'] }) {
-  if (lesson.kind !== 'chords') return lesson.kind === 'piano' ? <span className="course-tag">{handOf(lesson)}</span> : null;
+  const t = useMessages(courseSectionMessages);
+  if (lesson.kind !== 'chords') return lesson.kind === 'piano' ? <span className="course-tag">{t.hands[handOf(lesson)]}</span> : null;
   return (
     <span className="course-tag">
       {lesson.chords.join(' ')} {strum && <small>{strum(lesson)}</small>}
@@ -102,6 +94,7 @@ function Tag({ lesson, strum }: { lesson: Lesson; strum: Props['strum'] }) {
 }
 
 function LessonList({ items, done, next, label, onOpen, strum }: { items: readonly Lesson[]; done: CourseProgress; next: Lesson | undefined; label: string; onOpen?: (l: Lesson) => void; strum: Props['strum'] }) {
+  const t = useMessages(courseSectionMessages);
   const click = (l: Lesson) => (e: MouseEvent) => {
     if (!onOpen || e.metaKey || e.ctrlKey || e.shiftKey) return;
     e.preventDefault();
@@ -120,7 +113,7 @@ function LessonList({ items, done, next, label, onOpen, strum }: { items: readon
                 <Tag lesson={l} strum={strum} />
                 <span className="course-teaches">{l.teaches}</span>
               </span>
-              {state && <span className="course-state">{state === 'done' ? '完成' : '接著練'}</span>}
+              {state && <span className="course-state">{t.state[state]}</span>}
             </Link>
           </li>
         );

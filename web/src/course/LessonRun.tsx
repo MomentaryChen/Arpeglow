@@ -3,34 +3,34 @@ import { lessonAfter, lessonNumber, type Lesson } from '@arpeglow/midi-core/cour
 import { judgeChordRun, judgeNotesRun, LESSON_PASS, type LessonOutcome } from '@arpeglow/midi-core/courseProgress';
 import { RhythmPractice } from '@arpeglow/midi-core/rhythm';
 import { Icon } from '../components/Icon';
+import { rich, useMessages } from '../i18n';
 import { Link } from '../router';
 import type { PracticeState } from '../transcribe/PracticePanel';
 import { LessonContext, type CurrentLesson } from './LessonContext';
 import { lessonHref, recordLesson } from './lessonLinks';
+import { lessonRunMessages, type LessonRunText } from './lessonRun.messages';
 import './course.css';
 
-const pct = (x: number) => `${Math.round(x * 100)}%`;
-const SCORE_NAME = { wait: '正確率', rhythm: '準時率', chords: '換和弦準時' } as const;
+const strong = (text: string) => <strong>{text}</strong>;
 
 /** 沒完成：差在哪裡、怎樣才算 */
-function missText(o: LessonOutcome, lesson: Lesson): string {
+function missText(t: LessonRunText, o: LessonOutcome, lesson: Lesson): string {
   switch (o.miss) {
     case 'trial':
-      return '這一輪是試玩（螢幕鍵盤或電腦鍵盤），不算完成。接上琴或用麥克風，從頭彈到尾就會記下來。';
     case 'hand':
-      return '這一課要兩手一起彈完才算完成。';
     case 'partial':
-      return '從第一個音彈到最後，才算完成這一課。';
+      return t.missed[o.miss];
     case 'unjudged':
-      return lesson.kind === 'chords' ? '開麥克風、校準好延遲再彈一次，聽得到你刷弦才能算完成。' : '這一輪沒有聽到你彈的音，還不算完成。';
+      return lesson.kind === 'chords' ? t.missed.unheardStrums : t.missed.unheardNotes;
     default:
       // 無條件捨去：79.6% 不要寫成「這次 80%，要 80%」
-      return `這次${SCORE_NAME[o.mode]} ${Math.floor((o.score ?? 0) * 100 + 1e-9)}%，${pct(LESSON_PASS[o.mode])} 以上就完成這一課。可以放慢再練。`;
+      return t.scoreShort(o.mode, Math.floor((o.score ?? 0) * 100 + 1e-9), Math.round(LESSON_PASS[o.mode] * 100));
   }
 }
 
 /** 一課練完的結果：完成了（記在這台裝置）＋下一課，或還差什麼 */
 export function LessonResult({ lesson, outcome, open }: CurrentLesson & { outcome: LessonOutcome }) {
+  const t = useMessages(lessonRunMessages);
   const [saved, setSaved] = useState(true);
   useEffect(() => {
     if (outcome.passed) setSaved(recordLesson(lesson.id, outcome));
@@ -42,13 +42,10 @@ export function LessonResult({ lesson, outcome, open }: CurrentLesson & { outcom
       <p>
         {outcome.passed ? (
           <>
-            <Icon name="check" size={18} /> <strong>入門課程第 {lessonNumber(lesson)} 課完成</strong>
-            {!saved && '（這個瀏覽器不能存進度，重新整理後就看不到）'}
+            <Icon name="check" size={18} /> {rich(t.passed(lessonNumber(lesson), saved, strong))}
           </>
         ) : (
-          <>
-            <strong>入門課程第 {lessonNumber(lesson)} 課</strong>：{missText(outcome, lesson)}
-          </>
+          rich(t.notYet(lessonNumber(lesson), missText(t, outcome, lesson), strong))
         )}
       </p>
       {outcome.passed &&
@@ -60,10 +57,10 @@ export function LessonResult({ lesson, outcome, open }: CurrentLesson & { outcom
               if (!e.metaKey && !e.ctrlKey && !e.shiftKey && open?.(next)) e.preventDefault();
             }}
           >
-            下一課：{next.title}
+            {t.next(next.title)}
           </Link>
         ) : (
-          <p>整套入門課程的最後一課練完了。</p>
+          <p>{t.courseDone}</p>
         ))}
     </div>
   );
