@@ -7,7 +7,9 @@
  * - 通過過一次（聽得到）就記在 yt2midi.stringPrepare（每把琴一筆：時間與那次音準不準），之後只顯示一行狀態。
  * - 提醒調音：烏克麗麗每次打開練習頁都提醒（這次檢查過、音準了才不提醒）；吉他只在測試聽到音不準時提醒。
  */
+import { getMessages } from '@arpeglow/midi-core/i18n';
 import { GUITAR_OPEN, UKULELE_OPEN } from '@arpeglow/midi-core/openStrings';
+import { prepareMessages } from './messages';
 
 export type PrepareInstrument = 'guitar' | 'ukulele';
 export type GuitarKind = 'acoustic' | 'electric';
@@ -97,18 +99,16 @@ export interface TestTarget {
   midi: number;
   /** 音名（E、A） */
   note: string;
-  /** 畫面上的說法 */
-  label: string;
 }
 
-/** 測試要撥的那根空弦。吉他：6 弦（最粗的那根）E2；烏克麗麗：1 弦（最細、離地面最近）A4 */
+/** 測試要撥的那根空弦（畫面上的說法在目錄的 testString）。吉他：6 弦（最粗的那根）E2；烏克麗麗：1 弦（最細、離地面最近）A4 */
 export function testTarget(instrument: PrepareInstrument): TestTarget {
   if (instrument === 'ukulele') {
     // UKULELE_OPEN 的 index 3 是 1 弦（高音 G、低音 G 的 1 弦都是 A4）
-    return { string: 1, midi: UKULELE_OPEN[3], note: 'A', label: '1 弦（最細的 A 弦）' };
+    return { string: 1, midi: UKULELE_OPEN[3], note: 'A' };
   }
   // GUITAR_OPEN 的 index 0 是 6 弦
-  return { string: 6, midi: GUITAR_OPEN[0], note: 'E', label: '6 弦（最粗的 E 弦）' };
+  return { string: 6, midi: GUITAR_OPEN[0], note: 'E' };
 }
 
 /** 準備卡的音準檢查用比較寬的範圍：調音器是 ±5 音分，這裡只要提醒「差很多，去調音」 */
@@ -165,19 +165,20 @@ export type MicState = 'off' | 'starting' | 'on' | 'error' | 'watchOnly';
 
 /** 一行狀態的文字（「聽得到 · 已調音」） */
 export function statusText(mic: MicState, tune: VisitCheck, heardThisVisit: boolean): string {
+  const t = getMessages(prepareMessages);
   switch (mic) {
     case 'watchOnly':
-      return '只看不判定';
+      return t.watchOnly;
     case 'error':
-      return '麥克風開不了 · 只看不判定';
+      return t.statusError;
     case 'starting':
-      return '開啟麥克風…';
+      return t.micStarting;
     case 'off':
-      return '麥克風關著';
+      return t.statusOff;
     case 'on': {
-      const parts = [heardThisVisit ? '聽得到' : '在聽'];
-      if (tune === 'in') parts.push('已調音');
-      else if (tune === 'out') parts.push('音不準');
+      const parts = [heardThisVisit ? t.heard : t.statusListening];
+      if (tune === 'in') parts.push(t.statusTuned);
+      else if (tune === 'out') parts.push(t.statusOut);
       return parts.join(' · ');
     }
   }

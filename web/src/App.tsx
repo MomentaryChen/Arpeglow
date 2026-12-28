@@ -50,21 +50,21 @@ function lazyPage<T extends ComponentType<any>>(page: () => Promise<{ default: T
 const TranscribePage = lazyPage(() => import('./transcribe/TranscribePage'), 'transcribe/transcribePage');
 const MidiPreviewPage = lazyPage(() => import('./transcribe/MidiPreviewPage'));
 const PracticeLogPage = lazyPage(() => import('./components/PracticeLogPage').then((m) => ({ default: m.PracticeLogPage })));
-const IntroPage = lazyPage(() => import('./components/Intro').then((m) => ({ default: m.IntroPage })));
-// 關於、條款、隱私權在同一個檔案，三頁共用一個 chunk
-const AboutPage = lazyPage(() => import('./components/Legal').then((m) => ({ default: m.AboutPage })));
-const TermsPage = lazyPage(() => import('./components/Legal').then((m) => ({ default: m.TermsPage })));
-const PrivacyPage = lazyPage(() => import('./components/Legal').then((m) => ({ default: m.PrivacyPage })));
+const IntroPage = lazyPage(() => import('./components/Intro').then((m) => ({ default: m.IntroPage })), 'components/intro');
+// 關於、條款、隱私權：每種語言的內文各自打包（components/legal/）
+const AboutPage = lazyPage(() => import('./components/Legal').then((m) => ({ default: m.AboutPage })), 'components/legal');
+const TermsPage = lazyPage(() => import('./components/Legal').then((m) => ({ default: m.TermsPage })), 'components/legal');
+const PrivacyPage = lazyPage(() => import('./components/Legal').then((m) => ({ default: m.PrivacyPage })), 'components/legal');
 // 找曲子（鋼琴用歌名找 MIDI）：搜尋、結果、推薦影片與影片面板都在這一頁
 const FindSongsPage = lazyPage(() => import('./components/FindSongsPage').then((m) => ({ default: m.FindSongsPage })), 'components/findSongs');
 // 和弦模式（吉他 / 烏克麗麗）的頁面：鋼琴模式的使用者不會下載
-const ChordHome = lazyPage(() => import('./components/ChordHome').then((m) => ({ default: m.ChordHome })));
+const ChordHome = lazyPage(() => import('./components/ChordHome').then((m) => ({ default: m.ChordHome })), 'components/chordHome');
 const ChordHubPage = lazyPage(() => import('./chords/ChordHubPage').then((m) => ({ default: m.ChordHubPage })), 'chords/chordHub');
-const ChordEditorPage = lazyPage(() => import('./chords/ChordEditorPage').then((m) => ({ default: m.ChordEditorPage })));
+const ChordEditorPage = lazyPage(() => import('./chords/ChordEditorPage').then((m) => ({ default: m.ChordEditorPage })), 'chords/chordEditor');
 const FindSheetsPage = lazyPage(() => import('./chords/FindSheetsPage').then((m) => ({ default: m.FindSheetsPage })), 'chords/findSheets');
 const ChordPlayPage = lazyPage(() => import('./chords/ChordPlayPage'));
 const TunerPage = lazyPage(() => import('./tuner/TunerPage'), 'tuner');
-const TabPracticePage = lazyPage(() => import('./tab/TabPracticePage'));
+const TabPracticePage = lazyPage(() => import('./tab/TabPracticePage'), 'tab');
 const DrillsPage = lazyPage(() => import('./drills/DrillsPage'));
 // 帳號頁（選用登入）：只有登入的人會打開
 const AccountPage = lazyPage(() => import('./account/AccountPage'));
@@ -377,7 +377,7 @@ function PublicApp() {
 }
 
 // 管理後台：另外打包（React.lazy），一般訪客不會下載；不顯示同意視窗、不送使用紀錄
-const AdminApp = lazyPage(() => import('./admin/AdminApp'));
+const AdminApp = lazyPage(() => import('./admin/AdminApp'), 'admin');
 
 export default function App() {
   const path = usePath();

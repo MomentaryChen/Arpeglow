@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import * as at from '@coderline/alphatab/core';
 import { GUITAR, UKULELE } from '@arpeglow/midi-core/instrument';
 import { defaultTrack, fileFingeringProblem, isMidiBytes, isMusicXml, parseTab } from './importTab';
+import { fingeringProblemText, tabMessages } from './messages';
 import { fileFingering } from './tabFingering';
 
 const enc = (s: string) => new TextEncoder().encode(s);
@@ -96,7 +97,9 @@ test('ukulele TAB maps string 4 (high G) to index 0', () => {
     ],
   );
   assert.equal(defaultTrack([t], 'ukulele'), 0);
-  assert.match(fileFingeringProblem(t, 'guitar')!, /烏克麗麗譜/);
+  const problem = fileFingeringProblem(t, 'guitar')!;
+  assert.deepEqual(problem, { kind: 'otherInstrument', params: { track: 'ukulele', instrument: 'guitar' } });
+  assert.equal(fingeringProblemText(problem, tabMessages.source), '這一軌是烏克麗麗譜，你目前選的是吉他。');
 });
 
 test('repeats play the bar twice and ties lengthen the first note', () => {
@@ -124,7 +127,7 @@ test('repeats play the bar twice and ties lengthen the first note', () => {
 test('frets past the drawn fretboard fall back with a reason', () => {
   const t = parseTab(at, xml({ tuning: STANDARD, measures: [note('A', 5, 1, 17, '', 4)] })).tracks[0];
   assert.equal(t.notes[0].fret, 17);
-  assert.match(fileFingeringProblem(t, 'guitar')!, /第 17 品.*第 15 品/);
+  assert.equal(fingeringProblemText(fileFingeringProblem(t, 'guitar')!, tabMessages.source), '這一軌有音按在第 17 品，網站的吉他指板只畫到第 15 品。');
 });
 
 test('non-standard tuning is detected and explained', () => {
@@ -133,7 +136,7 @@ test('non-standard tuning is detected and explained', () => {
   assert.equal(t.tuning?.kind, 'guitar');
   assert.equal(t.tuning?.standard, false);
   assert.equal(t.notes[0].pitch, 38);
-  assert.match(fileFingeringProblem(t, 'guitar')!, /D2 A2 D3 G3 B3 E4/);
+  assert.deepEqual(fileFingeringProblem(t, 'guitar'), { kind: 'tuning', params: { tuning: 'D2 A2 D3 G3 B3 E4', instrument: 'guitar' } });
 });
 
 test('Guitar Pro 7 file written by alphaTab: capo is added to the frets', () => {
@@ -169,7 +172,7 @@ test('file type sniffing', () => {
   assert.equal(isMidiBytes(guitarXml), false);
   assert.equal(isMusicXml(new Uint8Array(guitarXml)), true);
   assert.equal(isMusicXml(enc('﻿  <score-partwise/>')), true);
-  assert.throws(() => parseTab(at, enc('not a score')), /看不懂/);
+  assert.throws(() => parseTab(at, enc('not a score')), { code: 'unreadable' });
 });
 
 test('a part with notation and TAB staves is read once, from the TAB staff', () => {

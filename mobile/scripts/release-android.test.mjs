@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { applyReleaseSigning, applyVersion, assertSameMobileVersion, mobileTagVersion, versionCodeOf } from './release-android.mjs';
+import { applyReleaseSigning, applyVersion, assertSameMobileVersion, isPrerelease, mobileTagVersion, releaseNotes, versionCodeOf } from './release-android.mjs';
 
 const GRADLE = `    signingConfigs {
         debug {
@@ -58,4 +58,26 @@ test('mobile tags stay off the site tag namespace', () => {
 test('package.json and app.json must carry the same mobile version', () => {
   assert.equal(assertSameMobileVersion('0.1.0', '0.1.0'), '0.1.0');
   assert.throws(() => assertSameMobileVersion('0.1.0', '3.0.0'), /same/);
+});
+
+test('0.x is a pre-release, 1.0.0 and later are not', () => {
+  assert.equal(isPrerelease('0.1.0'), true);
+  assert.equal(isPrerelease('0.99.99'), true);
+  assert.equal(isPrerelease('1.0.0'), false);
+  assert.equal(isPrerelease('2.3.4'), false);
+  assert.throws(() => isPrerelease('1.0'), /X\.Y\.Z/);
+});
+
+test('release notes list the changes and mark 0.x', () => {
+  const notes = releaseNotes({ version: '0.2.0', previousTag: 'mobile-v0.1.0', subjects: ['feat: b', 'refactor: use @arpeglow/midi-core'] });
+  assert.match(notes, /pre-release/);
+  assert.match(notes, /## Changes since mobile-v0\.1\.0\n\n- feat: b\n/);
+  assert.doesNotMatch(notes, /@arpeglow/);
+});
+
+test('release notes without a previous tag are capped', () => {
+  const subjects = Array.from({ length: 53 }, (_, i) => `fix: ${i}`);
+  const notes = releaseNotes({ version: '1.0.0', previousTag: null, subjects });
+  assert.doesNotMatch(notes, /pre-release|since/);
+  assert.match(notes, /- fix: 49\n- … and 3 earlier changes\n$/);
 });
