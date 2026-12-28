@@ -55,7 +55,7 @@ export function chooseLocale(locale: string): Promise<void> {
 }
 
 /**
- * 第一次畫面之前呼叫一次。?lang= 優先（記下來並從網址拿掉），再來是以前選的，最後照瀏覽器的語言（開放之前是中文，見 rollout.ts）。
+ * 第一次畫面之前呼叫一次。?lang= 優先（記下來並從網址拿掉），再來是以前選的，都沒有就是中文（打開 LOCALE_DETECT 才照瀏覽器的語言，見 rollout.ts）。
  * 等到目錄載入才 resolve；用預設語言時不下載任何東西。
  */
 export function initLocale(): Promise<void> {

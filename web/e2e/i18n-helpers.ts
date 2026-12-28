@@ -13,7 +13,7 @@ import type { Page } from '@playwright/test';
 /** 之後打開的頁面都用假語言；照介面語言格式化的日期與相對時間也加上記號（寫死語言的不會有，就會被找出來） */
 export async function openPseudo(page: Page) {
   await page.addInitScript(() => {
-    // 跟自己在網址加 ?lang=pseudo 一樣：語言開放前後都能用（src/i18n/rollout.ts）
+    // 跟自己在網址加 ?lang=pseudo 一樣
     const url = new URL(location.href);
     if (url.protocol.startsWith('http') && !url.searchParams.has('lang')) {
       url.searchParams.set('lang', 'pseudo');

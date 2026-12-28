@@ -1,5 +1,5 @@
 /* global __DEV__ -- React Native 的全域，ESLint 設定裡沒有 */
-/** 語言選單，放在兩個首頁的最下面。每種語言用自己的說法，看不懂目前語言的人也找得到。開放之前只有開發版看得到（i18n/rollout.ts） */
+/** 語言選單，放在兩個首頁的最下面。每種語言用自己的說法，看不懂目前語言的人也找得到。要不要顯示見 i18n/rollout.ts */
 import { LOCALES } from '@arpeglow/midi-core/i18n';
 import { View } from 'react-native';
 import { chooseLocale, useLocale, useMessages } from '../i18n';

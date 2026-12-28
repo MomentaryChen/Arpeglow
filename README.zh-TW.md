@@ -98,9 +98,9 @@ pnpm dev        # 同時啟動 server (http://localhost:8787) 與 web (http://lo
 
 ### 介面語言
 
-介面用繁體中文寫，並翻成英文：網站、管理後台與[手機 App](mobile/README.md#interface-languages) 都翻好了。**英文還沒有開放**，因為譯文還沒校閱，所以不管瀏覽器是什麼語言，大家看到的都是中文。要在網站預覽英文，網址加 `?lang=en`，到關掉分頁為止（`?lang=zh-TW` 換回來）。`web/src/i18n/rollout.ts` 的 `LOCALE_ROLLOUT` 打開後，才會照瀏覽器的語言顯示，並在頁尾出現語言選單；手機 App 有自己的開關。曲名、歌詞等內容不翻譯。
+介面用繁體中文寫，並翻成英文：網站、管理後台與[手機 App](mobile/README.md#interface-languages) 都翻好了。**預設是中文**，不管瀏覽器或裝置是什麼語言。要用英文，從語言選單選：網站在頁尾，App 在首頁最下面；選了會記住。網站的網址加 `?lang=en` 也一樣（`?lang=zh-TW` 換回來）。英文還沒有請母語人士校閱，英文的法律頁面也還沒有請律師看過；法律頁面以中文版為準。曲名、歌詞等內容不翻譯。
 
-文字放在程式旁邊、有型別的文字目錄（`messages.zh-TW.ts`、`messages.en.ts`），少翻一句就過不了型別檢查；使用者只下載自己的語言。怎麼寫文字、怎麼找出沒翻譯的、怎麼加一種語言，以及開放英文之前要檢查什麼，見 [docs/i18n.md](docs/i18n.md)，用詞見 [docs/i18n-glossary.md](docs/i18n-glossary.md)（都是英文）。
+文字放在程式旁邊、有型別的文字目錄（`messages.zh-TW.ts`、`messages.en.ts`），少翻一句就過不了型別檢查；使用者只下載自己的語言。怎麼寫文字、怎麼找出沒翻譯的、怎麼加一種語言，以及還有什麼要檢查，見 [docs/i18n.md](docs/i18n.md)，用詞見 [docs/i18n-glossary.md](docs/i18n-glossary.md)（都是英文）。
 
 ### 端對端 UI 測試（Playwright）
 

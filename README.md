@@ -99,9 +99,9 @@ Open http://localhost:5173 during development. Vite proxies `/api` to the backen
 
 ### Interface languages
 
-The interface is written in Traditional Chinese and translated to English: the website, the admin console and the [mobile app](mobile/README.md#interface-languages). **English is not switched on yet**, because the translation is still to be reviewed, so everyone sees Chinese whatever their browser's language. To preview English on the website, add `?lang=en` to an address; it lasts until the tab is closed (`?lang=zh-TW` goes back). `LOCALE_ROLLOUT` in `web/src/i18n/rollout.ts` will turn on following the browser's language and the language menu in the footer; the mobile app has its own switch. Song titles, lyrics and other content are not translated.
+The interface is written in Traditional Chinese and translated to English: the website, the admin console and the [mobile app](mobile/README.md#interface-languages). **Chinese is the default**, whatever the language of the browser or device. Choose English in the language menu, in the footer of the website or at the bottom of the app's home screens; the choice is remembered. Adding `?lang=en` to an address of the website does the same (`?lang=zh-TW` goes back). The English has not been reviewed by a native speaker, nor the English legal pages by a lawyer; for those pages the Chinese version prevails. Song titles, lyrics and other content are not translated.
 
-Text lives in typed message catalogs next to the code (`messages.zh-TW.ts`, `messages.en.ts`); a missing translation is a type error. Only the chosen language is downloaded. [docs/i18n.md](docs/i18n.md) explains how to write text, find what is not translated and add a language, and lists what to check before English is switched on, and [docs/i18n-glossary.md](docs/i18n-glossary.md) lists the terms.
+Text lives in typed message catalogs next to the code (`messages.zh-TW.ts`, `messages.en.ts`); a missing translation is a type error. Only the chosen language is downloaded. [docs/i18n.md](docs/i18n.md) explains how to write text, find what is not translated and add a language, and lists what is still to be checked, and [docs/i18n-glossary.md](docs/i18n-glossary.md) lists the terms.
 
 ### End-to-end UI tests (Playwright)
 
