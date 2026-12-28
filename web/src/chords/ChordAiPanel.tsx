@@ -12,7 +12,7 @@ import {
   type ChordReplyError,
 } from '@arpeglow/midi-core/chordCorrection';
 import type { SheetInstrument } from '@arpeglow/midi-core/chordSheetStore';
-import { AI_ERROR_TEXT, AiError, askAi, type AiErrorKind } from '../transcribe/aiProviders';
+import { AiError, aiErrorText, askAi, placeName, type AiErrorKind } from '../transcribe/aiProviders';
 import AiServiceFields, { useAiService } from '../transcribe/AiServiceFields';
 import { rich, useMessages } from '../i18n';
 import { chordAiPanelMessages } from './chordAiPanel.messages';
@@ -162,8 +162,6 @@ function KeyMode({ input, onResult }: ModeProps) {
   const t = useMessages(chordAiPanelMessages);
   const service = useAiService();
   const { provider } = service;
-  // eslint-disable-next-line arpeglow/han-text -- aiProviders 的資料，不是介面文字
-  const inChina = provider.place === '中國大陸';
   const [running, setRunning] = useState(false);
   /** format：重回一次還是沒照格式 */
   const [error, setError] = useState<AiErrorKind | 'format' | null>(null);
@@ -212,7 +210,7 @@ function KeyMode({ input, onResult }: ModeProps) {
       }}
     >
       <AiServiceFields service={service} disabled={running} onSwitch={() => setError(null)} />
-      <p className="ai-fix-wide">{t.keyNotice(provider.label, provider.company, inChina)}</p>
+      <p className="ai-fix-wide">{t.keyNotice(provider.label, placeName(provider), provider.company)}</p>
       <div className="chk-actions">
         {running ? (
           <>
@@ -237,7 +235,7 @@ function KeyMode({ input, onResult }: ModeProps) {
       </div>
       {error && (
         <p className="chk-error" role="alert">
-          {error === 'format' ? t.badReply : AI_ERROR_TEXT[error]}
+          {error === 'format' ? t.badReply : aiErrorText(error)}
         </p>
       )}
     </form>

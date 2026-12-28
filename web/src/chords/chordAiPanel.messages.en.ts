@@ -17,8 +17,8 @@ const en: Catalog<typeof zh> = {
   modePaste: 'Copy a prompt to your AI',
 
   keyForm: 'Correct chords with an API key',
-  keyNotice: (service, company, inChina) =>
-    `When you start, your browser sends the chord data above straight to ${service} (run by ${company} in ${inChina ? 'mainland China' : 'the United States'}), and the cost is charged to your account there. Your key is not sent to this site. We suggest a key with a spending limit.`,
+  keyNotice: (service, place, company) =>
+    `When you start, your browser sends the chord data above straight to ${service} (run by ${company} in ${place}), and the cost is charged to your account there. Your key is not sent to this site. We suggest a key with a spending limit.`,
   start: 'Start correction',
   running: 'AI is checking…',
   cancel: 'Cancel',

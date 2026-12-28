@@ -28,8 +28,8 @@ la[C]la la la[Dsus4]la la[D]la`;
 /** 字少的一對和弦：可能各兩拍 */
 const la = (n: number) => '啦'.repeat(n);
 const HALF_BARS = `{key: G}\n[G]${la(6)}[Em7]${la(7)}[C]${la(3)}[D]${la(3)}[G]${la(5)}\n[B]${la(6)}[Em]${la(6)}[C]${la(7)}[Dsus4]${la(4)}[D]${la(4)}`;
-/** 使用者寫的譜、送給 AI 的資料，以及轉譜頁共用的 AI 服務欄位（別的目錄） */
-const CONTENT = ['.pv-body .pv-text', '.pv-section', '.pv-comment', '.pv-lyrics.plain', '.pv-meta dd', '.chord-chips', '.chk-sent pre', '.chk-reason', '.ai-fix-key > label', '.ai-fix-key > .small'];
+/** 使用者寫的譜、送給 AI 的資料、選單裡的服務名稱與 key 的樣子 */
+const CONTENT = ['.pv-body .pv-text', '.pv-section', '.pv-comment', '.pv-lyrics.plain', '.pv-meta dd', '.chord-chips', '.chk-sent pre', '.chk-reason', '.ai-fix-key option', '.ai-fix-key input[type=password]'];
 const CHORDS = [/^[A-G][#b]?(m|maj|sus|add)?\d*(\/[A-G][#b]?)?$/, /^Xyz$/, /^\|[^\p{Script=Han}]*\|$/u, /^\{[a-z]+(: [^}]*)?\}$/, /^\[Chorus\]$/];
 
 async function open(page: Page, path: string, instrument = 'guitar') {
@@ -191,7 +191,11 @@ test.describe('英文', () => {
       await page.setViewportSize({ width, height: 800 });
       expect(await overflow(page), `${width}px`).toBeLessThanOrEqual(0);
     }
+    const form = page.getByRole('form', { name: 'Correct chords with an API key' });
+    await expect(form).toContainText('run by Anthropic in the United States');
     await review.getByRole('button', { name: 'Apply 1 selected' }).click();
     await expect(page.locator('.chk-undo')).toContainText('Applied 1 AI suggestion');
+    await form.getByRole('combobox').first().selectOption('deepseek');
+    await expect(form).toContainText('in mainland China');
   });
 });

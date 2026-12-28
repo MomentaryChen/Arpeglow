@@ -17,8 +17,8 @@ export default {
 
   // 用 API key
   keyForm: '用 API key 校正和弦',
-  keyNotice: (service: string, company: string, inChina: boolean) =>
-    `按下開始後，上面的和弦資料會從你的瀏覽器直接傳給 ${service}（由${inChina ? '中國大陸' : '美國'}的 ${company} 營運），費用算在你的帳戶。key 不會傳給本站，建議用設了額度上限的 key。`,
+  keyNotice: (service: string, place: string, company: string) =>
+    `按下開始後，上面的和弦資料會從你的瀏覽器直接傳給 ${service}（由${place}的 ${company} 營運），費用算在你的帳戶。key 不會傳給本站，建議用設了額度上限的 key。`,
   start: '開始校正',
   running: 'AI 檢查中…',
   cancel: '取消',

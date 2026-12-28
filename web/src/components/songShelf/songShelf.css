@@ -1,0 +1,237 @@
+/* 選歌畫面：「接著練」一疊譜、「全部」一條譜。/midi 的曲庫與 /chords 共用，顏色只用 scoreTokens.css 的 --sc-*。
+   設計：docs/design/song-cards-2026-12/ */
+.shelf {
+  /* 左右留的邊，跟導覽列對齊；上一張／下一張的按鈕放在裡面，永遠不蓋到譜 */
+  --gut: max(64px, calc((100% - 1312px) / 2));
+  --divw: 60px;
+  --cardh: 272px;
+  --pileh: clamp(290px, calc(100vh - 560px), 460px);
+  color: var(--sc-ink); font-size: 15px; line-height: 1.5;
+}
+/* 頁面不可以被撐寬：兩列自己捲 */
+.shelf-carry, .shelf-all { min-width: 0; }
+.shelf button { font: inherit; color: inherit; touch-action: manipulation; }
+.shelf h2 { margin: 0; font-family: var(--font-score); font-size: 24px; line-height: 44px; white-space: nowrap; }
+.shelf :is(button, a, input):focus-visible { outline: 3px solid var(--sc-blue); outline-offset: 2px; }
+.shelf-icon { display: block; }
+.shelf-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 24px; padding: 8px var(--gut) 0; }
+.shelf-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.shelf-actions > :is(a, button) { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 0; background: none; color: var(--sc-ink); font-size: 16px; font-weight: 600; text-decoration: none; cursor: pointer; }
+.shelf-actions > :is(a, button):hover { background: var(--sc-desk2); }
+
+/* ---------- 曲名 ---------- */
+.shelf-title { display: block; width: 100%; min-width: 0; container-type: inline-size; font-family: var(--font-score); }
+.shelf-title-lead, .shelf-title-tail { display: block; font-family: var(--font-score); font-size: var(--sub, 17px); font-weight: 500; line-height: 1.4; color: var(--sc-ink2); text-wrap: balance; overflow-wrap: anywhere; }
+.shelf-title-tail.par { margin-left: -0.5em; }
+/* 一行放得下就放大；放不下改成兩行再大一點。最長的一個英文字不斷開 */
+.shelf-title strong {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; padding-bottom: 0.08em;
+  font-weight: 700; line-height: 1.18; text-wrap: balance; overflow-wrap: anywhere;
+  font-size: clamp(var(--min), min(max(min(var(--max), var(--one, 999px), calc(96cqi / var(--em))), min(calc(var(--max) * 0.72), var(--two, 999px), calc(165cqi / var(--em)))), calc(97cqi / var(--word))), var(--max));
+}
+.shelf-status { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; white-space: nowrap; }
+.shelf-status svg { color: var(--sc-inst); }
+
+/* ---------- 可以左右捲的一列 ---------- */
+.shelf-pile, .shelf-strip {
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain;
+  /* 手指左右是捲這一列，上下是捲頁面 */
+  touch-action: pan-x pan-y pinch-zoom; user-select: none; -webkit-user-select: none; outline: none;
+}
+.shelf :is(.shelf-pile, .shelf-strip) :is(a, button) { touch-action: pan-x pan-y pinch-zoom; -webkit-user-drag: none; }
+.shelf-pile::-webkit-scrollbar, .shelf-strip::-webkit-scrollbar, .shelf-tabs::-webkit-scrollbar { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .shelf [data-scrolls='true'] { cursor: grab; }
+}
+.shelf [data-dragging='true'], .shelf [data-dragging='true'] * { cursor: grabbing !important; }
+.shelf-nav { position: absolute; z-index: 6; display: grid; place-items: center; width: 48px; height: 64px; padding: 0; border: 0; background: var(--sc-paper); box-shadow: var(--shadow-sheet); cursor: pointer; }
+.shelf-nav[hidden] { display: none; }
+.shelf-nav:hover { background: var(--sc-hl); }
+
+/* ---------- 接著練 ---------- */
+.shelf-pile-row { position: relative; }
+.shelf-pile { height: calc(var(--pileh) + 40px); scroll-snap-type: x mandatory; }
+.shelf-track { position: relative; height: 100%; }
+.shelf-snap { position: absolute; top: 0; height: 1px; scroll-snap-align: start; pointer-events: none; }
+.shelf-stage { position: sticky; left: 0; height: 100%; margin: 0; padding: 0; overflow: hidden; list-style: none; }
+.shelf-sheet { position: absolute; top: 6px; left: var(--gut); width: var(--fw); height: var(--pileh); background: var(--sc-paper); box-shadow: var(--shadow-sheet); transform-origin: 100% 50%; }
+.shelf-sheet .shelf-open { position: absolute; inset: 0; display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: left; text-decoration: none; cursor: inherit; }
+.shelf-sheet .shelf-open:focus-visible { outline-offset: -7px; }
+.shelf-back { position: absolute; inset: 0; background: var(--sc-sheet2); opacity: var(--back, 0); }
+.shelf-open:hover .shelf-back { background: var(--sc-hl); }
+.shelf-face { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 24px 40px 28px; opacity: var(--face, 1); --sub: 26px; }
+.shelf-face .shelf-title-tail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 最上面那張的曲名也看高度：扣掉上下的字和按鈕，一行、兩行各最多多大 */
+.shelf-face .shelf-title { --room: calc(var(--pileh) - var(--chrome, 150px) - (var(--lead, 0) + var(--tail, 0) + var(--say, 0)) * 1.5 * var(--sub)); --one: calc(var(--room) / 1.26); }
+.shelf-face .shelf-title strong { --two: calc(var(--room) / 2.44); }
+.shelf-face .shelf-title:has(.shelf-title-lead) { --lead: 1; }
+.shelf-face .shelf-title:has(.shelf-title-tail) { --tail: 1; }
+.shelf-face .shelf-title:has(+ .shelf-say) { --say: 1; }
+.shelf-meta { display: flex; flex-wrap: wrap; gap: 2px 22px; font-size: 16px; color: var(--sc-ink2); }
+.shelf-meta b { color: var(--sc-ink); }
+.shelf-mid { margin: auto 0; }
+.shelf-say { display: block; font-family: var(--font-score); font-size: 17px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shelf-say.chords { font-family: inherit; font-weight: 600; font-size: 15px; }
+.shelf-face .shelf-say { margin-top: 6px; font-size: 26px; line-height: 1.4; }
+.shelf-face .shelf-say.chords { font-size: 18px; }
+.shelf-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; }
+.shelf-where { font-family: var(--font-score); font-size: 22px; font-weight: 700; line-height: 1.4; color: var(--sc-blue); text-wrap: balance; }
+.shelf-where.here, .shelf-queue .here { color: var(--sc-red); }
+.shelf-go { flex: none; display: grid; place-items: center; min-height: 64px; padding: 0 34px; background: var(--sc-inst); color: var(--sc-onhead); font-size: 20px; font-weight: 700; white-space: nowrap; }
+.shelf-open:hover .shelf-go { filter: brightness(1.1); }
+.shelf-queue { position: absolute; top: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 10px; width: var(--pk); box-sizing: border-box; padding: 60px 16px 24px 20px; overflow: hidden; opacity: var(--queue, 0); --sub: 16px; }
+.shelf-queue-kind { position: absolute; top: 20px; left: 20px; font-weight: 600; color: var(--sc-ink2); }
+.shelf-queue-foot { display: grid; gap: 2px; margin-top: auto; color: var(--sc-ink2); }
+.shelf-queue-foot b { color: var(--sc-blue); text-wrap: balance; }
+.shelf-queue-side { display: none; }
+
+/* ---------- 全部：一個資料夾 ---------- */
+.shelf-index { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 28px; padding: 0 var(--gut); }
+.shelf-index h2 { line-height: 50px; }
+.shelf-index h2 small { margin-left: 6px; font-family: var(--font-ui, inherit); font-size: 16px; font-weight: 500; }
+.shelf-tabs { display: flex; align-items: flex-end; gap: 6px; min-width: 0; min-height: 50px; overflow-x: auto; scrollbar-width: none; }
+.shelf .shelf-tabs button { flex: none; display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 20px; border: 0; background: var(--sc-fold); color: var(--sc-ink); font-family: var(--font-score); font-size: 18px; font-weight: 700; line-height: 1; white-space: nowrap; clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 100%, 0 100%); cursor: pointer; }
+.shelf-tabs span { font-family: var(--font-ui, inherit); font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.shelf .shelf-tabs button:hover { background: var(--sc-sheet2); }
+.shelf .shelf-tabs button[aria-current] { min-height: 50px; background: var(--sc-inst); color: var(--sc-onhead); }
+.shelf .shelf-tabs button:focus-visible { outline-color: currentColor; outline-offset: -6px; }
+.shelf-by { display: flex; gap: 2px; margin-left: auto; }
+.shelf-by button { min-width: 44px; min-height: 44px; padding: 0 10px; border: 0; background: none; cursor: pointer; }
+.shelf-by button:hover { background: var(--sc-desk2); }
+.shelf-by button[aria-pressed='true'] { font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+.shelf-filter { display: flex; align-items: center; gap: 10px; padding-bottom: 3px; font-weight: 600; }
+.shelf-filter input { width: 180px; min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--sc-rule); border-radius: 0; background: var(--sc-paper); color: var(--sc-ink); font: inherit; font-size: 16px; font-weight: 400; }
+.shelf-filter input::placeholder { color: var(--sc-ink2); opacity: 1; }
+.shelf-none { margin: 0; padding: 40px var(--gut); border-top: 4px solid var(--sc-inst); background: var(--sc-sheet2); font-size: 16px; }
+
+.shelf-folder { position: relative; padding: 18px 60px 0 var(--gut); border-top: 4px solid var(--sc-inst); background: var(--sc-sheet2); box-shadow: var(--shadow-sheet); }
+.shelf-strip { display: flex; padding-bottom: 24px; scroll-snap-type: x proximity; scroll-padding-left: calc(var(--divw) + 12px); }
+.shelf-group { display: flex; flex: none; }
+.shelf-divider { position: sticky; left: 0; z-index: 3; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: space-between; width: var(--divw); height: var(--cardh); box-sizing: border-box; padding: 18px 0 14px; background: var(--sc-inst); color: var(--sc-onhead); }
+.shelf-divider b { writing-mode: vertical-rl; font-family: var(--font-score); font-size: 26px; line-height: 1; letter-spacing: 0.12em; }
+.shelf-divider span { font-size: 20px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.shelf-group ul { display: flex; gap: 12px; margin: 0; padding: 0 12px; list-style: none; }
+.shelf-end { flex: none; }
+
+.shelf-card { position: relative; flex: none; display: flex; flex-direction: column; width: 264px; height: var(--cardh); background: var(--sc-paper); box-shadow: 0 1px 2px rgb(20 32 58 / 0.3); scroll-snap-align: start; }
+/* 烏克麗麗是歌本：和弦譜有歌詞，寬一點；TAB 窄一點 */
+.shelf[data-inst='ukulele'] .shelf-card[data-kind='chords'] { width: 288px; }
+.shelf[data-inst='ukulele'] .shelf-card[data-kind='tab'] { width: 218px; }
+.shelf-card:hover { background: var(--sc-hl); }
+.shelf-card .shelf-open { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 12px 20px 0; border: 0; background: none; color: inherit; text-align: left; text-decoration: none; cursor: inherit; }
+/* 整張都能點：打開的按鈕鋪滿，釘選與其他動作疊在上面 */
+.shelf-card .shelf-open::after { content: ''; position: absolute; inset: 0; }
+.shelf .shelf-card .shelf-open:focus-visible { outline: none; }
+.shelf-card .shelf-open:focus-visible::after { outline: 3px solid var(--sc-blue); outline-offset: -3px; }
+.shelf-card-kind { padding-right: 36px; font-weight: 600; line-height: 24px; color: var(--sc-ink2); }
+.shelf-card .shelf-title { margin-top: 10px; }
+.shelf-card .shelf-title-tail { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.shelf-card .shelf-say { margin-top: 4px; }
+.shelf-facts { display: flex; flex-wrap: wrap; gap: 0 14px; margin-top: auto; color: var(--sc-ink2); }
+.shelf-low { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 4px 4px 20px; }
+.shelf-ago { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sc-ink2); }
+.shelf-tool { position: relative; z-index: 2; flex: none; display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--sc-ink2); text-decoration: none; cursor: pointer; }
+.shelf .shelf-tool:hover { background: var(--sc-sheet2); color: var(--sc-ink); }
+.shelf-pin { position: absolute; top: 2px; right: 4px; }
+.shelf .shelf-pin[aria-pressed='true'] { color: var(--sc-inst); }
+.shelf-pin[aria-pressed='true'] path { fill: currentColor; }
+.shelf-menu { position: absolute; right: 0; bottom: 48px; left: 0; z-index: 3; display: flex; background: var(--sc-paper); border-block: 1px solid var(--sc-rule); }
+.shelf-menu .shelf-tool { flex: 1; height: 48px; font-size: 16px; font-weight: 600; color: var(--sc-ink); }
+.shelf-menu .shelf-tool:focus-visible { outline-offset: -3px; }
+
+/* ---------- 還沒有曲子 ---------- */
+.shelf-empty { padding-bottom: 20px; }
+.shelf-empty h2 { font-size: 30px; white-space: normal; }
+.shelf-empty > ul { display: grid; grid-template-columns: 1.55fr 1fr; gap: 20px; margin: 8px 0 0; padding: 0 var(--gut); list-style: none; }
+.shelf-empty li { display: flex; min-width: 0; }
+.shelf-empty .shelf-open { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 340px; box-sizing: border-box; padding: 28px 40px; border: 0; background: var(--sc-paper); color: var(--sc-ink); box-shadow: var(--shadow-sheet); text-align: left; text-decoration: none; cursor: pointer; --sub: 24px; }
+.shelf-empty li + li .shelf-open { background: var(--sc-sheet2); }
+.shelf-empty .shelf-open:hover { background: var(--sc-hl); }
+.shelf-empty .shelf-title { margin: auto 0; }
+.shelf-first-text { max-width: 22em; font-size: 17px; color: var(--sc-ink2); text-wrap: pretty; }
+.shelf-go.quiet { padding: 0 24px; border: 2px solid var(--sc-inst); background: none; color: inherit; font-size: 18px; }
+
+/* 刪除之後的「復原」 */
+.shelf-toast { position: fixed; bottom: 20px; left: 50%; z-index: 9; display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 24px); min-height: 52px; box-sizing: border-box; padding: 0 8px 0 20px; background: var(--sc-bar-bg); color: var(--sc-bar-fg); box-shadow: var(--shadow-sheet); font-size: 16px; transform: translateX(-50%); }
+.shelf-toast button { min-height: 44px; padding: 0 14px; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; white-space: nowrap; cursor: pointer; }
+.shelf-toast button:focus-visible { outline: 3px solid var(--sc-bar-fg); outline-offset: -4px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .shelf-card { transition: background 0.12s; }
+  .shelf-sheet[data-wrapped='true'] { animation: shelf-back-in 0.2s; }
+  @keyframes shelf-back-in { from { opacity: 0; } }
+}
+
+/* 平板：邊留到剛好放得下上一張／下一張 */
+@media (max-width: 1100px) {
+  .shelf { --gut: 52px; }
+  .shelf-nav { width: 44px; }
+  .shelf-face { padding: 20px 28px 24px; }
+}
+@media (min-width: 601px) {
+  .shelf-pile-row .shelf-nav { top: calc(6px + var(--pileh) / 2 - 32px); }
+  .shelf-pile-row .prev { left: calc(var(--gut) - 50px); }
+  .shelf-pile-row .next { right: calc(var(--gut) - 50px); }
+  .shelf-folder .shelf-nav { top: 18px; height: var(--cardh); background: none; box-shadow: none; }
+  .shelf-folder .shelf-nav:hover { background: var(--sc-fold); }
+  .shelf-folder .prev { left: calc(var(--gut) - 50px); }
+  .shelf-folder .next { right: 6px; }
+}
+@media (max-width: 860px) {
+  .shelf-tabs { order: 3; width: 100%; }
+  .shelf-filter { order: 2; }
+}
+@media (max-width: 600px) {
+  .shelf { --gut: 16px; --divw: 44px; --cardh: 250px; --pileh: 252px; font-size: 16px; }
+  .shelf:is([data-inst='guitar'], [data-inst='ukulele']) { --pileh: 270px; }
+  .shelf h2 { font-size: 22px; line-height: 40px; }
+  .shelf-head { padding-top: 2px; }
+  /* 單手拿著：頁面動作放在拇指搆得到的下緣。頁尾多留一條，不會被蓋住 */
+  .shelf-actions { position: fixed; right: 0; bottom: 0; left: 0; z-index: 8; display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; gap: 0; padding-bottom: env(safe-area-inset-bottom); background: var(--sc-bar-bg); }
+  .shelf-actions > :is(a, button) { flex-direction: column; justify-content: center; gap: 3px; min-height: 62px; padding: 0 4px; color: var(--sc-bar-fg); font-size: 15px; line-height: 1.2; text-align: center; }
+  .shelf-actions > :is(a, button):hover { background: none; }
+  .shelf .shelf-actions > :is(a, button):focus-visible { outline-color: var(--sc-bar-fg); outline-offset: -4px; }
+  body:has(.shelf-actions) { padding-bottom: calc(62px + env(safe-area-inset-bottom)); }
+  .shelf-toast { bottom: calc(74px + env(safe-area-inset-bottom)); }
+  .shelf-nav { display: none; }
+
+  .shelf-pile { height: calc(var(--pileh) + 18px); }
+  .shelf-face { padding: 12px 20px 14px; --sub: 18px; --chrome: 140px; }
+  .shelf-meta { gap: 0 14px; }
+  .shelf-best { display: none; }
+  .shelf-face .shelf-say { margin-top: 0; font-size: 19px; }
+  .shelf-face .shelf-title { --max: 60px !important; }
+  .shelf-foot { flex-direction: column; align-items: stretch; gap: 8px; }
+  .shelf-where { font-size: 18px; }
+  .shelf-go { min-height: 50px; font-size: 18px; }
+  .shelf-queue { align-items: center; justify-content: center; padding: 0; }
+  .shelf-queue > :not(.shelf-queue-side) { display: none; }
+  .shelf-queue-side { display: block; height: calc(100% - 24px); overflow: hidden; writing-mode: vertical-rl; font-family: var(--font-score); font-size: 18px; font-weight: 700; line-height: 44px; text-overflow: ellipsis; white-space: nowrap; }
+
+  .shelf-index h2 { line-height: 44px; }
+  .shelf .shelf-tabs button { padding: 0 18px; }
+  .shelf-filter { width: 100%; padding: 0 0 6px; }
+  .shelf-filter input { flex: 1; width: auto; min-width: 0; }
+  .shelf-folder { padding: 12px 0 0 var(--gut); }
+  .shelf-strip { padding-bottom: 14px; scroll-snap-type: x mandatory; scroll-padding-left: calc(var(--divw) + 10px); }
+  .shelf-divider { padding: 14px 0 12px; }
+  .shelf-divider b { font-size: 22px; }
+  .shelf-group ul { gap: 10px; padding: 0 10px; }
+  .shelf-card .shelf-open { padding: 8px 18px 0; }
+  .shelf-card .shelf-title { margin-top: 4px; }
+  .shelf-low { min-height: 44px; padding: 0 4px 0 18px; }
+  .shelf-menu { bottom: 44px; }
+
+  .shelf-empty h2 { font-size: 25px; line-height: 1.4; }
+  .shelf-empty > ul { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .shelf-empty .shelf-open { min-height: 220px; padding: 18px 20px; }
+}
+/* 手機橫放：矮，兩列都要看得到一點 */
+@media (max-height: 500px) and (min-width: 601px) {
+  .shelf { --pileh: 210px; }
+  .shelf-face { padding: 14px 24px 16px; --sub: 18px; --chrome: 108px; }
+  .shelf-face .shelf-title { --max: 56px !important; }
+  .shelf-face .shelf-say { font-size: 18px; }
+  .shelf-go { min-height: 48px; }
+  .shelf-empty .shelf-open { min-height: 200px; padding: 16px 24px; }
+}
