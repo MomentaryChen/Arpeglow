@@ -47,7 +47,7 @@ function lazyPage<T extends ComponentType<any>>(page: () => Promise<{ default: T
 
 // 首頁（鋼琴模式）第一畫面用不到的頁面都另外打包，進到該頁才下載，首頁的入口 JS 才小。
 // 轉譜頁會載入 TensorFlow.js（體積大），只有進到該頁才下載
-const TranscribePage = lazyPage(() => import('./transcribe/TranscribePage'));
+const TranscribePage = lazyPage(() => import('./transcribe/TranscribePage'), 'transcribe/transcribePage');
 const MidiPreviewPage = lazyPage(() => import('./transcribe/MidiPreviewPage'));
 const PracticeLogPage = lazyPage(() => import('./components/PracticeLogPage').then((m) => ({ default: m.PracticeLogPage })), 'components/practiceLogPage');
 const IntroPage = lazyPage(() => import('./components/Intro').then((m) => ({ default: m.IntroPage })));
@@ -59,7 +59,7 @@ const PrivacyPage = lazyPage(() => import('./components/Legal').then((m) => ({ d
 const FindSongsPage = lazyPage(() => import('./components/FindSongsPage').then((m) => ({ default: m.FindSongsPage })));
 // 和弦模式（吉他 / 烏克麗麗）的頁面：鋼琴模式的使用者不會下載
 const ChordHome = lazyPage(() => import('./components/ChordHome').then((m) => ({ default: m.ChordHome })));
-const ChordHubPage = lazyPage(() => import('./chords/ChordHubPage').then((m) => ({ default: m.ChordHubPage })));
+const ChordHubPage = lazyPage(() => import('./chords/ChordHubPage').then((m) => ({ default: m.ChordHubPage })), 'chords/chordHub');
 const ChordEditorPage = lazyPage(() => import('./chords/ChordEditorPage').then((m) => ({ default: m.ChordEditorPage })));
 const FindSheetsPage = lazyPage(() => import('./chords/FindSheetsPage').then((m) => ({ default: m.FindSheetsPage })));
 const ChordPlayPage = lazyPage(() => import('./chords/ChordPlayPage'));

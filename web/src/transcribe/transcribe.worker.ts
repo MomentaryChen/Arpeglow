@@ -5,6 +5,7 @@
  */
 import './worker-env'; // 必須最先載入，見檔案說明
 import { loadModel, runModel, StreamSession } from './inference';
+import { problemOf } from './transcribeError';
 import type { WorkerRequest, WorkerResponse } from './engine';
 
 // 不在 tsconfig 加 WebWorker lib（會和 DOM 型別衝突），這裡只描述用到的部分
@@ -43,7 +44,7 @@ async function handle(msg: Exclude<WorkerRequest, { type: 'cancel' | 'stream-ope
     try {
       post({ type: 'loaded', backend: await loadModel() });
     } catch (err) {
-      post({ type: 'load-error', message: (err as Error).message });
+      post({ type: 'load-error', problem: problemOf(err) });
     }
     return;
   }
@@ -57,7 +58,7 @@ async function handle(msg: Exclude<WorkerRequest, { type: 'cancel' | 'stream-ope
     post({ type: 'result', id, raw }, [raw.frames.buffer, raw.onsets.buffer]);
   } catch (err) {
     if ((err as Error).name === 'AbortError') post({ type: 'cancelled', id });
-    else post({ type: 'error', id, message: (err as Error).message || '轉譜失敗' });
+    else post({ type: 'error', id, problem: problemOf(err) });
   } finally {
     cancelled.delete(id);
   }
@@ -78,6 +79,6 @@ async function handleStream(msg: Extract<WorkerRequest, { type: 'stream-window' 
     post({ type: 'result', id, raw }, [raw.frames.buffer, raw.onsets.buffer]);
   } catch (err) {
     if (!streams.delete(id) && msg.type === 'stream-window') return;
-    post({ type: 'error', id, message: (err as Error).message || '轉譜失敗' });
+    post({ type: 'error', id, problem: problemOf(err) });
   }
 }
