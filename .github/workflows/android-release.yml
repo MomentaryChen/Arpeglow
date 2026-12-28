@@ -31,6 +31,9 @@ jobs:
       UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.KEY_PASSWORD || secrets.RELEASE_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The release notes need the history back to the previous mobile tag.
+          fetch-depth: 0
       - uses: pnpm/action-setup@v4
         with:
           # 版本取自根目錄 package.json 的 packageManager；standalone 自帶 Node，不受 runner 預設 Node 版本影響
@@ -104,18 +107,26 @@ jobs:
           (cd android && ./gradlew :app:assembleRelease --no-daemon --console=plain)
           mv android/app/build/outputs/apk/release/app-release.apk \
             "android/app/build/outputs/apk/release/mobile-${VERSION}-arm64.apk"
+      # Runs without a tag too, so a manual run shows what a release would say.
       - name: Release notes
-        if: github.ref_type == 'tag'
+        id: release
+        working-directory: mobile
         run: |
           set -euo pipefail
-          VERSION="${GITHUB_REF_NAME#mobile-v}"
-          printf 'Mobile %s\n\nAndroid arm64 release APK. Version rules: docs/mobile-version.md\n' "$VERSION" > release-notes.md
+          VERSION="$(node scripts/release-android.mjs version-from-manifests)"
+          PRERELEASE="$(node scripts/release-android.mjs is-prerelease "$VERSION")"
+          echo "prerelease=$PRERELEASE" >> "$GITHUB_OUTPUT"
+          node scripts/release-android.mjs notes "$VERSION" > ../release-notes.md
+          { echo "Pre-release: $PRERELEASE"; echo; cat ../release-notes.md; } >> "$GITHUB_STEP_SUMMARY"
       - name: Publish GitHub Release
         if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
         with:
           name: ${{ github.ref_name }}
           body_path: release-notes.md
+          prerelease: ${{ steps.release.outputs.prerelease }}
+          # "Latest" belongs to the site's vX.Y.Z releases.
+          make_latest: false
           files: mobile/android/app/build/outputs/apk/release/mobile-*-arm64.apk
           fail_on_unmatched_files: true
       - name: Upload APK artifact

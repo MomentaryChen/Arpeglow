@@ -48,9 +48,9 @@ test('湊不成 4 的倍數、和弦太少、已經標過、奇數拍、整段�
 });
 
 test('checkSheet：一鍵改成各 2 拍，改完就不再列', () => {
-  const beats = (s: string) => checkSheet(s).findings.filter((f) => f.kind === 'beats');
+  const beats = (s: string) => checkSheet(s).findings.flatMap((f) => (f.kind === 'beats' ? [f] : []));
   const [f] = beats(CHORUS);
-  assert.equal(f.title, '「C、D、Dsus4、D」可能各只有 2 拍');
+  assert.deepEqual([f.params.chords, f.params.beats], [['C', 'D', 'Dsus4', 'D'], 2]);
   const next = applyTextEdits(CHORUS, f.fix!.edits);
   assert.deepEqual(chordTimeline(parseChordSheet(next)).events.map((e) => e.beats), [4, 4, 2, 2, 4, 4, 4, 4, 2, 2]);
   assert.deepEqual(beats(next), []);
